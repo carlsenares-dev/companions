@@ -65,7 +65,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const ink = createInk(doc);
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
-  let content = 0;
+  let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
   const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
 
   const inExcluded = node => {
@@ -122,7 +122,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       band: { top: -BAND * view.height, bottom: (1 + BAND) * view.height } });
     scan.ms = now() - t0; scans++;
     scan.modal = modalOpen();
-    scannedAt = now(); scannedScrollY = win.scrollY; dirty = false; stale = true;
+    scannedAt = now(); scannedScrollY = win.scrollY; scannedContent = content; dirty = false; stale = true;
     for (const sr of scan.shadowRoots) {
       if (watchedRoots.has(sr)) continue;
       watchedRoots.add(sr); mutations.observe(sr, watch); on(sr, 'scroll', onScroll, { capture: true, passive: true });
@@ -498,7 +498,9 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // Where the ink of a heading's first line starts, for the spot on top of it (ink.js).
     const top = b.heading && lines.length ? ink.lineTop(b.el, b.runs, lines[0]) : null;
     b.ink = top == null ? null : top - r.top;
-    if (!b.nav) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
+    // (After a change of the page, its text may have other nodes than the ones known here: what is
+    // measured before the next discovery is only for until then.)
+    if (!b.nav && content === scannedContent) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
   }
 
   function snapshot() {

@@ -19,7 +19,7 @@ cd desktop
 npm install       # the Tauri CLI, locally
 npm run dev       # build and start the app
 npm run build     # release build and installer (below: The installer and updates)
-npm test          # frame pacing, the version, the store, the macOS permission's row and offer (Node), the native logic (settings, placement, worlds, monitors, updates)
+npm test          # frame pacing, where they stand, the version, the store, the macOS permission's row and offer (Node), the native logic (settings, placement, worlds, monitors, updates)
 ```
 
 `npm run stage` copies `runtime/`, `engine/`, `ui/`, `companions/`, `i18n/` and `app/` into `dist/`, which
@@ -64,9 +64,13 @@ apps switched off, a JSON list of program names in lower case), `desktop.apps.pa
 web page is switched on, a list like it; off until listed) and `desktop.apps.seen` (the apps
 companions have been in, and apps that show web content once their window was in front, `{ "app",
 "name", "file", "web" }` with `web` `"page"` or `"browser"` for those; written by the app only; see
-What companions stand on). A file that can't be read is kept as `settings.corrupt.json` (one from a
-newer version as `settings.v<N>.json`) and the app starts from the defaults. Delete the file to
-start over (the first-start hint shows again).
+What companions stand on). A damaged file is kept as `settings.corrupt.json` (one from a
+newer version as `settings.v<N>.json`) and the app starts from the defaults. One that is there but
+can't be read, since another program holds it for example, is tried again for 0.6 s and then left
+alone: the app runs with the defaults and saves nothing until it is started again and reads the file.
+The same holds for a damaged file that can't be kept. (A file that can never be read, since its rights
+are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
+Delete the file to start over (the first-start hint shows again).
 
 ## What it does
 
@@ -184,8 +188,8 @@ start over (the first-start hint shows again).
 - **Show over full-screen apps.** A switch in the settings window, on until switched off (saved
   as `desktop.overFullScreen`): many people work in full-screen apps on a Mac. On, the overlays
   join full-screen apps' Spaces and a monitor with an app in full screen keeps its companions
-  (they stand on the full-screen window's top edge and the floor). Off, full screen hides and
-  pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
+  (along the bottom edge of the screen and at places inside the app; its top has no room for them:
+  Always in sight, below). Off, full screen hides and pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
   an update's quiet moment (the companions are on screen anyway). Windows has no such switch yet.
 - **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
@@ -347,8 +351,36 @@ What a window shows but doesn't report can't be seen: an app may draw a picture 
 without telling the accessibility interface (Settings' theme preview is one), so the rule only
 trusts room above an edge up to the nearest box, row of the layout or holder it knows of.
 
-On a Mac with a camera notch nobody stands where its head would go into the notch: a window's
-top or any other place just below it is cut there, only companions short enough stand right
+**The app's own settings window** is a window like any other: they stand on its top, and when it
+closes they fall. It is never looked into, so its top is its only place, and it isn't in the list
+of apps under Where companions go. The overlays themselves never count.
+
+**Dropped by hand.** A companion goes to what is nearest to its feet (`fallDown` in
+`engine/travel.js`). Let go above a window's top, it falls onto it. Let go with the edge across its
+body, it gets up onto the edge, unless the floor or the next place below is nearer. With all of it
+below the edge, in front of the window, it falls past the window to the next place below. An edge
+too short to stand on (under 18 of its pixels, so 54 at size 3: a window that hangs almost wholly
+over the screen's side) doesn't catch it.
+
+**Always in sight.** A companion only stands where its whole body, hat included, shows: below the
+menu bar, or below a taskbar at the top, or else the screen's first row (`World::ceiling`). That is
+one rule for every place, a window's top as well as a box inside an app, and it goes by how tall
+each companion is: a short one still fits on a window a little below the menu bar, where a tall one
+doesn't. So nobody stands on a maximized or full-screen window's top. When a window rises that far
+with companions on it or on their way to it (zoomed, or gone full screen), they fall from where they
+are, onto the next place below or the floor. One with room for its body but not for a nightcap on top
+sleeps there without the cap.
+
+**When the floor moves.** Full screen takes a Dock that is always shown away, and the floor with it.
+Whoever stood on it falls to the screen's bottom edge, and is lifted onto the Dock when that comes
+back, asleep or not (it wakes up). Known limits, all over within a moment: a bed or a deck chair that
+is out just then stays at its old height until the companion has folded it up; when a Dock on the left
+comes back, whoever stands where it goes jumps aside in one step; so does a fall whose floor moves just
+before it lands; baby crabs in the air on their way to a window that goes full screen, and two
+companions racing along its top, are carried up with it first and come down after.
+
+On a Mac with a camera notch the same goes for the notch, where it reaches lower than that: a
+window's top or any other place just below it is cut there, only companions short enough stand right
 under it, and those beside it keep their whole body out of it (`Monitor::cutouts`).
 
 **Where companions go** (in the settings window, all on until switched off): **Desktop icons**,
@@ -763,6 +795,8 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
+  pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
 - `app/settings.html`, `settings.js`, `settings.css`: the settings window's page.

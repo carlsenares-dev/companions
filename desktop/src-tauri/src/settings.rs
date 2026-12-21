@@ -12,9 +12,14 @@
 //!   most two seconds after the first unsaved one), written to a temporary file in the same folder
 //!   that then replaces `settings.json`: a crash or a power cut leaves the old file or the new one,
 //!   never half of one. `flush` saves at once (Quit, and Windows ending the session).
-//! - A file that can't be read or parsed is kept aside as `settings.corrupt.json`, one written by
-//!   a newer version as `settings.v<N>.json`; the app then starts from the defaults. Nothing here
-//!   ever stops the app: problems are logged and a failed save is tried again later.
+//! - A damaged file is kept aside as `settings.corrupt.json`, one written by a newer version as
+//!   `settings.v<N>.json`; the app then starts from the defaults. Nothing here ever stops the app:
+//!   problems are logged and a failed save is tried again later.
+//! - A file that is there but can't be read (another program holds it, access is denied) is tried
+//!   again for a moment (`patiently`). If that doesn't help, the app starts from the defaults and
+//!   leaves it alone, since its settings may be fine: nothing is saved until the app starts again and
+//!   reads it. The same for a damaged or newer file that can't be kept aside. No file is written over
+//!   that was neither read nor kept.
 //! - Keys it doesn't know are kept, and so are fields of the file it doesn't know. Keys, values
 //!   and the number of keys are bounded, so a page can't fill the disk.
 //!
@@ -194,21 +199,36 @@ struct Loaded {
     extra: Map<String, Value>,
     /// There was no settings file: the first start.
     fresh: bool,
+    /// The file is still there, neither read nor kept aside: it must not be written over.
+    left_alone: bool,
     notes: Vec<Value>,
 }
 
 fn load(dir: &Path) -> Loaded {
-    let path = dir.join(FILE);
-    let mut loaded = Loaded { values: BTreeMap::new(), extra: Map::new(), fresh: false, notes: Vec::new() };
-    let text = match read_bounded(&path) {
+    load_with(dir, || read_bounded(&dir.join(FILE)))
+}
+
+/// `load`, with the reading of settings.json given: a test decides what each try finds.
+fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
+    let mut loaded = Loaded { values: BTreeMap::new(), extra: Map::new(), fresh: false, left_alone: false, notes: Vec::new() };
+    // It was there in an earlier try: gone now, it may be back in a moment (a file being replaced), so
+    // this isn't a first start.
+    let mut seen = false;
+    let text = match patiently(read, |read| {
+        let again = read.as_ref().is_err_and(may_pass);
+        seen |= again;
+        again
+    }) {
         Ok(text) => text,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+        Err(e) if e.kind() == io::ErrorKind::NotFound && !seen => {
             loaded.fresh = true;
             return loaded;
         }
         Err(e) => {
-            let aside = keep_aside(dir, CORRUPT);
-            loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside }));
+            // One that may be readable again stays where the next start looks for it.
+            let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir, CORRUPT) } else { None };
+            loaded.left_alone = aside.is_none();
+            loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside, "saving": !loaded.left_alone }));
             return loaded;
         }
     };
@@ -222,14 +242,39 @@ fn load(dir: &Path) -> Loaded {
         }
         Parsed::Corrupt(why) => {
             let aside = keep_aside(dir, CORRUPT);
-            loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside }));
+            loaded.left_alone = aside.is_none();
+            loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside, "saving": !loaded.left_alone }));
         }
         Parsed::Newer(version) => {
             let aside = keep_aside(dir, &format!("settings.v{version}.json"));
-            loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "kept_as": aside }));
+            loaded.left_alone = aside.is_none();
+            loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "kept_as": aside, "saving": !loaded.left_alone }));
         }
     }
     loaded
+}
+
+/// The waits between the tries of `patiently`: 0.6 s in all, since the app's start waits for it.
+const WAITS: [Duration; 3] = [Duration::from_millis(50), Duration::from_millis(150), Duration::from_millis(400)];
+
+/// Tries, and tries again a few times shortly after, as long as what came of it `may_pass`; what came
+/// of the last try. Another program (a virus scanner, a backup) may hold a file for a moment.
+pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> T, mut may_pass: impl FnMut(&T) -> bool) -> T {
+    let mut result = attempt();
+    for wait in WAITS {
+        if !may_pass(&result) {
+            break;
+        }
+        std::thread::sleep(wait);
+        result = attempt();
+    }
+    result
+}
+
+/// Whether a file that could not be read may be readable a moment later: it is there, and what is
+/// wrong isn't in it.
+fn may_pass(error: &io::Error) -> bool {
+    !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData)
 }
 
 fn read_bounded(path: &Path) -> io::Result<String> {
@@ -243,7 +288,7 @@ fn read_bounded(path: &Path) -> io::Result<String> {
 }
 
 /// Moves settings.json out of the way under `name` (replacing an older copy); returns that name,
-/// or None when it couldn't (then the next save replaces it).
+/// or None when it couldn't (then it is left alone).
 fn keep_aside(dir: &Path, name: &str) -> Option<String> {
     let (from, to) = (dir.join(FILE), dir.join(name));
     let moved = fs::rename(&from, &to).or_else(|_| fs::copy(&from, &to).map(|_| ()));
@@ -286,6 +331,8 @@ struct State {
 struct Inner {
     dir: PathBuf,
     timing: Timing,
+    /// Nothing is saved: the file that is there was neither read nor kept aside (`Loaded`).
+    left_alone: bool,
     state: Mutex<State>,
     wake: Condvar,
     /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
@@ -298,9 +345,14 @@ impl Inner {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Saves what is unsaved, if anything.
+    /// Saves what is unsaved, if anything. Always an error when the file is left alone.
     fn save(&self) -> io::Result<()> {
         let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
+        if self.left_alone {
+            // Nothing may be due any more, or the writer would try without a pause.
+            self.lock().pending = Pending::default();
+            return Err(io::Error::other("settings.json could not be read at the start and is left as it is"));
+        }
         let text = {
             let mut st = self.lock();
             if st.pending.first.is_none() {
@@ -341,7 +393,15 @@ impl Settings {
             log(note);
         }
         let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), stop: false };
-        let inner = Arc::new(Inner { dir: dir.to_path_buf(), timing, state: Mutex::new(state), wake: Condvar::new(), saving: Mutex::new(()), log });
+        let inner = Arc::new(Inner {
+            dir: dir.to_path_buf(),
+            timing,
+            left_alone: loaded.left_alone,
+            state: Mutex::new(state),
+            wake: Condvar::new(),
+            saving: Mutex::new(()),
+            log,
+        });
         let writing = Arc::clone(&inner);
         let writer = std::thread::Builder::new().name("companions-settings".into()).spawn(move || write_loop(&writing));
         if let Err(e) = &writer {
@@ -451,8 +511,54 @@ pub async fn store_set(
     Ok(())
 }
 
+/// For tests: a file nobody can read, as when another program holds it.
+#[cfg(test)]
+pub(crate) mod testing {
+    use std::fs;
+    use std::path::Path;
+    #[cfg(unix)]
+    use std::path::PathBuf;
+
+    /// The file can't be read while this lives.
+    pub(crate) struct Locked {
+        #[cfg(unix)]
+        path: PathBuf,
+        #[cfg(windows)]
+        _open: fs::File,
+    }
+
+    impl Locked {
+        #[cfg(unix)]
+        pub(crate) fn new(path: &Path) -> Locked {
+            allow(path, false).unwrap();
+            Locked { path: path.to_path_buf() }
+        }
+
+        /// Opened without sharing it: it can be neither read nor moved.
+        #[cfg(windows)]
+        pub(crate) fn new(path: &Path) -> Locked {
+            use std::os::windows::fs::OpenOptionsExt;
+            Locked { _open: fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap() }
+        }
+    }
+
+    #[cfg(unix)]
+    fn allow(path: &Path, yes: bool) -> std::io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(if yes { 0o600 } else { 0 }))
+    }
+
+    #[cfg(unix)]
+    impl Drop for Locked {
+        fn drop(&mut self) {
+            let _ = allow(&self.path, true);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::testing::Locked;
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -667,6 +773,105 @@ mod tests {
             opened.settings.flush().unwrap();
             assert_eq!(saved_values(&dir)["activity"], json!("calm"));
             assert!(dir.file(CORRUPT).exists());
+        }
+    }
+
+    const GOOD: &str = r#"{ "version": 1, "values": { "activity": "calm" } }"#;
+
+    #[test]
+    fn a_file_another_program_holds_for_a_moment_is_read_after_all() {
+        let dir = Folder::new("held");
+        dir.write(FILE, GOOD);
+        // Held at the first try, let go before the second.
+        let mut lock = Some(Locked::new(&dir.file(FILE)));
+        let mut tries = Vec::new();
+        let loaded = load_with(&dir.0, || {
+            let read = read_bounded(&dir.file(FILE));
+            tries.push(read.is_ok());
+            drop(lock.take());
+            read
+        });
+        assert_eq!(tries, [false, true]);
+        assert_eq!(loaded.values["activity"], "calm");
+        assert!(!loaded.fresh && !loaded.left_alone && loaded.notes.is_empty());
+
+        let (log, lines) = recording();
+        let opened = Settings::open(&dir.0, manual(), log);
+        assert!(!opened.fresh);
+        assert_eq!(opened.settings.get("activity").as_deref(), Some("calm"));
+        assert_eq!(dir.read(FILE).as_deref(), Some(GOOD));
+        assert!(lines.lock().unwrap().is_empty() && !dir.file(CORRUPT).exists());
+        opened.settings.set("activity", "lively").unwrap();
+        opened.settings.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("lively"), "and saving goes on as ever");
+    }
+
+    #[test]
+    fn a_file_that_goes_away_while_it_is_tried_again_is_no_first_start() {
+        let dir = Folder::new("goes-away");
+        let mut kinds = [io::ErrorKind::PermissionDenied, io::ErrorKind::NotFound].into_iter();
+        let loaded = load_with(&dir.0, || Err(kinds.next().unwrap().into()));
+        assert!(!loaded.fresh, "its settings are only out of reach");
+        assert!(loaded.left_alone, "nothing is written where it may be back in a moment");
+
+        let loaded = load_with(&dir.0, || Err(io::ErrorKind::NotFound.into()));
+        assert!(loaded.fresh && !loaded.left_alone, "no file at all is one");
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_left_alone_and_there_at_the_next_start() {
+        let dir = Folder::new("left-alone");
+        dir.write(FILE, GOOD);
+        let lock = Locked::new(&dir.file(FILE));
+        let (log, lines) = recording();
+        let timing = Timing { quiet: Duration::from_millis(10), at_most: Duration::from_millis(20), retry: Duration::from_millis(10) };
+        let opened = Settings::open(&dir.0, timing, log);
+        drop(lock);
+        assert!(!opened.fresh, "not a first start");
+        let s = opened.settings;
+        assert!(s.values().is_empty(), "defaults");
+        let line = lines.lock().unwrap()[0].clone();
+        assert_eq!((&line["problem"], &line["kept_as"], &line["saving"]), (&json!("unreadable"), &Value::Null, &json!(false)));
+
+        // Changes hold while the app runs. The writer gives up on them instead of trying for ever.
+        assert_eq!(s.set("activity", "lively"), Ok(true));
+        assert_eq!(s.get("activity").as_deref(), Some("lively"));
+        assert!(wait_for(|| s.inner.lock().pending.first.is_none(), Duration::from_secs(2)));
+        assert!(s.flush().is_err(), "whoever has to know that it is saved hears that it isn't");
+        s.set("language", "de").unwrap();
+        s.close();
+        assert_eq!(dir.read(FILE).as_deref(), Some(GOOD));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1, "and there is no copy of it");
+        // The next start finds every setting.
+        let again = open(&dir);
+        assert_eq!(again.settings.get("activity").as_deref(), Some("calm"));
+        again.settings.set("activity", "still").unwrap();
+        again.settings.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("still"));
+    }
+
+    #[test]
+    fn a_damaged_or_newer_file_that_cannot_be_kept_aside_is_left_alone_too() {
+        for (name, text, aside) in [
+            ("damaged-stays", "{ half a fi", CORRUPT),
+            ("newer-stays", r#"{ "version": 2, "values": {} }"#, "settings.v2.json"),
+        ] {
+            let dir = Folder::new(name);
+            dir.write(FILE, text);
+            fs::create_dir(dir.file(aside)).unwrap();
+            fs::write(dir.file(aside).join("in the way"), "").unwrap();
+            let s = open(&dir).settings;
+            s.set("activity", "calm").unwrap();
+            assert!(s.flush().is_err(), "{name}");
+            s.close();
+            assert_eq!(dir.read(FILE).as_deref(), Some(text), "{name}");
+            // Once there is room for it, it is kept aside and saving goes on.
+            fs::remove_dir_all(dir.file(aside)).unwrap();
+            let s = open(&dir).settings;
+            assert_eq!(dir.read(aside).as_deref(), Some(text), "{name}");
+            s.set("activity", "calm").unwrap();
+            s.flush().unwrap();
+            assert_eq!(saved_values(&dir)["activity"], json!("calm"), "{name}");
         }
     }
 

@@ -684,15 +684,22 @@ try {
     const waved = await page.eval("return Companions.wave('clawd');");
     await sleep(1600);
     check(waved && await onHold() && await where() === at, 'page API: it waves on hold, and stays on hold');
-    await page.eval("Companions.hold('clawd', false);");
-    await sleep(100);                                     // regions() are as of the last frame
-    const released = !(await onHold());
-    let carried = false;
-    for (let i = 0; i < 12 && !carried; i++) {
-      await present();
-      carried = await page.waitFor(`return Companions.regions().some(q => q.id === 'clawd' && [Math.round(q.x), Math.round(q.y)].join() !== ${JSON.stringify(at)});`, 2500);
-    }
-    check(released && carried, 'page API: hold(id, false) lets it carry on', `released ${released}, moved ${carried}`);
+    // Let go, it carries on with its own life: it rests (free), then does something of its own (not
+    // free). What that is, and so whether it moves, is up to chance: it may think, or look about from
+    // a seat it can't walk along. Watched frame by frame, as a short thing falls between two looks.
+    await present();
+    const next = await page.eval(`
+      const me = () => Companions.regions().find(q => q.id === 'clawd');
+      let kept = true, free = null;
+      const until = async (ms, seen) => { for (const end = performance.now() + ms; performance.now() < end;) { await new Promise(requestAnimationFrame); if (seen(me())) return true; } return false; };
+      await until(1000, r => { if (!r?.onHold || r.free) kept = false; });   // still on hold, in every frame
+      Companions.hold('clawd', false);
+      const start = performance.now(), sec = () => ((performance.now() - start) / 1000).toFixed(1);
+      if (await until(5000, r => r?.free && !r.onHold)) free = sec();
+      const own = free !== null && await until(30000, r => r && !r.free);
+      return { kept, free, own: own ? sec() : null };`);
+    check(next.kept && next.free !== null && next.own !== null, 'page API: hold(id, false) lets it carry on',
+      `on hold until then ${next.kept}, free after ${next.free} s, something of its own after ${next.own} s`);
     // It lets go by itself: picked up, taken off the page, destroy().
     await free();
     await page.eval("Companions.hold('clawd');");

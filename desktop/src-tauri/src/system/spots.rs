@@ -253,7 +253,11 @@ fn spread<T: Copy>(items: &[T], n: usize) -> Vec<T> {
 
 /// Of the windows `allowed` lets through: the foreground window, then up to `back` windows behind
 /// it that show the most (windows left out still cover the ones behind them).
+/// Our own settings window is among a snapshot's windows but is never looked into: its top is its
+/// only place, and it isn't an app in the list of where companions go.
 pub fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
+    let own = std::process::id();
+    let allowed = |w: &AppWindow| w.pid != own && allowed(w);
     let mut out: Vec<&AppWindow> = snapshot.windows.iter().filter(|w| Some(w.id) == snapshot.foreground && allowed(w)).collect();
     let mut rest: Vec<(&AppWindow, i64)> = snapshot
         .windows
@@ -1487,6 +1491,10 @@ mod tests {
         // what is behind it.
         let ids: Vec<u64> = order(&snap, 4, |w| w.id != 3).iter().map(|w| w.id).collect();
         assert_eq!(ids, [2, 1]);
+        // Nor is our own settings window, in front or not.
+        let mut ours = snap.clone();
+        ours.windows[2].pid = std::process::id();
+        assert_eq!(order(&ours, 4, |_| true).iter().map(|w| w.id).collect::<Vec<_>>(), [2, 1]);
     }
 
     // ---------- web pages ----------

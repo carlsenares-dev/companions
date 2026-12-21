@@ -23,6 +23,10 @@ export const castleScale = () => home()?.scale ?? Math.min(env.S, 6);
 export const castleLeft = () => home()?.x ?? env.W;
 export const castleDoorX = () => home()?.doorX ?? env.W / 2;
 export const viewport = () => current.viewport || { width: env.W, height: env.H };
+// Where the screen begins for companions, when the host says so (`ceiling`): what lies above that row
+// doesn't show (a Mac's menu bar and its camera notch), so nobody rests where its body would reach
+// above it (clearsTop in companion.js). Null: the host doesn't say, and only the screen's edge counts.
+export const ceiling = () => current.ceiling ?? null;
 
 // The color behind a point of the screen, '#RRGGBB', when the host can tell: its optional
 // colorAt(x, y), which may answer later (a promise: another process may have to look). Null when
@@ -75,7 +79,7 @@ const zOf = ownerId => windowList().find(w => w.id === ownerId)?.z ?? -Infinity;
 // The floor is behind every window unless the host says what it lies on (a desktop taskbar).
 const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
 function coveredAt(x, y, z, wins) {
-  if (x < 0 || x > env.W || y < 0 || y > env.H) return true;
+  if (x < 0 || x > env.W || y < (ceiling() ?? 0) || y > env.H) return true;
   return wins.some(w => w.z > z && x >= w.l && x < w.r && y >= w.t && y < w.b);
 }
 export function visibleOn(ledge, x, y, s, wins = windowList()) {
@@ -90,13 +94,14 @@ export const showsAt = (ledge, x, y, wins = windowList()) => !coveredAt(x, y, zO
 // ---------- open air ----------
 // Empty space to fly around in: a box of the screen ({ l, t, r, b }) that is between the floor's
 // ends (a host can narrow the floor: the website keeps its settings button's corner free), below
-// the top, above the floor (floor: false leaves that out) and off every occluder (windows; a web
-// page's boxes, images, controls and lines of text) except those in `skip` (their ids). A world
-// can say there is none at all (air: false: a web page while a modal dialog is open).
+// the top (the ceiling, if there is one), above the floor (floor: false leaves that out) and off
+// every occluder (windows; a web page's boxes, images, controls and lines of text) except those in
+// `skip` (their ids). A world can say there is none at all (air: false: a web page while a modal
+// dialog is open).
 export function openAir(box, { skip = null, floor = true } = {}) {
   if (current.air === false) return false;
   const f = FLOOR.geom();
-  if (box.l < Math.max(0, f.x1) || box.r > Math.min(env.W, f.x2) || box.t < 0 || (floor && box.b > f.y)) return false;
+  if (box.l < Math.max(0, f.x1) || box.r > Math.min(env.W, f.x2) || box.t < (ceiling() ?? 0) || (floor && box.b > f.y)) return false;
   return !windowList().some(w => overlaps(w, box) && !skip?.has(w.id));
 }
 const overlaps = (w, box) => w.r > box.l && w.l < box.r && w.b > box.t && w.t < box.b;
@@ -174,17 +179,28 @@ export function visibleUnder(under, x, y, s, wins = windowList()) {
 }
 
 // ---------- falling: the highest visible surface below a point ----------
+// `ok(ledge)` leaves out surfaces (those it can't land on: landsOn in companion.js); the floor always counts.
 export function surfaceBelow(x, y, ledges = discoverLedges(), wins = windowList(), ok = null) {
+  return nearestSurface(x, y - 2, Infinity, ledges, wins, ok) || { ledge: FLOOR, g: FLOOR.geom() };
+}
+// The lowest visible surface between two heights at x (a body's head and feet: what it is let go
+// across), or null.
+export const surfaceAcross = (x, top, bottom, ok = null) => nearestSurface(x, bottom, top, discoverLedges(), windowList(), ok);
+
+// The visible surface at x closest to the height `from`, from there to the height `to`; null when
+// there is none. Every companion that falls asks this, so what a glance at its place rules out goes
+// first, and whether a window covers it (a look through all of them) comes last.
+function nearestSurface(x, from, to, ledges, wins, ok) {
+  const top = Math.min(from, to), bottom = Math.max(from, to), away = g => Math.abs(g.y - from);
   let best = null;
   for (const l of ledges) {
     if (l.kind === 'pill' || l.kind === 'text') continue;   // falls land on solid things
-    if (ok && l !== FLOOR && !ok(l)) continue;               // ...it fits on (see fits() in companion.js)
     const g = l.geom();
-    if (!g || x < g.x1 || x > g.x2 || g.y < y - 2) continue;
-    if (l !== FLOOR && coveredAt(x, g.y + 1, zOf(l.ownerId), wins)) continue;
-    if (!best || g.y < best.g.y) best = { ledge: l, g };
+    if (!g || x < g.x1 || x > g.x2 || g.y < top || g.y > bottom || (best && away(g) >= away(best.g))) continue;
+    if (l !== FLOOR && ((ok && !ok(l)) || coveredAt(x, g.y + 1, zOf(l.ownerId), wins))) continue;
+    best = { ledge: l, g };
   }
-  return best || { ledge: FLOOR, g: FLOOR.geom() };
+  return best;
 }
 
 // ---------- routes made of small steps ----------

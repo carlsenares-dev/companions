@@ -78,6 +78,7 @@ const CASES = {
       const bad = [], ok = (cond, msg) => { if (!cond) bad.push(msg); };
       const title = __t.rect('#title'), top = __t.of('#title').find(s => s.id.endsWith(':h'));
       ok(top && top.y > title.t && top.y < title.t + 16 && top.x1 >= title.l - 1, 'the h1 has a top edge on its text');
+      // (Its first line ends at a <br>: where a line wraps, and so the room after it, depends on the font.)
       ok(__t.has('#title', ':t0'), 'the h1 has a seat at the end of its line');
       // The seat starts right after the last word and is only as long as the widest companion needs:
       // companions sit at that end (at), never somewhere along the empty rest of the line.
@@ -112,6 +113,13 @@ const CASES = {
       ok(__world.world.stats().scans > scans, 'a change to the page discovers it again');
       ok(before === after, 'ids stay the same across a rediscovery');
       scrollTo(0, 0); await __t.frames(3);
+      // A page that rewrites its heading into more lines: it has its spots again, one seat per line, also
+      // when somebody asks for spots after the change and before it's discovered.
+      const text = part => [document.createElement('br'), part];
+      document.querySelector('#title').replaceChildren('How long ago', ...text('the river'), ...text('learned to read'));
+      await null; __world.world.snapshot();
+      ok(await __t.until(() => [':h', ':t0', ':t1', ':t2'].every(spot => __t.has('#title', spot)), 4000),
+        `a heading rewritten into more lines has its spots again (${__t.of('#title').map(s => s.id)})`);
       return bad;
     });
     return bad;

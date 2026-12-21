@@ -2,12 +2,12 @@
 import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { OUTFITS } from '../engine/outfits.js';
-import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, heightOf, insideMargin, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { pace, ACTIVITY, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
-import { travelTo, arrive, fallDown, baseOf } from '../engine/travel.js';
+import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
@@ -160,14 +160,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
       if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
-      me.moving = false; me.dest = null; me.held = false; me.sleeping = false; me.dancing = false;
+      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
       if (me.anchor && !spotPoint(me, me.anchor)) me.anchor = null;
       if (snap && !me.anchor && !me.atHome) {
-        const below = surfaceBelow(me.x, me.y - 1), g = below.g, s = env.S;
-        arrive(me, { ledge: below.ledge, dx: clamp(me.x, g.x1 + 9 * s, Math.max(g.x1 + 9 * s, g.x2 - 9 * s)) - g.x1, rest: 'stand' });
+        arrive(me, spotUnder(me, surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l))));
       }
       resetPose(me);
       if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
@@ -381,6 +380,20 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
 
     // ---------- the frame loop ----------
+    // Whether what it is on, moves along (me.along) or is going to has risen so close to the top of the
+    // screen that its whole body wouldn't show up there any more (a window zoomed or gone full screen).
+    const tooHigh = me => [me.anchor && baseOf(me.anchor), me.along, me.dest && baseOf(me.dest)]
+      .some(l => l && l.kind !== 'air' && !clearsTop(me, l));
+
+    // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
+    // or went). Smaller steps, and those of a window made bigger, just take along whoever is on it.
+    let ground = null, floorJumped = false;
+    function watchFloor() {
+      const { x1, y } = FLOOR.geom(), was = ground;
+      ground = { x1, y, W: env.W, H: env.H };
+      floorJumped = !!was && was.W === env.W && was.H === env.H && Math.max(Math.abs(x1 - was.x1), Math.abs(y - was.y)) > 4 * env.S;
+    }
+
     function follow(me, now) {
       if (options.ride) {
         let spot = me.dest || me.anchor;
@@ -412,20 +425,28 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (me.rideHidden) { me.rideHidden = false; me.alpha = 1; }
         me.riding = false;
       }
-      if (!me.anchor || me.moving || me.held || me.atHome) return;
-      const pt = spotPoint(me, me.anchor), hang = me.anchor.rest === 'hang';
-      // What it sat on went away or shrank: it falls. Hanging under something, it lets go as soon
-      // as that moves.
-      if (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1)) {
-        const previous = me.anchor;
+      if (me.held || me.atHome) return;
+      const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
+      const pt = resting ? spotPoint(me, me.anchor) : null;
+      // What it sat on went away or shrank: it falls. So it does, resting or under way, awake or asleep,
+      // once that is too high up: from where it is, before it is carried up there. Hanging under
+      // something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
+      // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
+      const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
+      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || offFloor || tooHigh(me)) {
+        const previous = me.anchor || me.dest;
         if (hang) letGo(me); else me.anchor = null;
+        me.y -= me.jump;                                       // (in the middle of a hop)
+        me.jump = 0; me.dest = me.along = null;
         if (!place(me, 'lost', previous)) run(me, g => fallDown(g), { snap: false });
         return;
       }
+      if (!resting) return;
+      const base = baseOf(me.anchor);
       me.x = pt.x; me.y = pt.y;
       if (now > (me.nextVis || 0)) {
         me.nextVis = now + 700;
-        const off = pt.y < (hang ? 0 : 6 * me.s) || pt.y > env.H + 2 || pt.x < 0 || pt.x > env.W, base = baseOf(me.anchor);
+        const off = pt.y < (hang ? 0 : 6 * me.s) || pt.y > env.H + 2 || pt.x < 0 || pt.x > env.W;
         // Up in the air (engine/wander.js) its whole body must stay in open air; when a window or the
         // page's text comes under it, it moves on at once rather than hang over it until its next move.
         const air = base.kind === 'air';
@@ -462,6 +483,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       loopFrame = frame(loop);                                 // first, so there's a next one whatever happens in this one
       refreshWorld();
       resizeCanvas();
+      watchFloor();
       for (const me of [...cast]) {
         try {
           blink(me, now); morph(me, now); follow(me, now); gaze(me);
@@ -625,7 +647,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         else run(me, g => acts.clicked(g));
       }
     }
-    const land = g => place(g.me, 'dropped') || fallDown(g);      // let go: the host places it, or it falls
+    // Let go: the host places it, or it goes to what is nearest to its feet (fallDown).
+    async function land(g) {
+      if (!place(g.me, 'dropped')) await fallDown(g, { dropped: true });
+    }
     function hitRegions() {
       return cast.filter(me => me.bbox && me.alpha >= 0.5 && !me.atHome).map(me => {
         const b = me.bbox; return { id: me.design.id, x: b.l - 4, y: b.t - 4, width: b.r - b.l + 8, height: b.b - b.t + 8 };
@@ -666,7 +691,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (!g) continue;
         const opening = { ledge, dx: (g.x2 - g.x1) * clamp(initial.at ?? 0.5, 0, 1), rest: initial.rest ?? 'stand' };
         if (!options.checkInitialSpots) return opening;
-        const s = spotScale(me, opening), half = g.inside ? insideMargin(me, s) : 9 * s;
+        const s = spotScale(me, opening), half = marginOn(me, g, s);
         const taken = cast.some(o => o !== me && [o.anchor, o.dest].some(a => a && baseOf(a).id === ledge.id));
         if (g.x2 - g.x1 < 2 * half || !fits(me, ledge) || taken) continue;
         opening.dx = clamp(g.x1 + opening.dx, g.x1 + half, g.x2 - half) - g.x1;
@@ -878,7 +903,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       me.anchor = null; me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
       const ptr = { x, y, down: true };
       gesture = { id: pointerId, me, start: { x, y }, ptr, dragging: true };
-      run(me, g => acts.dragged(g, ptr), { snap: false });
+      run(me, g => acts.dragged(g, ptr, land), { snap: false });
       return true;
     }
     // Off screen at once without a trace (handed to another runtime).

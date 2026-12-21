@@ -4,8 +4,8 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, seatX, resetPose, handPoint, cast } from './companion.js';
-import { planRoute, surfaceBelow, FLOOR, floorY, windowList, visibleOn } from './world.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, seatX, resetPose, handPoint, cast } from './companion.js';
+import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
 import * as fx from './particles.js';
@@ -110,13 +110,24 @@ export async function upInstead(spot, g, from) {
 }
 
 // ---------- walking and hopping ----------
+// A move along a surface, or a hop onto one, with me.along saying which. A host's surface can rise so
+// close to the top of the screen meanwhile that nobody can be up there: the runtime looks every frame
+// (follow), at this as at where it is going (me.dest), and lets it fall before it is carried up.
+async function movingOn(me, ledge, move) {
+  const before = me.along;
+  me.along = ledge;
+  try { return await move(); } finally { me.along = before; }
+}
+
 // How it walks along a surface depends on its walk style (see catalog.js): Clawd and the app
 // companions shuffle sideways facing you, animals and figures with a side view turn and walk in
 // profile with their legs swinging, rollers roll, fliers glide, hoppers hop, and one that can't walk
 // goes its own way.
 // style: a walk style to use instead of its design's (its own way of walking can walk an engine
 // style with something of its own added: Persephone's flowers).
-export async function walkOn(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.design) } = {}) {   // stayTurned: it doesn't turn back to face you
+// stayTurned: it doesn't turn back to face you.
+export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, () => walk(ledge, toX, g, options));
+async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.design) } = {}) {
   const me = g.me;
   let geo = ledge.geom();
   if (!geo) return false;
@@ -227,7 +238,7 @@ async function followRoute(route, spot, g) {
     await wait(rand(60, 180), g);
     const to = st.to.geom();
     if (!to) return false;
-    const ok = await hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S));
+    const ok = await movingOn(me, st.to, () => hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S)));
     if (!ok) return false;
   }
   const pt = spotPoint(me, spot);
@@ -235,11 +246,23 @@ async function followRoute(route, spot, g) {
 }
 
 // ---------- falling (dropped, or the surface went away) ----------
-export async function fallDown(g) {
-  const me = g.me;
-  const s = me.s, below = surfaceBelow(me.x, me.y + 1, undefined, undefined, l => fits(me, l)), gg = below.g;
-  const x = seatX(me, gg, spotScale(me, { ledge: below.ledge })) ?? clamp(me.x, gg.x1 + 9 * s, Math.max(gg.x1 + 9 * s, gg.x2 - 9 * s));
-  const spot = { ledge: below.ledge, dx: x - gg.x1, rest: below.ledge === FLOOR || airborne(me.design) ? 'stand' : chance(0.7) ? 'sit' : 'stand' };   // (one that floats hovers there)
+// The spot under it on a surface it lands on (surfaceBelow with landsOn): its own x, or the nearest to
+// it that keeps its margin from the ends (the middle of a floor too short for that); a seat's one place.
+export function spotUnder(me, { ledge, g }, rest = 'stand') {
+  const s = spotScale(me, { ledge }), half = Math.min(marginOn(me, g, s), (g.x2 - g.x1) / 2);
+  return { ledge, dx: (seatX(me, g, s) ?? clamp(me.x, g.x1 + half, g.x2 - half)) - g.x1, rest };
+}
+
+// `dropped`: the person let go of it. What they aimed at is what is nearest to its feet: a surface
+// across its body, between its head and its feet, if that is nearer than the next one below. Then it
+// gets up onto it.
+export async function fallDown(g, { dropped = false } = {}) {
+  const me = g.me, s = me.s, lands = l => landsOn(me, l);
+  let to = surfaceBelow(me.x, me.y + 1, undefined, undefined, lands);
+  const across = dropped && surfaceAcross(me.x, me.y - (me.shape.bh + me.shape.leg) * s, me.y, lands);
+  if (across && me.y - across.g.y < Math.abs(to.g.y - me.y)) to = across;
+  const gg = to.g, spot = spotUnder(me, to, to.ledge === FLOOR || airborne(me.design) ? 'stand' : chance(0.7) ? 'sit' : 'stand');   // (one that floats hovers there)
+  const x = gg.x1 + spot.dx;
   me.moving = true; me.dest = spot; me.anchor = null;
   const h = gg.y - me.y;
   // A long fall: a flier (or one that can't walk) goes its own way down; the others open a
@@ -260,6 +283,9 @@ export async function fallDown(g) {
     pulse(me, 'squash');
     fx.burst(me.x, me.y, s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 320);
     await wait(160, g);
+  } else if (h < -1) {                                       // up onto it
+    const x0 = me.x, y0 = me.y;
+    await animate(120, g, t => { const end = spotPoint(me, spot) || { x, y: gg.y }; me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t); });
   }
   arrive(me, spot);
 }

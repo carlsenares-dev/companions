@@ -372,6 +372,10 @@ pub struct Power {
 #[serde(rename_all = "camelCase")]
 pub struct World {
     pub viewport: Viewport,
+    /// Where the screen begins for companions: the bottom of the menu bar (or of a taskbar at the
+    /// top), else 0. Nobody stands where their body would reach above it, on any kind of surface
+    /// (`clearsTop` in engine/companion.js).
+    pub ceiling: f64,
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
@@ -501,8 +505,9 @@ pub fn taskbar_key(id: u64) -> String {
 /// there is no such monitor. `inset` (logical pixels) is trimmed from both ends of every window's
 /// top edge, so nobody stands on a rounded corner. Every window that reaches into this monitor is
 /// included, in this monitor's coordinates; edges and rectangles are clipped to the monitor.
-/// Whether an edge is hidden behind another window is left to the engine. No surface lets a
-/// companion reach into a monitor's cutout (`around_cutouts`).
+/// Whether an edge is hidden behind another window is left to the engine, and so is whether a
+/// companion has room below the ceiling. No surface lets a companion reach into a monitor's
+/// cutout (`around_cutouts`).
 #[cfg(test)]
 pub fn to_world(snapshot: &Snapshot, monitor_id: &str, inset: f64) -> Option<World> {
     let m = snapshot.monitors.iter().find(|m| m.id == monitor_id)?;
@@ -629,7 +634,8 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
-    Some(World { viewport: Viewport { width, height, dpr }, floor, surfaces, occluders })
+    let ceiling = y(m.work.top).clamp(0.0, height);
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders })
 }
 
 /// Every surface made to keep companions out of the monitor's cutouts (`[left, top, right,

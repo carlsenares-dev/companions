@@ -123,6 +123,10 @@ fn the_foreground_window_first_then_those_that_show_the_most() {
     // what is behind it.
     let ids: Vec<u64> = order(&snap, 4, |w| w.id != 3).iter().map(|w| w.id).collect();
     assert_eq!(ids, [2, 1]);
+    // Nor is our own settings window, in front or not.
+    let mut ours = snap.clone();
+    ours.windows[2].pid = std::process::id();
+    assert_eq!(order(&ours, 4, |_| true).iter().map(|w| w.id).collect::<Vec<_>>(), [2, 1]);
 }
 
 #[test]

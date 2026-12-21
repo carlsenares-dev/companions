@@ -83,7 +83,7 @@ fn desktop_space() -> Vec<Listed> {
 
 #[test]
 fn native_full_screen_on_the_notched_display() {
-    let s = build(&[built_in(BELOW_MENU_BAR)], &full_screen_space(), &auto_hide(), OWN, Some(READER), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &full_screen_space(), &auto_hide(), Some(READER), &mut Held::default());
     assert_eq!(s.monitors[0].id, "display:1");
     assert_eq!(s.monitors[0].cutouts, [NOTCH]);
     assert_eq!((s.monitors[0].scale, s.monitors[0].dpr), (1.0, 2.0));
@@ -108,7 +108,7 @@ fn full_screen_stays_while_the_menu_bar_slides_down() {
         entry(302, READER, 0, 0.0, xywh(0, 33, 1512, 40), "Reader", "Reader"),
         entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
     ];
-    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(READER), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), Some(READER), &mut Held::default());
     assert_eq!(ids(&s), [303]);
     assert_eq!(s.fullscreen, ["display:1"]);
 }
@@ -116,7 +116,7 @@ fn full_screen_stays_while_the_menu_bar_slides_down() {
 #[test]
 fn full_screen_holds_while_the_strip_is_away() {
     let monitors = [built_in(BELOW_MENU_BAR)];
-    let full = |list: &[Listed], held: &mut Held| build(&monitors, list, &auto_hide(), OWN, Some(READER), held).fullscreen;
+    let full = |list: &[Listed], held: &mut Held| build(&monitors, list, &auto_hide(), Some(READER), held).fullscreen;
     let mut held = Held::default();
     assert_eq!(full(&full_screen_space(), &mut held), ["display:1"]);
     // While the menu bar is down: a menu open from it, the menu bar items showing, the title bar slid down (alpha 1) and no strip. AppKit makes a new strip once the
@@ -152,13 +152,13 @@ fn a_zoomed_window_with_the_dock_hidden_is_not_full_screen() {
         entry(31, 510, 25, 1.0, xywh(1372, 0, 140, 33), "Centre de contrôle", "ControlCenter"),
         entry(305, 2600, 0, 1.0, xywh(0, 33, 1512, 949), "Photos", "Photos"),
     ];
-    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(2600), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), Some(2600), &mut Held::default());
     assert_eq!(ids(&s), [305]);
     assert!(s.fullscreen.is_empty());
     // A strip of another app above the menu bar doesn't make it full screen either.
     let mut other = list.clone();
     other.insert(0, entry(306, 2700, 26, 0.0, xywh(0, 0, 1512, 33), "Music", "Music"));
-    assert!(build(&[built_in(BELOW_MENU_BAR)], &other, &auto_hide(), OWN, Some(2600), &mut Held::default()).fullscreen.is_empty());
+    assert!(build(&[built_in(BELOW_MENU_BAR)], &other, &auto_hide(), Some(2600), &mut Held::default()).fullscreen.is_empty());
 }
 
 #[test]
@@ -168,15 +168,15 @@ fn a_window_over_the_whole_display_is_full_screen() {
     let small = entry(2, 78, 0, 1.0, xywh(100, 100, 300, 200), "Notes", "Notes");
     let big = entry(3, 79, 0, 1.0, xywh(0, 33, 1000, 900), "Mail", "Mail");
     let monitors = [built_in(BELOW_MENU_BAR)];
-    assert_eq!(build(&monitors, &[video.clone()], &auto_hide(), OWN, Some(77), &mut Held::default()).fullscreen, ["display:1"]);
+    assert_eq!(build(&monitors, &[video.clone()], &auto_hide(), Some(77), &mut Held::default()).fullscreen, ["display:1"]);
     // A small window in front of it is fine; one taking half the display or more is what people see.
-    assert_eq!(build(&monitors, &[small, video.clone()], &auto_hide(), OWN, Some(78), &mut Held::default()).fullscreen, ["display:1"]);
-    assert!(build(&monitors, &[big, video], &auto_hide(), OWN, Some(79), &mut Held::default()).fullscreen.is_empty());
+    assert_eq!(build(&monitors, &[small, video.clone()], &auto_hide(), Some(78), &mut Held::default()).fullscreen, ["display:1"]);
+    assert!(build(&monitors, &[big, video], &auto_hide(), Some(79), &mut Held::default()).fullscreen.is_empty());
 }
 
 #[test]
 fn the_desktop_with_stage_manager() {
-    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), OWN, Some(NOTES), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), Some(NOTES), &mut Held::default());
     // Thumbnails in the strip, Stage Manager's own frames and icons, menu bar items and the
     // cursor's bubble are left out.
     assert_eq!(ids(&s), [401, 402]);
@@ -192,11 +192,15 @@ fn the_desktop_with_stage_manager() {
 fn windows_people_would_not_call_windows() {
     let monitors: Vec<Monitor> = [built_in(BELOW_MENU_BAR)].iter().map(monitor).collect();
     let stage = vec![xywh(40, 200, 130, 110)];
-    let why = |w: Listed| skip_reason(&w, &stage, &monitors, OWN);
+    let why = |w: Listed| skip_reason(&w, &stage, &monitors);
     let app = |bounds| entry(1, 50, 0, 1.0, bounds, "App", "App");
     assert_eq!(why(app(xywh(100, 100, 400, 300))), None);
     assert_eq!(why(entry(1, 50, 3, 1.0, xywh(100, 100, 400, 300), "App", "App")), Some("layer"));
-    assert_eq!(why(entry(1, OWN, 0, 1.0, xywh(100, 100, 400, 300), "Companions", "companions")), Some("own process"));
+    // Our own settings window counts, our overlays (a level of their own) and menus don't.
+    let ours = |layer, bounds| why(entry(1, OWN, layer, 1.0, bounds, "Companions", "companions"));
+    assert_eq!(ours(0, xywh(240, 100, 1040, 860)), None);
+    assert_eq!(ours(21, SCREEN), Some("layer"));
+    assert_eq!(ours(101, xywh(1000, 34, 140, 120)), Some("layer"));
     assert_eq!(why(entry(1, 50, 0, 0.0, xywh(100, 100, 400, 300), "App", "App")), Some("transparent"));
     assert_eq!(why(app(xywh(100, 100, 39, 300))), Some("tiny"));
     assert_eq!(why(app(xywh(100, 100, 300, 23))), Some("tiny"));
@@ -217,44 +221,66 @@ fn windows_people_would_not_call_windows() {
 fn active_follows_the_frontmost_app() {
     let list = desktop_space();
     // An app without a window on screen (Finder with its windows closed) gets an id of its own.
-    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(4242), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), Some(4242), &mut Held::default());
     assert_eq!(s.active, Some(APP_ID | 4242));
     assert_eq!(s.foreground, None);
     // Calendar behind Notes: its front-most window.
-    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(CALENDAR), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), Some(CALENDAR), &mut Held::default());
     assert_eq!((s.foreground, s.active), (Some(402), Some(402)));
     // An app showing only a menu (layer 101): that menu.
     let mut menu = list.clone();
     menu.insert(0, entry(8000, 4242, 101, 1.0, xywh(500, 40, 200, 300), "Menu", ""));
-    let s = build(&[built_in(BELOW_MENU_BAR)], &menu, &auto_hide(), OWN, Some(4242), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &menu, &auto_hide(), Some(4242), &mut Held::default());
     assert_eq!((s.foreground, s.active), (None, Some(8000)));
-    // Our own window has the focus: it is active but no window of the snapshot.
+    // Our own settings window has the focus: a window like any other, a place to stand too.
     let mut own = list;
     own.insert(0, entry(9000, OWN, 0, 1.0, xywh(300, 200, 400, 500), "Companions", "companions"));
-    let s = build(&[built_in(BELOW_MENU_BAR)], &own, &auto_hide(), OWN, Some(OWN), &mut Held::default());
-    assert_eq!((s.foreground, s.active), (None, Some(9000)));
-    assert!(build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), OWN, None, &mut Held::default()).active.is_none());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &own, &auto_hide(), Some(OWN), &mut Held::default());
+    assert_eq!((s.foreground, s.active), (Some(9000), Some(9000)));
+    assert!(to_world(&s, "display:1", 4.0).unwrap().surfaces.iter().any(|e| e.owner_id == "win:2328" && e.y == 200.0));
+    assert!(build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), None, &mut Held::default()).active.is_none());
 }
 
 #[test]
 fn a_dock_that_stays_up_is_its_strip() {
-    let bottom = build(&[built_in(Rect::new(0, 33, 1512, 912))], &[], &stays_up(), OWN, None, &mut Held::default());
+    let bottom = build(&[built_in(Rect::new(0, 33, 1512, 912))], &[], &stays_up(), None, &mut Held::default());
     let t = &bottom.taskbars[0];
     assert_eq!((t.id, t.monitor.as_str(), t.edge, t.auto_hide), (DOCK_ID, "display:1", Edge::Bottom, false));
     assert_eq!(t.bounds, Rect::new(0, 912, 1512, 982));
     assert_eq!(t.z, 1);
 
-    let left = build(&[built_in(Rect::new(70, 33, 1512, 982))], &[], &stays_up(), OWN, None, &mut Held::default());
+    let left = build(&[built_in(Rect::new(70, 33, 1512, 982))], &[], &stays_up(), None, &mut Held::default());
     assert_eq!((left.taskbars[0].edge, left.taskbars[0].bounds), (Edge::Left, Rect::new(0, 33, 70, 982)));
-    let right = build(&[built_in(Rect::new(0, 33, 1442, 982))], &[], &stays_up(), OWN, None, &mut Held::default());
+    let right = build(&[built_in(Rect::new(0, 33, 1442, 982))], &[], &stays_up(), None, &mut Held::default());
     assert_eq!((right.taskbars[0].edge, right.taskbars[0].bounds), (Edge::Right, Rect::new(1442, 33, 1512, 982)));
     // No strip anywhere and not hiding: no NSScreen reading yet (work == bounds), or no Dock.
-    assert!(build(&[built_in(SCREEN)], &[], &stays_up(), OWN, None, &mut Held::default()).taskbars.is_empty());
+    assert!(build(&[built_in(SCREEN)], &[], &stays_up(), None, &mut Held::default()).taskbars.is_empty());
+}
+
+#[test]
+fn the_floor_over_a_full_screen_app_is_the_screens_bottom_edge() {
+    // Someone whose Dock stays up, at the bottom or at a side, should the visible frame still
+    // leave its strip out in the full-screen app's Space.
+    for work in [Rect::new(0, 33, 1512, 912), Rect::new(70, 33, 1512, 982)] {
+        let s = build(&[built_in(work)], &full_screen_space(), &stays_up(), Some(READER), &mut Held::default());
+        assert_eq!(s.fullscreen, ["display:1"]);
+        assert!(s.taskbars.is_empty(), "no Dock there");
+        let world = to_world(&s, "display:1", 4.0).unwrap();
+        assert_eq!((world.floor.x1, world.floor.x2, world.floor.y), (0.0, 1512.0, 980.0));
+        // In front of the full-screen window, and nobody reaches above the menu bar's strip.
+        assert!(world.occluders.iter().all(|o| o.z < world.floor.z));
+        assert_eq!(world.ceiling, 33.0);
+    }
+    // The same Dock on another display stays where it is.
+    let second = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 25, 1920, 985), scale: 1.0, notch: None };
+    let s = build(&[built_in(BELOW_MENU_BAR), second], &full_screen_space(), &stays_up(), Some(READER), &mut Held::default());
+    assert_eq!(s.fullscreen, ["display:1"]);
+    assert_eq!((s.taskbars[0].monitor.as_str(), s.taskbars[0].bounds), ("display:2", xywh(1512, 1010, 1920, 70)));
 }
 
 #[test]
 fn a_hidden_dock_waits_outside_its_monitor() {
-    let s = build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), OWN, None, &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), None, &mut Held::default());
     let t = &s.taskbars[0];
     assert_eq!((t.monitor.as_str(), t.edge, t.auto_hide), ("display:1", Edge::Bottom, true));
     assert_eq!(t.bounds, Rect::new(0, 982, 1512, 982 + 60));
@@ -262,7 +288,7 @@ fn a_hidden_dock_waits_outside_its_monitor() {
     // On the left, from the settings; on the monitor that keeps a few points for it, if one does.
     let left = DockPrefs { edge: Edge::Left, ..auto_hide() };
     assert_eq!(
-        build(&[built_in(BELOW_MENU_BAR)], &[], &left, OWN, None, &mut Held::default()).taskbars[0].bounds,
+        build(&[built_in(BELOW_MENU_BAR)], &[], &left, None, &mut Held::default()).taskbars[0].bounds,
         Rect::new(-60, 33, 0, 982)
     );
     let side = Display {
@@ -273,7 +299,7 @@ fn a_hidden_dock_waits_outside_its_monitor() {
         scale: 1.0,
         notch: None,
     };
-    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &auto_hide(), OWN, None, &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &auto_hide(), None, &mut Held::default());
     assert_eq!((s.taskbars[0].monitor.as_str(), s.taskbars[0].edge), ("display:2", Edge::Bottom));
     assert_eq!(s.taskbars[0].bounds, Rect::new(1512, 1080, 3432, 1140));
 }
@@ -289,7 +315,7 @@ fn the_dock_on_a_second_display() {
         scale: 1.0,
         notch: None,
     };
-    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &stays_up(), OWN, None, &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &stays_up(), None, &mut Held::default());
     assert_eq!(s.monitors[1].id, "display:3");
     assert!(!s.monitors[1].primary && s.monitors[0].primary);
     let t = &s.taskbars[0];
@@ -312,7 +338,7 @@ fn a_full_screen_space_on_a_second_display() {
         entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
         entry(600, 81, 0, 1.0, Rect::new(1512, 0, 3432, 1080), "Safari", "Safari"),
     ];
-    let s = build(&[built_in(BELOW_MENU_BAR), side], &list, &auto_hide(), OWN, Some(READER), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &list, &auto_hide(), Some(READER), &mut Held::default());
     assert_eq!(s.fullscreen, ["display:3"]);
 }
 
@@ -383,7 +409,7 @@ fn the_docks_settings() {
 #[test]
 fn the_world_of_the_full_screen_space_and_the_desktop() {
     // The snapshot goes through the shared conversion like on Windows (logical pixels = points).
-    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), OWN, Some(NOTES), &mut Held::default());
+    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), Some(NOTES), &mut Held::default());
     let world = to_world(&s, "display:1", 4.0).unwrap();
     assert_eq!((world.viewport.width, world.viewport.height, world.viewport.dpr), (1512.0, 982.0, 2.0));
     // No Dock up: the floor is just above the bottom, in front of every window.
@@ -400,7 +426,7 @@ fn the_world_of_the_full_screen_space_and_the_desktop() {
     assert_eq!(edge("win:192:2:top"), Some((850.0, 1226.0, 120.0, None, true)));
     assert!(world.occluders.iter().all(|o| !o.id.starts_with("taskbar:")), "the hidden Dock hides nothing");
 
-    let up = build(&[built_in(Rect::new(0, 33, 1512, 912))], &desktop_space(), &stays_up(), OWN, Some(NOTES), &mut Held::default());
+    let up = build(&[built_in(Rect::new(0, 33, 1512, 912))], &desktop_space(), &stays_up(), Some(NOTES), &mut Held::default());
     let world = to_world(&up, "display:1", 4.0).unwrap();
     assert_eq!((world.floor.y, world.floor.z), (912.0, 3));
     let dock = world.occluders.iter().find(|o| o.id == format!("taskbar:{DOCK_ID:x}")).unwrap();
@@ -425,7 +451,7 @@ fn survey() {
     let monitors: Vec<Monitor> = displays.iter().map(monitor).collect();
     let stage = stage_frames(&listed);
     for w in &listed {
-        let verdict = skip_reason(w, &stage, &monitors, std::process::id()).unwrap_or("window");
+        let verdict = skip_reason(w, &stage, &monitors).unwrap_or("window");
         println!(
             "  {:>6} layer {:>11} pid {:>6} alpha {:.2} {:>5},{:>5} {:>5}x{:<5} {:<24} [{}] {}",
             w.id,

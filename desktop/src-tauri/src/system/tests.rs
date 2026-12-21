@@ -263,6 +263,7 @@ fn json_uses_the_runtime_names() {
     snap.foreground = Some(0x2a);
     let world = serde_json::to_value(to_world(&snap, PRIMARY, 4.0).unwrap()).unwrap();
     assert_eq!(world["viewport"], serde_json::json!({ "width": 1920.0, "height": 1080.0, "dpr": 1.0 }));
+    assert_eq!(world["ceiling"], 0.0);
     assert_eq!(world["floor"], serde_json::json!({ "x1": 0.0, "x2": 1920.0, "y": 1032.0, "z": 50, "weight": FLOOR_WEIGHT }));
     assert_eq!(
         world["surfaces"][0],
@@ -298,6 +299,22 @@ fn notched() -> Monitor {
         dpr: 2.0,
         cutouts: vec![Rect::new(665, 0, 850, 32)],
     }
+}
+
+#[test]
+fn the_ceiling_is_the_bottom_of_what_covers_the_top() {
+    let ceiling = |m: Monitor, unit: f64| {
+        let (id, snap) = (m.id.clone(), desktop(vec![m], Vec::new(), Vec::new()));
+        to_world_in(&snap, &id, 0.0, unit).unwrap().ceiling
+    };
+    // A Mac's menu bar, also in a page of device pixels.
+    assert_eq!(ceiling(notched(), 1.0), 33.0);
+    assert_eq!(ceiling(notched(), 0.5), 66.0);
+    // Nothing at the top; a taskbar there; a monitor lower than the primary, at 125 %.
+    assert_eq!(ceiling(primary(Rect::new(0, 0, 1920, 1032)), 1.0), 0.0);
+    assert_eq!(ceiling(primary(Rect::new(0, 48, 1920, 1080)), 1.0), 48.0);
+    assert_eq!(ceiling(laptop(), 1.25), 0.0);
+    assert_eq!(ceiling(Monitor { work: Rect::new(-1920, 180, 0, 1200), ..laptop() }, 1.25), 48.0);
 }
 
 /// An edge's stretch, room and whether bodies stay inside it.

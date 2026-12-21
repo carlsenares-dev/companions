@@ -8,7 +8,7 @@ import { blit, bounds } from './pixels.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight } from './outfits.js';
-import { pillWallX } from './world.js';
+import { pillWallX, ceiling, FLOOR } from './world.js';
 
 export const cast = [];
 
@@ -129,12 +129,29 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // A host can say how much room a surface has above it (`room`, in pixels: a website's line of text
 // above a heading). A companion only takes a spot it fits under, so its head never covers that,
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
-export const heightOf = (me, s = me.s) => (me.shapes.normal.bh + me.shapes.normal.leg + 2 + hatAbove(me)) * s;
+const rowsOf = me => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me);
+export const heightOf = (me, s = me.s) => (rowsOf(me) + 2) * s;
 function hatAbove(me) {
   const head = me.outfit.head !== 'none' ? me.outfit.head : me.look.wear?.head;
   return head ? Math.max(0, hatHeight(head, me.pose.capDown) - (me.design.body.head?.top || 0)) : 0;
 }
-export const fits = (me, ledge, s = spotScale(me, { ledge })) => { const room = ledge.geom()?.room; return room == null || room >= heightOf(me, s); };
+export const fits = (me, ledge, s = spotScale(me, { ledge })) => {
+  const room = ledge.geom()?.room;
+  return (room == null || room >= heightOf(me, s)) && clearsTop(me, ledge, s);
+};
+// Whether it would still fit there with something else on its head (the nightcap, before it puts that on).
+export function fitsWearing(me, ledge, head) {
+  const outfit = me.outfit;
+  me.outfit = { ...outfit, head };
+  try { return fits(me, ledge); } finally { me.outfit = outfit; }
+}
+// The same for the top of the screen, on every surface alike: all of it, to its hat, is below the
+// world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
+// The floor always counts: there is nothing further down to go to.)
+export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
+  const top = ceiling(), g = top === null || ledge === FLOOR ? null : ledge.geom();
+  return !g || g.y - (ledge.kind === 'under' ? 0 : rowsOf(me) * s) >= top;
+}
 
 // How far it reaches out to either side of its middle, in its pixels (arms, claws, wings, splayed
 // legs), standing or sitting, seen from the front; worked out once per design. A host can ask for
@@ -154,14 +171,22 @@ export function reachOf(me) {
   }
   return reach;
 }
-// The margin it keeps from the ends of such a surface, in screen pixels at scale s (elsewhere 9 * s).
+// The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
+// The margin it keeps from the ends of any surface (its geometry g).
+export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
 export function seatX(me, g, s) {
   if (g.at !== 'x1' && g.at !== 'x2') return null;
-  const half = g.inside ? insideMargin(me, s) : 9 * s;
+  const half = marginOn(me, g, s);
   return g.at === 'x2' ? g.x2 - half : g.x1 + half;
+}
+// Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
+// it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
+export function landsOn(me, ledge) {
+  const g = ledge.geom(), s = spotScale(me, { ledge });
+  return !!g && g.x2 - g.x1 >= 2 * marginOn(me, g, s) && fits(me, ledge, s);
 }
 
 // Where the lean puts the top corner of its back, relative to its feet, after turning.

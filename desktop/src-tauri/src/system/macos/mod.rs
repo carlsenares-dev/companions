@@ -91,26 +91,25 @@ pub fn snapshot() -> Snapshot {
         let displays = display::displays();
         let listed = list::windows();
         let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-        build(&displays, &listed, &display::dock_prefs(), std::process::id(), list::frontmost_pid(), &mut held)
+        build(&displays, &listed, &display::dock_prefs(), list::frontmost_pid(), &mut held)
     })
 }
 
 /// The snapshot from what the system said (pure but for `held`, which carries what full screen
 /// needs from one snapshot to the next): the displays, the window list (front to back), the
-/// Dock's settings, our own pid and the frontmost app's.
+/// Dock's settings and the frontmost app's pid.
 fn build(
     displays: &[Display],
     listed: &[Listed],
     dock: &DockPrefs,
-    own_pid: u32,
     front_pid: Option<u32>,
     held: &mut Held,
 ) -> Snapshot {
-    let monitors: Vec<Monitor> = displays.iter().map(monitor).collect();
+    let mut monitors: Vec<Monitor> = displays.iter().map(monitor).collect();
     let stage = stage_frames(listed);
     let mut windows: Vec<AppWindow> = listed
         .iter()
-        .filter(|w| skip_reason(w, &stage, &monitors, own_pid).is_none())
+        .filter(|w| skip_reason(w, &stage, &monitors).is_none())
         .map(|w| AppWindow {
             id: w.id as u64,
             pid: w.pid,
@@ -125,8 +124,16 @@ fn build(
     for (i, w) in windows.iter_mut().enumerate() {
         w.z = count - i as u32;
     }
+    let mut fullscreen = Vec::new();
+    for m in &mut monitors {
+        if full_screen(m, &windows, listed, held) {
+            fullscreen.push(m.id.clone());
+            // A Dock that stays up isn't there over a full-screen app, whatever the visible frame
+            // says: the floor is the screen's bottom edge, all along it.
+            m.work = Rect::new(m.bounds.left, m.work.top, m.bounds.right, m.bounds.bottom);
+        }
+    }
     let taskbars = dock_bar(&monitors, dock, count + 1).into_iter().collect();
-    let fullscreen = monitors.iter().filter(|m| full_screen(m, &windows, listed, held)).map(|m| m.id.clone()).collect();
     let foreground = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
     let active = front_pid.map(|pid| active_of(pid, listed));
     // Spots inside apps: the watcher adds them (`apps::Apps::place`).
@@ -150,13 +157,11 @@ fn stage_frames(listed: &[Listed]) -> Vec<Rect> {
 }
 
 /// Why a listed window is not one a person would call a window, or `None` when it is.
-/// `stage` are Stage Manager's frames (`stage_frames`).
-fn skip_reason(w: &Listed, stage: &[Rect], monitors: &[Monitor], own_pid: u32) -> Option<&'static str> {
+/// `stage` are Stage Manager's frames (`stage_frames`). Our own settings window is a window like
+/// any other; the overlays are left out by their level (`overlay/macos.rs`).
+fn skip_reason(w: &Listed, stage: &[Rect], monitors: &[Monitor]) -> Option<&'static str> {
     if w.layer != NORMAL_LAYER {
         return Some("layer");
-    }
-    if w.pid == own_pid {
-        return Some("own process");
     }
     if !(w.alpha > 0.0) {
         return Some("transparent");

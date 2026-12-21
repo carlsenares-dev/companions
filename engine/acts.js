@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, standOnly, insideMargin, seatX, resetPose, makeCompanion, morph, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, seatX, resetPose, makeCompanion, morph, cast } from './companion.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, arrive, fallDown, baseOf } from './travel.js';
@@ -40,7 +40,7 @@ export function chooseSpot(me, { filter = () => true, reachable = false, only = 
     if (l.kind === 'text' && only !== 'text' && !can(me, 'text')) continue;
     const g = l.geom();
     if (!g || !fits(me, l)) continue;
-    const s = Math.min(env.S, g.s ?? env.S), half = g.inside ? insideMargin(me, spotScale(me, { ledge: l })) : 9 * s;
+    const s = Math.min(env.S, g.s ?? env.S), half = marginOn(me, g, spotScale(me, { ledge: l }));
     let lo = g.x1 + half, hi = g.x2 - half;
     if (l === FLOOR) { lo = Math.max(lo, 10 * s); hi = Math.min(hi, castleLeft() - half - 8); }
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
@@ -122,7 +122,7 @@ export async function shuffle(g) {
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
-  const s = me.s, half = geo.inside ? insideMargin(me, s) : 9 * s;
+  const s = me.s, half = marginOn(me, geo, s);
   let lo = geo.x1 + half, hi = geo.x2 - half;
   if (a.ledge === FLOOR && floorRest()) {               // along the stretch of the floor it may stay on, or on it goes
     const piece = floorStretches(lo - half, hi + half).find(([p, q]) => me.x >= p + half - 1 && me.x <= q - half + 1);
@@ -257,14 +257,15 @@ export async function chairBreak(g) {
 
 // ---------- sleeping ----------
 // A yawn, then either straight to sleep where it is or into a bed it pulls out. On goes the
-// nightcap, pulled down over its eyes. It sleeps at least minMs, and until awake() says so.
+// nightcap, pulled down over its eyes (where there's no room for that above its head, it sleeps
+// without one). It sleeps at least minMs, and until awake() says so.
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
 export async function sleep(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
   // How it sleeps comes from its design (see catalog.js): in a bed or sitting with a nightcap, or
   // its own way (an ability, like the baby dragon on its hoard).
   const style = sleepStyle(me.design), own = BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  const nightcap = !own;
+  let nightcap = !own;
   if (nightcap) me.restoreHead = keepHead;            // put back if the nap is interrupted
   // A big yawn and a stretch.
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
@@ -276,13 +277,17 @@ export async function sleep(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
     if (me.anchor?.rest === 'stand' && me.anchor.ledge !== FLOOR) { me.anchor.rest = 'sit'; applyRest(me, me.anchor); }
     // The bed, when it sleeps in one and there's room on the floor.
     inBed = style === 'bed' && (bed === true || (bed === 'maybe' && can(me, 'bed') && chance(0.5))) && await getIntoBed(g);
-    // The nightcap goes on, then down over the eyes.
+    // The nightcap goes on, then down over the eyes. Not where it would reach too high: with it on, the
+    // companion couldn't stay there (follow in runtime/index.js), and would be up again at once.
     p.capDown = false;
-    p.armR = 'up'; await wait(300, g);
-    me.outfit = { ...me.outfit, head: 'nightcap' };
-    fx.star(me.x + 3 * s, me.y - 8 * s, 400);
-    await wait(300, g);
-    p.capDown = true; await wait(350, g);
+    nightcap = !me.anchor || fitsWearing(me, baseOf(me.anchor), 'nightcap');
+    if (nightcap) {
+      p.armR = 'up'; await wait(300, g);
+      me.outfit = { ...me.outfit, head: 'nightcap' };
+      fx.star(me.x + 3 * s, me.y - 8 * s, 400);
+      await wait(300, g);
+      p.capDown = true; await wait(350, g);
+    } else delete me.restoreHead;
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
@@ -473,8 +478,8 @@ export function updateBabies(me, now) {
       continue;
     }
     const g = b.ledge?.geom();
-    if (!g) {                                              // its surface went away: down to what's below
-      const below = surfaceBelow(c.x, c.y + 1), bw = below.g.x2 - below.g.x1;
+    if (!g || !clearsTop(c, b.ledge, c.s)) {               // its surface went away, or up too close to the top of the screen: down to what's below
+      const below = surfaceBelow(c.x, c.y + 1, undefined, undefined, l => clearsTop(c, l, c.s)), bw = below.g.x2 - below.g.x1;
       startTrip(b, { ledge: below.ledge, dx: clamp(c.x - below.g.x1, 4 * c.s, Math.max(4 * c.s, bw - 4 * c.s)) }, now, false);
       continue;
     }

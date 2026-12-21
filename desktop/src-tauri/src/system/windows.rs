@@ -184,7 +184,8 @@ impl<'a> Scan<'a> {
         Scan { own_pid, monitors, known_programs, used_programs: HashMap::new(), auto_hide: None }
     }
 
-    /// Whether a person would see `hwnd` as a window. Cheap checks first.
+    /// Whether a person would see `hwnd` as a window. Cheap checks first. Our own settings window is
+    /// a window like any other; the overlays are left out by their style (`not_a_window`).
     unsafe fn classify(&mut self, hwnd: HWND) -> Verdict {
         if !IsWindowVisible(hwnd).as_bool() {
             return Verdict::Skip("hidden");
@@ -200,19 +201,12 @@ impl<'a> Scan<'a> {
             return Verdict::Skip("minimized");
         }
         let pid = pid_of(hwnd);
-        if pid == self.own_pid {
-            return Verdict::Skip("own process");
-        }
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        // Overlay apps (NVIDIA, Game Bar, recorders) cover screens with windows clicks go through.
-        if has(ex, WS_EX_TRANSPARENT.0) {
-            return Verdict::Skip("click-through");
-        }
-        if has(ex, WS_EX_TOOLWINDOW.0) && !has(ex, WS_EX_APPWINDOW.0) {
-            return Verdict::Skip("tool window");
-        }
         let captioned = style & WS_CAPTION.0 == WS_CAPTION.0;
+        if let Some(why) = not_a_window(ex) {
+            return Verdict::Skip(why);
+        }
         // Menus, tooltips and drop-downs are owned and have no title bar; owned dialogs do.
         if GetWindow(hwnd, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()) && !captioned {
             return Verdict::Skip("popup");
@@ -273,6 +267,16 @@ impl Drop for Scan<'_> {
     fn drop(&mut self) {
         *PROGRAMS.lock().unwrap_or_else(|e| e.into_inner()) = std::mem::take(&mut self.used_programs);
     }
+}
+
+/// Why a window with this extended style is none a person would call one, or `None`.
+fn not_a_window(ex: u32) -> Option<&'static str> {
+    // Overlay apps (NVIDIA, Game Bar, recorders) cover screens with windows clicks go through.
+    if has(ex, WS_EX_TRANSPARENT.0) {
+        return Some("click-through");
+    }
+    // Our overlays too, also while they take clicks (`overlay_ex_style` in overlay/windows.rs).
+    (has(ex, WS_EX_TOOLWINDOW.0) && !has(ex, WS_EX_APPWINDOW.0)).then_some("tool window")
 }
 
 /// The monitor the focus is on, and whether the focused window fills it: a borderless window
@@ -760,22 +764,22 @@ unsafe fn may_count(hwnd: HWND) -> bool {
     if GetAncestor(hwnd, GA_PARENT) != GetDesktopWindow() || !IsWindowVisible(hwnd).as_bool() {
         return false;
     }
-    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-    !has(ex, WS_EX_TRANSPARENT.0) && (!has(ex, WS_EX_TOOLWINDOW.0) || has(ex, WS_EX_APPWINDOW.0))
+    not_a_window(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32).is_none()
 }
 
 struct Hooks(Vec<HWINEVENTHOOK>);
 
 impl Hooks {
-    /// `content`: also the events that say something changed inside a window.
+    /// `content`: also the events that say something changed inside a window (not in ours: the
+    /// settings window counts as a window, so its moves matter, but it is never looked into).
     unsafe fn install(content: bool) -> Hooks {
-        let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
-        let extra: &[(u32, u32)] = if content { &CONTENT_RANGES } else { &[] };
+        let windows = EVENT_RANGES.iter().map(|range| (range, WINEVENT_OUTOFCONTEXT));
+        let inside: &[(u32, u32)] = if content { &CONTENT_RANGES } else { &[] };
+        let inside = inside.iter().map(|range| (range, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS));
         Hooks(
-            EVENT_RANGES
-                .iter()
-                .chain(extra)
-                .map(|&(first, last)| SetWinEventHook(first, last, None, Some(on_event), 0, 0, flags))
+            windows
+                .chain(inside)
+                .map(|(&(first, last), flags)| SetWinEventHook(first, last, None, Some(on_event), 0, 0, flags))
                 .filter(|h| !h.is_invalid())
                 .collect(),
         )
@@ -845,6 +849,7 @@ impl Drop for Timer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ::windows::Win32::UI::WindowsAndMessaging::WS_EX_NOACTIVATE;
 
     const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
 
@@ -858,6 +863,17 @@ mod tests {
         assert_eq!(edge_of(&Rect::new(0, 1078, 1920, 1126), &SCREEN), Edge::Bottom);
         // A secondary monitor to the left, with a negative origin.
         assert_eq!(edge_of(&Rect::new(-1920, 1020, 0, 1080), &Rect::new(-1920, 0, 0, 1080)), Edge::Bottom);
+    }
+
+    #[test]
+    fn our_overlays_are_no_windows_and_an_ordinary_window_is_one() {
+        let overlay = WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0;
+        assert_eq!(not_a_window(overlay | WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0), Some("click-through"));
+        // While it takes clicks (a companion under the pointer).
+        assert_eq!(not_a_window(overlay), Some("tool window"));
+        // The settings window: in the taskbar.
+        assert_eq!(not_a_window(WS_EX_APPWINDOW.0), None);
+        assert_eq!(not_a_window(0), None);
     }
 
     #[test]

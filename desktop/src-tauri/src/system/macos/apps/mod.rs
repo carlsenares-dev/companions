@@ -970,7 +970,11 @@ fn factor(pace: AppsPace) -> u32 {
 
 /// The foreground window, then up to `back` windows behind it that show the most, of those
 /// `allowed` (the same as the Windows finder's; both could move to `spots.rs`).
+/// Our own settings window is among a snapshot's windows but is never looked into: its top is its
+/// only place, and it isn't an app in the list of where companions go.
 fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
+    let own = std::process::id();
+    let allowed = |w: &AppWindow| w.pid != own && allowed(w);
     let mut out: Vec<&AppWindow> = snapshot.windows.iter().filter(|w| Some(w.id) == snapshot.foreground && allowed(w)).collect();
     let mut rest: Vec<(&AppWindow, i64)> = snapshot
         .windows

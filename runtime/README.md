@@ -213,6 +213,7 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   occluders: [{ id: 'app', z: 10, l: 76, t: 200, r: 604, b: 500 }],
   // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
+  // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
 ```
@@ -233,6 +234,13 @@ text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not 
 (a seat right after the last word of a line). `at: 'x1'` (or `'x2'`) makes the surface a seat at
 that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
 starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
+
+`ceiling` is the first row of the screen where companions show. With it, one general rule holds for
+every surface, whatever it is: a companion only takes one, and stays on it, while its whole body and
+its hat are below the ceiling (`clearsTop` in `engine/companion.js`, part of `fits`; the floor always
+counts). When a surface rises too close to it (a window zoomed or gone full screen), whoever is on it,
+walks along it or is on the way to it falls from where they are. Open air ends there too. A host
+whose screen starts at its top row gives `ceiling: 0`; without it nothing changes.
 
 Companions that float (`airborne` in `engine/catalog.js`) fly around in open air now and then
 (`engine/wander.js`): wherever their whole body is on screen, between the floor's ends, above the
@@ -370,7 +378,10 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
 - `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
-  picked up there, follows the pointer's `move` events and drops on `up` or `cancel`.
+  picked up there, follows the pointer's `move` events and drops on `up` or `cancel`. Let go, it
+  goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
+  down to the next one below. Only surfaces it can land on count (`landsOn` in `engine/companion.js`:
+  it fits there, and there is room for it between the ends); that holds for every fall.
 - `remove(id)`: off screen at once, without a puff (handed to another runtime).
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
