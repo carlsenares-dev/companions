@@ -19,7 +19,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 
 use crate::autostart::{self, Autostart};
 use crate::identity::Identity;
-use crate::overlay::Overlays;
+use crate::overlay::{Overlays, Shown};
 use crate::settings::Settings;
 
 pub const LABEL: &str = "settings";
@@ -374,10 +374,10 @@ const SHOW_ME_WAIT: std::time::Duration = std::time::Duration::from_secs(6 * 60)
 
 /// Show me (the menu's button): the companion `id` does `key` now (`runtime/showme.js`), with the
 /// partner `with` if it needs one, on the overlay that has it, or visiting the primary monitor
-/// (`Overlays::show_me`). Resolves once it is over: true when it played, false when it couldn't.
+/// (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
 /// The settings window's own runtime never runs, so it plays on an overlay.
 #[tauri::command]
-pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<bool, String> {
+pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<Shown, String> {
     check(&window)?;
     for who in std::iter::once(&id).chain(with.as_ref()) {
         if !crate::is_companion(window.app_handle(), who) {
@@ -388,7 +388,7 @@ pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>
         return Err("not a Show me".into());
     }
     let answer = overlays.show_me(&id, &key, with.as_deref())?;
-    tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or(false))
+    tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or_default())
         .await
         .map_err(|e| e.to_string())
 }

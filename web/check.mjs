@@ -97,10 +97,11 @@ const INSTRUMENT = `(() => {
 const BLOCK_STORAGE = `for (const name of ['localStorage', 'sessionStorage'])
   Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException('Blocked', 'SecurityError'); } });`;
 
-async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null } = {}) {
+async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null } = {}) {
   const target = await openTarget(cdp), send = target.send, logs = target.logs, requests = [];
   target.on((method, p) => { if (method === 'Network.requestWillBeSent') requests.push(p.request.url); });
   await send('Network.enable');
+  if (blocked) await send('Network.setBlockedURLs', { urls: blocked });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
   if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   if (reducedMotion) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -240,6 +241,15 @@ function reportLogs(page, name) {
 const napPage = await openPage('/web/test/bundle.html');
 
 try {
+  // ---------- a companion whose file can't be had costs only itself ----------
+  {
+    const page = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/chrome-*.js'] });
+    const up = await page.waitFor('return Companions.regions().length === 1;');
+    const seen = up ? await page.eval('return Companions.getOptions().companions.join();') : `nobody: ${pageErrors(page)[0]?.text}`;
+    check(seen === 'clawd', "bundle: with one companion's file missing the other one comes", seen);
+    await page.close();
+  }
+
   // ---------- desktop, the bundle, under the strict CSP ----------
   {
     const page = await openPage('/web/test/bundle.html');
@@ -440,7 +450,15 @@ try {
     check(/isn't loaded yet/.test(later.early) && later.aboutBefore === '' && later.aboutAfter.length > 0 && later.skins > 0
       && later.on === 'clawd,chrome,ferris' && later.shown && ferrisFile.length === 1,
       'page API: load() brings designs (and descriptions) for menus; setOnScreen() brings its own file, then it comes', JSON.stringify(later));
-    await page.eval("await Companions.setOnScreen('ferris', false);");
+    // When the settings button's face can't be drawn, the page still hears who left.
+    const heard = await page.eval(`const face = ${SHADOW}.querySelector('.opener canvas'), report = console.error, heard = [], reported = [];
+      const off = Companions.on('change', c => heard.push(c.type + ' ' + c.id));
+      face.getContext = () => { throw new Error('no face'); }; console.error = e => reported.push(e.message);
+      await Companions.setOnScreen('ferris', false);
+      off(); delete face.getContext; console.error = report;
+      return { heard, reported };`);
+    check(heard.heard.includes('onScreen ferris') && heard.reported.includes('no face'),
+      "page API: a settings button that can't draw its face doesn't swallow the change", JSON.stringify(heard));
     // The visitor takes Clawd off and makes them bigger: that wins over the page's options next time.
     await page.eval("Companions.setOnScreen('clawd', false); Companions.setOptions({ size: 6 });");
     const kept = await page.eval('return Object.keys(localStorage).sort().join();');

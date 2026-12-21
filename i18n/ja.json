@@ -70,6 +70,8 @@
   "menu.showMe": "見せて",
   "menu.showMeHint": "今すぐ1回だけやって見せます。ほかのことは、これまで通り自分で決めます。",
   "menu.showFailed": "今はそれができません",
+  "menu.reason.room": "今は画面にそのための空いた場所がありません",
+  "menu.reason.paused": "なかまは今、一時停止中です",
   "menu.show.near": "近く",
   "menu.show.far": "遠く",
   "menu.show.home": "帰る",

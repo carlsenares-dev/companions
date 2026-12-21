@@ -70,6 +70,8 @@
   "menu.showMe": "Fammi vedere",
   "menu.showMeHint": "Glielo fa fare adesso, una volta. Tutto il resto continua a deciderlo da solo.",
   "menu.showFailed": "Adesso non può farlo",
+  "menu.reason.room": "Adesso sullo schermo non c’è un posto libero per farlo",
+  "menu.reason.paused": "Adesso i compagni sono in pausa",
   "menu.show.near": "Vicino",
   "menu.show.far": "Lontano",
   "menu.show.home": "A casa",

@@ -13,7 +13,7 @@
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
 // row that shows LICENSES.txt.
 import { createRuntime } from '../runtime/index.js';
-import { loadDesigns } from '../engine/designs.js';
+import { loadEveryone } from '../engine/designs.js';
 import { languages } from './languages.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
@@ -45,7 +45,7 @@ function inOrder(key, request) {
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
   clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false });
-const designs = await loadDesigns();
+const designs = await loadEveryone();
 const runtime = await createRuntime({
   // Never shown and never drawn on: the runtime is never started.
   canvas: document.createElement('canvas'),
@@ -65,9 +65,9 @@ const clickOpens = {
 // A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
-// answers whether it played.
+// answers whether it played, and if not why ({ played, reason }), which the menu says.
 const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key) })
-  .then(played => played !== false, e => { report(e); return false; });
+  .catch(e => { report(e); return false; });
 
 // ---------- where companions go ----------
 // Saved like every setting (store.js); the app turns them into the rules its finder follows, at
@@ -233,7 +233,7 @@ onEvent = event => {
     else if (event.type === 'show') panel.choose(event.id);
     else if (event.type === 'reveal') reveal(event.part);
     // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.
-    else if (event.type === 'tryShowMe') showMe(event.id, event.key).then(played => debug?.({ kind: 'settings_shown', id: event.id, key: event.key, played }));
+    else if (event.type === 'tryShowMe') showMe(event.id, event.key).then(answer => debug?.({ kind: 'settings_shown', id: event.id, key: event.key, ...answer }));
   } catch (e) { report(e); }
 };
 for (const event of early.splice(0)) onEvent(event);

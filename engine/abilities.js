@@ -6,6 +6,7 @@
 //     label: 'Burrows through the ground',
 //     travel: async (spot, g, from) => { ... },             // a way to get somewhere far
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)
+//     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pests.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },
@@ -35,12 +36,21 @@ export function abilityNames(design) {
 
 export async function loadAbilities(designs) {
   registerDesigns(designs);
-  const names = new Set(Object.values(designs).flatMap(abilityNames));
+  await importMoves(Object.values(designs));
+  await loadWanted();
+}
+
+// The two halves of it, for the runtime: one design can fail there without the others, and a new
+// version of one on screen counts (registerDesigns) only once all of it is here.
+export async function importMoves(designs) {
+  const names = new Set(designs.flatMap(abilityNames));
   await Promise.all([...names].filter(name => !loaded.has(name)).map(async name => {
     const mod = await import(new URL(`./abilities/${name}.js`, import.meta.url));
     loaded.set(name, mod.default);
   }));
-  // The other designs these abilities asked for (designFor), unless they're here already.
+}
+// The other designs the loaded abilities asked for (designFor), unless they're here already.
+export async function loadWanted() {
   await Promise.all([...wanted].filter(id => !known.has(id)).map(async id => {
     try {
       const res = await fetch(new URL(`../companions/${id}/design.json`, import.meta.url));
@@ -63,6 +73,7 @@ export function designFor(id) {
 export function registerDesigns(designs) {
   for (const [id, design] of Object.entries(designs)) known.set(id, design);
 }
+export function forgetDesign(id) { known.delete(id); }
 
 // A bundle registers the ability modules it already imported (their default exports, by name),
 // so loadAbilities has nothing left to import.

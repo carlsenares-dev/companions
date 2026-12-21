@@ -26,6 +26,7 @@ function onWall(me) {
 
 export default {
   label: 'Climbs up walls',
+  goes: climb.goes,
   async travel(spot, g, from) {
     const me = g.me;
     if (!spotPoint(me, spot)) return;

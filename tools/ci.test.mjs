@@ -57,7 +57,7 @@ test('the last job passes only when every job passed or had nothing to test', ()
   assert.deepEqual(verdict(needs(AREAS)), []);
   assert.deepEqual(verdict(needs(['code'])), []);
   assert.deepEqual(verdict(needs([])), []);
-  assert.deepEqual(verdict(needs(AREAS, { live: { result: 'skipped' } })), ['live: skipped, though what it tests changed']);
+  assert.deepEqual(verdict(needs(AREAS, { app: { result: 'skipped' } })), ['app: skipped, though what it tests changed']);
   for (const result of ['failure', 'cancelled']) assert.deepEqual(verdict(needs(AREAS, { app: { result } })), [`app: ${result}`]);
   assert.deepEqual(verdict(needs(AREAS, { checks: undefined })), ['checks: missing']);
   assert.deepEqual(verdict(needs(AREAS, { another: { result: 'skipped' } })), ['another: skipped, though what it tests changed'], 'a job nobody told ci.mjs about');

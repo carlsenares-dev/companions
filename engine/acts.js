@@ -30,7 +30,18 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // a random one, for a host that puts a companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
-export function chooseSpot(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
+export function chooseSpot(me, options = {}) {
+  const { near = null } = options, list = findSpots(me, options);
+  if (near) {
+    const far = c => Math.hypot(c.x - near.x, c.y - near.y);
+    return list.reduce((best, c) => (!best || far(c) < far(best) ? c : best), null)?.spot ?? null;
+  }
+  const choice = weighted(list, c => c.w);
+  return choice ? choice.spot : null;
+}
+// All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y }: `w`
+// how much it likes it), with the same options.
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
   const wins = windowList(), ledges = discoverLedges(), cands = [];
   // Where the others are, and where they're heading.
   const taken = cast.filter(o => o !== me && o.alpha > 0).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
@@ -67,15 +78,8 @@ export function chooseSpot(me, { filter = () => true, reachable = false, only = 
     if (w.base === FLOOR && !restsOnFloor(pt.x - 9 * env.S, pt.x + 9 * env.S)) continue;
     cands.push({ spot, w: w.pill ? 1.4 : w.base === FLOOR ? FLOOR.weight / FLOOR_WEIGHT : 1, x: pt.x, y: pt.y });   // the floor's ends follow the floor
   }
-  let list = cands;
   const from = me.anchor ? baseOf(me.anchor) : null;
-  if (reachable && from) list = cands.filter(c => baseOf(c.spot).id === from.id || planRoute(from, baseOf(c.spot), env.S, 3));
-  if (near) {
-    const far = c => Math.hypot(c.x - near.x, c.y - near.y);
-    return list.reduce((best, c) => (!best || far(c) < far(best) ? c : best), null)?.spot ?? null;
-  }
-  const choice = weighted(list, c => c.w);
-  return choice ? choice.spot : null;
+  return reachable && from ? cands.filter(c => baseOf(c.spot).id === from.id || planRoute(from, baseOf(c.spot), env.S, 3)) : cands;
 }
 
 // Where on [lo, hi] of a surface it would stand: anywhere, or as close as it gets to `near`. On the

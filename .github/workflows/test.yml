@@ -224,13 +224,15 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: node tools/check-menu-scroll.mjs
 
+  # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
+  # for the other.)
   app:
-    name: Build the app (${{ matrix.name }})
+    name: The app, built and run (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     strategy: *systems
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - *checkout
       - *node
@@ -263,26 +265,6 @@ jobs:
           path: ${{ runner.temp }}/app
           if-no-files-found: error
           retention-days: 3
-
-  # (On its own, so it can run again without building again; and also when the other system's build
-  # failed: the one without a build then fails at its download.)
-  live:
-    name: Live test (${{ matrix.name }})
-    needs: [changes, app]
-    if: ${{ !cancelled() && needs.changes.outputs.desktop == 'true' }}
-    strategy: *systems
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - *checkout
-      - *node
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: companions-app-${{ matrix.name }}
-          path: ${{ runner.temp }}/app
-      - name: Unpack the app
-        if: runner.os == 'macOS'
-        run: ditto -x -k "$RUNNER_TEMP/app/Companions.app.zip" "$RUNNER_TEMP/app"
       # The app's installer brings WebView2 where Windows has none; the bare program can't. (0.0.0.0 is
       # what an uninstalled one leaves behind.)
       # (A larger screen, and only the test's own windows on it.)
@@ -305,7 +287,7 @@ jobs:
           (New-Object -ComObject Shell.Application).MinimizeAll()
       - name: Run it
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then app="$RUNNER_TEMP/app/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
+          if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
           node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live"
       - name: Keep the logs and pictures of a failed test
         if: failure()
@@ -319,7 +301,7 @@ jobs:
   # Always, also when others failed or were left out: a job that was skipped would count as passed.
   all:
     name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, app, live]
+    needs: [changes, checks, idle, web, gallery, desktop-tests, app]
     if: always() && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

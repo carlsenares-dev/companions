@@ -3,11 +3,11 @@
 // runtime/README.md). Unbundled (from a static server) everything is fetched from companions/ and
 // engine/abilities/. The release build replaces this module with one that loads each companion's
 // own file from next to the script, only when it's needed (build.mjs).
-import { loadDesigns } from '../engine/designs.js';
+import { loadEveryone } from '../engine/designs.js';
 import { loadAbilities } from '../engine/abilities.js';
 
 let everyone = null;                     // all designs, fetched once
-const designs = () => (everyone ??= loadDesigns(null, { abilities: false }));
+const designs = () => (everyone ??= loadEveryone({ abilities: false }));
 
 // Like the build's list: no descriptions (they come with the designs).
 export async function catalog() {

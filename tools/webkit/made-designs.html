@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Companions that come, change, go and fail</title>
+<style>html, body { margin: 0; height: 100%; } canvas { position: fixed; inset: 0; }</style>
+<canvas id="canvas"></canvas>
+<script type="module">
+  // For tools/check-made-designs.mjs. Errors nobody caught are counted apart from the reported ones.
+  import { loadDesigns } from '/engine/designs.js';
+  import { createRuntime } from '/runtime/index.js';
+  window.reported = []; window.uncaught = [];
+  const report = console.error;
+  console.error = (...args) => { reported.push(String(args[0]?.message ?? args[0])); report(...args); };
+  addEventListener('error', e => uncaught.push(e.message));
+  addEventListener('unhandledrejection', e => uncaught.push(String(e.reason?.message ?? e.reason)));
+  const values = new Map();
+  window.saved = () => JSON.parse(values.get('onScreen') ?? 'null');
+  window.designs = await loadDesigns(['bit', 'duck', 'clippy']);
+  window.runtime = await createRuntime({
+    canvas: document.getElementById('canvas'),
+    world: { snapshot: () => ({ viewport: { width: 900, height: 600, dpr: 1 }, surfaces: [], occluders: [] }) },
+    designs: { bit: designs.bit },
+    storage: { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) },
+    options: { companions: ['bit'], alive: false, gatherings: 'never' },
+  });
+  window.changes = [];
+  runtime.on('change', change => changes.push(change));
+  runtime.start();
+  window.ready = true;
+  // In Chrome the page runs the script itself and hands back what it returns.
+  const script = new URLSearchParams(location.search).get('run');
+  if (script) {
+    const run = new (Object.getPrototypeOf(async () => {}).constructor)(await (await fetch(script)).text());
+    const result = await run().catch(e => JSON.stringify([{ what: `the script: ${e.message}`, ok: false }]));
+    await fetch('/result', { method: 'POST', body: result });
+  }
+</script>

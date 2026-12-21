@@ -34,6 +34,9 @@ goes on screen) passes the ones it has now as `designs`, plus `catalog` (everyon
 and `load(ids, { moves })`, which resolves to `{ id: design }`. With `moves`, the abilities those
 designs use must be registered by then (`registerAbilities` in `engine/abilities.js`) or importable
 by URL; without it, only the designs are wanted (for portraits, looks, descriptions and settings).
+When `load` rejects for several, the runtime asks for each on its own, so one that can't be had costs
+only itself; a host does the same for the ones it brings to the start with `loadApart`
+(`engine/load-apart.js`).
 `await runtime.ready(ids, { moves })` makes sure they are here (`moves` defaults to true; one load
 per companion at a time), and `runtime.isReady(id, { moves })` says whether they are.
 `mountSettings` lists the companions whose designs are here, so such a host readies every design
@@ -132,10 +135,14 @@ different origins. The preview listens on its scene, so empty areas still reach 
   choice), `languageInUse` (the language whose texts are in use) and `systemLanguage` (what `'auto'`
   picks here). Explicit initial options override saved global options and membership. A saved list with
   only companions that no longer exist counts as none; a saved empty one starts with nobody.
+  Saved ids that can't be shown (nobody here knows them, or they haven't loaded) are skipped on screen
+  but keep their places in the saved list, so a start without them doesn't lose them;
+  `setOnScreen(id, false)` takes one of them off the list too.
 - `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
-  only for a Show me, or left again; who is on screen didn't change) or `failed` (`{ id, text }`:
-  an error took it off the screen for now; When one fails, below) changes. `showMe` supplies
+  only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`:
+  an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
+  `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
   logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
@@ -144,6 +151,43 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
   `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
   (`list`, `grid`), `panel.density` (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+
+### Companions that come and go
+
+A host can bring companions of a person's own while the runtime runs. The runtime trusts a design: the
+page checks it first (sizes, drawings, moves), and all the runtime does is make sure that a broken one
+costs nobody else anything (below). Their ids start with `my-`, so they never meet a shipped one's,
+which the runtime itself notices only among those it knows.
+
+- `await addDesign(design)`: from then on it's known like the others (`catalog()`, `getCompanions()`,
+  the menu's `inspect.all`), with its moves loaded. It isn't put on screen: `setOnScreen(id, true)`
+  does that. Rejects for an id that exists and for a design that can't be loaded.
+- `await replaceDesign(id, design)`: the new design takes the old one's place, whatever id it carries
+  itself. On screen it's off and on again at once, resting where the other rested or else on what is
+  below it, with its saved hat, skin and switches; what it was doing, also with others, ends, and a
+  visit for a Show me does too. No `onScreen` change comes, since who is on screen didn't change. If
+  the new one can't be loaded it rejects and everything stays as it was. One taken off by an error
+  stays off until it's put on again, with its failures forgotten.
+- `removeDesign(id)`: takes it off the screen (with the usual `onScreen` or `visit` change), ends what
+  it did with others and forgets it. It also takes an id off the saved list that is only there. The
+  saved settings (`companion.<id>`) stay, so one that is added again has its look back; a host that
+  wants them gone clears them in its storage.
+
+Each is followed by `change` `{ type: 'designs', id, how }`. The runtime keeps a copy of a design, so
+changing the object later changes nothing. A replacement is a new companion object: ask `inspect.all[id]`
+again after a `designs` change instead of keeping the old one. A replacement that is still loading when
+the next one comes, and an add or a replacement when its companion is removed, resolve to `false` and
+change nothing; else they resolve to `true`. A companion in the saved list that the host adds only
+after the start stays in the list, but the host puts it on screen (`getPreference('onScreen')` has
+the list); one it passes in `designs` at the start comes by itself.
+Known limits:
+
+- A host that puts the companion back on screen inside the `onScreen` change its own `removeDesign` causes
+  leaves one there that no longer belongs to anybody: do that after the call, or not at all.
+- What abilities know of other companions' designs (`engine/abilities.js`) belongs to the page and not to
+  one runtime, so what a destroyed runtime was still loading can replace the next one's.
+
+`node --test tools/made-designs.test.mjs` checks this section in Node.
 
 ### When one fails
 
@@ -156,8 +200,8 @@ Nobody took it off, so it doesn't count as switched off: no `onScreen` change co
 usual `visit` one does), it keeps its place in the saved `onScreen`, and it's back at the next start.
 Until then `getOptions().companions` leaves it out. `setOnScreen(id, true)` brings it back at once,
 `setOnScreen(id, false)` takes it off the saved list too. After its third failure it stays off until
-the next start: `setOnScreen(id, true)` only reports `failed` once more, and `showMe.run`, `enter`
-and `hold` return false for it.
+the next start or until `replaceDesign` brings a new design: `setOnScreen(id, true)` only reports
+`failed` once more, and `showMe.run`, `enter` and `hold` return false for it.
 
 - The frame loop catches what its life each frame, its own drawing, its babies' and its things'
   throw, and draws the others again in the same frame. A thing or an effect that is nobody's goes alone.
@@ -165,6 +209,12 @@ and `hold` return false for it.
   another run began for that companion, so its token isn't the current one any more (`isCurrent` in
   `engine/core.js`) and its next wait throws `Cancelled`. Anything else thrown while the token is
   current is one.
+- Designs load each on its own, at the start and later: one that names a move that isn't there, or that
+  nothing can be made of, is left out and the others are here. At the start its error is in the console
+  and `failed` is said at the first `start()`, once a host can listen (so is whatever else failed
+  before); it keeps its place in the saved list. Only when none of `designs` can be had (and there's no
+  `catalog`) does `createRuntime` reject. `ready()` rejects for the ones it couldn't bring, with the
+  error as `cause`, after bringing the others.
 - When several do something together, the one whose part threw goes. The runtime knows it for the setup
   and for each side of a duel (`theirs` in `engine/core.js`; wrap parts of a new game in it too).
   Otherwise it takes the one whose wait ended just before the error.
@@ -179,10 +229,11 @@ Known limits:
   interruption, in a run's cleanup or in a group one of whose members was already called away. What
   such a script still does is often wrong only because it was interrupted, so it says little about the
   companion. One that is really broken throws again in its next move.
-- The same goes for errors that belong to no run: in a delayed effect (`later()`) and in the last step of
-  a duel's final blow, which runs just after the move that caused it. The runtime can't tell whose they
-  are; the frame loop goes on. An `async` function given to `later()` that rejects is even outside
-  that and reaches the page as an unhandled rejection, so catch in it.
+- The same goes for an error in a delayed effect (`later()`), which belongs to no run: the runtime can't
+  tell whose it is, so it's only reported.
+- Two kinds of error aren't even caught and reach the page: one in the last step of a duel's final blow,
+  which runs just after the move that caused it, as an uncaught exception, and an `async` function given
+  to `later()` that rejects, as an unhandled rejection (so catch in it). The frame loop goes on after both.
 - An error an ability catches itself never gets here.
 
 `node --test tools/runtime-guard.test.mjs` checks this in Node (`tools/live-runtime.mjs` runs the real
@@ -414,13 +465,30 @@ they still decide themselves.
 - `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
-- `run(id, key, { with })` → a promise: true once the move is over, false when it couldn't (a key
-  it doesn't have, nobody to take part, a partner that can't, the runtime not running). It throws
-  for an id the host doesn't know. It interrupts what the companion is doing and plays whatever
-  its switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
+- `play(id, key, { with })` → a promise of `{ played, reason }` once the move is over. When it
+  couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it),
+  `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
+  `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over) or `failed`
+  (an error in it or its partner ended it, or it failed too often and stays off). It throws for an
+  id the host doesn't know. It interrupts what the companion is doing and plays whatever its
+  switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
-  never brought here; and `puff: true`: visitors go in a puff instead of walking off (the website
-  in Still and Hidden).
+  never brought here; and `puff: true`: visitors go in a puff instead of walking off (the website in
+  Still and Hidden).
+- `run(id, key, { with })` → the same, and only whether it played: true or false.
+
+A way to travel plays on any screen: to a window's or a box's edge where one shows, else somewhere
+else along the floor, always far enough away to see the trip. One that only goes down first goes
+somewhere high, or into the air above the floor when there is nothing to go up to. A wormhole goes
+where there is room for both its ends, and an own way that turns into another one for some trips (a
+climber without a wall; an ability's `goes`) only where it goes itself; where that is nowhere from
+where the companion is, it goes down to the floor first. The place always shows, is free and is one
+where companions may stay (the floor's `rest`); with none it stays where it is and it is `room`: a
+floor too short to go anywhere, everything covered, no window's side down to the floor to climb.
+Known limits: on the way to an edge near the top of the screen, some ways fly past the screen's top
+for a moment; and it is looked at once, before the move: when a window closes, the floor changes or
+the companion is taken off during it, it ends where it can, and may say it played all the same.
 
 One that isn't on screen comes for it as a visitor (on screen like a newcomer, its puff and hop),
 and so does a partner it needs. A visit is no change of who is on screen: `getOptions().companions`,
@@ -430,11 +498,13 @@ own lives, and a visitor leaves again its own way, off over the nearer side (fro
 goes), unless it was put on screen meanwhile: then it stays. A Show me lasts until the companion
 rests again (an evil one: until it is itself again), at most five minutes.
 
-A menu plays one through its host's `showMe(id, key, { with })` hook (The settings menu, below):
-by default `runtime.showMe.run`, where the companions live in the menu's page (the preview, a
-website). The website's wraps it for its Still and Hidden (`web/README.md`); the desktop app's asks
-the overlay that has the companion (`desktop/README.md`), and passes the partner the settings
-window's runtime picks: `with: options.with ?? runtime.showMe.partner(id, key)`.
+A menu plays one through its host's `showMe(id, key, { with })` hook (The settings menu, below): by
+default `runtime.showMe.play`, where the companions live in the menu's page (the preview, a
+website). When it couldn't be played, the action's row says why (`reason.room`, `reason.paused` in
+`ui/strings.js`, else that it can't right now); only the answer to the latest click counts. The website's wraps it for its Still and Hidden
+(`web/README.md`); the desktop app's asks the overlay that has the companion (`desktop/README.md`),
+and passes the partner the settings window's runtime picks:
+`with: options.with ?? runtime.showMe.partner(id, key)`.
 
 ## Languages
 
@@ -470,8 +540,8 @@ me buttons, in six groups with an index) or the host's App settings page. It is 
 `content.js` its texts). Its options, all but `root` and `runtime` optional:
 
 - `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
-- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played; by default
-  `runtime.showMe.run`. The desktop app passes one that asks the overlay with the companion.
+- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
+  or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
 - `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".

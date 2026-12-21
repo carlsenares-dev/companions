@@ -8,7 +8,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, wait, animate } from '../core.js';
-import { setShape, spotPoint, spotScale } from '../companion.js';
+import { setShape, spotPoint, spotScale, tripLength } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { starlightOf } from './starlight.js';
@@ -51,6 +51,7 @@ export function tailProp(me, life = TAIL) {
 
 export default {
   label: 'Shoots across like a shooting star',
+  goes: (me, spot) => tripLength(me, spot) >= FAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

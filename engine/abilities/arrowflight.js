@@ -6,7 +6,7 @@
 
 import { clockNow } from '../clock.js';
 import { clamp, lerp, tick, wait } from '../core.js';
-import { spotPoint, spotScale, setShape } from '../companion.js';
+import { spotPoint, spotScale, tripLength, setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -15,6 +15,7 @@ import { loveOf, heartPx, heartColors } from './hearts.js';
 import { shootLove } from './lovearrow.js';
 import wingflight, { wingbeat } from './wingflight.js';
 
+const NEAR = 40;                // nearer than this (his pixels) he just flies over
 const SPEED = 40;               // his pixels per second along the arc (a little quicker than fluttering about)
 const GAP = 7;                  // a heart every this many of his pixels along the arrow's way
 
@@ -41,12 +42,13 @@ function heartTrail(me) {
 
 export default {
   label: 'Follows his arrow along a trail of hearts',
+  goes: (me, spot) => tripLength(me, spot) >= NEAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
     const dist = Math.hypot(end.x - me.x, end.y - me.y);
-    if (g.duel || dist < 40 * s) return wingflight.travel(spot, g);
+    if (g.duel || dist < NEAR * s) return wingflight.travel(spot, g);
     const goal = () => spotPoint(me, spot) || end, dir = Math.sign(end.x - me.x) || 1;
     const lift = clamp(dist / s * 0.3, 10, 40);
     let arrow = null, trail = null;

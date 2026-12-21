@@ -70,6 +70,8 @@
   "menu.showMe": "Montre-moi",
   "menu.showMeHint": "Il le fait maintenant, une fois. Pour tout le reste, il décide toujours tout seul.",
   "menu.showFailed": "Il ne peut pas faire ça pour l’instant",
+  "menu.reason.room": "Il n’y a pas de place libre pour ça à l’écran pour l’instant",
+  "menu.reason.paused": "Les compagnons sont en pause pour l’instant",
   "menu.show.near": "Près",
   "menu.show.far": "Loin",
   "menu.show.home": "Rentrer",

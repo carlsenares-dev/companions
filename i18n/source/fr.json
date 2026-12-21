@@ -70,6 +70,8 @@
   "menu.showMe": "Show me",
   "menu.showMeHint": "Makes it do this now, once. It still decides everything else on its own.",
   "menu.showFailed": "It can’t do that right now",
+  "menu.reason.room": "There’s no free spot for that on the screen right now",
+  "menu.reason.paused": "The companions are paused right now",
   "menu.show.near": "Near",
   "menu.show.far": "Far",
   "menu.show.home": "Home",

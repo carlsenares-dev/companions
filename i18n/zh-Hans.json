@@ -70,6 +70,8 @@
   "menu.showMe": "表演一下",
   "menu.showMeHint": "让它现在做一次。其他的事它仍然自己决定。",
   "menu.showFailed": "它现在做不了",
+  "menu.reason.room": "现在屏幕上没有合适的空位",
+  "menu.reason.paused": "小伙伴们现在已暂停",
   "menu.show.near": "近处",
   "menu.show.far": "远处",
   "menu.show.home": "回家",

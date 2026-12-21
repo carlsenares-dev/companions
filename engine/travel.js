@@ -421,8 +421,7 @@ function siteBeside(ledge, nearX, s, half, tall, prefer) {
     const cx = nearX + dir * (half + 8 * s);
     if (cx - half < geo.x1 + 2 || cx + half > geo.x2 - 2) continue;
     if (geo.y - tall < 4) continue;
-    const probe = { ownerId: ledge.ownerId };
-    const clear = [-half + 2, 0, half - 2].every(dx => visibleOn(probe, cx + dx, geo.y, s, wins) && visibleOn(probe, cx + dx, geo.y - (tall * 3) / 5, s, wins));
+    const clear = [-half + 2, 0, half - 2].every(dx => visibleOn(ledge, cx + dx, geo.y, s, wins) && visibleOn(ledge, cx + dx, geo.y - (tall * 3) / 5, s, wins));
     if (clear) return { x: cx, y: geo.y, dir };
   }
   return null;
@@ -566,12 +565,17 @@ function shut(hole) {
   props.delete(hole);
 }
 
+// Where its two ends go for a trip from the ledge it's on to a spot ({ here, there }), each null
+// where there's no room for one.
+export function wormholeEnds(me, spot, fromLedge = me.anchor && baseOf(me.anchor)) {
+  const goal = spotPoint(me, spot), { w, h } = wormholeSize(me), half = Math.ceil(w / 2) * me.s, tall = (h + 1) * me.s;
+  const site = (ledge, x) => siteBeside(ledge, x, me.s, half, tall, x < env.W / 2 ? 1 : -1);
+  return { here: fromLedge ? site(fromLedge, me.x) : null, there: goal ? site(baseOf(spot), goal.x) : null };
+}
+
 export async function wormholeTo(spot, g, fromLedge) {
   const me = g.me, p = me.pose, s = me.s, { w, h } = wormholeSize(me);
-  const half = Math.ceil(w / 2) * s, tall = (h + 1) * s;
-  const here = fromLedge ? siteBeside(fromLedge, me.x, s, half, tall, me.x < env.W / 2 ? 1 : -1) : null;
-  const goal = spotPoint(me, spot);
-  const there = goal ? siteBeside(baseOf(spot), goal.x, s, half, tall, goal.x < env.W / 2 ? 1 : -1) : null;
+  const { here, there } = wormholeEnds(me, spot, fromLedge);
   if (!here || !there) return jetpackTo(spot, g);     // no room for one: fly instead
   setShape(me, 'normal', 'front');
   const dir = here.dir, arm = dir > 0 ? 'R' : 'L', armKey = 'arm' + arm;

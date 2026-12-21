@@ -5,7 +5,7 @@ import { discoverLedges } from '../engine/world.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
-import { loadDesigns } from '../engine/designs.js';
+import { loadEveryone } from '../engine/designs.js';
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { createStorage } from '../runtime/storage.js';
@@ -40,7 +40,7 @@ const languages = {
     return res.ok ? res.json() : null;
   },
 };
-const runtime = await createRuntime({ canvas, designs: await loadDesigns(), world,
+const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
   options: { companions: savedOnScreen(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,

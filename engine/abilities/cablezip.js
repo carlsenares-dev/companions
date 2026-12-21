@@ -6,7 +6,7 @@
 // cable whips back away from its start. (The arch is the rainbow's: rainbowProp in rainbowslide.js.)
 
 import { env, wait, animate, lerp, clamp, rand, pick, easeInOut } from '../core.js';
-import { spotPoint, spotScale, setShape, pulse } from '../companion.js';
+import { spotPoint, spotScale, tripLength, setShape, pulse } from '../companion.js';
 import { baseOf, hopTo } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -101,6 +101,7 @@ async function zip(spot, g) {
 
 export default {
   label: 'Zips along a cable',
+  goes: (me, spot) => tripLength(me, spot) >= SHORT,
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

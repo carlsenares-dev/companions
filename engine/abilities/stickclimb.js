@@ -83,6 +83,10 @@ async function climbUp({ face, target }, g, from) {
 
 export default {
   label: 'Sticks and peels its way up walls',
+  goes(me, spot, from) {
+    const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
+    return !!end && end.y < me.y - 6 * me.s && wallUp(me, start, target)?.top.id === target.id;
+  },
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

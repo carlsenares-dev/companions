@@ -70,6 +70,8 @@
   "menu.showMe": "Vorführen",
   "menu.showMeHint": "Lässt es das jetzt einmal tun. Alles andere entscheidet es weiter selbst.",
   "menu.showFailed": "Das geht gerade nicht",
+  "menu.reason.room": "Auf dem Bildschirm ist dafür gerade kein Platz frei",
+  "menu.reason.paused": "Die Begleiter sind gerade pausiert",
   "menu.show.near": "Nah",
   "menu.show.far": "Weit",
   "menu.show.home": "Heim",

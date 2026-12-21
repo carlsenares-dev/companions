@@ -12,11 +12,17 @@
 //                             screen and free, then on screen, then the others
 //   partner(id, key)        → the one it takes when none is asked for, also the one an own thing of
 //                             its needs (the elf helps Santa), or null
-//   run(id, key, { with })  → resolves once the move is over: true when it played, false when it
-//                             couldn't (no such key, nobody to take part, the runtime not running).
+//   play(id, key, { with }) → resolves once the move is over: { played, reason }. played is false when
+//                             it couldn't, and reason a word for why (null when it played): 'room' (no
+//                             free spot on screen for it), 'paused' (the runtime isn't running),
+//                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
+//                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
+//                             'replaced' (a newer Show me took it over) or 'failed' (an error in it, or
+//                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a
 //                             puff instead of walking off (a host whose companions hold still)
+//   run(id, key, { with })  → the same, and only whether it played: true or false
 //
 // It interrupts whatever the companion is doing and plays while Alive is off and at Still too
 // (activity.js). One that isn't on screen comes for it as a visitor, and so does a partner it needs:
@@ -24,12 +30,12 @@
 // visitor leaves again its own way, unless it was put on screen meanwhile. While it plays, the
 // companions in it take part in nothing else (index.js: joins).
 import { clockNow } from '../engine/clock.js';
-import { env, rand, tick } from '../engine/core.js';
-import { actionsFor, possible, can, ownTravel, ownIdle } from '../engine/catalog.js';
+import { env, clamp, rand, weighted, tick, isCurrent } from '../engine/core.js';
+import { actionsFor, possible, can, ownTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
-import { applyRest } from '../engine/companion.js';
+import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
-import { travelTo, baseOf, generalWay } from '../engine/travel.js';
+import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
@@ -54,6 +60,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
+  let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
   // ---------- what there is to show ----------
   function list(id) {
@@ -91,26 +98,127 @@ export function createShowMe(rt) {
   const partners = (id, key) => (ROLES[key] ? candidates(rt.companion(id), key) : []);
   const partnerOf = (me, key, away = new Set()) => candidates(me, key).find(id => !away.has(id)) ?? null;
 
+  // ---------- where it goes ----------
+  // A way to travel is shown on any screen, also one with nothing to stand on but the floor, and the
+  // trip is long enough to see. Distances are in the companion's own pixels.
+  const SEEN = 40, LEAST = 20;            // how long a trip is, or where there's little room at least
+  const HIGH = 30;                        // how far above the floor somewhere high is
+  const AIR = 50;                         // how high it goes with nothing to go up to, to come down from
+  const ENDS = 20;                        // how far apart the two ends of a wormhole are
+  const LOOKS = 4;                        // looks at what there is, for a place far enough away
+  const PLACES = 80;                      // places looked at along the floor, at most
+  const STARTS = 6;                       // ... and how many of them to start a trip from
+  const above = (me, y) => l => { const q = l.geom(); return !!q && q.y < y - HIGH * me.s; };
+  const onFloor = me => !!me.anchor && baseOf(me.anchor) === FLOOR;
+  const notHere = me => l => (l.base || l).id !== baseOf(me.anchor || { ledge: FLOOR }).id;
+
+  const always = () => true;
+
+  // Every place here is one engine/acts.js finds: it shows, it's free, and it may stay there.
+  // One with `options` that `ok` allows, far enough away to see the trip: any of those (the ones it
+  // likes more often), or the farthest when they all are near. A few looks at every surface, each at
+  // another place on it, and then all along the floor (`quick`: just one look).
+  function spotFor(me, options, ok = always, quick = false) {
+    const { only = null, filter = always } = options;
+    const trips = list => list.map(c => ({ ...c, far: tripLength(me, c.spot) })).filter(c => c.far >= LEAST && ok(c.spot));
+    const pickFrom = list => (weighted(list.filter(c => c.far >= SEEN), c => c.w) ?? list.reduce((a, c) => (a?.far >= c.far ? a : c), null))?.spot ?? null;
+    let near = [];
+    for (let i = 0; i < (quick ? 1 : LOOKS); i++) {
+      const found = trips(acts.findSpots(me, options));
+      if (found.some(c => c.far >= SEEN)) return pickFrom(found);
+      near = near.concat(found);
+    }
+    if (!near.length && !quick && (!only || only === 'floor') && filter(FLOOR)) near = trips(alongFloor(me).map(spot => ({ spot, w: 1 })));
+    return pickFrom(near);
+  }
+  // The places to stand along the floor, from end to end.
+  function alongFloor(me) {
+    const { lo, hi, y } = floorEnds(me), steps = Math.min(PLACES, Math.ceil((hi - lo) / (8 * me.s)));
+    return Array.from({ length: steps + 1 }, (_, i) => acts.chooseSpot(me, { only: 'floor', near: { x: lo + ((hi - lo) * i) / Math.max(1, steps), y } })).filter(Boolean);
+  }
+  // The stretch of the floor it keeps to with room to its ends (its middle on one too short for that).
+  function floorEnds(me) {
+    const f = FLOOR.geom(), x2 = Math.min(f.x2, castleLeft()), side = Math.min(10 * me.s, (x2 - f.x1) / 2);
+    return { lo: f.x1 + side, hi: x2 - side, y: f.y };
+  }
+  // The first of its wishes (functions of the companion) there is, or somewhere else along the floor.
+  const goal = (me, wishes, ok, quick) => {
+    for (const wish of [...wishes, floor]) { const spot = spotFor(me, wish(me), ok, quick); if (spot) return spot; }
+    return null;
+  };
+  const floor = () => ({ only: 'floor' });
+  const higher = me => ({ only: 'edge', filter: above(me, me.y) });
+  const anyEdge = () => ({ only: 'edge' });
+  const otherEdge = me => ({ only: 'edge', filter: notHere(me) });
+  const elsewhere = me => ({ filter: notHere(me) });
+  // Up in the air above the floor, where it is now, for a way that only goes down: a point it stands on
+  // just until it jumps (cut short, there's nothing there, and it lands). Null under a low ceiling.
+  function inAir(g) {
+    const me = g.me, { lo, hi, y: floor } = floorEnds(me), up = Math.min(AIR * me.s, floor - heightOf(me) - 4 * me.s);
+    if (up < HIGH * me.s) return null;
+    const x = clamp(me.x, lo, hi), y = floor - up;
+    return { ledge: { id: 'showme:air', kind: 'edge', ownerId: null, weight: 0, geom: () => (isCurrent(g) ? { x1: x - 1, x2: x + 1, y } : null) }, dx: 1, rest: 'stand' };
+  }
+
   // ---------- the moves ----------
   const out = async g => { if (g.me.atHome) await acts.comeOut(g); };
-  const to = (g, spot, how) => (spot ? travelTo(spot, g, how) : null);
-  const floorSpot = () => ({ ledge: FLOOR, dx: rand(20 * env.S, castleLeft() - 20 * env.S), rest: 'stand' });
-  // Somewhere high: an edge well above it, or any edge.
-  const highSpot = me => acts.chooseSpot(me, { only: 'edge', filter: l => { const q = l.geom(); return q && q.y < me.y - 30 * me.s; } })
-    || acts.chooseSpot(me, { only: 'edge' });
-  // Up somewhere high its own way (or a general way up), so it can show a way down.
-  const upWay = me => ownTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
-  async function upThenDown(g, way) {
-    if (g.me.y > floorY() - 30 * g.me.s) await to(g, highSpot(g.me), upWay(g.me));
-    await to(g, floorSpot(), way);
+  // Off to a spot. Without one the Show me couldn't be played, and that is why.
+  async function to(g, spot, how) {
+    if (spot) await travelTo(spot, g, how);
+    else couldnt(g.me, 'room');
   }
-  // Another surface (for a grappling hook).
-  const elsewhere = me => acts.chooseSpot(me, { only: 'edge', filter: l => l.id !== baseOf(me.anchor || { ledge: FLOOR }).id }) || floorSpot();
-  // Room above (a wormhole is a bit taller than the companion): up high when it's on the floor.
-  const roomySpot = me => {
-    const onFloor = me.anchor && baseOf(me.anchor) === FLOOR;
-    return (onFloor && acts.chooseSpot(me, { only: 'edge', filter: l => { const q = l.geom(); return q && q.y > 22 * me.s; } })) || floorSpot();
+  function couldnt(me, reason) {
+    const session = sessions.get(me);
+    if (session) Object.assign(session, { played: false, reason });
+  }
+  // Off by `how`, to the first of its wishes there is. `ok(me, spot)` says whether it can go that way
+  // (a wormhole needs room for both its ends, a climber a wall). Where that's nowhere from where it
+  // is, but there is from the floor, it goes there first.
+  const travel = (how, wishes, ok = always) => async g => {
+    const me = g.me, find = quick => goal(me, wishes, spot => ok(me, spot), quick);
+    let spot = find();
+    if (!spot && !onFloor(me)) {
+      const places = alongFloor(me), few = places.filter((_, i) => i % Math.ceil(places.length / STARTS) === 0);
+      const down = few.find(place => standingAt(me, place, () => !!find(true)));
+      if (down) { await to(g, down); spot = find(); }
+    }
+    await to(g, spot, how);
   };
+  // What `look` finds for it if it stood there already (it is back where it was before anyone sees).
+  function standingAt(me, spot, look) {
+    const { x, y, s, anchor } = me;
+    try { return look(Object.assign(me, spotPoint(me, spot), { s: spotScale(me, spot), anchor: spot })); } finally { Object.assign(me, { x, y, s, anchor }); }
+  }
+  const wormhole = (me, spot) => {
+    const { here, there } = wormholeEnds(me, spot);
+    return !!here && !!there && Math.hypot(there.x - here.x, there.y - here.y) >= ENDS * me.s;
+  };
+  // Its own way itself, not another it turns into for that trip (an ability's `goes`).
+  const itself = way => (me, spot) => ability(way)?.goes?.(me, spot, me.anchor ? baseOf(me.anchor) : null) ?? true;
+  // Up its own way (or a general way up), so it can show a way down.
+  const upWay = me => ownTravel(me.design).find(w => !ability(w)?.down) || generalWay(me, 'up', w => possible(me.design, w)) || 'hop';
+  // ... and up into the air: a flier flies, the others take the jetpack, or jump.
+  const airWay = me => (['fly', 'none'].includes(walkStyle(me.design)) && ownTravel(me.design).find(w => !ability(w)?.down))
+    || (possible(me.design, 'jetpack') ? 'jetpack' : 'hop');
+  async function upThenDown(g, way) {
+    const me = g.me;
+    // Where it comes down: beside where it is, or as close to that as there's a place.
+    const landing = () => {
+      const { lo, hi, y } = floorEnds(me), x = clamp(me.x + (me.x < env.W / 2 ? 1 : -1) * rand(15, 35) * me.s, lo, hi);
+      const far = spot => Math.abs(spotPoint(me, spot).x - x);
+      return acts.chooseSpot(me, { only: 'floor', near: { x, y } }) || alongFloor(me).sort((a, b) => far(a) - far(b))[0];
+    };
+    let air = null;
+    if (landing() && me.y > floorY() - HIGH * me.s) {
+      const high = spotFor(me, { only: 'edge', filter: above(me, floorY()) });
+      air = high ? null : inAir(g);
+      if (!high && !air) { couldnt(me, 'room'); return; }
+      await to(g, high || air, high ? upWay(me) : airWay(me));
+    }
+    const down = landing();
+    await to(g, down, way);
+    if (!down && air) await fallDown(g);       // (its place went away while it was up there)
+  }
   // A pest of a kind turns up beside it.
   const pest = type => g => (g.me.anchor ? acts.pestFight(g, g.me.anchor, type) : null);
   // A nap of NAP ms, its own way (a click wakes it, as always).
@@ -128,19 +236,21 @@ export function createShowMe(rt) {
   }
   const STEPS = {
     near: g => acts.goNear(g),
-    far: g => to(g, acts.spots.far(g.me)),
-    jetpack: g => to(g, highSpot(g.me), 'jetpack'),
+    far: travel(undefined, [elsewhere]),
+    jetpack: travel('jetpack', [higher, anyEdge]),
     parachute: g => upThenDown(g, 'parachute'),
-    hook: g => to(g, elsewhere(g.me), 'hook'),
-    wormhole: g => to(g, roomySpot(g.me), 'wormhole'),
+    hook: travel('hook', [otherEdge]),
+    wormhole: travel('wormhole', [higher, otherEdge], wormhole),
     'pests:bug': pest('bug'),
     'pests:glitch': pest('glitch'),
     async lounge(g) {
       const me = g.me, a = me.anchor;
       if (!a || a.ledge === FLOOR || a.rest === 'lean' || a.ledge.kind === 'text') {
-        await to(g, acts.chooseSpot(me, { only: 'edge', reachable: true }) || acts.chooseSpot(me, { only: 'edge' }));
+        const edge = acts.chooseSpot(me, { only: 'edge', reachable: true }) || acts.chooseSpot(me, { only: 'edge' });
+        if (edge) await to(g, edge);
       }
       if (me.anchor) { me.anchor.rest = 'lounge'; applyRest(me, me.anchor); }
+      return true;                    // (it may lounge where it is, at once)
     },
     wander: g => acts.flyAround(g),   // slowly through open air (engine/wander.js)
     lean: g => to(g, acts.chooseSpot(g.me, { only: 'lean' })),
@@ -157,7 +267,7 @@ export function createShowMe(rt) {
   // only goes down goes up first), its own thing, a dance move.
   function stepOf(me, key) {
     if (key.startsWith('dance.')) return g => soloDance(g, key.slice('dance.'.length));
-    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : g => to(g, acts.spots.far(g.me), key);
+    if (ownTravel(me.design).includes(key)) return ability(key)?.down ? g => upThenDown(g, key) : travel(key, [elsewhere], itself(key));
     if (ownIdle(me.design).includes(key)) return g => ability(key).idle(g);
     return STEPS[key];
   }
@@ -192,7 +302,9 @@ export function createShowMe(rt) {
         return rt.run(me, async g => {
           await out(g);
           if (partner) { const t0 = clockNow(); while (!rt.free(partner) && clockNow() - t0 < PARTNER_WAIT) await tick(g); }
-          await step(g);
+          // Over without a frame, nothing came of it, unless it goes on in another run (a group's).
+          const before = frames;
+          if (await step(g) !== true && frames === before && isCurrent(g) && sessions.get(me)?.played) couldnt(me, 'nothing');
         });
       }
     }
@@ -208,29 +320,40 @@ export function createShowMe(rt) {
     return me.idle && !(key === 'fight.evil' && me.evil);
   };
 
-  async function run(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
-    if (rt.destroyed()) return false;
+  // What it answers comes from here: how it went (perform), and with a bare false that the companion
+  // or the move isn't there (any more).
+  const no = reason => ({ played: false, reason });
+  const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
+  const run = async (id, key, options) => (await play(id, key, options)).played;
+
+  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
+    if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
-    if (rt.barred(id)) return false;                           // failed too often: it stays off
+    if (rt.barred(id)) return no('failed');                    // failed too often: it stays off
     // `elsewhere`: on screen in another runtime (the desktop's other monitors), so not a visitor here.
     const away = new Set(elsewhere);
-    if (away.has(id)) return false;
+    if (away.has(id)) return no('elsewhere');
     await rt.ready([id]);                                      // its design and moves (a host that brings them later)
-    if (rt.destroyed() || !rt.started()) return false;
+    if (rt.destroyed() || !rt.started()) return no('paused');
     const me = rt.all[id];
-    if (!has(me, key)) return false;
+    if (!me || !has(me, key)) return false;                    // (removed meanwhile)
     let partnerId = null;
     if (chosen != null) {
-      if (away.has(chosen) || !candidates(me, key).includes(chosen)) return false;
+      if (away.has(chosen) || !candidates(me, key).includes(chosen)) return no('partner');
       partnerId = chosen;
     } else partnerId = partnerOf(me, key, away);
-    if (ROLES[key] && !partnerId) return false;               // a duel needs someone to fight
+    if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
-    if (rt.destroyed() || !rt.started()) return false;
+    if (rt.destroyed() || !rt.started()) return no('paused');
     const partner = partnerId ? rt.all[partnerId] : null;
+    if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
 
-    const session = { me, key, members: new Set([me, partner].filter(Boolean)) };
-    for (const m of session.members) sessions.set(m, session);
+    const session = { me, key, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
+    for (const m of session.members) {
+      const older = sessions.get(m);
+      if (older) Object.assign(older, { played: false, reason: 'replaced' });
+      sessions.set(m, session);
+    }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
     start(me, key, partner);
@@ -246,7 +369,8 @@ export function createShowMe(rt) {
       else if (m.idle || (alone && !m.held)) rt.run(m, async () => {});
     }
     rt.emit('showMe', { id, key, playing: false });
-    return !session.failed;                                    // (an error in one of them ended it: index.js, fail)
+    if (session.failed) return no('failed');                   // an error in one of them ended it (index.js, fail)
+    return { played: session.played, reason: session.reason };
   }
 
   // Waits for cond() on the runtime's frames, at most ms; false when it ran out of time or the
@@ -271,10 +395,10 @@ export function createShowMe(rt) {
   }
 
   return {
-    api: { list, partners, partner: (id, key) => partnerOf(rt.companion(id), key), run },
+    api: { list, partners, partner: (id, key) => partnerOf(rt.companion(id), key), play, run },
     of: me => sessions.get(me) || null,                    // the Show me a companion is in, if any
     leave,
-    frame(now) { for (const w of [...waiting]) w.check(now); },
+    frame(now) { frames++; for (const w of [...waiting]) w.check(now); },
     dispose() { for (const w of [...waiting]) w.done(false); sessions.clear(); },
   };
 }

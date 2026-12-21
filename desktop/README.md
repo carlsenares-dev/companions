@@ -108,20 +108,23 @@ Delete the file to start over (the first-start hint shows again).
   On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
 - **Show me** (the menu's buttons: `runtime/README.md`). The settings window's runtime never runs
   (nothing is drawn there), so a Show me plays on an overlay: the menu's host hook is
-  `showMe(id, key, { with })` → `invoke('show_me', { id, key, with })`, a promise of true once it
-  played and false when it couldn't (`panel.rs` `show_me`, which waits for the overlay's answer,
+  `showMe(id, key, { with })` → `invoke('show_me', { id, key, with })`, a promise of
+  `{ played, reason }` once it is over (`panel.rs` `show_me`, which waits for the overlay's answer,
   at most six minutes). The hook passes the partner the settings window's runtime picks when the
   menu names none, `with: options.with ?? runtime.showMe.partner(id, key)`, so the app can bring
   it along. It plays on the overlay of the monitor the companion is on; one off screen visits the
   monitor its partner is on, else the primary (`Cast::show_place` in `cast.rs`). A partner on
   screen on another monitor comes over first: a puff there and a puff here, like a monitor that
   went away (who is on screen stays the same, only where; one on its way to another monitor or in
-  the mouse's hand can't, and the Show me answers false). The overlay hears `ShowMe` (with the ids
-  on the other monitors, which never visit it), plays it with `runtime.showMe.run`, waking itself
-  if nobody was on it, and answers with `shown`. A visit leaves the app's list of who is on screen
-  (`desktop.cast`) and the menu's On screen as they were: the visitor leaves again once the move is
-  over. While the tray's Pause, a locked screen or full screen pauses that overlay, it doesn't
-  play (false).
+  the mouse's hand can't, and the Show me answers false). It comes only once that overlay is ready
+  and not paused: a Show me that can't play moves nobody. The overlay hears `ShowMe` (with the ids
+  on the other monitors, which never visit it), plays it with `runtime.showMe.play`, waking itself
+  if nobody was on it, and answers with `shown`: whether it played, and if not the runtime's word
+  for why (`reason`; `error` when something went wrong), which the menu says and the debug log
+  keeps. A visit leaves the app's list of who is on screen (`desktop.cast`) and the menu's On
+  screen as they were: the visitor leaves again once the move is over. While the tray's Pause, a
+  locked screen or full screen pauses that overlay, it doesn't play (`paused`); paused on its way,
+  it answers `paused` at once, and the companion goes on when the overlay resumes.
 - **Languages.** Like the system (WebView2 reports Windows' display language, WKWebView the
   system's preferred languages) or one of ten, picked in the settings window and saved as
   `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).

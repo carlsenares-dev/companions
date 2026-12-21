@@ -15,7 +15,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   const browser = await launchBrowser();
   t.after(() => browser.close());
 
-  async function overlay(companions = ['bit'], early = []) {
+  // `lost`: their design files can't be had, until the test clears bridge.lost.
+  async function overlay(companions = ['bit'], early = [], lost = []) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -31,7 +32,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       throw new Error(`Timed out: ${expression}\n${JSON.stringify(page.logs)}`);
     };
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-      const bridge = window.bridge = { calls: [], requests: [], gates: new Map(), failures: new Set() };
+      const bridge = window.bridge = { calls: [], requests: [], gates: new Map(), failures: new Set(), lost: new Set(${JSON.stringify(lost)}) };
       bridge.block = id => { let release; const wait = new Promise(r => { release = r; }); bridge.gates.set(id, { wait, release }); };
       bridge.release = id => bridge.gates.get(id).release();
       const fetchFile = window.fetch.bind(window);
@@ -40,7 +41,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
         if (id) {
           bridge.requests.push(id);
           await bridge.gates.get(id)?.wait;
-          if (bridge.failures.delete(id)) return new Response('', { status: 503 });
+          if (bridge.failures.delete(id) || bridge.lost.has(id)) return new Response('', { status: 503 });
         }
         return fetchFile(url, ...args);
       };
@@ -120,11 +121,26 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     const p = await overlay([]);
     await p.send({ type: 'pause' });
     await p.send({ type: 'showMe', ticket: 2, id: 'robot', key: 'bitride', with: 'bit', elsewhere: [] });
-    await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 2 && !c.args.played)`);
+    await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 2 && !c.args.played && c.args.reason === 'paused')`);
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), []);
     await p.send({ type: 'appear', id: 'robot' });
     await p.send({ type: 'resume' });
     await p.until(`rt.inspect.all.robot?.bbox`);
+    await p.clean();
+  });
+
+  await t.test('a pause on the way answers at once, and only once', async () => {
+    const p = await overlay(['robot']);
+    const shown = `bridge.calls.filter(c => c.command === 'shown').map(c => c.args)`;
+    await p.until(`rt.inspect.all.robot?.bbox`);
+    await p.send({ type: 'showMe', ticket: 3, id: 'robot', key: 'far', elsewhere: [] });
+    await p.until(`shows.some(e => e.playing)`);
+    await p.send({ type: 'pause' });
+    await p.until(`${shown}.length === 1`);
+    assert.deepEqual(await p.evaluate(shown), [{ ticket: 3, played: false, reason: 'paused' }]);
+    await p.send({ type: 'resume' });
+    await p.until(`shows.some(e => !e.playing)`);
+    assert.equal(await p.evaluate(`${shown}.length`), 1);
     await p.clean();
   });
 
@@ -164,6 +180,15 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), ['robot', 'bit']);
     assert.equal(await p.evaluate(`rt.isReady('chrome')`), false);
     await p.clean();
+  });
+
+  await t.test('one whose file can not be had costs only itself at the start, and can come later', async () => {
+    const p = await overlay(['chrome', 'bit'], [], ['chrome']);
+    await p.until(`rt.inspect.cast.length === 1 && rt.inspect.cast[0].design.id === 'bit'`);
+    await p.evaluate('bridge.lost.clear()');
+    await p.send({ type: 'appear', id: 'chrome' });
+    await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome')`);
+    await p.clean('chrome');
   });
 
   await t.test('an overlay whose last companion fails rests like an empty one, until someone comes', async () => {
@@ -219,7 +244,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     const p = await overlay();
     await p.evaluate(`bridge.failures.add('chrome')`);
     await p.send({ type: 'showMe', ticket: 7, id: 'chrome', key: 'near', elsewhere: [] });
-    await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 7 && !c.args.played)`);
+    await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 7 && !c.args.played && c.args.reason === 'error')`);
+    assert.equal(await p.evaluate(`bridge.calls.find(c => c.args?.entry?.kind === 'shown').args.entry.reason`), 'error');
     await p.send({ type: 'appear', id: 'chrome' });
     await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome')`);
     assert.equal(await p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error').length`), 1);

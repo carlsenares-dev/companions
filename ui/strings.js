@@ -85,6 +85,9 @@ export const STRINGS = {
   showMe: 'Show me',
   showMeHint: 'Makes it do this now, once. It still decides everything else on its own.',
   showFailed: 'It can’t do that right now',
+  // Why a Show me couldn't be played (runtime.showMe.play's `reason`).
+  'reason.room': 'There’s no free spot for that on the screen right now',
+  'reason.paused': 'The companions are paused right now',
   'show.near': 'Near',
   'show.far': 'Far',
   'show.home': 'Home',

@@ -16,8 +16,8 @@ import { appPage } from './app-page.js';
 
 // root: where it goes (an element or a ShadowRoot); runtime: the companions' runtime.
 // nonce: for a <style> element under a Content-Security-Policy (a ShadowRoot doesn't need one).
-// showMe(id, key, { with }): plays a Show me (a promise of true when it played); by default the
-//   runtime's own, for hosts whose companions live in the same page.
+// showMe(id, key, { with }): plays a Show me (a promise of whether it played, true or false, or of
+//   { played, reason }); by default the runtime's own, for hosts whose companions live in the same page.
 // switches: the host's switches on each companion's page, [{ label, get(id), set(id, on), title(on, name) }].
 // appSections: the host's parts of App settings, [{ key, icon, title, build() → elements }].
 // rows(me): the host's own rows among a companion's actions, [{ group, label, sub, buttons: [{ label, title, run() }] }].
@@ -30,7 +30,7 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
   const companions = Object.values(all);
   const look = readLook(runtime);
   const state = { view: 'companion', chosen: companions[0], filter: 'all', query: '', pop: null, more: false };
-  const play = showMe || ((id, key, options) => runtime.showMe?.run?.(id, key, options) ?? false);
+  const play = showMe || ((id, key, options) => runtime.showMe?.play?.(id, key, options) ?? false);
 
   const container = h('div', { class: 'companion-settings', 'data-pane': 'list' });
   const top = h('header', { class: 'top' });

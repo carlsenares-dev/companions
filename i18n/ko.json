@@ -70,6 +70,8 @@
   "menu.showMe": "보여 주기",
   "menu.showMeHint": "지금 바로 한 번 해 보게 해요. 나머지는 계속 스스로 정해요.",
   "menu.showFailed": "지금은 할 수 없어요",
+  "menu.reason.room": "지금은 화면에 그럴 만한 빈자리가 없어요",
+  "menu.reason.paused": "친구들이 지금 일시정지 중이에요",
   "menu.show.near": "가까이",
   "menu.show.far": "멀리",
   "menu.show.home": "집으로",

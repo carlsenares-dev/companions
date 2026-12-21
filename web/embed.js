@@ -18,6 +18,7 @@ import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   //
 import { baseOf } from '../engine/travel.js';
 import { paintBubble } from '../engine/speech.js';
 import { tick } from '../engine/core.js';
+import { loadApart } from '../engine/load-apart.js';
 import { wave as waveAct } from '../engine/acts.js';
 import { drawPortrait as paintPortrait } from '../ui/portrait.js';
 import { GROUP_ORDER } from '../ui/content.js';
@@ -175,7 +176,7 @@ function install() {
     const chosen = choose(options, list.map(c => c.id), store, phone);
     const scroll = ['fall', 'ride'].includes(options.scroll) ? options.scroll : 'fall';
     if (options.scroll !== undefined && options.scroll !== scroll) warn(`scroll "${options.scroll}" is not one of fall, ride; using fall.`);
-    const designs = chosen.companions.length ? await load(chosen.companions, { moves: true }) : {};
+    const designs = await loadApart(load, chosen.companions, { moves: true });   // (the runtime asks again for one that fails, and says so)
     // Reduced motion starts still (no moves of their own, no parties or games, no moving skins)
     // until the visitor picks Moving in the sheet; that choice, like Still and Hidden, lasts the visit.
     let motion = MOTIONS.includes(visit.get('motion')) ? visit.get('motion') : reduced ? 'still' : 'moving';
@@ -309,9 +310,9 @@ function install() {
       runtime.on('change', change => {
         // The runtime keeps the levels and who's on screen; the size is kept here.
         if (change.type === 'options' && runtime.getOptions().size !== size) { size = runtime.getOptions().size; store.set('size', String(size)); }
-        if (change.type !== 'options') paintOpener();
         if ((change.type === 'onScreen' && !change.on) || change.type === 'failed') { kept.delete(all[change.id]); still.removed(all[change.id]); }
         emit('change', change);
+        if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
       runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(regions); emit('hitRegions', regions); }),
       runtime.on('frame', now => {

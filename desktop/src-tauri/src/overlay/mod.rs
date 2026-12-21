@@ -45,7 +45,7 @@ use serde_json::{json, Value};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::cast::{Cast, Rng, Side, WANDER_EVERY};
+use crate::cast::{Cast, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
 use crate::settings::Settings;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
@@ -688,7 +688,7 @@ struct State {
     over_full_screen: bool,
     /// Show me's waiting for their page's answer: the ticket, the overlay playing it and where the
     /// answer goes; and the last ticket given.
-    shows: BTreeMap<u64, (String, mpsc::Sender<bool>)>,
+    shows: BTreeMap<u64, (String, mpsc::Sender<Shown>)>,
     show_tickets: u64,
 }
 
@@ -841,35 +841,24 @@ impl Overlays {
     /// Show me from the settings window: `id` does `key` now on the overlay that has it (or its
     /// partner `with`), else on the primary, where it visits (`Cast::show_place`); a partner on
     /// screen on another monitor comes over first (a puff there, a puff here: who is on screen
-    /// stays the same, only where). The receiver gets the page's answer: true once it played,
-    /// false when it couldn't. Err when the overlay isn't ready or the partner is busy moving.
-    pub fn show_me(&self, id: &str, key: &str, with: Option<&str>) -> Result<mpsc::Receiver<bool>, String> {
+    /// stays the same, only where). The receiver gets the page's answer once it's over, at once
+    /// when that overlay is paused. Err when it isn't ready or the partner is busy moving. A
+    /// request that doesn't play moves nobody (`stage`).
+    pub fn show_me(&self, id: &str, key: &str, with: Option<&str>) -> Result<mpsc::Receiver<Shown>, String> {
         let mut st = self.shared.lock();
         let State { cast, overlays, monitors, drag, shows, show_tickets, .. } = &mut *st;
         let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
         let place = cast.show_place(id, with, &primary);
-        if let (Some(w), Some(from)) = (with, &place.partner_from) {
-            let busy = cast.get(w).is_some_and(|m| m.leaving.is_some()) || drag.as_ref().is_some_and(|d| d.id == w);
-            if busy {
-                return Err(format!("{w} is on its way to another monitor"));
-            }
-            if let Some(m) = cast.get_mut(w) {
-                m.monitor = place.monitor.clone();
-            }
-            if let Some(o) = overlays.iter().find(|o| &o.monitor.id == from) {
-                o.send(HostEvent::Vanish { id: w.to_string() });
-            }
-            if let Some(o) = overlays.iter().find(|o| o.monitor.id == place.monitor) {
-                o.send(HostEvent::Appear { id: w.to_string() });
-            }
-        }
-        let Some(o) = overlays.iter().find(|o| o.monitor.id == place.monitor && o.events.is_some()) else {
-            return Err("no overlay is ready for it".into());
+        let dragged = drag.as_ref().map(|d| d.id.as_str());
+        let (answer, receiver) = mpsc::channel();
+        let Some(o) = stage(cast, overlays, dragged, &place, with)? else {
+            let _ = answer.send(Shown { played: false, reason: Some("paused".into()) });
+            self.shared.log(json!({ "kind": "show_me", "id": id, "key": key, "with": with, "refused": "paused" }));
+            return Ok(receiver);
         };
         let elsewhere: Vec<String> = cast.members.iter().filter(|m| m.monitor != place.monitor).map(|m| m.id.clone()).collect();
         *show_tickets += 1;
         let ticket = *show_tickets;
-        let (answer, receiver) = mpsc::channel();
         shows.insert(ticket, (o.label.clone(), answer));
         o.send(HostEvent::ShowMe { ticket, id: id.to_string(), key: key.to_string(), with: with.map(String::from), elsewhere });
         self.shared.log(json!({ "kind": "show_me", "id": id, "key": key, "with": with, "overlay": o.label, "ticket": ticket,
@@ -1413,9 +1402,55 @@ pub async fn wandered(
     Ok(())
 }
 
-/// The page's answer to `ShowMe`: whether it played. Only the overlay that was asked answers.
+/// The overlay a Show me plays on (`place`), with its partner `with` brought over to it. Only once
+/// it is sure to be asked: with that overlay paused (None) or not ready, or the partner busy
+/// moving or in the hand (`dragged`), everyone stays where they are.
+fn stage<'a>(
+    cast: &mut Cast,
+    overlays: &'a [Overlay],
+    dragged: Option<&str>,
+    place: &ShowPlace,
+    with: Option<&str>,
+) -> Result<Option<&'a Overlay>, String> {
+    let Some(o) = overlays.iter().find(|o| o.monitor.id == place.monitor && o.events.is_some()) else {
+        return Err("no overlay is ready for it".into());
+    };
+    if o.paused {
+        return Ok(None);
+    }
+    if let (Some(w), Some(from)) = (with, &place.partner_from) {
+        if cast.get(w).is_some_and(|m| m.leaving.is_some()) || dragged == Some(w) {
+            return Err(format!("{w} is on its way to another monitor"));
+        }
+        if let Some(m) = cast.get_mut(w) {
+            m.monitor = place.monitor.clone();
+        }
+        if let Some(left) = overlays.iter().find(|o| &o.monitor.id == from) {
+            left.send(HostEvent::Vanish { id: w.to_string() });
+        }
+        o.send(HostEvent::Appear { id: w.to_string() });
+    }
+    Ok(Some(o))
+}
+
+/// What became of a Show me: whether it played, and if it didn't the page's word for why (`room`:
+/// no free spot on screen for it, `paused` and others; `runtime/showme.js`), which the settings
+/// window's menu says in a sentence.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    pub played: bool,
+    pub reason: Option<String>,
+}
+
+/// The page's answer to `ShowMe`. Only the overlay that was asked answers.
 #[tauri::command]
-pub async fn shown(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, ticket: u64, played: bool) -> Result<(), String> {
+pub async fn shown(
+    window: WebviewWindow,
+    overlays: tauri::State<'_, Overlays>,
+    ticket: u64,
+    played: bool,
+    reason: Option<String>,
+) -> Result<(), String> {
     let shared = &overlays.shared;
     let mut st = shared.lock();
     let Some((label, _)) = st.shows.get(&ticket) else { return Ok(()) };
@@ -1423,9 +1458,9 @@ pub async fn shown(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, 
         return Err(format!("{} did not play Show me {ticket}", window.label()));
     }
     if let Some((_, answer)) = st.shows.remove(&ticket) {
-        let _ = answer.send(played);
+        let _ = answer.send(Shown { played, reason: reason.clone() });
     }
-    shared.log(json!({ "kind": "shown", "ticket": ticket, "played": played, "overlay": window.label() }));
+    shared.log(json!({ "kind": "shown", "ticket": ticket, "played": played, "reason": reason, "overlay": window.label() }));
     Ok(())
 }
 
@@ -1494,6 +1529,48 @@ mod tests {
         o.fullscreen = true;
         assert!(o.hidden(false));
         assert!(!o.hidden(true));
+    }
+
+    #[test]
+    fn a_show_me_that_cannot_play_moves_nobody() {
+        let bounds = Rect::new(0, 0, 1000, 800);
+        let monitor = |id: &str| Monitor { id: id.into(), primary: id == "a", bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
+        let monitors = [monitor("a"), monitor("b")];
+        let lists = [vec!["bit".to_string()], vec!["robot".to_string()]];
+        let mut cast = Cast::new(&lists, &monitors, WANDER_EVERY, Instant::now(), &mut Rng::new(7));
+        // Which overlays were told something, in order.
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let mut overlays: Vec<Overlay> = (0..2)
+            .map(|i| {
+                let mut o = Overlay::new(format!("overlay-{i}"), monitors[i].clone(), 1);
+                let told = Arc::clone(&told);
+                o.events = Some(Channel::new(move |_| {
+                    told.lock().unwrap().push(i);
+                    Ok(())
+                }));
+                o
+            })
+            .collect();
+        let place = cast.show_place("robot", Some("bit"), "a");
+        assert_eq!(place, ShowPlace { monitor: "b".into(), partner_from: Some("a".into()) });
+        let on = |cast: &Cast| cast.get("bit").unwrap().monitor.clone();
+
+        overlays[1].paused = true;
+        assert!(matches!(stage(&mut cast, &overlays, None, &place, Some("bit")), Ok(None)), "paused there");
+        assert_eq!((on(&cast).as_str(), told.lock().unwrap().len()), ("a", 0));
+
+        overlays[1].paused = false;
+        assert!(stage(&mut cast, &overlays, Some("bit"), &place, Some("bit")).is_err(), "in the hand");
+        assert_eq!((on(&cast).as_str(), told.lock().unwrap().len()), ("a", 0));
+
+        let events = overlays[1].events.take();
+        assert!(stage(&mut cast, &overlays, None, &place, Some("bit")).is_err(), "not ready there");
+        assert_eq!((on(&cast).as_str(), told.lock().unwrap().len()), ("a", 0));
+
+        overlays[1].events = events;
+        let o = stage(&mut cast, &overlays, None, &place, Some("bit")).unwrap().unwrap();
+        assert_eq!(o.label, "overlay-1");
+        assert_eq!((on(&cast).as_str(), told.lock().unwrap().clone()), ("b", vec![0, 1]), "gone there, here now");
     }
 
     #[test]

@@ -70,6 +70,8 @@
   "menu.showMe": "Muéstramelo",
   "menu.showMeHint": "Hace que lo haga ahora, una vez. Todo lo demás lo sigue decidiendo por su cuenta.",
   "menu.showFailed": "Ahora mismo no puede hacerlo",
+  "menu.reason.room": "Ahora mismo no hay ningún sitio libre para eso en la pantalla",
+  "menu.reason.paused": "Los compañeros están en pausa ahora mismo",
   "menu.show.near": "Cerca",
   "menu.show.far": "Lejos",
   "menu.show.home": "A casa",

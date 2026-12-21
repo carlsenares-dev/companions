@@ -7,6 +7,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { loadDesigns } from '../engine/designs.js';
+import { loadApart } from '../engine/load-apart.js';
 import { say } from '../engine/speech.js';
 import { count as effects } from '../engine/particles.js';
 import { clockNow } from '../engine/clock.js';
@@ -155,7 +156,7 @@ const loading = performance.now();
 const catalogResponse = await fetch(new URL('../companions/catalog.json', import.meta.url));
 if (!catalogResponse.ok) throw new Error(`Could not load the companion catalog (${catalogResponse.status})`);
 const catalog = await catalogResponse.json();
-const designs = await loadDesigns(config.companions);
+const designs = await loadApart(loadDesigns, config.companions);   // (the runtime asks again for one that fails, and says so)
 const loaded = performance.now();
 runtime = await createRuntime({
   canvas,
@@ -259,21 +260,28 @@ runtime.on('click', ({ id }) => {
 
 // Show me (the settings window's button, src-tauri: show_me): it plays here, waking this overlay
 // if nobody is on it yet; a visitor never comes from those on other monitors (`elsewhere`). The
-// app hears when it's over and whether it played. Paused (the tray, full screen), it doesn't play.
-async function showMe({ ticket, id, key, with: partner, elsewhere }) {
-  showing++;
+// app hears when it's over and whether it played, or why not. Paused (the tray, full screen), it
+// doesn't play; paused on its way, it answers at once (the companion goes on when it resumes).
+const asked = new Set();                                   // those without an answer yet
+async function showMe(event) {
+  const { id, key, with: partner, elsewhere } = event;
+  showing++; asked.add(event);
   update();
-  let played = false;
+  let result;
   try {
-    played = await runtime.showMe.run(id, key, { with: partner ?? null, elsewhere });
+    result = await runtime.showMe.play(id, key, { with: partner ?? null, elsewhere });
   } catch (e) {
     report(e);
   } finally {
     showing--;
     update();
   }
-  invoke('shown', { ticket, played }).catch(report);
-  debug?.({ kind: 'shown', id, key, with: partner ?? null, played });
+  if (asked.delete(event)) shown(event, result);
+}
+// ... and what came of it. Without the runtime's answer something went wrong ('error').
+function shown({ ticket, id, key, with: partner }, { played, reason } = { played: false, reason: 'error' }) {
+  invoke('shown', { ticket, played, reason }).catch(report);
+  debug?.({ kind: 'shown', id, key, with: partner ?? null, played, reason });
 }
 // A visitor that came for a Show me left again, or one failed and is off: maybe nobody is here now.
 runtime.on('change', change => { if ((change.type === 'visit' && !change.on) || change.type === 'failed') update(); });
@@ -304,12 +312,18 @@ async function hostEvent(event) {
     try {
       await runtime.ready(ids);
     } catch (e) {
-      if (event.type === 'showMe') invoke('shown', { ticket: event.ticket, played: false }).catch(report);
+      if (event.type === 'showMe') shown(event);
       throw e;
     }
   }
   switch (event.type) {
-    case 'pause': case 'resume': paused = event.type === 'pause'; update(); break;
+    case 'pause':
+      paused = true;
+      for (const e of asked) shown(e, { played: false, reason: 'paused' });
+      asked.clear();
+      update();
+      break;
+    case 'resume': paused = false; update(); break;
     case 'world': setWorld(event.world); break;
     case 'idle':
       idleMs = event.ms;

@@ -29,15 +29,21 @@ async function scoot(g, x, y, rot, min = 160) {
   });
 }
 
+// The side of the spot's surface he runs up, the nearer one: where it is, which way he faces it and
+// where he stands at its foot. Null if he can't get to its foot from here.
+function sideUp(me, spot, from) {
+  const tg = baseOf(spot).geom(), cg = from?.geom();
+  if (!tg || !cg || cg.y <= tg.y) return null;
+  const face = me.x <= tg.x1 ? 1 : me.x >= tg.x2 ? -1 : me.x - tg.x1 < tg.x2 - me.x ? 1 : -1;
+  const wall = face > 0 ? tg.x1 : tg.x2, foot = wall - face * (me.shapes.side.bw / 2) * me.s;
+  return foot < cg.x1 || foot > cg.x2 ? null : { face, wall, foot };
+}
+
 // Up the side of the spot's surface. False if he can't get to the foot of that side from here.
 async function runUp(spot, g, from) {
-  const me = g.me, s = me.s, target = baseOf(spot), tg = target.geom(), cg = from?.geom();
-  if (!tg || !cg || cg.y <= tg.y) return false;
-  const { bw, bh, leg } = me.shapes.side, half = (bw / 2) * s;
-  // The side nearer to him; he runs to its foot, facing it.
-  const face = me.x <= tg.x1 ? 1 : me.x >= tg.x2 ? -1 : me.x - tg.x1 < tg.x2 - me.x ? 1 : -1;
-  const wall = face > 0 ? tg.x1 : tg.x2, foot = wall - face * half;
-  if (foot < cg.x1 || foot > cg.x2) return false;
+  const me = g.me, s = me.s, target = baseOf(spot), side = sideUp(me, spot, from);
+  if (!side) return false;
+  const { face, wall, foot } = side, tg = target.geom(), cg = from.geom(), { bw, bh, leg } = me.shapes.side, half = (bw / 2) * s;
   await walkOn(from, foot, g, { stayTurned: true });
   setShape(me, 'side', 'side', face);
   me.rotAround = 'center';
@@ -59,6 +65,7 @@ async function runUp(spot, g, from) {
 
 export default {
   label: 'Runs up walls',
+  goes(me, spot, from) { const end = spotPoint(me, spot); return !!end && end.y < me.y - 6 * me.s && !!sideUp(me, spot, from); },
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

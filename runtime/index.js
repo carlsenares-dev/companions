@@ -11,10 +11,11 @@ import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
-import { loadAbilities, registerDesigns } from '../engine/abilities.js';
+import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
+import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
 import { applySettings, settingsOf } from '../engine/settings.js';
-import { can } from '../engine/catalog.js';
+import { can, airborne } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
 import { pointerInput, pointerAt, travelled, resetPointer } from '../engine/pointer.js';
@@ -28,6 +29,17 @@ import { createShowMe } from './showme.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
 const runtimeSlot = Symbol.for('companions.runtime');
+// The moves of these designs, and the designs registered: each on its own, so one that can't have its
+// moves (it names one that isn't there) costs only itself. Resolves to those that are here; the others'
+// errors are in `missed` (id -> error).
+async function loadEach(designs, missed) {
+  await Promise.all(Object.entries(designs).map(([id, design]) => importMoves([design]).catch(e => { missed.set(id, e); })));
+  const here = Object.fromEntries(Object.entries(designs).filter(([id]) => !missed.has(id)));
+  registerDesigns(here);
+  await loadWanted();
+  return here;
+}
+
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
 export async function createRuntime({ canvas, designs, catalog = null, load = null, world, input, storage, clock, languages = {}, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
@@ -36,7 +48,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
   }
   const reservation = {}; globalThis[runtimeSlot] = reservation;
   try {
-    await loadAbilities(designs);
+    const missed = new Map();                                  // id -> why it couldn't be loaded
+    designs = await loadEach(designs, missed);
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set();
     let destroyed = false, started = false, initializing = true, loopFrame = null;
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is
@@ -67,36 +80,51 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // design), and `load(ids, { moves })` resolves to their designs; with `moves`, the abilities
     // they use are registered too (engine/abilities.js) or can be imported. Without them, `designs`
     // is everyone.
-    const listed = (catalog || Object.values(designs)).map(c => ({ id: c.id, name: c.name, group: c.group || 'Others', about: c.about || '' }));
+    const listing = c => ({ id: c.id, name: c.name, group: c.group || 'Others', about: c.about || '' });
+    const listed = (catalog || Object.values(designs)).map(listing);
     const known = new Set(listed.map(c => c.id));
+    const unlist = id => {
+      known.delete(id);
+      const at = listed.findIndex(c => c.id === id);
+      if (at >= 0) listed.splice(at, 1);
+    };
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {
       if (known.has(id)) looks.set(id, settings);
       else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
     const all = {};
-    const add = found => {
+    const add = (id, design) => {
+      const me = makeCompanion(design, env.S);
+      // Page looks are only a starting point, including for companions brought later. Only a
+      // visitor's changes (setCompanion) save them; old individual choices still win too.
+      const page = looks.get(id) || {}, defaults = { size: page.size,
+        parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
+      if (page.skin !== undefined) {
+        if (skinsFor(design).includes(page.skin)) defaults.skin = page.skin;
+        else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
+      }
+      for (const slot of ['head', 'body']) {
+        const key = page.outfit?.[slot];
+        if (key === undefined) continue;
+        if (design.outfits?.includes(slot) && Object.hasOwn(OUTFITS[slot], key)) defaults.outfit[slot] = key;
+        else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
+      }
+      applySettings(me, loadSettings(store, id, defaults));
+      all[id] = me;                                            // only once all of it worked
+    };
+    // The new ones of these, each on its own like loadEach.
+    const addEach = found => {
       for (const [id, design] of Object.entries(found)) {
         if (all[id]) continue;
-        all[id] = makeCompanion(design, env.S);
-        // Page looks are only a starting point, including for companions brought later. Only a
-        // visitor's changes (setCompanion) save them; old individual choices still win too.
-        const page = looks.get(id) || {}, defaults = { size: page.size,
-          parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
-        if (page.skin !== undefined) {
-          if (skinsFor(design).includes(page.skin)) defaults.skin = page.skin;
-          else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
-        }
-        for (const slot of ['head', 'body']) {
-          const key = page.outfit?.[slot];
-          if (key === undefined) continue;
-          if (design.outfits?.includes(slot) && Object.hasOwn(OUTFITS[slot], key)) defaults.outfit[slot] = key;
-          else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
-        }
-        applySettings(all[id], loadSettings(store, id, defaults));
+        try { add(id, design); } catch (e) { missed.set(id, e); forgetDesign(id); }
       }
     };
-    add(designs);
+    addEach(designs);
+    if (!catalog) {                                            // a catalog's stay listed: the host may bring them yet
+      if (missed.size && !Object.keys(all).length) throw missed.values().next().value;
+      for (const id of missed.keys()) unlist(id);
+    }
     const withMoves = new Set(Object.keys(all));       // here with their abilities: they can go on screen
     const pending = new Map();                         // 'design:id' or 'moves:id' -> its load, while it runs
     const isReady = (id, { moves = true } = {}) => (moves ? withMoves.has(id) : !!all[id]);
@@ -111,20 +139,27 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (missing.length) {
         if (!load) throw new Error('These companions are not loaded and the host has no load(): ' + missing.join(', '));
         const loading = (async () => {
-          const found = await load(missing, { moves });
+          for (const id of missing) missed.delete(id);
+          let found = await loadApart(load, missing, { moves }, missed);
           if (destroyed) return;
-          if (moves) await loadAbilities(found); else registerDesigns(found);
+          if (moves) found = await loadEach(found, missed); else registerDesigns(found);
           if (destroyed) return;
-          add(found);
-          if (moves) for (const id of missing) if (all[id]) withMoves.add(id);
-          emit('change', { type: 'loaded', ids: missing, moves });
+          // Removed meanwhile: not any more. Here already, maybe newer (replaceDesign): that one counts.
+          const gone = missing.filter(id => !known.has(id));
+          for (const id of gone) forgetDesign(id);
+          found = Object.fromEntries(Object.entries(found).filter(([id]) => !gone.includes(id)));
+          for (const id of missing) if (all[id]) registerDesigns({ [id]: all[id].design });
+          addEach(found);
+          const came = missing.filter(id => found[id] && all[id]);
+          if (moves) for (const id of came) withMoves.add(id);
+          if (came.length) emit('change', { type: 'loaded', ids: came, moves });
         })();
         for (const id of missing) pending.set(key(id), loading);
         loading.finally(() => { for (const id of missing) if (pending.get(key(id)) === loading) pending.delete(key(id)); }).catch(() => {});
       }
       await Promise.all(ids.map(id => pending.get(key(id))).filter(Boolean));
-      const still = ids.filter(id => !isReady(id, { moves }));
-      if (still.length && !destroyed) throw new Error('Could not load: ' + still.join(', '));
+      const still = ids.filter(id => known.has(id) && !isReady(id, { moves }));
+      if (still.length && !destroyed) throw new Error('Could not load: ' + still.join(', '), { cause: missed.get(still[0]) });
     }
     const companion = id => {
       const me = typeof id === 'string' ? all[id] : id;
@@ -212,10 +247,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Companions doing something together. If one gets interrupted (picked up, say), the others
     // go back to their own lives. Their run tokens say so (g.together), so an ability can tell it's
     // part of something bigger and doesn't start a game of its own.
+    const groups = new WeakMap();                              // companion -> the run tokens of its last group
     function runGroup(members, script) {
       if (destroyed) return;
       const gs = members.map(me => Object.assign(startRun(me), { together: true })), before = Promise.all(members.map(stopped));
-      for (const me of members) me.idle = false;
+      for (const me of members) { me.idle = false; groups.set(me, gs); }
       const group = (async () => {
         await before;
         if (gs.some((g, i) => g.n !== members[i].gen)) {         // one was given something else meanwhile
@@ -231,6 +267,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       })();
       for (const me of members) me.running = group;
     }
+    // One that goes off the screen ends that for all of them at once: a script may be waiting on the
+    // others only, and would keep them for the rest of its part.
+    function endGroup(me) {
+      const gs = groups.get(me) ?? [], still = g => g.n === g.me.gen;
+      if (!gs.some(g => g.me === me && still(g))) return;      // it had left it already
+      for (const g of gs) if (g.me !== me && still(g)) run(g.me, async () => {});
+    }
     const runPair = (A, B, script) => runGroup([A, B], ([gA, gB]) => script(gA, gB));
 
     // ---------- the guard ----------
@@ -238,7 +281,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // life in the frame loop (loop, draw) or one of its moves (run, runGroup), it ends in fail():
     // that one goes off the screen and a `failed` change says so, instead of an `onScreen` one: nobody
     // took it off, so it stays in the saved list (keepSaved) and is back at the next start. After
-    // FAILURES of them it stays off (barred) until then.
+    // FAILURES of them it stays off (barred) until then, or until a new design replaces it.
     const FAILURES = 3;
     const failures = new Map();                                // id -> { times, text }
     const barred = id => (failures.get(id)?.times ?? 0) >= FAILURES;
@@ -251,8 +294,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (show) show.failed = true;
       keepSaved(me);
       updateOnScreen(me, false, { failed: true });
-      emit('change', { type: 'failed', id, text });
+      sayFailed(id, text);
     }
+    // What fails before the first start(), when nobody can listen yet (a design that couldn't be loaded,
+    // one that couldn't be put on screen), is said then.
+    const unsaid = [];
+    let everStarted = false;
+    function sayFailed(id, text) {
+      const change = { type: 'failed', id, text };
+      if (everStarted) emit('change', change); else unsaid.push(change);
+    }
+    for (const [id, error] of missed) sayFailed(id, report(error));
     // A run ends early in one of two ways. Cut short: something else began for it (its gen moved on),
     // and the next wait (tick in core.js) throws Cancelled; whatever its cleanup throws after that is
     // reported and no more. Failed: anything else, thrown while the run was still its own.
@@ -663,7 +715,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (on && barred(id)) { emit('change', { type: 'failed', id, text: failures.get(id).text }); return; }   // stays off, and says why again
       wanted.set(id, !!on);
-      if (!on) dropKept(id);
+      if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
       }
@@ -704,31 +756,47 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     const members = () => cast.filter(c => !visitors.has(c)).map(c => c.design.id);
     // The saved list of who is on screen: the members, and in their places those that are off without
-    // anyone having taken them off (kept): the ones that failed. They leave the list when a person
-    // takes them off.
+    // anyone having taken them off (kept): the ones that failed, a companion nobody here knows (it may
+    // be back at the next start) and one that hasn't loaded. They leave the list when a person takes
+    // them off, never by a save.
     const kept = new Set();
     let savedList = [];
     function listToSave() {
-      const list = members();
-      savedList.forEach((id, i) => {
-        if (!kept.has(id) || list.includes(id)) return;
-        const before = savedList.slice(0, i).reverse().find(o => list.includes(o));
-        list.splice(list.indexOf(before) + 1, 0, id);          // after the one it was behind, or first
-      });
-      return list;
+      const here = members(), list = savedList.filter(id => kept.has(id) || here.includes(id));
+      return [...list, ...here.filter(id => !list.includes(id))];   // who is new comes last
     }
     function saveOnScreen() { savedList = listToSave(); store.set('onScreen', JSON.stringify(savedList)); }
-    function keepSaved(me) { if (!visitors.has(me)) { savedList = listToSave(); kept.add(me.design.id); } }
+    function keepSaved(me) {
+      const id = me.design.id;
+      if (visitors.has(me)) return;
+      if (!savedList.includes(id)) savedList = listToSave();
+      kept.add(id);
+    }
     const dropKept = id => { if (kept.delete(id)) saveOnScreen(); };
+    const storedList = () => {                                 // as the host's storage has it; null: none
+      try {
+        const list = JSON.parse(store.get('onScreen', 'null'));
+        return Array.isArray(list) ? [...new Set(list.filter(id => typeof id === 'string'))] : null;
+      } catch { return null; }
+    };
+    // Out of the saved list, and nothing else in it changes: it can hold more than is on screen or kept,
+    // when the host chose who starts (options.companions).
+    function unsave(id) {
+      kept.delete(id);
+      savedList = savedList.filter(o => o !== id);
+      const stored = storedList();
+      if (stored?.includes(id)) store.set('onScreen', JSON.stringify(stored.filter(o => o !== id)));
+    }
     // On or off screen. A visit (a Show me's, showme.js) is on screen without being a member, and
     // reported as `visit` changes; put on screen meanwhile, the visitor stays as a member.
-    // One that failed too often doesn't come on, and one that can't be put there has failed.
+    // One that failed too often, or was removed, doesn't come on; one that can't be put there has failed.
     function updateOnScreen(me, on, how) {
-      if (on && barred(me.design.id)) return;
+      if (on && (barred(me.design.id) || all[me.design.id] !== me)) return;
       try { changeOnScreen(me, on, how); } catch (e) { if (!on || !cast.includes(me)) throw e; fail(me, e); }
     }
-    // failed: taken off by the guard, which reports it itself.
-    function changeOnScreen(me, on, { quiet = false, visit = false, failed = false } = {}) {
+    // failed: taken off by the guard, which reports it itself. swap: a new design taking an old one's
+    // place (replaceDesign), so who is on screen doesn't change.
+    function changeOnScreen(me, on, { quiet = false, visit = false, failed = false, swap = false } = {}) {
       if (on && !visit && visitors.has(me)) {
         visitors.delete(me); kept.delete(me.design.id);
         if (!initializing) saveOnScreen();
@@ -742,6 +810,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
+        endGroup(me);
         me.gen++;                                              // stops whatever it was doing
         if (gesture?.me === me) gesture = null;
         try {
@@ -766,6 +835,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           if (started || !initializing) run(me, async g => { await acts.happyHop(g, 1); });
         }
       }
+      if (swap) return;
       if (visitors.has(me)) {
         if (!on) visitors.delete(me);
         emit('change', { type: 'visit', id: me.design.id, on });
@@ -775,6 +845,91 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       kept.delete(me.design.id);
       if (!initializing) saveOnScreen();
       emit('change', { type: 'onScreen', id: me.design.id, on });
+    }
+
+    // ---------- designs that come and go ----------
+    // Companions a person makes while the runtime runs. The host checks a design before it gets here;
+    // the runtime keeps a copy of its own, so a later change to the host's object (or to one it gave
+    // before) shows only once it's handed in again: what the engine works out about a design is kept
+    // by its object. For one companion the latest call wins: a replacement still loading its moves when
+    // the next one comes, or anything still loading when it's removed, resolves to false and changes nothing.
+    const changing = new Map();                                // id -> its add or replacement that is loading
+    async function bring(id, given, put) {
+      const design = { ...structuredClone(given), id }, turn = {};
+      changing.set(id, turn);
+      try {
+        await importMoves([design]);
+        await loadWanted();
+        if (destroyed) throw new Error('This companion runtime was destroyed.');
+        if (changing.get(id) !== turn) return false;
+        put(design);
+        return true;
+      } finally { if (changing.get(id) === turn) changing.delete(id); }
+    }
+    const isDesign = d => !!d && typeof d === 'object' && !Array.isArray(d);
+    // A companion nobody had until now, its moves loaded before anyone hears of it. Not on screen yet.
+    async function addDesign(given) {
+      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      const id = given?.id;
+      if (!isDesign(given) || typeof id !== 'string' || !id) throw new Error('A design needs an id.');
+      if (known.has(id) || changing.has(id) || id in all) throw new Error(`There is a companion called ${id} already.`);
+      return bring(id, given, design => {
+        add(id, design);
+        registerDesigns({ [id]: design });
+        listed.push(listing(design)); known.add(id); withMoves.add(id); missed.delete(id);
+        emit('change', { type: 'designs', id, how: 'added' });
+      });
+    }
+    // Another design for a companion: off the screen, swapped, and back on in its place, with its saved
+    // look and switches as far as the new design has them. All of it at once, when the new one is
+    // ready; if it can't be loaded, everything stays as it was.
+    async function replaceDesign(id, given) {
+      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      if (!known.has(id)) throw new Error('Unknown companion: ' + id);
+      if (!isDesign(given)) throw new Error(`No design to replace ${id} with.`);
+      return bring(id, given, design => {
+        const old = all[id];
+        let broken = null;
+        add(id, design);                                       // throws before it changes anything
+        registerDesigns({ [id]: design });
+        Object.assign(listed.find(c => c.id === id), listing(design)); withMoves.add(id); missed.delete(id);
+        failures.delete(id);
+        if (old) try { takePlace(all[id], old); } catch (e) { broken = e; }
+        emit('change', { type: 'designs', id, how: 'replaced' });
+        if (broken) fail(all[id], broken);
+      });
+    }
+    // Takes a companion away for good: off the screen, out of whatever it did with others, and nothing
+    // of it kept but its saved settings (the host's storage), so bringing it back finds its look.
+    function removeDesign(id) {
+      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      const me = all[id], heardOf = known.has(id);
+      if (!heardOf && !changing.has(id) && !kept.has(id)) throw new Error('Unknown companion: ' + id);
+      if (me) { updateOnScreen(me, false); setBusy(me, false); }
+      unsave(id);
+      delete all[id]; unlist(id);
+      for (const byId of [withMoves, looks, wanted, failures, changing, missed]) byId.delete(id);
+      for (const kind of ['moves:', 'design:']) pending.delete(kind + id);
+      forgetDesign(id);
+      if (heardOf) emit('change', { type: 'designs', id, how: 'removed' });   // (else it was still loading, or only in the saved list)
+    }
+    // The new companion where the old one was: resting where that rested, else on what is under it
+    // (up in the air it falls). A visit (a Show me's) ends instead.
+    function takePlace(me, old) {
+      const at = cast.indexOf(old), member = at >= 0 && !visitors.has(old);
+      if (busy.has(old)) { setBusy(old, false); setBusy(me, true); }
+      letGo(old);                                              // hanging by its feet: upright where its body is
+      updateOnScreen(old, false, { quiet: true, swap: member });
+      if (!member) return;
+      updateOnScreen(me, true, { quiet: true, swap: true });
+      cast.splice(at, 0, cast.pop());
+      Object.assign(me, { x: old.x, y: old.y, atHome: old.atHome, alpha: old.atHome ? 0 : 1 });
+      const a = old.anchor, rests = a && !old.moving && a.ledge === baseOf(a) && a.rest !== 'lean' && a.ledge.kind !== 'top'
+        && (a.ledge.kind !== 'air' || airborne(me.design)) && fits(me, a.ledge) && spotPoint(me, a);
+      const below = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => fits(me, l));
+      if (rests) arrive(me, { ledge: a.ledge, dx: a.dx, rest: ['sit', 'air'].includes(a.rest) ? a.rest : 'stand' });   // (not on its chair)
+      else if (!me.atHome && below.g.y - me.y < 2 * env.S) arrive(me, { ledge: below.ledge, dx: me.x - below.g.x1, rest: 'stand' });
+      if (me.anchor || me.atHome) run(me, async () => {}); else run(me, g => fallDown(g), { snap: false });
     }
 
     function resizeCanvas() {
@@ -825,7 +980,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         };
         const missing = list.filter(id => !withMoves.has(id));
         apply();                                             // those that are here now; the others once they have loaded
-        if (missing.length) ready(missing).then(() => { if (!destroyed) apply(); }, e => console.error(e));
+        if (missing.length) ready(missing).catch(() => {}).then(() => {
+          if (destroyed) return;
+          apply();
+          for (const id of missing) if (known.has(id) && !withMoves.has(id)) sayFailed(id, report(missed.get(id) ?? new Error('Could not load: ' + id)));
+        });
       }
       // The language: saved, and an options change again once its table is in (language.js).
       if (next.language !== undefined) {
@@ -842,17 +1001,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     pace.activity = Object.hasOwn(ACTIVITY, activitySaved) ? activitySaved : 'normal';
     pace.gatherings = Object.hasOwn(GATHERINGS, options.gatherings) ? options.gatherings : 'normal';
     resizeCanvas();
-    let saved = options.companions;
-    if (!saved) {
-      try { saved = JSON.parse(store.get('onScreen', 'null')); } catch { /* defaults */ }
-      // Only companions that are gone: as if nothing was saved. (An empty list stays: everyone was taken off.)
-      if (Array.isArray(saved) && saved.length && !saved.some(id => known.has(id))) saved = null;
-    }
+    let saved = storedList();
+    savedList = saved ?? [];
+    // Only companions that are gone: as if nothing was saved. (An empty list stays: everyone was taken off.)
+    if (options.companions) saved = options.companions;
+    else if (saved?.length && !saved.some(id => known.has(id))) saved = null;
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
+    for (const id of savedList) if (!known.has(id) || (saved.includes(id) && !withMoves.has(id))) kept.add(id);
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;
     // Saved ones the host didn't bring yet come once they have loaded.
-    for (const id of saved) if (known.has(id) && !withMoves.has(id)) setOnScreen(id, true)?.catch?.(e => console.error(e));
+    for (const id of saved) if (known.has(id) && !withMoves.has(id) && !missed.has(id)) setOnScreen(id, true)?.catch?.(e => sayFailed(id, report(e.cause ?? e)));
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
     // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here.
     const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(),
@@ -911,6 +1070,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed) return;
       updateOnScreen(companion(id), false, { quiet: true });
     }
+    function setBusy(me, on) {
+      if (on) busy.add(me); else busy.delete(me);
+      chatOpen = busy.size > 0;
+    }
     function start() {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (started) return;
@@ -922,6 +1085,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const placed = me.openingPlaced; delete me.openingPlaced;
         run(me, async g => { if (!placed) await acts.happyHop(g, 1); });
       }
+      everStarted = true;
+      for (const change of unsaid.splice(0)) emit('change', change);
     }
     function stop() {
       if (!started) return;
@@ -948,13 +1113,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, replaceDesign, removeDesign, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion: id => settingsOf(companion(id)), getCompanions: () => [...known],
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty, startDuel, turnEvil, setBusy(id, on) {
-        const me = companion(id); if (on) busy.add(me); else busy.delete(me); chatOpen = busy.size > 0;
-      }, leave, enter, hold, remove },
+      commands: { run, runPair, runGroup, startParty, startDuel, turnEvil, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove },
       inspect: { all, cast, state, clocks, props, free },   // free(me): on screen, idle, awake, not held or at home
     };
   } catch (e) {

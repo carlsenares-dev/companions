@@ -52,8 +52,9 @@ export function menuOf(me, keys, extra = []) {
 export const switchable = group => group.rows.filter(r => !r.always);
 export const countOn = (me, group) => switchable(group).filter(r => can(me, r.id)).length;
 
-// The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false,
-// setDoes(edit), pop, setPop(key), columns: 1|2, rerender }.
+// The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false or
+// { played, reason }, refused (the Show me that couldn't be played: { id, key, text }), setDoes(edit),
+// pop, setPop(key), columns: 1|2, rerender }.
 export function actionCards(ctx, me, menu) {
   const resting = keepsStill(me);
   return menu.map(g => {
@@ -80,7 +81,8 @@ function actionRow(ctx, me, row) {
     row.always ? h('span', { class: 'always-dot', 'aria-hidden': 'true' }) : toggle,
     h('div', { class: 'act-text' },
       h('div', { class: 'act-label' }, row.label),
-      row.own || row.sub ? h('div', { class: 'act-sub' }, row.own ? h('span', { class: 'tag' }, t('own')) : null, row.sub) : null),
+      row.own || row.sub ? h('div', { class: 'act-sub' }, row.own ? h('span', { class: 'tag' }, t('own')) : null, row.sub) : null,
+      row.keys.some(k => refused(ctx, me, k)) ? h('div', { class: 'act-sub why', role: 'status' }, ctx.refused.text) : null),
     row.keys.length || row.buttons?.length ? h('div', { class: 'shows' }, row.keys.map(k => showButton(ctx, me, row, k)),
       (row.buttons || []).map((b, i) => h('button', { type: 'button', class: 'show', title: b.title, 'data-focus': `${row.id}:${i}`,
         onclick: e => { e.stopPropagation(); b.run(); } }, icon('play', 'play'), h('span', {}, b.label)))) : null,
@@ -90,7 +92,8 @@ function actionRow(ctx, me, row) {
 // A Show me button. One that needs a partner opens the list of who could take part.
 export function showButton(ctx, me, row, k) {
   const label = showLabel(k.key), open = ctx.pop === `${row.id}|${k.key}`;
-  const button = h('button', { type: 'button', class: 'show' + (open ? ' open' : ''), title: t('showMeHint'),
+  const failed = refused(ctx, me, k);
+  const button = h('button', { type: 'button', class: 'show' + (open ? ' open' : '') + (failed ? ' failed' : ''), title: failed ? ctx.refused.text : t('showMeHint'),
     'aria-label': `${label}: ${row.label}`, 'aria-haspopup': k.partner ? 'dialog' : null, 'aria-expanded': k.partner ? String(open) : null,
     'data-focus': `show:${row.id}:${k.key}`,
     onclick: e => {
@@ -100,13 +103,24 @@ export function showButton(ctx, me, row, k) {
     } }, icon('play', 'play'), h('span', {}, label), k.partner ? icon('down') : null);
   return button;
 }
-// Plays one; the button says when it couldn't.
+// Plays one. When it couldn't, its row says why (ctx.refused) until the next one is played: only
+// the answer to the latest click counts (ctx.clicks), an earlier one may come after it. The
+// host answers true or false, or { played, reason }, with a sentence for some reasons ('reason.room').
 function play(ctx, me, key, options, button) {
+  button?.closest('.page')?.querySelectorAll('.why').forEach(note => note.remove());
+  button?.classList.remove('failed');
   button?.classList.add('busy');
-  Promise.resolve(ctx.play(me.design.id, key, options)).then(played => {
-    if (played === false && button) { button.classList.add('failed'); button.title = t('showFailed'); }
+  ctx.refused = null;
+  const click = ctx.clicks = (ctx.clicks ?? 0) + 1;
+  Promise.resolve(ctx.play(me.design.id, key, options)).then(answer => {
+    const { played, reason } = answer && typeof answer === 'object' ? answer : { played: answer !== false };
+    if (played || click !== ctx.clicks) return;
+    const sentence = 'reason.' + reason;
+    ctx.refused = { id: me.design.id, key, text: Object.hasOwn(STRINGS, sentence) ? t(sentence) : t('showFailed') };
+    ctx.rerender();
   }, e => console.error(e)).finally(() => button?.classList.remove('busy'));
 }
+const refused = (ctx, me, k) => ctx.refused?.id === me.design.id && ctx.refused.key === k.key;
 
 // The partner list's title: who takes the other part (a duel's foe, the catcher, the party's host).
 function partnerTitle(key) {

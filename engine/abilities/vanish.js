@@ -3,7 +3,7 @@
 // in there, blinking. A short way it floats over instead (waft.js).
 
 import { wait, animate, rand, easeInOut } from '../core.js';
-import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
+import { setShape, pulse, spotPoint, spotScale, tripLength } from '../companion.js';
 import * as fx from '../particles.js';
 import { waftTo } from './waft.js';
 
@@ -22,6 +22,7 @@ function swirl(me, inward) {
 
 export default {
   label: 'Vanishes and reappears',
+  goes: (me, spot) => tripLength(me, spot) >= FAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     const end = spotPoint(me, spot);

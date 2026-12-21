@@ -2,6 +2,7 @@
 // look is in companions/<id>/design.json.
 
 import { loadAbilities } from './abilities.js';
+import { loadApart } from './load-apart.js';
 
 const ROOT = new URL('../companions/', import.meta.url);
 
@@ -17,5 +18,12 @@ export async function loadDesigns(ids = null, { abilities = true } = {}) {
   const list = ids || await json(new URL('index.json', ROOT));
   const designs = Object.fromEntries(await Promise.all(list.map(async id => [id, await json(new URL(`${id}/design.json`, ROOT))])));
   if (abilities) await loadAbilities(designs);
+  return designs;
+}
+
+// Everyone's, without the ones that can't be had: those are only reported.
+export async function loadEveryone(options) {
+  const missed = new Map(), designs = await loadApart(loadDesigns, await json(new URL('index.json', ROOT)), options, missed);
+  for (const error of missed.values()) console.error(error);
   return designs;
 }

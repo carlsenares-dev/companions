@@ -201,6 +201,12 @@ async function letDown({ face }, spot, g, from, how = {}) {
 
 export default {
   label: 'Climbs walls',
+  // Up a wall straight onto the spot's surface, or down (or across) a thread.
+  goes(me, spot, from) {
+    const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
+    if (!end) return false;
+    return end.y < me.y - 6 * me.s ? wallUp(me, start, target)?.top.id === target.id : !!edgeDown(me, start, end);
+  },
   async travel(spot, g, from, how = {}) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

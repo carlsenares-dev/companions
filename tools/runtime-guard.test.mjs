@@ -211,6 +211,7 @@ test('after three failures it stays off', async () => {
   assert.deepEqual(ids(), ['bit']);
   assert.deepEqual(live.failed().at(-1), { type: 'failed', id: 'duck', text: 'broken' });
   assert.equal(await runtime.showMe.run('duck', 'nap'), false);
+  assert.deepEqual(await runtime.showMe.play('duck', 'nap'), { played: false, reason: 'failed' });
   assert.equal(runtime.commands.enter('duck', 'left'), false);
   assert.equal(runtime.commands.hold('duck', { x: 300, y: 300 }), false);
   assert.deepEqual(ids(), ['bit']);
@@ -224,13 +225,13 @@ for (const [who, stays] of [['duck', 'bit'], ['bit', 'duck']]) {
     const all = await stage(['bit', 'duck']);
     const playing = [];
     live.runtime.on('showMe', e => playing.push(e.playing));
-    const played = live.runtime.showMe.run('bit', 'fight.duel', { with: 'duck' });
+    const played = live.runtime.showMe.play('bit', 'fight.duel', { with: 'duck' });
     await live.step(100);
     assert.deepEqual(playing, [true]);
     all[who].pose.swap = sayBroken;
     await live.step(10);
     assert.deepEqual(playing, [true, false]);
-    assert.equal(await played, false, 'it did not play');
+    assert.deepEqual(await played, { played: false, reason: 'failed' }, 'it did not play');
     await onlyGone(who, [all[stays]]);
   });
 }

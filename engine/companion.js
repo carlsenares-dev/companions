@@ -211,6 +211,11 @@ export function spotPoint(me, spot) {
   if (x < g.x1 - 2 || x > g.x2 + 2) return null;                       // the surface shrank away under it
   return { x, y: g.y };
 }
+// How long a trip to a spot is, in its own pixels (0 when the spot is gone).
+export function tripLength(me, spot) {
+  const end = spotPoint(me, spot);
+  return end ? Math.hypot(end.x - me.x, end.y - me.y) / me.s : 0;
+}
 
 // Where a pixel of its drawing ([col, row] in the art it's drawn with now, front or side view)
 // is on screen, at the pixel's middle: it follows the shape, sitting or hovering, jumps and bobs,
