@@ -715,6 +715,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (on && barred(id)) { emit('change', { type: 'failed', id, text: failures.get(id).text }); return; }   // stays off, and says why again
       wanted.set(id, !!on);
+      if (!on) asked = asked.filter(o => o !== id);
       if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
@@ -761,9 +762,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // them off, never by a save.
     const kept = new Set();
     let savedList = [];
+    // Newcomers stand in the order they were asked for together (at the start, setOptions), whichever of
+    // them had loaded first; one put on by itself comes last.
+    let asked = [];
+    function placeIn(list, one, idOf = id => id) {
+      const at = asked.indexOf(idOf(one)), next = at < 0 ? -1 : list.findIndex(o => asked.indexOf(idOf(o)) > at);
+      list.splice(next < 0 ? list.length : next, 0, one);
+    }
     function listToSave() {
       const here = members(), list = savedList.filter(id => kept.has(id) || here.includes(id));
-      return [...list, ...here.filter(id => !list.includes(id))];   // who is new comes last
+      for (const id of here) if (!list.includes(id)) placeIn(list, id);
+      return list;
     }
     function saveOnScreen() { savedList = listToSave(); store.set('onScreen', JSON.stringify(savedList)); }
     function keepSaved(me) {
@@ -795,8 +804,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try { changeOnScreen(me, on, how); } catch (e) { if (!on || !cast.includes(me)) throw e; fail(me, e); }
     }
     // failed: taken off by the guard, which reports it itself. swap: a new design taking an old one's
-    // place (replaceDesign), so who is on screen doesn't change.
-    function changeOnScreen(me, on, { quiet = false, visit = false, failed = false, swap = false } = {}) {
+    // place (replaceDesign), so who is on screen doesn't change. removed: for good (removeDesign), which
+    // takes it out of the saved list itself.
+    function changeOnScreen(me, on, { quiet = false, visit = false, failed = false, swap = false, removed = false } = {}) {
       if (on && !visit && visitors.has(me)) {
         visitors.delete(me); kept.delete(me.design.id);
         if (!initializing) saveOnScreen();
@@ -822,7 +832,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       } else if (quiet) {
         cast.push(me); me.atHome = false;                      // the host command places it
       } else {
-        cast.push(me);
+        placeIn(cast, me, c => c.design.id);
         const initial = initializing ? options.initialSpots?.[me.design.id] : null;
         const opening = initial ? openingFor(me, initial) : null;
         me.anchor = null; me.atHome = false;
@@ -843,7 +853,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (failed) return;
       kept.delete(me.design.id);
-      if (!initializing) saveOnScreen();
+      if (!initializing && !removed) saveOnScreen();
       emit('change', { type: 'onScreen', id: me.design.id, on });
     }
 
@@ -905,8 +915,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       const me = all[id], heardOf = known.has(id);
       if (!heardOf && !changing.has(id) && !kept.has(id)) throw new Error('Unknown companion: ' + id);
-      if (me) { updateOnScreen(me, false); setBusy(me, false); }
       unsave(id);
+      asked = asked.filter(o => o !== id);
+      if (me) { updateOnScreen(me, false, { removed: true }); setBusy(me, false); }
       delete all[id]; unlist(id);
       for (const byId of [withMoves, looks, wanted, failures, changing, missed]) byId.delete(id);
       for (const kind of ['moves:', 'design:']) pending.delete(kind + id);
@@ -972,11 +983,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (Array.isArray(next.companions)) {
         const list = next.companions.filter(id => known.has(id));
+        asked = list;
         for (const id of known) { wanted.set(id, list.includes(id)); if (!list.includes(id)) dropKept(id); }
         const apply = () => {
-          for (const [id, me] of Object.entries(all)) {
-            if (withMoves.has(id) && !(visitors.has(me) && wanted.get(id) !== true)) updateOnScreen(me, wanted.get(id) === true);
-          }
+          for (const [id, me] of Object.entries(all)) if (wanted.get(id) !== true && !visitors.has(me)) updateOnScreen(me, false);
+          for (const id of list) if (wanted.get(id) === true && withMoves.has(id)) updateOnScreen(all[id], true);
         };
         const missing = list.filter(id => !withMoves.has(id));
         apply();                                             // those that are here now; the others once they have loaded
@@ -1007,6 +1018,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     if (options.companions) saved = options.companions;
     else if (saved?.length && !saved.some(id => known.has(id))) saved = null;
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
+    asked = saved;
     for (const id of savedList) if (!known.has(id) || (saved.includes(id) && !withMoves.has(id))) kept.add(id);
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;

@@ -32,11 +32,11 @@ const CSS = THEME_CSS + `
 .motion span { display: block; padding: 5px 11px; border-radius: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .motion label:hover span { color: var(--ink); }
 .motion input:checked + span { color: var(--acc-text); font-weight: 600; background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
-.motion input:focus-visible + span { outline: 2px solid var(--acc-line); outline-offset: 1px; }
+.motion input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 1px; }
 .icon-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; margin: 0; border: 0; border-radius: 10px;
   background: none; color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { color: var(--ink); background: var(--hover); }
-.icon-btn:focus-visible { outline: 2px solid var(--acc-line); outline-offset: 2px; }
+.icon-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .icon-btn .ic { display: inline-grid; }
 .languages { position: absolute; right: 50px; top: 46px; width: min(340px, calc(100vw - 24px)); padding: 12px; display: grid; gap: 8px; border-radius: 14px;
   background: var(--popover); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line-2); }
@@ -49,7 +49,7 @@ const CSS = THEME_CSS + `
 .languages .lang i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--dim); }
 .languages .lang.on { color: var(--ink); font-weight: 600; background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 .languages .lang.on i { box-shadow: inset 0 0 0 4px var(--acc); }
-.languages .lang:focus-visible { outline: 2px solid var(--acc-line); outline-offset: 2px; }
+.languages .lang:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sheet-loading { margin: 24px 20px; color: var(--muted); }
 @media (max-width: 640px) {

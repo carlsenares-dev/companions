@@ -220,9 +220,12 @@ jobs:
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      - name: The settings menu in WebKit
+      - name: The settings menu in WebKit and Chrome
         if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: node tools/check-menu-scroll.mjs
+        run: node tools/check-menu.mjs
+      - name: Companions somebody made, in WebKit and Chrome
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: node tools/check-made-designs.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)

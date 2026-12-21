@@ -31,6 +31,9 @@ const ICONS = {
   pause: svg('<rect x="4" y="3" width="2.8" height="10" rx="1" fill="currentColor"/><rect x="9.2" y="3" width="2.8" height="10" rx="1" fill="currentColor"/>'),
   back: svg(`<path d="M10 3 5 8l5 5" ${line}/>`),
   close: svg(`<path d="M4 4l8 8M12 4l-8 8" ${line}/>`),
+  check: svg('<path d="M3.6 8.4 6.7 11.4 12.4 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  plus: svg('<path d="M8 3.4v9.2M3.4 8h9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  undo: svg(`<path d="M5.8 3 2.8 6l3 3M3 6h6.4a3.6 3.6 0 0 1 0 7.2H6.6" ${line}/>`),
   down: svg(`<path d="M4.5 6.5 8 10l3.5-3.5" ${line}/>`),
   globe: svg('<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.8 8h12.4M8 1.8c2 2.2 2 10.2 0 12.4M8 1.8c-2 2.2-2 10.2 0 12.4" fill="none" stroke="currentColor" stroke-width="1.3"/>'),
   rows: svg(`<path d="M2.5 4h11M2.5 8h11M2.5 12h11" ${line}/>`),
@@ -114,17 +117,18 @@ export function balance(seg) {
 }
 
 // A row of choices (skins, hats …) that is one stop for the Tab key: the chosen one (else the
-// first) takes the focus, and the arrow keys, Home and End move along it; Enter or Space picks.
+// first) takes the focus, and the arrow keys, Home and End move along it; Enter or Space picks. The
+// stop is where the focus is, also when a redraw put it back there (panel.js: render).
 export function oneStop(row, selector = 'button') {
   const items = () => [...row.querySelectorAll(selector)];
-  const all = items(), current = all.find(b => b.getAttribute('aria-pressed') === 'true') || all[0];
-  for (const b of all) b.tabIndex = b === current ? 0 : -1;
+  const stopAt = stop => { for (const b of items()) b.tabIndex = b === stop ? 0 : -1; };
+  stopAt(items().find(b => b.getAttribute('aria-pressed') === 'true') || items()[0]);
+  row.addEventListener('focusin', e => { const on = e.target.closest?.(selector); if (on) stopAt(on); });
   row.addEventListener('keydown', e => {
     const list = items(), at = list.indexOf(e.target.closest?.(selector));
     const to = at < 0 ? -1 : { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: list.length - 1 }[e.key];
     if (to == null || !list[to]) return;
     e.preventDefault();
-    for (const b of list) b.tabIndex = b === list[to] ? 0 : -1;
     list[to].focus();
   });
   return row;

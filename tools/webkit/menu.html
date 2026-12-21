@@ -7,14 +7,32 @@
   import { loadDesigns } from '/engine/designs.js';
   import { createRuntime } from '/runtime/index.js';
   import { mountSettings } from '/ui/panel.js';
-  const values = new Map();
+  import * as steps from './steps.js';
+  window.steps = steps;
+  const values = window.saved = new Map();   // (what another tab of the site would write to)
   window.runtime = await createRuntime({
     canvas: document.createElement('canvas'),
     world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
     designs: await loadDesigns(),
+    languages: { preferred: () => ['en'], load: async code => (await fetch(`/i18n/${code}.json`)).json() },
     storage: { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) },
     options: { companions: ['bit', 'clawd'] },
   });
-  window.panel = mountSettings({ root: document.getElementById('panel'), runtime: window.runtime });
+  // Opens the menu, or opens it again as a new window would: what it saved is all it still knows.
+  let open = null;
+  window.openMenu = options => {
+    open?.destroy();
+    window.panel = open = mountSettings({ root: document.getElementById('panel'), runtime: window.runtime, ...options });
+  };
+  window.openMenu();
   window.ready = true;
+  // Chrome has no way in from outside without a debugger: with ?run it runs the script itself and
+  // sends back what it returns (tools/check-menu.mjs).
+  const run = new URLSearchParams(location.search).get('run');
+  if (run) {
+    const AsyncFunction = (async () => {}).constructor;
+    const work = new AsyncFunction(await (await fetch(run)).text());
+    const result = await work().catch(error => JSON.stringify([{ what: 'the script', saw: String(error?.stack || error), ok: false }]));
+    await fetch(run, { method: 'POST', body: result });
+  }
 </script>

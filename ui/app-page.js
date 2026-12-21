@@ -1,20 +1,25 @@
-// App settings, the list's first entry: the host's own parts first (the desktop's: where
-// companions go, starting and full screen), then the menu's look and the language. On a website
-// there are no parts of the host's, so it is "Look and language".
+// App settings, the list's first entry: the language first, where someone who can't read the menu
+// finds it, then the menu's look and the host's own parts (the desktop's: where companions go, with a
+// list of apps that grows, starting and full screen). On a website there are no parts of the host's,
+// so it is "Look and language".
 import { LANGUAGES, language } from '../engine/i18n.js';
 import { t } from './strings.js';
 import { h, card, seg } from './dom.js';
 import { LOOK } from './theme.js';
+import { sectionButtons } from './sections.js';
 
-// ctx: { runtime, sections: [{ key, icon, title, build() }], look, setLook(key, value), hasApp }.
+// ctx: { runtime, sections: [{ key, icon, title, build() }], look, setLook(key, value), hasApp, jump(section) }.
 export function appPage(ctx) {
-  const titled = s => (typeof s.title === 'function' ? s.title() : s.title);
+  const sections = [
+    { key: 'language', title: t('language'), build: () => languageList(ctx.runtime) },
+    { key: 'appearance', title: t('appearance'), build: () => appearance(ctx) },
+    ...ctx.sections.map(s => ({ ...s, title: typeof s.title === 'function' ? s.title() : s.title })),
+  ];
   return [
     h('section', { class: 'card hero app', 'aria-label': ctx.hasApp ? t('appSettings') : t('lookAndLanguage') },
       h('div', { class: 'who' }, h('div', { class: 'kicker' }, t('thisApp')), h('h1', {}, ctx.hasApp ? t('appSettings') : t('lookAndLanguage')))),
-    ...ctx.sections.map(s => card({ section: s.key, icon: s.icon, title: titled(s) }, ...[].concat(s.build()))),
-    card({ section: 'appearance', icon: 'appearance', title: t('appearance') }, ...appearance(ctx)),
-    card({ section: 'language', icon: 'language', title: t('language') }, languageList(ctx.runtime)),
+    ctx.hasApp ? sectionButtons(sections, ctx.jump) : '',   // (the website's two parts are in view together)
+    ...sections.map(s => card({ section: s.key, icon: s.icon ?? s.key, title: s.title }, ...[].concat(s.build()))),
   ];
 }
 

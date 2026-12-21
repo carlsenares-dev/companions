@@ -150,7 +150,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
   `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
-  (`list`, `grid`), `panel.density` (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen), `panel.density`
+  (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
 
 ### Companions that come and go
 
@@ -186,6 +187,9 @@ Known limits:
   leaves one there that no longer belongs to anybody: do that after the call, or not at all.
 - What abilities know of other companions' designs (`engine/abilities.js`) belongs to the page and not to
   one runtime, so what a destroyed runtime was still loading can replace the next one's.
+- A group's script that goes on after a promise from outside (not a wait on a run token) can still change
+  a pose after its group has ended.
+- A wider replacement stays on an edge that is now too short for it until it moves.
 
 `node --test tools/made-designs.test.mjs` checks this section in Node.
 
@@ -235,6 +239,7 @@ Known limits:
   which runs just after the move that caused it, as an uncaught exception, and an `async` function given
   to `later()` that rejects, as an unhandled rejection (so catch in it). The frame loop goes on after both.
 - An error an ability catches itself never gets here.
+- A `load()` that never answers holds back the others asked for with it, without a `failed`.
 
 `node --test tools/runtime-guard.test.mjs` checks this in Node (`tools/live-runtime.mjs` runs the real
 runtime there on a pretend clock; its canvas only remembers which colors were painted).
@@ -533,11 +538,13 @@ in use).
 
 `mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
 size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
-and description, On screen, size and behavior, looks, and every action as a switch with its Show
-me buttons, in six groups with an index) or the host's App settings page. It is plain modules in
-`ui/` (`panel.js` mounts and draws; `roster.js`, `companion-page.js`, `looks.js`, `actions.js`,
-`app-page.js` are its parts; `css.js` and `theme.js` its styles and colors; `strings.js` and
-`content.js` its texts). Its options, all but `root` and `runtime` optional:
+and description, On screen, size and behavior, looks, and every action as a switch with its Show me
+buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
+settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
+`companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
+parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
+its styles and colors, `strings.js` and `content.js` its texts). Its options, all but `root` and
+`runtime` optional:
 
 - `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
 - `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
@@ -546,9 +553,9 @@ me buttons, in six groups with an index) or the host's App settings page. It is 
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".
 - `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
-  card whose body `build()` returns (elements, redrawn with the page); `title` a string or a
-  function. Without any, that page is "Look and language": Appearance and Language only. The
-  desktop app's are where companions go, starting with the system and its licenses.
+  card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
+  `title` a string or a function. Without any, that page is "Look and language" with only those two.
+  The desktop app's are where companions go, starting with the system and its licenses.
 - `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
   buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
   `games`, `dance`): the preview's chat with Clawd.
@@ -558,6 +565,13 @@ me buttons, in six groups with an index) or the host's App settings page. It is 
   class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
   dialog, the desktop window's page.
 - `nonce`: for the `<style>` element, below.
+
+It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
+or a person chooses another.
+
+A change of many switches at once (a group's All on and All off, Reset what it does) offers Undo
+beside its button for ten seconds or until the next change (`ui/undo.js`). It writes nothing when
+another tab of the site has changed that companion since.
 
 It returns `show()`, `hide()`, `destroy()`, `choose(id)` (that companion's page), `openApp(section)`
 (the App settings page, scrolled to that card) and `refresh()` (draws again; for a host whose own
@@ -589,7 +603,12 @@ and fail for page errors or missing companions. The contract check uses a minima
 controlled clock; the exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
 
-`node tools/check-menu-scroll.mjs` (macOS with Xcode's command line tools) opens the settings menu in
-a hidden WebKit view, the engine of the Mac app's windows, and fails when a redraw moves the list,
-the page or a row from where it was scrolled to. Chrome doesn't show that fault. `--root <checkout>`
-checks another checkout's menu.
+`node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
+view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
+websites), and runs three scripts inside it: `scroll` fails when a redraw moves the list, the page or a
+row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`). Name one to run only that. It uses the
+engines this computer has. `--root <checkout>` checks another checkout's menu. The scripts press,
+search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had
+no effect, so nothing passes because nothing happened; the third script, `steps`, checks that
+(`menu-steps.js`).

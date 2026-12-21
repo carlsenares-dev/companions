@@ -73,12 +73,13 @@ export const THEME_CSS = [
   `${T}[data-density="compact"] { --row: 32px; --act: 36px; --gap: 10px; --pad: 14px; --radius: 13px; }`,
 ].join('\n');
 
-// The menu's look and layout, saved as panel preferences (runtime.getPreference), and what each
-// may be. The first of each is the default.
+// The menu's look and layout, and which companions its list shows, saved as panel preferences
+// (runtime.getPreference), and what each may be. The first of each is the default.
 export const LOOK = {
   theme: ['system', 'light', 'dark'],
   colors: ['blue', 'neutral'],
   list: ['list', 'grid'],
+  filter: ['all', 'on'],
   density: ['comfortable', 'compact'],
   columns: ['2', '1'],
 };

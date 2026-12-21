@@ -21,7 +21,7 @@ const RULES = [
   [/^desktop\//, ['code', 'desktop']],
   [/^preview\//, ['code', 'web', 'gallery']],
   [/^tools\/gallery/, ['code', 'web', 'gallery']],
-  [/^tools\/(check-menu-scroll\.|webkit\/)/, ['code', 'web', 'desktop']],
+  [/^tools\/(check-menu\.|webkit\/)/, ['code', 'web', 'desktop']],
   [/^tools\//, ['code', 'web']],
   [/^web\/test\/(png|harness)\.mjs$/, ['code', 'web', 'desktop']],
   [/^web\//, ['code', 'web']],

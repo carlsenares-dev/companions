@@ -16,7 +16,7 @@ const rules = String.raw`
 & [hidden] { display: none !important; }
 & button, & input { font: inherit; color: inherit; }
 & button { cursor: pointer; }
-& button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc-line); outline-offset: 2px; }
+& button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 & .ic { display: inline-grid; place-items: center; flex: none; }
 & .spr { display: block; flex: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 & .count { font-size: 12px; color: var(--acc-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -54,16 +54,20 @@ const rules = String.raw`
 & .stepper { display: flex; align-items: center; height: 32px; border-radius: 10px; background: var(--top-seg); box-shadow: 0 0 0 1px var(--line); }
 & .stepper button { width: 30px; height: 32px; border: 0; background: none; color: var(--muted); font-size: 17px; border-radius: 10px; }
 & .stepper button:hover { color: var(--ink); }
+/* (the sign alone is grey: opacity would dim the focus ring too) */
+& .stepper button[aria-disabled] { color: color-mix(in srgb, var(--muted) 35%, transparent); cursor: default; }
 & .stepper .num { min-width: 18px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* the top bar: the app's name, everyone's size and behavior, pause */
+/* the top bar: the app's name, everyone's size and behavior, pause. Its parts keep their own
+   widths, so words that don't fit run past the bar's end, where panel.js (fit) sees them. */
 & .top { flex: none; min-height: 58px; display: flex; align-items: center; gap: 20px; padding: 10px 16px 10px 18px; }
-& .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+& .brand { flex: none; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; white-space: nowrap; }
 & .everyone { flex: 1; display: flex; align-items: center; gap: 16px; min-width: 0; }
 & .brand + .everyone { padding-left: 18px; border-left: 1px solid var(--line-2); }
 & .field { display: flex; align-items: center; gap: 9px; min-width: 0; }
+& .top .field, & .top .stepper, & .top .seg { flex: none; }
 & .top .seg { flex-wrap: nowrap; background: var(--top-seg); box-shadow: 0 0 0 1px var(--line); }
-& .pause { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+& .pause { flex: none; display: flex; align-items: center; gap: 12px; margin-left: auto; }
 & .state { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 & .state i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
 & .pause.paused .state i { background: var(--dim); }
@@ -71,13 +75,15 @@ const rules = String.raw`
 /* the body: the list | the page */
 & .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px 1fr; }
 & .side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 0 14px; }
-& .everyone-card { display: none; gap: 10px; padding: 12px 14px; margin-right: 4px; }
+/* (low, as the list is under it: the size stands beside the title) */
+& .everyone-card { display: none; flex: none; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; padding: 10px 14px 12px; margin-right: 4px; }
 & .everyone-card .field { justify-content: space-between; flex-wrap: wrap; }
-& .everyone-card .field.grow { display: grid; gap: 6px; justify-content: stretch; }
+& .everyone-card .field.grow { grid-column: 1 / -1; display: grid; gap: 6px; justify-content: stretch; }
 & .everyone-card .seg { width: 100%; }
+& .everyone-card .seg button { padding: 5px 8px; }   /* (two lines, not five, in more languages) */
 & .ctitle { font-size: 13px; font-weight: 650; }
 & .search { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--dim); background: var(--raise); box-shadow: 0 0 0 1px var(--line); margin-right: 4px; flex: none; }
-& .search:focus-within { box-shadow: 0 0 0 2px var(--acc-line); }
+& .search:focus-within { box-shadow: 0 0 0 2px var(--acc); }
 & .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
 & .search input::placeholder { color: var(--dim); }
 & .search .count { color: var(--dim); }
@@ -103,6 +109,7 @@ const rules = String.raw`
 & .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: var(--row); padding: 0 6px 0 8px; border: 0; background: none; text-align: left; border-radius: 11px; }
 & .thumb { width: 36px; display: grid; place-items: end center; flex: none; }
 & .pick, & .tile-pick { scroll-margin: 38px 0 8px; }   /* clear of its group's name, which stays at the top */
+& .list button:focus-visible { outline-offset: -2px; }   /* the list cuts off what goes past its edge */
 & .name { min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 & .row.live .name { color: var(--ink); }
 & .row.chosen .name { color: var(--acc-text); font-weight: 600; }
@@ -118,9 +125,16 @@ const rules = String.raw`
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
 & .tile.chosen .tile-name { color: var(--acc-text); font-weight: 600; }
 & .tile .stillmark { position: absolute; top: 7px; left: 7px; }
-& .dot { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 2px solid var(--sw-off); background: var(--frame); }
-& .dot.on { border-color: var(--acc); background: var(--acc); }
+/* in pictures, the switch that puts one on screen: a plus, or a check mark once it is there (its
+   circle is smaller than the place that can be pressed) */
+& .tile-on { position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 2px; display: grid; place-items: start end; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+& .tile-on .ic { width: 20px; height: 20px; border-radius: 50%; background: var(--raise); box-shadow: 0 0 0 1px var(--line-2); }
+& .tile-on svg { width: 12px; height: 12px; }
+& .tile-on:hover { color: var(--ink); }
+& .tile-on.on { color: var(--acc-ink); }
+& .tile-on.on .ic { background: var(--acc); box-shadow: none; }
 & .empty { color: var(--muted); padding: 10px; }
+& .empty p { margin: 0 0 10px; }
 
 /* the page */
 & .main { min-height: 0; overflow: auto; background: var(--page); border-top-left-radius: 18px; box-shadow: inset 1px 1px 0 var(--line);
@@ -134,6 +148,14 @@ const rules = String.raw`
 & .bulk { display: flex; gap: 2px; }
 & .bulk button { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 3px 8px; border-radius: 7px; white-space: nowrap; }
 & .bulk button:hover { color: var(--ink); background: var(--hover); }
+/* Undo (undo.js): left of the buttons it stands beside, so they don't move from under the pointer;
+   for the Tab key it comes right after them */
+& .undo { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 3px 9px 3px 7px; border-radius: 7px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--acc-text); background: var(--acc-soft); }
+& .undo svg { width: 13px; height: 13px; display: block; }
+& .card-head .count, & .card-head .bulk { order: 1; }
+& .foot .undo { order: -1; }
+& .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* only for screen readers */
 & .hint.block { margin: -4px 0 10px; }
 & .hint.loading { padding: 4px 4px 12px; }
 
@@ -158,9 +180,9 @@ const rules = String.raw`
 & .still-hint .ic, & .still-note .ic { color: var(--acc-text); margin-top: 2px; }
 & .still-note { display: flex; gap: 8px; align-items: flex-start; margin: -2px 0 10px; color: var(--muted); font-size: 12.5px; }
 
-/* the index of the page, at the top while it scrolls; the section being read is marked */
-& .index { position: sticky; top: 0; z-index: 5; margin: 0 -22px; padding: 10px 22px 8px; background: linear-gradient(var(--page) 78%, color-mix(in srgb, var(--page) 0%, transparent)); }
-& .index-in { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 30px 2px 2px; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+/* the buttons for the page's sections, at its top while it scrolls; the one being read is marked */
+& .index { position: sticky; top: 0; z-index: 5; margin: 0 -22px; padding: 10px 22px 8px; background: linear-gradient(var(--page) calc(100% - 10px), color-mix(in srgb, var(--page) 0%, transparent)); }
+& .index-in { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
 & .index button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 0; border-radius: 999px; color: var(--ink-2); font-size: 12.5px;
   background: var(--card); box-shadow: 0 0 0 1px var(--line); white-space: nowrap; }
 & .index button:hover { color: var(--ink); box-shadow: 0 0 0 1px var(--line-2); }
@@ -224,10 +246,10 @@ const rules = String.raw`
 & .foe:hover { background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .foe-pic { height: 32px; display: grid; place-items: end center; font-size: 18px; font-weight: 700; color: var(--acc-text); }
 &[data-density="compact"] .foe-pic { height: 26px; }
-& .away { display: flex; flex-wrap: wrap; gap: 5px; }
+& .away { display: flex; flex-wrap: wrap; gap: 5px; max-height: 164px; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 999px; color: var(--ink-2); font-size: 12px; background: var(--pop-well); }
 & .chip:hover { color: var(--ink); }
-& .foot { display: flex; justify-content: flex-end; }
+& .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 
 /* App settings */
 & .langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
@@ -242,6 +264,13 @@ const rules = String.raw`
 &[data-crowded] .top .everyone { visibility: hidden; }
 &[data-crowded] .everyone-card { display: grid; }
 
+/* a window near its smallest: the section buttons take two lines, not three, without their counts
+   (each section's head has them); the actions one column, as two leave no room for their names */
+@container menu (min-width: 700px) and (max-width: 900px) {
+  & .index button { padding: 5px 9px; }
+  & .index button .n { display: none; }
+  & .acts { grid-template-columns: 1fr; }
+}
 /* a phone (or any narrow host): the list first; a companion's page over it */
 @container menu (max-width: 699px) {
   & .top { display: none; }
@@ -260,7 +289,9 @@ const rules = String.raw`
   & .tune .hint { display: none; }
   & .tune .seg.levels { grid-column: auto; }
   & .tune .seg { justify-self: stretch; }
-  & .index { margin: 0 -12px; padding: 8px 12px; }
+  & .index { margin: 0 -12px; padding: 8px 12px; }   /* (one line that scrolls sideways: a phone has no room for more) */
+  & .index-in { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-right: 30px;
+    -webkit-mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
   & .card { padding: 12px 12px 14px; }
   & .look-row { grid-template-columns: 1fr; gap: 8px; }
   & .look-label { padding-top: 0; }

@@ -249,6 +249,15 @@ try {
     check(seen === 'clawd', "bundle: with one companion's file missing the other one comes", seen);
     await page.close();
   }
+  // With none to be had nobody comes, and the visitor still gets the settings button to pick another.
+  {
+    const page = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/chrome-*.js', '*/web/dist/companions/clawd-*.js'] });
+    const up = await page.waitFor(`return !!Companions.getOptions() && !!${SHADOW}.querySelector('.opener');`);
+    const seen = up ? await page.eval(`const r = ${SHADOW}.querySelector('.opener').getBoundingClientRect();
+      return { on: Companions.getOptions().companions.join(), button: r.width > 0 && r.height > 0 };`) : { failed: pageErrors(page)[0]?.text };
+    check(seen.on === '' && seen.button, 'bundle: with every companion\'s file missing it starts with nobody, and the settings button is there', JSON.stringify(seen));
+    await page.close();
+  }
 
   // ---------- desktop, the bundle, under the strict CSP ----------
   {

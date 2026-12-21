@@ -106,7 +106,9 @@ as the main pointer, so touch tablets count as phones too.
 
 `start()` returns a promise of the API. While they run (or are starting), calling it again
 returns the same start and ignores the new options. To start with other options, `await
-Companions.destroy()` first.
+Companions.destroy()` first. A companion whose file can't be loaded doesn't stop the start: a `change`
+`{ type: 'failed', id, text }` reports it and the others come. If none can be loaded, it starts with
+nobody, and the visitor can still pick another with the settings button.
 
 ### Which settings win
 

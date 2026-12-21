@@ -2,17 +2,19 @@
 // darker pane), the chosen companion's page beside it, everyone's size, behavior and pause in the
 // top bar, App settings as the list's first entry. Below 700 pixels it is the phone's: the list
 // first and a companion's page over it (css.js). runtime/README.md documents the host's options.
+import { env } from '../engine/core.js';
 import { language } from '../engine/i18n.js';
 import { addStyles } from './styles.js';
 import { css } from './css.js';
 import { t } from './strings.js';
-import { levelName, SCREEN_LEVELS } from './content.js';
+import { levelName, SCREEN_LEVELS, inListOrder } from './content.js';
 import { h, icon, seg, balance } from './dom.js';
 import { readLook, saveLook, applyTheme } from './theme.js';
 import { sprite, picture } from './portrait.js';
 import { createRoster } from './roster.js';
 import { companionPage } from './companion-page.js';
 import { appPage } from './app-page.js';
+import { createUndo } from './undo.js';
 
 // root: where it goes (an element or a ShadowRoot); runtime: the companions' runtime.
 // nonce: for a <style> element under a Content-Security-Policy (a ShadowRoot doesn't need one).
@@ -27,14 +29,15 @@ import { appPage } from './app-page.js';
 // design first (runtime.ready(ids, { moves: false })).
 export function mountSettings({ root, runtime, nonce, showMe, switches = [], appSections = [], rows = () => [], brand = true, pause = true, themeRoot = null }) {
   const { all, cast } = runtime.inspect;
-  const companions = Object.values(all);
+  const companions = inListOrder(Object.values(all));
   const look = readLook(runtime);
-  const state = { view: 'companion', chosen: companions[0], filter: 'all', query: '', pop: null, more: false };
+  // It opens on the first companion of the list that is on screen (a host can choose another).
+  const state = { view: 'companion', chosen: companions.find(me => cast.includes(me)) || companions[0], query: '', pop: null, more: false };
   const play = showMe || ((id, key, options) => runtime.showMe?.play?.(id, key, options) ?? false);
 
   const container = h('div', { class: 'companion-settings', 'data-pane': 'list' });
   const top = h('header', { class: 'top' });
-  const back = h('button', { type: 'button', class: 'back', onclick: () => { container.dataset.pane = 'list'; } }, icon('back'), h('span'));
+  const back = h('button', { type: 'button', class: 'back', onclick: showList }, icon('back'), h('span'));
   const page = h('div', { class: 'page' });
   const main = h('main', { class: 'main' }, back, page);
   const roster = createRoster({
@@ -45,10 +48,11 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
     pick: me => choose(me.design.id),
     openApp: () => openApp(),
     toggleOnScreen,
-    setFilter: v => { state.filter = v; queue(); },
+    setFilter: v => setLook('filter', v),
     setList: v => setLook('list', v),
   });
   container.append(top, h('div', { class: 'body' }, roster.el, main));
+  const undo = createUndo({ container, redraw: queue });
   const removeStyles = addStyles(root, css, { nonce });
   root.append(container);
 
@@ -66,13 +70,15 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
   // ---------- everyone's controls ----------
   function everyoneControls(where) {
     const opts = runtime.getOptions();
-    const step = by => () => runtime.setOptions({ size: opts.size + by });
+    // At its end a button is grey and does nothing (it keeps the keyboard's focus, so not `disabled`).
+    const step = (key, sign, by, end) => h('button', { type: 'button', 'aria-label': t(key), 'aria-disabled': end ? 'true' : null, 'data-focus': `${where}:${key}`,
+      onclick: end ? null : () => runtime.setOptions({ size: opts.size + by }) }, sign);
     return [
       h('div', { class: 'field' }, h('span', { class: 'flabel' }, t('size')),
         h('div', { class: 'stepper', title: t('sizeHint') },
-          h('button', { type: 'button', 'aria-label': t('smaller'), 'data-focus': `${where}:smaller`, onclick: step(-1) }, '−'),
+          step('smaller', '−', -1, opts.size <= env.MIN_S),
           h('span', { class: 'num', 'aria-live': 'polite' }, String(opts.size)),
-          h('button', { type: 'button', 'aria-label': t('bigger'), 'data-focus': `${where}:bigger`, onclick: step(1) }, '+'))),
+          step('bigger', '+', 1, opts.size >= env.MAX_S))),
       h('div', { class: 'field grow' }, h('span', { class: 'flabel', title: t('behaviorHint') }, t('behavior')),
         seg({ options: SCREEN_LEVELS.map(k => [k, levelName(k)]), value: opts.activity, label: t('behavior'), focus: `${where}:level`,
           onPick: v => runtime.setOptions({ activity: v }) })),
@@ -116,6 +122,20 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
       edit(does);
       runtime.setCompanion(id, { does });
     },
+    // Many switches at once, with an Undo beside the button that did it (undo.js). The Undo writes
+    // nothing when the saved settings aren't the ones it left: another tab of the site changed them.
+    setMany: (from, what, edit) => {
+      const id = state.chosen.design.id, { does } = runtime.getCompanion(id);
+      const saved = () => runtime.getPreference(`companion.${id}`);
+      pageCtx.setDoes(edit);
+      const left = saved();
+      undo.offer(from, what, () => {
+        if (saved() !== left) return false;
+        runtime.setCompanion(id, { does });
+        return true;
+      });
+    },
+    undo: undo.beside,
     toggleOnScreen,
     extraRows: me => rows(me) || [],
     jump,
@@ -124,13 +144,19 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
   function renderPage() {
     back.lastChild.textContent = t('allCompanions');
     page.replaceChildren(...(state.view === 'app'
-      ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0 })
+      ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump })
       : companionPage(pageCtx, state.chosen)));
+    fitAbout();
+  }
+  // More stands under a description only when some of it is cut off.
+  function fitAbout() {
+    const text = page.querySelector('.about');
+    if (text && !state.more) text.nextElementSibling.hidden = text.scrollHeight <= text.clientHeight + 1;
   }
 
   // ---------- drawing it ----------
   // Every change redraws the visible parts once (a few changes at once draw once), keeping the
-  // keyboard's focus on the same control.
+  // keyboard's focus on the same control; from a popover's that is gone it goes to the popover's opener.
   let queued = false, alive = true;
   function queue() {
     if (queued || !alive) return;
@@ -143,7 +169,7 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
   let narrow = false;
   const isNarrow = () => container.clientWidth > 0 && container.clientWidth < NARROW;
   function render() {
-    const focusKey = focused()?.closest?.('[data-focus]')?.dataset.focus;
+    const at = focused(), focusKey = at?.closest?.('[data-focus]')?.dataset.focus, opener = at?.closest?.('.pop')?.dataset.opener;
     const putBack = scrolled();
     narrow = isNarrow();
     container.lang = language();
@@ -152,59 +178,82 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
     roster.render();
     renderPage();
     putBack();
-    if (focusKey) container.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
+    const control = key => (key ? container.querySelector(`[data-focus="${CSS.escape(key)}"]`) : null);
+    const kept = control(focusKey), next = kept ?? control(opener);
+    next?.focus({ preventScroll: true });
+    if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
     requestAnimationFrame(fit);
   }
+  // Scrolls something back into view, on the page also from under the section buttons at its top.
+  function reveal(node) {
+    node.scrollIntoView({ block: 'nearest' });
+    const bar = page.querySelector('.index');
+    if (!bar || !page.contains(node) || !(bar.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) || bar.contains(node)) return;
+    main.scrollTop -= Math.max(0, bar.getBoundingClientRect().bottom - node.getBoundingClientRect().top);
+  }
   const focused = () => (root.getRootNode?.() ?? document).activeElement;
-  // Remembers how far the list, the page and the page's rows are scrolled; the function it returns
-  // puts them back after a redraw. The rows are new elements then, and WebKit (the Mac app, Safari)
-  // starts the list and the page over when their content is replaced inside a size container
-  // (css.js: `container`). Another page starts at its top.
+  // Remembers how far the list, the page, the page's rows and a popover's names are scrolled; the
+  // function it returns puts them back after a redraw. The rows are new elements then, WebKit (the
+  // Mac app, Safari) starts the list and the page over when their content is replaced inside a size
+  // container (css.js: `container`), and Chrome moves the list to follow the row that had the focus.
+  // Another page starts at its top.
   const shownPage = () => (state.view === 'app' ? 'app' : state.chosen.design.id);
-  const rowsOf = () => [...page.querySelectorAll('.strip, .index-in')];
+  const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
   let drawnPage = null;
   function scrolled() {
-    const listTop = roster.list.scrollTop, pageTop = main.scrollTop, rowsLeft = rowsOf().map(row => row.scrollLeft);
+    const listTop = roster.list.scrollTop, pageTop = main.scrollTop, rows = rowsOf().map(row => [row.scrollLeft, row.scrollTop]);
     return () => {
       const same = drawnPage === shownPage();
       drawnPage = shownPage();
+      if (!same) jumped = null;
       roster.list.scrollTop = listTop;
       main.scrollTop = same ? pageTop : 0;
-      if (same) rowsOf().forEach((row, i) => { if (rowsLeft[i]) row.scrollLeft = rowsLeft[i]; });
+      if (same) rowsOf().forEach((row, i) => { if (rows[i]) [row.scrollLeft, row.scrollTop] = rows[i]; });
     };
   }
-  // After layout: rows of choices that wrap do so evenly, rows that scroll sideways fade at their
-  // edge, the top bar hands everyone's controls to the list when a language's words don't fit it,
-  // and the index marks where you are.
+  // After layout: the list starts at the companion the menu opened on, rows of choices that wrap do
+  // so evenly, rows that scroll sideways fade at their edge, the top bar hands everyone's controls to
+  // the list when a language's words don't fit it, and the index marks where you are.
+  let placed = false;
   function fit() {
     if (!alive) return;
     if (isNarrow() !== narrow) { queue(); return; }
     for (const strip of container.querySelectorAll('.strip')) strip.classList.toggle('overflow', strip.scrollWidth > strip.clientWidth + 1);
-    const crowded = [...top.querySelectorAll('.everyone button, .everyone .flabel')].some(n => n.scrollWidth > n.clientWidth + 1)
-      || top.scrollWidth > top.clientWidth + 1;
-    container.toggleAttribute('data-crowded', crowded);
+    container.toggleAttribute('data-crowded', [top, top.querySelector('.everyone')].some(n => n.scrollWidth > n.clientWidth + 1));
     for (const row of container.querySelectorAll('.seg')) if (!row.closest('.top')) balance(row);
+    fitAbout();
+    if (!placed && container.clientWidth > 0) { placed = true; roster.center(state.chosen); }
     spy();
   }
-  // The index marks the section at the top of the view. A section the index jumped to stays marked
-  // while the page is at its end, where it can't come up to the top (the last ones are short).
-  let jumped = null;
+  // The section buttons mark the one being read: the last that starts above a line just under the
+  // buttons. Over the last stretch of the page the line moves down to its bottom edge, so the short
+  // sections at the end, which never come up to the top, get their turn. A section whose button was
+  // pressed stays marked until the page is scrolled.
+  let jumped = null;   // { key, top }: the section, and where the page went for it
+  let marked = null;
   function spy() {
     const bar = page.querySelector('.index');
     if (!bar) return;
-    const atEnd = main.scrollTop + main.clientHeight >= main.scrollHeight - 2;
-    if (!atEnd) jumped = null;
-    const line = main.getBoundingClientRect().top + bar.offsetHeight + 24;
-    let active = 'looks';
+    if (jumped && Math.abs(main.scrollTop - jumped.top) > 1) jumped = null;
+    const view = main.getBoundingClientRect(), under = view.top + bar.offsetHeight + 24;
+    const end = main.scrollHeight - main.clientHeight, stretch = Math.min(view.bottom - under, end), left = end - main.scrollTop;
+    const line = under + (left < stretch ? (1 - left / stretch) * (view.bottom - under) : 0);
+    const buttons = [...bar.querySelectorAll('button[data-key]')];
+    let active = buttons[0]?.dataset.key;
     for (const section of page.querySelectorAll('[data-section]')) if (section.getBoundingClientRect().top <= line) active = section.dataset.section;
-    if (jumped) active = jumped;
-    for (const chip of bar.querySelectorAll('button[data-key]')) chip.classList.toggle('active', chip.dataset.key === active);
+    if (jumped) active = jumped.key;
+    for (const button of buttons) button.classList.toggle('active', button.dataset.key === active);
+    if (active === marked) return;
+    marked = active;
+    // Where the buttons are one line that scrolls sideways (a phone), the marked one comes into view.
+    const row = bar.firstElementChild, button = buttons.find(b => b.dataset.key === active);
+    if (button && row.scrollWidth > row.clientWidth) row.scrollLeft = button.offsetLeft - row.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
   }
   function jump(key) {
     const target = page.querySelector(`[data-section="${key}"]`), bar = page.querySelector('.index');
     if (!target) return;
-    jumped = key;
     main.scrollTo({ top: main.scrollTop + target.getBoundingClientRect().top - main.getBoundingClientRect().top - (bar?.offsetHeight || 0) - 10 });
+    jumped = { key, top: main.scrollTop };
     spy();
   }
   main.addEventListener('scroll', spy, { passive: true });
@@ -216,45 +265,59 @@ export function mountSettings({ root, runtime, nonce, showMe, switches = [], app
     if (e.key !== 'Escape' || !state.pop) return;
     e.preventDefault();
     e.stopPropagation();
-    const was = state.pop;
     state.pop = null;
     render();
-    container.querySelector(`[data-focus^="show:${was.split('|')[0]}:"]`)?.focus();
   });
   container.addEventListener('click', e => { if (state.pop && !e.target.closest('.pop')) { state.pop = null; queue(); } });
 
   const off = runtime.on('change', change => {
     if (change.type === 'loaded' && !change.ids?.includes(state.chosen.design.id)) return;
+    if (['companion', 'onScreen', 'options'].includes(change.type)) undo.clear();
     queue();
   });
+
+  // On a phone one pane covers the other, and the keyboard's focus goes along: into the page when it
+  // opens (its first button, Back), and from there back to its entry in the list.
+  const leaves = pane => isNarrow() && pane.contains(focused());
+  function showPage() {
+    const follow = leaves(roster.el);
+    container.dataset.pane = 'page';
+    render();
+    if (follow) back.focus();
+  }
+  function showList() {
+    const follow = leaves(main);
+    container.dataset.pane = 'list';
+    if (follow) roster.focusChosen();
+  }
 
   // The host shows one companion's page (the desktop: the one that was clicked). False for an id
   // it doesn't know.
   function choose(id) {
     if (!Object.hasOwn(all, id)) return false;
     const changed = state.chosen !== all[id] || state.view !== 'companion';
+    if (changed) undo.clear();
     Object.assign(state, { chosen: all[id], view: 'companion', pop: null, more: changed ? false : state.more });
-    container.dataset.pane = 'page';
-    render();
+    showPage();
     roster.scrollTo(all[id]);
     return true;
   }
-  // App settings, at one of its parts (a key of appSections, or 'appearance', 'language'): returns
+  // App settings, at one of its parts (a key of appSections, or 'language', 'appearance'): returns
   // that part's element, scrolled into view.
   function openApp(section) {
+    undo.clear();
     Object.assign(state, { view: 'app', pop: null });
-    container.dataset.pane = 'page';
-    render();
+    showPage();
     main.scrollTop = 0;
-    const part = section ? page.querySelector(`[data-section="${section}"]`) : null;
-    part?.scrollIntoView({ block: 'start' });
-    return part;
+    if (section) jump(section);
+    return section ? page.querySelector(`[data-section="${section}"]`) : null;
   }
 
   function destroy() {
     if (!alive) return;
     alive = false;
     off(); offDestroy();
+    undo.destroy();
     resized.disconnect();
     removeStyles();
     container.remove();

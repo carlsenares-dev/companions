@@ -25,7 +25,11 @@ export const STRINGS = {
   // the companion list
   companions: 'Companions',
   find: 'Find a companion',
-  findNone: 'No companion called “{q}”',
+  findNone: 'No companion found for “{q}”',
+  foundInAbout: 'Found in the description',
+  nobodyOnScreen: 'Nobody is on screen',
+  nobodyMatches: 'Nobody on screen matches “{q}”',   // (others do)
+  showAll: 'Show all',
   all: 'All',
   onScreenFilter: 'On screen',
   groupCount: '{n}/{m}',
@@ -35,7 +39,7 @@ export const STRINGS = {
   listAsRows: 'List',
   listAsPictures: 'Pictures',
   appSettings: 'App settings',
-  appSettingsSub: 'Where companions go · Appearance · Language',
+  appSettingsSub: 'Language · Appearance · Places',
   lookAndLanguage: 'Look and language',
   lookAndLanguageSub: 'Appearance · Language',
   stillMark: 'Still',
@@ -54,6 +58,7 @@ export const STRINGS = {
   stillHint: 'Stays where it is: it still blinks and looks around and can be dragged and clicked, but does nothing on its own and joins no parties, games or fights. Show me still plays an action once.',
   stillActions: 'Still: it does none of these on its own until you choose another behavior. Show me still plays one.',
   sections: 'Sections',
+  general: 'General',
   looks: 'Looks',
   skin: 'Skin',
   hat: 'Hat',
@@ -66,7 +71,7 @@ export const STRINGS = {
 
   // its actions
   'group.travel': 'Getting around',
-  'group.idle': 'On its own',
+  'group.idle': 'Pastimes',
   'group.sleep': 'Sleeping',
   'group.fight': 'Pests and fights',
   'group.games': 'Parties and games',
@@ -76,12 +81,15 @@ export const STRINGS = {
   allOff: 'All off',
   walksHops: 'Walks and hops',
   homeOut: 'Goes home and comes out',
-  own: 'its own',
+  own: 'only {name}',   // beside something only this companion can do
   pestsFight: 'Fights them: {attack}',
   togetherHint: 'Parties, games and fights happen now and then for the whole screen, more rarely than anything else.',
   doesIt: 'Does it on its own: click to switch it off',
   doesntDoIt: 'Switched off: click to switch it on',
-  reset: 'Back to its defaults',
+  reset: 'Reset what it does',
+  undo: 'Undo',
+  undoReady: '{what}. You can undo it for a few seconds.',   // for screen readers, as the next one
+  undone: 'Undone',
   showMe: 'Show me',
   showMeHint: 'Makes it do this now, once. It still decides everything else on its own.',
   showFailed: 'It can’t do that right now',

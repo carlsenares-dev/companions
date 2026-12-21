@@ -122,7 +122,7 @@ test('one that cannot be loaded later does not keep the others away', async () =
   await assert.rejects(live.runtime.ready(['duck', 'lost']), e => /Could not load: lost/.test(e.message) && /nosuchmove/.test(e.cause.message));
   later.lost = { ...design('clippy'), id: 'lost' };
   await Promise.all([live.runtime.setOnScreen('lost', true), live.step(5)]);
-  assert.deepEqual(ids(), ['bit', 'duck', 'lost'], 'asked again, it can come');
+  assert.deepEqual(ids(), ['bit', 'lost', 'duck'], 'asked again, it can come, to its place');
 });
 
 // A host whose load() fails as a whole when it can't have one of them.
@@ -138,6 +138,30 @@ test('one that cannot be had costs only itself when several are chosen at once',
   assert.deepEqual(live.failed(), [{ type: 'failed', id: 'clippy', text: 'no clippy' }]);
   assert.deepEqual(asked, ['duck,clippy,clawd', 'duck', 'clippy', 'clawd'], 'one by one only when all at once fails');
   await assert.rejects(live.runtime.ready(['clippy']), e => /Could not load: clippy/.test(e.message) && /no clippy/.test(e.cause.message));
+});
+
+test('they stand in the order they were asked for, whichever file came first', async () => {
+  const everyone = ['bit', 'duck', 'clippy', 'clawd'].map(id => ({ id, name: id }));
+  const load = async wanted => designs([...wanted].reverse());                 // the last one asked for is there first
+  live = await startLive({ designs: designs(['bit']), saved: list([]), catalog: everyone, options: calm, load });
+  live.runtime.setOptions({ companions: ['duck', 'bit', 'clippy'] });           // (bit is here already)
+  await live.step(5);
+  assert.deepEqual(ids(), ['duck', 'bit', 'clippy']);
+  assert.deepEqual(savedList(), ['duck', 'bit', 'clippy']);
+  await Promise.all([live.runtime.setOnScreen('clawd', true), live.step(5)]);
+  live.runtime.setOnScreen('duck', false); live.runtime.setOnScreen('duck', true);
+  assert.deepEqual(ids(), ['bit', 'clippy', 'clawd', 'duck'], 'put on by hand, it comes last');
+  assert.deepEqual(savedList(), ['bit', 'clippy', 'clawd', 'duck']);
+});
+
+test('at the start too', async () => {
+  live = await onDemand(['bit'], ['bit', 'duck', 'clippy'], ['duck', 'bit', 'clippy'], ['duck', 'clippy']);
+  live.arrive('clippy');
+  assert.ok(await live.until(() => ids().includes('clippy')));
+  live.arrive('duck');
+  assert.ok(await live.until(() => ids().includes('duck')));
+  assert.deepEqual(ids(), ['duck', 'bit', 'clippy']);
+  assert.deepEqual(savedList(), ['duck', 'bit', 'clippy']);
 });
 
 test('one whose move is missing costs only itself when several are chosen at once', async () => {
@@ -556,6 +580,14 @@ test('one the host leaves out by its own choice leaves the saved list when it is
   live.runtime.removeDesign('duck');
   assert.deepEqual(savedList(), ['bit', 'clippy']);
   assert.deepEqual(ids(), ['bit']);
+});
+
+test('removing one that is on screen takes only it out of the saved list, also where the host shows fewer', async () => {
+  live = await startLive({ designs: designs(['bit', 'duck', 'clippy']), saved: list(['bit', 'duck', 'clippy']), options: { companions: ['bit', 'duck'], ...calm } });
+  live.runtime.removeDesign('duck');
+  assert.deepEqual(savedList(), ['bit', 'clippy']);
+  assert.deepEqual(ids(), ['bit']);
+  assert.deepEqual(live.changes, [{ type: 'onScreen', id: 'duck', on: false }, { type: 'designs', id: 'duck', how: 'removed' }]);
 });
 
 test('one that is only in the saved list can be removed from it', async () => {
