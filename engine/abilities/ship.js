@@ -52,23 +52,23 @@ function onStack(me) {
 }
 
 // The box flies from where it is to `to` (read every frame) over ms in an arc `lift` of its
-// pixels high, unfolding to full size on the way.
-async function fly(g, box, to, ms, lift) {
+// pixels high, unfolding to `full` size on the way.
+async function fly(g, box, to, ms, lift, full = FULL) {
   const s = g.me.s, x0 = box.x, y0 = box.y, w0 = box.w, h0 = box.h;
   await animate(ms, g, t => {
     const end = to(), k = easeInOut(t);
     box.x = lerp(x0, end.x, k); box.y = lerp(y0, end.y, k) - Math.sin(Math.PI * t) * lift * s;
     const grow = clamp(t / 0.45, 0, 1);
-    box.w = lerp(w0, FULL[0], grow); box.h = lerp(h0, FULL[1], grow);
+    box.w = lerp(w0, full[0], grow); box.h = lerp(h0, full[1], grow);
   });
 }
 
 // Off it goes, up into the sky, swaying a little, until it's gone with a twinkle.
-async function shipAway(g, box) {
+async function shipAway(g, box, full = FULL) {
   const s = g.me.s, x0 = box.x, y0 = box.y, w0 = box.w, h0 = box.h;
   await animate(1300, g, t => {
     const grow = clamp(t / 0.35, 0, 1);
-    box.w = lerp(w0, FULL[0], grow); box.h = lerp(h0, FULL[1], grow);
+    box.w = lerp(w0, full[0], grow); box.h = lerp(h0, full[1], grow);
     box.x = x0 + Math.sin(t * 7) * 1.2 * s * t;
     box.y = y0 - 34 * s * t * t;
     box.alpha = t < 0.7 ? 1 : (1 - t) / 0.3;
@@ -167,9 +167,11 @@ export default {
     try {
       lift = await liftOff(g);
       const { box } = lift;
-      // Over the pest, then down on top of it.
-      const over = () => ({ x: mite.x, y: mite.y - 9 * s });
-      await fly(g, box, over, clamp(Math.abs(mite.x - box.x) / (60 * s), 0.6, 1.2) * 1000, 6);
+      // Over the pest, then down on top of it: a container it fits into, antennae and all (a bigger
+      // one for a pest that came before everyone was made smaller).
+      const k = Math.max(1, mite.s / s), tall = Math.ceil(mite.tall * k);
+      const full = [Math.ceil(FULL[0] * k), Math.max(FULL[1], tall)], over = () => ({ x: mite.x, y: mite.y - (tall + 3) * s });
+      await fly(g, box, over, clamp(Math.abs(mite.x - box.x) / (60 * s), 0.6, 1.2) * 1000, 6, full);
       const y0 = box.y;
       await animate(130, g, t => { box.x = mite.x; box.y = lerp(y0, mite.y, t * t); });
       mite.alpha = 0;
@@ -186,7 +188,7 @@ export default {
       // Shipped, pest and all.
       mite.alive = false;
       props.delete(mite);
-      await shipAway(g, box);
+      await shipAway(g, box, full);
       props.delete(lift.prop);
       await load(g);
     } finally {

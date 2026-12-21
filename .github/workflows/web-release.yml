@@ -2,7 +2,7 @@
 # web-v<version> is pushed. The version must be web/package.json's.
 #
 # gh-pages holds one folder per version, v<version>/ (companions.min.js, its source map, its folder
-# companions/ with each companion's file, and the demo), which never changes once published, and the front page: the demo of the newest version.
+# companions/ with each companion's file, LICENSES.txt, and the demo), which never changes once published, and the front page: the demo of the newest version.
 #
 # No GitHub Release: the desktop app will take its updates from the repository's latest release,
 # and a web version must never become it. That's also why web tags start with web-v.
@@ -86,7 +86,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/release/v$VERSION"
           mkdir -p "$out"
-          cp web/dist/companions.min.js web/dist/companions.min.js.map "$out/"
+          cp web/dist/companions.min.js web/dist/companions.min.js.map web/dist/LICENSES.txt "$out/"
           cp -R web/dist/companions "$out/"
           rm -f "$out/companions/.companions-build"
           cp -R web/demo/. "$out/"
@@ -162,7 +162,7 @@ jobs:
           done
           for file in "v$newest"/*; do
             case "${file##*/}" in
-              companions.min.js|companions.min.js.map|companions) ;;
+              companions.min.js|companions.min.js.map|companions|LICENSES.txt) ;;
               *) cp -R "$file" . ;;
             esac
           done

@@ -449,6 +449,20 @@ try {
     const reloaded = await page.eval('return Companions.getOptions();');
     check(kept === 'companions.onScreen,companions.size' && reloaded.companions.join() === 'chrome' && reloaded.size === 6,
       "saved choices: the visitor's choices win over the page's options", `${kept}; ${reloaded.companions.join()} at ${reloaded.size}`);
+    // A saved list with only companions that are gone counts as none: the page's own come.
+    const startWith = async saved => {                   // who comes then, or why they didn't start
+      await page.eval(`localStorage.setItem('companions.onScreen', ${JSON.stringify(JSON.stringify(saved))}); window.__leaving = true;`);
+      await page.send('Page.reload');
+      const up = await page.waitFor('return !window.__leaving && !!Companions.getOptions();', 5000);
+      return up ? page.eval('return Companions.getOptions().companions.join();') : 'did not start: ' + pageErrors(page).at(-1)?.text;
+    };
+    const gone = await startWith(['gone', 'lost']);
+    check(gone === 'clawd,chrome', "saved choices: with only companions that are gone the page's own come, as if nothing was saved", gone);
+    // With everyone taken off nobody comes, and the settings button still shows its face.
+    const nobody = await startWith([]);
+    const face = await page.waitFor(`const c = ${SHADOW}.querySelector('.opener canvas');
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`, 3000);
+    check(nobody === '' && face, 'saved choices: with everyone taken off nobody comes, and the settings button has its face', `on screen: "${nobody}"; face: ${face}`);
     await page.eval('await Companions.reset();');
     await page.waitFor('return Companions.regions().length === 2;');
     const reset = await page.eval('return { options: Companions.getOptions(), stored: localStorage.length };');

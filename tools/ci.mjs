@@ -27,7 +27,7 @@ const RULES = [
   [/^web\//, ['code', 'web']],
 ];
 // Which area each job of the workflow tests.
-export const JOBS = { checks: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', app: 'desktop', live: 'desktop' };
+export const JOBS = { checks: 'code', idle: 'code', web: 'web', gallery: 'gallery', 'desktop-tests': 'desktop', app: 'desktop', live: 'desktop' };
 
 export function areasOf(files) {
   const hit = new Set(files.flatMap(file => (RULES.find(([like]) => like.test(file)) ?? [null, AREAS])[1]));

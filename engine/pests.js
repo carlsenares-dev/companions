@@ -11,7 +11,8 @@
 //
 // A pest is a prop (stage.js draws it with its draw(now)) with what the attacks use: x, y (where
 // it stands), s (its pixel size), ledge and dx (the surface it's on; an attack sets ledge to null
-// to throw it about), face (-1 left, 1 right), alpha, hit (1 while it's hit: it flashes), alive,
+// to throw it about), face (-1 left, 1 right), back and tall (how high its back is and how high all
+// of it, antennae too, in its pixels), alpha, hit (1 while it's hit: it flashes), alive,
 // its type ('bug' or 'glitch') and colors (its own, for bits that fly off it). The attacks call it
 // `mite` and move and finish it with miteTo and killMite.
 
@@ -23,11 +24,12 @@ import { props } from './stage.js';
 import { baseOf } from './travel.js';
 import * as fx from './particles.js';
 
-const POOF = ['#F2F2F2', '#CFCFCF', '#A9A9A9'];   // the grey poof a bug goes in
-const BUG_HURT = col => blendHex(col, '#FF3030', 0.55);   // its flash while it's hit, red but still itself
+const DUST = ['#E9E2D8', '#CFC6BA'];
 
 // A drawing whose letters stay letters (tones), colored when it's drawn.
 const tones = letters => Object.fromEntries([...letters].map(ch => [ch, ch]));
+// How many rows a drawing that stands on row 0 goes up.
+const rowsUp = px => -Math.min(...px.map(([, r]) => r));
 
 // ---------- the bug ----------
 // A little beetle seen from the side, facing left, its feet on row 0: a domed shell (S, its light
@@ -42,6 +44,7 @@ const BUG = sprite(`
 const BUG_ROWS = 6;                                   // antenna to feet
 const ANTENNA = [[[-3, -5], [-4, -6]], [[-3, -5], [-4, -5]], [[-3, -5], [-3, -6]]];   // ahead and up, forward, straight up
 const LEGS = [[-2, 0, 2], [-1, 1, 3]];
+export const BUG_SIZE = { back: rowsUp(BUG), tall: BUG_ROWS };
 // Its looks, and how often each turns up: a ladybug, an iridescent jewel beetle (its shell shifts
 // from green to blue in a wave), and now and then a golden scarab with a glint and a twinkle.
 export const BUG_LOOKS = {
@@ -50,10 +53,12 @@ export const BUG_LOOKS = {
     shimmer: { S: '#1E86D6', L: '#86D8FF', D: '#0D4A7A' } },
   scarab: { label: 'Golden scarab', w: 1, S: '#F2B630', L: '#FFE07A', W: '#FFF8DC', P: '#F2B630', D: '#B07A12', K: '#5A3A12', E: '#FFF6D0', glint: true },
 };
+// Hit, its colors swap: a dark shell, its spots, head and legs bright.
+const SWAPPED = { S: 'K', D: 'K', P: 'S', K: 'S' };
 const GLINT = [[-1, -5], [0, -5], [1, -5], [2, -4], [3, -3]];   // the glint's way over a scarab's back
 
-function bugPixels(p, now) {
-  const look = BUG_LOOKS[p.look];
+function bugPixels(p, now, hit = false) {
+  const look = BUG_LOOKS[p.look], tone = t => (hit && SWAPPED[t]) || t;
   // Legs step only while it moves (it has moved since it was last drawn); its antenna twitches
   // now and then.
   if (p.lastX !== undefined && Math.abs(p.x - p.lastX) > 0.05) p.movedAt = now;
@@ -61,14 +66,15 @@ function bugPixels(p, now) {
   const walking = now - (p.movedAt ?? -Infinity) < 120;
   const tw = hash(p.seed, Math.floor(now / 170), 3), antenna = walking ? 1 : tw < 0.62 ? 0 : tw < 0.82 ? 1 : 2;
   const glint = look.glint ? Math.floor(now / 80) % 22 : -1;
-  const px = BUG.map(([c, r, t]) => {
+  const px = BUG.map(([c, r, drawn]) => {
+    const t = tone(drawn);
     let col = look[t];
     if (look.shimmer && 'SLD'.includes(t)) col = blendHex(col, look.shimmer[t], 0.5 + 0.5 * Math.sin(now / 450 - c * 0.7));
     if (GLINT[glint] && GLINT[glint][0] === c && GLINT[glint][1] === r) col = '#FFFFFF';
     return [c, r, col];
   });
-  for (const [c, r] of ANTENNA[antenna]) px.push([c, r, look.K]);
-  for (const c of LEGS[walking ? Math.floor(now / 70) % 2 : 0]) px.push([c, -1, look.K]);
+  for (const [c, r] of ANTENNA[antenna]) px.push([c, r, look[tone('K')]]);
+  for (const c of LEGS[walking ? Math.floor(now / 70) % 2 : 0]) px.push([c, -1, look[tone('K')]]);
   if (glint >= 7 && glint <= 9 && p.rise === undefined) {   // a twinkle over its back
     px.push([1, -7, '#FFFFFF']);
     if (glint === 8) px.push([0, -7, '#FFF3B0'], [2, -7, '#FFF3B0'], [1, -8, '#FFF3B0'], [1, -6, '#FFF3B0']);
@@ -184,8 +190,9 @@ function switchOff(p, now, X, Y) {
 // when it's scared off (Mallow's boo).
 const KINDS = {
   bug: {
+    size: BUG_SIZE,
     colors: p => { const l = BUG_LOOKS[p.look]; return [l.S, l.D, l.L, l.K]; },
-    draw: (p, now) => blit(bugPixels(p, now), p.x, p.y, p.s, now, null, p.hit ? BUG_HURT : null),
+    draw: (p, now) => blit(bugPixels(p, now, p.hit > 0), p.x, p.y, p.s, now, null),
     hide: p => { p.rise = 0; },                      // rows of it that show above its edge
     // Up from behind the edge: its antenna and the top of its shell peek over and look around,
     // then it climbs out and shakes off a little dust.
@@ -194,17 +201,18 @@ const KINDS = {
       await wait(650, g);
       await animate(320, g, t => { p.rise = 2 + Math.round(4 * t); });
       delete p.rise;
-      fx.burst(p.x, p.y - p.s, p.s, ['#E9E2D8', '#CFC6BA'], 5, 5, 10, 320);
+      fx.burst(p.x, p.y - p.s, p.s, DUST, 5, 5, 10, 320);
     },
     // Scuttling in little dashes, a stop between each.
     walk: (p, d0, d1, t) => {
       const n = Math.max(1, Math.round(Math.abs(d1 - d0) / (9 * p.s)));
       return lerp(d0, d1, t - Math.sin(2 * Math.PI * n * t) / (2 * Math.PI * n));
     },
-    // Beaten: it flips onto its back with a pop, legs in the air, and fades.
+    // Beaten: it flips onto its back with a pop, legs in the air, and fades; bits of its shell's
+    // colors and a little dust drop to the ground.
     die: p => {
       const s = p.s, flipped = bugPixels(p, clockNow()).filter(([, r]) => r >= -BUG_ROWS).map(([c, r, t]) => [c, -BUG_ROWS - 1 - r, t]);
-      fx.burst(p.x, p.y - 2 * s, s, POOF, 10, 6, -30, 600);
+      fx.burst(p.x, p.y - 2 * s, s, [p.colors[0], p.colors[2], ...DUST], 10, 8, 24, 480);
       fx.emit({ kind: 'sprite', art: flipped, x: p.x, y: p.y, vx: -p.face * 3 * s, vy: -22 * s, g: 70 * s, life: 700, scale: s });
     },
     async leave(g, p) {                              // back behind the edge
@@ -212,6 +220,7 @@ const KINDS = {
     },
   },
   glitch: {
+    size: { back: rowsUp(CUBE), tall: rowsUp(CUBE) },
     colors: p => { const a = mainColor(p, 0), b = GLITCH_SCHEMES[p.look].b; return [a, b, a[0] === '#' ? mixHex(a, 1.45) : '#FFFFFF', '#FFFFFF']; },
     draw: drawGlitch,
     hide: p => { p.load = 0; },                      // how much of it has loaded in
@@ -240,7 +249,7 @@ const KINDS = {
 // its twitches and glitches follow are picked at random unless given.
 export function makePest(type, { owner = null, ledge = null, dx = 0, x = 0, y = 0, s = env.S, face = 1, look, seed } = {}) {
   const looks = type === 'bug' ? BUG_LOOKS : GLITCH_SCHEMES;
-  const p = { kind: 'pest', type, owner, ledge, dx, x, y, s, face, alpha: 1, hit: 0, alive: true, draw: now => KINDS[type].draw(p, now) };
+  const p = { kind: 'pest', type, owner, ledge, dx, x, y, s, face, ...KINDS[type].size, alpha: 1, hit: 0, alive: true, draw: now => KINDS[type].draw(p, now) };
   p.look = look || weighted(Object.keys(looks), k => looks[k].w);
   p.seed = seed ?? Math.floor(Math.random() * 100000);
   p.colors = KINDS[type].colors(p);

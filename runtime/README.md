@@ -130,7 +130,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `companions` does the same for those missing. `getOptions()` returns the current options
   and on-screen IDs (members only, not a Show me's visitors), and for the language `language` (the
   choice), `languageInUse` (the language whose texts are in use) and `systemLanguage` (what `'auto'`
-  picks here). Explicit initial options override saved global options and membership.
+  picks here). Explicit initial options override saved global options and membership. A saved list with
+  only companions that no longer exist counts as none; a saved empty one starts with nobody.
 - `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
   `onScreen`, `loaded` (`{ ids, moves }`), `options` or `visit` (`{ id, on }`: one came on screen
   only for a Show me, or left again; who is on screen didn't change) changes. `showMe` supplies
@@ -422,7 +423,7 @@ me buttons, in six groups with an index) or the host's App settings page. It is 
 - `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
   card whose body `build()` returns (elements, redrawn with the page); `title` a string or a
   function. Without any, that page is "Look and language": Appearance and Language only. The
-  desktop app's are where companions go and starting with the system.
+  desktop app's are where companions go, starting with the system and its licenses.
 - `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
   buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
   `games`, `dance`): the preview's chat with Clawd.

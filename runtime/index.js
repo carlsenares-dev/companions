@@ -718,7 +718,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     pace.gatherings = Object.hasOwn(GATHERINGS, options.gatherings) ? options.gatherings : 'normal';
     resizeCanvas();
     let saved = options.companions;
-    if (!saved) { try { saved = JSON.parse(store.get('onScreen', 'null')); } catch { /* defaults */ } }
+    if (!saved) {
+      try { saved = JSON.parse(store.get('onScreen', 'null')); } catch { /* defaults */ }
+      // Only companions that are gone: as if nothing was saved. (An empty list stays: everyone was taken off.)
+      if (Array.isArray(saved) && saved.length && !saved.some(id => known.has(id))) saved = null;
+    }
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;

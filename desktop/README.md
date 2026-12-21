@@ -23,8 +23,9 @@ npm test          # frame pacing, the version, the store, the macOS permission's
 ```
 
 `npm run stage` copies `runtime/`, `engine/`, `ui/`, `companions/`, `i18n/` and `app/` into `dist/`, which
-the app serves, and writes a small `companions/catalog.json` (ids, names and groups). `dev` and
-`build` run it for you; there is no other build step for the web code.
+the app serves, and writes a small `companions/catalog.json` (ids, names and groups) and
+`LICENSES.txt` (Licenses, under The installer and updates). `dev` and `build` run it for you; there
+is no other build step for the web code.
 The tray icon may sit in the hidden-icons area (the ^ next to the clock).
 
 On macOS, `cargo build --manifest-path src-tauri/Cargo.toml` and `src-tauri/target/debug/companions`
@@ -80,7 +81,8 @@ start over (the first-start hint shows again).
   own parts: on each companion's page the switch "Clicking it opens the settings" (below), and an
   App settings page with Where companions go (What companions stand on, below; on macOS with the
   row for the Accessibility permission), Starting and full screen ("Start with Windows" or "Open
-  at login", and on macOS "Show over full-screen apps"), then the menu's own Appearance and
+  at login", and on macOS "Show over full-screen apps") and Licenses (a row whose button shows
+  `LICENSES.txt` in the window), then the menu's own Appearance and
   Language ("Like the system" or one of ten languages, saved as `language`, the same on every
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
@@ -552,6 +554,18 @@ location, Apple events to other apps).
   was downloaded runs from a hidden read-only copy). To uninstall, quit it from the menu bar and
   move it to the Bin; the settings stay in
   `~/Library/Application Support/io.github.ares-empire.companions`.
+- **Licenses.** `LICENSES.txt` has the code's license, the characters' owners and credits, the
+  license texts some characters come with (`tools/licenses.mjs`), and, in a build of the app, the
+  Rust crates compiled into it with theirs (`scripts/crate-licenses.mjs`; about 350 kB in all). It is
+  a file of its own in the installed app, `LICENSES.txt` in the install folder on Windows and in
+  `Companions.app/Contents/Resources` on macOS (`bundle.resources` in `tauri.conf.json`), and the
+  settings window shows the same text from the app's own pages, so the page needs no permission to
+  open files. Which crates those are comes from `Cargo.lock` at every build, one list for Windows and
+  macOS. Their texts come from their packages, also those further inside, for code of others that a
+  crate brings along (not from its tests, benches, examples and fuzzing). A crate that is published
+  without its license text stops the build, until its text is in `src-tauri/licenses/`. Rust's standard
+  library has its license there too (`rust.txt`), and in `rust/` one file for each piece of code of
+  others in it; `npm test` fails when the toolchain's standard library has a crate without one.
 - **Updates** (`updater.rs`, `tauri-plugin-updater`). A minute after start and then every four
   hours the app reads `latest.json` from the repository's latest release, downloads a newer
   version in the background and checks its signature against the public key in
@@ -642,12 +656,14 @@ account holder can make the certificate. On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
-  input); `away` reports an hour of idle time, so they nap as if nobody were there.
+  input); `away` reports an hour of idle time, so they nap as if nobody were there;
+  `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
+  settings window opens behind all others, and the app asks no question (the companions still show).
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
@@ -794,6 +810,10 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   itself, or a development copy with an identity of its own), decided once at start.
 - `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
   Windows on uninstall).
+- `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
+  among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
+  build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without
+  one (both tested in `tests/stage.test.mjs`).
 - `scripts/version.mjs`: the app's one version in five files (`npm run set-version`).
 - `scripts/icons.mjs`: every icon from one drawing (Bit, the app's face, a pixel popping off its
   corner): `icons/` (icon.png, the PNG sizes, icon.ico with every small icon size, icon.icns) and

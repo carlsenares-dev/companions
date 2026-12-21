@@ -1,0 +1,98 @@
+// LICENSES.txt in the desktop app: the stage script (scripts/stage.mjs) puts it among the files the
+// app serves, a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
+// bundle ships it as a file of its own.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { licenses } from '../../tools/licenses.mjs';
+import { crateLicenses, shipped, textsOf } from '../scripts/crate-licenses.mjs';
+
+const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const temp = t => {
+  const folder = mkdtempSync(join(tmpdir(), 'companions-stage-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+};
+// What the stage script writes with these arguments (into a folder of its own: other tests read dist/).
+const staged = (t, ...args) => {
+  const out = temp(t);
+  execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out, ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
+  return readFileSync(join(out, 'LICENSES.txt'), 'utf8');
+};
+
+test('the stage script writes LICENSES.txt beside the pages, a build with the crates in it', t => {
+  assert.equal(staged(t), licenses());
+  const built = staged(t, '--crates');
+  assert.ok(built.startsWith(licenses().trimEnd()), 'the same, and then the crates');
+  for (const name of ['tauri', 'serde', 'windows', 'objc2-app-kit', 'webview2-com']) assert.match(built, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+ \\(.*MIT.*\\): https://crates\\.io/crates/${name}/`, 'm'));
+  assert.doesNotMatch(built, /^tauri-build /m, 'only what is in the app');
+  assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
+});
+
+test('the bundle ships it, from a build with the crates', () => {
+  const conf = JSON.parse(readFileSync(join(desktop, 'src-tauri/tauri.conf.json'), 'utf8'));
+  assert.deepEqual(conf.bundle.resources, { '../dist/LICENSES.txt': 'LICENSES.txt' });
+  assert.match(conf.build.beforeBuildCommand, /npm run stage -- --crates/);
+});
+
+test('crates: the ones in the app, each with its texts, and none without', t => {
+  const pkg = (name, version, source = 'registry') => ({ name, version, source });
+  const packages = [pkg('app', '0.1.0', null), pkg('window', '2.0.0'), pkg('pixels', '1.1.0'), pkg('pixels', '1.0.0'), pkg('compiler', '3.0.0')];
+  const tree = 'app v0.1.0 (/some/folder)\nwindow v2.0.0\npixels v1.0.0\npixels v1.1.0\nwindow v2.0.0 (*)\n';
+  assert.deepEqual(shipped(tree, packages).map(c => `${c.name} ${c.version}`), ['pixels 1.0.0', 'pixels 1.1.0', 'window 2.0.0']);
+
+  const root = temp(t);
+  const crate = (name, license, files, repository) => {
+    for (const file of ['Cargo.toml', ...files]) {
+      mkdirSync(dirname(join(root, name, file)), { recursive: true });
+      writeFileSync(join(root, name, file), `${name}'s ${file}\r\n`);
+    }
+    return { name, version: '1.0.0', license, repository, manifest_path: join(root, name, 'Cargo.toml') };
+  };
+  const texts = (...about) => textsOf(crate(...about)).map(({ of, text }) => `${of}: ${text}`);
+  assert.deepEqual(texts('either', 'MIT OR Apache-2.0', ['LICENSE_APACHE-2.0', 'LICENSE_MIT', 'README.md']), ["either 1.0.0: either's LICENSE_MIT"]);
+  assert.deepEqual(texts('slash', 'Apache-2.0 / MIT', ['LICENSE-APACHE', 'LICENSE-MIT']), ["slash 1.0.0: slash's LICENSE-MIT"]);
+  assert.deepEqual(texts('both', 'MIT AND BSD-3-Clause', ['LICENSE-BSD', 'LICENSE-MIT']), ["both 1.0.0: both's LICENSE-BSD", "both 1.0.0: both's LICENSE-MIT"]);
+  assert.deepEqual(texts('one', 'Zlib', ['COPYING']), ["one 1.0.0: one's COPYING"]);
+  assert.match(texts('ours', 'MIT', [], 'https://github.com/madsmtm/objc2')[0], /^ours 1\.0\.0: .*Mads Marquart/);
+  assert.throws(() => texts('bare', 'MIT', [], 'https://example.com/bare'), /bare 1\.0\.0 \(MIT\) comes without its license text/);
+
+  // The code of others that a crate brings along: named with its folder, whatever license the crate
+  // itself is taken under; not what only its tests need, and it's no license for the crate.
+  assert.deepEqual(texts('carrier', 'MIT OR Apache-2.0', ['LICENSE-APACHE', 'LICENSE-MIT', 'LICENSE-THIRD-PARTY', 'src/copying.rs', 'src/tables/LICENSE-UNICODE',
+    'third_party/math/LICENSE-APACHE', 'tests/data/LICENSE', 'src/tests/LICENSE', 'benches/LICENSE', 'examples/LICENSE', 'fuzz/LICENSE']), [
+    "carrier 1.0.0: carrier's LICENSE-MIT", "carrier 1.0.0: carrier's LICENSE-THIRD-PARTY",
+    "carrier 1.0.0 (src/tables): carrier's src/tables/LICENSE-UNICODE", "carrier 1.0.0 (third_party/math): carrier's third_party/math/LICENSE-APACHE"]);
+  assert.throws(() => texts('inner', 'MIT', ['src/tables/LICENSE'], 'https://example.com/inner'), /comes without its license text/);
+});
+
+test('each text says which version it is for, and the code inside a crate has its own', () => {
+  const parts = crateLicenses(), titles = parts.slice(1).map(part => part.title);
+  assert.ok(titles.every(title => title.split(', ').every(of => /^(\S+ \d+\.\d+\.\d+\S*|Rust's standard library)( \(.+\))?$/.test(of))), 'a crate with its version, or the standard library');
+  const versions = parts[0].text.match(/^base64 \S+/gm);
+  assert.ok(versions.length > 1, 'the app has more than one base64');
+  for (const version of versions) assert.ok(titles.some(title => title.split(', ').includes(version)), version);
+  assert.match(parts.find(part => /regex-syntax \S+ \(src\/unicode_tables\)/.test(part.title)).text, /UNICODE/i);
+  assert.match(parts.find(part => /ring \S+ \(third_party\/fiat\)/.test(part.title)).text, /fiat-crypto/);
+});
+
+// The toolchain has a library file for every crate compiled into the standard library: those that
+// aren't Rust's own (nor only for tests and macros) need their text.
+test("Rust's standard library: its license, and those of the code of others in it", () => {
+  const RUSTS_OWN = /^(alloc|core|getopts|panic_\w+|proc_macro|profiler_builtins|rustc_literal_escaper|rustc_std_workspace_\w+|std|std_detect|sysroot|test|unwind|windows_link)$/;
+  const inside = new Map(crateLicenses().flatMap(({ title, text }) => title.split(', ').filter(of => of.startsWith("Rust's standard library")).map(of => [of.match(/\((.+)\)/)?.[1] ?? '', text])));
+  assert.match(inside.get(''), /The Rust Project Contributors/);
+  assert.match(inside.get('Unicode tables') ?? '', /UNICODE LICENSE V3[^]*Unicode, Inc/);
+  assert.match(inside.get('channels from Crossbeam') ?? '', /2019 The Crossbeam Project Developers/);
+  const sysroot = execFileSync('rustc', ['--print', 'sysroot'], { encoding: 'utf8' }).trim();
+  const libraries = ['x86_64-pc-windows-msvc', 'aarch64-apple-darwin', 'x86_64-apple-darwin'].map(system => join(sysroot, 'lib/rustlib', system, 'lib')).filter(folder => existsSync(folder));
+  assert.ok(libraries.length, 'the toolchain has one of the systems the app ships for');
+  const crates = new Set(libraries.flatMap(folder => readdirSync(folder)).map(file => file.match(/^lib(\w+)-[0-9a-f]+\.rlib$/)?.[1]).filter(name => name && !RUSTS_OWN.test(name)));
+  assert.ok(crates.has('hashbrown'));
+  const named = new Set([...inside.keys()].map(name => name.replaceAll('-', '_')));
+  assert.deepEqual([...crates].filter(name => !named.has(name)), [], 'crates in the standard library without their text in src-tauri/licenses/rust/');
+});

@@ -216,8 +216,8 @@ pub fn saved(ids: &[String]) -> String {
 
 /// Who is on screen at start, from the saved list (`saved`): the default cast when nothing
 /// was saved or it can't be read; ids listed twice are kept once, and ids that aren't companions
-/// (any more) are dropped when the list of companions (`known`) is there. An empty list stays
-/// empty: everyone was taken off screen.
+/// (any more) are dropped when the list of companions (`known`) is there. With none of them left
+/// it is the default cast again, but an empty list stays empty: everyone was taken off screen.
 pub fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
     let default = || DEFAULT_CAST.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     let Some(list) = saved.and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(text).ok()) else {
@@ -229,6 +229,9 @@ pub fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
         if companion && !ids.iter().any(|x| x == id) {
             ids.push(id.to_string());
         }
+    }
+    if ids.is_empty() && !list.is_empty() {
+        return default();
     }
     ids
 }
@@ -377,6 +380,8 @@ mod tests {
         assert!(restore(Some("[]"), Some(&known)).is_empty());
         // Companions that are gone, duplicates and junk entries are dropped.
         assert_eq!(restore(Some(r#"["gone","terminal",3,"terminal",null,"clawd"]"#), Some(&known)), ["terminal", "clawd"]);
+        // None of them left: the default, as if nothing was saved.
+        assert_eq!(restore(Some(r#"["gone","lost"]"#), Some(&known)), DEFAULT_CAST);
         // Without the list of companions, every id is kept.
         assert_eq!(restore(Some(r#"["gone","clawd"]"#), None), ["gone", "clawd"]);
     }

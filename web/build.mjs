@@ -6,7 +6,8 @@
 // i18n/<code>.json) and the parts they share. The script loads a companion's file only when it's put
 // on screen, the designs only when a menu needs them, the menu when the visitor reaches for the
 // settings (web/menu.js) and a language only when it's the one in use, so a companion more adds only
-// its line in the list and the name of its file (some 25 bytes of gzip).
+// its line in the list and the name of its file (some 25 bytes of gzip). Next to the script also
+// goes LICENSES.txt, every license text and credit (tools/licenses.mjs).
 // Needs `npm ci` in web/ once (esbuild, pinned in package.json).
 //
 //   node web/build.mjs                      every companion
@@ -19,6 +20,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LICENSES, licenses } from '../tools/licenses.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(WEB, '..');
 const BUDGET = 120 * 1000;                       // bytes of gzip for the script, however many companions
@@ -43,12 +45,17 @@ if (unknown.length) { console.error(`Not in companions/index.json: ${unknown.joi
 const ids = only ? index.filter(id => only.includes(id)) : index;
 const out = path.resolve(arg('--out') || path.join(WEB, 'dist/companions.min.js'));
 const partsDir = path.join(path.dirname(out), PARTS);
+if (path.basename(out).toLowerCase() === LICENSES.toLowerCase()) {
+  console.error(`--out names the script, and ${LICENSES} is the file with the license texts that goes next to it: give the script another name, like companions.min.js.`);
+  process.exit(1);
+}
 
 // The version in the file and in package.json must agree.
 const pkg = JSON.parse(await fs.readFile(path.join(WEB, 'package.json'), 'utf8'));
 const version = (await fs.readFile(path.join(WEB, 'embed.js'), 'utf8')).match(/export const VERSION = '([^']+)'/)?.[1];
 if (version !== pkg.version) { console.error(`embed.js says version ${version}, package.json ${pkg.version}.`); process.exit(1); }
 
+const licenseTexts = licenses();                 // (stops here when one is missing)
 const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 const designs = {};
 for (const id of ids) designs[id] = await readJson(path.join(ROOT, 'companions', id, 'design.json'));
@@ -259,7 +266,7 @@ const script = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', outfile: out,
   plugins: [loaders({ designs: registry, languages: languageLoader, menu: menuLoader })],
   minify: true, sourcemap: 'linked', sourcesContent: true,
-  banner: { js: `/*! Companions ${version} | code: MIT License, Copyright (c) 2026 Ares Empire | the characters: see NOTICE.md */` },
+  banner: { js: `/*! Companions ${version} | code: MIT License, Copyright (c) 2026 Ares Empire | the characters' owners, credits and licenses: see ${LICENSES} */` },
   // engine/abilities.js imports an ability by URL when it isn't registered yet. A companion's file
   // registers every one it needs before it goes on screen, so that import never happens here; a
   // missing one fails loudly instead of fetching from the page.
@@ -278,6 +285,7 @@ if (existing?.length) {
 await fs.mkdir(partsDir, { recursive: true });
 await fs.writeFile(path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n');
 for (const file of [...parts.outputFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.contents);
+await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 
 // ---------- sizes ----------
 const gz = contents => zlib.gzipSync(contents, { level: 9 }).length;

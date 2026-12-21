@@ -181,3 +181,78 @@ html.companions-theme {
   0%, 35% { box-shadow: 0 0 0 3px var(--acc); }
   100% { box-shadow: 0 0 0 1px var(--acc-line); }
 }
+
+/* Licenses: what is in there and the button on the right, and the dialog it opens. */
+.companion-settings .licenses-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.companion-settings .licenses-row .hint {
+  flex: 1;
+  margin: 0;
+}
+
+dialog.licenses {
+  box-sizing: border-box;
+  width: 860px;
+  max-width: calc(100vw - 48px);
+  height: calc(100vh - 48px);
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font: 13px/1.5 system-ui, sans-serif;
+}
+
+dialog.licenses[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.licenses::backdrop {
+  background: rgba(0, 0, 0, .35);
+}
+
+dialog.licenses header {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+dialog.licenses h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+dialog.licenses button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+dialog.licenses pre {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 16px 20px;
+  outline: 0;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

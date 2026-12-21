@@ -1,0 +1,162 @@
+// Fights and pests without a browser: how one goes down when it's beaten, how a hit shows, and
+// attacks that have to fit the pest. Run: node --test tools/fights.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { setImmediate } from 'node:timers/promises';
+import { BoundsCanvas } from './lib/bounds-canvas.mjs';
+import { loadAbilities } from './lib/idle-recording.mjs';   // (it also stands in for the browser's canvas)
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
+
+const { env, startRun, wait, Cancelled } = await import('../engine/core.js');
+const { useClock } = await import('../engine/clock.js');
+const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, handPoint, cast } = await import('../engine/companion.js');
+const { initWorld, FLOOR } = await import('../engine/world.js');
+const { arrive } = await import('../engine/travel.js');
+const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
+const { toLab } = await import('../engine/color.js');
+const { ability } = await import('../engine/abilities.js');
+const { makePest, BUG_LOOKS, GLITCH_SCHEMES } = await import('../engine/pests.js');
+const fights = await import('../engine/fights.js');
+const fx = await import('../engine/particles.js');
+
+const read = async path => JSON.parse(await readFile(new URL(`../companions/${path}`, import.meta.url)));
+const designs = Object.fromEntries(await Promise.all((await read('index.json')).map(async id => [id, await read(`${id}/design.json`)])));
+await loadAbilities(designs);
+
+// Plays script(tokens) with these companions on the floor, `at` (their pixels) from the left, on a
+// pretend clock; onFrame(ms, companions) after every frame drawn. Returns how long it took (ms).
+async function play(ids, at, script, onFrame = () => {}, s = 4) {
+  const random = Math.random, frames = [], timers = [];
+  let now = 100000;
+  Math.random = randomFrom(seedOf(ids.join()));
+  useClock({ now: () => now, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: now + ms }); } });
+  Object.assign(env, { S: s, W: 300 * s, H: 100 * s, MIN_S: 1, MAX_S: 8, unit: 1 });
+  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces: [], floor: { y: 90 * s }, occluders: [] }) });
+  props.clear(); fx.clear();
+  const all = ids.map((id, i) => {
+    const me = makeCompanion(designs[id], s);
+    arrive(me, { ledge: FLOOR, dx: at[i] * s - FLOOR.geom().x1, rest: 'stand' }); snapShape(me);
+    return me;
+  });
+  cast.splice(0, cast.length, ...all);
+  const draw = () => {
+    env.ctx = new BoundsCanvas().getContext('2d');
+    drawStage(now); for (const me of all) drawCompanion(me, now); drawStageFront(now); fx.draw(now);
+  };
+  let done = false, failed = null;
+  try {
+    draw();
+    script(all.map(startRun)).catch(e => { if (!(e instanceof Cancelled)) failed = e; }).finally(() => { done = true; });
+    const t0 = now;
+    while (!done && now - t0 < 30000) {
+      now += 16;
+      for (const t of timers.splice(0)) if (t.at <= now) t.cb(); else timers.push(t);
+      for (const cb of frames.splice(0)) cb(now);
+      await setImmediate();
+      for (const me of all) {
+        morph(me, now);
+        const pt = me.anchor && !me.moving && spotPoint(me, me.anchor);
+        if (pt) Object.assign(me, pt);
+      }
+      draw();
+      onFrame(now - t0, all);
+    }
+    if (failed) throw failed;
+    assert.ok(done, `${ids.join()}: still running after 30 s`);
+    return now - t0;
+  } finally {
+    for (const me of all) me.gen++;
+    Math.random = random; useClock(null); props.clear(); fx.clear();
+  }
+}
+
+test('beaten, everyone sits down and pops: short, upright and in place, and nothing of it stays', async () => {
+  const everyone = Object.keys(designs).map(id => [id, 4]), sizes = ['clawd', 'krampus', 'ghost'].flatMap(id => [[id, 2], [id, 8]]);
+  for (const [id, s] of [...everyone, ...sizes]) {
+    let lean = 0, x0 = null, moved = 0, sat = false;
+    const ms = await play([id], [100], ([g]) => fights.goDown(g), (t, [me]) => {
+      x0 ??= me.x;
+      lean = Math.max(lean, Math.abs(me.rot)); moved = Math.max(moved, Math.abs(me.x - x0));
+      sat ||= me.pose.sit && me.shape.leg === 0;
+      if (me.alpha === 0) assert.deepEqual([me.rot, me.jump, me.pose.sit, me.pose.variant, me.pose.eyes], [0, 0, false, null, 'center'], `${id}: its pose is put back`);
+    }, s);
+    assert.ok(ms <= 750, `${id}: takes ${ms} ms`);
+    assert.ok(lean > 0.1 && lean < 0.3 && moved < 1, `${id}: reels on the spot (leans ${lean})`);
+    assert.ok(sat && cast[0].alpha === 0, `${id}: sits down, then it's gone`);
+  }
+});
+
+test('a hit shows on everyone at once, and never as a red body', async () => {
+  for (const id of Object.keys(designs)) {
+    const by = id === 'clawd' ? 'terminal' : 'clawd';
+    let shown = 0;
+    await play([by, id], [60, 60 + 22], ([a, b]) => fights.attackOnce(a, b, { ledges: () => [FLOOR] }), (t, [, me]) => {
+      if (!me.tint) return;
+      if (!shown) assert.notEqual(me.tint('hsl(120 82% 50%)'), 'hsl(120 82% 50%)', `${id}: a rainbow skin shows it too`);
+      const own = me.look.color('@main', 0, 0, 0).slice(0, 7), lit = me.tint(own);
+      const p = toLab(own), q = toLab(lit);
+      shown = Math.max(shown, Math.hypot(...p.map((v, i) => v - q[i])));
+      assert.ok(q[1] < Math.max(p[1] + 0.03, 0.06), `${id}: ${own} turns red (${lit})`);   // (OKLab's a: how red)
+    });
+    assert.ok(shown > 0.08, `${id}: the hit hardly shows (${shown.toFixed(3)})`);
+  }
+});
+
+test('a defeat cut short on the way down leaves no glow', async () => {
+  let lit = false, after = null;
+  await play(['glyph'], [60], async ([g]) => {
+    const me = g.me;
+    Object.assign(me, { anchor: null, moving: true, y: me.y - 60 * me.s });
+    const end = fights.defeat(g, { ledges: () => [FLOOR] }).catch(() => {});
+    await wait(60, g);
+    lit = !!me.tint;
+    startRun(me);                                                     // (picked up: its run is over)
+    await end;
+    after = me.tint;
+  });
+  assert.ok(lit, 'it glows as it falls');
+  assert.equal(after, null);
+});
+
+test('a pest knows its size', () => {
+  Object.assign(env, { S: 1 });
+  for (const [type, looks] of [['bug', BUG_LOOKS], ['glitch', GLITCH_SCHEMES]]) for (const look of Object.keys(looks)) {
+    const pest = makePest(type, { s: 1, look, seed: 1 });
+    const tops = Array.from({ length: 40 }, (_, i) => { env.ctx = new BoundsCanvas().getContext('2d'); pest.draw(i * 170); return -env.ctx.bounds[1]; });
+    const usual = [...tops].sort((a, b) => a - b)[20];                 // (a glint or a stray pixel flies higher now and then)
+    assert.ok(usual <= pest.tall && pest.back <= pest.tall && pest.back >= 5, `${type} ${look}: ${usual} high, says ${pest.back}/${pest.tall}`);
+  }
+});
+
+// The pest can be bigger than the one that meets it: it came before everyone was made smaller.
+const meetPest = (id, onFrame, s = 4, pestS = s) => {
+  let pest = null;
+  return play([id], [60], ([g]) => {
+    const me = g.me, geo = FLOOR.geom();
+    pest = makePest('bug', { owner: me, ledge: FLOOR, dx: me.x + 24 * me.s - geo.x1, x: me.x + 24 * me.s, y: geo.y, s: pestS, face: -1, look: 'ladybug', seed: 1 });
+    props.add(pest);
+    return ability(designs[id].moves.attack).attack(g, pest);
+  }, (t, [me]) => onFrame(me, pest), s);
+};
+
+test('the crab\'s claw closes on the pest\'s back', async () => {
+  let at = null;
+  await meetPest('ferris', (me, pest) => { if (pest.hit && at === null) at = (me.y - handPoint(me, 'R').y) / me.s; });
+  assert.ok(at !== null && Math.abs(at - 5) <= 1.5, `the claw closes ${at} up`);
+  at = null;
+  await meetPest('ferris', (me, pest) => { if (pest.hit && at === null) at = (me.y - handPoint(me, 'R').y) / me.s; }, 4, 6);
+  assert.ok(at !== null && Math.abs(at - 7.5) <= 1.5, `a bigger pest: the claw closes ${at} up`);
+});
+
+for (const [name, ...sizes] of [['covers it', 4], ['covers a bigger one', 3, 7]]) test(`the container the pest is shipped in ${name}`, async () => {
+  let high = null, tall = 0;
+  const drawn = (pest, draw) => { env.ctx = new BoundsCanvas().getContext('2d'); draw(0); return pest.y - env.ctx.bounds[1]; };
+  await meetPest('docker', (me, pest) => {
+    if (high !== null) return;
+    if (pest.alpha > 0) { tall = Math.max(tall, drawn(pest, pest.draw)); return; }
+    high = drawn(pest, [...props].find(p => p.kind === 'container').drawFront);
+    assert.ok(high >= tall, `the container is ${high} high, the pest ${tall}`);
+  }, ...sizes);
+  assert.ok(high !== null, 'it came down over the pest');
+});

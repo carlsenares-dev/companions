@@ -137,14 +137,14 @@ pub fn run() {
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
-            if macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &*overlays.logger()) {
+            if !overlays.stays_behind() && macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &*overlays.logger()) {
                 handle.exit(0);
                 return Ok(());
             }
             // macOS: a while after the companions appear, one offers the Accessibility permission
             // (spots inside apps), once and only while it isn't given.
             #[cfg(target_os = "macos")]
-            if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()) {
+            if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);
             }
             app.manage(Companions(known));

@@ -306,6 +306,20 @@ try {
   lazy.setOptions({ companions: ['chrome'] }); await lazy.ready(['chrome']); await pump(1);
   assert(lazy.getOptions().companions.join() === 'chrome', 'setOptions loads who is missing, then shows exactly those');
   await lazy.destroy();
+  // A saved list with only companions that are gone counts as none: the default comes. A saved empty
+  // one stays empty, and one the host can bring but hasn't yet is there: it comes once it has loaded.
+  const startsWith = async (list, extra = {}) => {
+    const rt = await createRuntime({ ...args, storage: { get: k => (k === 'onScreen' ? JSON.stringify(list) : undefined), set() {} }, ...extra });
+    await settle();
+    const on = rt.getOptions().companions.join();
+    await rt.destroy();
+    return on;
+  };
+  const roster = { gone: await startsWith(['gone', 'lost']), some: await startsWith(['gone', 'ferris']), empty: await startsWith([]),
+    later: await startsWith(['gone', 'ferris'], { designs: { duck: designs.duck }, catalog: Object.values(designs).map(({ id, name, group }) => ({ id, name, group })),
+      load: async ids => Object.fromEntries(ids.map(id => [id, designs[id]])) }) };
+  assert(roster.gone === 'duck' && roster.some === 'ferris' && roster.empty === '' && roster.later === 'ferris',
+    `a saved list with only companions that are gone starts with the default; an empty one, or one whose companion is still to load, stays (${JSON.stringify(roster)})`);
 
   // Actual Show me recruitment, beyond a promise resolving: solo sessions can recruit ordinary
   // friends, a reserved visit keeps its chosen friend, and an evil session can hunt and attack.
@@ -328,19 +342,21 @@ try {
       ]
     },
     {
-      "actor": "pegasus",
-      "action": "pegasusride",
-      "chosen": "hermes",
+      "actor": "hermes",
+      "action": "heraldletter",
+      "chosen": "mail",
       "bystanders": [
-        "zeus"
+        "zeus",
+        "athena"
       ]
     },
     {
-      "actor": "octopus",
-      "action": "bighug",
-      "chosen": "duck",
+      "actor": "steam",
+      "action": "steamachievement",
+      "chosen": "chrome",
       "bystanders": [
-        "clawd"
+        "clawd",
+        "discord"
       ]
     },
     {
@@ -370,7 +386,7 @@ try {
       ]
     }
   ];
-  const castDesigns = await loadDesigns([...new Set(['duo', 'capybara', 'midas', 'hermes', 'snowman', 'duck', 'clawd',
+  const castDesigns = await loadDesigns([...new Set(['duo', 'capybara', 'hermes', 'zeus', 'athena', 'snowman', 'clawd',
     ...reservedCases.flatMap(test => [test.actor, test.chosen, ...test.bystanders])])]);
   // END selected-partner case registry
   const fixture = async ids => {
@@ -428,33 +444,39 @@ try {
       'Yuzu\'s solo Show me recruits an on-screen visitor who actually sits on him');
     await companyVisit.destroy();
 
-    const goldVisit = await fixture(['midas', 'duck']);
-    const M = goldVisit.inspect.all.midas, H = goldVisit.inspect.all.hermes, bystander = goldVisit.inspect.all.duck;
-    goldVisit.setCompanion('midas', { activity: 'still' });
-    goldVisit.setCompanion('hermes', { activity: 'still' });
+    // Hermes tries the nearest friend first. Athena is one he delivers to and stands nearer than
+    // Zeus, who was asked for: she is turned down, and the letter still reaches Zeus.
+    const letterVisit = await fixture(['hermes', 'athena']);
+    const H = letterVisit.inspect.all.hermes, Z = letterVisit.inspect.all.zeus, bystander = letterVisit.inspect.all.athena;
+    letterVisit.setCompanion('hermes', { activity: 'still' });
+    letterVisit.setCompanion('zeus', { activity: 'still' });
     await pump(10);
-    goldVisit.on('showMe', event => {
-      if (event.id !== 'midas' || event.key !== 'midastouch' || !event.playing) return;
-      for (const [me, dx] of [[M, 120], [bystander, 220], [H, 650]]) {
+    letterVisit.on('showMe', event => {
+      if (event.id !== 'hermes' || event.key !== 'heraldletter' || !event.playing) return;
+      for (const [me, dx] of [[H, 120], [bystander, 220], [Z, 650]]) {
         arrive(me, { ledge: FLOOR, dx, rest: 'stand' }); snapShape(me);
       }
     });
     const { ability } = await import('../engine/abilities.js');
-    const touch = ability('midastouch'), touchIdle = touch.idle;
-    let nearerBystander = false, visitorProtected = false, visitorGolden = false;
-    touch.idle = async g => {
-      nearerBystander = goldVisit.inspect.free(bystander) && Math.abs(bystander.x - M.x) < Math.abs(H.x - M.x);
-      visitorProtected = goldVisit.inspect.free(H) && !acts.hooks.playWith(bystander, [H], async () => {});
-      return touchIdle(g);
+    const letterMove = ability('heraldletter'), letterIdle = letterMove.idle;
+    let nearerBystander = false, visitorProtected = false, visitorThanks = false, bystanderThanks = false;
+    letterMove.idle = async g => {
+      nearerBystander = letterVisit.inspect.free(bystander) && Math.abs(bystander.x - H.x) < Math.abs(Z.x - H.x);
+      visitorProtected = letterVisit.inspect.free(Z) && !acts.hooks.playWith(bystander, [Z], async () => {});
+      return letterIdle(g);
     };
-    goldVisit.on('frame', () => { visitorGolden ||= H.look.coat?.progress > 0.8; });
+    letterVisit.on('frame', () => {                                  // the one who got the letter opens it and says thanks
+      const props = [...letterVisit.inspect.props], opened = props.some(p => p.kind === 'olympianLetter' && p.look === 'open');
+      const thanks = me => opened && props.some(p => p.kind === 'speech' && p.owner === me);
+      visitorThanks ||= thanks(Z); bystanderThanks ||= thanks(bystander);
+    });
     try {
-      assert(await finish(goldVisit.showMe.run('midas', 'midastouch', { with: 'hermes', puff: true }), 3000) === true
-        && nearerBystander && visitorGolden && !bystander.look.coat,
-        'Midas turns the reserved summoned friend to gold at Still even with a nearer free bystander');
-      assert(visitorProtected && !goldVisit.getOptions().companions.includes('hermes'),
+      assert(await finish(letterVisit.showMe.run('hermes', 'heraldletter', { with: 'zeus', puff: true }), 3000) === true
+        && nearerBystander && visitorThanks && !bystanderThanks,
+        'Hermes delivers to the reserved summoned friend at Still even with a nearer free bystander');
+      assert(visitorProtected && !letterVisit.getOptions().companions.includes('zeus'),
         'an unrelated companion cannot steal the free reserved visitor, whose membership stays unsaved');
-    } finally { touch.idle = touchIdle; await goldVisit.destroy(); }
+    } finally { letterMove.idle = letterIdle; await letterVisit.destroy(); }
 
     const evilVisit = await fixture(['snowman', 'clawd']), E = evilVisit.inspect.all.snowman;
     let evilDuel = false, evilShot = false, evilHit = false;

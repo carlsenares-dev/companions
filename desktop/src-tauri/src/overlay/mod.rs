@@ -103,6 +103,11 @@ pub fn world_name(window: &WebviewWindow) -> Option<String> {
     platform::window_id(window).map(crate::system::window_key)
 }
 
+/// Shows a window behind all others; the app and window in use stay so. Main thread only.
+pub fn show_behind(window: &WebviewWindow) {
+    platform::show_behind(window);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
@@ -128,7 +133,8 @@ pub enum Halves {
 ///   overlays, hit regions, acceptance switches, worlds and moves between monitors as JSON lines;
 ///   `freeze` keeps the companions in place (`alive: false`) so tests can find and hit them;
 ///   `awake` reports no idle time, so they never nap (tests without input); `away` reports an
-///   hour of idle time and no input, so they nap as if nobody were there (measurements).
+///   hour of idle time and no input, so they nap as if nobody were there (measurements);
+///   `behind` keeps the app out of the way of whoever uses the computer (`stays_behind`).
 /// - `COMPANIONS_DEBUG_LOG`: write the log to this file instead of stdout.
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
@@ -149,6 +155,7 @@ pub struct Config {
     freeze: bool,
     awake: bool,
     away: bool,
+    behind: bool,
     companions: Option<Vec<Vec<String>>>,
     /// How often the tracker samples the cursor.
     poll: Duration,
@@ -343,6 +350,7 @@ impl Config {
             freeze: flag("freeze"),
             awake: flag("awake"),
             away: flag("away"),
+            behind: flag("behind"),
             companions,
             poll,
             inset,
@@ -891,6 +899,12 @@ impl Overlays {
 
     pub fn logging(&self) -> bool {
         self.shared.logging()
+    }
+
+    /// `COMPANIONS_DEBUG=behind`: nothing of the app comes to the front or takes the keyboard. The
+    /// settings window opens behind all others, and no question of ours or the system's is asked.
+    pub fn stays_behind(&self) -> bool {
+        self.shared.config.behind
     }
 
     /// Quitting: the cursor tracker and the once-a-second tick stop.

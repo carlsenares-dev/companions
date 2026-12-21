@@ -36,6 +36,7 @@ const MOTIONS = ['moving', 'still', 'hidden'];
 const DEFAULTS = { size: 4, phoneSize: 3, activity: 'calm', gatherings: 'normal' };
 // Who comes when the page doesn't say: Bit, the app's face (or the first companion there is).
 const FACE = 'bit';
+const faceOf = ids => (ids.includes(FACE) ? [FACE] : ids.slice(0, 1));
 const slot = Symbol.for('companions.embed');
 
 const warned = new Set();
@@ -95,7 +96,9 @@ function choose(options, ids, store, phone) {
   if (unknown.size) warn(`no companion called ${[...unknown].join(', ')}; ignored.`);
   let saved = null;
   try { saved = JSON.parse(store.get('onScreen', 'null')); } catch { /* the page's choice */ }
-  const companions = Array.isArray(saved) ? saved.filter(id => listed.has(id)) : page.length ? page : listed.has(FACE) ? [FACE] : ids.slice(0, 1);
+  // A saved list whose companions are all gone counts as none; one saved empty stays (everyone was taken off).
+  const here = Array.isArray(saved) ? saved.filter(id => listed.has(id)) : null;
+  const companions = here && (here.length || !saved.length) ? here : page.length ? page : faceOf(ids);
 
   const fallback = phone ? DEFAULTS.phoneSize : DEFAULTS.size, wanted = phone ? options.phone?.size : options.size;
   let size = Number(wanted ?? fallback);
@@ -292,8 +295,14 @@ function install() {
       }
     }
 
-    // The opener shows the first companion on screen (or the first there is).
-    const paintOpener = () => { if (overlay.portrait) paintPortrait(overlay.portrait, cast[0] || Object.values(all)[0], { room: 2 }); };
+    // The opener shows the first companion on screen (or the first there is). With nobody on screen at
+    // the start no design is here yet: the face's comes for it, and its `loaded` change paints it.
+    const paintOpener = () => {
+      if (!overlay.portrait) return;
+      const me = cast[0] || Object.values(all)[0];
+      if (me) paintPortrait(overlay.portrait, me, { room: 2 });
+      else runtime.ready(faceOf([...names.keys()]), { moves: false }).catch(e => console.error(e));
+    };
     let size = runtime.getOptions().size;
     const offs = [
       runtime.on('click', detail => emit('click', detail)),

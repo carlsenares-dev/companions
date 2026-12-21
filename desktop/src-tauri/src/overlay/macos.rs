@@ -96,6 +96,13 @@ pub fn window_id(window: &WebviewWindow) -> Option<u64> {
     u64::try_from(ns_window(window)?.windowNumber()).ok().filter(|&id| id > 0)
 }
 
+/// Shows an ordinary window of ours behind all others, without activating the app. Main thread only.
+pub fn show_behind(window: &WebviewWindow) {
+    if let Some(ns) = ns_window(window) {
+        ns.orderBack(None);
+    }
+}
+
 /// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {

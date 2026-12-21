@@ -25,9 +25,11 @@ That's all. A round button in the bottom-left corner opens the settings.
 
 **The files.** Every version is published at
 `https://carlsenares-dev.github.io/companions/v<version>/`: `companions.min.js` (with its source map,
-`companions.min.js.map`) and the folder `companions/` with one file per companion, one with every
-design and the parts they share. Copy the script and the whole folder, or build them yourself (see
-[Building](#building)). The script loads its files from the folder next to wherever it was loaded
+`companions.min.js.map`), the folder `companions/` with one file per companion, one with every
+design and the parts they share, and `LICENSES.txt`: the code's license, the characters' owners and
+credits, and the license texts some of them come with. Copy the script, the whole folder and
+`LICENSES.txt` (those licenses ask for their text to go along with every copy), or build them
+yourself (see [Building](#building)). The script loads its files from the folder next to wherever it was loaded
 from, so keep them together. Serving them from your own site is best: it keeps working when GitHub
 doesn't, and a strict Content-Security-Policy needs nothing more.
 
@@ -111,7 +113,8 @@ Companions.destroy()` first.
 From weakest to strongest: the built-in defaults, then the page's options (the tag or `start()`),
 then the visitor's own choices in the settings sheet or through `setOptions`, `setOnScreen` and
 `setCompanion`. Once a visitor has changed who is on the
-page, their list wins: a companion you add to the tag later doesn't appear for them.
+page, their list wins: a companion you add to the tag later doesn't appear for them. (A list with
+only companions that no longer exist counts as none; an empty one keeps everyone off the page.)
 `Companions.reset()` forgets their choices. Nothing is saved until the visitor changes
 something, so a page's new options reach every visitor who never did.
 
@@ -435,9 +438,9 @@ viewport.
 
 ```sh
 cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
-node web/build.mjs                       # web/dist/companions.min.js, its .map and web/dist/companions/
+node web/build.mjs                       # web/dist/companions.min.js, its .map, web/dist/companions/ and LICENSES.txt
 node web/build.mjs --only clawd,chrome   # with just these
-node web/build.mjs --out <file>          # the script somewhere else (its folder companions/ next to it)
+node web/build.mjs --out <file>          # the script somewhere else (companions/ and LICENSES.txt next to it)
 ```
 
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
@@ -448,6 +451,11 @@ file is an ES module with its design and the abilities it uses, and the designs 
 the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
 far) are a file of their own too, loaded only when that language is in use. The build empties `companions/` first, but only a folder
 it made itself (it leaves a `.companions-build` file in it).
+
+`LICENSES.txt` is put together from `LICENSE`, `NOTICE.md` and each `companions/<id>/LICENSE.txt`
+(`tools/licenses.mjs`; `node --test tools/licenses.test.mjs` checks it and that the build writes it).
+The script's first line names it. The bundle holds only this repository's code: esbuild is a build
+tool, and nothing of another package goes in.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
@@ -509,7 +517,7 @@ To publish a version:
 
 `.github/workflows/web-release.yml` then checks that the tag matches `package.json`, builds,
 runs both checks and adds the folder `v<version>/` to the `gh-pages` branch: `companions.min.js`,
-its `.map` and the demo. It never changes or removes a version folder that is already there (a
+its `.map`, its folder `companions/`, `LICENSES.txt` and the demo. It never changes or removes a version folder that is already there (a
 tag for an existing version fails). The front page is the demo, pointing at the newest version.
 The job summary shows the file's `integrity` hash for the docs.
 

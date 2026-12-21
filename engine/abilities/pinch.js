@@ -13,15 +13,15 @@ import { walkOn, baseOf } from '../travel.js';
 const SNIP = ['#FFFFFF', '#FFE38A'];   // and a bit of the pest's own color
 const CROUCH = 1;                 // how much lower it gets for the pinch (its pixels)
 const LUNGE = 1.5;                // how far it leans in with each pinch (its pixels)
-const BACK = 2;                   // the pest's back, how high above the ground the claw aims
 
 // Where its claw comes down: the angle (out from hanging down) that puts the middle of the claw's
-// tip on the pest's back while it crouches, and how far out from its middle that is.
-function strike(me) {
+// tip on the pest's back (`back` of its pixels above the ground) while it crouches, and how far out
+// from its middle that is.
+function strike(me, back) {
   const sh = me.shapes.normal, arms = me.design.body.arms, w = arms.width || 2, n = arms.length || 4;
   const leg = Math.max(0, sh.leg - CROUCH);
   const up = leg + sh.bh - arms.row - w / 2, r = n - w / 2 - 0.5;    // the shoulder's height, the claw's reach
-  const angle = Math.acos(clamp((up - BACK) / r, 0, 1));
+  const angle = Math.acos(clamp((up - back) / r, -0.7, 1));          // (above its shoulder for a big one)
   return { angle, leg, out: sh.bw / 2 + w / 2 + r * Math.sin(angle) + 1 };
 }
 
@@ -36,7 +36,7 @@ export default {
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
     const arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm, arms = me.design.body.arms || {};
-    const rest = typeof arms.rest === 'number' ? arms.rest : 0, aim = strike(me), reach = aim.out * s;
+    const rest = typeof arms.rest === 'number' ? arms.rest : 0, aim = strike(me, mite.back * mite.s / s), reach = aim.out * s;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();
     me.moving = true;
     try {

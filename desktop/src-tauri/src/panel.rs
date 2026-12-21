@@ -173,15 +173,25 @@ pub fn open(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();
         if let Some(window) = handle.get_webview_window(LABEL) {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
+            let _ = come_forward(&handle, &window);
             return;
         }
         if let Err(e) = build(&handle) {
             handle.state::<Overlays>().logger()(serde_json::json!({ "kind": "error", "message": format!("the settings window did not open: {e}") }));
         }
     });
+}
+
+/// Shows the window in front with the keyboard, as the person who asked for it expects; in a test on a
+/// computer in use (`Overlays::stays_behind`) behind everything instead.
+fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
+    if app.state::<Overlays>().stays_behind() {
+        crate::overlay::show_behind(window);
+        return Ok(());
+    }
+    window.unminimize()?;
+    window.show()?;
+    window.set_focus()
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
@@ -213,8 +223,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     place_on_primary(app, &window);
-    window.show()?;
-    window.set_focus()?;
+    come_forward(app, &window)?;
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "window": crate::overlay::world_name(&window) }));
     Ok(())

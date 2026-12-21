@@ -10,7 +10,8 @@
 // its icon; an app that shows web content with its page's switch, off until switched on, and what
 // reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
 // it is given, which a companion's offer opens the window at), start with the system, and (where
-// the app has it) "Show over full-screen apps", a setting the app itself follows.
+// the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
+// row that shows LICENSES.txt.
 import { createRuntime } from '../runtime/index.js';
 import { loadDesigns } from '../engine/designs.js';
 import { languages } from './languages.js';
@@ -171,9 +172,27 @@ function fullScreenRow() {
     onToggle: v => { store.setOverFullScreen(v); panel.refresh(); } }));
 }
 
+// ---------- licenses ----------
+// LICENSES.txt, which scripts/stage.mjs puts beside the pages, in a dialog over the menu (Escape
+// closes it too). The same file is in the installed app's folder.
+async function showLicenses() {
+  const response = await fetch('../LICENSES.txt');
+  if (!response.ok) throw new Error(`LICENSES.txt: ${response.status}`);
+  const text = await response.text();
+  if (document.querySelector('dialog')) return;          // clicked twice
+  const dialog = h('dialog', { class: 'licenses', 'aria-label': t('licenses'), onclose: () => dialog.remove() },
+    h('header', {}, h('h2', {}, t('licenses')), h('button', { type: 'button', onclick: () => dialog.close() }, t('close'))),
+    h('pre', { lang: 'en', tabindex: '0', autofocus: true }, text));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHint')),
+  h('button', { type: 'button', class: 'btn', 'data-focus': 'licenses', onclick: () => showLicenses().catch(report) }, t('licensesShow')));
+
 const sections = [
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, switches: [clickOpens], appSections: sections,
   themeRoot: document.documentElement });

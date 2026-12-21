@@ -2,15 +2,27 @@
 // ES module imports and engine/designs.js's fetches work unchanged:
 //   runtime/ engine/ ui/ companions/ i18n/ from the repository root, and desktop/app/ as dist/app/.
 // i18n/ holds the languages' tables (app/languages.js); it may not exist yet (English needs none).
+// And LICENSES.txt, every license text and credit (tools/licenses.mjs): the settings window shows
+// it, and tauri.conf.json also puts it into the installed app as a file of its own.
 // Plain Node, no dependencies. Run by `npm run dev` and `npm run build` (tauri.conf.json).
+//
+//   node scripts/stage.mjs                 into desktop/dist/
+//   node scripts/stage.mjs --crates        LICENSES.txt also has the Rust crates in the app
+//                                          (crate-licenses.mjs; every build that makes an app)
+//   node scripts/stage.mjs --out <folder>  into another folder, new or empty (tests)
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LICENSES, licenses } from '../../tools/licenses.mjs';
+import { crateLicenses } from './crate-licenses.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = resolve(desktop, '..');
-const dist = join(desktop, 'dist');
+const out = process.argv.indexOf('--out');
+const dist = out > 0 ? resolve(process.argv[out + 1]) : join(desktop, 'dist');
+const more = process.argv.includes('--crates') ? crateLicenses() : [];
+if (out > 0 && existsSync(dist) && readdirSync(dist).length) throw new Error(`stage: ${dist} isn't empty`);
 
 const sources = [
   [join(repo, 'runtime'), 'runtime'],
@@ -47,4 +59,5 @@ const catalog = ids.map(id => {
   return { id, name, group: group || 'Others' };
 });
 writeFileSync(join(dist, 'companions/catalog.json'), JSON.stringify(catalog));
+writeFileSync(join(dist, LICENSES), licenses({ more }));
 console.log(`stage: copied ${copied.join(' ')} into ${dist}`);

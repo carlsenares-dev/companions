@@ -14,11 +14,11 @@
 //
 // Hits are earned. An attack winds up visibly first, and its blow only lands if the other is
 // still in reach (up close) or where the shot arrives (from afar it's aimed where the other was
-// heading), and not mid-dodge; else it's a miss, a whoosh of air. A hit flashes the other red with
-// a spark and staggers it: its own fight sees that, drops what it was doing and is knocked back.
+// heading), and not mid-dodge; else it's a miss, a whoosh of air. A hit lights the other up with a
+// starry bang and staggers it: its own fight sees that, drops what it was doing and is knocked back.
 // An attack that takes hold of the other (throws it, reels it in, swallows or mails it) has its
-// body until it lets go. Each takes 3 to 5 hits (counted, not shown); with none left it tips over
-// and goes up in a puff, and a little later it's back somewhere else on screen. The winner
+// body until it lets go. Each takes 3 to 5 hits (counted, not shown); with none left it reels, sits
+// down with a bump and pops (goDown), and a little later it's back somewhere else on screen. The winner
 // celebrates, and the others on screen watch and cheer (watch). A duel that drags on is decided on
 // the hits each has left. A blow that makes peace (Cupid's love arrow) ends it at once, nobody
 // beaten: the two make friends, and an evil one is itself again.
@@ -49,8 +49,9 @@ import { travelTo, arrive, fallDown, baseOf } from './travel.js';
 import { discoverLedges, visibleOn, surfaceBelow, FLOOR, castleLeft } from './world.js';
 import { clearProps } from './stage.js';
 import { BANG, HEART } from './props.js';
-import { sprite } from './pixels.js';
-import { blendHex } from './color.js';
+import { sprite, colorOf } from './pixels.js';
+import { BUG_SIZE } from './pests.js';
+import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
@@ -72,11 +73,24 @@ const HUH = sprite(`
 ....
 ..Q.
 `, { Q: '#FFE38A' }, -2, -2);
-// Hit, a companion flashes red, and sparks fly where it's hit.
-const HURT = c => (c[0] === '#' ? blendHex(c.slice(0, 7), '#FF1E1E', 0.55) : '#FF5A5A');
+// Hit, a companion lights up for a moment, and a comic bang and sparks show where it's hit.
+const GLOW = '#FFD040', PALE = '#FFFBEA';
+const BANG_STAR = sprite(`
+...O...
+.O.Y.O.
+..YWY..
+OYWWWYO
+..YWY..
+.O.Y.O.
+...O...
+`, { O: '#FF9B3D', Y: '#FFD84A', W: '#FFFFFF' }, -3, -3);
+const STAR = sprite(`
+.Y.
+YWY
+.Y.
+`, { Y: '#FFC93C', W: '#FFFBEA' }, -1, -1);
 const SPARK = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
 const AIR = ['#FFFFFF', '#DCE3EA'];
-const POOF = ['#FFFFFF', '#E6E6E6', '#C8C8C8'];
 const GOLD = ['#FFE680', '#FFC93C', '#FFF6CF', '#FFFFFF'];
 const DUST = ['#E9E2D8', '#D8CFC2'];
 const EVIL_SMOKE = ['#5A1020', '#8E1B2C', '#2B0A14'];
@@ -120,6 +134,22 @@ function mark(me, art) {
   fx.emit({ kind: 'sprite', art, x: me.x, y: top - 4 * me.s, vy: -3 * me.s, life: 800, scale: Math.max(1, Math.round(me.s * 0.8)) });
 }
 
+// The tint of one that's hit: for ms it shines golden, fading back to its own colors. One that's
+// golden already (the duck, Spark) shines pale instead, so the hit shows on everyone.
+function litUp(me, ms) {
+  const t0 = clockNow(), main = me.look.color('@main', 0, 0, t0), glow = toLab(GLOW);
+  const golden = main[0] === '#' && Math.hypot(...toLab(main.slice(0, 7)).map((v, i) => v - glow[i])) < 0.13;
+  return c => {
+    const left = 1 - (clockNow() - t0) / ms;
+    if (left <= 0) return c;
+    if (c[0] !== '#') return left > 0.4 ? GLOW : c;       // (a rainbow skin's colors don't mix: all golden, then back)
+    return blendHex(c.slice(0, 7), golden ? PALE : GLOW, 0.7 * Math.min(1, 2 * left));
+  };
+}
+
+// The bang where a blow lands.
+const bang = (x, y, s) => fx.emit({ kind: 'sprite', art: BANG_STAR, x, y, life: 240, scale: Math.max(1, Math.round(s * 0.8)), fade: 1 });
+
 // Waits for all of them (anything on a duel's token stops at its next frame once the duel is off),
 // then passes on the first error.
 async function both(...runs) {
@@ -141,12 +171,12 @@ function span(me, base, D) {
 
 // ---------- the stand-in ----------
 // What an attack is aimed at in a duel. It behaves like a pest (pests.js): x and y (its feet), s,
-// ledge and dx (its surface), face, alpha, hit, alive, type and colors. While it's "on" the other
-// companion it's where that one is (x at the side facing the attacker, y where a pest's middle
-// would be the companion's middle); a shot from afar is aimed once, where the shooter expects the
-// other to be by the time it lands (leadOf). The attack's blows are judged as they happen (there):
+// ledge and dx (its surface), face, back and tall (a bug's), alpha, hit, alive, type and colors.
+// While it's "on" the other companion it's where that one is (x at the side facing the attacker, y
+// where a pest's middle would be the companion's middle); a shot from afar is aimed once, where the
+// shooter expects the other to be by the time it lands (leadOf). The attack's blows are judged as they happen (there):
 // a blow (hit = 1, or the finishing one: killMite, or alive = false when it's taken away:
-// swallowed, mailed, shipped) that lands flashes the other and staggers it (landed), and the first
+// swallowed, mailed, shipped) that lands lights the other up and staggers it (landed), and the first
 // one that lands costs it a hit. A blow that misses leaves the stand-in where the blow went, and
 // the rest of the attack goes there, at nothing. An attack that moves the stand-in (x, y, s,
 // alpha, ledge = null: thrown about, reeled in, swallowed) takes hold of the other if it's there,
@@ -191,7 +221,7 @@ function standIn(D, A, B) {
     if (final) queueMicrotask(() => { if (S.struck) return; if (mode === 'on') grab(); B.alpha = 0; fx.puff(B.x, B.y - height(B) / 2, B.s); });
   };
   const S = {
-    kind: 'standIn', foe: B, from: A, type: 'companion', colors, home: B.anchor ? { ...B.anchor } : null, t0: now,
+    kind: 'standIn', foe: B, from: A, type: 'companion', ...BUG_SIZE, colors, home: B.anchor ? { ...B.anchor } : null, t0: now,
     get mode() { return mode; },
     freeze,
     get x() { return at ? at.x : (aim || onIt()).x; },
@@ -227,7 +257,7 @@ function leadOf(D, A, B, p) {
 const covers = (B, p) => Math.abs(p.x - B.x) <= half(B) + 3 * env.S
   && p.y >= B.y - B.jump - height(B) - 3 * env.S && p.y <= B.y - B.jump + 3 * env.S;
 
-// A blow that lands: B flashes red and sparks fly where it's hit; the attack's first blow that
+// A blow that lands: B lights up and sparks fly where it's hit; the attack's first blow that
 // lands costs it one of its hits, or S.power of them (a big move of Ares's: two), with more sparks;
 // one with its ultra still to come makes its last stand on its last hit. Unless it's in the middle
 // of an attack of its own (then they trade blows; but on its last stand it turns to its ultra) or
@@ -235,11 +265,11 @@ const covers = (B, p) => Math.abs(p.x - B.x) <= half(B) + 3 * env.S
 // knocked back (hurt). A blow that makes peace (makePeace) does none of that.
 function landed(D, A, B, S, fresh) {
   if (S.peace) { if (D.fighters.every(me => fighterOf(D, me).hp > 0)) makePeace(D, A, B); return; }
-  const f = fighterOf(D, B), t0 = clockNow(), first = !S.connected;
-  B.tint = c => (clockNow() - t0 < 260 ? HURT(c) : c);
+  const f = fighterOf(D, B), first = !S.connected;
+  B.tint = litUp(B, 260);
   if (first || fresh) {
     fx.burst(S.x, S.y, B.s, SPARK, first ? 12 : 7, first ? 13 : 9, 0, first ? 360 : 240);
-    if (first) fx.star(S.x, S.y - 2 * B.s, 420);
+    if (first) bang(S.x, S.y - 2 * B.s, B.s);
     D.hits++;
   }
   const last = !!f.ultra && !D.ultra;
@@ -349,7 +379,7 @@ async function fighter(D, me) {
       if (f.heldBy) await inGrip(D, me);
       else await perform(D, me, ...choose(D, me));
     }
-    if (f.struck && me.alpha >= 0.5) await topple(f.g, D, D.ultra.by);   // (the end takes it from there)
+    if (f.struck && me.alpha >= 0.5) await defeat(f.g, D, D.ultra.by);   // (the end takes it from there)
   } finally { me.hurry = false; me.tint = null; }
 }
 
@@ -495,7 +525,7 @@ function losing(D, me) {
 
 // Its ultra (an ability with ultra(g, targets, strike)): the other stands in awe, nothing else
 // lands, and it's aimed at the other, or now and then (1 in 3) at everyone watching too. The
-// ability calls strike(target) as its blast hits each one: a flash, and it topples (and comes back
+// ability calls strike(target) as its blast hits each one: a flash, and it goes down (and comes back
 // a little later: beaten); whoever it didn't reach is struck at its end. The other is beaten.
 async function unleash(D, g) {
   const me = g.me, foe = foeOf(D, me), all = chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
@@ -504,8 +534,8 @@ async function unleash(D, g) {
   const strike = target => {
     if (!U.targets.includes(target) || U.struck.has(target) || !D.live()) return;
     U.struck.add(target);
-    const t0 = clockNow();
-    target.tint = c => (clockNow() - t0 < 400 ? HURT(c) : c);
+    target.tint = litUp(target, 400);
+    bang(target.x, target.y - height(target) / 2, target.s);
     fx.burst(target.x, target.y - height(target) / 2, target.s, SPARK, 16, 14, 0, 420);
     if (target === foe) { Object.assign(fighterOf(D, foe), { hp: 0, struck: true }); cut(D, foe); }
   };
@@ -800,7 +830,7 @@ export async function attackOnce(gA, gB, { area = null, ledges = null } = {}) {
 }
 
 // ---------- the end ----------
-// Beaten (no hits left): it tips over and goes up in a puff; the winner celebrates. Made peace:
+// Beaten (no hits left): it goes down and pops; the winner celebrates. Made peace:
 // they make friends. Run out of time: the one with more hits left wins (or it's a draw). Called
 // off (the other one went): it looks around, puzzled. Then everyone left gets on with its life.
 async function finish(D) {
@@ -831,11 +861,11 @@ async function ending(g, D) {
   else { me.pose.eyes = 'down'; pulse(me, 'squash'); await wait(900, g); me.pose.eyes = 'center'; }
 }
 
-// No hits left (or struck by an ultra): it topples, or, taken away on its last hit, it's simply
+// No hits left (or struck by an ultra): it goes down, or, taken away on its last hit, it's simply
 // gone. A little later it's back somewhere else on screen, a little dizzy, and not evil any more.
 async function beaten(g, D, from) {
   const me = g.me;
-  if (me.alpha >= 0.5) await topple(g, D, from);
+  if (me.alpha >= 0.5) await defeat(g, D, from);
   Object.assign(me, { alpha: 0, rot: 0, evil: null });
   await wait(rand(2800, 4200), g);
   popBack(me, respawnSpot(me, D), D);
@@ -843,24 +873,77 @@ async function beaten(g, D, from) {
   await lookAround(g);
 }
 
-// It flashes red, tips over (down on the ground first, if it was knocked into
-// the air) and goes up in a puff; or it goes down its own way ("fall" in its design's "fight").
-async function topple(g, D, from) {
-  const me = g.me, s = me.s, side = Math.sign(me.x - from.x) || 1, pt = me.anchor && spotPoint(me, me.anchor);
+// Down on the ground first, if it was knocked into the air; then it goes down its own way ("fall"
+// in its design's "fight"), or the way they all do (goDown).
+export async function defeat(g, D, from) {
+  const me = g.me, pt = me.anchor && spotPoint(me, me.anchor);
   resetPose(me);
-  if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g); }
   const fall = ability(me.design.fight?.fall)?.fall;
-  if (fall) { await fall(g, from); Object.assign(me, { alpha: 0, rot: 0 }); return; }
-  me.pose.eyes = 'closed';
-  me.tint = HURT;
   try {
-    await animate(380, g, t => { me.rot = side * (Math.PI / 2) * easeOut(t); });
-    await wait(320, g);
+    me.tint = litUp(me, 260);                            // (the last blow still shows)
+    if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g); }
+    if (fall) await fall(g, from); else await goDown(g);
   } finally { me.tint = null; }
-  const cy = me.y - height(me) / 2;
-  fx.burst(me.x, cy, s, POOF, 18, 11, -25, 800);
-  fx.puff(me.x, cy, s);
   Object.assign(me, { alpha: 0, rot: 0 });
+}
+
+// Beaten: it reels from foot to foot, its eyes going round and little stars circling over its head,
+// sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. Then it's
+// gone (alpha 0).
+const ROUND = ['left', 'up', 'right', 'down'];
+export async function goDown(g) {
+  const me = g.me, s = me.s, p = me.pose, sh = me.shapes.normal, low = me.design.body.variants?.duck?.art;   // (its own look for down low: Glyph's)
+  const flat = low ? { bw: low[0].length, bh: low.length } : { bw: sh.bw + 2, bh: Math.max(2, sh.bh - Math.ceil(sh.bh / 4)) };
+  const rest = low ? flat : { bw: sh.bw, bh: Math.max(2, sh.bh - 1) };
+  const top = me.bbox ? me.bbox.t : me.y - height(me), wide = clamp(half(me), 4 * s, 8 * s);
+  const t0 = clockNow();
+  let stars = 0;
+  // One star after another over its head, each a bit further round the circle.
+  const circle = () => {
+    if (clockNow() - t0 < stars * 65) return;
+    const a = stars++ * 1.1;
+    fx.emit({ kind: 'sprite', art: STAR, x: me.x + Math.cos(a) * wide, y: top - 2 * s + Math.sin(a) * 1.5 * s, life: 260, scale: Math.max(1, Math.round(s * 0.7)) });
+  };
+  setShape(me, 'normal', 'front');
+  me.rotAround = 'feet';
+  try {
+    await animate(340, g, t => {
+      me.rot = 0.17 * Math.sin(t * Math.PI * 3);
+      me.jump = Math.abs(Math.sin(me.rot)) * half(me) * 0.7;      // up on the foot it leans on
+      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], armL: me.rot > 0 ? 'up' : 'side', armR: me.rot > 0 ? 'side' : 'up' });
+      circle();
+    });
+    // Bump.
+    Object.assign(me, { rot: 0, jump: 0, view: 'front', shape: { ...flat, leg: 0 }, target: { ...rest, leg: 0, view: 'front', face: me.face }, nextMorph: clockNow() + 80 });
+    Object.assign(p, { sit: true, legs: 'none', eyes: 'closed', armL: low ? 'none' : 'side', armR: low ? 'none' : 'side', variant: low ? 'duck' : null });
+    for (const way of [-1, 1]) for (let k = 0; k < 3; k++) {
+      fx.emit({ kind: 'square', x: me.x + way * half(me), y: me.y - k * 0.6 * s, vx: way * (6 + 4 * k) * s, vy: -2 * k * s, life: 300, size: 0.8, color: DUST[k % 2], shrink: true, fade: 0.9 });
+    }
+    await animate(230, g, circle);
+    // Hic!
+    if (!low) me.shape = { bw: Math.max(4, sh.bw - 1), bh: sh.bh + 1, leg: 0 };
+    p.eyes = 'wide';
+    await animate(110, g, t => { me.jump = 3 * s * easeOut(t); });
+    popped(me);
+    me.alpha = 0;
+  } finally {
+    Object.assign(me, { rot: 0, jump: 0 });
+    resetPose(me);
+    setShape(me, 'normal', 'front');
+  }
+}
+
+// Pop: a ring as big as its body, of the colors it's drawn in, that spreads and drops, and two stars.
+function popped(me) {
+  const s = me.s, rx = half(me), ry = (me.shape.bh / 2) * s, y = me.y - me.jump - ry, now = clockNow();
+  const own = (me.rig?.px || []).map(([c, r, tag]) => colorOf(tag, c, r, now, me.look)).filter(c => !(c.length === 9 && c.endsWith('00')));
+  const n = clamp(Math.round((rx + ry) / s * 1.6), 18, 36), size = s / env.S;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + rand(-0.2, 0.2)) / n) * Math.PI * 2, far = i % 2 ? 1 : 0.65, v = rand(8, 11) * far * s;
+    fx.emit({ kind: 'square', x: me.x + Math.cos(a) * rx * far, y: y + Math.sin(a) * ry * far, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2 * s, g: 16 * s,
+      life: rand(420, 600), size: (i % 2 ? 1.4 : 2.4) * size, color: own.length ? pick(own) : PALE, shrink: true, fade: 1 });
+  }
+  for (const way of [-1, 1]) fx.emit({ kind: 'sprite', art: STAR, x: me.x + way * rx * 0.5, y: y - ry, vx: way * 7 * s, vy: -14 * s, g: 40 * s, life: 700, scale: Math.max(1, Math.round(s * 0.7)) });
 }
 
 // Where a beaten companion comes back: anywhere on screen it can stand (in the gallery, in the picture).

@@ -8,7 +8,7 @@
 
 import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
-import { env, startRun, wait, animate, easeOut, Cancelled } from '../../engine/core.js';
+import { env, startRun, wait, animate, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
 import { OUTFITS } from '../../engine/outfits.js';
@@ -666,17 +666,24 @@ const STRIPS = [
   // Fights (fights.js): two companions in each row (and in one, a third watching), close fighter
   // against ranged, walker against flier, and two whose attacks take the other away.
   { ...DUEL, id: 'duel', title: 'Duel', cast: ['athena', 'artemis', 'hamster', 'clawd', 'spark', 'recycle-bin', 'ferris'],
-    about: 'Now and then two that fight have a duel, both acting at once with their own attacks and ways to get around: one that fights up close runs, dashes and leaps at the other (and over it), one that shoots keeps its distance and gets away when it\'s caught. Attacks wind up first and land only if the other is still there; dodged, they whoosh past. A hit flashes red and staggers; each takes 3 to 5 hits (counted, not shown). With none left one tips over and goes up in a puff, and comes back a little later; the winner celebrates, and anyone else watches and cheers.',
+    about: 'Now and then two that fight have a duel, both acting at once with their own attacks and ways to get around: one that fights up close runs, dashes and leaps at the other (and over it), one that shoots keeps its distance and gets away when it\'s caught. Attacks wind up first and land only if the other is still there; dodged, they whoosh past. A hit lights it up with a bang and staggers it; each takes 3 to 5 hits (counted, not shown). With none left one reels, sits down with a bump and pops, and comes back a little later; the winner celebrates, and anyone else watches and cheers.',
     rows: ds => [duelists(ds, 'athena', 'artemis', 'hamster'), duelists(ds, 'clawd', 'spark'), duelists(ds, 'recycle-bin', 'ferris')],
     run: (g, w, [foe, fan]) => duelIn(g, foe, fan, w) },
   { ...DUEL, id: 'evil', title: 'Evil', start: ['floor', 14], cast: ['vscode', 'ferris', 'clawd', 'duck'],
     about: 'Rarely one that can turn evil does: its eyes glow red and it goes after the others one by one. One that fights has a duel with it, as above (beaten, the evil one is itself again); one whose switch for fights is off runs. After a while it shakes its head and is itself again.',
     rows: ds => [duelists(ds, 'vscode', 'ferris', null, 54), duelists(ds, 'clawd', 'duck', null, 54)],
     run: (g, w, [victim]) => evilIn(g, victim, w, { runs: victim.me.design.id === 'duck' }) },
+  // Beaten in a duel, close up: small, wide and tall ones, ones that float or have no legs, and one
+  // with a way of its own ("fall" in its "fight").
+  { id: 'duel-defeat', title: 'Duel: beaten', S: 3, w: 44, h: 38, frames: 10, start: ['floor', 22],
+    cast: ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'],
+    about: 'With no hits left it reels from foot to foot, its eyes going round and stars circling over its head, sits down with a bump, and with a hiccup it pops like a bubble, into its own colors. It comes back a little later. A few go down a way of their own (Memo crumples up).',
+    rows: ds => ['clawd', 'ferris', 'krampus', 'medusa', 'ghost', 'duck', 'glyph', 'terminal', 'sticky-note'].map(id => ({ design: ds[id], label: ds[id].name })),
+    run: async g => { const fall = ability(g.me.design.fight?.fall)?.fall; await (fall ? fall(g) : fights.goDown(g)); await wait(350, g); } },
   // Every attack in a duel, landing on Clawd (on Termi for Clawd's own): one row per attack.
   { id: 'duel-attacks', title: 'Duel: every attack', S: 2, w: 90, h: 46, frames: 8, start: ['floor', 18], longest: 20000,
     cast: 'all',
-    about: 'Each attack as it lands on another companion in a duel (here the other just stands there): it flashes red, the blow that costs it a hit knocks it back a little, and an attack that takes hold of the other throws it about, swallows, mails or ships it away (it pops back a moment later). Ranged attackers shoot from afar.',
+    about: 'Each attack as it lands on another companion in a duel (here the other just stands there): it lights up, the blow that costs it a hit knocks it back a little, and an attack that takes hold of the other throws it about, swallows, mails or ships it away (it pops back a moment later). Ranged attackers shoot from afar.',
     rows: ds => attackRows(ds),
     run: (g, w, [foe]) => fights.attackOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) },
   // Ares's wrath (abilities/wrath.js), what he unleashes when he's losing a fight: on his opponent, and on everyone.
@@ -981,10 +988,10 @@ async function duelIn(g, foe, fan, world) {
   const fight = fights.duel(g, foe, { hits: [3, 3], area: pictureOf(world), ledges: () => [FLOOR] });
   await Promise.all([fight, fan && fights.watch(fan, fights.duelOn())]);
 }
-// Struck by an attack outside a fight (Ares's wrath in its strip): it tips over and goes up in a puff.
+// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
 const knockedOut = tokens => target => {
   const g = tokens.find(t => t.me === target);
-  if (g) (async () => { const me = g.me; await animate(380, g, t => { me.rot = (Math.PI / 2) * easeOut(t); }); me.alpha = 0; fx.puff(me.x, me.y - 6 * me.s, me.s); })().catch(() => {});
+  if (g) fights.goDown(g).catch(() => {});
 };
 // One row per attack (the first companion with it), the target close by or, for one that
 // attacks from afar, further off.
