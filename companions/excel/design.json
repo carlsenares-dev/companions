@@ -1,0 +1,100 @@
+{
+  "id": "excel",
+  "name": "Excel",
+  "group": "Apps",
+  "about": "Excel, brought to life: a green workbook with a white X and a head for numbers. It rides the fill handle, flashes across in a pattern of cells, adds things up, fixes its errors and makes a little chart with Clippy, then saves its work and closes up to sleep.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....LLLHHHHHH..",
+      "....LLLLHHHHHHH.",
+      "...LLLLLHHHHHHHH",
+      "...LLLLLHHHHHHHH",
+      "...LLLLLHHHHHHHH",
+      "...MMMMMdddddddd",
+      "...MMMMMddddDDDD",
+      ".BBBBBBMdddDDDDD",
+      "BBBBBBBBdddDDDDD",
+      "BWWBBWWBddDDDDDD",
+      "BBWWWWBBddDDDDDD",
+      "BBBWWBBBddDDDDDD",
+      "BBWWWWBBdDDDDDDD",
+      "BWWBBWWBdDDDDDD.",
+      ".bbbbbbddDDDDDD.",
+      "....ddddDDDDDD.."
+    ],
+    "palette": {
+      "H": "#9FEB71", "L": "#71D759", "M": "#43A94A",
+      "D": "#278232", "d": "#195D28", "B": "#14834F", "b": "#0C5D3C", "W": "#FFFFFF"
+    },
+    "main": "B",
+    "keep": ["W"],
+    "tones": { "H": 0.34, "L": 0.24, "M": 0.12, "D": -0.04, "d": -0.18, "b": -0.14 },
+    "eyes": { "style": "pupil", "at": [[5, 3], [10, 3]] },
+    "arms": { "style": "block", "row": 9, "width": 1, "length": 4, "color": "#4C6358", "hand": "#6E8B7B", "sleeve": 3 },
+    "legs": { "style": "block", "cols": [5, 11], "width": 1, "length": 2, "color": "#4C6358", "foot": "#314E40", "footRows": 1 },
+    "head": { "cols": [3, 15], "top": 0 },
+    "clothesRow": 12,
+    "side": {
+      "art": [
+        "...LLLHHHHH.", ".LLLLLHHHHHH", ".LLLLLHHHHHH", ".LLLLLHHHHHH",
+        ".LLLLLHHHHHH", ".MMMMMdddddd", ".MMMMMdddDDD", ".MMMMMdddDDD",
+        ".dddBBBBBBBD", ".dddBWBBBWbD", ".dddBBWBWBbD", ".dddBBBWBBbD",
+        ".dddBBWBWBbD", ".dddBWBBBWbD", ".dddBBBBBbD.", "..ddDDDDDD.."
+      ],
+      "eyes": [[7, 3]], "legs": [5, 9], "armRow": 9, "armCol": 11,
+      "back": { "col": 1, "rows": [2, 13] }, "head": { "cols": [1, 11], "top": 0 }
+    }
+  },
+  "moves": {
+    "walk": "patter", "pace": 1.05,
+    "travel": ["excelfill", "excelflash"],
+    "attack": "exceldelete", "sleep": "excelnap",
+    "idle": ["excelsum", "excelpattern", "excelerror", "excelchart"]
+  },
+  "outfits": ["head", "body"],
+  "evil": { "colors": { "H": "#8DB754", "L": "#4F943B", "W": "#FFE3D9" } },
+  "skins": {
+    "white": { "colors": { "H": "#F9FBF8", "L": "#E2E8E3", "M": "#B6C8BB", "B": "#60716A", "b": "#45594E", "D": "#CCD7CE", "d": "#8C9F92" } },
+    "gold": { "colors": { "H": "#FFF1A5", "L": "#F4D86F", "M": "#D5AA35", "B": "#AA771B", "b": "#76500F", "D": "#B88720", "d": "#7D5510" } },
+    "rainbow": { "colors": { "W": "#FFFFFF" }, "eyes": { "white": "#FFFFFF", "iris": "#24362E" } },
+    "sparkle": { "colors": { "H": "#F1E9FF", "L": "#D8C9F4", "M": "#BEA8E3", "B": "#8D73B8", "b": "#65518E", "D": "#A18AC6", "d": "#7960A4" } },
+    "office2019": {
+      "label": "Office 2019",
+      "colors": { "H": "#33C481", "L": "#21A366", "M": "#107C41", "D": "#107C41", "d": "#185C37", "B": "#185C37", "b": "#124A2C" },
+      "body": {
+        "art": [
+          "...LLLLLLHHHHHH.", "...LLLLLLHHHHHHH", "...LLLLLLHHHHHHH", "...LLLLLLHHHHHHH",
+          "...MMMMMMDDDDDDD", ".BBBBBBBbDDDDDDD", "BBBBBBBBBbDDDDDD", "BBBBBBBBBbDDDDDD",
+          "BBWWBBWWBbDDDDDD", "BBBWWWWBBbDDDDDD", "BBBBWWBBBbdddddd", "BBBWWWWBBbdddddd",
+          "BBWWBBWWBbdddddd", "BBBBBBBBBbdddddd", ".bbbbbbbdddddddd", "...dddddddddddd."
+        ],
+        "side": { "art": [
+          ".LLLLLHHHHH.", ".LLLLLHHHHHH", ".LLLLLHHHHHH", ".LLLLLHHHHHH",
+          ".MMMMMDDDDDD", ".MMMMMDDDDDD", ".dddBBBBBBBD", ".dddBBBBBBbD",
+          ".dddBWBBBWbD", ".dddBBWBWBbD", ".dddBBBWBBbD", ".dddBBWBWBbD",
+          ".dddBWBBBWbD", ".dddBBBBBBbD", ".dddBBBBBbD.", ".dddddddddd."
+        ] }
+      }
+    },
+    "office2013": {
+      "label": "Office 2013",
+      "colors": { "H": "#F3FAF5", "L": "#F3FAF5", "M": "#D6E9DD", "D": "#E7F1E9", "d": "#217346", "B": "#217346", "b": "#175B35" },
+      "body": {
+        "art": [
+          ".....BBBBB......", "..BBBBBBBBdddddd", "BBBBBBBBBBHHHHHd", "BBBBBBBBBBHHHHHd",
+          "BBBBBBBBBBdHHdHd", "BBBBBBBBBBdHHdHd", "BBBBBBBBBBHHHHHd", "BBWWBBWWBBdHHdHd",
+          "BBBWWWWBBBdHHdHd", "BBBBWWBBBBHHHHHd", "BBBWWWWBBBdHHdHd", "BBWWBBWWBBdHHdHd",
+          "BBBBBBBBBBHHHHHd", "BBBBBBBBBBdHHdHd", "..BBBBBBBBHHHHHd", ".....BBBBBdddddd"
+        ],
+        "eyes": { "at": [[2, 3], [6, 3]] },
+        "side": { "art": [
+          "....BBBBBBB.", ".dddBBBBBBBB", ".dHHBBBBBBBB", ".dHHBBBBBBBB",
+          ".dHdBBBBBBBB", ".dHHBBBBBBBB", ".dHdBBBBBBBB", ".dHHBWBBBWBB",
+          ".dHdBBWBWBBB", ".dHHBBBWBBBB", ".dHdBBWBWBBB", ".dHHBWBBBWBB",
+          ".dHdBBBBBBBB", ".dHHBBBBBBBB", ".dddBBBBBBBB", "....BBBBBBB."
+        ] }
+      }
+    }
+  }
+}

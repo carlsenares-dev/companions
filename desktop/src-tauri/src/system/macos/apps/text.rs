@@ -1,0 +1,151 @@
+//! The visible lines of a Cocoa text view (TextEdit, Notes, Xcode's editor), by character
+//! ranges: the visible character range, the line numbers of its first and last character, each
+//! line's range and where it is drawn (`AXBoundsForRange`). Pixel exact, no text read.
+//!
+//! The trap: a line's range includes its newline, and the bounds of a newline reach the text's
+//! right side (550 points for a 53-point line), so a line that reaches that side is asked again
+//! without its last character (`ink`); a line that is only a newline is blank. Terminals (Warp,
+//! Terminal) give no line geometry or rows as wide as the window: never read.
+//!
+//! A cheap look comes first (`glance`, two calls): the visible range and where its first
+//! character is. While neither changed and the app said nothing, the lines are as they were.
+
+use objc2_application_services::AXError;
+use objc2_core_foundation::CFRange;
+
+use super::super::super::Rect;
+use super::ax::{self, Element, Name};
+
+/// Lines read per look, from the top of what shows.
+pub(super) const MAX_LINES: isize = 60;
+/// A line whose bounds reach this close to the text's right side may end in a newline.
+const NEAR_RIGHT: i32 = 8;
+
+/// Terminals: their text has no line geometry (Warp) or rows as wide as the window.
+pub(super) fn terminal(bundle: &str) -> bool {
+    [
+        "dev.warp.Warp-Stable",
+        "dev.warp.Warp",
+        "com.apple.Terminal",
+        "com.googlecode.iterm2",
+        "net.kovidgoyal.kitty",
+        "com.github.wez.wezterm",
+        "org.alacritty",
+        "com.mitchellh.ghostty",
+    ]
+    .iter()
+    .any(|t| t.eq_ignore_ascii_case(bundle))
+}
+
+/// What a line's bounds say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ink {
+    /// Where its text is drawn.
+    Line(Rect),
+    /// It reaches the right side: ask again without its last character (its newline).
+    Trim,
+    /// Only a newline.
+    Blank,
+}
+
+/// A line's bounds `full` (its whole range of `len` characters) in a text view at `area`.
+pub(super) fn ink(full: Rect, len: isize, area: &Rect) -> Ink {
+    if full.width() <= 0 || full.height() <= 0 {
+        return Ink::Blank;
+    }
+    if full.right < area.right - NEAR_RIGHT {
+        return Ink::Line(full);
+    }
+    if len <= 1 {
+        Ink::Blank
+    } else {
+        Ink::Trim
+    }
+}
+
+/// The visible range and where its first character is drawn, relative to the window's
+/// top-left (so a window moving changes nothing).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Glance {
+    location: isize,
+    length: isize,
+    first: Option<Rect>,
+}
+
+pub(super) fn glance(doc: &Element, window: &Rect) -> Result<Glance, AXError> {
+    let v = ax::attr(doc, Name::VisibleCharacterRange)?;
+    let vis = ax::range(&v).ok_or(AXError::NoValue)?;
+    let first = match ax::range_value(vis.location, 1) {
+        Some(r) if vis.length > 0 => ax::param(doc, Name::BoundsForRange, &r).ok().and_then(|b| ax::bounds(&b)),
+        _ => None,
+    };
+    let first = first.map(|r| Rect::new(r.left - window.left, r.top - window.top, r.right - window.left, r.bottom - window.top));
+    Ok(Glance { location: vis.location, length: vis.length, first })
+}
+
+/// The rectangles of the visible lines' text, top to bottom (at most `MAX_LINES`). `area` is
+/// the text view's whole frame (its right side is where newlines reach).
+pub(super) fn lines(doc: &Element, area: &Rect) -> Result<Vec<Rect>, AXError> {
+    let v = ax::attr(doc, Name::VisibleCharacterRange)?;
+    let vis = ax::range(&v).ok_or(AXError::NoValue)?;
+    if vis.length <= 0 {
+        return Ok(Vec::new());
+    }
+    let line_of = |index: isize| -> Result<isize, AXError> {
+        let n = ax::param(doc, Name::LineForIndex, &ax::number(index))?;
+        ax::integer(&n).ok_or(AXError::NoValue)
+    };
+    let first = line_of(vis.location)?;
+    let last = line_of(vis.location + vis.length - 1)?.min(first + MAX_LINES - 1);
+    let mut out = Vec::new();
+    for line in first..=last {
+        let Ok(r) = ax::param(doc, Name::RangeForLine, &ax::number(line)) else { continue };
+        let Some(CFRange { location, length }) = ax::range(&r) else { continue };
+        let Some(full) = bounds_of(doc, location, length)? else { continue };
+        match ink(full, length, area) {
+            Ink::Line(r) => out.push(r),
+            Ink::Trim => {
+                if let Some(r) = bounds_of(doc, location, length - 1)? {
+                    out.push(r);
+                }
+            }
+            Ink::Blank => {}
+        }
+    }
+    Ok(out)
+}
+
+/// Where a range is drawn; an app that stops answering ends the read.
+fn bounds_of(doc: &Element, location: isize, length: isize) -> Result<Option<Rect>, AXError> {
+    let Some(range) = ax::range_value(location, length) else { return Ok(None) };
+    match ax::param(doc, Name::BoundsForRange, &range) {
+        Ok(b) => Ok(ax::bounds(&b).filter(|r| r.width() > 0 && r.height() > 0)),
+        Err(e) if ax::timed_out(e) => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_newline_stretches_a_line_to_the_right_side() {
+        // TextEdit on macOS 26: the text view from 192 to 742; a short line with its newline
+        // reports 550 points, without it 53.
+        let area = Rect::new(192, 187, 742, 3000);
+        assert_eq!(ink(Rect::new(192, 300, 742, 316), 14, &area), Ink::Trim);
+        assert_eq!(ink(Rect::new(192, 300, 245, 316), 13, &area), Ink::Line(Rect::new(192, 300, 245, 316)));
+        // A blank line is only its newline.
+        assert_eq!(ink(Rect::new(192, 316, 742, 332), 1, &area), Ink::Blank);
+        assert_eq!(ink(Rect::new(192, 316, 192, 332), 1, &area), Ink::Blank);
+        // A wrapped line ends in a space, short of the side: as it is.
+        assert_eq!(ink(Rect::new(192, 332, 700, 348), 80, &area), Ink::Line(Rect::new(192, 332, 700, 348)));
+    }
+
+    #[test]
+    fn terminals_are_not_read() {
+        assert!(terminal("dev.warp.Warp-Stable") && terminal("com.apple.Terminal") && terminal("COM.GOOGLECODE.ITERM2"));
+        assert!(!terminal("com.apple.TextEdit") && !terminal("com.apple.Notes"));
+    }
+}

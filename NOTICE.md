@@ -1,0 +1,35 @@
+# Characters and credits
+
+The [MIT license](LICENSE) covers this project's code, including the code that draws and animates the companions. It does not cover the third-party characters and logos that the code draws: they aren't ours to license, and all rights in them stay with their owners. Some have terms of their own, listed below.
+
+Companions is a free fan project by Ares Empire. It makes no money: no ads, no donations for the characters, and nothing sold. It is not affiliated with or endorsed by any of the owners below.
+
+The characters and logos represented here are:
+
+- **Anthropic**: Clawd, from Claude Code.
+- **Google**: Chrome (Chromie and its variants), the Gmail skin for Maili, and Android and its robot (credit below; Android is a trademark of Google LLC).
+- **Microsoft**: Terminal and PowerShell (Termi), File Explorer (Foldi), Office's Clippy, Recycle Bin (Binny), Paint (Painty), Visual Studio Code (Codi and its Insiders skin), Excel (including its older Office icon looks), Word (including its classic icon looks and WordArt), and Teams (including its Classic icon).
+- **Spotify**: Spoti and its logo variants.
+- **Discord**: Disco, based on the Clyde logo.
+- **Dynalist Inc.**: Obsidian, based on its purple crystal app icon, including its classic crystal look.
+- **Valve Corporation**: Steam and its piston logo, drawn here as our own animated pixel art. Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.
+- **Notion Labs, Inc.**: Notion, based on its black-and-white N cube logo, drawn here in our own pixel art.
+- **Mozilla**: Foxi, based on Firefox and its variants.
+- **Docker**: Moby Dock, the whale and containers.
+- **PostgreSQL Community Association of Canada**: Slonik, PostgreSQL's Elephant Logo, drawn here as our own animated pixel elephant. PostgreSQL, Postgres and the Elephant Logo (Slonik) are registered trademarks of the PostgreSQL Community Association of Canada.
+- **Duolingo, Inc.**: Duo, Duolingo's owl, drawn here in our own pixel art from the look of the app icon.
+- **Neko**: after NEKO by Naoshi Watanabe (NEC PC-9801, 1980s) and Kenji Gotoh's Neko for the Macintosh (1989), whose cat sprites are free to use, change and share; its X11 port oneko is public domain. This Neko is our own drawing.
+
+Ticki, Rubber Duck and Maili's plain envelope represent generic objects: an alarm clock, a rubber duck and a mail envelope. Giga is a generic USB stick: USB is a trademark of USB Implementers Forum, named here only to describe it, and no USB logo is used.
+
+Bit (also the app's icon), Spark, Beep, Byte, Cursor (after the everyday arrow pointer), Memo (a sticky note), Giga (a USB stick), Qubit, Packet, RGB, Voxel and Glyph (a letter of the app's own pixel font), and the Critters (Nibbles, Mallow, Peanut, Pippin, Yuzu, Pebble, Nugget, Dewdrop, Poco, Noodle and Ringo), are this project's own characters. The gods and creatures of mythology come from the old myths and belong to no one, and so do the figures of folklore: Santa Claus and his reindeer, St. Nikolaus, Father Christmas, Ded Moroz, the Christmas elf, Krampus and the Perchten, the Easter Bunny, the snowman, the Gingerbread Man, the leprechaun and the jack-o'-lantern, all drawn here our own way.
+
+Credits for the developer mascots:
+
+- **Go gopher**: designed by Renee French, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see [the Go gopher page](https://go.dev/blog/gopher)). Redrawn here as animated pixel art with color variants.
+- **Tux**: original artwork by [Larry Ewing](https://web.archive.org/web/20240112082933/https://isc.tamu.edu/~lewing/linux/), made with The GIMP. His permission allows use and changes with acknowledgement of him and The GIMP if asked. Redrawn here as animated pixel art.
+- **Android robot**: The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/). Redrawn here as animated pixel art.
+- **Ferris**: by [Karen Rustad Tölva](https://rustacean.net/), Rust's unofficial mascot. Released into the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Redrawn here as animated pixel art.
+- **Duke**, the Java mascot: created by **Joe Palrang at Sun Microsystems** ([history](https://dev.java/duke/)). Copyright © Sun Microsystems Inc. Sun released the artwork on November 13, 2006 under the **New BSD (3-clause) license** ([Project Duke](https://wiki.openjdk.org/display/duke/Main)); the [artwork's full copyright and license notice](companions/duke/LICENSE.txt) is retained here. Duke, Duchess and the classic artwork are redrawn here as animated pixel art, with new props and animations. Oracle's [Java Branding and Licensing Guidelines](https://www.oracle.com/a/ocom/docs/java-licensing-logo-guidelines-1908204.pdf) permit use and modification of Duke. Java is a registered trademark of Oracle and/or its affiliates. The coffee prop is our own ordinary mug.
+
+If you own a character or logo and want it removed, [open a GitHub issue](https://github.com/carlsenares-dev/companions/issues/new). Each companion has its own folder, and we will remove it quickly on request.

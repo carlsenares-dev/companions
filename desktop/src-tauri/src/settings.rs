@@ -1,0 +1,766 @@
+//! The app's settings: one store for every page. Values are strings under string keys, the
+//! runtime's storage contract (`companion.<id>`, `activity`, `language`, the menu's `panel.*`), plus the
+//! desktop's own keys (`desktop.*`: who is on screen, the size, Alive, the first-run hint, where
+//! companions go: `places.rs`). They
+//! live in `settings.json` in the app's config folder:
+//!
+//! ```json
+//! { "version": 1, "values": { "activity": "calm", "companion.clawd": "{\"skin\":\"gold\"}" } }
+//! ```
+//!
+//! - Reads come from memory. A change is saved about half a second after the last one (and at
+//!   most two seconds after the first unsaved one), written to a temporary file in the same folder
+//!   that then replaces `settings.json`: a crash or a power cut leaves the old file or the new one,
+//!   never half of one. `flush` saves at once (Quit, and Windows ending the session).
+//! - A file that can't be read or parsed is kept aside as `settings.corrupt.json`, one written by
+//!   a newer version as `settings.v<N>.json`; the app then starts from the defaults. Nothing here
+//!   ever stops the app: problems are logged and a failed save is tried again later.
+//! - Keys it doesn't know are kept, and so are fields of the file it doesn't know. Keys, values
+//!   and the number of keys are bounded, so a page can't fill the disk.
+//!
+//! The pages' side is `app/store.js`; `store_set` is how a page changes a value.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Map, Value};
+use tauri::{Manager, WebviewWindow};
+
+use crate::overlay::Overlays;
+use crate::panel::Panel;
+
+/// The file format this app writes and reads.
+pub const VERSION: u64 = 1;
+pub const FILE: &str = "settings.json";
+const TEMPORARY: &str = "settings.json.tmp";
+const CORRUPT: &str = "settings.corrupt.json";
+
+/// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's
+/// settings are a few hundred bytes; there are about fifty companions.
+pub const MAX_KEY: usize = 128;
+pub const MAX_VALUE: usize = 16 * 1024;
+pub const MAX_KEYS: usize = 512;
+/// A bigger file than the bounds allow (about 8 MiB) is not read.
+const MAX_FILE: u64 = 16 * 1024 * 1024;
+
+/// Keys only the app itself writes: pages never change who is on screen through the store, nor
+/// the list of apps companions have been in.
+const NATIVE_ONLY: [&str; 3] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN];
+
+/// When changes are saved.
+#[derive(Clone, Copy, Debug)]
+pub struct Timing {
+    /// Saved this long after the last change...
+    pub quiet: Duration,
+    /// ...but no later than this after the first unsaved one, even while changes keep coming.
+    pub at_most: Duration,
+    /// After a failed save (disk full, file locked), the next try.
+    pub retry: Duration,
+}
+
+impl Default for Timing {
+    fn default() -> Self {
+        Timing { quiet: Duration::from_millis(500), at_most: Duration::from_secs(2), retry: Duration::from_secs(5) }
+    }
+}
+
+/// Why a value was not stored.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Rejected {
+    /// Empty, too long or with control characters.
+    Key,
+    /// Too long.
+    Value,
+    /// There are MAX_KEYS keys already.
+    Full,
+    /// Only the app writes it.
+    NativeOnly,
+}
+
+impl std::fmt::Display for Rejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Rejected::Key => "the key is empty, too long or has control characters",
+            Rejected::Value => "the value is too long",
+            Rejected::Full => "there are too many settings",
+            Rejected::NativeOnly => "only the app changes this setting",
+        })
+    }
+}
+
+fn check_key(key: &str) -> Result<(), Rejected> {
+    if key.is_empty() || key.len() > MAX_KEY || key.chars().any(char::is_control) {
+        return Err(Rejected::Key);
+    }
+    Ok(())
+}
+
+fn check(key: &str, value: &str) -> Result<(), Rejected> {
+    check_key(key)?;
+    if value.len() > MAX_VALUE {
+        return Err(Rejected::Value);
+    }
+    Ok(())
+}
+
+// ---------- the file ----------
+
+/// What is in a settings file, as far as it can be used.
+#[derive(Debug, PartialEq)]
+enum Parsed {
+    /// The values, the file's fields this version doesn't know, and entries that were dropped
+    /// (not strings, or out of bounds).
+    Good { values: BTreeMap<String, String>, extra: Map<String, Value>, dropped: Vec<String> },
+    /// Not a settings file this app can read.
+    Corrupt(String),
+    /// Written by a newer version.
+    Newer(u64),
+}
+
+fn parse(text: &str) -> Parsed {
+    let mut file = match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(map)) => map,
+        Ok(_) => return Parsed::Corrupt("not a JSON object".into()),
+        Err(e) => return Parsed::Corrupt(format!("not JSON: {e}")),
+    };
+    match file.remove("version").and_then(|v| v.as_u64()) {
+        Some(VERSION) => {}
+        Some(newer) if newer > VERSION => return Parsed::Newer(newer),
+        Some(other) => return Parsed::Corrupt(format!("unknown version {other}")),
+        None => return Parsed::Corrupt("no version".into()),
+    }
+    let entries = match file.remove("values") {
+        Some(Value::Object(entries)) => entries,
+        None => Map::new(),
+        Some(_) => return Parsed::Corrupt("values is not an object".into()),
+    };
+    let mut values = BTreeMap::new();
+    let mut dropped = Vec::new();
+    for (key, value) in entries {
+        let Value::String(value) = value else {
+            dropped.push(format!("{key}: not a string"));
+            continue;
+        };
+        if let Err(why) = check(&key, &value) {
+            dropped.push(format!("{}: {why}", short(&key)));
+        } else if values.len() >= MAX_KEYS {
+            dropped.push(format!("{}: {}", short(&key), Rejected::Full));
+        } else {
+            values.insert(key, value);
+        }
+    }
+    Parsed::Good { values, extra: file, dropped }
+}
+
+/// A key as it may appear in a log line.
+fn short(key: &str) -> String {
+    let mut s: String = key.chars().filter(|c| !c.is_control()).take(40).collect();
+    if s.len() < key.len() {
+        s.push('…');
+    }
+    s
+}
+
+fn serialize(values: &BTreeMap<String, String>, extra: &Map<String, Value>) -> String {
+    let mut file = extra.clone();
+    file.insert("version".into(), json!(VERSION));
+    file.insert("values".into(), json!(values));
+    let mut text = serde_json::to_string_pretty(&Value::Object(file)).unwrap_or_default();
+    text.push('\n');
+    text
+}
+
+/// Writes the file whole into a temporary file next to it, then replaces it with that (one
+/// rename, which Windows and macOS do atomically on one volume).
+fn write_atomic(dir: &Path, text: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let temporary = dir.join(TEMPORARY);
+    {
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+    }
+    fs::rename(&temporary, dir.join(FILE))
+}
+
+/// What loading found.
+struct Loaded {
+    values: BTreeMap<String, String>,
+    extra: Map<String, Value>,
+    /// There was no settings file: the first start.
+    fresh: bool,
+    notes: Vec<Value>,
+}
+
+fn load(dir: &Path) -> Loaded {
+    let path = dir.join(FILE);
+    let mut loaded = Loaded { values: BTreeMap::new(), extra: Map::new(), fresh: false, notes: Vec::new() };
+    let text = match read_bounded(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            loaded.fresh = true;
+            return loaded;
+        }
+        Err(e) => {
+            let aside = keep_aside(dir, CORRUPT);
+            loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside }));
+            return loaded;
+        }
+    };
+    match parse(&text) {
+        Parsed::Good { values, extra, dropped } => {
+            if !dropped.is_empty() {
+                loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "entries": dropped }));
+            }
+            loaded.values = values;
+            loaded.extra = extra;
+        }
+        Parsed::Corrupt(why) => {
+            let aside = keep_aside(dir, CORRUPT);
+            loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside }));
+        }
+        Parsed::Newer(version) => {
+            let aside = keep_aside(dir, &format!("settings.v{version}.json"));
+            loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "kept_as": aside }));
+        }
+    }
+    loaded
+}
+
+fn read_bounded(path: &Path) -> io::Result<String> {
+    let file = fs::File::open(path)?;
+    if file.metadata()?.len() > MAX_FILE {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "the file is too big"));
+    }
+    let mut text = String::new();
+    file.take(MAX_FILE + 1).read_to_string(&mut text)?;
+    Ok(text)
+}
+
+/// Moves settings.json out of the way under `name` (replacing an older copy); returns that name,
+/// or None when it couldn't (then the next save replaces it).
+fn keep_aside(dir: &Path, name: &str) -> Option<String> {
+    let (from, to) = (dir.join(FILE), dir.join(name));
+    let moved = fs::rename(&from, &to).or_else(|_| fs::copy(&from, &to).map(|_| ()));
+    moved.ok().map(|_| name.to_string())
+}
+
+// ---------- the store ----------
+
+/// Unsaved changes: when the first and the last came.
+#[derive(Clone, Copy, Debug, Default)]
+struct Pending {
+    first: Option<Instant>,
+    last: Option<Instant>,
+    /// A save failed: not before this.
+    retry_at: Option<Instant>,
+}
+
+impl Pending {
+    fn touch(&mut self, now: Instant) {
+        self.first.get_or_insert(now);
+        self.last = Some(now);
+    }
+
+    /// When to save, if there is something to save.
+    fn due(&self, timing: &Timing) -> Option<Instant> {
+        let due = (self.last? + timing.quiet).min(self.first? + timing.at_most);
+        Some(self.retry_at.map_or(due, |r| due.max(r)))
+    }
+}
+
+type Log = Arc<dyn Fn(Value) + Send + Sync>;
+
+struct State {
+    values: BTreeMap<String, String>,
+    extra: Map<String, Value>,
+    pending: Pending,
+    stop: bool,
+}
+
+struct Inner {
+    dir: PathBuf,
+    timing: Timing,
+    state: Mutex<State>,
+    wake: Condvar,
+    /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
+    saving: Mutex<()>,
+    log: Log,
+}
+
+impl Inner {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Saves what is unsaved, if anything.
+    fn save(&self) -> io::Result<()> {
+        let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
+        let text = {
+            let mut st = self.lock();
+            if st.pending.first.is_none() {
+                return Ok(());
+            }
+            st.pending = Pending::default();
+            serialize(&st.values, &st.extra)
+        };
+        let written = write_atomic(&self.dir, &text);
+        if let Err(e) = &written {
+            let now = Instant::now();
+            let mut st = self.lock();
+            st.pending.touch(now);
+            st.pending.retry_at = Some(now + self.timing.retry);
+            (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string() }));
+        }
+        written
+    }
+}
+
+/// The settings store. Cheap to share (`app.state::<Settings>()`).
+pub struct Settings {
+    inner: Arc<Inner>,
+    writer: Mutex<Option<JoinHandle<()>>>,
+}
+
+pub struct Opened {
+    pub settings: Settings,
+    /// There was no settings file yet: the app's first start.
+    pub fresh: bool,
+}
+
+impl Settings {
+    /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
+    pub fn open(dir: &Path, timing: Timing, log: Log) -> Opened {
+        let loaded = load(dir);
+        for note in loaded.notes {
+            log(note);
+        }
+        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), stop: false };
+        let inner = Arc::new(Inner { dir: dir.to_path_buf(), timing, state: Mutex::new(state), wake: Condvar::new(), saving: Mutex::new(()), log });
+        let writing = Arc::clone(&inner);
+        let writer = std::thread::Builder::new().name("companions-settings".into()).spawn(move || write_loop(&writing));
+        if let Err(e) = &writer {
+            (inner.log)(json!({ "kind": "settings", "problem": "no writer", "error": e.to_string() }));
+        }
+        Opened { settings: Settings { inner, writer: Mutex::new(writer.ok()) }, fresh: loaded.fresh }
+    }
+
+    pub fn get(&self, key: &str) -> Option<String> {
+        self.inner.lock().values.get(key).cloned()
+    }
+
+    /// Every value (what a page gets when it starts).
+    pub fn values(&self) -> BTreeMap<String, String> {
+        self.inner.lock().values.clone()
+    }
+
+    /// Changes a value; true if it changed. Saved a little later.
+    pub fn set(&self, key: &str, value: &str) -> Result<bool, Rejected> {
+        check(key, value)?;
+        let mut st = self.inner.lock();
+        if st.values.get(key).is_some_and(|v| v == value) {
+            return Ok(false);
+        }
+        if !st.values.contains_key(key) && st.values.len() >= MAX_KEYS {
+            return Err(Rejected::Full);
+        }
+        st.values.insert(key.to_string(), value.to_string());
+        st.pending.touch(Instant::now());
+        self.inner.wake.notify_all();
+        Ok(true)
+    }
+
+    /// A page's change: like `set`, except for the keys only the app writes.
+    pub fn set_from_page(&self, key: &str, value: &str) -> Result<bool, Rejected> {
+        if NATIVE_ONLY.contains(&key) {
+            return Err(Rejected::NativeOnly);
+        }
+        self.set(key, value)
+    }
+
+    /// Saves now whatever is unsaved.
+    pub fn flush(&self) -> io::Result<()> {
+        self.inner.save()
+    }
+
+    /// Saves now and stops the writer (Quit). Later changes stay in memory only.
+    pub fn close(&self) {
+        {
+            let mut st = self.inner.lock();
+            st.stop = true;
+            self.inner.wake.notify_all();
+        }
+        if let Some(writer) = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            let _ = writer.join();
+        }
+        let _ = self.flush();
+    }
+}
+
+fn write_loop(inner: &Inner) {
+    loop {
+        {
+            let mut st = inner.lock();
+            loop {
+                if st.stop {
+                    return;
+                }
+                let now = Instant::now();
+                match st.pending.due(&inner.timing) {
+                    Some(due) if due <= now => break,
+                    Some(due) => st = inner.wake.wait_timeout(st, due - now).unwrap_or_else(|e| e.into_inner()).0,
+                    None => st = inner.wake.wait(st).unwrap_or_else(|e| e.into_inner()),
+                }
+            }
+        }
+        let _ = inner.save(); // a failure is logged and retried
+    }
+}
+
+// ---------- the pages' command ----------
+
+/// A page changed a value: saved, and passed to every other page (the overlays on every monitor
+/// and the settings window), which apply it to their runtimes. An unchanged value goes nowhere.
+/// A switch for where companions go also changes the rules the finder follows, at once.
+#[tauri::command]
+pub async fn store_set(
+    window: WebviewWindow,
+    settings: tauri::State<'_, Settings>,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    let app = window.app_handle();
+    let from = window.label();
+    let overlays = app.state::<Overlays>();
+    if !overlays.is_overlay(from) && from != crate::panel::LABEL {
+        return Err(format!("{from} may not change settings"));
+    }
+    if !settings.set_from_page(&key, &value).map_err(|e| format!("{}: {e}", short(&key)))? {
+        return Ok(());
+    }
+    if crate::places::is_rule(&key) {
+        overlays.set_places(crate::places::rules(|k| settings.get(k)));
+    }
+    overlays.stored(from, &key, &value);
+    app.state::<Panel>().stored(from, &key, &value);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// A fresh folder for one test, removed when it ends.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Folder {
+            static N: AtomicUsize = AtomicUsize::new(0);
+            let n = N.fetch_add(1, Ordering::SeqCst);
+            let dir = std::env::temp_dir().join(format!("companions-settings-test-{}-{name}-{n}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Folder(dir)
+        }
+        fn file(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+        fn read(&self, name: &str) -> Option<String> {
+            fs::read_to_string(self.file(name)).ok()
+        }
+        fn write(&self, name: &str, text: &str) {
+            fs::write(self.file(name), text).unwrap();
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn quiet_log() -> Log {
+        Arc::new(|_| {})
+    }
+
+    /// A log the test can read.
+    fn recording() -> (Log, Arc<Mutex<Vec<Value>>>) {
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let into = Arc::clone(&lines);
+        (Arc::new(move |v| into.lock().unwrap().push(v)), lines)
+    }
+
+    /// Long enough that nothing saves on its own during a test.
+    fn manual() -> Timing {
+        Timing { quiet: Duration::from_secs(3600), at_most: Duration::from_secs(3600), retry: Duration::from_secs(3600) }
+    }
+
+    fn open(dir: &Folder) -> Opened {
+        Settings::open(&dir.0, manual(), quiet_log())
+    }
+
+    fn saved_values(dir: &Folder) -> Value {
+        let file: Value = serde_json::from_str(&dir.read(FILE).expect("settings.json")).unwrap();
+        assert_eq!(file["version"], json!(VERSION));
+        file["values"].clone()
+    }
+
+    fn wait_for(what: impl Fn() -> bool, within: Duration) -> bool {
+        let end = Instant::now() + within;
+        while Instant::now() < end {
+            if what() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        what()
+    }
+
+    #[test]
+    fn values_round_trip_through_the_file() {
+        let dir = Folder::new("round-trip");
+        let first = open(&dir);
+        assert!(first.fresh, "no file yet: the first start");
+        let s = first.settings;
+        assert_eq!(s.get("activity"), None);
+        assert_eq!(s.set("activity", "calm"), Ok(true));
+        assert_eq!(s.set("activity", "calm"), Ok(false), "unchanged");
+        s.set("companion.clawd", r#"{"skin":"gold","outfit":{"head":"crown","body":"none"}}"#).unwrap();
+        s.set("desktop.size", "6").unwrap();
+        s.set("odd \"key\" ü", "line\nbreak and ü").unwrap();
+        assert_eq!(dir.read(FILE), None, "nothing is written before it is due");
+        s.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("calm"));
+        s.close();
+
+        let again = open(&dir);
+        assert!(!again.fresh);
+        assert_eq!(again.settings.values(), s.values());
+        assert_eq!(again.settings.get("odd \"key\" ü").as_deref(), Some("line\nbreak and ü"));
+    }
+
+    #[test]
+    fn saving_waits_for_a_quiet_moment_but_not_forever() {
+        let timing = Timing { quiet: Duration::from_millis(500), at_most: Duration::from_secs(2), retry: Duration::from_secs(5) };
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let mut p = Pending::default();
+        assert_eq!(p.due(&timing), None, "nothing to save");
+        p.touch(at(0));
+        assert_eq!(p.due(&timing), Some(at(500)));
+        p.touch(at(300));
+        assert_eq!(p.due(&timing), Some(at(800)), "half a second after the last change");
+        for ms in (600..=3000).step_by(300) {
+            p.touch(at(ms));
+        }
+        assert_eq!(p.due(&timing), Some(at(2000)), "changes that keep coming wait at most two seconds");
+        p.retry_at = Some(at(5000));
+        assert_eq!(p.due(&timing), Some(at(5000)), "after a failure, not before the retry");
+    }
+
+    #[test]
+    fn the_writer_saves_on_its_own_after_the_quiet_time() {
+        let dir = Folder::new("debounce");
+        let timing = Timing { quiet: Duration::from_millis(80), at_most: Duration::from_millis(400), retry: Duration::from_secs(5) };
+        let s = Settings::open(&dir.0, timing, quiet_log()).settings;
+        s.set("gatherings", "often").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(dir.read(FILE), None, "not yet");
+        assert!(wait_for(|| dir.read(FILE).is_some(), Duration::from_secs(2)), "saved after the quiet time");
+        assert_eq!(saved_values(&dir)["gatherings"], json!("often"));
+
+        // Changes every 20 ms for 0.8 s: saved at least once meanwhile (at most 0.4 s after the
+        // first), and the last one is in the file once they stop.
+        let start = Instant::now();
+        let mut n = 0;
+        let mut saved_during = false;
+        while start.elapsed() < Duration::from_millis(800) {
+            n += 1;
+            s.set("panel.tab", &format!("tab {n}")).unwrap();
+            saved_during |= saved_values(&dir)["panel.tab"] != Value::Null;
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(saved_during, "a steady stream of changes is still saved");
+        let last = json!(format!("tab {n}"));
+        assert!(wait_for(|| saved_values(&dir)["panel.tab"] == last, Duration::from_secs(2)));
+        s.close();
+    }
+
+    #[test]
+    fn the_file_is_replaced_whole() {
+        let dir = Folder::new("atomic");
+        let s = open(&dir).settings;
+        s.set("activity", "calm").unwrap();
+        s.flush().unwrap();
+        assert_eq!(dir.read(TEMPORARY), None, "no temporary file is left behind");
+
+        // A crash between writing the temporary file and replacing: the old file is intact and the
+        // leftover is ignored, then overwritten by the next save.
+        dir.write(TEMPORARY, "{ half a fi");
+        let s = open(&dir).settings;
+        assert_eq!(s.get("activity").as_deref(), Some("calm"));
+        s.set("activity", "lively").unwrap();
+        s.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("lively"));
+        assert_eq!(dir.read(TEMPORARY), None);
+
+        // The temporary file can't be written (a folder is in its way): the save fails, the old
+        // file stays as it was, and the change is saved once that is fixed.
+        fs::create_dir(dir.file(TEMPORARY)).unwrap();
+        s.set("activity", "sleepy").unwrap();
+        assert!(s.flush().is_err());
+        assert_eq!(saved_values(&dir)["activity"], json!("lively"));
+        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
+        s.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("sleepy"));
+    }
+
+    #[test]
+    fn a_failed_save_is_logged_and_tried_again() {
+        let dir = Folder::new("retry");
+        let (log, lines) = recording();
+        let timing = Timing { quiet: Duration::from_millis(20), at_most: Duration::from_millis(100), retry: Duration::from_millis(150) };
+        let s = Settings::open(&dir.0, timing, log).settings;
+        fs::create_dir(dir.file(TEMPORARY)).unwrap();
+        s.set("activity", "calm").unwrap();
+        assert!(wait_for(|| !lines.lock().unwrap().is_empty(), Duration::from_secs(2)));
+        assert_eq!(lines.lock().unwrap()[0]["problem"], json!("save failed"));
+        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
+        assert!(wait_for(|| dir.read(FILE).is_some(), Duration::from_secs(2)), "saved on the retry");
+        s.close();
+    }
+
+    #[test]
+    fn a_corrupt_file_is_kept_aside_and_the_app_starts_from_defaults() {
+        for (name, text) in [
+            ("garbage", "{ \"version\": 1, \"values\": { \"activ"),
+            ("not-an-object", "[1, 2, 3]"),
+            ("no-version", r#"{ "values": { "activity": "calm" } }"#),
+            ("values-not-an-object", r#"{ "version": 1, "values": "calm" }"#),
+            ("not-utf8", "\u{FFFD}"),
+        ] {
+            let dir = Folder::new(name);
+            if name == "not-utf8" {
+                fs::write(dir.file(FILE), [0x7b, 0xff, 0xfe, 0x7d]).unwrap();
+            } else {
+                dir.write(FILE, text);
+            }
+            let (log, lines) = recording();
+            let opened = Settings::open(&dir.0, manual(), log);
+            assert!(!opened.fresh, "{name}: not a first start");
+            assert!(opened.settings.values().is_empty(), "{name}: defaults");
+            assert!(dir.file(CORRUPT).exists(), "{name}: the copy is kept");
+            if name != "not-utf8" {
+                assert_eq!(dir.read(CORRUPT).as_deref(), Some(text), "{name}: kept as it was");
+            }
+            assert_eq!(dir.read(FILE), None, "{name}: moved out of the way");
+            let line = lines.lock().unwrap()[0].clone();
+            assert_eq!(line["kept_as"], json!(CORRUPT), "{name}: logged");
+            // The next save writes a good file next to the kept copy.
+            opened.settings.set("activity", "calm").unwrap();
+            opened.settings.flush().unwrap();
+            assert_eq!(saved_values(&dir)["activity"], json!("calm"));
+            assert!(dir.file(CORRUPT).exists());
+        }
+    }
+
+    #[test]
+    fn a_file_from_a_newer_version_is_kept_and_not_misread() {
+        let dir = Folder::new("newer");
+        let text = r#"{ "version": 2, "values": { "activity": { "level": "calm" } } }"#;
+        dir.write(FILE, text);
+        let opened = open(&dir);
+        assert!(opened.settings.values().is_empty());
+        assert_eq!(dir.read("settings.v2.json").as_deref(), Some(text));
+        assert_eq!(parse(r#"{ "version": 0, "values": {} }"#), Parsed::Corrupt("unknown version 0".into()));
+        assert!(matches!(parse(r#"{ "version": 1 }"#), Parsed::Good { .. }), "no values yet is fine");
+    }
+
+    #[test]
+    fn keys_and_fields_it_does_not_know_are_kept() {
+        let dir = Folder::new("unknown");
+        dir.write(FILE, r#"{ "version": 1, "written_by": { "app": "0.9" }, "values": { "future.thing": "x", "activity": "calm" } }"#);
+        let s = open(&dir).settings;
+        s.set("activity", "lively").unwrap();
+        s.flush().unwrap();
+        let file: Value = serde_json::from_str(&dir.read(FILE).unwrap()).unwrap();
+        assert_eq!(file["values"]["future.thing"], json!("x"));
+        assert_eq!(file["values"]["activity"], json!("lively"));
+        assert_eq!(file["written_by"], json!({ "app": "0.9" }));
+    }
+
+    #[test]
+    fn keys_values_and_their_number_are_bounded() {
+        let dir = Folder::new("bounds");
+        let s = open(&dir).settings;
+        assert_eq!(s.set("", "x"), Err(Rejected::Key));
+        assert_eq!(s.set(&"k".repeat(MAX_KEY + 1), "x"), Err(Rejected::Key));
+        assert_eq!(s.set("tab\there", "x"), Err(Rejected::Key));
+        assert_eq!(s.set(&"k".repeat(MAX_KEY), "x"), Ok(true));
+        assert_eq!(s.set("big", &"v".repeat(MAX_VALUE + 1)), Err(Rejected::Value));
+        assert_eq!(s.set("big", &"v".repeat(MAX_VALUE)), Ok(true));
+        for i in s.values().len()..MAX_KEYS {
+            s.set(&format!("key.{i}"), "1").unwrap();
+        }
+        assert_eq!(s.set("one.more", "1"), Err(Rejected::Full));
+        assert_eq!(s.set("key.10", "changed"), Ok(true), "a key that exists may still change");
+        assert_eq!(s.values().len(), MAX_KEYS);
+        // Pages never write who is on screen, nor the list of apps companions have been in (but
+        // they do switch apps off).
+        assert_eq!(s.set_from_page("onScreen", "[]"), Err(Rejected::NativeOnly));
+        assert_eq!(s.set_from_page(crate::cast::SAVED_KEY, "[]"), Err(Rejected::NativeOnly));
+        assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
+        let fresh = Folder::new("bounds-places");
+        assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
+
+        // A file out of bounds: the good entries stay, the rest is dropped and logged.
+        let dir = Folder::new("bounds-file");
+        let mut values = Map::new();
+        // Sorted or in insertion order, "a.ok" comes first, so it is kept before the bound is hit.
+        values.insert("a.ok".into(), json!("1"));
+        values.insert("b.n".into(), json!(5));
+        values.insert("k".repeat(MAX_KEY + 1), json!("x"));
+        values.insert("huge".into(), json!("v".repeat(MAX_VALUE + 1)));
+        for i in 0..MAX_KEYS + 10 {
+            values.insert(format!("many.{i:04}"), json!("1"));
+        }
+        dir.write(FILE, &json!({ "version": 1, "values": values }).to_string());
+        let (log, lines) = recording();
+        let s = Settings::open(&dir.0, manual(), log).settings;
+        assert_eq!(s.values().len(), MAX_KEYS);
+        assert_eq!(s.get("a.ok").as_deref(), Some("1"));
+        assert_eq!(s.get("b.n"), None);
+        assert_eq!(s.get("huge"), None);
+        let line = lines.lock().unwrap()[0].clone();
+        assert_eq!(line["problem"], json!("dropped"));
+        assert!(line["entries"].as_array().unwrap().len() >= 13);
+
+        // A file far too big is not read at all.
+        let dir = Folder::new("too-big");
+        let file = fs::File::create(dir.file(FILE)).unwrap();
+        file.set_len(MAX_FILE + 1).unwrap();
+        drop(file);
+        let opened = open(&dir);
+        assert!(opened.settings.values().is_empty());
+        assert!(dir.file(CORRUPT).exists());
+    }
+
+    #[test]
+    fn close_saves_what_is_pending() {
+        let dir = Folder::new("close");
+        let s = open(&dir).settings;
+        s.set("activity", "calm").unwrap();
+        s.close();
+        assert_eq!(saved_values(&dir)["activity"], json!("calm"));
+        // After closing, changes are kept in memory and flush still works.
+        s.set("activity", "lively").unwrap();
+        s.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("lively"));
+    }
+}

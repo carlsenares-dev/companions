@@ -1,0 +1,94 @@
+{
+  "id": "terminal",
+  "name": "Termi",
+  "group": "Apps",
+  "about": "The Terminal, brought to life. Its cursor never stops blinking.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".LLLLLLLLLL.",
+      "LLLLLLLLLLLL",
+      "DDDDDDDDDDDD",
+      "DDDDDDDDDDDD",
+      "DDDDDDDDDDDD",
+      "DPDDDDDDDDDD",
+      "DDPDDDDDDDDD",
+      "DPDDCCCDDDDD",
+      ".DDDDDDDDDD."
+    ],
+    "palette": {
+      "L": "#4D4D57",
+      "D": "#1E1E24",
+      "P": "#CFCFD6",
+      "C": "#CFCFD6"
+    },
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          2
+        ],
+        [
+          7,
+          2
+        ]
+      ]
+    },
+    "arms": {
+      "row": 5,
+      "color": "#3A3A44"
+    },
+    "legs": {
+      "cols": [
+        3,
+        8
+      ],
+      "color": "#3A3A44"
+    },
+    "blink": {
+      "letter": "C",
+      "off": "D",
+      "period": 530
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "black": {
+      "off": true
+    },
+    "greenscreen": {
+      "label": "Green screen",
+      "colors": {
+        "L": "#1F3A24",
+        "D": "#0B140D",
+        "P": "#39FF6A",
+        "C": "#39FF6A"
+      }
+    },
+    "powershell": {
+      "label": "PowerShell",
+      "colors": {
+        "L": "#2B5797",
+        "D": "#012456",
+        "P": "#EEEDF0",
+        "C": "#EEEDF0"
+      }
+    },
+    "matrix": {
+      "label": "Matrix",
+      "fx": "matrix",
+      "colors": {
+        "L": "#0B1A0F",
+        "D": "#050805",
+        "P": "#6BFF95",
+        "C": "#6BFF95",
+        "arms": "#123A1E",
+        "legs": "#123A1E"
+      }
+    }
+  }
+}

@@ -1,0 +1,469 @@
+# Shared runtime
+
+The preview is a host of this runtime. There is no build step or dependency. Serve the
+repository over HTTP and import the ES modules; fetching design JSON does not work from
+`file://`. The website embed (`web/`) is another host; desktop hosts come next.
+
+```js
+import { createRuntime } from './runtime/index.js';
+import { createBrowserInput } from './runtime/input.js';
+import { loadDesigns } from './engine/designs.js';
+import { mountSettings } from './ui/panel.js';
+
+const runtime = await createRuntime({
+  canvas,
+  designs: await loadDesigns(['duck', 'clippy']),
+  world,
+  input: createBrowserInput({ target: surface }),
+  storage, // optional; synchronous get/set or getItem/setItem, string keys and values
+  languages: { preferred: () => navigator.languages, load: code => fetchTable(code) }, // optional (Languages, below)
+  options: { companions: ['duck'], size: 5, activity: 'calm', gatherings: 'rarely',
+    looks: { duck: { skin: 'gold' } } },
+});
+const off = runtime.on('hitRegions', regions => host.setHitRegions(regions));
+runtime.start();
+const panel = mountSettings({ root: settingsRoot, runtime }); // also accepts a ShadowRoot
+panel.hide(); panel.show();
+// Later:
+await runtime.destroy(); // also unmounts panels; off() and panel.destroy() are available separately
+```
+
+A host that brings companions only when they're needed (the website: each one's file loads when it
+goes on screen) passes the ones it has now as `designs`, plus `catalog` (everyone it can bring:
+`[{ id, name, group }]`, in menu order, and `about` if it has it: else it comes with the design)
+and `load(ids, { moves })`, which resolves to `{ id: design }`. With `moves`, the abilities those
+designs use must be registered by then (`registerAbilities` in `engine/abilities.js`) or importable
+by URL; without it, only the designs are wanted (for portraits, looks, descriptions and settings).
+`await runtime.ready(ids, { moves })` makes sure they are here (`moves` defaults to true; one load
+per companion at a time), and `runtime.isReady(id, { moves })` says whether they are.
+`mountSettings` lists the companions whose designs are here, so such a host readies every design
+before it mounts the menu; a companion's page in the menu loads its moves before it shows its
+switches. Without `catalog` and `load`, `designs` is everyone and nothing of this applies.
+
+`canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
+and device scale, draws the companions, and clears it on destruction. Keep the canvas
+transparent and arrange pointer acceptance in the host. `createBrowserInput` defaults to
+coordinates relative to its target; pass `toPoint(event)` when the target and canvas have
+different origins. The preview listens on its scene, so empty areas still reach the windows.
+
+## Controls and events
+
+- `start()` / `resume()` attach input and world subscriptions and run drawing and actions.
+- `stop()` / `pause()` freeze drawing, action time and delayed effects, and detach input and
+  world subscriptions. Resuming preserves the action and excludes elapsed paused time.
+- `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
+  releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
+  removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
+- `setOptions({ size, alive, activity, gatherings, companions, language })` changes any supplied fields.
+  `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
+  `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
+  parties and games, and the get-togethers abilities start) follows it, and so does every companion
+  without a behavior level of its own (`setCompanion`). Parties and games are decided on one clock
+  for the whole screen (about every 6 to 10 minutes at normal), then a host or players are picked
+  among those whose switches allow it. `gatherings` (`often`, `normal`, `sometimes`, `rarely`,
+  `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
+  abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
+  `size` is the shared pixel scale (3–8); per-companion size remains a relative step (−2–2).
+  `language` is `'auto'` or a language's code (Languages, below), saved like `activity`.
+  At creation, optional `pixelScale` (default 1) is the host's canvas pixels per size step: the
+  drawing scale is `size × pixelScale` rounded to whole pixels (a per-companion step too), and
+  `getOptions().size` stays the person's choice. A host whose canvas pixels are device pixels on
+  a 125 % screen passes 1.25, so every art pixel covers the same whole number of device pixels.
+  At creation, optional `initialSpots: { id: { surfaceId, at: 0.5, rest: 'sit' } }` chooses
+  opening surfaces (`at` is a fraction of the surface width); absent surfaces use the floor.
+  `surfaceId` can also be a list, best first: the first surface the world has is used. A host can
+  add `checkInitialSpots: true` to check room, visibility, width and occupancy first (the next in
+  the list when one fails), keep `at` inside the spot's ends, and skip the opening hop. Unusable
+  choices then use `startOn`, which leaves the others' opening surfaces free while they arrive.
+  Newcomers (at creation and when put on screen later) appear on the floor; with the option
+  `startOn: 'surfaces'` they appear on one of the world's surfaces instead, chosen like any trip
+  (where they fit and show, away from the others), and on the floor only when there is none.
+- With the option `place(me, why)`, the host places companions itself wherever the runtime would
+  move them on its own: a newcomer (`'new'`: instead of the floor or `startOn`, with no puff and no
+  hop), one whose spot went away, stopped showing it or leaving it room, or is floor it may not stay
+  on (`'lost'`: instead of falling or moving on), and one the visitor lets go of (`'dropped'`:
+  instead of the fall). For `'lost'`, a third argument gives the previous spot, even if the runtime
+  already cleared its anchor, so a host can treat page spots and the floor differently.
+  It gets the engine companion and returns true when it took care of it (put
+  it on a spot with `arrive()` from `engine/travel.js`, or started a run of its own); false leaves
+  it to the runtime. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
+  closest to a point. The website's Still uses this (`web/still.js`); without it nothing changes.
+- With `ride: true`, an occupied surface marked `riding: true` stays attached while clipped by
+  scrolling. The runtime ends a walk or flight on its destination and waits there until the spot
+  returns; sitting, standing and lounging keep their rest, sleepers wake. It also waits when only
+  the top of the viewport takes the body's room. Waiting companions aren't free or available to
+  games. A riding surface that is also `covered: true` (something on top of it, like a dialog)
+  keeps its companion out of sight (alpha 0) until it shows again. The website supplies these
+  surfaces only for occupied spots, tracking their elements outside the visible discovery band;
+  they aren't offered as new destinations. Without `ride`
+  the runtime keeps its usual following behavior.
+- `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
+  a supplied `does` object replaces the overrides (`does: {}` restores action defaults).
+  `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
+  everyone. It paces what the companion does by itself (its rests, its little moves, its own
+  things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
+  `engine/activity.js`), never the screen's (`setOptions` and a saved `activity` refuse it like any
+  unknown level): it stays where it is and takes part in nothing. It keeps its drawing's own life
+  (it blinks, looks about, breathes), can be picked up and clicked (its usual hearts and hop), and
+  when its spot goes away it finds another as everyone does while Alive is off; but none of its own
+  behavior runs (no trips, naps, own things, babies or pests), and it is never free for anything
+  others start: parties, games, fights and evil spells, helping against pests, the visits, rides
+  and meetings abilities start (`hooks.playWith` and `takeAlong` refuse it), stepping aside for a
+  game. A Show me still plays on it. It applies at once: it stops where it is.
+  `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
+  yet). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
+  descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
+- At creation, `options.looks` supplies starting looks by id, for example
+  `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
+  parachute: { color: 'gold', pattern: 'stripes' } } }`. Each field is optional: `skin`,
+  `outfit: { head, body }`, relative `size` (−2–2), and `parachute: { color, pattern }` are the same
+  as in `setCompanion`; `does` and `activity` are ignored. Built-in defaults come first, then these
+  looks, then saved `companion.<id>` settings (outfit and parachute fields merge). Old individual
+  choices win too. These starting looks are never saved; `setCompanion` saves the settings in
+  effect as usual. `getCompanion` returns those in effect, including for a companion brought later
+  by `ready` or `setOnScreen`. Unknown ids are skipped with one console warning each; unknown
+  skins and outfits are skipped with one warning each when the design loads. Without `looks`,
+  hosts keep their usual defaults. The website's `reset()` forgets saved choices and restores its page's looks;
+  other hosts can do the same by clearing storage and creating the runtime again with their options.
+- `setOnScreen(id, boolean)` changes membership. One whose moves aren't here yet loads first (it
+  then returns a promise) and comes unless it was taken off again meanwhile; `setOptions` with
+  `companions` does the same for those missing. `getOptions()` returns the current options
+  and on-screen IDs (members only, not a Show me's visitors), and for the language `language` (the
+  choice), `languageInUse` (the language whose texts are in use) and `systemLanguage` (what `'auto'`
+  picks here). Explicit initial options override saved global options and membership.
+- `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
+  `onScreen`, `loaded` (`{ ids, moves }`), `options` or `visit` (`{ id, on }`: one came on screen
+  only for a Show me, or left again; who is on screen didn't change) changes. `showMe` supplies
+  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
+  logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
+  `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
+  before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
+  app opens its settings window).
+- `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
+  `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
+  (`list`, `grid`), `panel.density` (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+
+Settings load before `start()` whether a panel is mounted or not. Existing keys are retained:
+`companion.<id>` (its `activity` is new: settings saved without it are like everyone), `onScreen`,
+`activity` and `language` (the choice, `'auto'` or a code). A `gatherings` key and the menu's `panel.tab`, saved by older versions, are no
+longer read. Old
+individual skin, outfit and parachute keys are migrated when read. The preview also retains its
+old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
+
+Only one runtime may exist in the JavaScript context, including while it is being created or
+destroyed. Engine state is still shared at module scope. Await destruction before replacing it.
+
+## World provider
+
+`world.snapshot()` returns synchronous geometry in host-local logical pixels:
+
+```js
+{
+  viewport: { width: 1000, height: 700, dpr: 1 }, // dpr is optional
+  surfaces: [
+    { id: 'app:top', ownerId: 'app', kind: 'edge', x1: 80, x2: 600, y: 200, weight: 2 },
+    { id: 'app:text:0', ownerId: 'app', kind: 'text', x1: 350, x2: 580, y: 280, scale: 3 },
+  ],
+  occluders: [{ id: 'app', z: 10, l: 76, t: 200, r: 604, b: 500 }],
+  // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
+  // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
+  // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
+}
+```
+
+Use stable surface and owner IDs. Omit removed surfaces from the next snapshot. Shared ledge
+handles retain `geom()` lookups and return `null` when removed, so occupants fall and actions
+can cancel safely. The engine handles visibility, walls, falling and routes; discovery is the
+host's responsibility. The preview provider supplies its search bars, toolbars and text lines,
+including the extra geometry for rounded inside edges (`kind: 'pill'`). The website's provider
+is `web/page-world.js`: discovery on any page, scrolling, clipping and page occlusion.
+
+A surface can also say what fits on it (each optional; without them nothing changes):
+`room` is the free height above it in pixels, and a companion only takes the surface when its
+body and the hat it wears fit under that (`heightOf` in `engine/companion.js`). `sit: false` makes
+it a place only for standing, like the floor: companions stand there instead of sitting, lounging
+or leaning, so nothing of them reaches below `y` (the website uses it on the top of a line of
+text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not just its middle
+(a seat right after the last word of a line). `at: 'x1'` (or `'x2'`) makes the surface a seat at
+that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
+starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
+
+Companions that float (`airborne` in `engine/catalog.js`) fly around in open air now and then
+(`engine/wander.js`): wherever their whole body is on screen, between the floor's ends, above the
+floor and off every occluder. A snapshot with `air: false` says there is none at all for now (the
+website while a modal dialog is open). Up there a companion can rest on a spot of its own, a
+one-point ledge of kind `'air'` with no owner; a host that places companions itself treats it as
+it would furniture (the website's Still puts it on the page's own spots).
+
+Reported `room` also limits autonomous idle abilities. The picker in `engine/acts.js` calls
+`idleFitsRoom` (`engine/idle-room.js`): its generated envelope must fit above the surface and
+between `x1` and `x2`. It includes the raised/moving body and props. Missing measurements are
+skipped. If none fits, `dwell()` continues its ordinary small fidgets. With null/absent room,
+the old picker behavior and random choices are preserved. The floor has no room restriction.
+Desktop inside-app surfaces can report room too; any desktop spot with absent room keeps its
+behavior. Explicit host/preview commands bypass the idle picker.
+
+### Measuring idle reach
+
+`engine/idle-reach-data.js` is generated, in companion pixels relative to the original spot's
+feet. Regenerate after changing designs, abilities, drawing or the measuring tool:
+
+```sh
+node tools/idle-reach.mjs
+node tools/idle-reach.mjs --check
+node --test tools/idle-reach.test.mjs
+```
+
+Only Node 22+ is needed: no browser, server or dependencies. The tool runs real abilities,
+morphing, `drawCompanion`, `drawStage` and `drawStageFront` on a pretend clock, in the order used
+by `preview/gallery/sheets.js`. It shares the gallery's seeded random generator; the gallery
+keeps the same random sequence. A recording canvas tracks affine transforms, clipping and
+offscreen drawing bounds. Bounding boxes conservatively overestimate rotated ink/clip shapes.
+Unknown drawing operations fail instead of silently disappearing.
+
+The structural rule is: **all body and stage prop ink counts**, including jumps and props
+unfolding; **the particle layer does not count**. Hearts, sparkles, zzz and puffs belong in
+`engine/particles.js`; a persistent scene object belongs in `stage.props`, even if it fades at
+the end. The rain cloud is a prop and counts. Particles still draw into a separate recorder so
+their cleanup and random consumption follow the live renderer.
+
+For every companion × idle × geometry-changing skin × persistent form, take the maximum over
+32 deterministic seeds (four at scale 1, four at 8, twenty-four at 4), alternating standing and
+sitting starts (other resting poses are skipped on measured spots). Sample every 16 ms through
+completion plus 256 ms, round outward, and add one companion pixel for
+sampling/rounding/antialiasing. Use the larger left/right reach on both
+sides, since moves can choose direction from available space. These are conservative sampled
+envelopes, not proofs over all random values: 32 runs miss an independent 30% branch roughly
+once in 90,000. A regression test covers the runaway wheel branch; increase seed coverage for
+rarer branches. `--check` reproduces the data and a source hash covering all engine code and
+designs, so even a new branch with unchanged sampled bounds requires regeneration.
+
+The fixtures have one companion and one surface. The generator follows ability helper imports
+to flag cast-dependent (`solo`) and topology-dependent (`local: false`) code. Solo envelopes
+are used only without another visible companion; topology-dependent moves are skipped on
+measured spots. This errs toward fewer idles where a group, another surface or a window
+ceiling could change the reach; a solo no-op cannot stand in for a group's drawing. Unmeasured
+spots have no such restriction.
+
+Runtime scales the envelope by the largest of current `s`, its unshrunk scale and screen scale
+(some summoned props use those). Shared hats add their measured height in every direction to
+cover rotation; `heightOf` still checks body fitting too. Room is known only across the offered
+span: a drawing that spills sideways is skipped, even if there might be free space beyond it.
+Existing ability width checks stay. Blockbump's own room check stays for explicit calls; the
+autonomous picker also applies the generated rule.
+
+The floor can say where companions may stay on it: `rest: [[x1, x2], ...]`, the stretches with
+nothing under them (a web page's side margins). They walk across the rest of it, but don't stand
+around, sit, nap, pull out a bed or the deck chair, or throw a party there; one that lands there
+(dropped, falling) moves on. An empty list means nowhere; without `rest`, the whole floor. With
+nowhere else to go either (a page under a dialog), a companion fades out where it is and fades back
+in at the first spot that turns up.
+
+A world can also offer undersides, where a companion hangs by its feet (a bat roosting):
+`undersides: [{ id, ownerId, x1, x2, y, room, scale }]`, such as a window's bottom edge or under a
+title bar. `y` is the edge it hangs from, `room` the free height below it, `scale` as on a surface.
+The preview offers its windows' bottoms, under their title bars and under the parts of text lines
+that stick out past the next line; the desktop app offers its windows' bottoms (and a taskbar's at
+the top of the screen). Without `undersides`, nobody hangs and those companions sleep where they are.
+
+A world can also say what color is behind a point of the screen: `colorAt(x, y)` returns
+`'#RRGGBB'`, or null where it can't tell (an image or a gradient there), or a promise of either (a
+host that has to ask another process). It's asked now and then, never every frame (the octopus's
+camouflage asks once, just beside itself, as it starts); `colorAt` in `engine/world.js` waits at
+most 1.5 s for the answer, and anything else counts as null. The preview answers with its windows'
+backgrounds and the desktop's gradient at that point, the website with the background of the page
+element there (`backgroundAt` in `web/page-scan.js`, skipping its own overlay). Without `colorAt`
+(the desktop app, for now), a camouflaged octopus turns half see-through and shimmers instead.
+
+`world.subscribe(changed)` optionally returns an unsubscribe function. The runtime also reads
+a snapshot each frame, so live geometry keeps up with moving windows. A floor is always
+available, by default at viewport height minus six pixels. Its `weight` (1.2 by default) is how
+much companions like it next to the surfaces' weights; a world whose floor lies over content (a
+web page) gives it less. Without a home the whole width is
+available and the sandcastle is absent. `goHome` does nothing; companions still roam normally.
+
+Optional `world.writing` supplies `{ ownerId, caret, answer(text, runToken) }`. `caret` is a ledge
+with `geom()`. Writing belongs to the host: the preview's implementation lives in
+`preview/writing.js`. Without writing, answering thinks and hops in place; Clippy and Rubber
+Duck use other text surfaces or offer help/listen where they are when there is no text.
+
+## Input, clocks and host extensions
+
+`input.subscribe(handler)` returns an unsubscribe function. Signals are `move`, `down`, `up`,
+`cancel` (with `x`, `y`, `pointerId`), `key`, `activity`, `idle` (with `ms`) and `out` (the
+pointer left this page or screen: none here until it moves again). A `move` also says what pointer
+it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
+`down` handler returns true when it hits a companion; a browser/native adapter should then prevent
+the host click and retain capture until release or cancellation. Idle counters can come from the OS.
+
+Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
+companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
+button or purposeful move stops it at once. A touch can't hover, so touch moves start no play. Each
+signal updates a few numbers and a two-second trail, and resting companions do a few comparisons a
+frame: no extra frames are drawn while nobody plays. Only the pointer's position is used, never what
+is under it. The desktop app sends the cursor to the page of the monitor it's on (with `pressed`, and
+a press or release even without movement) and `out` to the others, so a pointer on another monitor
+is out of this one's reach.
+
+An optional `clock` supplies `now()`, `requestFrame(callback)`, and `cancelFrame(handle)`.
+The runtime wraps it in a pauseable scheduler. Engine animation uses `clockNow()`, `frame()`
+and `later()` from `engine/clock.js`; Ticki's wall clock stays real. The gallery uses its own
+pretend browser clock directly, without creating a runtime. `?timer` is a preview option.
+
+For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
+`runGroup`, `startParty`, `startDuel`, `turnEvil`, and `setBusy(id, on)` (chat suppresses games).
+
+A host with one runtime per screen (the desktop app has one per monitor) moves companions between
+them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
+(`getCompanion` there, `setCompanion` here):
+
+- `leave(id, side)`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
+  `'bottom'` its own way (it walks, rolls or hops along the floor, flies up, hops down) and is
+  then off this runtime. Resolves to the point it left from, or `null` when it stays (busy, in a
+  game or party, held, asleep, or interrupted on the way).
+- `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
+  the floor from a side, falling (with its parachute) from above, jumping up from below.
+- `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
+  picked up there, follows the pointer's `move` events and drops on `up` or `cancel`.
+- `remove(id)`: off screen at once, without a puff (handed to another runtime).
+
+`runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
+(on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host. These are live engine objects; use settings methods for saved changes.
+The preview keeps its `window.__companion` console handle. Bundling, page discovery,
+visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
+regions belong to the desktop host.
+
+## Show me
+
+`runtime.showMe` makes a companion do one of its moves now, once, so the person can see what it
+does: the one exception to "companions act on their own" (`runtime/showme.js`). Everything else
+they still decide themselves.
+
+- `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
+  (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
+  `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
+  action `pests`, `'fight.duel'`, `'fight.evil'`), the games
+  (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
+  belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
+  `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  with wherever the pointer is. `partner: true` when it needs another companion the person may pick: the
+  duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
+  Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
+  for the actions that depend on them, its abilities: a host that brings companions later readies
+  its moves first, as for its switches).
+- `partners(id, key)` → the ids that could take part in one with `partner: true`, best first: on
+  screen and free, then on screen, then the others (among equals, those whose switch says they
+  play that part, in menu order).
+- `partner(id, key)` → the one it takes when none is asked for: the first of `partners`, or for
+  an own thing done with a particular friend (an ability's `partners`: the elf helps
+  Santa) that friend, the one on screen first. `null` when there's none.
+- `run(id, key, { with })` → a promise: true once the move is over, false when it couldn't (a key
+  it doesn't have, nobody to take part, a partner that can't, the runtime not running). It throws
+  for an id the host doesn't know. It interrupts what the companion is doing and plays whatever
+  its switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
+  `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
+  never brought here; and `puff: true`: visitors go in a puff instead of walking off (the website
+  in Still and Hidden).
+
+One that isn't on screen comes for it as a visitor (on screen like a newcomer, its puff and hop),
+and so does a partner it needs. A visit is no change of who is on screen: `getOptions().companions`,
+the saved `onScreen` and `change` `onScreen` leave it out (`visit` changes report it). While the
+move plays, the companions in it take part in nothing else; once it's over they go back to their
+own lives, and a visitor leaves again its own way, off over the nearer side (from home it simply
+goes), unless it was put on screen meanwhile: then it stays. A Show me lasts until the companion
+rests again (an evil one: until it is itself again), at most five minutes.
+
+A menu plays one through its host's `showMe(id, key, { with })` hook (The settings menu, below):
+by default `runtime.showMe.run`, where the companions live in the menu's page (the preview, a
+website). The website's wraps it for its Still and Hidden (`web/README.md`); the desktop app's asks
+the overlay that has the companion (`desktop/README.md`), and passes the partner the settings
+window's runtime picks: `with: options.with ?? runtime.showMe.partner(id, key)`.
+
+## Languages
+
+The menu's texts and what companions say come in ten languages (`engine/i18n.js`:
+`LANGUAGES`, `tr`). Speech bubbles follow the language where the bubbles' pixel font writes its
+letters (`SPOKEN`: the Latin-script languages and Russian); in Japanese, Chinese and Korean they
+stay as written, in English. A host's own bubble text (`paintBubble`, the website's `drawBubble`)
+is drawn as it's given. The option `language` is `'auto'` (the default: the host's preferred languages)
+or a code from `LANGUAGES`. A host supplies at creation `languages: { preferred(), load(code) }`
+(`runtime/language.js`): `preferred()` its languages, best first (a browser's or the system's;
+`navigator.languages` by default), and `load(code)` that language's table (a promise of
+`{ key: text }`, i18n/<code>.json, or null when there is none). The runtime loads the table in use
+before it resolves (waiting at most 3 s, then it starts in English and reports an `options` change
+once the table is in), and `setOptions({ language })` saves the choice, loads its table, calls
+`setLanguage` and reports an `options` change once it's in, so the menu draws its texts again.
+Without a loader, or when a table is missing or broken, it is English, with one console warning
+per language: never an error. The preview takes the browser's languages (`?lang=<code>` tries one
+for that visit), the desktop app the system's (`desktop/app/languages.js`), a website its page's
+first (`web/README.md`). `tools/strings.mjs` collects every English text with its key into
+`i18n/source/en.json` and checks each table (`--check`); pages load only `i18n/<code>.json`. A
+website gets each language in two parts: what the companions say at the start (about 1 kB) and the
+menu's texts with the menu (`web/build.mjs`; `addTexts` in `engine/i18n.js` adds them to the table
+in use).
+
+## The settings menu
+
+`mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
+size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
+and description, On screen, size and behavior, looks, and every action as a switch with its Show
+me buttons, in six groups with an index) or the host's App settings page. It is plain modules in
+`ui/` (`panel.js` mounts and draws; `roster.js`, `companion-page.js`, `looks.js`, `actions.js`,
+`app-page.js` are its parts; `css.js` and `theme.js` its styles and colors; `strings.js` and
+`content.js` its texts). Its options, all but `root` and `runtime` optional:
+
+- `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
+- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played; by default
+  `runtime.showMe.run`. The desktop app passes one that asks the overlay with the companion.
+- `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
+  every companion's page under On screen (`label` a string or a function, so it follows the
+  language): the desktop app's "Clicking it opens the settings".
+- `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
+  card whose body `build()` returns (elements, redrawn with the page); `title` a string or a
+  function. Without any, that page is "Look and language": Appearance and Language only. The
+  desktop app's are where companions go and starting with the system.
+- `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
+  buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
+  `games`, `dance`): the preview's chat with Clawd.
+- `brand` (true): the app's name and Bit in the top bar; `pause` (true): Alive and Pause there.
+  The website's sheet has both in its own head instead.
+- `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
+  class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
+  dialog, the desktop window's page.
+- `nonce`: for the `<style>` element, below.
+
+It returns `show()`, `hide()`, `destroy()`, `choose(id)` (that companion's page), `openApp(section)`
+(the App settings page, scrolled to that card) and `refresh()` (draws again; for a host whose own
+parts changed). It follows the runtime's `change` events, so changes made elsewhere show at once,
+and redraws in the new language when the `language` option changes.
+
+Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
+with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
+actions, skins, outfits, patterns, levels and sizes under the keys `ui/content.js` lists. A
+language's table is `i18n/<code>.json`. Pictures are drawn by the engine as they come into view.
+
+In a ShadowRoot or directly in the document the styles go in a constructable stylesheet, which a
+strict Content-Security-Policy allows (`ui/styles.js`); in a root that isn't in a document yet they
+go in a `<style>` element (`mountSettings({ ..., nonce })` gives it a nonce). Its markup has no
+inline style attributes; colors and sizes it sets from code go through the element's `style`
+object, which a strict policy allows.
+
+## Checks
+
+```sh
+node tools/gallery.mjs --check            # once node tools/gallery.mjs has drawn gallery/
+node tools/livecheck.mjs 20000 contract
+node tools/livecheck.mjs 180000 natural
+node tools/livecheck.mjs 240000 exercise
+```
+
+The live checks need Chrome (`CHROME` can select its path), use disposable browser profiles,
+and fail for page errors or missing companions. The contract check uses a minimal host and a
+controlled clock; the exercise check starts uncommon games and interrupts actions. In a
+restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
+
+`node tools/check-menu-scroll.mjs` (macOS with Xcode's command line tools) opens the settings menu in
+a hidden WebKit view, the engine of the Mac app's windows, and fails when a redraw moves the list,
+the page or a row from where it was scrolled to. Chrome doesn't show that fault. `--root <checkout>`
+checks another checkout's menu.

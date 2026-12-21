@@ -1,0 +1,626 @@
+{
+  "id": "ghost",
+  "name": "Mallow",
+  "group": "Critters",
+  "about": "Mallow, a little sheet ghost, soft as a marshmallow and a bit shy: big shiny eyes, pink cheeks and a hem that never stops rippling. It floats with a gentle bob, drifts straight through windows instead of going round them (see-through inside them), comes down like a dropped sheet, swaying, and for a long way waves bye-bye and vanishes, to fade back in over there. It plays peekaboo behind the edge it's on, sneaks up on a friend see-through to say BOO (they jump out of their skin), turns see-through when it gets shy and lights a tiny lantern that draws a moth. It spooks pests so they flee, or swoops right through them, and naps tucked up in a corner, faded to half see-through. Its own outfits: Pumpkin, Ectoplasm, Pastel rainbow and Trick or treat.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....LLLLL....",
+      "..LLWWWWWss..",
+      ".LWWWWWWWWWs.",
+      "LWWWWWWWWWWWs",
+      "LWWWWWWWWWWWs",
+      "WWWWWWWWWWWWs",
+      "WWWWWWWWWWWWs",
+      "WppWWWmWWWpps",
+      "WWWWWWWWWWWWs",
+      "WWWWWWWWWWWss",
+      "sWWWWWWWWWWss",
+      "sWWWsWWWWsWWs",
+      ".sWWs.sWWs.s.",
+      "..ss...ss...."
+    ],
+    "palette": {
+      "W": "#F7F5FC",
+      "L": "#FFFFFF",
+      "s": "#DED6EE",
+      "p": "#FFB0C4",
+      "P": "#FF8FAE",
+      "m": "#3A2C4A",
+      "r": "#FF7A9A"
+    },
+    "main": "W",
+    "keep": ["p", "P", "r"],
+    "eyes": {"style": "bead", "at": [[3, 4], [8, 4]], "color": "#2E2440"},
+    "arms": {"row": 8, "color": "#F7F5FC"},
+    "legs": {"style": "none", "length": 2},
+    "head": {"cols": [2, 10], "top": 0},
+    "clothesRow": 8,
+    "bob": [1, 2600],
+    "cycle": {"variants": ["", "hem"], "every": 260, "under": ["boo", "shy"]},
+    "variants": {
+      "hem": {
+        "art": [
+          "....LLLLL....",
+          "..LLWWWWWss..",
+          ".LWWWWWWWWWs.",
+          "LWWWWWWWWWWWs",
+          "LWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WppWWWmWWWpps",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWss",
+          "sWWWWWWWWWWss",
+          "WWsWWWWsWWWWs",
+          "sWs.sWWs.sWs.",
+          ".s...ss...s.."
+        ]
+      },
+      "boo": {
+        "art": [
+          "....LLLLL....",
+          "..LLWWWWWss..",
+          ".LWWWWWWWWWs.",
+          "LWWWWWWWWWWWs",
+          "LWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WppWWmmmWWpps",
+          "WWWWmmrmmWWWs",
+          "WWWWWmmmWWWss",
+          "sWWWWWWWWWWss",
+          "sWWWsWWWWsWWs",
+          ".sWWs.sWWs.s.",
+          "..ss...ss...."
+        ]
+      },
+      "shy": {
+        "art": [
+          "....LLLLL....",
+          "..LLWWWWWss..",
+          ".LWWWWWWWWWs.",
+          "LWWWWWWWWWWWs",
+          "LWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WPPWWmWmWWPPs",
+          "WPPWWWmWWWPPs",
+          "WWWWWWWWWWWss",
+          "sWWWWWWWWWWss",
+          "sWWWsWWWWsWWs",
+          ".sWWs.sWWs.s.",
+          "..ss...ss...."
+        ]
+      },
+      "tuck": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          "....LLLLL....",
+          "..LLWWWWWss..",
+          ".LWWWWWWWWWs.",
+          "LWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WppWWWmWWWpps",
+          "WWWWWWWWWWWWs",
+          "sWWWWWWWWWWss",
+          ".sWWWWWWWWss.",
+          "...sssssss..."
+        ],
+        "eyes": [[3, 6], [8, 6]],
+        "head": {"cols": [2, 10], "top": 3}
+      }
+    },
+    "side": {
+      "art": [
+        "......LLLL...",
+        "....LLWWWWs..",
+        "...LWWWWWWWs.",
+        "..LWWWWWWWWWs",
+        "..WWWWWWWWWWs",
+        "..WWWWWWWWWWW",
+        ".WWWWWWWWWWWW",
+        ".WWWWWWWppWmW",
+        "WWWWWWWWWWWWW",
+        "sWWWWWWWWWWWs",
+        "ssWWWWWWWWWs.",
+        ".ssWWWWWWWs..",
+        "..sssWWsWs...",
+        "....s.ss....."
+      ],
+      "eyes": [[8, 4]],
+      "head": {"cols": [4, 11], "top": 0},
+      "back": {"col": 1, "rows": [4, 10]},
+      "armRow": 8,
+      "mouths": [[12, 8]],
+      "variants": {
+        "hem": {
+          "art": [
+            "......LLLL...",
+            "....LLWWWWs..",
+            "...LWWWWWWWs.",
+            "..LWWWWWWWWWs",
+            "..WWWWWWWWWWs",
+            "..WWWWWWWWWWW",
+            ".WWWWWWWWWWWW",
+            ".WWWWWWWppWmW",
+            "WWWWWWWWWWWWW",
+            "sWWWWWWWWWWWs",
+            "ssWWWWWWWWWs.",
+            "s.sWWWWWWWs..",
+            "...ssWWsWs...",
+            ".....ss.s...."
+          ]
+        },
+        "boo": {
+          "art": [
+            "......LLLL...",
+            "....LLWWWWs..",
+            "...LWWWWWWWs.",
+            "..LWWWWWWWWWs",
+            "..WWWWWWWWWWs",
+            "..WWWWWWWWWWW",
+            ".WWWWWWWWWWWW",
+            ".WWWWWWWppmmW",
+            "WWWWWWWWWWrmW",
+            "sWWWWWWWWWWWs",
+            "ssWWWWWWWWWs.",
+            ".ssWWWWWWWs..",
+            "..sssWWsWs...",
+            "....s.ss....."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "travel": ["driftdown", "waft", "vanish"],
+    "no": [
+      "lean",
+      "jetpack",
+      "hook",
+      "wormhole",
+      "parachute"
+    ],
+    "attack": "haunt",
+    "sleep": "cornernap",
+    "idle": [
+      "peekaboo",
+      "spook",
+      "shy",
+      "lantern"
+    ]
+  },
+  "evil": {"eyes": {"white": "#FFD6D6", "iris": "#FF2A3A"}},
+  "skins": {
+    "pumpkin": {
+      "label": "Pumpkin",
+      "body": {
+        "art": [
+          "......Gvv....",
+          "..LLRWWWRss..",
+          ".LWRWWWWWRWs.",
+          "LWRWWWWWWWRWs",
+          "LWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WWWWWWWWWWWWs",
+          "WppWWWWWWWpps",
+          "WWRWzWzWzWRWs",
+          "WWWRzzzzzRWss",
+          "sWWWWWWWWWWss",
+          "sWWWsWWWWsWWs",
+          ".sWWs.sWWs.s.",
+          "..ss...ss...."
+        ],
+        "variants": {
+          "hem": {
+            "art": [
+              "......Gvv....",
+              "..LLRWWWRss..",
+              ".LWRWWWWWRWs.",
+              "LWRWWWWWWWRWs",
+              "LWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WppWWWWWWWpps",
+              "WWRWzWzWzWRWs",
+              "WWWRzzzzzRWss",
+              "sWWWWWWWWWWss",
+              "WWsWWWWsWWWWs",
+              "sWs.sWWs.sWs.",
+              ".s...ss...s.."
+            ]
+          },
+          "boo": {
+            "art": [
+              "......Gvv....",
+              "..LLRWWWRss..",
+              ".LWRWWWWWRWs.",
+              "LWRWWWWWWWRWs",
+              "LWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WppWWzzzWWpps",
+              "WWRWzzZzzWRWs",
+              "WWWRWzzzWRWss",
+              "sWWWWWWWWWWss",
+              "sWWWsWWWWsWWs",
+              ".sWWs.sWWs.s.",
+              "..ss...ss...."
+            ]
+          },
+          "shy": {
+            "art": [
+              "......Gvv....",
+              "..LLRWWWRss..",
+              ".LWRWWWWWRWs.",
+              "LWRWWWWWWWRWs",
+              "LWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WPPWWzWzWWPPs",
+              "WPPWWWzWWWPPs",
+              "WWWRWWWWWRWss",
+              "sWWWWWWWWWWss",
+              "sWWWsWWWWsWWs",
+              ".sWWs.sWWs.s.",
+              "..ss...ss...."
+            ]
+          },
+          "tuck": {
+            "art": [
+              ".............",
+              ".............",
+              ".............",
+              "......Gvv....",
+              "..LLRWWWRss..",
+              ".LWRWWWWWRWs.",
+              "LWRWWWWWWWRWs",
+              "WWWWWWWWWWWWs",
+              "WWWWWWWWWWWWs",
+              "WppWWWzWWWpps",
+              "WWRWWWWWWWRWs",
+              "sWRWWWWWWWRss",
+              ".sWRWWWWWRss.",
+              "...sssssss..."
+            ],
+            "eyes": [[3, 6], [8, 6]],
+            "head": {"cols": [2, 10], "top": 3}
+          }
+        },
+        "side": {
+          "art": [
+            ".......Gvv...",
+            "....LLWWWWs..",
+            "...LWWRWWRWs.",
+            "..LWWRWWWWRWs",
+            "..WWWRWWWWWWs",
+            "..WWWWWWWWWWW",
+            ".WWWWWWWWWWWW",
+            ".WWWWWWWppWzW",
+            "WWWWWWWWWWWWW",
+            "sWWWWWWWWWWWs",
+            "ssWWWWWWWWWs.",
+            ".ssWWWWWWWs..",
+            "..sssWWsWs...",
+            "....s.ss....."
+          ],
+          "variants": {
+            "hem": {
+              "art": [
+                ".......Gvv...",
+                "....LLWWWWs..",
+                "...LWWRWWRWs.",
+                "..LWWRWWWWRWs",
+                "..WWWRWWWWWWs",
+                "..WWWWWWWWWWW",
+                ".WWWWWWWWWWWW",
+                ".WWWWWWWppWzW",
+                "WWWWWWWWWWWWW",
+                "sWWWWWWWWWWWs",
+                "ssWWWWWWWWWs.",
+                "s.sWWWWWWWs..",
+                "...ssWWsWs...",
+                ".....ss.s...."
+              ]
+            },
+            "boo": {
+              "art": [
+                ".......Gvv...",
+                "....LLWWWWs..",
+                "...LWWRWWRWs.",
+                "..LWWRWWWWRWs",
+                "..WWWRWWWWWWs",
+                "..WWWWWWWWWWW",
+                ".WWWWWWWWWWWW",
+                ".WWWWWWWppzzW",
+                "WWWWWWWWWWZzW",
+                "sWWWWWWWWWWWs",
+                "ssWWWWWWWWWs.",
+                ".ssWWWWWWWs..",
+                "..sssWWsWs...",
+                "....s.ss....."
+              ]
+            }
+          }
+        },
+        "aura": [
+          {
+            "area": [0.3, 0.45, 0.7, 0.6],
+            "every": 650,
+            "colors": ["#FFE36A", "#FFB23C"],
+            "size": [0.4, 0.7],
+            "life": 650,
+            "rise": 6,
+            "drift": 1,
+            "fade": 0.8,
+            "awake": true
+          }
+        ]
+      },
+      "colors": {
+        "W": "#F5922E",
+        "L": "#FFC072",
+        "s": "#CF6A1E",
+        "R": "#DE7A24",
+        "z": "#FFE36A",
+        "Z": "#FFF6B8",
+        "p": "#FF6F4A",
+        "P": "#FF5A3A",
+        "G": "#6B4A2A",
+        "v": "#5FA83A",
+        "arms": "#F5922E"
+      },
+      "eyes": {"iris": "#FFE36A", "white": "#FFFCEB"}
+    },
+    "ectoplasm": {
+      "label": "Ectoplasm",
+      "colors": {
+        "W": "#6FF25C",
+        "L": "#C8FFB4",
+        "s": "#2FB54A",
+        "m": "#123D1E",
+        "p": "#FF9EB8",
+        "P": "#FF7FA3",
+        "r": "#FF7FA3",
+        "arms": "#6FF25C"
+      },
+      "eye": "#173D20",
+      "opacity": {"W": 0.86, "L": 0.86, "s": 0.9, "arms": 0.86},
+      "body": {
+        "aura": [
+          {
+            "area": [0.2, 0.85, 0.8, 0.95],
+            "every": 700,
+            "colors": ["@s", "@W"],
+            "size": [0.5, 0.8],
+            "life": 650,
+            "rise": -12,
+            "drift": 0.2,
+            "fade": 0.8
+          },
+          {
+            "area": [0.1, 0.1, 0.9, 0.7],
+            "every": 1100,
+            "colors": ["#C8FFB4", "#6FF25C"],
+            "size": [0.3, 0.5],
+            "life": 900,
+            "rise": 4,
+            "drift": 1,
+            "fade": 0.6
+          }
+        ]
+      }
+    },
+    "pastel": {
+      "label": "Pastel rainbow",
+      "body": {
+        "art": [
+          "....aaaaa....",
+          "..aaaaaaaAA..",
+          ".ooooooooooO.",
+          "ooooooooooooO",
+          "yyyyyyyyyyyyY",
+          "yyyyyyyyyyyyY",
+          "ggggggggggggG",
+          "gppgggmgggppG",
+          "uuuuuuuuuuuuU",
+          "uuuuuuuuuuuUU",
+          "VvvvvvvvvvvVV",
+          "VvvvVvvvvVvvV",
+          ".VvvV.VvvV.V.",
+          "..VV...VV...."
+        ],
+        "variants": {
+          "hem": {
+            "art": [
+              "....aaaaa....",
+              "..aaaaaaaAA..",
+              ".ooooooooooO.",
+              "ooooooooooooO",
+              "yyyyyyyyyyyyY",
+              "yyyyyyyyyyyyY",
+              "ggggggggggggG",
+              "gppgggmgggppG",
+              "uuuuuuuuuuuuU",
+              "uuuuuuuuuuuUU",
+              "VvvvvvvvvvvVV",
+              "vvVvvvvVvvvvV",
+              "VvV.VvvV.VvV.",
+              ".V...VV...V.."
+            ]
+          },
+          "boo": {
+            "art": [
+              "....aaaaa....",
+              "..aaaaaaaAA..",
+              ".ooooooooooO.",
+              "ooooooooooooO",
+              "yyyyyyyyyyyyY",
+              "yyyyyyyyyyyyY",
+              "ggggggggggggG",
+              "gppggmmmggppG",
+              "uuuummrmmuuuU",
+              "uuuuummmuuuUU",
+              "VvvvvvvvvvvVV",
+              "VvvvVvvvvVvvV",
+              ".VvvV.VvvV.V.",
+              "..VV...VV...."
+            ]
+          },
+          "shy": {
+            "art": [
+              "....aaaaa....",
+              "..aaaaaaaAA..",
+              ".ooooooooooO.",
+              "ooooooooooooO",
+              "yyyyyyyyyyyyY",
+              "yyyyyyyyyyyyY",
+              "ggggggggggggG",
+              "gPPggmgmggPPG",
+              "uPPuuumuuuPPU",
+              "uuuuuuuuuuuUU",
+              "VvvvvvvvvvvVV",
+              "VvvvVvvvvVvvV",
+              ".VvvV.VvvV.V.",
+              "..VV...VV...."
+            ]
+          },
+          "tuck": {
+            "art": [
+              ".............",
+              ".............",
+              ".............",
+              "....aaaaa....",
+              "..aaaaaaaAA..",
+              ".ooooooooooO.",
+              "ooooooooooooO",
+              "yyyyyyyyyyyyY",
+              "yyyyyyyyyyyyY",
+              "gppgggmgggppG",
+              "ggggggggggggG",
+              "UuuuuuuuuuuUU",
+              ".UuuuuuuuuUU.",
+              "...VVVVVVV..."
+            ],
+            "eyes": [[3, 6], [8, 6]],
+            "head": {"cols": [2, 10], "top": 3}
+          }
+        },
+        "side": {
+          "art": [
+            "......aaaa...",
+            "....aaaaaaA..",
+            "...ooooooooO.",
+            "..ooooooooooO",
+            "..yyyyyyyyyyY",
+            "..yyyyyyyyyyy",
+            ".gggggggggggg",
+            ".gggggggppgmg",
+            "uuuuuuuuuuuuu",
+            "UuuuuuuuuuuuU",
+            "VVvvvvvvvvvV.",
+            ".VVvvvvvvvV..",
+            "..VVVvvVvV...",
+            "....V.VV....."
+          ],
+          "variants": {
+            "hem": {
+              "art": [
+                "......aaaa...",
+                "....aaaaaaA..",
+                "...ooooooooO.",
+                "..ooooooooooO",
+                "..yyyyyyyyyyY",
+                "..yyyyyyyyyyy",
+                ".gggggggggggg",
+                ".gggggggppgmg",
+                "uuuuuuuuuuuuu",
+                "UuuuuuuuuuuuU",
+                "VVvvvvvvvvvV.",
+                "V.VvvvvvvvV..",
+                "...VVvvVvV...",
+                ".....VV.V...."
+              ]
+            },
+            "boo": {
+              "art": [
+                "......aaaa...",
+                "....aaaaaaA..",
+                "...ooooooooO.",
+                "..ooooooooooO",
+                "..yyyyyyyyyyY",
+                "..yyyyyyyyyyy",
+                ".gggggggggggg",
+                ".gggggggppmmg",
+                "uuuuuuuuuurmu",
+                "UuuuuuuuuuuuU",
+                "VVvvvvvvvvvV.",
+                ".VVvvvvvvvV..",
+                "..VVVvvVvV...",
+                "....V.VV....."
+              ]
+            }
+          }
+        },
+        "aura": [
+          {
+            "area": [0, 0, 1, 1],
+            "every": 480,
+            "colors": [
+              "#FFFFFF",
+              "#FFF1A6",
+              "#FFB3C1",
+              "#B4DCFF"
+            ],
+            "size": [0.4, 0.6],
+            "life": 600,
+            "rise": 3,
+            "drift": 1,
+            "fade": 0.9
+          }
+        ]
+      },
+      "colors": {
+        "a": "#FFB3C1",
+        "A": "#F08FA3",
+        "o": "#FFD1A1",
+        "O": "#F2B07A",
+        "y": "#FFF1A6",
+        "Y": "#EDD57A",
+        "g": "#BDF2B4",
+        "G": "#93D68C",
+        "u": "#B4DCFF",
+        "U": "#8FBDF0",
+        "v": "#D6C2FF",
+        "V": "#B49BEF",
+        "arms": "#B4DCFF"
+      }
+    },
+    "trick-or-treat": {
+      "label": "Trick or treat",
+      "colors": {
+        "W": "#F4F6FA",
+        "L": "#FFFFFF",
+        "s": "#C9D0DC",
+        "p": "#F4F6FA",
+        "P": "#F4F6FA",
+        "m": "#F4F6FA",
+        "r": "#F4F6FA",
+        "arms": "#F4F6FA",
+        "k": "#E2384A",
+        "K": "#B8213A",
+        "w": "#FFFFFF"
+      },
+      "eye": "#16161C",
+      "extra": {"front": [[3, 14, ["kK", "ww"]], [8, 14, ["kK", "ww"]]], "side": [[6, 14, ["kkK", "www"]]]}
+    },
+    "black": {"colors": {"m": "#F3F0EA"}}
+  }
+}

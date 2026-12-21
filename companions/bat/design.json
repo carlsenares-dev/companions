@@ -1,0 +1,2670 @@
+{
+  "id": "bat",
+  "name": "Nibbles",
+  "group": "Critters",
+  "about": "Nibbles, a round little bat with big ears and one tiny fang, who is secretly a tiny vampire: in a puff of smoke he is Count Nibbles, slicked hair, high collar and cape, to walk about and to deal with pests (a cape swirl, or a little nibble that turns them pale), and back into a bat to fly. He sleeps hanging upside down under title bars, lines of text and windows, wrapped in his wings, hangs around up there, hides in his wings or behind his cape, sips a tomato juice box and counts, like the Count.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".............",
+      "..F.......F..",
+      ".FPF.....FPF.",
+      ".FPPF...FPPF.",
+      ".FPPFhhhFPPF.",
+      ".fFFFFFFFFFf.",
+      "wfFFFFFFFFFfw",
+      "WWFFFFFFFFFWW",
+      "WWfFFFFFFFfWW",
+      "WWWbFFMMFbWWW",
+      ".WWfFLLTLfWW.",
+      ".W.WfLLLfW.W."
+    ],
+    "palette": {
+      "F": "#6E5A8A",
+      "f": "#56466E",
+      "h": "#8C79AA",
+      "L": "#A996C6",
+      "W": "#3B2F52",
+      "w": "#2B2240",
+      "P": "#F2A6BE",
+      "b": "#EE8FAD",
+      "T": "#FFFFFF",
+      "M": "#2A1A2E",
+      "H": "#2B2236",
+      "i": "#55477A",
+      "S": "#DCCFEC",
+      "s": "#C2B1DA",
+      "R": "#DE4A6E",
+      "r": "#B03357",
+      "X": "#F7F3FA",
+      "G": "#F2C744",
+      "J": "#E2483C",
+      "j": "#7BC24A",
+      "Z": "#FFFFFF"
+    },
+    "main": "F",
+    "paint": [
+      "F",
+      "f",
+      "h",
+      "L",
+      "W",
+      "w"
+    ],
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "iris": "#1A1424"
+    },
+    "arms": {
+      "style": "none",
+      "row": 9
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        5,
+        7
+      ],
+      "width": 1,
+      "length": 2,
+      "color": "#2A2230",
+      "foot": "#1C1622",
+      "footRows": 1
+    },
+    "head": {
+      "cols": [
+        3,
+        9
+      ],
+      "top": 4
+    },
+    "variants": {
+      "wrap": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          ".WfFFFFFFFfW.",
+          "WWWFFFFFFFWWW",
+          "WWWWWbFbWWWWW",
+          "WWwWWWWWWWwWW",
+          ".WWwWWwWWwWW.",
+          "..WWWWwWWWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            6
+          ],
+          [
+            8,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 4
+        }
+      },
+      "vampire": {
+        "art": [
+          ".............",
+          "....HHHHH....",
+          "...HiiHHHH...",
+          "W.HHHHHHHHH.W",
+          "WRHHSSHSSHHRW",
+          "WRSSSSSSSSSRW",
+          "WRSSSSSSSSSRW",
+          "WRsSbSMMSbsRW",
+          ".WRsSSsTSsRW.",
+          ".WWRFXRXFRWW.",
+          ".WWRFXGXFRWW.",
+          "..WWFFFFFWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        }
+      },
+      "vsip": {
+        "art": [
+          ".............",
+          "....HHHHH....",
+          "...HiiHHHH...",
+          "W.HHHHHHHHH.W",
+          "WRHHSSHSSHHRW",
+          "WRSSSSSSSSSRW",
+          "WRSSSSSSSSSRW",
+          "WRsSbSZSSbsRW",
+          ".WRsSJZJSsRW.",
+          ".WWRSJjJSRWW.",
+          ".WWRFJJJFRWW.",
+          "..WWFFFFFWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        }
+      },
+      "vcount": {
+        "art": [
+          "...........S.",
+          "....HHHHH..S.",
+          "...HiiHHHHWS.",
+          "W.HHHHHHHHHW.",
+          "WRHHSSHSSHHWW",
+          "WRSSSSSSSSSRW",
+          "WRSSSSSSSSSRW",
+          "WRsSbMMMSbsRW",
+          ".WRsSTMTSsRW.",
+          ".WWRFXRXFRWW.",
+          ".WWRFXGXFRWW.",
+          "..WWFFFFFWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        }
+      },
+      "vcloak": {
+        "art": [
+          ".............",
+          "....HHHHH....",
+          "...HiiHHHH...",
+          "W.HHHHHHHHH.W",
+          "WRHHSSHSSHHRW",
+          "WRSSSSSSSSSRW",
+          "WWSSSSSSSSSWW",
+          "WWWWwWWWwWWWW",
+          "WWWWWWWWWWWWW",
+          "WWWWWWWWWWWWW",
+          ".WWWWWwWWWWW.",
+          "..WWWWwWWWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        }
+      },
+      "vswirl": {
+        "art": [
+          ".............",
+          "....HHHHH....",
+          "...HiiHHHH...",
+          "R.HHHHHHHHH.R",
+          "RRHHSSHSSHHRR",
+          "RRSSSSSSSSSRR",
+          "RRSSSSSSSSSRR",
+          "RRsSbSMMSbsRR",
+          "RRRsSSsTSsRRR",
+          "RRRRFXRXFRRRR",
+          "RRRRFXGXFRRRR",
+          ".rRRFFFFFRRr."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        },
+        "behind": [
+          [
+            -4,
+            2,
+            [
+              "...W",
+              "..WR",
+              ".WRR",
+              "WRRR",
+              "WRRR",
+              "WRRR",
+              "WRRR",
+              "WrRR",
+              ".WrR",
+              "W.Wr"
+            ]
+          ],
+          [
+            13,
+            2,
+            [
+              "W...",
+              "RW..",
+              "RRW.",
+              "RRRW",
+              "RRRW",
+              "RRRW",
+              "RRRW",
+              "RRrW",
+              "RrW.",
+              "rW.W"
+            ]
+          ]
+        ]
+      },
+      "vbow": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          "W...HHHHH...W",
+          "WR.HiiHHHH.RW",
+          "WRHHHHHHHHHRW",
+          "WRHHSSHSSHHRW",
+          "WRSSSSSSSSSRW",
+          ".WRsbSMMSbsRW",
+          ".WWRSSsTSRWW.",
+          ".WWRFXGXFRWW.",
+          "..WWFFFFFWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            7
+          ],
+          [
+            8,
+            7
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 3
+        }
+      },
+      "flyup": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          "wfFFFFFFFFFfw",
+          "WWFFFFFFFFFWW",
+          "WWfFFFFFFFfWW",
+          "WWWbFFMMFbWWW",
+          ".WWfFLLTLfWW.",
+          ".W.WfLLLfW.W."
+        ],
+        "eyes": [
+          [
+            3,
+            6
+          ],
+          [
+            8,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 4
+        }
+      },
+      "fly": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          "wfFFFFFFFFFfw",
+          "WWFFFFFFFFFWW",
+          "WWfFFFFFFFfWW",
+          "WWWbFFMMFbWWW",
+          ".WWfFLLTLfWW.",
+          ".W.WfLLLfW.W."
+        ],
+        "eyes": [
+          [
+            3,
+            6
+          ],
+          [
+            8,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 4
+        }
+      },
+      "flydown": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          "wfFFFFFFFFFfw",
+          "WWFFFFFFFFFWW",
+          "WWfFFFFFFFfWW",
+          "WWWbFFMMFbWWW",
+          ".WWfFLLTLfWW.",
+          ".W.WfLLLfW.W."
+        ],
+        "eyes": [
+          [
+            3,
+            6
+          ],
+          [
+            8,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 4
+        }
+      },
+      "vbite": {
+        "art": [
+          ".............",
+          "....HHHHH....",
+          "...HiiHHHH...",
+          "W.HHHHHHHHH.W",
+          "WRHHSSHSSHHRW",
+          "WRSSSSSSSSSRW",
+          "WRSSSSSSSSSRW",
+          "WRsSbSMMSbsRW",
+          ".WRsSSsTSsRW.",
+          ".WWRFXRXFRWW.",
+          ".WWRFXGXFRWW.",
+          "..WWFFFFFWW.."
+        ],
+        "eyes": [
+          [
+            3,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            10
+          ],
+          "top": 1
+        }
+      }
+    },
+    "side": {
+      "art": [
+        "..............",
+        "....F...FF....",
+        "...FF..FPPF...",
+        "...FfF.FPPF...",
+        "...fFFFFPPFF..",
+        "..fFFFFFFFFFF.",
+        "..fFFFFFFFFFF.",
+        ".wWFFFFFFFFFFF",
+        ".WWWFFFFFFFbMM",
+        ".WWWWFFFFLLLT.",
+        "..WWWWFFLLL...",
+        "...W.WWfLL...."
+      ],
+      "eyes": [
+        [
+          9,
+          5
+        ]
+      ],
+      "legs": [
+        7,
+        9
+      ],
+      "head": {
+        "cols": [
+          4,
+          11
+        ],
+        "top": 4
+      },
+      "variants": {
+        "wrap": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            ".wWFFFFFFFFFFF",
+            ".WWWFFFFFFFbMM",
+            ".WWWWFFFFLLLT.",
+            "..WWWWFFLLL...",
+            "...W.WWfLL...."
+          ],
+          "eyes": [
+            [
+              9,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              4,
+              11
+            ],
+            "top": 4
+          }
+        },
+        "vampire": {
+          "art": [
+            "..............",
+            "....HHHHH.....",
+            "..HHiiHHHH....",
+            ".HHHHHHHHHS...",
+            "WWHHHSHHSSSS..",
+            "WRHHHSsSSSSSS.",
+            "WRRHHsSSSSSSSS",
+            "WRRHHsSSSSbMs.",
+            "WRRRrsSSSSsT..",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          }
+        },
+        "vsip": {
+          "art": [
+            "..............",
+            "....HHHHH.....",
+            "..HHiiHHHH....",
+            ".HHHHHHHHHS...",
+            "WWHHHSHHSSSS..",
+            "WRHHHSsSSSSSS.",
+            "WRRHHsSSSSSSSS",
+            "WRRHHsSSSSbMs.",
+            "WRRRrsSSSSsT..",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          }
+        },
+        "vcount": {
+          "art": [
+            "..............",
+            "....HHHHH.....",
+            "..HHiiHHHH....",
+            ".HHHHHHHHHS...",
+            "WWHHHSHHSSSS..",
+            "WRHHHSsSSSSSS.",
+            "WRRHHsSSSSSSSS",
+            "WRRHHsSSSSbMs.",
+            "WRRRrsSSSSsT..",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          }
+        },
+        "vcloak": {
+          "art": [
+            "..............",
+            "....HHHHH.....",
+            "..HHiiHHHH....",
+            ".HHHHHHHHHS...",
+            "WWHHHSHHSSSS..",
+            "WRHHHSsSSSSSS.",
+            "WRRHHsSSSSSSSS",
+            "WRRHHsSSSSbMs.",
+            "WRRRrsSSSSsT..",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          }
+        },
+        "vswirl": {
+          "art": [
+            "..............",
+            "....HHHHH.....",
+            "..HHiiHHHH....",
+            ".HHHHHHHHHS...",
+            "WWHHHSHHSSSS..",
+            "WRHHHSsSSSSSS.",
+            "WRRHHsSSSSSSSS",
+            "WRRHHsSSSSbMs.",
+            "WRRRrsSSSSsT..",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          },
+          "behind": [
+            [
+              -6,
+              1,
+              [
+                ".....W",
+                "....WR",
+                "...WRR",
+                "..WRRR",
+                ".WRRRR",
+                "WRRRRR",
+                "WRRRRR",
+                "WrRRRR",
+                ".WrRRR",
+                "W.WrRR",
+                "...W.r"
+              ]
+            ]
+          ]
+        },
+        "vbow": {
+          "art": [
+            "..............",
+            "W.............",
+            "WW............",
+            "WRW...........",
+            "WRRW..HHHH....",
+            ".WRRWHHiiHH...",
+            "..WRRHHHHHHH..",
+            "..WWRHHHHHHSS.",
+            "...WWRrHSSSSS.",
+            "...WWRrFHSSbM.",
+            "....WWFFXSSTs.",
+            "....WWFFFF...."
+          ],
+          "eyes": [
+            [
+              9,
+              8
+            ]
+          ],
+          "head": {
+            "cols": [
+              5,
+              11
+            ],
+            "top": 4
+          }
+        },
+        "flyup": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFFF",
+            "..fFFFFFFFFbMM",
+            "..ffFFFFFLLLT.",
+            "...ffFFFLLL...",
+            "....fffffL...."
+          ],
+          "eyes": [
+            [
+              9,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              4,
+              11
+            ],
+            "top": 4
+          },
+          "behind": [
+            [
+              -6,
+              -2,
+              [
+                "w..........",
+                "Www........",
+                "WWWww......",
+                "WWWWWww....",
+                ".WWWWWWww..",
+                "W..WWWWWWww",
+                "....W..WWWw"
+              ]
+            ]
+          ]
+        },
+        "fly": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFFF",
+            "..fFFFFFFFFbMM",
+            "..ffFFFFFLLLT.",
+            "...ffFFFLLL...",
+            "....fffffL...."
+          ],
+          "eyes": [
+            [
+              9,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              4,
+              11
+            ],
+            "top": 4
+          },
+          "behind": [
+            [
+              -7,
+              4,
+              [
+                ".wwwwwwwwwww",
+                "WWWWWWWWWWWw",
+                "WWW.WWWW.WWw",
+                "W....WW...W."
+              ]
+            ]
+          ]
+        },
+        "flydown": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFFF",
+            "..fFFFFFFFFbMM",
+            "..ffFFFFFLLLT.",
+            "...ffFFFLLL...",
+            "....fffffL...."
+          ],
+          "eyes": [
+            [
+              9,
+              5
+            ]
+          ],
+          "head": {
+            "cols": [
+              4,
+              11
+            ],
+            "top": 4
+          },
+          "behind": [
+            [
+              -5,
+              5,
+              [
+                "...W..WWWw",
+                "W.WWWWWWww",
+                ".WWWWWww..",
+                "WWWWww....",
+                "WWww......",
+                "ww........"
+              ]
+            ]
+          ]
+        },
+        "vbite": {
+          "art": [
+            "..............",
+            ".....HHHHH....",
+            "...HHiiHHHH...",
+            "..HHHHHHHHHS..",
+            ".WHHHHSHHSSSS.",
+            "WRHHHHSsSSSSS.",
+            "WRRHHHSSSSSTMT",
+            "WRRHHsSSSSbMMM",
+            "WRRRrsSSSSTMT.",
+            "WWRRrFXRX.....",
+            ".WWRrFFXF.....",
+            "..WWwFFFF....."
+          ],
+          "eyes": [
+            [
+              8,
+              4
+            ]
+          ],
+          "head": {
+            "cols": [
+              2,
+              10
+            ],
+            "top": 1
+          }
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "tiptoe",
+    "travel": [
+      "flitter",
+      "batflight"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "vampire",
+    "sleep": "roost",
+    "idle": [
+      "dangle",
+      "cloak",
+      "juicebox",
+      "countoff"
+    ]
+  },
+  "skins": {
+    "fruit": {
+      "label": "Fruit bat",
+      "colors": {
+        "F": "#C98340",
+        "f": "#A4652C",
+        "h": "#E3A45E",
+        "L": "#F0C98E",
+        "W": "#5C3A26",
+        "w": "#432919",
+        "P": "#F2B49C",
+        "b": "#EE9A84",
+        "H": "#7A3E1C",
+        "i": "#A4592C",
+        "R": "#E87A3A",
+        "r": "#B95A24"
+      }
+    },
+    "albino": {
+      "label": "Albino",
+      "colors": {
+        "F": "#F3EEF2",
+        "f": "#DCD0DA",
+        "h": "#FFFFFF",
+        "L": "#FFF8FB",
+        "W": "#EDC3D1",
+        "w": "#D6A3B6",
+        "P": "#F7A1BD",
+        "b": "#F5A3BC",
+        "H": "#EDE6F0",
+        "i": "#FFFFFF",
+        "S": "#FBF3F8",
+        "s": "#E9D7E3",
+        "R": "#F27FA6",
+        "r": "#D25E86",
+        "X": "#FFFFFF"
+      },
+      "eyes": {
+        "iris": "#E0476A"
+      }
+    },
+    "pumpkin": {
+      "label": "Pumpkin",
+      "colors": {
+        "F": "#E8822A",
+        "f": "#C2651C",
+        "h": "#F5A24C",
+        "L": "#FFC777",
+        "W": "#2B2233",
+        "w": "#1C1622",
+        "P": "#FFB27A",
+        "R": "#F28C28",
+        "r": "#C96A16",
+        "G": "#7BC24A"
+      }
+    },
+    "candy": {
+      "label": "Candy",
+      "colors": {
+        "F": "#F4AFCD",
+        "f": "#E08DB2",
+        "h": "#FFD0E4",
+        "L": "#FFEFF6",
+        "W": "#8ED8C2",
+        "w": "#6DBFA8",
+        "P": "#FF8FB8",
+        "b": "#FF8FB8",
+        "H": "#7C4A8E",
+        "i": "#A673B8",
+        "R": "#FFEF9E",
+        "r": "#EDD266"
+      }
+    },
+    "starry": {
+      "label": "Starry night",
+      "colors": {
+        "F": "#4B4F96",
+        "f": "#3A3D7A",
+        "h": "#6468B5",
+        "L": "#8C90D0",
+        "W": "#1D2350",
+        "w": "#141838",
+        "R": "#3E4FB0",
+        "r": "#2E3B8A",
+        "Q": "#FFE98A",
+        "q": "#FFFFFF",
+        "H": "#1A1C3A",
+        "i": "#3E4380"
+      },
+      "body": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          "wfFFFFFFFFFfw",
+          "WWFFFFFFFFFWW",
+          "WWfFFFFFFFfWW",
+          "WWWbFFMMFbWWW",
+          ".WWfFLLTLfWW.",
+          ".W.WfLLLfW.W."
+        ],
+        "variants": {
+          "wrap": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              ".WfFFFFFFFfW.",
+              "WWWFFFFFFFWWW",
+              "WWWWQbFbWQWWW",
+              "WWwqQWWWWQwWW",
+              ".WWwWWwWWwWW.",
+              "..WWqQwWWWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "vampire": {
+            "art": [
+              ".............",
+              "....HHHHH....",
+              "...HiiHHHH...",
+              "W.HHHHHHHHH.W",
+              "WQHHSSHSSHHRW",
+              "WQSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSMMSbsRW",
+              ".WRsSSsTSsRW.",
+              ".WWQFXRXFRWW.",
+              ".WWQFXGXFQWW.",
+              "..WWFFFFFWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vsip": {
+            "art": [
+              ".............",
+              "....HHHHH....",
+              "...HiiHHHH...",
+              "W.HHHHHHHHH.W",
+              "WQHHSSHSSHHRW",
+              "WQSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSZSSbsRW",
+              ".WRsSJZJSsRW.",
+              ".WWQSJjJSRWW.",
+              ".WWQFJJJFQWW.",
+              "..WWFFFFFWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vcount": {
+            "art": [
+              "...........S.",
+              "....HHHHH..S.",
+              "...HiiHHHHWS.",
+              "W.HHHHHHHHHW.",
+              "WQHHSSHSSHHWW",
+              "WQSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbMMMSbsRW",
+              ".WRsSTMTSsRW.",
+              ".WWQFXRXFRWW.",
+              ".WWQFXGXFQWW.",
+              "..WWFFFFFWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vcloak": {
+            "art": [
+              ".............",
+              "....HHHHH....",
+              "...HiiHHHH...",
+              "W.HHHHHHHHH.W",
+              "WQHHSSHSSHHRW",
+              "WQSSSSSSSSSRW",
+              "WWSSSSSSSSSWW",
+              "WWWWwWWqwQWWW",
+              "WWWWQqWWWQWWW",
+              "WWWqQWWWWQWWW",
+              ".WWWWWwWWWWW.",
+              "..WWqQwWWWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vswirl": {
+            "art": [
+              ".............",
+              "....HHHHH....",
+              "...HiiHHHH...",
+              "R.HHHHHHHHH.R",
+              "RQHHSSHSSHHRQ",
+              "RQSSSSSSSSSRR",
+              "RRSSSSSSSSSRR",
+              "RRsSbSMMSbsRR",
+              "RRRsSSsTSsRQR",
+              "QRRQFXRXFRRQR",
+              "RRRQFXGXFQRRR",
+              ".rRRFFFFFQRr."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            },
+            "behind": [
+              [
+                -4,
+                2,
+                [
+                  "...W",
+                  "..QR",
+                  ".WRQ",
+                  "WRRR",
+                  "WQRR",
+                  "WQRR",
+                  "WRRR",
+                  "WrQR",
+                  ".WrR",
+                  "W.Wr"
+                ]
+              ],
+              [
+                13,
+                2,
+                [
+                  "W...",
+                  "QW..",
+                  "QRW.",
+                  "RRRQ",
+                  "RQRQ",
+                  "RQRQ",
+                  "RRRW",
+                  "RRrW",
+                  "RrW.",
+                  "rW.q"
+                ]
+              ]
+            ]
+          },
+          "vbow": {
+            "art": [
+              ".............",
+              ".............",
+              ".............",
+              "W...HHHHH...W",
+              "WQ.HiiHHHH.RW",
+              "WQHHHHHHHHHRW",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              ".WRsbSMMSbsQW",
+              ".WWQSSsTSRWW.",
+              ".WWQFXGXFQWW.",
+              "..WWFFFFFWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                7
+              ],
+              [
+                8,
+                7
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 3
+            }
+          },
+          "flyup": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "fly": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "flydown": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "vbite": {
+            "art": [
+              ".............",
+              "....HHHHH....",
+              "...HiiHHHH...",
+              "W.HHHHHHHHH.W",
+              "WQHHSSHSSHHRW",
+              "WQSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSMMSbsRW",
+              ".WRsSSsTSsRW.",
+              ".WWQFXRXFRWW.",
+              ".WWQFXGXFQWW.",
+              "..WWFFFFFWQ.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          }
+        },
+        "side": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            ".wWFFFFFFFFFFF",
+            ".WWWFFFFFFFbMM",
+            ".WWqQFFFFLLLT.",
+            "..WWWWFFLLL...",
+            "...W.QWfLL...."
+          ],
+          "variants": {
+            "wrap": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                ".wWFFFFFFFFFFF",
+                ".WWWFFFFFFFbMM",
+                ".WWqQFFFFLLLT.",
+                "..WWWWFFLLL...",
+                "...W.QWfLL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              }
+            },
+            "vampire": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "..HHiiHHHH....",
+                ".HHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WQHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRQHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vsip": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "..HHiiHHHH....",
+                ".HHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WQHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRQHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vcount": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "..HHiiHHHH....",
+                ".HHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WQHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRQHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vcloak": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "..HHiiHHHH....",
+                ".HHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WQHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRQHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vswirl": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "..HHiiHHHH....",
+                ".HHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WQHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRQHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              },
+              "behind": [
+                [
+                  -6,
+                  1,
+                  [
+                    ".....W",
+                    "....WR",
+                    "...WRR",
+                    "..WRRR",
+                    ".WRRRR",
+                    "WQRRQR",
+                    "WRRRRR",
+                    "WrQRRQ",
+                    ".WrRRQ",
+                    "W.WrRR",
+                    "...W.r"
+                  ]
+                ]
+              ]
+            },
+            "vbow": {
+              "art": [
+                "..............",
+                "W.............",
+                "WW............",
+                "WRW...........",
+                "WQRQ..HHHH....",
+                ".WRRWHHiiHH...",
+                "..WRRHHHHHHH..",
+                "..WWRHHHHHHSS.",
+                "...WQQrHSSSSS.",
+                "...qQRrFHSSbM.",
+                "....WWFFXSSTs.",
+                "....qQFFFF...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  8
+                ]
+              ],
+              "head": {
+                "cols": [
+                  5,
+                  11
+                ],
+                "top": 4
+              }
+            },
+            "flyup": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -6,
+                  -2,
+                  [
+                    "w..........",
+                    "Www........",
+                    "WWWww......",
+                    "WWWQWww....",
+                    ".WWQWWWww..",
+                    "W..QWWqWQww",
+                    "....q..WWqw"
+                  ]
+                ]
+              ]
+            },
+            "fly": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -7,
+                  4,
+                  [
+                    ".wwwwwwwwwww",
+                    "WWQWWWWQWqWw",
+                    "WWW.WWWq.WWw",
+                    "W....WW...q."
+                  ]
+                ]
+              ]
+            },
+            "flydown": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -5,
+                  5,
+                  [
+                    "...W..WQWw",
+                    "W.QWWWWQww",
+                    ".WWWWWww..",
+                    "WWWQww....",
+                    "WWww......",
+                    "ww........"
+                  ]
+                ]
+              ]
+            },
+            "vbite": {
+              "art": [
+                "..............",
+                ".....HHHHH....",
+                "...HHiiHHHH...",
+                "..HHHHHHHHHS..",
+                ".WHHHHSHHSSSS.",
+                "WQHHHHSsSSSSS.",
+                "WRRHHHSSSSSTMT",
+                "WRQHHsSSSSbMMM",
+                "WRRRrsSSSSTMT.",
+                "WWRQrFXRX.....",
+                ".WWQrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  4
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "prince": {
+      "label": "Little prince",
+      "colors": {
+        "W": "#5B2C8C",
+        "w": "#45206E",
+        "R": "#F2C744",
+        "r": "#C99A2E",
+        "G": "#FFF1A8"
+      },
+      "wear": {
+        "head": "crown"
+      }
+    },
+    "grand": {
+      "label": "Grand Count",
+      "colors": {
+        "W": "#221C2A",
+        "w": "#141018",
+        "R": "#9A3FB6",
+        "r": "#6E2A86",
+        "G": "#E4E4EC"
+      },
+      "body": {
+        "art": [
+          ".............",
+          "..F.......F..",
+          ".FPF.....FPF.",
+          ".FPPF...FPPF.",
+          ".FPPFhhhFPPF.",
+          ".fFFFFFFFFFf.",
+          "wfFFFFFFFFFfw",
+          "WWFFFFFFFFFWW",
+          "WWfFFFFFFFfWW",
+          "WWWbFFMMFbWWW",
+          ".WWfFLLTLfWW.",
+          ".W.WfLLLfW.W."
+        ],
+        "variants": {
+          "wrap": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              ".WfFFFFFFFfW.",
+              "WWWFFFFFFFWWW",
+              "WWWWWbFbWWWWW",
+              "WWwWWWWWWWwWW",
+              ".WWwWWwWWwWW.",
+              "..WWWWwWWWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "vampire": {
+            "art": [
+              ".............",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "W.HHHHHHHHH.W",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSMMSbsRW",
+              ".WRsSSsTSsRW.",
+              ".WWRFXRXFRWW.",
+              ".WWRFXGXFRWW.",
+              "..WWFFFFFWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vsip": {
+            "art": [
+              ".............",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "W.HHHHHHHHH.W",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSZSSbsRW",
+              ".WRsSJZJSsRW.",
+              ".WWRSJjJSRWW.",
+              ".WWRFJJJFRWW.",
+              "..WWFFFFFWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vcount": {
+            "art": [
+              "...........S.",
+              "W...HHHHH..S.",
+              "WR.HiiHHHHWSW",
+              "W.HHHHHHHHHWW",
+              "WRHHSSHSSHHWW",
+              "WRSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbMMMSbsRW",
+              ".WRsSTMTSsRW.",
+              ".WWRFXRXFRWW.",
+              ".WWRFXGXFRWW.",
+              "..WWFFFFFWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vcloak": {
+            "art": [
+              ".............",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "W.HHHHHHHHH.W",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              "WWSSSSSSSSSWW",
+              "WWWWwWWWwWWWW",
+              "WWWWWWWWWWWWW",
+              "WWWWWWWWWWWWW",
+              ".WWWWWwWWWWW.",
+              "..WWWWwWWWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          },
+          "vswirl": {
+            "art": [
+              ".............",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "R.HHHHHHHHH.R",
+              "RRHHSSHSSHHRR",
+              "RRSSSSSSSSSRR",
+              "RRSSSSSSSSSRR",
+              "RRsSbSMMSbsRR",
+              "RRRsSSsTSsRRR",
+              "RRRRFXRXFRRRR",
+              "RRRRFXGXFRRRR",
+              ".rRRFFFFFRRr."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            },
+            "behind": [
+              [
+                -4,
+                2,
+                [
+                  "...W",
+                  "..WR",
+                  ".WRR",
+                  "WRRR",
+                  "WRRR",
+                  "WRRR",
+                  "WRRR",
+                  "WrRR",
+                  ".WrR",
+                  "W.Wr"
+                ]
+              ],
+              [
+                13,
+                2,
+                [
+                  "W...",
+                  "RW..",
+                  "RRW.",
+                  "RRRW",
+                  "RRRW",
+                  "RRRW",
+                  "RRRW",
+                  "RRrW",
+                  "RrW.",
+                  "rW.W"
+                ]
+              ]
+            ]
+          },
+          "vbow": {
+            "art": [
+              ".............",
+              "W...........W",
+              "WR.........RW",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "WRHHHHHHHHHRW",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              ".WRsbSMMSbsRW",
+              ".WWRSSsTSRWW.",
+              ".WWRFXGXFRWW.",
+              "..WWFFFFFWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                7
+              ],
+              [
+                8,
+                7
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 3
+            }
+          },
+          "flyup": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "fly": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "flydown": {
+            "art": [
+              ".............",
+              "..F.......F..",
+              ".FPF.....FPF.",
+              ".FPPF...FPPF.",
+              ".FPPFhhhFPPF.",
+              ".fFFFFFFFFFf.",
+              "wfFFFFFFFFFfw",
+              "WWFFFFFFFFFWW",
+              "WWfFFFFFFFfWW",
+              "WWWbFFMMFbWWW",
+              ".WWfFLLTLfWW.",
+              ".W.WfLLLfW.W."
+            ],
+            "eyes": [
+              [
+                3,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "head": {
+              "cols": [
+                3,
+                9
+              ],
+              "top": 4
+            }
+          },
+          "vbite": {
+            "art": [
+              ".............",
+              "W...HHHHH...W",
+              "WR.HiiHHHH.RW",
+              "W.HHHHHHHHH.W",
+              "WRHHSSHSSHHRW",
+              "WRSSSSSSSSSRW",
+              "WRSSSSSSSSSRW",
+              "WRsSbSMMSbsRW",
+              ".WRsSSsTSsRW.",
+              ".WWRFXRXFRWW.",
+              ".WWRFXGXFRWW.",
+              "..WWFFFFFWW.."
+            ],
+            "eyes": [
+              [
+                3,
+                5
+              ],
+              [
+                8,
+                5
+              ]
+            ],
+            "head": {
+              "cols": [
+                2,
+                10
+              ],
+              "top": 1
+            }
+          }
+        },
+        "side": {
+          "art": [
+            "..............",
+            "....F...FF....",
+            "...FF..FPPF...",
+            "...FfF.FPPF...",
+            "...fFFFFPPFF..",
+            "..fFFFFFFFFFF.",
+            "..fFFFFFFFFFF.",
+            ".wWFFFFFFFFFFF",
+            ".WWWFFFFFFFbMM",
+            ".WWWWFFFFLLLT.",
+            "..WWWWFFLLL...",
+            "...W.WWfLL...."
+          ],
+          "variants": {
+            "wrap": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                ".wWFFFFFFFFFFF",
+                ".WWWFFFFFFFbMM",
+                ".WWWWFFFFLLLT.",
+                "..WWWWFFLLL...",
+                "...W.WWfLL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              }
+            },
+            "vampire": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "WWHHiiHHHH....",
+                "WHHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WRHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRRHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vsip": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "WWHHiiHHHH....",
+                "WHHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WRHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRRHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vcount": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "WWHHiiHHHH....",
+                "WHHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WRHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRRHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vcloak": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "WWHHiiHHHH....",
+                "WHHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WRHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRRHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            },
+            "vswirl": {
+              "art": [
+                "..............",
+                "....HHHHH.....",
+                "WWHHiiHHHH....",
+                "WHHHHHHHHHS...",
+                "WWHHHSHHSSSS..",
+                "WRHHHSsSSSSSS.",
+                "WRRHHsSSSSSSSS",
+                "WRRHHsSSSSbMs.",
+                "WRRRrsSSSSsT..",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              },
+              "behind": [
+                [
+                  -6,
+                  1,
+                  [
+                    ".....W",
+                    "....WR",
+                    "...WRR",
+                    "..WRRR",
+                    ".WRRRR",
+                    "WRRRRR",
+                    "WRRRRR",
+                    "WrRRRR",
+                    ".WrRRR",
+                    "W.WrRR",
+                    "...W.r"
+                  ]
+                ]
+              ]
+            },
+            "vbow": {
+              "art": [
+                "WR............",
+                "W.............",
+                "WW............",
+                "WRW...........",
+                "WRRW..HHHH....",
+                ".WRRWHHiiHH...",
+                "..WRRHHHHHHH..",
+                "..WWRHHHHHHSS.",
+                "...WWRrHSSSSS.",
+                "...WWRrFHSSbM.",
+                "....WWFFXSSTs.",
+                "....WWFFFF...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  8
+                ]
+              ],
+              "head": {
+                "cols": [
+                  5,
+                  11
+                ],
+                "top": 4
+              }
+            },
+            "flyup": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -6,
+                  -2,
+                  [
+                    "w..........",
+                    "Www........",
+                    "WWWww......",
+                    "WWWWWww....",
+                    ".WWWWWWww..",
+                    "W..WWWWWWww",
+                    "....W..WWWw"
+                  ]
+                ]
+              ]
+            },
+            "fly": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -7,
+                  4,
+                  [
+                    ".wwwwwwwwwww",
+                    "WWWWWWWWWWWw",
+                    "WWW.WWWW.WWw",
+                    "W....WW...W."
+                  ]
+                ]
+              ]
+            },
+            "flydown": {
+              "art": [
+                "..............",
+                "....F...FF....",
+                "...FF..FPPF...",
+                "...FfF.FPPF...",
+                "...fFFFFPPFF..",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFF.",
+                "..fFFFFFFFFFFF",
+                "..fFFFFFFFFbMM",
+                "..ffFFFFFLLLT.",
+                "...ffFFFLLL...",
+                "....fffffL...."
+              ],
+              "eyes": [
+                [
+                  9,
+                  5
+                ]
+              ],
+              "head": {
+                "cols": [
+                  4,
+                  11
+                ],
+                "top": 4
+              },
+              "behind": [
+                [
+                  -5,
+                  5,
+                  [
+                    "...W..WWWw",
+                    "W.WWWWWWww",
+                    ".WWWWWww..",
+                    "WWWWww....",
+                    "WWww......",
+                    "ww........"
+                  ]
+                ]
+              ]
+            },
+            "vbite": {
+              "art": [
+                "..............",
+                ".....HHHHH....",
+                ".W.HHiiHHHH...",
+                "WWHHHHHHHHHS..",
+                "WWHHHHSHHSSSS.",
+                "WRHHHHSsSSSSS.",
+                "WRRHHHSSSSSTMT",
+                "WRRHHsSSSSbMMM",
+                "WRRRrsSSSSTMT.",
+                "WWRRrFXRX.....",
+                ".WWRrFFXF.....",
+                "..WWwFFFF....."
+              ],
+              "eyes": [
+                [
+                  8,
+                  4
+                ]
+              ],
+              "head": {
+                "cols": [
+                  2,
+                  10
+                ],
+                "top": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "evil": {
+    "colors": {
+      "R": "#C0001A",
+      "r": "#7E0010"
+    }
+  }
+}

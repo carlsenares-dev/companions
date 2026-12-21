@@ -1,0 +1,696 @@
+{
+  "id": "hermes",
+  "name": "Hermes",
+  "group": "Mythology",
+  "about": "Hermes, the cheerful messenger of the gods: chestnut curls under a golden winged petasos, an ivory tunic, a short teal traveller's cloak, winged sandals and a caduceus with two intertwined snakes. He skims through the air, takes shortcuts at crossroads, delivers sealed messages, plays his tortoise-shell lyre, hides his cattle's tracks and guides little souls. He naps wrapped in his cloak beside his travel bag. Own outfits: Mercury, Argeiphontes, Shepherd and Psychopompos.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".F.........F.",
+      ".Ff..BBB..fF.",
+      "..FfBbbbBfF..",
+      ".DbbbbbbbbbD.",
+      "..hHHHHHHHh..",
+      ".hHhHHSHHhHh.",
+      ".hHSSSSSSSHh.",
+      ".hSSSSSSSSSh.",
+      ".hSSSSsSSSSh.",
+      ".hScSSsSScSh.",
+      "..SSSkkSSSS..",
+      "...sSSSSSs...",
+      "...PSsssSS...",
+      "..PPGMMMMSs..",
+      "..PpMMmMMSS..",
+      "..pPGGGGGGp..",
+      "...MmmMmM....",
+      "...mMmMmM...."
+    ],
+    "palette": {
+      "Y": "#FFF0A2",
+      "G": "#F5C34B",
+      "g": "#B77B23",
+      "W": "#FFFFFF",
+      "w": "#DDE8EE",
+      "v": "#A9BEC9",
+      "H": "#A86B37",
+      "h": "#764824",
+      "e": "#50321D",
+      "S": "#F7D2B4",
+      "s": "#DFA681",
+      "c": "#EFAD98",
+      "k": "#BC6653",
+      "P": "#36A9A1",
+      "p": "#237D82",
+      "d": "#195661",
+      "M": "#FAF4E1",
+      "m": "#DFD1B2",
+      "n": "#B7A17F",
+      "N": "#906039",
+      "l": "#604024",
+      "I": "#FFFFFF",
+      "Q": "#FFF2B8",
+      "A": "#F5D36B",
+      "C": "#55C9BE",
+      "Z": "#287E88",
+      "T": "#B88950",
+      "t": "#79562F",
+      "R": "#CD5945",
+      "r": "#913D36",
+      "B": "#FFF0A2",
+      "b": "#F5C34B",
+      "D": "#B77B23",
+      "F": "#FFFFFF",
+      "f": "#DDE8EE"
+    },
+    "main": "P",
+    "paint": [
+      "P",
+      "p",
+      "d",
+      "M",
+      "m",
+      "n"
+    ],
+    "tones": {
+      "P": 0,
+      "p": -0.13,
+      "d": -0.25,
+      "M": 0.35,
+      "m": 0.23,
+      "n": 0.1
+    },
+    "eyes": {
+      "style": "block",
+      "at": [
+        [
+          3,
+          7
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "white": "#FFFFFF",
+      "iris": "#367F83",
+      "lid": "@s"
+    },
+    "arms": {
+      "style": "block",
+      "row": 13,
+      "at": 2,
+      "width": 2,
+      "length": 4,
+      "sleeve": 1,
+      "color": "#FAF4E1",
+      "hand": "#F7D2B4",
+      "art": [
+        "Mm",
+        "SS",
+        "gG",
+        "SS"
+      ],
+      "artR": [
+        "SS",
+        "SS",
+        "gG",
+        "SS"
+      ],
+      "grip": "caduceus",
+      "wrist": -1.5708,
+      "upright": true,
+      "wristSide": -0.8
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        2,
+        7
+      ],
+      "width": 4,
+      "length": 4,
+      "art": [
+        ".SSs",
+        "WSSs",
+        "wGgG",
+        ".NNl"
+      ],
+      "sideArt": [
+        ".SSs",
+        "WSSs",
+        "wGgG",
+        ".NNl"
+      ]
+    },
+    "head": {
+      "cols": [
+        1,
+        11
+      ],
+      "top": 1
+    },
+    "hat": {
+      "letters": [
+        "B",
+        "b",
+        "D",
+        "F",
+        "f"
+      ],
+      "head": {
+        "cols": [
+          2,
+          10
+        ],
+        "top": 4
+      }
+    },
+    "behind": [
+      [
+        1,
+        12,
+        [
+          "pPPPPp.....",
+          "pPPPPp.....",
+          "pPPPPd.....",
+          "pPPppd.....",
+          ".pddp......"
+        ]
+      ]
+    ],
+    "side": {
+      "art": [
+        "..F..........",
+        "..FfF.BBB....",
+        "....FfbbbB...",
+        "..DbbbbbbbbD.",
+        "...hHHHHHHh..",
+        "..hHhHHhHSS..",
+        "..hHHHHSSSSS.",
+        "..hHhHSSSSSS.",
+        "...hHHSSSSSSs",
+        "....hHSSScSS.",
+        ".....sSSSSkS.",
+        "......sSSSS..",
+        "...pPGSSs....",
+        "...pPPMMSS...",
+        "...pPdMmSS...",
+        "...ppGGGGg...",
+        "....MMmMm....",
+        "....mMmMm...."
+      ],
+      "eyes": [
+        [
+          10,
+          7
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        5,
+        5
+      ],
+      "armCol": 7,
+      "back": {
+        "col": 3,
+        "rows": [
+          12,
+          17
+        ]
+      },
+      "head": {
+        "cols": [
+          3,
+          11
+        ],
+        "top": 1
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            3,
+            10
+          ],
+          "top": 4
+        }
+      },
+      "nose": [
+        12,
+        8
+      ],
+      "tail": {
+        "at": [
+          3,
+          12
+        ],
+        "angle": 18,
+        "art": [
+          "Pp",
+          "Pp",
+          "Pd"
+        ],
+        "tip": {
+          "angle": 12,
+          "art": [
+            "pd",
+            "pd"
+          ]
+        }
+      }
+    }
+  },
+  "items": {
+    "caduceus": {
+      "art": [
+        "W...Y...W",
+        "wW..G..Ww",
+        ".wWgGgWw.",
+        "..g.G.g..",
+        "..CgGgC..",
+        "..G.G.G..",
+        "...gGg...",
+        "..g.G.g..",
+        "..G.G.G..",
+        "...gGg...",
+        "....G....",
+        "....G....",
+        "....g....",
+        "....G....",
+        "....G....",
+        "....g...."
+      ],
+      "grip": [
+        3,
+        12
+      ],
+      "front": true
+    },
+    "lyre": {
+      "art": [
+        "G.....G",
+        "gG...Gg",
+        ".GMGMG.",
+        ".GtMtG.",
+        ".GtMtG.",
+        ".tTtTt.",
+        "tTHTTTt",
+        ".tTTTt.",
+        "..ttt.."
+      ],
+      "grip": [
+        3,
+        7
+      ],
+      "front": true
+    },
+    "bag": {
+      "art": [
+        "..ttt..",
+        ".t...t.",
+        "tTTTTTt",
+        "tTYGTTt",
+        "tTTGTTt",
+        ".ttttt."
+      ],
+      "grip": [
+        3,
+        5
+      ]
+    }
+  },
+  "moves": {
+    "walk": "talaria",
+    "pace": 1.65,
+    "travel": [
+      "talaria",
+      "crossroads"
+    ],
+    "attack": "caduceus",
+    "sleep": "waysidenap",
+    "idle": [
+      "heraldletter",
+      "tortoiselyre",
+      "cattletrick",
+      "soulguide"
+    ]
+  },
+  "fight": {
+    "tempo": 0.7
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FF543D",
+      "iris": "#FFF0CB"
+    },
+    "colors": {
+      "P": "#633354",
+      "p": "#452139",
+      "d": "#291728",
+      "G": "#F29B40",
+      "C": "#EB5353",
+      "Z": "#8A294B"
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "skins": {
+    "gold": {
+      "colors": {
+        "G": "#FFD557",
+        "g": "#B98420",
+        "W": "#FFF7D1",
+        "w": "#EED690",
+        "v": "#BA9C55",
+        "b": "#FFD557",
+        "D": "#B98420",
+        "F": "#FFF7D1",
+        "f": "#EED690"
+      }
+    },
+    "rainbow": {
+      "colors": {
+        "M": "#FFF9EA",
+        "m": "#E4D9C5",
+        "n": "#BBA98D",
+        "W": "#FFFFFF",
+        "w": "#DDE8EE",
+        "F": "#FFFFFF",
+        "f": "#DDE8EE"
+      }
+    },
+    "sparkle": {
+      "colors": {
+        "M": "#FFF8F0",
+        "m": "#E6D8DB",
+        "n": "#BBA2B6",
+        "W": "#FFFFFF",
+        "w": "#ECE0F7",
+        "F": "#FFFFFF",
+        "f": "#ECE0F7"
+      }
+    },
+    "mercury": {
+      "label": "Mercury",
+      "colors": {
+        "P": "#C64E45",
+        "p": "#983B3C",
+        "d": "#642B32",
+        "Y": "#FFFFFF",
+        "G": "#D6DFE5",
+        "g": "#8794A5",
+        "M": "#FFF6E7",
+        "m": "#E3D3BA",
+        "B": "#FFFFFF",
+        "b": "#D6DFE5",
+        "D": "#8794A5"
+      },
+      "body": {
+        "art": [
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          "..DbbbbbbbD..",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGSSSSSs..",
+          "..PpSSsSSSS..",
+          "..pPGGGGGGp..",
+          "...MmmMmM....",
+          "...mMmMmM...."
+        ],
+        "side": {
+          "art": [
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "...DbbbbbbD..",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPSSSS...",
+            "...pPdSsSS...",
+            "...ppGGGGg...",
+            "....MMmMm....",
+            "....mMmMm...."
+          ]
+        }
+      }
+    },
+    "argeiphontes": {
+      "label": "Argeiphontes",
+      "colors": {
+        "P": "#304A8B",
+        "p": "#233663",
+        "d": "#17223E",
+        "Y": "#E4E8FF",
+        "G": "#BFC9EE",
+        "g": "#7A87BC",
+        "H": "#644938",
+        "h": "#423027",
+        "C": "#A5C0FF",
+        "Z": "#586BB6",
+        "B": "#E4E8FF",
+        "b": "#BFC9EE",
+        "D": "#7A87BC"
+      },
+      "body": {
+        "art": [
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          ".DbbbBbBbbbD.",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGMMMMSs..",
+          "..PYMMmMMSS..",
+          "..pPGGGGGGp..",
+          "...MYmMmM....",
+          "...mMmMmM...."
+        ],
+        "behind": [
+          [
+            1,
+            12,
+            [
+              "pPPPPp.....",
+              "pPYPPp.....",
+              "pPPPPd.....",
+              "pPPYpd.....",
+              ".pddp......"
+            ]
+          ]
+        ],
+        "side": {
+          "art": [
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "..DbbbBbBbbD.",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPYMMSS...",
+            "...pPdMmSS...",
+            "...ppGGGGg...",
+            "....MYmMm....",
+            "....mMmMm...."
+          ],
+          "tail": {
+            "at": [3, 12],
+            "angle": 18,
+            "art": [
+              "Pp",
+              "Yp",
+              "Pd"
+            ],
+            "tip": { "angle": 12, "art": ["pd", "pd"] }
+          }
+        }
+      },
+      "fx": "sparkle"
+    },
+    "shepherd": {
+      "label": "Shepherd",
+      "colors": {
+        "P": "#C69758",
+        "p": "#987345",
+        "d": "#665132",
+        "Y": "#FFE3A5",
+        "G": "#D7B16C",
+        "g": "#A58043",
+        "M": "#E8DEC3",
+        "m": "#C5B799",
+        "C": "#A6C874",
+        "Z": "#627E45",
+        "B": "#FFE3A5",
+        "b": "#D7B16C",
+        "D": "#A58043"
+      },
+      "body": {
+        "art": [
+          ".F.........F.",
+          ".Ff.......fF.",
+          "..FfBBBBBfF..",
+          "DbbbbbbbbbbbD",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGMMMMSs..",
+          "..PpMMmMMSS..",
+          "..pPtttttPp..",
+          "...MmmMmM....",
+          "...mMmMmM...."
+        ],
+        "side": {
+          "art": [
+            "..F..........",
+            "..FfF........",
+            "....FfBBBB...",
+            ".DbbbbbbbbbbD",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPMMSS...",
+            "...pPdMmSS...",
+            "...ppttttt...",
+            "....MMmMm....",
+            "....mMmMm...."
+          ]
+        }
+      },
+      "items": {
+        "caduceus": {
+          "art": [
+            "W...Y...W",
+            "wW..T..Ww",
+            ".wWtTtWw.",
+            "..t.T.t..",
+            "..CtTtC..",
+            "..T.T.T..",
+            "...tTt...",
+            "..t.T.t..",
+            "..T.T.T..",
+            "...tTt...",
+            "....T....",
+            "....T....",
+            "....t....",
+            "....T....",
+            "....T....",
+            "....t...."
+          ],
+          "grip": [
+            3,
+            12
+          ],
+          "front": true
+        }
+      }
+    },
+    "psychopompos": {
+      "label": "Psychopompos",
+      "colors": {
+        "P": "#454559",
+        "p": "#303044",
+        "d": "#1F2232",
+        "M": "#8E929F",
+        "m": "#696F80",
+        "n": "#454C60",
+        "Y": "#ECFFF5",
+        "G": "#93C8BA",
+        "g": "#52887D",
+        "S": "#E6D3C6",
+        "s": "#B9A6A5",
+        "C": "#6CE1CB",
+        "Z": "#278B90",
+        "B": "#ECFFF5",
+        "b": "#93C8BA",
+        "D": "#52887D"
+      },
+      "body": {
+        "art": [
+          ".F.........F.",
+          ".Ff..BBB..fF.",
+          "..FfBbbbBfF..",
+          ".DbbbbbbbbbD.",
+          "..hHHHHHHHh..",
+          ".hHhHHSHHhHh.",
+          ".hHSSSSSSSHh.",
+          ".hSSSSSSSSSh.",
+          ".hSSSSsSSSSh.",
+          ".hScSSsSScSh.",
+          "..SSSkkSSSS..",
+          "...sSSSSSs...",
+          "...PSsssSS...",
+          "..PPGPPPPSs..",
+          "..PpPPpPPSS..",
+          "..pPGGGGGGp..",
+          "...PppPpP....",
+          "...pPpPpP...."
+        ],
+        "side": {
+          "art": [
+            "..F..........",
+            "..FfF.BBB....",
+            "....FfbbbB...",
+            "..DbbbbbbbbD.",
+            "...hHHHHHHh..",
+            "..hHhHHhHSS..",
+            "..hHHHHSSSSS.",
+            "..hHhHSSSSSS.",
+            "...hHHSSSSSSs",
+            "....hHSSScSS.",
+            ".....sSSSSkS.",
+            "......sSSSS..",
+            "...pPGSSs....",
+            "...pPPPPSS...",
+            "...pPdPpSS...",
+            "...ppGGGGg...",
+            "....PPpPp....",
+            "....pPpPp...."
+          ]
+        }
+      }
+    }
+  }
+}

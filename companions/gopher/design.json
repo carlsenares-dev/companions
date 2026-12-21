@@ -1,0 +1,158 @@
+{
+  "id": "gopher",
+  "name": "Gopher",
+  "group": "Mascots",
+  "about": "The Go gopher (by Renee French, CC BY 3.0): light blue and round, with big googly eyes looking every which way, small ears, a beige muzzle with a dark nose and two buck teeth, stubby hands and feet. It's quick on its feet and burrows everywhere else, a mound of dirt racing along under the ground. It bursts up under pests, splits into goroutines that scurry off and come back together, pops its head up out of the ground here and there, and sleeps in its burrow. Its own skins are the official gopher colors and the classic 2009 one.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "ee..BBBBB..ee",
+      "eEBBBBBBBBBEe",
+      ".BBBBBBBBBBB.",
+      "BBWWWBBBWWWBB",
+      "BWWWWWBWWWWWB",
+      "BWWWWWBWWWWWB",
+      "BWWWWWBWWWWWB",
+      "BBWWWNNNWWWBB",
+      "BBBBMMMMMBBBB",
+      "BBBBBTkTBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      "BBBBBBBBBBBBB",
+      ".bBBBBBBBBBb.",
+      "..bbBBBBBbb.."
+    ],
+    "palette": {
+      "B": "#6CD1EF",
+      "e": "#6CD1EF",
+      "b": "#57BEDE",
+      "E": "#3E9FC0",
+      "W": "#FFFFFF",
+      "M": "#DCC8BB",
+      "N": "#2B2422",
+      "T": "#FFFFFF",
+      "k": "#B5A194"
+    },
+    "main": "B",
+    "paint": [
+      "B",
+      "b",
+      "e",
+      "E"
+    ],
+    "eyes": { "style": "pupil", "at": [[9, 4], [2, 4]], "color": "#141414", "closed": { "W": "B" } },
+    "arms": { "style": "block", "row": 10, "width": 2, "length": 2, "at": 1, "color": "#DCC8BB", "hand": "#DCC8BB" },
+    "legs": { "style": "block", "cols": [1, 9], "width": 3, "length": 1, "color": "#DCC8BB", "foot": "#DCC8BB" },
+    "head": { "cols": [3, 9], "top": 0 },
+    "clothesRow": 10,
+    "sized": {
+      "14x17": {
+        "art": [
+          "ee..BBBBBB..ee",
+          "eEBBBBBBBBBBEe",
+          ".BBBBBBBBBBBB.",
+          "BBWWWBBBBWWWBB",
+          "BWWWWWBBWWWWWB",
+          "BWWWWWBBWWWWWB",
+          "BWWWWWBBWWWWWB",
+          "BBWWWNNNNWWWBB",
+          "BBBBMMMMMMBBBB",
+          "BBBBBTkkTBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          ".bBBBBBBBBBBb.",
+          "..bbBBBBBBbb.."
+        ],
+        "eyes": [[10, 4], [2, 4]]
+      },
+      "12x19": {
+        "art": [
+          "ee..BBBB..ee",
+          "eEBBBBBBBBEe",
+          ".BBBBBBBBBB.",
+          "BBWWBBBBWWBB",
+          "BWWWWBBWWWWB",
+          "BWWWWBBWWWWB",
+          "BWWWWBBWWWWB",
+          "BWWWWBBWWWWB",
+          "BBWWBNNBWWBB",
+          "BBBBMMMMBBBB",
+          "BBBBBTTBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          "BBBBBBBBBBBB",
+          ".bBBBBBBBBb.",
+          "..bbBBBBbb.."
+        ],
+        "eyes": [[8, 5], [2, 5]]
+      }
+    },
+    "side": {
+      "art": [
+        "ee..BBBB....",
+        "eEBBBBBBB...",
+        ".BBBBBBBBB..",
+        "BBBBBBWWWB..",
+        "BBBBBWWWWWB.",
+        "BBBBBWWWWWB.",
+        "BBBBBWWWWWB.",
+        "BBBBBBWWWBNN",
+        "BBBBBBBBBMMM",
+        "BBBBBBBBBBT.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        "BBBBBBBBBBB.",
+        ".bBBBBBBBBb.",
+        "..bbBBBBbb.."
+      ],
+      "eyes": [[7, 4]],
+      "legs": [3, 7],
+      "armCol": 8,
+      "armRow": 10,
+      "head": { "cols": [3, 8], "top": 0 },
+      "back": { "col": 0, "rows": [3, 16] },
+      "mouths": [[11, 8]]
+    }
+  },
+  "outfits": ["head", "body"],
+  "moves": {
+    "walk": "profile",
+    "pace": 1.35,
+    "travel": ["burrow"],
+    "attack": "burrow",
+    "sleep": "burrow",
+    "idle": ["goroutines", "popup"]
+  },
+  "skins": {
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "B": "#D0B698",
+        "e": "#D0B698",
+        "b": "#BDA181",
+        "E": "#9C8466",
+        "M": "#A68C70",
+        "arms": "#F2ECE4",
+        "hands": "#F2ECE4",
+        "legs": "#F2ECE4",
+        "feet": "#F2ECE4"
+      }
+    },
+    "mint": { "label": "Mint", "colors": { "B": "#78E6D0", "e": "#78E6D0", "b": "#60D0BA", "E": "#42AE98" } },
+    "pink": { "label": "Pink", "colors": { "B": "#F8AADD", "e": "#F8AADD", "b": "#E893CA", "E": "#C870A8" } },
+    "violet": { "label": "Violet", "colors": { "B": "#D6BAEB", "e": "#D6BAEB", "b": "#C2A3DA", "E": "#9E7DB9" } },
+    "peach": { "label": "Peach", "colors": { "B": "#FFCFD8", "e": "#FFCFD8", "b": "#F0B6C1", "E": "#D08E9B" } }
+  }
+}

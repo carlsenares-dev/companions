@@ -1,0 +1,144 @@
+{
+  "id": "clock",
+  "name": "Ticki",
+  "group": "Apps",
+  "about": "The alarm clock, brought to life. Its hands show the real time; on the hour, or when someone is asleep, its alarm rings and wakes everyone up.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..SSS...SSS..",
+      ".SSSSSHSSSSS.",
+      "..sss.H.sss..",
+      "...RRRRRRR...",
+      "..RRWWWWWRR..",
+      ".RRWWWWWWWRR.",
+      "RRWWWWWWWWWRR",
+      "RRWWWWWWWWWRR",
+      "RRWWWWWWWWWRR",
+      "RRWWWWWWWWWRR",
+      "RRWWWWWWWWWRR",
+      ".RRWWWWWWWRR.",
+      "..RRWWWWWRR..",
+      "...RRRRRRR..."
+    ],
+    "palette": {
+      "R": "#E23B3B",
+      "W": "#F6F0E2",
+      "K": "#26262B",
+      "S": "#DCE1E8",
+      "s": "#97A0AC",
+      "H": "#5A616B"
+    },
+    "main": "R",
+    "keep": [
+      "W",
+      "K"
+    ],
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          5
+        ],
+        [
+          8,
+          5
+        ]
+      ]
+    },
+    "hands": {
+      "at": [
+        6,
+        9
+      ],
+      "letter": "K",
+      "hour": 2,
+      "minute": 3
+    },
+    "arms": {
+      "row": 9,
+      "color": "#7D8794"
+    },
+    "legs": {
+      "cols": [
+        4,
+        8
+      ],
+      "color": "#7D8794"
+    },
+    "variants": {
+      "ringL": {
+        "art": [
+          ".SSS....SSS..",
+          "SSSSSH.SSSSS.",
+          ".sss..H.sss..",
+          "...RRRRRRR...",
+          "..RRWWWWWRR..",
+          ".RRWWWWWWWRR.",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          ".RRWWWWWWWRR.",
+          "..RRWWWWWRR..",
+          "...RRRRRRR..."
+        ]
+      },
+      "ringR": {
+        "art": [
+          "..SSS....SSS.",
+          ".SSSSS.HSSSSS",
+          "..sss.H..sss.",
+          "...RRRRRRR...",
+          "..RRWWWWWRR..",
+          ".RRWWWWWWWRR.",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          "RRWWWWWWWWWRR",
+          ".RRWWWWWWWRR.",
+          "..RRWWWWWRR..",
+          "...RRRRRRR..."
+        ]
+      }
+    }
+  },
+  "moves": {
+    "attack": "alarm",
+    "sleep": "alarm",
+    "idle": [
+      "alarm"
+    ]
+  },
+  "outfits": [
+    "head"
+  ],
+  "skins": {
+    "white": {
+      "colors": {
+        "R": "#E3DFD7",
+        "W": "#FFFFFF"
+      }
+    },
+    "mint": {
+      "label": "Mint",
+      "colors": {
+        "R": "#7FCDB5"
+      }
+    },
+    "glow": {
+      "label": "Glow in the dark",
+      "colors": {
+        "R": "#2B3445",
+        "W": "#141A24",
+        "K": "#8CFFB4",
+        "S": "#5D6878",
+        "s": "#3B4452",
+        "H": "#4A5361"
+      }
+    }
+  }
+}

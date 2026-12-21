@@ -1,0 +1,703 @@
+{
+  "id": "easter-bunny",
+  "name": "Easter Bunny",
+  "group": "Holidays",
+  "about": "The Easter Bunny: a soft white bunny with long ears, a pink nose that never stops twitching, a sky-blue bow and a cotton tail. It hops along, bounds off in big hops, or goes down a rabbit hole and pops up out of another, ears first. It hides painted eggs around the screen in tufts of grass, and the others on screen hunt for them; it paints eggs with a little brush (now and then a chick hatches out of one), jumps for joy, and naps curled up in its basket on straw. A pest gets an egg bowled at it, or a carrot, which it then munches.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..LW.......LW..",
+      ".LWPw.....LPWw.",
+      ".LWPw.....LPWw.",
+      "..LWPw...LPWw..",
+      "..LWPw...LPWw..",
+      "...LPw...LPw...",
+      "...LWWLLLWWw...",
+      "..LWWWWWWWWWw..",
+      ".LWWWWWWWWWWWw.",
+      ".WWWWWWWWWWWWWw",
+      "LWWWWWWWWWWWWWw",
+      "WWBBWWWNWWWBBWw",
+      "wWWWWWMWMWWWWWw",
+      ".wwWRRWWWRRWww.",
+      "..wWRRRrRRRWw..",
+      "..wWRRWWWRRWw..",
+      "...LWWwvwLWWw.."
+    ],
+    "palette": {
+      "W": "#F7F2EC",
+      "L": "#FFFFFF",
+      "w": "#E2D7CC",
+      "v": "#CBBBAC",
+      "P": "#F6B3C4",
+      "N": "#F07C9B",
+      "n": "#F7A9BC",
+      "M": "#A67C82",
+      "B": "#FFCFD8",
+      "R": "#8FCBF2",
+      "r": "#5AA6DE"
+    },
+    "main": "W",
+    "paint": ["W", "L", "w", "v"],
+    "eyes": { "style": "bead", "at": [[4, 8], [9, 8]], "color": "#2B2026" },
+    "arms": { "style": "none", "row": 13 },
+    "legs": { "style": "block", "cols": [3, 9], "width": 3, "length": 1, "art": ["Wwv"] },
+    "head": { "cols": [3, 11], "top": 6 },
+    "paws": [7, 14],
+    "cycle": {
+      "variants": [
+        "", "", "", "", "", "", "", "", "", "", "", "", "twitch", "", "twitch", "", "", "", "", "", "", "",
+        "", "", "", "", "", "", "twitch", "", "twitch", "", "twitch", "", "", ""
+      ],
+      "every": 140
+    },
+    "variants": {
+      "twitch": {
+        "art": [
+          "..LW.......LW..",
+          ".LWPw.....LPWw.",
+          ".LWPw.....LPWw.",
+          "..LWPw...LPWw..",
+          "..LWPw...LPWw..",
+          "...LPw...LPw...",
+          "...LWWLLLWWw...",
+          "..LWWWWWWWWWw..",
+          ".LWWWWWWWWWWWw.",
+          ".WWWWWWWWWWWWWw",
+          "LWWWWWWWWWWWWWw",
+          "WWBBWWnNnWWBBWw",
+          "wWWWWWMWMWWWWWw",
+          ".wwWRRWWWRRWww.",
+          "..wWRRRrRRRWw..",
+          "..wWRRWWWRRWw..",
+          "...LWWwvwLWWw.."
+        ]
+      },
+      "nap": {
+        "art": [
+          "...............",
+          "...............",
+          "...............",
+          "...............",
+          "...............",
+          "..LWWw...LWWw..",
+          ".LWPPWWLLWPPWw.",
+          ".WPPwWWWWWwPPWw",
+          "LWPwWWWWWWWwPWw",
+          "LWwWWWWWWWWWwWw",
+          "LWWWWWWWWWWWWWw",
+          "WWBBWWWNWWWBBWw",
+          "wWWWWWMWMWWWWWw",
+          ".wwWRRWWWRRWww.",
+          "..wWRRRrRRRWw..",
+          "..wWRRWWWRRWw..",
+          "...LWWwvwLWWw.."
+        ]
+      }
+    },
+    "sized": {
+      "16x16": {
+        "art": [
+          "..LW........LW..",
+          ".LWPw......LPWw.",
+          ".LWPw......LPWw.",
+          "..LWPw....LPWw..",
+          "...LPw....LPw...",
+          "...LWWLLLLWWw...",
+          "..LWWWWWWWWWWw..",
+          ".LWWWWWWWWWWWWw.",
+          ".WWWWWWWWWWWWWWw",
+          "LWWWWWWWWWWWWWWw",
+          "WWBBWWWNNWWWBBWw",
+          "wWWWWWMWWMWWWWWw",
+          ".wwWRRWWWWRRWww.",
+          "..wWRRRrrRRRWw..",
+          "..wWRRWWWWRRWw..",
+          "...LWWwvvwLWWw.."
+        ],
+        "eyes": [[4, 7], [10, 7]]
+      },
+      "14x18": {
+        "art": [
+          "..LW......LW..",
+          ".LWPw....LPWw.",
+          ".LWPw....LPWw.",
+          ".LWPw....LPWw.",
+          "..LWPw..LPWw..",
+          "..LWPw..LPWw..",
+          "...LPw..LPw...",
+          "...LWWLLWWw...",
+          "..LWWWWWWWWw..",
+          ".LWWWWWWWWWWw.",
+          ".WWWWWWWWWWWWw",
+          "LWWWWWWWWWWWWw",
+          "WWBBWWNWWWBBWw",
+          "wWWWWMWMWWWWWw",
+          ".wwWRRWWRRWww.",
+          "..wWRRrRRRWw..",
+          "..wWRRWWRRWw..",
+          "...LWwvvwLWw.."
+        ],
+        "eyes": [[3, 9], [9, 9]]
+      }
+    },
+    "side": {
+      "art": [
+        ".....LW..........",
+        "....LWPw.........",
+        "....LWPw.........",
+        ".....LWPw........",
+        ".....LWPw........",
+        "......LPw........",
+        "......LWWWLLw....",
+        ".....LWWWWWWWWw..",
+        "....LWWWWWWWWWWw.",
+        "..LLWWWWWWWWWWWWw",
+        "LLWWWWWWWWWWWWWWW",
+        "LLwWWWWWWWWWWBWWN",
+        "LLwWWWWWWWWWWWWM.",
+        "wwWWWWWWWWWWrRRw.",
+        ".wWWWWWWWWWWRWw..",
+        "..wwWWWWWWWWWw...",
+        "..LWWWWWwvLWWw..."
+      ],
+      "eyes": [[11, 8]],
+      "legs": [3, 10],
+      "head": { "cols": [6, 15], "top": 6 },
+      "back": { "col": 1, "rows": [9, 14] },
+      "paws": [14, 14],
+      "mouths": [[15, 12]],
+      "variants": {
+        "twitch": {
+          "art": [
+            ".....LW..........",
+            "....LWPw.........",
+            "....LWPw.........",
+            ".....LWPw........",
+            ".....LWPw........",
+            "......LPw........",
+            "......LWWWLLw....",
+            ".....LWWWWWWWWw..",
+            "....LWWWWWWWWWWw.",
+            "..LLWWWWWWWWWWWWw",
+            "LLWWWWWWWWWWWWWWn",
+            "LLwWWWWWWWWWWBWWN",
+            "LLwWWWWWWWWWWWWM.",
+            "wwWWWWWWWWWWrRRw.",
+            ".wWWWWWWWWWWRWw..",
+            "..wwWWWWWWWWWw...",
+            "..LWWWWWwvLWWw..."
+          ]
+        },
+        "leap": {
+          "art": [
+            "......LLWw..........",
+            "....LWPPPWWw........",
+            ".......LLWWWWWLLw...",
+            "........LWWWWWWWWw..",
+            "......LWWWWWWWWWWWw.",
+            "....LWWWWWWWWWWWWWWW",
+            "..LWWWWWWWWWWWWWBWWN",
+            ".LWWWWWWWWWWWWWWWWM.",
+            "LWWWWWWWWWWWWrRRWw..",
+            "wWWWWWWWWWWWWRWWw...",
+            "wvWWWWWWWWWWWWWw....",
+            "LWv.wwwwwww.LWWWw...",
+            "wv...........wvvw..."
+          ],
+          "eyes": [[14, 3]],
+          "paws": [16, 7]
+        }
+      },
+      "sized": {
+        "18x16": {
+          "art": [
+            "....LW............",
+            "...LWPw...........",
+            "....LWPw..........",
+            "....LWPw..........",
+            ".....LPWw.........",
+            "......LWWWWLLw....",
+            ".....LWWWWWWWWWw..",
+            "....LWWWWWWWWWWWw.",
+            "..LLWWWWWWWWWWWWWw",
+            "LLWWWWWWWWWWWWWWWW",
+            "LLwWWWWWWWWWWWBWWN",
+            "LLwWWWWWWWWWWWWWM.",
+            "wwWWWWWWWWWWWrRRw.",
+            ".wWWWWWWWWWWWRWw..",
+            "..wwWWWWWWWWWWw...",
+            "..LWWWWWWwvLWWw..."
+          ],
+          "eyes": [[12, 7]]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "bunnyhop",
+    "hop": "bunnyhop",
+    "travel": ["bunnyhop", "rabbithole"],
+    "no": ["lean"],
+    "attack": "eggroll",
+    "sleep": "basketnap",
+    "idle": ["egghunt", "paintegg", "binky"]
+  },
+  "skins": {
+    "black": { "eyes": { "white": "#2A2A30" } },
+    "chocolate": {
+      "label": "Chocolate bunny",
+      "colors": {
+        "F": "#E2B33E",
+        "G": "#FFE89A",
+        "H": "#F0C65A",
+        "f": "#B8872B",
+        "d": "#8E6420",
+        "c": "#5A3418",
+        "C": "#7A4424",
+        "R": "#D8343F",
+        "r": "#A3202C"
+      },
+      "eyes": { "iris": "#4A2A14", "white": "#FFE89A" },
+      "fx": "gold",
+      "body": {
+        "art": [
+          "...........GF..",
+          "..........GfFf.",
+          "..CC......GfFf.",
+          "..Gfff...GfFf..",
+          "..GFff...GfHf..",
+          "...Gff...Gff...",
+          "...GFFGGGFFf...",
+          "..GFfHFFFFFFf..",
+          ".GfHFFFFFFFfHf.",
+          ".HFFFFFFFfHFFFf",
+          "GFFFFFFfHFFFFFf",
+          "FFFFFfHcFFFFFFf",
+          "fFFfHFcFcFFFfHf",
+          ".ffFRRFFFRRHff.",
+          "..fFRRRrRRRFf..",
+          "..fFRRfHFRRFf..",
+          "...GfHfdfGFFf.."
+        ],
+        "legs": { "art": ["Ffd"] },
+        "variants": {
+          "twitch": {
+            "art": [
+              "...........GF..",
+              "..........GfFf.",
+              "..CC......GfFf.",
+              "..Gfff...GfFf..",
+              "..GFff...GfHf..",
+              "...Gff...Gff...",
+              "...GFFGGGFFf...",
+              "..GFfHFFFFFFf..",
+              ".GfHFFFFFFFfHf.",
+              ".HFFFFFFFfHFFFf",
+              "GFFFFFFfHFFFFFf",
+              "FFFFFfcccFFFFFf",
+              "fFFfHFcFcFFFfHf",
+              ".ffFRRFFFRRHff.",
+              "..fFRRRrRRRFf..",
+              "..fFRRfHFRRFf..",
+              "...GfHfdfGFFf.."
+            ]
+          },
+          "nap": {
+            "art": [
+              "...............",
+              "...............",
+              "...............",
+              "...............",
+              "...............",
+              "..GFFf...GFFf..",
+              ".GFffFfGGFffFf.",
+              ".FfffHFFFFfffff",
+              "GCCcFFFFFFFffFf",
+              "GCcFFFFFFfHFfFf",
+              "GFFFFFFfHFFFFFf",
+              "FFFFFfHcFFFFFFf",
+              "fFFfHFcFcFFFfHf",
+              ".ffFRRFFFRRHff.",
+              "..fFRRRrRRRFf..",
+              "..fFRRfHFRRFf..",
+              "...GfHfdfGFFf.."
+            ]
+          }
+        },
+        "sized": {
+          "16x16": {
+            "art": [
+              "............GF..",
+              "...........GfFf.",
+              "..CC.......GfFf.",
+              "..Gfff....Gfff..",
+              "...Gff....Gff...",
+              "...GFFGGGGFFf...",
+              "..GFFFfHFFFFFf..",
+              ".GFFfHFFFFFFFff.",
+              ".FfHFFFFFFFfHFFf",
+              "GHFFFFFFFfHFFFFf",
+              "FFFFFFFccFFFFFFf",
+              "fFFFFfcFFcFFFFff",
+              ".fffRRFFFFRRfff.",
+              "..fFRRRrrRRRFf..",
+              "..fFRRFFfHRRFf..",
+              "...GFFfddfGFFf.."
+            ],
+            "eyes": [[4, 7], [10, 7]]
+          },
+          "14x18": {
+            "art": [
+              "..........GF..",
+              ".........GfFf.",
+              "..CC.....GfFf.",
+              ".GFff....GfFf.",
+              "..GFff..Gfff..",
+              "..GFff..GfFf..",
+              "...Gff..Gff...",
+              "...GfHGGFFf...",
+              "..GHFFFFFFFf..",
+              ".GFFFFFFFfHFf.",
+              ".FFFFFFfHFFFFf",
+              "GFFFFfHFFFFFFf",
+              "FFFFHFcFFFFFff",
+              "ffHFFcFcFFfHFf",
+              ".ffFRRFFRRFff.",
+              "..fFRRrRRRFf..",
+              "..fFRRFFRRFf..",
+              "...GFfddfGFf.."
+            ],
+            "eyes": [[3, 9], [9, 9]]
+          }
+        },
+        "side": {
+          "art": [
+            ".................",
+            ".................",
+            ".....CC..........",
+            ".....GFff........",
+            ".....GFff........",
+            "......Gff........",
+            "......GHFFGGf....",
+            ".....GFFFFFFFff..",
+            "....GFFFFFFfHFFf.",
+            "..GGFFFFFfHFFFFFf",
+            "GGFFFFFfHFFFFFFFf",
+            "GGfFFfHFFFFFFFfHc",
+            "GGffHFFFFFFFfHFc.",
+            "ffHFFFFFFFfHrRRf.",
+            ".fFFFFFFfHFFRFf..",
+            "..ffFFfHFFFFFf...",
+            "..GFfHFFfdGFFf..."
+          ],
+          "variants": {
+            "twitch": {
+              "art": [
+                ".................",
+                ".................",
+                ".....CC..........",
+                ".....GFff........",
+                ".....GFff........",
+                "......Gff........",
+                "......GHFFGGf....",
+                ".....GFFFFFFFff..",
+                "....GFFFFFFfHFFf.",
+                "..GGFFFFFfHFFFFFf",
+                "GGFFFFFfHFFFFFFFc",
+                "GGfFFfHFFFFFFFfHc",
+                "GGffHFFFFFFFfHFc.",
+                "ffHFFFFFFFfHrRRf.",
+                ".fFFFFFFfHFFRFf..",
+                "..ffFFfHFFFFFf...",
+                "..GFfHFFfdGFFf..."
+              ]
+            },
+            "leap": {
+              "art": [
+                "........Ff..........",
+                ".....CCffFFf........",
+                ".......GGFFFFFGGf...",
+                "........GFFFfHFFFf..",
+                "......GFFFfHFFFFFFf.",
+                "....GFFFfHFFFFFFFfHF",
+                "..GFFFfHFFFFFFFfFFFc",
+                ".GFFfHFFFFFFFfHFFFc.",
+                "GFfHFFFFFFFfHrRRFf..",
+                "fHFFFFFFFfHFFRFFf...",
+                "fdFFFFFfHFFFFFFf....",
+                "GFd.fffffff.GFfHf...",
+                "fd...........fddf..."
+              ],
+              "eyes": [[14, 3]],
+              "paws": [16, 7]
+            }
+          },
+          "sized": {
+            "18x16": {
+              "art": [
+                "..................",
+                "..................",
+                ".....CC...........",
+                "....GFff..........",
+                ".....GfFf.........",
+                "......GFfHFGGf....",
+                ".....GfHFFFFFFFf..",
+                "....GHFFFFFFFfHFf.",
+                "..GGFFFFFFFfHFFFFf",
+                "GGFFFFFFFfHFFFFFFF",
+                "GGfFFFFfHFFFFFFFfc",
+                "GGfFFfHFFFFFFFfHc.",
+                "ffFfHFFFFFFFfrRRf.",
+                ".fHFFFFFFFfHFRFf..",
+                "..ffFFFFfHFFFFf...",
+                "..GFFFfHFfdGFFf..."
+              ],
+              "eyes": [[12, 7]]
+            }
+          }
+        }
+      }
+    },
+    "meadow": {
+      "label": "Spring meadow",
+      "colors": {
+        "R": "#8FD9A0",
+        "r": "#5BB878",
+        "k": "#F7A1C4",
+        "y": "#FFE066",
+        "q": "#FFFFFF",
+        "u": "#8FCBF2",
+        "e": "#6DBB4A"
+      },
+      "body": {
+        "art": [
+          "..LW.......LW..",
+          ".LWPw.....LPWw.",
+          ".LWPw.....LPWw.",
+          "..LWPw...LPWw..",
+          "..LWPw...LPWw..",
+          "..eLPwy.kLPwe..",
+          "...keyeqeuek...",
+          "..LWWWWWWWWWw..",
+          ".LWWWWWWWWWWWw.",
+          ".WWWWWWWWWWWWWw",
+          "LWWWWWWWWWWWWWw",
+          "WWBBWWWNWWWBBWw",
+          "wWWWWWMWMWWWWWw",
+          ".wwWRRWWWRRWww.",
+          "..wWRRRrRRRWw..",
+          "..wWRRWWWRRWw..",
+          "...LWWwvwLWWw.."
+        ],
+        "variants": {
+          "twitch": {
+            "art": [
+              "..LW.......LW..",
+              ".LWPw.....LPWw.",
+              ".LWPw.....LPWw.",
+              "..LWPw...LPWw..",
+              "..LWPw...LPWw..",
+              "..eLPwy.kLPwe..",
+              "...keyeqeuek...",
+              "..LWWWWWWWWWw..",
+              ".LWWWWWWWWWWWw.",
+              ".WWWWWWWWWWWWWw",
+              "LWWWWWWWWWWWWWw",
+              "WWBBWWnNnWWBBWw",
+              "wWWWWWMWMWWWWWw",
+              ".wwWRRWWWRRWww.",
+              "..wWRRRrRRRWw..",
+              "..wWRRWWWRRWw..",
+              "...LWWwvwLWWw.."
+            ]
+          },
+          "nap": {
+            "art": [
+              "...............",
+              "...............",
+              "...............",
+              "...............",
+              "...............",
+              "..LWWwy.kLWWw..",
+              ".LWPkeyeqeuPWw.",
+              ".WPPwWWWWWwPPWw",
+              "LWPwWWWWWWWwPWw",
+              "LWwWWWWWWWWWwWw",
+              "LWWWWWWWWWWWWWw",
+              "WWBBWWWNWWWBBWw",
+              "wWWWWWMWMWWWWWw",
+              ".wwWRRWWWRRWww.",
+              "..wWRRRrRRRWw..",
+              "..wWRRWWWRRWw..",
+              "...LWWwvwLWWw.."
+            ]
+          }
+        },
+        "sized": {
+          "16x16": {
+            "art": [
+              "..LW........LW..",
+              ".LWPw......LPWw.",
+              ".LWPw......LPWw.",
+              "..LWPw....LPWw..",
+              "...LPwy..kLPw...",
+              "...keyeqeueke...",
+              "..LWWWWWWWWWWw..",
+              ".LWWWWWWWWWWWWw.",
+              ".WWWWWWWWWWWWWWw",
+              "LWWWWWWWWWWWWWWw",
+              "WWBBWWWNNWWWBBWw",
+              "wWWWWWMWWMWWWWWw",
+              ".wwWRRWWWWRRWww.",
+              "..wWRRRrrRRRWw..",
+              "..wWRRWWWWRRWw..",
+              "...LWWwvvwLWWw.."
+            ],
+            "eyes": [[4, 7], [10, 7]]
+          },
+          "14x18": {
+            "art": [
+              "..LW......LW..",
+              ".LWPw....LPWw.",
+              ".LWPw....LPWw.",
+              ".LWPw....LPWw.",
+              "..LWPw..LPWw..",
+              "..LWPw..LPWw..",
+              "...LPwykLPw...",
+              "...keyeqeue...",
+              "..LWWWWWWWWw..",
+              ".LWWWWWWWWWWw.",
+              ".WWWWWWWWWWWWw",
+              "LWWWWWWWWWWWWw",
+              "WWBBWWNWWWBBWw",
+              "wWWWWMWMWWWWWw",
+              ".wwWRRWWRRWww.",
+              "..wWRRrRRRWw..",
+              "..wWRRWWRRWw..",
+              "...LWwvvwLWw.."
+            ],
+            "eyes": [[3, 9], [9, 9]]
+          }
+        },
+        "side": {
+          "art": [
+            ".....LW..........",
+            "....LWPw.........",
+            "....LWPw.........",
+            ".....LWPw........",
+            ".....LWPw........",
+            "......LPwq.......",
+            "......eyeqeuey...",
+            ".....kWWWWWWWWw..",
+            "....LWWWWWWWWWWw.",
+            "..LLWWWWWWWWWWWWw",
+            "LLWWWWWWWWWWWWWWW",
+            "LLwWWWWWWWWWWBWWN",
+            "LLwWWWWWWWWWWWWM.",
+            "wwWWWWWWWWWWrRRw.",
+            ".wWWWWWWWWWWRWw..",
+            "..wwWWWWWWWWWw...",
+            "..LWWWWWwvLWWw..."
+          ],
+          "variants": {
+            "twitch": {
+              "art": [
+                ".....LW..........",
+                "....LWPw.........",
+                "....LWPw.........",
+                ".....LWPw........",
+                ".....LWPw........",
+                "......LPwq.......",
+                "......eyeqeuey...",
+                ".....kWWWWWWWWw..",
+                "....LWWWWWWWWWWw.",
+                "..LLWWWWWWWWWWWWw",
+                "LLWWWWWWWWWWWWWWn",
+                "LLwWWWWWWWWWWBWWN",
+                "LLwWWWWWWWWWWWWM.",
+                "wwWWWWWWWWWWrRRw.",
+                ".wWWWWWWWWWWRWw..",
+                "..wwWWWWWWWWWw...",
+                "..LWWWWWwvLWWw..."
+              ]
+            },
+            "leap": {
+              "art": [
+                "......LLWw..........",
+                "....LWPPPWWw........",
+                ".......Leyeqeueky...",
+                ".......kLWWWWWWWWw..",
+                "......LWWWWWWWWWWWw.",
+                "....LWWWWWWWWWWWWWWW",
+                "..LWWWWWWWWWWWWWBWWN",
+                ".LWWWWWWWWWWWWWWWWM.",
+                "LWWWWWWWWWWWWrRRWw..",
+                "wWWWWWWWWWWWWRWWw...",
+                "wvWWWWWWWWWWWWWw....",
+                "LWv.wwwwwww.LWWWw...",
+                "wv...........wvvw..."
+              ],
+              "eyes": [[14, 3]],
+              "paws": [16, 7]
+            }
+          },
+          "sized": {
+            "18x16": {
+              "art": [
+                "....LW............",
+                "...LWPw...........",
+                "....LWPw..........",
+                "....LWPw..........",
+                ".....LPWw.q.......",
+                "......eyeqeueky...",
+                ".....kWWWWWWWWWw..",
+                "....LWWWWWWWWWWWw.",
+                "..LLWWWWWWWWWWWWWw",
+                "LLWWWWWWWWWWWWWWWW",
+                "LLwWWWWWWWWWWWBWWN",
+                "LLwWWWWWWWWWWWWWM.",
+                "wwWWWWWWWWWWWrRRw.",
+                ".wWWWWWWWWWWWRWw..",
+                "..wwWWWWWWWWWWw...",
+                "..LWWWWWWwvLWWw..."
+              ],
+              "eyes": [[12, 7]]
+            }
+          }
+        }
+      }
+    },
+    "lilac": {
+      "label": "Lilac",
+      "colors": {
+        "W": "#DCCBF4",
+        "L": "#F2EAFD",
+        "w": "#BEA6E6",
+        "v": "#A38AD1",
+        "P": "#F8B6D6",
+        "B": "#F9C4E0",
+        "N": "#E9789F",
+        "n": "#F4A6C3",
+        "R": "#FFEE9A",
+        "r": "#EFCB52"
+      }
+    },
+    "gold": {
+      "colors": {
+        "W": "#F2C548",
+        "L": "#FFF1B3",
+        "w": "#D7A02F",
+        "v": "#B47E1D",
+        "P": "#FFD3A6",
+        "B": "#FFC9A0",
+        "N": "#E77A5C",
+        "n": "#F2A07E",
+        "M": "#8A5A2A",
+        "R": "#FFFFFF",
+        "r": "#E2D7F0"
+      }
+    }
+  }
+}

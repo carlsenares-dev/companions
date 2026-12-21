@@ -1,0 +1,203 @@
+// Every page's settings: the one store the app keeps (src-tauri/src/settings.rs), served to the
+// runtime synchronously from the copy the page got when it started. A change made here goes to
+// the app, which saves it and passes it to every other page; a change from another page arrives
+// as `apply(key, value)` and reaches this page's runtime at once. Nothing is ever sent back that
+// didn't change here, so pages never echo each other.
+//
+// Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
+// The runtime doesn't store the size or Alive; this does, under the desktop's own keys.
+
+export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen' };
+// The app's size until one is chosen (a saved size always wins).
+export const DEFAULT_SIZE = 3;
+const MEMBERSHIP = 'onScreen';
+const OPTIONS = ['activity', 'language'];         // the runtime's own options it keeps in the store
+// Whether a click on a companion opens the settings window: one key per companion,
+// `desktop.clickOpens.<id>`, 'true' or 'false'. Until it is switched, it is on for the companions
+// of the first start (the app's default cast) and off for everyone else.
+export const CLICK_OPENS = 'desktop.clickOpens.';
+// Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
+// search box and inside apps, 'false' when switched off; the apps switched off on their own, a
+// JSON list of app keys in lower case; the apps whose web page is switched on (off until listed),
+// a list like it; the apps companions have been in, most recently seen first (`{ app, name, file,
+// web }`, `web` 'page' or 'browser' for apps that show web content; written by the app only).
+export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', apps: 'desktop.places.apps' };
+export const APPS_OFF = 'desktop.apps.off';
+export const APPS_PAGES = 'desktop.apps.pages';
+export const APPS_SEEN = 'desktop.apps.seen';
+const WEB = new Set(['page', 'browser']);
+// Apps compare without case (an executable's name on Windows).
+export const appKey = app => String(app).trim().toLowerCase();
+
+function jsonList(text) {
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+// `send(key, value)` returns a promise (the app's `store_set`). `frozen`: Alive stays off whatever
+// the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
+// click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
+// "Show over full-screen apps" until switched (the app follows the saved value itself).
+export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
+  overFullScreenDefault = false }) {
+  const cache = new Map(Object.entries(values));
+  let runtime = null, options = null, applying = 0;
+
+  // One change of a key at a time, in order: requests can overtake each other on the way, so the
+  // next waits for the one before (only the latest of those waiting is sent).
+  const sending = new Set(), waiting = new Map();
+  function push(key, value) {
+    if (sending.has(key)) { waiting.set(key, value); return; }
+    sending.add(key);
+    Promise.resolve().then(() => send(key, value)).catch(report).finally(() => {
+      sending.delete(key);
+      if (!waiting.has(key)) return;
+      const next = waiting.get(key);
+      waiting.delete(key);
+      push(key, next);
+    });
+  }
+
+  // The runtime's storage contract: synchronous string get/set.
+  const storage = {
+    get(key, fallback = null) {
+      if (key === MEMBERSHIP) return fallback;
+      return cache.has(key) ? cache.get(key) : fallback;
+    },
+    set(key, value) {
+      if (key === MEMBERSHIP) return;
+      value = String(value);
+      if (cache.get(key) === value) return;
+      cache.set(key, value);
+      if (!applying) push(key, value);
+    },
+  };
+
+  // The saved size (else the app's default) and Alive, for the runtime's options at creation.
+  function saved() {
+    const size = Number(cache.get(KEYS.size));
+    return { size: Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE, alive: !frozen && cache.get(KEYS.alive) !== 'false' };
+  }
+
+  // The runtime's size and Alive are saved when they change here (the panel's buttons).
+  function noteOptions() {
+    const now = runtime.getOptions();
+    if (options && now.size !== options.size) storage.set(KEYS.size, String(now.size));
+    if (options && now.alive !== options.alive && !frozen) storage.set(KEYS.alive, String(now.alive));
+    options = now;
+  }
+  function bind(rt) {
+    runtime = rt;
+    options = rt.getOptions();
+    return rt.on('change', change => { if (change.type === 'options') noteOptions(); });
+  }
+
+  // A change from another page: kept, and applied to the runtime without being sent again.
+  function apply(key, value) {
+    if (key === MEMBERSHIP || cache.get(key) === value) return;
+    applying++;
+    try {
+      cache.set(key, value);
+      if (!runtime) return;
+      if (key.startsWith('companion.')) {
+        const id = key.slice('companion.'.length);
+        // Unloaded companions read this cache when they arrive; a settings broadcast must not
+        // load them on every monitor. Designs already here get the change at once.
+        if (runtime.getCompanions().includes(id) && runtime.isReady(id, { moves: false })) {
+          runtime.setCompanion(id, JSON.parse(value));
+        }
+      } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
+      else if (key === KEYS.size) runtime.setOptions({ size: Number(value) });
+      else if (key === KEYS.alive && !frozen) runtime.setOptions({ alive: value !== 'false' });
+    } catch (e) {
+      report(e);
+    } finally {
+      applying--;
+      if (runtime) options = runtime.getOptions();
+    }
+  }
+
+  // A click on it opens the settings window (or not); switched in the settings window, the same
+  // on every monitor.
+  function opensSettings(id) {
+    const saved = cache.get(CLICK_OPENS + id);
+    return saved === undefined ? clickOpensByDefault.includes(id) : saved === 'true';
+  }
+  function setOpensSettings(id, on) {
+    storage.set(CLICK_OPENS + id, String(Boolean(on)));
+  }
+
+  // Whether companions stay on monitors where an app is full screen.
+  function overFullScreen() {
+    const saved = cache.get(KEYS.overFullScreen);
+    return saved === 'true' || saved === 'false' ? saved === 'true' : Boolean(overFullScreenDefault);
+  }
+  function setOverFullScreen(on) {
+    storage.set(KEYS.overFullScreen, String(Boolean(on)));
+  }
+
+  // Where companions go: `which` is 'icons', 'taskbar' or 'apps'; on until switched off.
+  function placeOn(which) {
+    if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
+    return cache.get(PLACES[which]) !== 'false';
+  }
+  function setPlace(which, on) {
+    if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
+    storage.set(PLACES[which], String(Boolean(on)));
+  }
+  // The apps listed under `key` (APPS_OFF, APPS_PAGES), as saved.
+  function appList(key) {
+    return jsonList(cache.get(key)).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
+  }
+  function setListed(listKey, app, listed) {
+    const key = appKey(app);
+    if (!key) return;
+    const list = appList(listKey).filter(a => a !== key);
+    if (listed) list.push(key);
+    storage.set(listKey, JSON.stringify(list));
+  }
+  function appOn(app) {
+    return !appList(APPS_OFF).includes(appKey(app));
+  }
+  function setAppOn(app, on) {
+    setListed(APPS_OFF, app, !on);
+  }
+  // An app's web page: off until switched on (reading it costs the app; places.rs).
+  function pageOn(app) {
+    return appList(APPS_PAGES).includes(appKey(app));
+  }
+  function setPageOn(app, on) {
+    setListed(APPS_PAGES, app, on);
+  }
+  // Every app with a switch: those companions have been in, most recently seen first, then any
+  // switched off, or with its page switched on, that the list no longer has (named by their key).
+  // `{ app, name, on, web, page }`: `web` is 'page' (all it shows is its page), 'browser' (its own
+  // controls and its pages) or null; `page` whether its page is switched on.
+  function apps() {
+    const out = [], keys = new Set();
+    const entry = (app, name, web) => ({ app, name, on: appOn(app), web, page: pageOn(app) });
+    for (const e of jsonList(cache.get(APPS_SEEN))) {
+      const key = typeof e?.app === 'string' ? appKey(e.app) : '';
+      if (!key || keys.has(key)) continue;
+      keys.add(key);
+      out.push(entry(e.app, typeof e.name === 'string' && e.name.trim() ? e.name.trim() : e.app, WEB.has(e.web) ? e.web : null));
+    }
+    for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page']]) {
+      for (const key of appList(list)) {
+        if (keys.has(key)) continue;
+        keys.add(key);
+        out.push(entry(key, key, web));
+      }
+    }
+    return out;
+  }
+
+  return {
+    storage, saved, bind, apply, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
+    overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
+  };
+}

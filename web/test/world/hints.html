@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hints, hidden things, shadow roots and a dialog</title>
+<link rel="stylesheet" href="fixtures.css">
+</head>
+<body>
+<main class="column" id="content">
+<h1 id="title">Hints and boundaries</h1>
+<p>Below: a hinted surface, an ignored part, things that are hidden in different ways, two web components and a dialog.</p>
+<div class="hinted" id="hinted" data-companions-surface>A line the page marked as a surface.</div>
+<div class="card ignored" id="ignored" data-companions-ignore><h3>Ignored card</h3><p>Short line.</p></div>
+<p id="hidden-attr" hidden>Hidden by the attribute.</p>
+<p class="gone" id="display-none">Not displayed.</p>
+<p class="invisible" id="visibility-hidden">Invisible.</p>
+<p class="transparent" id="opacity-zero">Transparent.</p>
+<p id="aria-hidden" aria-hidden="true">Hidden from assistive technology.</p>
+<open-card id="open-card"></open-card>
+<closed-card id="closed-card"></closed-card>
+<p id="after">Short line.</p>
+<dialog id="dialog"><h2 id="dialog-title">A dialog</h2><p>While it is open, the page under it is dimmed.</p></dialog>
+</main>
+<script type="module" src="hints.js"></script>
+<script type="module" src="host.js"></script>
+</body>
+</html>

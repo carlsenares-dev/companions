@@ -1,0 +1,136 @@
+{
+  "id": "ferris",
+  "name": "Ferris",
+  "group": "Mascots",
+  "about": "Ferris the crab, the Rust programming language's unofficial mascot: an orange-red dome with spikes along the top, big black eyes, a little smile, the darker underside, claws up and thin legs splayed out. It scuttles sideways, pinches pests, throws a crab rave now and then and challenges Clawd to races.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....a..aa..a....",
+      "..a.aaaaaaaa.a..",
+      "..bbbbbbbbbbbb..",
+      ".eeeeeeeeeeeeee.",
+      "fffffKKffKKfffff",
+      "fffffkkffkkfffff",
+      "gggggKKggKKggggg",
+      "gggggggggggggggg",
+      "AAAAAAAMMAAAAAAA",
+      ".DDDDDDDDDDDDDD."
+    ],
+    "palette": {
+      "a": "#F74C00",
+      "b": "#F74C00",
+      "e": "#F74C00",
+      "f": "#F74C00",
+      "g": "#F74C00",
+      "A": "#F74C00",
+      "D": "#A52B00",
+      "c": "#FF7426",
+      "K": "#000000",
+      "k": "#000000",
+      "M": "#000000",
+      "H": "#FFFFFF"
+    },
+    "main": "A",
+    "eyes": {
+      "style": "block",
+      "at": [[5, 4], [9, 4]],
+      "white": "@K",
+      "iris": "@H",
+      "lid": "@f",
+      "closed": { "k": "f" }
+    },
+    "arms": {
+      "style": "block",
+      "row": 4,
+      "width": 4,
+      "length": 6,
+      "rest": 3.141592653589793,
+      "art": [".fff", ".f..", ".f..", "fff.", "ff.f", "f..f"]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [3, 4, 5, 10, 11, 12],
+      "width": 1,
+      "length": 2,
+      "color": "#E04500",
+      "splay": { "hip": 9, "reach": [-5, -4, -3, 3, 4, 5] }
+    },
+    "head": { "cols": [3, 12], "top": 1 },
+    "variants": {
+      "tucked": {
+        "art": [
+          "....a..aa..a....",
+          "..a.aaaaaaaa.a..",
+          "..bbbbbbbbbbbb..",
+          ".eeeeeeeeeeeeee.",
+          "fffffKKffKKfffff",
+          "fffffkkffkkfffff",
+          "gggggKKggKKggggg",
+          "gggggggggggggggg",
+          "AAAcAcAMMAcAcAAA",
+          ".DDcccDDDDcccDD.",
+          "...ccc....ccc..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "..a..aa..a..",
+        "..aaaaaaaa..",
+        ".bbbbbbbbbb.",
+        "eeeeeeeeeeee",
+        "fffffffffKKf",
+        "fffffffffkkf",
+        "gggggggggKKg",
+        "gggggggggggg",
+        "AAAAAAAAAAAM",
+        ".DDDDDDDDDD."
+      ],
+      "eyes": [[9, 4]],
+      "legs": [2, 3, 8, 9],
+      "splay": { "hip": 9, "reach": [-4, -3, 3, 4] },
+      "armCol": 12,
+      "head": { "cols": [2, 9], "top": 1 },
+      "back": { "col": 1, "rows": [2, 8] }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "walk",
+    "pace": 1.25,
+    "attack": "pinch",
+    "sleep": "tuck",
+    "idle": ["crabrave", "race"]
+  },
+  "skins": {
+    "black": {
+      "colors": { "K": "#F3F0EA", "k": "#F3F0EA", "M": "#F3F0EA", "H": "#F3F0EA" }
+    },
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "a": "#F48D00",
+        "b": "#F58000",
+        "e": "#F57300",
+        "f": "#F66600",
+        "g": "#F65900",
+        "A": "#F74C00"
+      }
+    },
+    "cuddly": {
+      "label": "Cuddly",
+      "colors": {
+        "a": "#E43717",
+        "b": "#E43717",
+        "e": "#E43717",
+        "f": "#E43717",
+        "g": "#E43717",
+        "A": "#E43717",
+        "D": "#8E1E19",
+        "c": "#F05A3C",
+        "legs": "#C92E14"
+      }
+    }
+  }
+}

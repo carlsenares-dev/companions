@@ -1,0 +1,100 @@
+{
+  "id": "chrome",
+  "name": "Chromie",
+  "group": "Apps",
+  "about": "Chrome, brought to life. It rolls instead of walking.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....RRRR....",
+      "..RRRRRRRR..",
+      ".RRRRRRRRRY.",
+      ".RRRWWWWRYY.",
+      "RRRWBBBBWYYY",
+      "RRRWBBBBWYYY",
+      "GGGWBBBBWYYY",
+      "GGGWBBBBWYYY",
+      ".GGGWWWWYYY.",
+      ".GGGGGGGYYY.",
+      "..GGGGGGGY..",
+      "....GGGG...."
+    ],
+    "palette": {
+      "R": "#DB4437",
+      "Y": "#F4B400",
+      "G": "#0F9D58",
+      "W": "#FFFFFF",
+      "B": "#4285F4"
+    },
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          4
+        ],
+        [
+          7,
+          4
+        ]
+      ]
+    },
+    "arms": {
+      "row": 7,
+      "color": "#5F6368"
+    },
+    "legs": {
+      "cols": [
+        4,
+        7
+      ],
+      "color": "#5F6368"
+    },
+    "tones": {
+      "Y": 0.16,
+      "G": -0.16,
+      "B": -0.07,
+      "W": 0.4
+    }
+  },
+  "moves": {
+    "walk": "roll"
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "white": {
+      "colors": {
+        "Y": "#E4E0D8",
+        "G": "#CDC7BD",
+        "W": "#A49E95",
+        "B": "#F3F0EA"
+      }
+    },
+    "canary": {
+      "label": "Canary",
+      "colors": {
+        "R": "#EA8600",
+        "Y": "#FDD663",
+        "G": "#F29900",
+        "B": "#E37400"
+      }
+    },
+    "incognito": {
+      "label": "Incognito",
+      "colors": {
+        "R": "#5F6368",
+        "Y": "#80868B",
+        "G": "#45484D",
+        "B": "#202124",
+        "W": "#E8EAED"
+      },
+      "wear": {
+        "head": "fedora",
+        "glasses": true
+      }
+    }
+  }
+}

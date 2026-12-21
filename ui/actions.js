@@ -1,0 +1,133 @@
+// A companion's actions on its page: every action it can do as a switch (does it on its own or
+// not) with its Show me buttons, in six groups. Its attacks are with the pests and fights; parties
+// and games are actions like the rest. Show me's buttons come from the runtime (runtime.showMe:
+// which keys a companion has, for which action, and who could be its partner); the menu has their
+// labels, and plays one through the host's showMe hook.
+import { actionsFor, can } from '../engine/catalog.js';
+import { keepsStill } from '../engine/activity.js';
+import { t, STRINGS } from './strings.js';
+import { actionName, attackName, sleepName, walkName, hopName, companionName } from './content.js';
+import { h, icon, card, switchButton, hint } from './dom.js';
+import { smallPicture, LIST_BOX } from './portrait.js';
+
+export const MENU_GROUPS = ['travel', 'idle', 'sleep', 'fight', 'games', 'dance'];
+const ICONS = { travel: 'travel', idle: 'idle', sleep: 'sleep', fight: 'fight', games: 'games', dance: 'dance' };
+
+// What Show me offers for a companion, [{ key, action, partner }] (runtime/README.md), and who
+// could take part in one that needs a partner. Nothing while the runtime has no Show me.
+export function showKeys(runtime, id) {
+  try { return runtime.showMe?.list?.(id) || []; } catch (e) { console.error(e); return []; }
+}
+function partnersOf(runtime, id, key) {
+  try { return (runtime.showMe?.partners?.(id, key) || []).map(p => (typeof p === 'string' ? p : p.id)); } catch (e) { console.error(e); return []; }
+}
+// A Show me button's text: its key's own (Bug, Duel, Near …), else "Show me".
+function showLabel(key) {
+  const own = 'show.' + key.replace(/:/g, '.');
+  return Object.hasOwn(STRINGS, own) ? t(own) : t('showMe');
+}
+
+// The menu's model of a companion's actions: six groups of rows. A row is an action with its
+// switch, or something it always does (walking and hopping, going home) with only Show me, or a
+// host's own row (extra: [{ group, label, sub, buttons: [{ label, title, run() }] }], the preview's
+// chat with Clawd).
+export function menuOf(me, keys, extra = []) {
+  const design = me.design, groups = Object.fromEntries(MENU_GROUPS.map(g => [g, []]));
+  const keysOf = action => keys.filter(k => (k.action ?? null) === action);
+  const loose = keysOf(null);
+  const walk = loose.filter(k => k.key === 'near' || k.key === 'far'), home = loose.filter(k => k.key === 'home' || k.key === 'out');
+  groups.travel.push({ id: 'walk', always: true, label: t('walksHops'), sub: [walkName(design), hopName(design)].filter(Boolean).join(' · '), keys: walk });
+  const list = actionsFor(design);
+  for (const a of [...list.filter(a => a.own), ...list.filter(a => !a.own)]) {
+    const row = { id: a.id, action: a, label: actionName(a), own: a.own, sub: '', keys: keysOf(a.id) };
+    if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
+    if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …
+    const group = a.id === 'pests' || a.id.startsWith('fight.') ? 'fight' : a.group === 'together' ? 'games' : a.group;
+    groups[group].push(row);
+  }
+  if (home.length) groups.travel.push({ id: 'home', always: true, label: t('homeOut'), sub: '', keys: home });
+  extra.forEach((x, i) => groups[MENU_GROUPS.includes(x.group) ? x.group : 'idle'].push({ id: `host:${i}`, always: true, label: x.label, sub: x.sub || '', keys: [], buttons: x.buttons || [] }));
+  return MENU_GROUPS.map(key => ({ key, title: t('group.' + key), rows: groups[key] })).filter(g => g.rows.length);
+}
+export const switchable = group => group.rows.filter(r => !r.always);
+export const countOn = (me, group) => switchable(group).filter(r => can(me, r.id)).length;
+
+// The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false,
+// setDoes(edit), pop, setPop(key), columns: 1|2, rerender }.
+export function actionCards(ctx, me, menu) {
+  const resting = keepsStill(me);
+  return menu.map(g => {
+    const n = countOn(me, g), m = switchable(g).length;
+    const all = on => ctx.setDoes(does => { for (const r of switchable(g)) does[r.id] = on; });
+    return card({ section: g.key, icon: ICONS[g.key], title: g.title, extra: [
+      m ? h('span', { class: 'count' }, t('countOn', { n, m })) : null,
+      m > 1 ? h('span', { class: 'bulk' },
+        h('button', { type: 'button', 'aria-label': `${t('allOn')}: ${g.title}`, 'data-focus': `allOn:${g.key}`, onclick: () => all(true) }, t('allOn')),
+        h('button', { type: 'button', 'aria-label': `${t('allOff')}: ${g.title}`, 'data-focus': `allOff:${g.key}`, onclick: () => all(false) }, t('allOff'))) : null,
+    ] },
+    g.key === 'games' ? hint(t('togetherHint'), 'block') : null,
+    resting && g.key === 'travel' ? h('p', { class: 'still-note' }, icon('still'), h('span', {}, t('stillActions'))) : null,
+    h('div', { class: 'acts' + (ctx.columns === 1 ? ' one' : '') + (resting ? ' resting' : '') }, g.rows.map(r => actionRow(ctx, me, r))));
+  });
+}
+
+function actionRow(ctx, me, row) {
+  const id = me.design.id, on = row.always || can(me, row.id);
+  const wide = ctx.columns === 2 && (row.keys.length > 1 || row.sub.length > 40);
+  const toggle = switchButton({ on, title: on ? t('doesIt') : t('doesntDoIt'), label: row.label, focus: `does:${row.id}`,
+    onToggle: v => ctx.setDoes(does => { does[row.id] = v; }) });
+  return h('div', { class: 'act' + (on ? '' : ' off') + (wide ? ' wide' : '') + (row.always ? ' always' : '') },
+    row.always ? h('span', { class: 'always-dot', 'aria-hidden': 'true' }) : toggle,
+    h('div', { class: 'act-text' },
+      h('div', { class: 'act-label' }, row.label),
+      row.own || row.sub ? h('div', { class: 'act-sub' }, row.own ? h('span', { class: 'tag' }, t('own')) : null, row.sub) : null),
+    row.keys.length || row.buttons?.length ? h('div', { class: 'shows' }, row.keys.map(k => showButton(ctx, me, row, k)),
+      (row.buttons || []).map((b, i) => h('button', { type: 'button', class: 'show', title: b.title, 'data-focus': `${row.id}:${i}`,
+        onclick: e => { e.stopPropagation(); b.run(); } }, icon('play', 'play'), h('span', {}, b.label)))) : null,
+    row.keys.some(k => k.partner && ctx.pop === `${row.id}|${k.key}`) ? partnerPop(ctx, me, row, row.keys.find(k => ctx.pop === `${row.id}|${k.key}`)) : null);
+}
+
+// A Show me button. One that needs a partner opens the list of who could take part.
+export function showButton(ctx, me, row, k) {
+  const label = showLabel(k.key), open = ctx.pop === `${row.id}|${k.key}`;
+  const button = h('button', { type: 'button', class: 'show' + (open ? ' open' : ''), title: t('showMeHint'),
+    'aria-label': `${label}: ${row.label}`, 'aria-haspopup': k.partner ? 'dialog' : null, 'aria-expanded': k.partner ? String(open) : null,
+    'data-focus': `show:${row.id}:${k.key}`,
+    onclick: e => {
+      e.stopPropagation();
+      if (k.partner) { ctx.setPop(open ? null : `${row.id}|${k.key}`); return; }
+      play(ctx, me, k.key, {}, button);
+    } }, icon('play', 'play'), h('span', {}, label), k.partner ? icon('down') : null);
+  return button;
+}
+// Plays one; the button says when it couldn't.
+function play(ctx, me, key, options, button) {
+  button?.classList.add('busy');
+  Promise.resolve(ctx.play(me.design.id, key, options)).then(played => {
+    if (played === false && button) { button.classList.add('failed'); button.title = t('showFailed'); }
+  }, e => console.error(e)).finally(() => button?.classList.remove('busy'));
+}
+
+// The partner list's title: who takes the other part (a duel's foe, the catcher, the party's host).
+function partnerTitle(key) {
+  const own = 'partner.' + key;
+  return Object.hasOwn(STRINGS, own) ? t(own) : t('partner');
+}
+
+// Who could take part (a duel's foe, a catcher …): those on screen as pictures, the others as
+// names; "Anyone" lets the runtime pick.
+function partnerPop(ctx, me, row, k) {
+  const { all, cast } = ctx.runtime.inspect;
+  const ids = partnersOf(ctx.runtime, me.design.id, k.key).filter(pid => Object.hasOwn(all, pid));
+  const here = ids.filter(pid => cast.includes(all[pid])), away = ids.filter(pid => !cast.includes(all[pid])).slice(0, 12);
+  const go = pid => e => { e.stopPropagation(); ctx.setPop(null); play(ctx, me, k.key, pid ? { with: pid } : {}, null); };
+  const box = LIST_BOX[ctx.density] || LIST_BOX.comfortable;   // the pictures of the list of companions
+  const title = partnerTitle(k.key);
+  return h('div', { class: 'pop', role: 'dialog', 'aria-label': title, onclick: e => e.stopPropagation() },
+    h('div', { class: 'pop-title' }, title),
+    h('div', { class: 'foes' },
+      here.map(pid => h('button', { type: 'button', class: 'foe', onclick: go(pid) }, h('span', { class: 'foe-pic' }, smallPicture(all[pid], box)), h('span', {}, companionName(all[pid].design)))),
+      h('button', { type: 'button', class: 'foe any', onclick: go(null) }, h('span', { class: 'foe-pic' }, '?'), h('span', {}, t('partnerAnyone')))),
+    away.length ? h('div', { class: 'sublabel' }, t('partnerOthers')) : null,
+    away.length ? h('div', { class: 'away' }, away.map(pid => h('button', { type: 'button', class: 'chip', onclick: go(pid) }, companionName(all[pid].design)))) : null);
+}

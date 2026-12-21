@@ -1,0 +1,647 @@
+{
+  "id": "elf",
+  "name": "Elf",
+  "group": "Holidays",
+  "about": "One of Santa's workshop elves: a green tunic with a red pointed collar and a belt, a tall pointy hat with a little gold bell on its floppy tip, pointy ears, rosy cheeks, red and white striped stockings and curly-toed shoes with bells, so it jingles wherever it goes. It builds toys at its workbench and wraps them, or winds one up and sends it marching off, strings up Christmas lights, clicks its heels, and brings Santa presents for his sack. It pogos about on a candy cane and slides down strings of Christmas lights that light up as it passes, wraps pests up as presents and sends them off, and naps in a stocking hung on an edge or curled up in a gift box. Outfits of its own: Red elf, Workshop apron and Winter elf; in Gold it's a little golden ornament.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..........qq......",
+      ".........qQQQq....",
+      "........qQQqQQq...",
+      ".......qQQQ..qQq..",
+      "......qQQQQQ..wJ..",
+      "....qQQQQQQQQqjj..",
+      "...BBBBBBBBBBBB...",
+      "S..HSSSSSSSSSSH..S",
+      "SS.SSSSSSSSSSSS.SS",
+      ".SSSSSSSSSSSSSSSS.",
+      "..SSSSSSSSSSSSSS..",
+      "...SPPSSmmSSPPS...",
+      "....SSSSSSSSSS....",
+      "....RRRRRRRRRR....",
+      "....GRGGRRGGRG....",
+      "....GGGGGGGGGG....",
+      "....KKKKYYKKKK....",
+      "...GG.G.GG.G.GG..."
+    ],
+    "palette": {
+      "G": "#2FA04A",
+      "g": "#1E7A36",
+      "Q": "#2FA04A",
+      "q": "#1E7A36",
+      "B": "#D7262E",
+      "J": "#FFD23F",
+      "j": "#C9921A",
+      "L": "#B57A45",
+      "l": "#7A4A26",
+      "k": "#C9D1DA",
+      "x": "#6B737C",
+      "R": "#D7262E",
+      "r": "#A2141E",
+      "Y": "#FFD23F",
+      "y": "#C9921A",
+      "w": "#FFF6CF",
+      "S": "#F7CBA6",
+      "P": "#F59A9C",
+      "N": "#F0B48E",
+      "H": "#8A4B22",
+      "m": "#9E2F38",
+      "o": "#F27A7A",
+      "K": "#2A2024",
+      "W": "#FBFAF6"
+    },
+    "main": "G",
+    "paint": [
+      "G",
+      "g",
+      "Q",
+      "q"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          5,
+          8
+        ],
+        [
+          11,
+          8
+        ]
+      ],
+      "w": 2,
+      "h": 3,
+      "iris": "#2A1A16",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 14,
+      "at": 4,
+      "width": 2,
+      "length": 4,
+      "sleeve": 3,
+      "art": [
+        "GG",
+        "Gg",
+        "RR",
+        "SS"
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        4,
+        11
+      ],
+      "width": 3,
+      "length": 3,
+      "footRows": 2,
+      "art": [
+        ".RR",
+        "YWW",
+        "GGG"
+      ],
+      "sideArt": [
+        "RR.",
+        "WWY",
+        "GGG"
+      ]
+    },
+    "head": {
+      "cols": [
+        3,
+        14
+      ],
+      "top": 0
+    },
+    "clothesRow": 13,
+    "hat": {
+      "letters": [
+        "Q",
+        "q",
+        "B",
+        "J",
+        "j",
+        "w",
+        "O",
+        "c"
+      ],
+      "head": {
+        "cols": [
+          3,
+          14
+        ],
+        "top": 7
+      }
+    },
+    "bell": [
+      15,
+      4.5
+    ],
+    "variants": {
+      "cheer": {
+        "art": [
+          "..........qq......",
+          ".........qQQQq....",
+          "........qQQqQQq...",
+          ".......qQQQ..qQq..",
+          "......qQQQQQ..wJ..",
+          "....qQQQQQQQQqjj..",
+          "...BBBBBBBBBBBB...",
+          "S..HSSSSSSSSSSH..S",
+          "SS.SSSSSSSSSSSS.SS",
+          ".SSSSSSSSSSSSSSSS.",
+          "..SSSSSSSSSSSSSS..",
+          "...SPPSSmmSSPPS...",
+          "....SSSSooSSSS....",
+          "....RRRRRRRRRR....",
+          "....GRGGRRGGRG....",
+          "....GGGGGGGGGG....",
+          "....KKKKYYKKKK....",
+          "...GG.G.GG.G.GG..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "......qq..........",
+        "....qQQQq.........",
+        "...qQQqQQq........",
+        "..qQq..QQQq.......",
+        "..Jw..QQQQQq......",
+        "..jjqQQQQQQQQq....",
+        "...BBBBBBBBBBBB...",
+        "S..HHHSSSSSSSS....",
+        "SS.HHSSSSSSSSSS...",
+        ".SSSHSSSSSSSSSSSN.",
+        "...SSSSSSSSSSPPS..",
+        "....SSSSSSSSSSmS..",
+        ".....SSSSSSSSSS...",
+        ".....RRRRRRRRRR...",
+        ".....GRGGRGGRGR...",
+        ".....GGGGGGGGGG...",
+        ".....KKKKKKKKKY...",
+        "....GG.G.G.G.GG..."
+      ],
+      "variants": {
+        "cheer": {
+          "art": [
+            "......qq..........",
+            "....qQQQq.........",
+            "...qQQqQQq........",
+            "..qQq..QQQq.......",
+            "..Jw..QQQQQq......",
+            "..jjqQQQQQQQQq....",
+            "...BBBBBBBBBBBB...",
+            "S..HHHSSSSSSSS....",
+            "SS.HHSSSSSSSSSS...",
+            ".SSSHSSSSSSSSSSSN.",
+            "...SSSSSSSSSSPPS..",
+            "....SSSSSSSSSSmS..",
+            ".....SSSSSSSSoo...",
+            ".....RRRRRRRRRR...",
+            ".....GRGGRGGRGR...",
+            ".....GGGGGGGGGG...",
+            ".....KKKKKKKKKY...",
+            "....GG.G.G.G.GG..."
+          ]
+        }
+      },
+      "eyes": [
+        [
+          12,
+          8
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        6,
+        10
+      ],
+      "armCol": 9,
+      "back": {
+        "col": 5,
+        "rows": [
+          13,
+          17
+        ]
+      },
+      "head": {
+        "cols": [
+          2,
+          14
+        ],
+        "top": 0
+      },
+      "bell": [
+        2.5,
+        4.5
+      ],
+      "hat": {
+        "head": {
+          "cols": [
+            3,
+            15
+          ],
+          "top": 7
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "moves": {
+    "walk": "jingle",
+    "travel": [
+      "lightslide",
+      "pogo"
+    ],
+    "attack": "giftwrap",
+    "sleep": "stockingnap",
+    "idle": [
+      "workshop",
+      "stringlights",
+      "heelclick",
+      "helpsanta"
+    ]
+  },
+  "skins": {
+    "redelf": {
+      "label": "Red elf",
+      "colors": {
+        "G": "#D7262E",
+        "g": "#A2141E",
+        "Q": "#D7262E",
+        "q": "#A2141E",
+        "B": "#FFFFFF",
+        "R": "#2FA04A",
+        "r": "#1E7A36",
+        "F": "#FFFFFF",
+        "f": "#DCDDE6"
+      },
+      "body": {
+        "art": [
+          "..........qq......",
+          ".........qQQQq....",
+          "........qQQqQQq...",
+          ".......qQQQ..qQq..",
+          "......qQQQQQ..wJ..",
+          "....qQQQQQQQQqjj..",
+          "...BBBBBBBBBBBB...",
+          "S..HSSSSSSSSSSH..S",
+          "SS.SSSSSSSSSSSS.SS",
+          ".SSSSSSSSSSSSSSSS.",
+          "..SSSSSSSSSSSSSS..",
+          "...SPPSSmmSSPPS...",
+          "....SSSSSSSSSS....",
+          "....fFFFFFFFFf....",
+          "....GFGGFFGGFG....",
+          "....GGGGGGGGGG....",
+          "....KKKKYYKKKK....",
+          "...GG.G.GG.G.GG..."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              "..........qq......",
+              ".........qQQQq....",
+              "........qQQqQQq...",
+              ".......qQQQ..qQq..",
+              "......qQQQQQ..wJ..",
+              "....qQQQQQQQQqjj..",
+              "...BBBBBBBBBBBB...",
+              "S..HSSSSSSSSSSH..S",
+              "SS.SSSSSSSSSSSS.SS",
+              ".SSSSSSSSSSSSSSSS.",
+              "..SSSSSSSSSSSSSS..",
+              "...SPPSSmmSSPPS...",
+              "....SSSSooSSSS....",
+              "....fFFFFFFFFf....",
+              "....GFGGFFGGFG....",
+              "....GGGGGGGGGG....",
+              "....KKKKYYKKKK....",
+              "...GG.G.GG.G.GG..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......qq..........",
+            "....qQQQq.........",
+            "...qQQqQQq........",
+            "..qQq..QQQq.......",
+            "..Jw..QQQQQq......",
+            "..jjqQQQQQQQQq....",
+            "...BBBBBBBBBBBB...",
+            "S..HHHSSSSSSSS....",
+            "SS.HHSSSSSSSSSS...",
+            ".SSSHSSSSSSSSSSSN.",
+            "...SSSSSSSSSSPPS..",
+            "....SSSSSSSSSSmS..",
+            ".....SSSSSSSSSS...",
+            ".....fFFFFFFFFf...",
+            ".....GFGGFGGFGF...",
+            ".....GGGGGGGGGG...",
+            ".....KKKKKKKKKY...",
+            "....GG.G.G.G.GG..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "......qq..........",
+                "....qQQQq.........",
+                "...qQQqQQq........",
+                "..qQq..QQQq.......",
+                "..Jw..QQQQQq......",
+                "..jjqQQQQQQQQq....",
+                "...BBBBBBBBBBBB...",
+                "S..HHHSSSSSSSS....",
+                "SS.HHSSSSSSSSSS...",
+                ".SSSHSSSSSSSSSSSN.",
+                "...SSSSSSSSSSPPS..",
+                "....SSSSSSSSSSmS..",
+                ".....SSSSSSSSoo...",
+                ".....fFFFFFFFFf...",
+                ".....GFGGFGGFGF...",
+                ".....GGGGGGGGGG...",
+                ".....KKKKKKKKKY...",
+                "....GG.G.G.G.GG..."
+              ]
+            }
+          }
+        },
+        "arms": {
+          "art": [
+            "GG",
+            "Gg",
+            "FF",
+            "SS"
+          ]
+        }
+      }
+    },
+    "apron": {
+      "label": "Workshop apron",
+      "colors": {
+        "A": "#9A6334",
+        "a": "#74472A",
+        "u": "#5E3820",
+        "p": "#FFD23F",
+        "c": "#9FDDF2",
+        "O": "#3A3034"
+      },
+      "body": {
+        "art": [
+          "..........qq......",
+          ".........qQQQq....",
+          "........qQQqQQq...",
+          ".......qQQQ..qQq..",
+          "......qQQQQQ..wJ..",
+          "....qQQQQQQQQqjj..",
+          "...BBOccOOccOBB...",
+          "S..HSSSSSSSSSSH..S",
+          "SS.SSSSSSSSSSSS.SS",
+          ".SSSSSSSSSSSSSSSS.",
+          "..SSSSSSSSSSSSSS..",
+          "...SPPSSmmSSPPS...",
+          "....SSSSSSSSSS....",
+          "....RRRAAAARRR....",
+          "....GRAApAAARG....",
+          "....GGAuuAAAGG....",
+          "....KKAAAAAAKK....",
+          "...GG.aAAAAa.GG..."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              "..........qq......",
+              ".........qQQQq....",
+              "........qQQqQQq...",
+              ".......qQQQ..qQq..",
+              "......qQQQQQ..wJ..",
+              "....qQQQQQQQQqjj..",
+              "...BBOccOOccOBB...",
+              "S..HSSSSSSSSSSH..S",
+              "SS.SSSSSSSSSSSS.SS",
+              ".SSSSSSSSSSSSSSSS.",
+              "..SSSSSSSSSSSSSS..",
+              "...SPPSSmmSSPPS...",
+              "....SSSSooSSSS....",
+              "....RRRAAAARRR....",
+              "....GRAApAAARG....",
+              "....GGAuuAAAGG....",
+              "....KKAAAAAAKK....",
+              "...GG.aAAAAa.GG..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......qq..........",
+            "....qQQQq.........",
+            "...qQQqQQq........",
+            "..qQq..QQQq.......",
+            "..Jw..QQQQQq......",
+            "..jjqQQQQQQQQq....",
+            "...BBBBBBBBOccO...",
+            "S..HHHSSSSSSSS....",
+            "SS.HHSSSSSSSSSS...",
+            ".SSSHSSSSSSSSSSSN.",
+            "...SSSSSSSSSSPPS..",
+            "....SSSSSSSSSSmS..",
+            ".....SSSSSSSSSS...",
+            ".....RRRRRRRAAA...",
+            ".....GRGGRGGApA...",
+            ".....GGGGGGGAuu...",
+            ".....KKKKKKKAAA...",
+            "....GG.G.G.GaAa..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "......qq..........",
+                "....qQQQq.........",
+                "...qQQqQQq........",
+                "..qQq..QQQq.......",
+                "..Jw..QQQQQq......",
+                "..jjqQQQQQQQQq....",
+                "...BBBBBBBBOccO...",
+                "S..HHHSSSSSSSS....",
+                "SS.HHSSSSSSSSSS...",
+                ".SSSHSSSSSSSSSSSN.",
+                "...SSSSSSSSSSPPS..",
+                "....SSSSSSSSSSmS..",
+                ".....SSSSSSSSoo...",
+                ".....RRRRRRRAAA...",
+                ".....GRGGRGGApA...",
+                ".....GGGGGGGAuu...",
+                ".....KKKKKKKAAA...",
+                "....GG.G.G.GaAa..."
+              ]
+            }
+          }
+        },
+        "arms": {
+          "art": [
+            "GG",
+            "SS",
+            "SS",
+            "SS"
+          ]
+        }
+      }
+    },
+    "winter": {
+      "label": "Winter elf",
+      "colors": {
+        "B": "#FFFFFF",
+        "F": "#FFFFFF",
+        "f": "#D6E2EE",
+        "V": "#D7262E",
+        "v": "#FBFAF6"
+      },
+      "body": {
+        "art": [
+          "..........qq......",
+          ".........qQQQq....",
+          "........qQQqQQq...",
+          ".......qQQQ..qQq..",
+          "......qQQQQQ..wJ..",
+          "....qQQQQQQQQqjj..",
+          "...BBBBBBBBBBBB...",
+          "S..HSSSSSSSSSSH..S",
+          "vVVSSSSSSSSSSSSVVv",
+          ".VVSSSSSSSSSSSSVV.",
+          "..SSSSSSSSSSSSSS..",
+          "...SPPSSmmSSPPS...",
+          "....SSSSSSSSSS....",
+          "...VVvvVVvvVVvv...",
+          "....vvVVvvVVvv....",
+          "....GGGGGGGVvG....",
+          "....KKKKYYKvVK....",
+          "...GG.G.GGVvVGG..."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              "..........qq......",
+              ".........qQQQq....",
+              "........qQQqQQq...",
+              ".......qQQQ..qQq..",
+              "......qQQQQQ..wJ..",
+              "....qQQQQQQQQqjj..",
+              "...BBBBBBBBBBBB...",
+              "S..HSSSSSSSSSSH..S",
+              "vVVSSSSSSSSSSSSVVv",
+              ".VVSSSSSSSSSSSSVV.",
+              "..SSSSSSSSSSSSSS..",
+              "...SPPSSmmSSPPS...",
+              "....SSSSooSSSS....",
+              "...VVvvVVvvVVvv...",
+              "....vvVVvvVVvv....",
+              "....GGGGGGGVvG....",
+              "....KKKKYYKvVK....",
+              "...GG.G.GGVvVGG..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......qq..........",
+            "....qQQQq.........",
+            "...qQQqQQq........",
+            "..qQq..QQQq.......",
+            "..Jw..QQQQQq......",
+            "..jjqQQQQQQQQq....",
+            "...BBBBBBBBBBBB...",
+            "S..HHHSSSSSSSS....",
+            "SSvVVSSSSSSSSSS...",
+            ".SVVVSSSSSSSSSSSN.",
+            "...SSSSSSSSSSPPS..",
+            "....SSSSSSSSSSmS..",
+            ".....SSSSSSSSSS...",
+            "....VVvvVVvvVVv...",
+            "...VvGRGGRGGRGR...",
+            "...vVGGGGGGGGGG...",
+            "...VvKKKKKKKKKY...",
+            "...VGG.G.G.G.GG..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "......qq..........",
+                "....qQQQq.........",
+                "...qQQqQQq........",
+                "..qQq..QQQq.......",
+                "..Jw..QQQQQq......",
+                "..jjqQQQQQQQQq....",
+                "...BBBBBBBBBBBB...",
+                "S..HHHSSSSSSSS....",
+                "SSvVVSSSSSSSSSS...",
+                ".SVVVSSSSSSSSSSSN.",
+                "...SSSSSSSSSSPPS..",
+                "....SSSSSSSSSSmS..",
+                ".....SSSSSSSSoo...",
+                "....VVvvVVvvVVv...",
+                "...VvGRGGRGGRGR...",
+                "...vVGGGGGGGGGG...",
+                "...VvKKKKKKKKKY...",
+                "...VGG.G.G.G.GG..."
+              ]
+            }
+          }
+        },
+        "arms": {
+          "art": [
+            "GG",
+            "Gg",
+            "FF",
+            "VV"
+          ]
+        }
+      }
+    },
+    "gold": {
+      "colors": {
+        "R": "#B8891A",
+        "r": "#8A6410",
+        "B": "#B8891A",
+        "Y": "#FFFFFF",
+        "y": "#FFF1B8",
+        "J": "#FFFFFF",
+        "j": "#FFF1B8",
+        "w": "#FFFFFF",
+        "S": "#F6D27A",
+        "P": "#F0B860",
+        "N": "#EFBE6A",
+        "H": "#A97D18",
+        "m": "#8A5A0E",
+        "o": "#F0B860",
+        "K": "#7A5A12",
+        "W": "#FFF1B8"
+      }
+    }
+  },
+  "items": {
+    "hammer": {
+      "art": [
+        "kkx",
+        "kkx",
+        ".L.",
+        ".l.",
+        ".L.",
+        ".l."
+      ],
+      "grip": [
+        1,
+        5
+      ]
+    }
+  }
+}

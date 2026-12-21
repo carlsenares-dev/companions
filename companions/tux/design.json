@@ -1,0 +1,153 @@
+{
+  "id": "tux",
+  "name": "Tux",
+  "group": "Mascots",
+  "about": "Tux, the Linux penguin: black with a white belly and face, a yellow-orange beak and big yellow feet. It waddles, rocking from side to side, and belly-slides anywhere far or down, sleeps on its belly, slaps and pecks pests, catches fish and preens.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....BBBBB....",
+      "...BbBBBBB...",
+      "..BbBBBBBBB..",
+      "..BBEEBEEBB..",
+      "..BBEEBEEBB..",
+      "..BBYYYYYBB..",
+      "..BBWyyyWBB..",
+      ".BBWWWWWWWBB.",
+      ".BBWWWWWWWBB.",
+      "BBWWWWWWWWWBB",
+      "BBWWWWWWWWWBB",
+      "BBwWWWWWWWwBB",
+      ".BBwWWWWWwBB.",
+      "..BBBBBBBBB.."
+    ],
+    "palette": {
+      "B": "#18181D",
+      "b": "#34343D",
+      "W": "#F7F7F2",
+      "w": "#D6D6CE",
+      "E": "#F7F7F2",
+      "Y": "#F5BD0D",
+      "y": "#D99A08",
+      "F": "#F5BD0D",
+      "f": "#D99A08"
+    },
+    "main": "B",
+    "paint": ["B", "b", "arms", "hands"],
+    "eyes": {
+      "style": "pupil",
+      "at": [[4, 3], [7, 3]]
+    },
+    "arms": {
+      "style": "block",
+      "row": 7,
+      "width": 2,
+      "length": 6,
+      "at": 2,
+      "color": "#2B2B33",
+      "hand": "#2B2B33"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [1, 8],
+      "width": 4,
+      "length": 1,
+      "color": "#F5BD0D",
+      "foot": "#F5BD0D"
+    },
+    "head": { "cols": [2, 10], "top": 0 },
+    "side": {
+      "art": [
+        "...BBBB...",
+        "..BbBBBBB.",
+        ".BBBBBBBB.",
+        ".BBBBBEEB.",
+        ".BBBBBEEB.",
+        ".BBBBBBYYY",
+        ".BBBBBWyy.",
+        "BBBBBWWWW.",
+        "BBBBWWWWWW",
+        "BBBBWWWWWW",
+        "BBBBwWWWWW",
+        ".BBBBwWWW.",
+        "..BBBBBB.."
+      ],
+      "eyes": [[6, 3]],
+      "legs": [3, 5],
+      "armCol": 3,
+      "head": { "cols": [1, 8], "top": 0 },
+      "back": { "col": 1, "rows": [2, 11] },
+      "mouths": [[9, 5]],
+      "variants": {
+        "preen": {
+          "art": [
+            "..........",
+            "...BBBB...",
+            "..BbBBBBB.",
+            ".BBBBBBBBB",
+            ".BBBBBBEEB",
+            ".BBBBBBEEB",
+            ".BBBBBBBYB",
+            "BBBBBWWYYW",
+            "BBBBWWWYyW",
+            "BBBBWWWWWW",
+            "BBBBwWWWWW",
+            ".BBBBwWWW.",
+            "..BBBBBB.."
+          ],
+          "eyes": [[7, 4]],
+          "head": { "cols": [2, 9], "top": 1 }
+        },
+        "preen2": {
+          "art": [
+            "..........",
+            "...BBBB...",
+            "..BbBBBBB.",
+            ".BBBBBBBBB",
+            ".BBBBBBEEB",
+            ".BBBBBBEEB",
+            ".BBBBBBBBB",
+            "BBBBBWWBYW",
+            "BBBBWWWYYW",
+            "BBBBWWWyWW",
+            "BBBBwWWWWW",
+            ".BBBBwWWW.",
+            "..BBBBBB.."
+          ],
+          "eyes": [[7, 4]],
+          "head": { "cols": [2, 9], "top": 1 }
+        },
+        "slide": {
+          "art": [
+            ".......BBBBBB....",
+            "....BBBBBBBBBEEB.",
+            "FfBBBBbbbbBBBEEBB",
+            ".FBBBBBBBBBBBBYYY",
+            "..wWWWWWWWWWWWyy.",
+            "...wWWWWWWWWWW..."
+          ],
+          "eyes": [[13, 1]],
+          "head": { "cols": [12, 15], "top": 1 }
+        }
+      }
+    }
+  },
+  "outfits": ["head", "body"],
+  "moves": {
+    "walk": "waddle",
+    "travel": ["slide"],
+    "attack": "peck",
+    "sleep": "bellynap",
+    "idle": ["fish", "preen"]
+  },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true
+  },
+  "skins": {
+    "black": { "off": true },
+    "white": { "colors": { "W": "#D9E6F0", "w": "#BCCEDD", "E": "#FFFFFF" } },
+    "yellow": { "colors": { "Y": "#EC7A1C", "y": "#C45A0E", "F": "#EC7A1C", "f": "#C45A0E", "legs": "#EC7A1C", "feet": "#EC7A1C" } }
+  }
+}

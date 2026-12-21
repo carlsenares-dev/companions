@@ -1,0 +1,72 @@
+{
+  "id": "paint",
+  "name": "Painty",
+  "group": "Apps",
+  "about": "Paint, brought to life: the blue palette with its paints and the brush. Now and then it goes over to a friend and paints it in a new skin with big brush strokes (the paint fades off again after a while), or paints a rainbow in the air. It splashes paint at a pest and dreams in color.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......ppppp....",
+      "....ppYYppppPq.",
+      "...ppYYyPPPPPq.",
+      "..pGGPPPPPUUUUq",
+      ".pGGgPPPPPTTTTq",
+      ".pPPPPPPPPPTtPq",
+      ".RRPPPPPPPPSsPq",
+      "RRrPPPPPPPPHhq.",
+      "RrPPPP.PPPPHhq.",
+      ".PPPPPPPPPPHhq.",
+      ".PPq..PPPPPHh..",
+      "......PPPPPHh..",
+      "......PPqqqHh.."
+    ],
+    "palette": {
+      "P": "#2BB0EE",
+      "p": "#5CD0F7",
+      "q": "#1A8FD8",
+      "R": "#E2531F",
+      "r": "#B83A12",
+      "G": "#3FAF1F",
+      "g": "#2A8414",
+      "Y": "#FFC20E",
+      "y": "#E8A000",
+      "U": "#F2DDB5",
+      "T": "#E3BE8A",
+      "t": "#C99A5E",
+      "S": "#D8DCE2",
+      "s": "#A9B0BA",
+      "H": "#8B4A16",
+      "h": "#6A3510"
+    },
+    "main": "P",
+    "paint": ["P", "p", "q", "arms", "legs"],
+    "eyes": { "style": "pupil", "at": [[4, 5], [7, 5]] },
+    "arms": { "row": 9, "color": "#1570B8" },
+    "legs": { "cols": [6, 9], "color": "#1570B8" },
+    "variants": {
+      "nobrush": {
+        "art": [
+          "......ppppp....",
+          "....ppYYppppPq.",
+          "...ppYYyPPPPPq.",
+          "..pGGPPPPPPPPPq",
+          ".pGGgPPPPPPPPPq",
+          ".pPPPPPPPPPPPPq",
+          ".RRPPPPPPPPPPPq",
+          "RRrPPPPPPPPPPq.",
+          "RrPPPP.PPPPPPq.",
+          ".PPPPPPPPPPPPq.",
+          ".PPq..PPPPPPq..",
+          "......PPPPPq...",
+          "......PPqqq...."
+        ]
+      }
+    }
+  },
+  "moves": {
+    "attack": "splash",
+    "sleep": "dream",
+    "idle": ["paintover", "rainbow"]
+  },
+  "outfits": ["head", "body"]
+}

@@ -1,0 +1,175 @@
+// Every page's view of the settings store (app/store.js): the size it starts at, whose click opens
+// the settings window, "Show over full-screen apps", and where companions go.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from '../app/store.js';
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function store(values = {}) {
+  const sent = [];
+  const s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, clickOpensByDefault: ['clawd'] });
+  return { s, sent };
+}
+
+test('the size is 3 until one is chosen, and a saved size stays', () => {
+  assert.equal(DEFAULT_SIZE, 3);
+  assert.equal(store().s.saved().size, 3);
+  assert.equal(store({ [KEYS.size]: '5' }).s.saved().size, 5, 'a saved size wins');
+  assert.equal(store({ [KEYS.size]: 'big' }).s.saved().size, 3, 'a broken one falls back');
+});
+
+test('until switched, a click opens the settings only for the companions of the first start', () => {
+  const { s } = store();
+  assert.equal(s.opensSettings('clawd'), true);
+  assert.equal(s.opensSettings('chrome'), false);
+  assert.equal(s.opensSettings('__proto__'), false);
+  assert.equal(createStore({ send: async () => {} }).opensSettings('clawd'), false, 'no default list: off for everyone');
+});
+
+test("switching it is saved under the companion's own key and sent once", async () => {
+  const { s, sent } = store();
+  s.setOpensSettings('chrome', true);
+  s.setOpensSettings('clawd', false);
+  s.setOpensSettings('clawd', false);
+  assert.equal(s.opensSettings('chrome'), true);
+  assert.equal(s.opensSettings('clawd'), false);
+  await settle();
+  assert.deepEqual(sent, [[CLICK_OPENS + 'chrome', 'true'], [CLICK_OPENS + 'clawd', 'false']]);
+});
+
+test('saved values win over the default, and a change from another page applies at once', async () => {
+  const { s, sent } = store({ [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + 'zeus']: 'true' });
+  assert.equal(s.opensSettings('clawd'), false);
+  assert.equal(s.opensSettings('zeus'), true);
+  s.apply(CLICK_OPENS + 'chrome', 'true');
+  s.apply(CLICK_OPENS + 'zeus', 'false');
+  assert.equal(s.opensSettings('chrome'), true);
+  assert.equal(s.opensSettings('zeus'), false);
+  await settle();
+  assert.deepEqual(sent, [], 'what another page changed is never sent back');
+});
+
+test('"Show over full-screen apps" follows the system\'s default until switched, then the saved value', async () => {
+  const sent = [];
+  const send = async (key, value) => { sent.push([key, value]); };
+  assert.equal(createStore({ send, overFullScreenDefault: true }).overFullScreen(), true, 'macOS: on until switched');
+  assert.equal(createStore({ send }).overFullScreen(), false, 'no default: off');
+  const s = createStore({ values: { [KEYS.overFullScreen]: 'false' }, send, overFullScreenDefault: true });
+  assert.equal(s.overFullScreen(), false, 'the saved value wins');
+  s.setOverFullScreen(true);
+  assert.equal(s.overFullScreen(), true);
+  s.apply(KEYS.overFullScreen, 'false');
+  assert.equal(s.overFullScreen(), false);
+  await settle();
+  assert.deepEqual(sent, [[KEYS.overFullScreen, 'true']]);
+});
+
+test('desktop icons, the taskbar search box and inside apps are on until switched off', async () => {
+  const { s, sent } = store({ [PLACES.taskbar]: 'false', [PLACES.apps]: 'yes' });
+  assert.equal(s.placeOn('icons'), true);
+  assert.equal(s.placeOn('taskbar'), false);
+  assert.equal(s.placeOn('apps'), true, "only 'false' switches it off");
+  s.setPlace('icons', false);
+  s.setPlace('taskbar', true);
+  s.setPlace('taskbar', true);
+  assert.equal(s.placeOn('icons'), false);
+  assert.throws(() => s.placeOn('constructor'));
+  assert.throws(() => s.setPlace('lines', false));
+  await settle();
+  assert.deepEqual(sent, [[PLACES.icons, 'false'], [PLACES.taskbar, 'true']]);
+});
+
+test('apps are switched off one by one under one key, compared without case', async () => {
+  const { s, sent } = store();
+  assert.equal(s.appOn('notepad.exe'), true);
+  s.setAppOn('Notepad.exe', false);
+  s.setAppOn('chrome.exe', false);
+  s.setAppOn('NOTEPAD.EXE', false);
+  assert.equal(s.appOn('notepad.EXE'), false);
+  s.setAppOn('chrome.exe', true);
+  assert.equal(s.appOn('chrome.exe'), true);
+  await settle();
+  // One change of a key at a time: the first goes out, the latest of those waiting follows.
+  assert.deepEqual(sent, [[APPS_OFF, '["notepad.exe"]'], [APPS_OFF, '["notepad.exe"]']]);
+  // A list that can't be read switches nothing off.
+  assert.equal(store({ [APPS_OFF]: 'notepad.exe' }).s.appOn('notepad.exe'), true);
+  assert.equal(store({ [APPS_OFF]: '["notepad.exe", 3, null]' }).s.appOn('notepad.exe'), false);
+});
+
+test('the list shows the apps seen, most recent first, then any switched off it no longer has', () => {
+  const seen = JSON.stringify([
+    { app: 'chrome.exe', name: 'Google Chrome', file: 'C:\\Apps\\chrome.exe' },
+    { app: 'Notepad.exe', name: ' Notepad ' },
+    { app: 'notepad.exe', name: 'twice' },
+    { app: 'odd.exe' },
+    { name: 'no app' },
+    7,
+  ]);
+  const { s } = store({ [APPS_SEEN]: seen, [APPS_OFF]: '["notepad.exe", "gone.exe"]' });
+  const plain = { web: null, page: false };
+  assert.deepEqual(s.apps(), [
+    { app: 'chrome.exe', name: 'Google Chrome', on: true, ...plain },
+    { app: 'Notepad.exe', name: 'Notepad', on: false, ...plain },
+    { app: 'odd.exe', name: 'odd.exe', on: true, ...plain },
+    { app: 'gone.exe', name: 'gone.exe', on: false, ...plain },
+  ]);
+  // The app's update of the list arrives like any other change.
+  s.apply(APPS_SEEN, JSON.stringify([{ app: 'explorer.exe', name: 'Windows Explorer' }]));
+  assert.deepEqual(s.apps().map(a => a.app), ['explorer.exe', 'notepad.exe', 'gone.exe']);
+  assert.deepEqual(store({ [APPS_SEEN]: '{bad' }).s.apps(), []);
+});
+
+test("an app's web page is off until switched on, under one key of its own", async () => {
+  const seen = JSON.stringify([
+    { app: 'Discord.exe', name: 'Discord', web: 'page' },
+    { app: 'chrome.exe', name: 'Google Chrome', web: 'browser' },
+    { app: 'notepad.exe', name: 'Notepad' },
+    { app: 'odd.exe', name: 'Odd', web: 'hologram' },
+  ]);
+  const { s, sent } = store({ [APPS_SEEN]: seen });
+  assert.deepEqual(s.apps().map(a => [a.app, a.web, a.on, a.page]), [
+    ['Discord.exe', 'page', true, false],
+    ['chrome.exe', 'browser', true, false],
+    ['notepad.exe', null, true, false],
+    ['odd.exe', null, true, false],
+  ]);
+  s.setPageOn('DISCORD.EXE', true);
+  s.setPageOn('chrome.exe', true);
+  s.setPageOn('chrome.exe', false);
+  assert.equal(s.pageOn('discord.exe'), true);
+  assert.equal(s.pageOn('chrome.exe'), false);
+  // Its own key, apart from the apps switched off.
+  assert.equal(s.appOn('chrome.exe'), true);
+  await settle();
+  assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
+  // A page switched on that the list no longer has still shows, so it can be switched off.
+  const left = store({ [APPS_PAGES]: '["slack.exe", 4]' }).s;
+  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', on: true, web: 'page', page: true }]);
+  // A list that can't be read switches no page on.
+  assert.equal(store({ [APPS_PAGES]: 'discord.exe' }).s.pageOn('discord.exe'), false);
+  // From another page (the settings window), applied without being sent back.
+  s.apply(APPS_PAGES, '[]');
+  assert.equal(s.pageOn('discord.exe'), false);
+});
+
+test("a language or a companion's Still chosen in the settings window reaches this page's runtime, and isn't sent back", async () => {
+  const { s, sent } = store();
+  const options = [], companions = [];
+  const runtime = {
+    getOptions: () => ({ size: 3, alive: true }),
+    getCompanions: () => ['clawd'],
+    isReady: () => true,
+    setOptions: next => options.push(next),
+    setCompanion: (id, settings) => companions.push([id, settings]),
+    on: () => () => {},
+  };
+  s.bind(runtime);
+  s.apply('language', 'de');
+  s.apply('companion.clawd', JSON.stringify({ activity: 'still' }));
+  assert.deepEqual(options, [{ language: 'de' }]);
+  assert.deepEqual(companions, [['clawd', { activity: 'still' }]]);
+  assert.equal(s.get('language'), 'de');
+  await settle();
+  assert.deepEqual(sent, [], 'what another page changed is never sent back');
+});

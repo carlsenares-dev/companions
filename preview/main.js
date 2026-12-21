@@ -1,0 +1,158 @@
+// The fake desktop host: windows, writing/chat, keyboard shortcut and preview tools.
+import { env, clamp, frame } from '../engine/core.js';
+import { cast } from '../engine/companion.js';
+import { discoverLedges } from '../engine/world.js';
+import * as acts from '../engine/acts.js';
+import * as together from '../engine/together.js';
+import * as fights from '../engine/fights.js';
+import { loadDesigns } from '../engine/designs.js';
+import { createRuntime } from '../runtime/index.js';
+import { createBrowserInput } from '../runtime/input.js';
+import { createStorage } from '../runtime/storage.js';
+import { mountSettings } from '../ui/panel.js';
+import { t } from '../ui/strings.js';
+import { createPreviewWorld } from './world.js';
+import { createWriting } from './writing.js';
+
+const $ = id => document.getElementById(id);
+const hostEvents = new AbortController();
+const on = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: hostEvents.signal });
+const scene = $('scene'), canvas = $('stage'), chatbar = $('chatbar'), chatInput = $('chatInput');
+const windows = [...scene.querySelectorAll('.window')];
+let zTop = 10, chatOpen = false;
+const raise = () => ++zTop;
+const world = createPreviewWorld(scene);
+world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
+let local;
+try { local = localStorage; } catch { /* storage is optional */ }
+const store = createStorage(local);
+function savedOnScreen() {
+  try { const ids = JSON.parse(store.get('onScreen', 'null')); if (Array.isArray(ids)) return ids; } catch { /* defaults */ }
+  return ['clawd', ...['chrome', 'terminal', 'explorer'].filter(id => store.get('friend.' + id, '1') === '1')];
+}
+const params = new URLSearchParams(location.search), timer = params.has('timer');
+// The language: the browser's ('auto'), or ?lang=<code> to try one (for this visit, not saved).
+// Tables are i18n/<code>.json; a missing one is English.
+const languages = {
+  preferred: () => navigator.languages,
+  async load(code) {
+    const res = await fetch(new URL(`../i18n/${encodeURIComponent(code)}.json`, import.meta.url));
+    return res.ok ? res.json() : null;
+  },
+};
+const runtime = await createRuntime({ canvas, designs: await loadDesigns(), world,
+  input: createBrowserInput({ target: scene }), storage: store, languages,
+  clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
+  options: { companions: savedOnScreen(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+    initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
+});
+const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
+const { run, runPair, runGroup, startParty, startDuel, turnEvil } = runtime.commands;
+const setOnScreen = (me, on) => runtime.setOnScreen(me.design.id, on);
+// ---------- chat bar (Clawd) ----------
+function placeChatbar() {
+  const w = chatbar.offsetWidth || 300, top = clawd.bbox ? clawd.bbox.t : clawd.y - 40;
+  chatbar.style.left = clamp(clawd.x - w / 2, 8, env.W - w - 8) + 'px';
+  chatbar.style.top = clamp(top - 52, 8, env.H - 52) + 'px';
+}
+function openChat() {
+  chatOpen = true; runtime.commands.setBusy('clawd', true);
+  setOnScreen(clawd, true);
+  run(clawd, async g => { await acts.comeOut(g); clawd.pose.eyes = 'up'; await acts.wave(g); clawd.pose.eyes = 'up'; });
+  chatInput.value = '';
+  chatbar.classList.add('open');
+  placeChatbar();
+  chatInput.focus();
+}
+function closeChat() { chatOpen = false; runtime.commands.setBusy('clawd', false); chatbar.classList.remove('open'); }
+on(chatInput, 'keydown', e => {
+  if (e.key === 'Escape') { closeChat(); run(clawd, async () => {}); }
+  if (e.key === 'Enter') {
+    const text = chatInput.value.trim();
+    closeChat();
+    run(clawd, text ? g => acts.answer(text, g) : async () => {});
+  }
+});
+on(document, 'keydown', e => {
+  if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); chatOpen ? closeChat() : openChat(); }
+});
+
+
+// The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime.
+const panel = mountSettings({ root: $('settings'), runtime,
+  rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
+const reopen = $('reopen');
+// ---------- windows: drag by the title bar; the dots close or shrink them ----------
+windows.forEach(win => {
+  win.style.zIndex = raise();
+  const bar = win.querySelector('.titlebar');
+  on(bar, 'pointerdown', e => {
+    const dot = e.target.closest('.dot');
+    if (dot) {
+      if (dot.dataset.do === 'close') win.hidden = true;
+      if (dot.dataset.do === 'shrink') win.classList.toggle('small');
+      return;
+    }
+    e.preventDefault();
+    const b = scene.getBoundingClientRect(), r = win.getBoundingClientRect();
+    const l0 = r.left - b.left, t0 = r.top - b.top, sx = e.clientX, sy = e.clientY;
+    win.style.left = l0 + 'px'; win.style.top = t0 + 'px';
+    win.style.zIndex = raise();
+    bar.setPointerCapture(e.pointerId);
+    const move = ev => {
+      win.style.left = clamp(l0 + ev.clientX - sx, -r.width + 80, env.W - 80) + 'px';
+      win.style.top = clamp(t0 + ev.clientY - sy, 7 * env.MAX_S, env.H - 40) + 'px';
+    };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    on(bar, 'pointermove', move);
+    on(bar, 'pointerup', up);
+    on(bar, 'pointercancel', up);
+  });
+});
+on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
+
+
+// The preview starts Clawd on its search bar; hosts choose their own opening scene.
+if (cast.includes(clawd)) {
+  run(clawd, g => acts.lookAround(g));
+}
+runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
+runtime.start();
+
+// A handle for poking at the preview from the console.
+window.__companion = { runtime, panel, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
+  run, runPair, runGroup, startParty, startDuel, turnEvil, setOnScreen, state, showMe: runtime.showMe };
+runtime.on('destroy', () => {
+  hostEvents.abort(); world.writing.destroy();
+  chatOpen = false; chatbar.classList.remove('open');
+  delete window.__companion;
+});
+// With ?debug in the address: a magnifier that shows the area around Clawd at 4x.
+if (params.has('debug')) {
+  const mag = document.createElement('canvas'), Z = 4, MW = 120, MH = 70;
+  mag.width = MW * Z; mag.height = MH * Z;
+  Object.assign(mag.style, { position: 'fixed', right: '12px', top: '12px', zIndex: 9999, border: '2px solid #d77757', borderRadius: '8px', background: '#000', imageRendering: 'pixelated' });
+  document.body.append(mag);
+  runtime.on('destroy', () => mag.remove());
+  const mctx = mag.getContext('2d');
+  mctx.imageSmoothingEnabled = false;
+  (function magnify() {
+    const dpr = window.devicePixelRatio || 1, b = scene.getBoundingClientRect();
+    const cx = clamp(clawd.x - MW / 2, 0, env.W - MW), cy = clamp(clawd.y - MH * 0.65, 0, env.H - MH);
+    // The page under the canvas isn't on it, so paint a plain backdrop with the windows' boxes first.
+    mctx.fillStyle = '#232a3a'; mctx.fillRect(0, 0, mag.width, mag.height);
+    for (const w of windows) {
+      if (w.hidden) continue;
+      const r = w.getBoundingClientRect();
+      mctx.fillStyle = '#f2eee8';
+      mctx.fillRect((r.left - b.left - cx) * Z, (r.top - b.top - cy) * Z, r.width * Z, r.height * Z);
+      for (const part of w.querySelectorAll('[role=searchbox], [role=toolbar], .titlebar, p, h2')) {
+        const q = part.getBoundingClientRect();
+        mctx.fillStyle = part.matches('[role=searchbox]') ? '#dcd4c8' : part.matches('.titlebar,[role=toolbar]') ? '#e4ddd2' : '#ece7df';
+        mctx.fillRect((q.left - b.left - cx) * Z, (q.top - b.top - cy) * Z, q.width * Z, q.height * Z);
+      }
+    }
+    mctx.drawImage(canvas, cx * dpr, cy * dpr, MW * dpr, MH * dpr, 0, 0, mag.width, mag.height);
+    frame(magnify);
+  })();
+}

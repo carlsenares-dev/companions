@@ -1,0 +1,138 @@
+{
+  "id": "obsidian",
+  "name": "Obsidian",
+  "group": "Apps",
+  "about": "Obsidian's purple crystal, brought to life: it follows [[wikilinks]], connects friends in a living graph and arranges its notes on a tiny canvas. It unlinks pests, twinkles when an idea clicks and closes its vault to sleep.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".......H.....",
+      "......HHL....",
+      ".....HHHLM...",
+      "....HHHLLMM..",
+      "...HHHHLLMM..",
+      "...HHHLLMMM..",
+      "...HHHLLMMM..",
+      "..DHHHLLMMMM.",
+      "..DDHHLLMMMM.",
+      ".DDDDHLLMMMMM",
+      ".DDDDVVVVMMMM",
+      "DDDDDVVVVVMMM",
+      ".DDDdVVVVVVMM",
+      "..DDdVVVVVVV.",
+      "...ddVVVVVV..",
+      "....dvvvvv..."
+    ],
+    "palette": {
+      "H": "#CDB5FA",
+      "L": "#AD83EE",
+      "M": "#9561E3",
+      "D": "#7039C5",
+      "d": "#54279D",
+      "V": "#7946C9",
+      "v": "#8655D7",
+      "I": "#FFFFFF",
+      "Q": "#E9DCFF",
+      "A": "#B897F2",
+      "C": "#7345BB"
+    },
+    "main": "M",
+    "paint": ["H", "L", "M", "D", "d", "V", "v"],
+    "tones": { "H": 0.24, "L": 0.11, "M": 0, "D": -0.15, "d": -0.26, "V": -0.08, "v": -0.02 },
+    "eyes": { "style": "pupil", "at": [[3, 8], [8, 8]], "lid": "@D" },
+    "arms": { "row": 11, "color": "#625B71" },
+    "legs": { "cols": [4, 8], "color": "#625B71" },
+    "head": { "cols": [4, 10], "top": 1 },
+    "clothesRow": 11,
+    "side": {
+      "art": [
+        ".....H....",
+        "....HHM...",
+        "...HHLM...",
+        "..HHLLMM..",
+        "..HLLLMM..",
+        "..HLLMMM..",
+        "..HLLMMM..",
+        ".DDLLMMMM.",
+        ".DDLLMMMM.",
+        ".DDDMMMMMM",
+        "DDDVVVMMMM",
+        "DDdVVVVMMM",
+        ".DdVVVVVMM",
+        ".DdVVVVVM.",
+        "..dVVVVV..",
+        "...vvvv..."
+      ],
+      "eyes": [[6, 8]],
+      "legs": [3, 6],
+      "armRow": 11,
+      "armCol": 6,
+      "head": { "cols": [3, 8], "top": 1 },
+      "back": { "col": 1, "rows": [5, 13] }
+    }
+  },
+  "moves": {
+    "walk": "patter",
+    "pace": 0.9,
+    "travel": ["obsidianlink"],
+    "attack": "obsidianunlink",
+    "sleep": "obsidianvault",
+    "idle": ["obsidiangraph", "obsidiannotes", "obsidiancanvas", "twinkle"]
+  },
+  "outfits": ["head", "body"],
+  "skins": {
+    "gold": { "colors": { "H": "#FFF0B3", "L": "#F3D474", "M": "#DDB54B", "D": "#B78626", "d": "#886018", "V": "#C79431", "v": "#D5A440", "Q": "#FFF0B3", "A": "#F3D474", "C": "#B78626" } },
+    "rainbow": { "eyes": { "white": "#FFFFFF", "iris": "#382747" } },
+    "sparkle": { "colors": { "H": "#F5EAFF", "L": "#DBC6FA", "M": "#C0A0E8", "D": "#956CC6", "d": "#714B9E", "V": "#A17BD0", "v": "#B18DDD" } },
+    "classic": {
+      "label": "Classic crystal",
+      "colors": { "H": "#AF9FF4", "L": "#9785E5", "M": "#8A75DA", "D": "#4A37A0", "d": "#34208C", "V": "#5942A8", "v": "#6C56CC", "Q": "#D4C8FF", "A": "#9785E5", "C": "#4A37A0" },
+      "body": {
+        "arms": { "row": 9, "at": 1, "color": "#625B71" },
+        "legs": { "cols": [7, 9], "color": "#625B71" },
+        "art": [
+          "........H....",
+          "......DDHL...",
+          "....DDDDHLL..",
+          "..DDDDDDHLLL.",
+          "..DDDDDLLMMMM",
+          ".dDDDLLLMMMMM",
+          ".ddDLLLMMMMMM",
+          "dddVLLMMMMMM.",
+          "dddVVMMMMMMM.",
+          ".ddVVVMMMMMM.",
+          ".ddVVVVMMMMM.",
+          "..dVVVVVMMM..",
+          "..dVVVVVVMM..",
+          "...VVVVVVvM..",
+          ".....VVVVvM..",
+          ".......Vvv..."
+        ],
+        "side": {
+          "art": [
+            "......H...",
+            "....DDHL..",
+            "...DDDHL..",
+            "..DDDDHLL.",
+            "..DDDLLMMM",
+            ".dDDLLMMMM",
+            ".ddLLMMMMM",
+            "dddLMMMMM.",
+            "dddVMMMMM.",
+            ".ddVVMMMM.",
+            ".ddVVVMMM.",
+            "..dVVVMMM.",
+            "..dVVVVMM.",
+            "...VVVVvM.",
+            "....VVVvM.",
+            ".....Vvv.."
+          ],
+          "eyes": [[6, 8]],
+          "armRow": 9,
+          "legs": [5, 7]
+        }
+      }
+    }
+  },
+  "evil": { "eyes": { "white": "#FFD8ED", "iris": "#F32667" }, "colors": { "H": "#B597DA", "M": "#734195", "D": "#4C256F", "d": "#34194F" } }
+}

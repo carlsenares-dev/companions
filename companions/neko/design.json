@@ -1,0 +1,374 @@
+{
+  "id": "neko",
+  "name": "Neko",
+  "group": "Classics",
+  "about": "Neko, the little white desktop cat from late-1980s Japanese PCs and the Mac, who chased the mouse pointer around the screen. Here it chases yours: when the pointer idles or wanders slowly it wakes with a start and runs after it, leaping from window to window, and once it's there it sits, washes its face, scratches behind its ear, yawns and falls asleep beside it until the pointer moves again. When the pointer is beyond the edge of where it can go, it sharpens its claws on the edge. It keeps out of the way while you work, and on its own it washes, scratches, yawns, pounces on pests and naps curled up. Its own coats: Calico, Tora (the orange tabby of the old oneko) and Grey.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".A.........B..",
+      ".AA.......BS..",
+      ".APA.....BPS..",
+      "AAPPWtWtWPPBS.",
+      "AAWWWWtWWWBBS.",
+      "WAWWWWWWWWWWS.",
+      "WWWWWWWWWWWWS.",
+      "wtWWWWNWWWWtS.",
+      ".wWWWMWMWWWS..",
+      "..wWWWWWWWS...",
+      "..WtWWWWAAWS.B",
+      ".WWWwWWWwAWS.B",
+      ".WWWwWWWwWWSBS",
+      ".wwwWWwWWwwSS."
+    ],
+    "palette": {
+      "W": "#FBF9F5",
+      "w": "#E2DACE",
+      "S": "#BFB4A6",
+      "A": "#FBF9F5",
+      "B": "#FBF9F5",
+      "t": "#FBF9F5",
+      "P": "#F4B6C1",
+      "N": "#EE8C9E",
+      "M": "#9A8D82",
+      "K": "#3A2E35",
+      "R": "#E06A7E"
+    },
+    "main": "W",
+    "keep": [
+      "P",
+      "N",
+      "R",
+      "K"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [[4, 4], [8, 4]],
+      "w": 1,
+      "h": 3,
+      "white": "@W",
+      "color": "#2B2630"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [4, 8],
+      "width": 2,
+      "length": 3,
+      "art": [
+        "WS",
+        "WS",
+        "wS"
+      ]
+    },
+    "head": {
+      "cols": [2, 10],
+      "top": 3
+    },
+    "clothesRow": 9,
+    "variants": {
+      "wash1": {
+        "art": [
+          ".A.........B..",
+          ".AA.......BS..",
+          ".APA.....BPS..",
+          "AAPPWtWtWPPBS.",
+          "AAWWWWtWWWBBS.",
+          "WAWWWWWWWWWWS.",
+          "WWWMMWWWMMWWS.",
+          "wtWWWWNWWWWtS.",
+          "WWwWWMWMWWWS..",
+          "WWwwWWWWWWS...",
+          ".wSWWWWWAAWS.B",
+          ".WWWwWWWwAWS.B",
+          ".WWWwWWWwWWSBS",
+          ".wwwWWwWWwwSS."
+        ],
+        "eyes": []
+      },
+      "wash2": {
+        "art": [
+          ".A.........B..",
+          ".AA.......BS..",
+          ".APA.....BPS..",
+          "AAPPWtWtWPPBS.",
+          "AAWWWWtWWWBBS.",
+          "WAWWWWWWWWWWS.",
+          "WWWMMWWWMMWWS.",
+          "WWwWWWNWWWWtS.",
+          "WWwRWMWWWWWS..",
+          ".wwWWWWWWWS...",
+          "..SWWWWWAAWS.B",
+          ".WWWwWWWwAWS.B",
+          ".WWWwWWWwWWSBS",
+          ".wwwWWwWWwwSS."
+        ],
+        "eyes": []
+      },
+      "kaki1": {
+        "art": [
+          ".A.........B..",
+          ".AA.......BS..",
+          ".APA.....BPSWW",
+          "AAPPWtWtWPPBWS",
+          "AAWWWWtWWWBBwS",
+          "WAWWWWWWWWWWWS",
+          "WWWMMWWWMMWWWS",
+          "wtWWWWNWWWWtWS",
+          ".wWWWMWMWWWSWS",
+          "..wWWWWWWWS.WS",
+          "..WtWWWWAAWSWS",
+          ".WWWwWWWwAWWWS",
+          ".WWWwWWWwWWSS.",
+          ".wwwWWwWWwwS.."
+        ],
+        "eyes": []
+      },
+      "kaki2": {
+        "art": [
+          ".A.........B..",
+          ".AA.......BS..",
+          ".APA.....BPS..",
+          "AAPPWtWtWPPBWW",
+          "AAWWWWtWWWBBWS",
+          "WAWWWWWWWWWWwS",
+          "WWWMMWWWMMWWWS",
+          "wtWWWWNWWWWtWS",
+          ".wWWWMWMWWWSWS",
+          "..wWWWWWWWS.WS",
+          "..WtWWWWAAWSWS",
+          ".WWWwWWWwAWWWS",
+          ".WWWwWWWwWWSS.",
+          ".wwwWWwWWwwS.."
+        ],
+        "eyes": []
+      },
+      "akubi": {
+        "art": [
+          "..............",
+          "A...........B.",
+          "AA.........BS.",
+          "APAWtWtWWWWPS.",
+          "AAWWWWtWWWBBS.",
+          "WAWWWWWWWWWWS.",
+          "WWWMMWWWMMWWS.",
+          "wtWWWKKKWWWtS.",
+          ".wWWWKRKWWWS..",
+          "..wWWWKWWWS...",
+          "..WtWWWWAAWS.B",
+          ".WWWwWWWwAWS.B",
+          ".WWWwWWWwWWSBS",
+          ".wwwWWwWWwwSS."
+        ],
+        "eyes": []
+      },
+      "sleep1": {
+        "art": [
+          "...A..B.......",
+          "...AAPBS......",
+          "..AAWWWBSWWW..",
+          ".WMMWMMWWWWWW.",
+          "WWWWNWWWWAAWWS",
+          "WWWWWWWWWAAWWS",
+          "wWWWWWWWWWWWSS",
+          "BBBwwwwwwwSSS.",
+          ".BBBBBBBBS...."
+        ],
+        "eyes": []
+      },
+      "sleep2": {
+        "art": [
+          "...A..B.......",
+          "...AAPBS.WW...",
+          "..AAWWWBSWWWW.",
+          ".WMMWMMWWWWWWS",
+          "WWWWNWWWWAAWWS",
+          "WWWWWWWWWAAWWS",
+          "wWWWWWWWWWWWSS",
+          "BBBwwwwwwwSSS.",
+          ".BBBBBBBBS...."
+        ],
+        "eyes": []
+      }
+    },
+    "side": {
+      "art": [
+        ".......B...A.",
+        ".......BB.AAS",
+        "......BBWtWAS",
+        "......BWWWWWS",
+        "......WWWWWWW",
+        ".WtWtWWWWWWWN",
+        "WWWWAAWWWWWwM",
+        "WWWWAAWWWWw..",
+        ".wwwwwwwww..."
+      ],
+      "eyes": [[10, 3]],
+      "legs": [1, 7],
+      "head": {
+        "cols": [6, 12],
+        "top": 2
+      },
+      "back": {
+        "col": 1,
+        "rows": [5, 7]
+      },
+      "clothesRow": 5,
+      "mouths": [[12, 6]],
+      "tail": {
+        "at": [0.5, 5.5],
+        "angle": 140,
+        "art": [
+          "W",
+          "W",
+          "W"
+        ],
+        "tip": {
+          "angle": -45,
+          "art": [
+            "W",
+            "w"
+          ]
+        }
+      },
+      "variants": {
+        "togi1": {
+          "art": [
+            "........WW.",
+            "....B.A.WS.",
+            "....BBAAWS.",
+            "...BBWWWWS.",
+            "...BWWWWWS.",
+            "...WWWWWWWN",
+            "..WWWWWWWM.",
+            "..WWWWWWS..",
+            ".WWWWWWWS..",
+            ".WWAAWWWS..",
+            "WWWAAWWWS..",
+            "WwWWWWWWS..",
+            ".wwWWWWS...",
+            "...WS.WS...",
+            "..WWS.WWS.."
+          ],
+          "eyes": [[7, 3]],
+          "tail": false
+        },
+        "togi2": {
+          "art": [
+            "...........",
+            "....B.A.WW.",
+            "....BBAAWS.",
+            "...BBWWWWS.",
+            "...BWWWWWS.",
+            "...WWWWWWWN",
+            "..WWWWWWWM.",
+            "..WWWWWWS..",
+            ".WWWWWWWS..",
+            ".WWAAWWWS..",
+            "WWWAAWWWS..",
+            "WwWWWWWWS..",
+            ".wwWWWWS...",
+            "...WS.WS...",
+            "..WWS.WWS.."
+          ],
+          "eyes": [[7, 3]],
+          "tail": false
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [14, 14, 0],
+    "squash": [15, 13, 0],
+    "stretch": [13, 15, 0],
+    "tall": [13, 15, 0],
+    "side": [13, 9, 3],
+    "sideSquash": [14, 8, 3],
+    "lean": [13, 9, 3],
+    "lie": [14, 9, 0],
+    "sideLie": [13, 9, 0]
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "profile",
+    "hop": "nekoleap",
+    "travel": [
+      "nekoleap",
+      "leapdown"
+    ],
+    "no": [
+      "lean",
+      "jetpack",
+      "hook",
+      "wormhole",
+      "parachute"
+    ],
+    "attack": "pounce",
+    "sleep": "nekonap",
+    "idle": [
+      "nekowash",
+      "nekoscratch",
+      "nekoyawn"
+    ],
+    "pointer": "nekochase"
+  },
+  "does": {
+    "pointer": true
+  },
+  "skins": {
+    "calico": {
+      "label": "Calico",
+      "colors": {
+        "A": "#E8964A",
+        "B": "#3A3438"
+      }
+    },
+    "tora": {
+      "label": "Tora",
+      "colors": {
+        "W": "#F2B261",
+        "w": "#DE9A4A",
+        "S": "#BF7A34",
+        "A": "#F2B261",
+        "B": "#F2B261",
+        "t": "#C9762E"
+      }
+    },
+    "grey": {
+      "label": "Grey",
+      "colors": {
+        "W": "#A9B1BC",
+        "w": "#959DA9",
+        "S": "#7C8491",
+        "A": "#A9B1BC",
+        "B": "#A9B1BC",
+        "t": "#A9B1BC",
+        "P": "#D9A9B4"
+      },
+      "eyes": {
+        "iris": "#5FB86A",
+        "white": "@W"
+      }
+    },
+    "black": {
+      "colors": {
+        "W": "#3A3640",
+        "w": "#2C2931",
+        "S": "#211F25",
+        "A": "#3A3640",
+        "B": "#3A3640",
+        "t": "#3A3640",
+        "M": "#6E6676",
+        "P": "#C98E9B"
+      },
+      "eyes": {
+        "iris": "#E8D44D",
+        "white": "@W"
+      }
+    },
+    "white": {
+      "off": true
+    }
+  }
+}

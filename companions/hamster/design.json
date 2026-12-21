@@ -1,0 +1,732 @@
+{
+  "id": "hamster",
+  "name": "Peanut",
+  "group": "Critters",
+  "about": "Peanut, a round golden hamster with big shiny eyes, tiny pink paws and cheeks that stretch. It patters about on its little legs, rolls off far in its hamster ball (and steps out a little dizzy), runs in its wheel (now and then the wheel runs away with it), gathers sunflower seeds into its cheeks and goes about with them full until it takes one out to nibble, washes its face, and burrows into a heap of bedding to sleep, emptying its cheeks into it first. A pest goes into a cheek too: it pulls a face and spits it out. With Pippin the hedgehog around, they share a snack.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..gg.......gg..",
+      ".gPPg.....gPPg.",
+      ".gPPhGGGGGhPPg.",
+      "..gGGGhhhGGGg..",
+      "..GGHKGGGHKGG..",
+      ".GGGkkGWGkkGGG.",
+      ".GWWWWWNWWWWWG.",
+      ".gWBWWWMWWWBWg.",
+      ".gGWWWFWFWWWGg.",
+      "..gGWWWWWWWGg..",
+      "...ggWWWWWgg..."
+    ],
+    "palette": {
+      "G": "#EBA45E",
+      "g": "#CF8442",
+      "h": "#F6C485",
+      "W": "#FFF6EA",
+      "w": "#EFDDC6",
+      "P": "#F5A3B1",
+      "N": "#E06C86",
+      "M": "#B65A55",
+      "B": "#F9B3A6",
+      "K": "#1E1614",
+      "k": "#1E1614",
+      "H": "#FFFFFF",
+      "F": "#F29CA8",
+      "D": "#3B3532",
+      "d": "#D9D2C6"
+    },
+    "main": "G",
+    "paint": ["G", "g", "h"],
+    "eyes": { "style": "none", "at": [[4, 4], [9, 4]], "closed": { "H": "G", "K": "G" } },
+    "arms": { "style": "none", "row": 8 },
+    "legs": {
+      "style": "block",
+      "cols": [4, 9],
+      "width": 2,
+      "length": 1,
+      "color": "#F29CA8",
+      "foot": "#F29CA8"
+    },
+    "head": { "cols": [3, 11], "top": 2 },
+    "clothesRow": 6,
+    "variants": {
+      "cheek": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWWWWNWWWWWWW",
+          ".gWBWWWMWWWWBWW",
+          ".gGWWWFWFWWWWWw",
+          "..gGWWWWWWWgww.",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "stuffed": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          "WWWWWWWNWWWWWWW",
+          "WWBWWWWMWWWWBWW",
+          "wWWWWWFWFWWWWWw",
+          ".wwgWWWWWWWgww.",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "cheekseed": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWWWWNWWWWWWW",
+          ".gWBWWFDFWWWBWW",
+          ".gGWWWFdFWWWWWw",
+          "..gGWWWWWWWgww.",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "seed": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWWWWNWWWWWG.",
+          ".gWBWWFDFWWBWg.",
+          ".gGWWWFdFWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "nibble": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWWWWNWWWWWG.",
+          ".gWBWWFMFWWBWg.",
+          ".gGWWWFDFWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "wash": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GFFGGGGGFFG..",
+          ".GGFFkGWGkFFGG.",
+          ".GWWWWWNWWWWWG.",
+          ".gWBWWWMWWWBWg.",
+          ".gGWWWWWWWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "wash2": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGGGGGGGGGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWFFWNWFFWWG.",
+          ".gWBFFWMWFFBWg.",
+          ".gGWWWWWWWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ]
+      },
+      "spit": {
+        "art": [
+          "..gg.......gg..",
+          ".gPPg.....gPPg.",
+          ".gPPhGGGGGhPPg.",
+          "..gGGGhhhGGGg..",
+          "..GGHKGGGHKGG..",
+          ".GGGkkGWGkkGGG.",
+          ".GWWWWWNWWWWWG.",
+          ".gWBWWWMWWWBWg.",
+          ".gGWWWFMFWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ]
+      }
+    },
+    "sized": {
+      "14x12": {
+        "art": [
+          "..gg.......gg.",
+          ".gPPg.....gPPg",
+          ".gPPhGGGGGhPPg",
+          "..gGGGhhhGGGg.",
+          "..GGHKGGGHKGG.",
+          ".GGGkkGWGkkGGG",
+          ".GWWWWWNWWWWWG",
+          ".gWBWWWMWWWBWg",
+          ".gGWWWFWFWWWGg",
+          "..gGWWWWWWWGg.",
+          "..gGWWWWWWWGg.",
+          "...ggWWWWWgg.."
+        ]
+      },
+      "16x10": {
+        "art": [
+          "..gg........gg..",
+          ".gPPg......gPPg.",
+          ".gPPhGGGGGGhPPg.",
+          "..gGGGhhhhGGGg..",
+          "..GGHKGGGGHKGG..",
+          ".GGGkkGWWGkkGGG.",
+          ".GWWWWWNNWWWWWG.",
+          ".gWBWWWMMWWWBWg.",
+          ".gGWWWFWWFWWWGg.",
+          "...ggWWWWWWgg..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".........gg.....",
+        "....hhh.gPPg....",
+        "..hGGGGGGPPgG...",
+        ".GGGGGGGGGGGGG..",
+        "GGGGGGGGGGGHKGG.",
+        "GGGGGGGGGGGkkGWW",
+        "GGGGGGGGGGGWWBWN",
+        "gGGGGGGGGGWWWWW.",
+        "gGGGGGGGWWWWWWW.",
+        ".ggGGWWWWWWWWW..",
+        "...wwwwwwwww...."
+      ],
+      "eyes": [[11, 4]],
+      "legs": [4, 10],
+      "head": { "cols": [8, 14], "top": 2 },
+      "back": { "col": 1, "rows": [3, 8] },
+      "mouths": [[15, 7]],
+      "variants": {
+        "stuffed": {
+          "art": [
+            ".........gg.....",
+            "....hhh.gPPg....",
+            "..hGGGGGGPPgG...",
+            ".GGGGGGGGGGGGG..",
+            "GGGGGGGGGGGHKGG.",
+            "GGGGGGGGGGGkkGWW",
+            "GGGGGGGGGGWWWBWN",
+            "gGGGGGGGGWWWWWWW",
+            "gGGGGGGGWWWWWWWW",
+            ".ggGGWWWWWWWWWW.",
+            "...wwwwwwwwwww.."
+          ]
+        }
+      },
+      "sized": {
+        "17x10": {
+          "art": [
+            "..........gg.....",
+            ".....hhh.gPPg....",
+            "...hGGGGGGPPgG...",
+            "..GGGGGGGGGGGGG..",
+            ".GGGGGGGGGGGHKGG.",
+            ".GGGGGGGGGGGkkGWW",
+            ".GGGGGGGGGGGWWBWN",
+            ".gGGGGGGGGGWWWWW.",
+            ".gGGGGGGGWWWWWWW.",
+            "....wwwwwwwww...."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "patter",
+    "pace": 1.15,
+    "travel": ["hamsterball"],
+    "no": ["lean"],
+    "attack": "stuffcheeks",
+    "sleep": "bedding",
+    "idle": ["hamsterwheel", "stuffcheeks", "facewash", "sharesnack"]
+  },
+  "skins": {
+    "strawberry": {
+      "label": "Strawberry",
+      "colors": {
+        "R": "#E8404B",
+        "r": "#B82A3A",
+        "Y": "#FFE08A",
+        "V": "#5DBB4A",
+        "v": "#3F8F38",
+        "l": "#6B8E2E"
+      },
+      "body": {
+        "art": [
+          "....vVVlVVv....",
+          "..VVVVVVVVVVV..",
+          ".RRRYRRRRRYRRR.",
+          "RRYRRGhhhGRRYRR",
+          "RRRRHKGGGHKRRRR",
+          "RYRGkkGWGkkGRYR",
+          "rRRWWWWNWWWWRRr",
+          ".rrBWWWMWWWBrr.",
+          ".gGWWWFWFWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ],
+        "variants": {
+          "cheek": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWWMWWWWrrW",
+              ".gGWWWFWFWWWWWw",
+              "..gGWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "stuffed": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              "WrrWWWWMWWWWrrW",
+              "wWWWWWFWFWWWWWw",
+              ".wwgWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "cheekseed": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWFDFWWWrrW",
+              ".gGWWWFdFWWWWWw",
+              "..gGWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "seed": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWFDFWWBrr.",
+              ".gGWWWFdFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "nibble": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWFMFWWBrr.",
+              ".gGWWWFDFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "wash": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRFGGGGGFRRRR",
+              "RYRFFkGWGkFFRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWWMWWWBrr.",
+              ".gGWWWWWWWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "wash2": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRGGGGGGGRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWFFWNWFFWRRr",
+              ".rrBFFWMWFFBrr.",
+              ".gGWWWWWWWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "spit": {
+            "art": [
+              "....vVVlVVv....",
+              "..VVVVVVVVVVV..",
+              ".RRRYRRRRRYRRR.",
+              "RRYRRGhhhGRRYRR",
+              "RRRRHKGGGHKRRRR",
+              "RYRGkkGWGkkGRYR",
+              "rRRWWWWNWWWWRRr",
+              ".rrBWWWMWWWBrr.",
+              ".gGWWWFMFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          }
+        },
+        "sized": {
+          "14x12": {
+            "art": [
+              "....vVVlVVv...",
+              "..VVVVVVVVVVV.",
+              ".RRRYRRRRRYRRR",
+              "RRYRRGhhhGRRYR",
+              "RRRRHKGGGHKRRR",
+              "RYRGkkGWGkkGRY",
+              "rRRWWWWNWWWWRR",
+              ".rrBWWWMWWWBrr",
+              ".gGWWWFWFWWWGg",
+              "..gGWWWWWWWGg.",
+              "..gGWWWWWWWGg.",
+              "...ggWWWWWgg.."
+            ]
+          },
+          "16x10": {
+            "art": [
+              "....vVVllVVv....",
+              "..VVVVVVVVVVVV..",
+              ".RRRYRRRRRRYRRR.",
+              "RRYRRGhhhhGRRYRR",
+              "RRRRHKGGGGHKRRRR",
+              "RYRGkkGWWGkkGRYR",
+              "rRRWWWWNNWWWWRRr",
+              ".rrBWWWMMWWWBrr.",
+              ".gGWWWFWWFWWWGg.",
+              "...ggWWWWWWgg..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".......vVlVv....",
+            "....VVVVVVVVV...",
+            "..RRRYRRRRRRRR..",
+            ".RYRRRRRYRRRRR..",
+            "RRRRRRYRRRGHKGG.",
+            "RYRRRRRRRRGkkGWW",
+            "rRRRYRRRrGGWWBWN",
+            "grrrrrrrGGWWWWW.",
+            "gGGGGGGGWWWWWWW.",
+            ".ggGGWWWWWWWWW..",
+            "...wwwwwwwww...."
+          ],
+          "variants": {
+            "stuffed": {
+              "art": [
+                ".......vVlVv....",
+                "....VVVVVVVVV...",
+                "..RRRYRRRRRRRR..",
+                ".RYRRRRRYRRRRR..",
+                "RRRRRRYRRRGHKGG.",
+                "RYRRRRRRRRGkkGWW",
+                "rRRRYRRRrGWWWBWN",
+                "grrrrrrrGWWWWWWW",
+                "gGGGGGGGWWWWWWWW",
+                ".ggGGWWWWWWWWWW.",
+                "...wwwwwwwwwww.."
+              ]
+            }
+          },
+          "sized": {
+            "17x10": {
+              "art": [
+                "........vVlVv....",
+                ".....VVVVVVVVV...",
+                "...RRRYRRRRRRRR..",
+                "..RYRRRRRYRRRRR..",
+                ".RRRRRRYRRRGHKGG.",
+                ".RYRRRRRRRRGkkGWW",
+                ".rRRRYRRRrGGWWBWN",
+                ".grrrrrrrGGWWWWW.",
+                ".gGGGGGGGWWWWWWW.",
+                "....wwwwwwwww...."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "frog": {
+      "label": "Froggy",
+      "colors": { "Q": "#7CC45A", "q": "#559E3F", "X": "#FFFFFF", "Z": "#1E1614" },
+      "body": {
+        "art": [
+          "..XXX.....XXX..",
+          "..XZX.....XZX..",
+          ".QQQQQQQQQQQQQ.",
+          "QQQQQGhhhGQQQQQ",
+          "QQQQHKGGGHKQQQQ",
+          "QQQGkkGWGkkGQQQ",
+          "qQQWWWWNWWWWQQq",
+          ".qqBWWWMWWWBqq.",
+          ".gGWWWFWFWWWGg.",
+          "..gGWWWWWWWGg..",
+          "...ggWWWWWgg..."
+        ],
+        "variants": {
+          "cheek": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWWMWWWWqqW",
+              ".gGWWWFWFWWWWWw",
+              "..gGWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "stuffed": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              "WqqWWWWMWWWWqqW",
+              "wWWWWWFWFWWWWWw",
+              ".wwgWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "cheekseed": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWFDFWWWqqW",
+              ".gGWWWFdFWWWWWw",
+              "..gGWWWWWWWgww.",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "seed": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWFDFWWBqq.",
+              ".gGWWWFdFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "nibble": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWFMFWWBqq.",
+              ".gGWWWFDFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "wash": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQFGGGGGFQQQQ",
+              "QQQFFkGWGkFFQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWWMWWWBqq.",
+              ".gGWWWWWWWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "wash2": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQGGGGGGGQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWFFWNWFFWQQq",
+              ".qqBFFWMWFFBqq.",
+              ".gGWWWWWWWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          },
+          "spit": {
+            "art": [
+              "..XXX.....XXX..",
+              "..XZX.....XZX..",
+              ".QQQQQQQQQQQQQ.",
+              "QQQQQGhhhGQQQQQ",
+              "QQQQHKGGGHKQQQQ",
+              "QQQGkkGWGkkGQQQ",
+              "qQQWWWWNWWWWQQq",
+              ".qqBWWWMWWWBqq.",
+              ".gGWWWFMFWWWGg.",
+              "..gGWWWWWWWGg..",
+              "...ggWWWWWgg..."
+            ]
+          }
+        },
+        "sized": {
+          "14x12": {
+            "art": [
+              "..XXX.....XXX.",
+              "..XZX.....XZX.",
+              ".QQQQQQQQQQQQQ",
+              "QQQQQGhhhGQQQQ",
+              "QQQQHKGGGHKQQQ",
+              "QQQGkkGWGkkGQQ",
+              "qQQWWWWNWWWWQQ",
+              ".qqBWWWMWWWBqq",
+              ".gGWWWFWFWWWGg",
+              "..gGWWWWWWWGg.",
+              "..gGWWWWWWWGg.",
+              "...ggWWWWWgg.."
+            ]
+          },
+          "16x10": {
+            "art": [
+              "..XXX......XXX..",
+              "..XZX......XZX..",
+              ".QQQQQQQQQQQQQQ.",
+              "QQQQQGhhhhGQQQQQ",
+              "QQQQHKGGGGHKQQQQ",
+              "QQQGkkGWWGkkGQQQ",
+              "qQQWWWWNNWWWWQQq",
+              ".qqBWWWMMWWWBqq.",
+              ".gGWWWFWWFWWWGg.",
+              "...ggWWWWWWgg..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "........XXX.....",
+            "........XZX.....",
+            "..QQQQQQQQQQQ...",
+            ".QQQQQQQQQQQQQ..",
+            "QQQQQQQQQQQHKGG.",
+            "QQQQQQQQQQGkkGWW",
+            "qQQQQQQQQqGWWBWN",
+            "gqqqqqqqqGWWWWW.",
+            "gGGGGGGGWWWWWWW.",
+            ".ggGGWWWWWWWWW..",
+            "...wwwwwwwww...."
+          ],
+          "variants": {
+            "stuffed": {
+              "art": [
+                "........XXX.....",
+                "........XZX.....",
+                "..QQQQQQQQQQQ...",
+                ".QQQQQQQQQQQQQ..",
+                "QQQQQQQQQQQHKGG.",
+                "QQQQQQQQQQGkkGWW",
+                "qQQQQQQQQqWWWBWN",
+                "gqqqqqqqqWWWWWWW",
+                "gGGGGGGGWWWWWWWW",
+                ".ggGGWWWWWWWWWW.",
+                "...wwwwwwwwwww.."
+              ]
+            }
+          },
+          "sized": {
+            "17x10": {
+              "art": [
+                ".........XXX.....",
+                ".........XZX.....",
+                "...QQQQQQQQQQQ...",
+                "..QQQQQQQQQQQQQ..",
+                ".QQQQQQQQQQQHKGG.",
+                ".QQQQQQQQQQGkkGWW",
+                ".qQQQQQQQQqGWWBWN",
+                ".gqqqqqqqqGWWWWW.",
+                ".gGGGGGGGWWWWWWW.",
+                "....wwwwwwwww...."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "winter": {
+      "label": "Winter white",
+      "colors": {
+        "G": "#ECE8E3",
+        "g": "#B9B0A6",
+        "h": "#FFFFFF",
+        "W": "#FFFFFF",
+        "w": "#E6E0D8",
+        "P": "#F4B9C4"
+      }
+    }
+  }
+}

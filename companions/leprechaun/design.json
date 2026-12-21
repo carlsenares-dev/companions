@@ -1,0 +1,965 @@
+{
+  "id": "leprechaun",
+  "name": "Leprechaun",
+  "group": "Holidays",
+  "about": "The leprechaun of Irish folklore, the fairies' shoemaker: a green coat and a green top hat with a gold buckle, a ginger beard and bushy brows, buckled shoes, and his shillelagh over his shoulder. He skips along, and to get anywhere far he rides a rainbow up and over and slides down it into the pot of gold at its end. He counts his gold (and when anyone comes nosing about he slams the lid on, sits on it and whistles, peeking until they've gone), dances a jig, mends a tiny shoe and finds a four-leaf clover. Pests get a bonk of his shillelagh, or a gold coin to chase that turns into a leaf. He naps in his pot of gold, or under a toadstool. Own skins: Rainbow coat, St. Patrick's parade, and the Old red coat of the oldest tales.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....LHHHHHHh.....",
+      ".....LHHHHHHh.....",
+      ".....LHHHHHHh.....",
+      ".....LHHHHHHh.....",
+      ".....BBJJJJBB.....",
+      ".....BBJBBJBB.....",
+      "..hHHHHHHHHHHHHh..",
+      "..OSooSSSSSSooSO..",
+      "..OSSSSSSSSSSSSO..",
+      "..OSSSSSSSSSSSSO..",
+      "..OSPPSSNNSSPPSO..",
+      "..OOSSSSmmSSSSOO..",
+      "..OOOSSSSSSSSOOO..",
+      "...OOOOOOOOOOOO...",
+      "..GgOOOOOOOOOOgG..",
+      "..GGgqOOOOOOogGG..",
+      "..GYGgoOOOOogGYG..",
+      "..GGGGgGooGgGGGG..",
+      "..KKKKKYYYYKKKKK..",
+      "..GGGGgYKKYgGGGG..",
+      "..gGGGGg..gGGGGg.."
+    ],
+    "palette": {
+      "H": "#2E9E4A",
+      "h": "#1F7A36",
+      "L": "#4CBB5E",
+      "B": "#2A2024",
+      "J": "#FFD23F",
+      "j": "#C9921A",
+      "O": "#E8762E",
+      "o": "#B9531E",
+      "q": "#F59A4E",
+      "S": "#F7CBA6",
+      "P": "#F59A9C",
+      "N": "#EFA486",
+      "m": "#9E2F38",
+      "G": "#2E9E4A",
+      "g": "#1F7A36",
+      "l": "#4CBB5E",
+      "W": "#FBFAF6",
+      "w": "#DAD5CC",
+      "K": "#2A2024",
+      "k": "#463A3C",
+      "Y": "#FFD23F",
+      "y": "#C9921A",
+      "T": "#6B4428",
+      "t": "#4A2C18",
+      "u": "#8C5E38",
+      "i": "#5A5A64",
+      "I": "#7C7C88"
+    },
+    "main": "G",
+    "paint": [
+      "G",
+      "g",
+      "l",
+      "H",
+      "h",
+      "L"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          5,
+          8
+        ],
+        [
+          11,
+          8
+        ]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#2A1A16",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 14,
+      "at": 2,
+      "width": 2,
+      "length": 5,
+      "sleeve": 3,
+      "art": [
+        "GG",
+        "Gg",
+        "Gg",
+        "WW",
+        "SS"
+      ],
+      "grip": "shillelagh",
+      "upright": true,
+      "wrist": -1.45,
+      "wristSide": -2.3
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        5,
+        10
+      ],
+      "width": 3,
+      "length": 3,
+      "art": [
+        "gGG",
+        "WWW",
+        "KYK"
+      ],
+      "sideArt": [
+        "GGg",
+        "WWW",
+        "KKY"
+      ]
+    },
+    "head": {
+      "cols": [
+        5,
+        12
+      ],
+      "top": 0
+    },
+    "hat": {
+      "letters": [
+        "H",
+        "h",
+        "L",
+        "B",
+        "J",
+        "j"
+      ],
+      "head": {
+        "cols": [
+          3,
+          14
+        ],
+        "top": 7
+      }
+    },
+    "clothesRow": 14,
+    "dress": [
+      "G",
+      "g",
+      "l",
+      "K",
+      "Y",
+      "y"
+    ],
+    "nose": [
+      8.5,
+      10
+    ],
+    "variants": {
+      "cheer": {
+        "art": [
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....BBJJJJBB.....",
+          ".....BBJBBJBB.....",
+          "..hHHHHHHHHHHHHh..",
+          "..OSooSSSSSSooSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSPPSSNNSSPPSO..",
+          "..OOSSSmmmmSSSOO..",
+          "..OOOSSSmmSSSOOO..",
+          "...OOOOOOOOOOOO...",
+          "..GgOOOOOOOOOOgG..",
+          "..GGgqOOOOOOogGG..",
+          "..GYGgoOOOOogGYG..",
+          "..GGGGgGooGgGGGG..",
+          "..KKKKKYYYYKKKKK..",
+          "..GGGGgYKKYgGGGG..",
+          "..gGGGGg..gGGGGg.."
+        ]
+      },
+      "whistle": {
+        "art": [
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....BBJJJJBB.....",
+          ".....BBJBBJBB.....",
+          "..hHHHHHHHHHHHHh..",
+          "..OSooSSSSSSooSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSPPSSNNSSPPSO..",
+          "..OOSSSSSSmSSSOO..",
+          "..OOOSSSSSSSSOOO..",
+          "...OOOOOOOOOOOO...",
+          "..GgOOOOOOOOOOgG..",
+          "..GGgqOOOOOOogGG..",
+          "..GYGgoOOOOogGYG..",
+          "..GGGGgGooGgGGGG..",
+          "..KKKKKYYYYKKKKK..",
+          "..GGGGgYKKYgGGGG..",
+          "..gGGGGg..gGGGGg.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "......LHHHHHHh....",
+        "......LHHHHHHh....",
+        "......LHHHHHHh....",
+        "......LHHHHHHh....",
+        "......BBBBBBBJ....",
+        "......BBBBBBBJ....",
+        "...hHHHHHHHHHHHHh.",
+        "....OOOSSSSooSS...",
+        "....OOOSSSSSSSS...",
+        "....OOSSSSSSSSSS..",
+        "....OOSSSSSPPSSNN.",
+        "....OOOSSSSSSSmS..",
+        "....OOOOSSSSSOOO..",
+        ".....OOOOOOOOOOOO.",
+        "....GGGgOOOOOOOO..",
+        "...GGGGGgOOOOOO...",
+        "...GGGGGGgOOOOg...",
+        "...GGGGGGGGGGGGG..",
+        "...KKKKKKKKKKKKY..",
+        "...GGGGGGGGGGGGy..",
+        "....gGGGGGGGGGg..."
+      ],
+      "eyes": [
+        [
+          12,
+          8
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        5,
+        10
+      ],
+      "armCol": 8,
+      "back": {
+        "col": 3,
+        "rows": [
+          14,
+          20
+        ]
+      },
+      "head": {
+        "cols": [
+          6,
+          13
+        ],
+        "top": 0
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            4,
+            15
+          ],
+          "top": 7
+        }
+      },
+      "nose": [
+        16,
+        10
+      ],
+      "variants": {
+        "cheer": {
+          "art": [
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......BBBBBBBJ....",
+            "......BBBBBBBJ....",
+            "...hHHHHHHHHHHHHh.",
+            "....OOOSSSSooSS...",
+            "....OOOSSSSSSSS...",
+            "....OOSSSSSSSSSS..",
+            "....OOSSSSSPPSSNN.",
+            "....OOOSSSSSSmmS..",
+            "....OOOOSSSSSmOO..",
+            ".....OOOOOOOOOOOO.",
+            "....GGGgOOOOOOOO..",
+            "...GGGGGgOOOOOO...",
+            "...GGGGGGgOOOOg...",
+            "...GGGGGGGGGGGGG..",
+            "...KKKKKKKKKKKKY..",
+            "...GGGGGGGGGGGGy..",
+            "....gGGGGGGGGGg..."
+          ]
+        },
+        "whistle": {
+          "art": [
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......BBBBBBBJ....",
+            "......BBBBBBBJ....",
+            "...hHHHHHHHHHHHHh.",
+            "....OOOSSSSooSS...",
+            "....OOOSSSSSSSS...",
+            "....OOSSSSSSSSSS..",
+            "....OOSSSSSPPSSNN.",
+            "....OOOSSSSSSSSm..",
+            "....OOOOSSSSSOOO..",
+            ".....OOOOOOOOOOOO.",
+            "....GGGgOOOOOOOO..",
+            "...GGGGGgOOOOOO...",
+            "...GGGGGGgOOOOg...",
+            "...GGGGGGGGGGGGG..",
+            "...KKKKKKKKKKKKY..",
+            "...GGGGGGGGGGGGy..",
+            "....gGGGGGGGGGg..."
+          ]
+        }
+      }
+    }
+  },
+  "items": {
+    "shillelagh": {
+      "art": [
+        ".u.",
+        "uTt",
+        "TTt",
+        "tTt",
+        ".T.",
+        ".t.",
+        "uT.",
+        ".T.",
+        ".T.",
+        ".t.",
+        ".T.",
+        ".T."
+      ],
+      "grip": [
+        1,
+        8
+      ]
+    },
+    "hammer": {
+      "art": [
+        "iII",
+        "iII",
+        ".T.",
+        ".T.",
+        ".T.",
+        ".t."
+      ],
+      "grip": [
+        1,
+        5
+      ]
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "rainbowcoat": {
+      "label": "Rainbow coat",
+      "colors": {
+        "R": "#F0524A",
+        "A": "#F8973A",
+        "F": "#FFD84A",
+        "D": "#5CCB6A",
+        "U": "#4AA8F0",
+        "V": "#9A6AE0"
+      },
+      "body": {
+        "art": [
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....BBJJJJBB.....",
+          ".....BBJBBJBB.....",
+          "..hHHHHHHHHHHHHh..",
+          "..OSooSSSSSSooSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSPPSSNNSSPPSO..",
+          "..OOSSSSmmSSSSOO..",
+          "..OOOSSSSSSSSOOO..",
+          "...OOOOOOOOOOOO...",
+          "..RROOOOOOOOOORR..",
+          "..AAAqOOOOOOoAAA..",
+          "..FFFFoOOOOoFFFF..",
+          "..DDDDDDooDDDDDD..",
+          "..KKKKKYYYYKKKKK..",
+          "..UUUUUYKKYUUUUU..",
+          "..VVVVVV..VVVVVV.."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....BBJJJJBB.....",
+              ".....BBJBBJBB.....",
+              "..hHHHHHHHHHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSmmmmSSSOO..",
+              "..OOOSSSmmSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..RROOOOOOOOOORR..",
+              "..AAAqOOOOOOoAAA..",
+              "..FFFFoOOOOoFFFF..",
+              "..DDDDDDooDDDDDD..",
+              "..KKKKKYYYYKKKKK..",
+              "..UUUUUYKKYUUUUU..",
+              "..VVVVVV..VVVVVV.."
+            ]
+          },
+          "whistle": {
+            "art": [
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....BBJJJJBB.....",
+              ".....BBJBBJBB.....",
+              "..hHHHHHHHHHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSSSSmSSSOO..",
+              "..OOOSSSSSSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..RROOOOOOOOOORR..",
+              "..AAAqOOOOOOoAAA..",
+              "..FFFFoOOOOoFFFF..",
+              "..DDDDDDooDDDDDD..",
+              "..KKKKKYYYYKKKKK..",
+              "..UUUUUYKKYUUUUU..",
+              "..VVVVVV..VVVVVV.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......BBBBBBBJ....",
+            "......BBBBBBBJ....",
+            "...hHHHHHHHHHHHHh.",
+            "....OOOSSSSooSS...",
+            "....OOOSSSSSSSS...",
+            "....OOSSSSSSSSSS..",
+            "....OOSSSSSPPSSNN.",
+            "....OOOSSSSSSSmS..",
+            "....OOOOSSSSSOOO..",
+            ".....OOOOOOOOOOOO.",
+            "....RRRROOOOOOOO..",
+            "...AAAAAAOOOOOO...",
+            "...FFFFFFFOOOOF...",
+            "...DDDDDDDDDDDDD..",
+            "...KKKKKKKKKKKKY..",
+            "...UUUUUUUUUUUUy..",
+            "....VVVVVVVVVVV..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......BBBBBBBJ....",
+                "......BBBBBBBJ....",
+                "...hHHHHHHHHHHHHh.",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSmmS..",
+                "....OOOOSSSSSmOO..",
+                ".....OOOOOOOOOOOO.",
+                "....RRRROOOOOOOO..",
+                "...AAAAAAOOOOOO...",
+                "...FFFFFFFOOOOF...",
+                "...DDDDDDDDDDDDD..",
+                "...KKKKKKKKKKKKY..",
+                "...UUUUUUUUUUUUy..",
+                "....VVVVVVVVVVV..."
+              ]
+            },
+            "whistle": {
+              "art": [
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......BBBBBBBJ....",
+                "......BBBBBBBJ....",
+                "...hHHHHHHHHHHHHh.",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSSSm..",
+                "....OOOOSSSSSOOO..",
+                ".....OOOOOOOOOOOO.",
+                "....RRRROOOOOOOO..",
+                "...AAAAAAOOOOOO...",
+                "...FFFFFFFOOOOF...",
+                "...DDDDDDDDDDDDD..",
+                "...KKKKKKKKKKKKY..",
+                "...UUUUUUUUUUUUy..",
+                "....VVVVVVVVVVV..."
+              ]
+            }
+          }
+        },
+        "arms": {
+          "art": [
+            "RR",
+            "AA",
+            "FF",
+            "WW",
+            "SS"
+          ]
+        },
+        "legs": {
+          "art": [
+            "VVV",
+            "WWW",
+            "KYK"
+          ],
+          "sideArt": [
+            "VVV",
+            "WWW",
+            "KKY"
+          ]
+        }
+      }
+    },
+    "parade": {
+      "label": "St. Patrick's parade",
+      "colors": {
+        "G": "#3CC24E",
+        "g": "#239A3A",
+        "l": "#7BE08A",
+        "H": "#3CC24E",
+        "h": "#239A3A",
+        "L": "#7BE08A",
+        "D": "#169B62",
+        "A": "#FF883E",
+        "C": "#FFFFFF",
+        "Q": "#169B62",
+        "Z": "#FF883E"
+      },
+      "body": {
+        "art": [
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....LHHHHHHh.....",
+          ".....QQQCCZZZ.....",
+          ".....QQQCCZZZ.....",
+          "..hHHHHHHHHHHHHh..",
+          "..OSooSSSSSSooSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSPPSSNNSSPPSO..",
+          "..OOSSSSmmSSSSOO..",
+          "..OOOSSSSSSSSOOO..",
+          "...OOOOOOOOOOOO...",
+          "..GgOOOOOOOOOOgG..",
+          "..GGgqOOOOOOogGG..",
+          "..GYGgoOOOOogGYG..",
+          "..GGGGgGooGgGGGG..",
+          "..DDDDDWWWWAAAAA..",
+          "..GGGGgGGGGgGGGG..",
+          "..gGGGGg..gGGGGg.."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....QQQCCZZZ.....",
+              ".....QQQCCZZZ.....",
+              "..hHHHHHHHHHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSmmmmSSSOO..",
+              "..OOOSSSmmSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..GgOOOOOOOOOOgG..",
+              "..GGgqOOOOOOogGG..",
+              "..GYGgoOOOOogGYG..",
+              "..GGGGgGooGgGGGG..",
+              "..DDDDDWWWWAAAAA..",
+              "..GGGGgGGGGgGGGG..",
+              "..gGGGGg..gGGGGg.."
+            ]
+          },
+          "whistle": {
+            "art": [
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....LHHHHHHh.....",
+              ".....QQQCCZZZ.....",
+              ".....QQQCCZZZ.....",
+              "..hHHHHHHHHHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSSSSmSSSOO..",
+              "..OOOSSSSSSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..GgOOOOOOOOOOgG..",
+              "..GGgqOOOOOOogGG..",
+              "..GYGgoOOOOogGYG..",
+              "..GGGGgGooGgGGGG..",
+              "..DDDDDWWWWAAAAA..",
+              "..GGGGgGGGGgGGGG..",
+              "..gGGGGg..gGGGGg.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......LHHHHHHh....",
+            "......QQQCCZZZ....",
+            "......QQQCCZZZ....",
+            "...hHHHHHHHHHHHHh.",
+            "....OOOSSSSooSS...",
+            "....OOOSSSSSSSS...",
+            "....OOSSSSSSSSSS..",
+            "....OOSSSSSPPSSNN.",
+            "....OOOSSSSSSSmS..",
+            "....OOOOSSSSSOOO..",
+            ".....OOOOOOOOOOOO.",
+            "....GGGgOOOOOOOO..",
+            "...GGGGGgOOOOOO...",
+            "...GGGGGGgOOOOg...",
+            "...GGGGGGGGGGGGG..",
+            "...DDDDDDAAAAAAA..",
+            "...GGGGGGGGGGGGG..",
+            "....gGGGGGGGGGg..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......QQQCCZZZ....",
+                "......QQQCCZZZ....",
+                "...hHHHHHHHHHHHHh.",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSmmS..",
+                "....OOOOSSSSSmOO..",
+                ".....OOOOOOOOOOOO.",
+                "....GGGgOOOOOOOO..",
+                "...GGGGGgOOOOOO...",
+                "...GGGGGGgOOOOg...",
+                "...GGGGGGGGGGGGG..",
+                "...DDDDDDAAAAAAA..",
+                "...GGGGGGGGGGGGG..",
+                "....gGGGGGGGGGg..."
+              ]
+            },
+            "whistle": {
+              "art": [
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......LHHHHHHh....",
+                "......QQQCCZZZ....",
+                "......QQQCCZZZ....",
+                "...hHHHHHHHHHHHHh.",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSSSm..",
+                "....OOOOSSSSSOOO..",
+                ".....OOOOOOOOOOOO.",
+                "....GGGgOOOOOOOO..",
+                "...GGGGGgOOOOOO...",
+                "...GGGGGGgOOOOg...",
+                "...GGGGGGGGGGGGG..",
+                "...DDDDDDAAAAAAA..",
+                "...GGGGGGGGGGGGG..",
+                "....gGGGGGGGGGg..."
+              ]
+            }
+          }
+        },
+        "legs": {
+          "art": [
+            "gGG",
+            "DWD",
+            "KYK"
+          ],
+          "sideArt": [
+            "GGg",
+            "DWD",
+            "KKY"
+          ]
+        },
+        "hat": {
+          "letters": [
+            "H",
+            "h",
+            "L",
+            "B",
+            "J",
+            "j",
+            "C",
+            "Q",
+            "Z"
+          ],
+          "head": {
+            "cols": [
+              3,
+              14
+            ],
+            "top": 7
+          }
+        }
+      },
+      "items": {
+        "shillelagh": {
+          "art": [
+            ".u.",
+            "uTt",
+            "TTt",
+            "tTt",
+            "DTA",
+            ".t.",
+            "uT.",
+            ".T.",
+            ".T.",
+            ".t.",
+            ".T.",
+            ".T."
+          ],
+          "grip": [
+            1,
+            8
+          ]
+        }
+      }
+    },
+    "redcoat": {
+      "label": "Old red coat",
+      "colors": {
+        "G": "#C8303A",
+        "g": "#8E1E28",
+        "l": "#E25A5A",
+        "H": "#C8303A",
+        "h": "#8E1E28",
+        "L": "#E25A5A",
+        "J": "#F2C230",
+        "j": "#B8891A"
+      },
+      "body": {
+        "art": [
+          "..................",
+          "......hhhhhh......",
+          "..J..hhhhhhhh..J..",
+          "..HJ.hhhhhhhh.JH..",
+          "..HHJhhhhhhhhJHH..",
+          "..HHHJJhhhhJJHHH..",
+          "..hHHHHJJJJHHHHh..",
+          "..OSooSSSSSSooSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSSSSSSSSSSSSO..",
+          "..OSPPSSNNSSPPSO..",
+          "..OOSSSSmmSSSSOO..",
+          "..OOOSSSSSSSSOOO..",
+          "...OOOOOOOOOOOO...",
+          "..GgOOOOOOOOOOgG..",
+          "..GGgqOOOOOOogGG..",
+          "..GYGgoOOOOogGYG..",
+          "..GGGGgGooGgGGGG..",
+          "..KKKKKYYYYKKKKK..",
+          "..GGGGgYKKYgGGGG..",
+          "..gGGGGg..gGGGGg.."
+        ],
+        "variants": {
+          "cheer": {
+            "art": [
+              "..................",
+              "......hhhhhh......",
+              "..J..hhhhhhhh..J..",
+              "..HJ.hhhhhhhh.JH..",
+              "..HHJhhhhhhhhJHH..",
+              "..HHHJJhhhhJJHHH..",
+              "..hHHHHJJJJHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSmmmmSSSOO..",
+              "..OOOSSSmmSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..GgOOOOOOOOOOgG..",
+              "..GGgqOOOOOOogGG..",
+              "..GYGgoOOOOogGYG..",
+              "..GGGGgGooGgGGGG..",
+              "..KKKKKYYYYKKKKK..",
+              "..GGGGgYKKYgGGGG..",
+              "..gGGGGg..gGGGGg.."
+            ]
+          },
+          "whistle": {
+            "art": [
+              "..................",
+              "......hhhhhh......",
+              "..J..hhhhhhhh..J..",
+              "..HJ.hhhhhhhh.JH..",
+              "..HHJhhhhhhhhJHH..",
+              "..HHHJJhhhhJJHHH..",
+              "..hHHHHJJJJHHHHh..",
+              "..OSooSSSSSSooSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSSSSSSSSSSSSO..",
+              "..OSPPSSNNSSPPSO..",
+              "..OOSSSSSSmSSSOO..",
+              "..OOOSSSSSSSSOOO..",
+              "...OOOOOOOOOOOO...",
+              "..GgOOOOOOOOOOgG..",
+              "..GGgqOOOOOOogGG..",
+              "..GYGgoOOOOogGYG..",
+              "..GGGGgGooGgGGGG..",
+              "..KKKKKYYYYKKKKK..",
+              "..GGGGgYKKYgGGGG..",
+              "..gGGGGg..gGGGGg.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "..................",
+            ".......hhhhhh.....",
+            "...J..hhhhhhhh....",
+            "...HJ.hhhhhhhhJ...",
+            "...HHJhhhhhhJJH...",
+            "...HHHJJJJJJHHHJ..",
+            "...hHHHHHHHHHHHJ..",
+            "....OOOSSSSooSS...",
+            "....OOOSSSSSSSS...",
+            "....OOSSSSSSSSSS..",
+            "....OOSSSSSPPSSNN.",
+            "....OOOSSSSSSSmS..",
+            "....OOOOSSSSSOOO..",
+            ".....OOOOOOOOOOOO.",
+            "....GGGgOOOOOOOO..",
+            "...GGGGGgOOOOOO...",
+            "...GGGGGGgOOOOg...",
+            "...GGGGGGGGGGGGG..",
+            "...KKKKKKKKKKKKY..",
+            "...GGGGGGGGGGGGy..",
+            "....gGGGGGGGGGg..."
+          ],
+          "variants": {
+            "cheer": {
+              "art": [
+                "..................",
+                ".......hhhhhh.....",
+                "...J..hhhhhhhh....",
+                "...HJ.hhhhhhhhJ...",
+                "...HHJhhhhhhJJH...",
+                "...HHHJJJJJJHHHJ..",
+                "...hHHHHHHHHHHHJ..",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSmmS..",
+                "....OOOOSSSSSmOO..",
+                ".....OOOOOOOOOOOO.",
+                "....GGGgOOOOOOOO..",
+                "...GGGGGgOOOOOO...",
+                "...GGGGGGgOOOOg...",
+                "...GGGGGGGGGGGGG..",
+                "...KKKKKKKKKKKKY..",
+                "...GGGGGGGGGGGGy..",
+                "....gGGGGGGGGGg..."
+              ]
+            },
+            "whistle": {
+              "art": [
+                "..................",
+                ".......hhhhhh.....",
+                "...J..hhhhhhhh....",
+                "...HJ.hhhhhhhhJ...",
+                "...HHJhhhhhhJJH...",
+                "...HHHJJJJJJHHHJ..",
+                "...hHHHHHHHHHHHJ..",
+                "....OOOSSSSooSS...",
+                "....OOOSSSSSSSS...",
+                "....OOSSSSSSSSSS..",
+                "....OOSSSSSPPSSNN.",
+                "....OOOSSSSSSSSm..",
+                "....OOOOSSSSSOOO..",
+                ".....OOOOOOOOOOOO.",
+                "....GGGgOOOOOOOO..",
+                "...GGGGGgOOOOOO...",
+                "...GGGGGGgOOOOg...",
+                "...GGGGGGGGGGGGG..",
+                "...KKKKKKKKKKKKY..",
+                "...GGGGGGGGGGGGy..",
+                "....gGGGGGGGGGg..."
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "moves": {
+    "walk": "skip",
+    "travel": [
+      "rainbowslide"
+    ],
+    "attack": "mischief",
+    "sleep": "potnap",
+    "idle": [
+      "countgold",
+      "jig",
+      "mendshoe",
+      "clover"
+    ]
+  }
+}

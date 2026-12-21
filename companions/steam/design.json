@@ -1,0 +1,376 @@
+{
+  "id": "steam",
+  "name": "Steam",
+  "group": "Apps",
+  "about": "Steam, brought to life: the white piston on a deep blue disc. It chuffs and rolls, unlocks achievements with friends, finds enormous discounts and watches downloads before going Snooze for a nap.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....NNNNNN.....",
+      "...NNNNNNNNNN...",
+      "..NNNNNNNNNNNN..",
+      ".NeeNeeNNWWWWNN.",
+      ".BeeBeeBWBBBBWB.",
+      "BBBBBBBBWBWWBWBB",
+      "BBBBBBBBWBWWBWBB",
+      "WBBBBBBBWBBBBWBB",
+      "WWWCCCCWWWWWWCCC",
+      "WWWWWWWWWCCCCCCC",
+      "CCWWWWWWCCCCCCCC",
+      ".CCWWWCWCCCCCCC.",
+      ".DDWWDDWDDDDDDD.",
+      "..DDWWWDDDDDDD..",
+      "...DDDDDDDDDD...",
+      ".....DDDDDD....."
+    ],
+    "palette": {
+      "N": "#111E32",
+      "B": "#152D4C",
+      "C": "#1B4667",
+      "D": "#21678C",
+      "S": "#102437",
+      "e": "#111E32",
+      "W": "#FFFFFF",
+      "w": "#DCE7EF"
+    },
+    "main": "B",
+    "paint": [
+      "N",
+      "B",
+      "C",
+      "D",
+      "S",
+      "arms",
+      "legs"
+    ],
+    "tones": {
+      "N": -0.12,
+      "B": 0,
+      "C": 0.09,
+      "D": 0.19,
+      "S": -0.09
+    },
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          2,
+          3
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "white": "#67D5F5",
+      "color": "#67D5F5",
+      "iris": "#14202D",
+      "lid": "@N"
+    },
+    "arms": {
+      "row": 9,
+      "color": "#607887"
+    },
+    "legs": {
+      "cols": [
+        5,
+        10
+      ],
+      "color": "#607887"
+    },
+    "clothesRow": 12,
+    "head": {
+      "cols": [
+        3,
+        12
+      ],
+      "top": 0
+    },
+    "nose": [
+      1,
+      8
+    ],
+    "variants": {
+      "crank0": {
+        "art": [
+          ".....NNNNNN.....",
+          "...NNNNNNNNNN...",
+          "..NNNNNNNNNNNN..",
+          ".NeeNeeNNWWWWNN.",
+          ".BeeBeeBWBBBBWB.",
+          "BBBBBBBBWBWWBWBB",
+          "BBBBBBBBWBWWBWBB",
+          "WBBBBBBBWBBBBWBB",
+          "WWCCCCCWWWWWWCCC",
+          "WWWCCCCWWWCCCCCC",
+          "CWWWWWWWWCCCCCCC",
+          ".CWWWWWWCCCCCCC.",
+          ".DDWWWDWDDDDDDD.",
+          "..DWWDDWDDDDDD..",
+          "...DWWWDDDDDD...",
+          ".....DDDDDD....."
+        ]
+      },
+      "crank1": {
+        "art": [
+          ".....NNNNNN.....",
+          "...NNNNNNNNNN...",
+          "..NNNNNNNNNNNN..",
+          ".NeeNeeNNWWWWNN.",
+          ".BeeBeeBWBBBBWB.",
+          "BBBBBBBBWBWWBWBB",
+          "BBBBBBBBWBWWBWBB",
+          "WBBBBBBBWBBBBWBB",
+          "WWWCCCCWWWWWWCCC",
+          "CWWWWWWWWWCCCCCC",
+          "CCCWWWWWWCCCCCCC",
+          ".CCCWWWCWCCCCCC.",
+          ".DDDWWDDWDDDDDD.",
+          "..DDDWWWDDDDDD..",
+          "...DDDDDDDDDD...",
+          ".....DDDDDD....."
+        ]
+      },
+      "crank2": {
+        "art": [
+          ".....NNNNNN.....",
+          "...NNNNNNNNNN...",
+          "..NNNNNNNNNNNN..",
+          ".NeeNeeNNWWWWNN.",
+          ".BeeBeeBWBBBBWB.",
+          "BBBBBBBBWBWWBWBB",
+          "BBBBBBBBWBWWBWBB",
+          "WWBBBBBWWBBBBWBB",
+          "WWWWWWWWWWWWWCCC",
+          "CWWWWWWWWCCCCCCC",
+          "CCCWWWCWCCCCCCCC",
+          ".CCWWCCWCCCCCCC.",
+          ".DDDWWWDDDDDDDD.",
+          "..DDDDDDDDDDDD..",
+          "...DDDDDDDDDD...",
+          ".....DDDDDD....."
+        ]
+      },
+      "crank3": {
+        "art": [
+          ".....NNNNNN.....",
+          "...NNNNNNNNNN...",
+          "..NNNNNNNNNNNN..",
+          ".NeeNeeNNWWWWNN.",
+          ".BeeBeeBWBBBBWB.",
+          "BBBBBBBBWBWWBWBB",
+          "BBBBBBBBWBWWBWBB",
+          "WBBBBBBWWBBBBWBB",
+          "WWCCCCWWWWWWWCCC",
+          "WWWWWWWWWCCCCCCC",
+          "CWWWWWWCCCCCCCCC",
+          ".CWWWCWCCCCCCCC.",
+          ".DWWDDWDDDDDDDD.",
+          "..DWWWDDDDDDDD..",
+          "...DDDDDDDDDD...",
+          ".....DDDDDD....."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "....NNNN....",
+        "..NNNNNNN...",
+        "..NNNNNNNN..",
+        ".SNeeNNWWWN.",
+        ".SBeeBWWBWW.",
+        "SSBBBBWBWBWB",
+        "SSBBBBWBWBWB",
+        "WSBBBBWWBWWB",
+        "WWCCCWWWWWCC",
+        "WWWWWWWCCCCC",
+        "SWWWWWWCCCCC",
+        ".SWWWCWCCCC.",
+        ".SWWDDWDDDD.",
+        "..DWWWDDDD..",
+        "..DDDDDDD...",
+        "....DDDD...."
+      ],
+      "eyes": [
+        [
+          3,
+          3
+        ]
+      ],
+      "eye": {
+        "white": "#67D5F5"
+      },
+      "legs": [
+        4,
+        8
+      ],
+      "armCol": 7,
+      "armRow": 9,
+      "back": {
+        "col": 1,
+        "rows": [
+          4,
+          13
+        ]
+      },
+      "head": {
+        "cols": [
+          2,
+          9
+        ],
+        "top": 0
+      },
+      "nose": [
+        1,
+        8
+      ],
+      "variants": {
+        "crank0": {
+          "art": [
+            "....NNNN....",
+            "..NNNNNNN...",
+            "..NNNNNNNN..",
+            ".SNeeNNWWWN.",
+            ".SBeeBWWBWW.",
+            "SSBBBBWBWBWB",
+            "SSBBBBWBWBWB",
+            "WSBBBBWWBWWB",
+            "WWCCCCWWWWCC",
+            "WWWCCWWWCCCC",
+            "SWWWWWWCCCCC",
+            ".SWWWWWCCCC.",
+            ".SWWWDWDDDD.",
+            "..WWDDWDDD..",
+            "..DWWWDDD...",
+            "....DDDD...."
+          ]
+        },
+        "crank1": {
+          "art": [
+            "....NNNN....",
+            "..NNNNNNN...",
+            "..NNNNNNNN..",
+            ".SNeeNNWWWN.",
+            ".SBeeBWWBWW.",
+            "SSBBBBWBWBWB",
+            "SSBBBBWBWBWB",
+            "WSBBBBWWBWWB",
+            "WWWCCCWWWWCC",
+            "WWWWWWWWCCCC",
+            "SSWWWWWWCCCC",
+            ".SCWWWCWCCC.",
+            ".SDWWDDWDDD.",
+            "..DDWWWDDD..",
+            "..DDDDDDD...",
+            "....DDDD...."
+          ]
+        },
+        "crank2": {
+          "art": [
+            "....NNNN....",
+            "..NNNNNNN...",
+            "..NNNNNNNN..",
+            ".SNeeNNWWWN.",
+            ".SBeeBWWBWW.",
+            "SSBBBBWBWBWB",
+            "SSBBBBWBWBWB",
+            "WSBBBBWWBWWB",
+            "WWWWWWWWWWCC",
+            "SWWWWWWCCCCC",
+            "SSWWWCWCCCCC",
+            ".SWWCCWCCCC.",
+            ".SDWWWDDDDD.",
+            "..DDDDDDDD..",
+            "..DDDDDDD...",
+            "....DDDD...."
+          ]
+        },
+        "crank3": {
+          "art": [
+            "....NNNN....",
+            "..NNNNNNN...",
+            "..NNNNNNNN..",
+            ".SNeeNNWWWN.",
+            ".SBeeBWWBWW.",
+            "SSBBBBWBWBWB",
+            "SSBBBBWBWBWB",
+            "WSBBBBWWBWWB",
+            "WWCCCWWWWWCC",
+            "WWWWWWWCCCCC",
+            "SWWWWWCCCCCC",
+            ".WWWCWCCCCC.",
+            ".WWDDWDDDDD.",
+            "..WWWDDDDD..",
+            "..DDDDDDD...",
+            "....DDDD...."
+          ]
+        }
+      }
+    }
+  },
+  "moves": {
+    "walk": "steamchuff",
+    "travel": [
+      "steamroll"
+    ],
+    "attack": "steamblast",
+    "sleep": "steamsnooze",
+    "idle": [
+      "steamachievement",
+      "steamsale",
+      "steamdownload",
+      "steampuff"
+    ]
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "evil": {
+    "eyes": {
+      "white": "#FF7159",
+      "iris": "#FFF2CA"
+    },
+    "colors": {
+      "N": "#231826",
+      "B": "#392539",
+      "C": "#563448",
+      "D": "#734151"
+    }
+  },
+  "skins": {
+    "gold": {
+      "colors": {
+        "N": "#6B4A1C",
+        "B": "#A47723",
+        "C": "#D7A83B",
+        "D": "#F5D36A",
+        "S": "#805A1D",
+        "W": "#FFF4C4"
+      }
+    },
+    "rainbow": {
+      "colors": {
+        "W": "#FFFFFF"
+      }
+    },
+    "sparkle": {
+      "colors": {
+        "W": "#FFFFFF"
+      }
+    },
+    "classic": {
+      "label": "Classic client",
+      "colors": {
+        "N": "#343B31",
+        "B": "#4C5844",
+        "C": "#606D53",
+        "D": "#7B8969",
+        "S": "#30392C",
+        "W": "#E2E4D8",
+        "arms": "#707565",
+        "legs": "#707565"
+      }
+    }
+  }
+}

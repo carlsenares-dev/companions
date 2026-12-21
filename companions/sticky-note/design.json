@@ -1,0 +1,579 @@
+{
+  "id": "sticky-note",
+  "name": "Memo",
+  "group": "Originals",
+  "about": "Memo, a sticky note come alive: a square of yellow paper with a little curled corner, big eyes and a small smile. It totters along on its corners, and it sticks: it climbs the sides of windows by peeling itself off and sticking itself on again a little higher, sticks itself up under windows where nobody else can hang, peels off and flutters down like a leaf, and for far trips folds itself into a paper plane. It scribbles little doodles on itself, sticks itself to a friend's head for a moment (\"Don't forget!\"), holds on when a breeze lifts its corner, and when it's sad it crumples up and smooths itself out again. Pests get slapped and stuck to it, then shaken off, or hit with a tiny paper plane. With Clippy on screen, Clippy offers to help and clips onto it. It sleeps rolled up in itself. Own skins: Pink, Orange, Lined, Graph paper, Index card, Kraft paper, Charcoal.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "LLLLLLLLLLLLLL",
+      "YGYYGYYGYYGYYD",
+      "YGYYGYYGYYGYYD",
+      "QxQQxQQxQQxQQD",
+      "YGYYGYYGYYGYYD",
+      "YGYYGYYGYYGYYD",
+      "RXRRXRRXRRXRRD",
+      "YGpYGYYGYYGpYD",
+      "YGYYGmYGmYGYYD",
+      "RXRRXRmmRRXRRD",
+      "YGYYGYYGYYFFFf",
+      "YGYYGYYGYYFFf.",
+      "RXRRXRRXRRFf..",
+      "ddddddddddf..."
+    ],
+    "palette": {
+      "H": "#FFF2B0",
+      "L": "#FFEB87",
+      "Y": "#FFE45E",
+      "D": "#FFDE3A",
+      "d": "#FFDA21",
+      "F": "#FFED96",
+      "f": "#FFD91C",
+      "c": "#FFE14A",
+      "Q": "#FFE45E",
+      "R": "#FFE45E",
+      "G": "#FFE45E",
+      "X": "#FFE45E",
+      "x": "#FFE45E",
+      "p": "#FF9FAE",
+      "m": "#4A3B2E"
+    },
+    "main": "Y",
+    "keep": [
+      "p"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [[3, 4], [9, 4]],
+      "color": "#3A2F28"
+    },
+    "arms": {
+      "style": "none",
+      "row": 8
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [0, 13],
+      "top": 0
+    },
+    "variants": {
+      "fold": {
+        "art": [
+          "......ff......",
+          ".....ffff.....",
+          "....fFffFf....",
+          "...fFFffFFf...",
+          "..fFFFffFFFf..",
+          ".fFFFFffFFFFf.",
+          "fFFFFFRXFFFFFf",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGmYGYYD",
+          "RXRRXRmmRRXRRD",
+          "YGYYGYYGYYFFFf",
+          "YGYYGYYGYYFFf.",
+          "RXRRXRRXRRFf..",
+          "ddddddddddf..."
+        ]
+      },
+      "lift1": {
+        "art": [
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGmYGYYD",
+          "RXRRXRmmRHFFFf",
+          "YGYYGYYGYFFFf.",
+          "YGYYGYYGYFFf..",
+          "RXRRXRRXRFf...",
+          "dddddddddf...."
+        ]
+      },
+      "lift2": {
+        "art": [
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGHFFFFf",
+          "RXRRXRmmFFFFf.",
+          "YGYYGYYGFFFf..",
+          "YGYYGYYGFFf...",
+          "RXRRXRRXFf....",
+          "ddddddddf....."
+        ]
+      },
+      "roll1": {
+        "art": [
+          "..............",
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGmYGYYD",
+          "RXRRXRmmRRXRRD",
+          ".FFFFFFFFFFFF.",
+          "FYYYYYYYYYYYfF",
+          ".ffffffffffff."
+        ],
+        "eyes": [[3, 5], [9, 5]],
+        "head": {
+          "cols": [0, 13],
+          "top": 1
+        }
+      },
+      "roll2": {
+        "art": [
+          "..............",
+          "..............",
+          "..............",
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          ".FFFFFFFFFFFF.",
+          "FFYYYYYYYYYYFF",
+          "FYYYYYYYYYYYfF",
+          ".ffffffffffff."
+        ],
+        "eyes": [[3, 7], [9, 7]],
+        "head": {
+          "cols": [0, 13],
+          "top": 3
+        }
+      },
+      "rolled": {
+        "art": [
+          "..............",
+          "..............",
+          "..............",
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          ".FFFFFFFFFFFF.",
+          "FFFYYYYYYYYFFF",
+          "FYYYYYYYYYYYfF",
+          "fYYYYYYYYYYYYf",
+          "..ffffffffff.."
+        ],
+        "eyes": [[3, 7], [9, 7]],
+        "head": {
+          "cols": [0, 13],
+          "top": 3
+        }
+      },
+      "rolledIn": {
+        "art": [
+          "..............",
+          "..............",
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "QxQQxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          ".FFFFFFFFFFFF.",
+          "FFFYYYYYYYYFFF",
+          "FYYYYYYYYYYYfF",
+          "fYYYYYYYYYYYYf",
+          "..ffffffffff.."
+        ],
+        "eyes": [[3, 6], [9, 6]],
+        "head": {
+          "cols": [0, 13],
+          "top": 2
+        }
+      },
+      "crumple": {
+        "art": [
+          "..............",
+          "..............",
+          "...LLL.LLLL...",
+          "..LYYYLYYYYL..",
+          ".LYYfYYYYfYYD.",
+          ".YYYYfYYYYYYD.",
+          ".YYYYYYYYYYYD.",
+          "LYfYYYYYYYfYYD",
+          "YYYYFYYYYYYYYD",
+          ".YYYYYfYYYYYD.",
+          ".FYYYYYYYYYfD.",
+          ".YYfYYYYYYYYD.",
+          "..dYYYFYYYdd..",
+          "...dddddddd..."
+        ],
+        "eyes": [[3, 5], [8, 5]],
+        "head": {
+          "cols": [1, 12],
+          "top": 2
+        }
+      },
+      "ball": {
+        "art": [
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          ".....LLFL.....",
+          "...LLYYfYLL...",
+          "..LYYfYYYYYD..",
+          "..YYYYYYYfYD..",
+          ".LYfYYYYYYYYD.",
+          ".YYYFYYYYfYYD.",
+          ".FYYYYfYYYYfD.",
+          "..dYYYYYFYdd..",
+          "...ddddddd...."
+        ],
+        "eyes": [[4, 8], [8, 8]],
+        "head": {
+          "cols": [2, 11],
+          "top": 5
+        }
+      },
+      "creased": {
+        "art": [
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YcYYcYYGYcGcYD",
+          "QxccxQQxQQcQcD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGmYGYYD",
+          "RXRRXRmmRRXRRD",
+          "YcYcGYYGYYFFFf",
+          "YGcYcYYccYFFf.",
+          "RXRRXRcXRcFf..",
+          "ddddddddddf..."
+        ]
+      },
+      "creased2": {
+        "art": [
+          "LLLLLLLLLLLLLL",
+          "YGYYGYYGYYGYYD",
+          "YcYYGYYGYcGcYD",
+          "QxQcxQQxQQxQQD",
+          "YGYYGYYGYYGYYD",
+          "YGYYGYYGYYGYYD",
+          "RXRRXRRXRRXRRD",
+          "YGpYGYYGYYGpYD",
+          "YGYYGmYGmYGYYD",
+          "RXRRXRmmRRXRRD",
+          "YcYcGYYGYYFFFf",
+          "YGYYGYYGcYFFf.",
+          "RXRRXRcXRRFf..",
+          "ddddddddddf..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "LLLLLLLLLLLL",
+        "YGYYGYYGYYGD",
+        "YGYYGYYGYYGD",
+        "QxQQxQQxQQxD",
+        "YGYYGYYGYYGD",
+        "YGYYGYYGYYGD",
+        "RXRRXRRXRRXD",
+        "YGYYGYYGYYpD",
+        "YGYYGYmGYmGD",
+        "RXRRXRRmmRXD",
+        "YGYYGYYGFFFf",
+        "YGYYGYYGFFf.",
+        "RXRRXRRXFf..",
+        "ddddddddf..."
+      ],
+      "eyes": [[5, 4], [9, 4]],
+      "head": {
+        "cols": [0, 11],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [1, 12]
+      },
+      "variants": {
+        "plane": {
+          "art": [
+            "LLLLLLLLLLLLLLLL..",
+            ".fYYYYYYYYYYYYYYLL",
+            "..fYYYYYYYYYYYY...",
+            "....fYYYYYYYY.....",
+            "......fYYYY.......",
+            "........fY........"
+          ],
+          "eyes": [[12, 1]]
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "totter",
+    "travel": [
+      "stickclimb",
+      "paperfall",
+      "foldplane"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "stickyslap",
+    "sleep": "rollnap",
+    "idle": [
+      "doodle",
+      "reminder",
+      "breeze",
+      "crumple",
+      "stickup",
+      "clipnote"
+    ]
+  },
+  "fight": {
+    "fall": "crumple"
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FFD6D6",
+      "iris": "#FF2A3A"
+    }
+  },
+  "skins": {
+    "yellow": {
+      "off": true
+    },
+    "blue": {
+      "colors": {
+        "H": "#E9F5FD",
+        "L": "#C4E4FA",
+        "Y": "#9ED3F7",
+        "D": "#7DC4F4",
+        "d": "#65B9F2",
+        "F": "#D2EBFB",
+        "f": "#61B7F2",
+        "c": "#8BCAF5",
+        "Q": "#9ED3F7",
+        "R": "#9ED3F7",
+        "G": "#9ED3F7",
+        "X": "#9ED3F7",
+        "x": "#9ED3F7",
+        "m": "#2B3B52"
+      }
+    },
+    "green": {
+      "colors": {
+        "H": "#DEF4C3",
+        "L": "#CCEDA0",
+        "Y": "#B9E77E",
+        "D": "#A9E160",
+        "d": "#9DDD4A",
+        "F": "#D3F0AD",
+        "f": "#9BDD46",
+        "c": "#B0E46D",
+        "Q": "#B9E77E",
+        "R": "#B9E77E",
+        "G": "#B9E77E",
+        "X": "#B9E77E",
+        "x": "#B9E77E",
+        "m": "#2F4223"
+      }
+    },
+    "magenta": {
+      "colors": {
+        "H": "#FFC9E9",
+        "L": "#FFA0D9",
+        "Y": "#FF77C9",
+        "D": "#FF53BB",
+        "d": "#FF3AB1",
+        "F": "#FFAFDF",
+        "f": "#FF35AF",
+        "c": "#FF63C1",
+        "Q": "#FF77C9",
+        "R": "#FF77C9",
+        "G": "#FF77C9",
+        "X": "#FF77C9",
+        "x": "#FF77C9",
+        "m": "#4A1838"
+      }
+    },
+    "white": {
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFFFFF",
+        "Y": "#FBFAF5",
+        "D": "#F1EDDC",
+        "d": "#EAE4C9",
+        "F": "#FFFFFF",
+        "f": "#E8E2C6",
+        "c": "#F5F3E6",
+        "Q": "#FBFAF5",
+        "R": "#FBFAF5",
+        "G": "#FBFAF5",
+        "X": "#FBFAF5",
+        "x": "#FBFAF5",
+        "m": "#3A3632"
+      }
+    },
+    "pink": {
+      "label": "Pink",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFDFE9",
+        "Y": "#FFB6CE",
+        "D": "#FF92B6",
+        "d": "#FF79A5",
+        "F": "#FFEEF4",
+        "f": "#FF74A1",
+        "c": "#FFA2C0",
+        "Q": "#FFB6CE",
+        "R": "#FFB6CE",
+        "G": "#FFB6CE",
+        "X": "#FFB6CE",
+        "x": "#FFB6CE",
+        "m": "#4E2A36"
+      }
+    },
+    "orange": {
+      "label": "Orange",
+      "colors": {
+        "H": "#FFDBB0",
+        "L": "#FFC887",
+        "Y": "#FFB55E",
+        "D": "#FFA53A",
+        "d": "#FF9921",
+        "F": "#FFCF96",
+        "f": "#FF971C",
+        "c": "#FFAC4A",
+        "Q": "#FFB55E",
+        "R": "#FFB55E",
+        "G": "#FFB55E",
+        "X": "#FFB55E",
+        "x": "#FFB55E",
+        "m": "#4A2E14"
+      }
+    },
+    "lined": {
+      "label": "Lined",
+      "colors": {
+        "H": "#FFF2B0",
+        "L": "#FFEB87",
+        "Y": "#FFE45E",
+        "D": "#FFDE3A",
+        "d": "#FFDA21",
+        "F": "#FFED96",
+        "f": "#FFD91C",
+        "c": "#FFE14A",
+        "Q": "#9DB9DE",
+        "R": "#9DB9DE",
+        "G": "#FFE45E",
+        "X": "#9DB9DE",
+        "x": "#9DB9DE"
+      }
+    },
+    "graph": {
+      "label": "Graph paper",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFFFFF",
+        "Y": "#FFFAE6",
+        "D": "#FFF3C2",
+        "d": "#FFEEA9",
+        "F": "#FFFFFF",
+        "f": "#FFEDA4",
+        "c": "#FFF6D2",
+        "Q": "#A9CBEB",
+        "R": "#A9CBEB",
+        "G": "#A9CBEB",
+        "X": "#A9CBEB",
+        "x": "#A9CBEB",
+        "m": "#3C3A44"
+      }
+    },
+    "index": {
+      "label": "Index card",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFFFFF",
+        "Y": "#FFFFFF",
+        "D": "#EDEDED",
+        "d": "#E0E0E0",
+        "F": "#FFFFFF",
+        "f": "#DEDEDE",
+        "c": "#F5F5F5",
+        "Q": "#EC7C83",
+        "R": "#A3C4EC",
+        "G": "#FFFFFF",
+        "X": "#A3C4EC",
+        "x": "#EC7C83",
+        "m": "#3A3632"
+      }
+    },
+    "kraft": {
+      "label": "Kraft paper",
+      "colors": {
+        "H": "#ECD8C1",
+        "L": "#E3C5A2",
+        "Y": "#D9B183",
+        "D": "#D1A068",
+        "d": "#CB9454",
+        "F": "#E6CCAE",
+        "f": "#C99150",
+        "c": "#D4A773",
+        "Q": "#D9B183",
+        "R": "#D9B183",
+        "G": "#D9B183",
+        "X": "#D9B183",
+        "x": "#D9B183",
+        "m": "#3F2A18"
+      }
+    },
+    "charcoal": {
+      "label": "Charcoal",
+      "colors": {
+        "H": "#686D7B",
+        "L": "#565A65",
+        "Y": "#43464F",
+        "D": "#33353C",
+        "d": "#27292E",
+        "F": "#5D616D",
+        "f": "#25262B",
+        "c": "#3A3C44",
+        "Q": "#43464F",
+        "R": "#43464F",
+        "G": "#43464F",
+        "X": "#43464F",
+        "x": "#43464F",
+        "m": "#F2EDE4"
+      },
+      "eyes": {
+        "iris": "#F4EFE6",
+        "white": "#FFFFFF"
+      }
+    }
+  }
+}

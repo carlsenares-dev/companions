@@ -1,0 +1,647 @@
+{
+  "id": "cursor",
+  "name": "Cursor",
+  "group": "Originals",
+  "about": "Cursor, the mouse pointer come alive: the white arrow you know, lit on one side and shaded on the other, with big friendly eyes. It glides along with pointer trails behind it, warps across the screen in a flash or rides a drag-select box, and plays tag with your own pointer when it idles nearby: it shadows it with its tip always on it, taps it (\"Tag!\") and dashes off, and you can chase it. It turns into the other pointer shapes as it goes: the hand to wave, the I-beam to write a line, the resize arrows to stretch itself, the link hand to click on friends (they hop with hearts) or to pick a small one up and set it gently back. It clicks pests away, double-clicks them or drags them into the bin, and sleeps as the hourglass, busy, until it's \"Ready!\". Its own looks: Retro, Sketch, Aero and Neon.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "W............",
+      "WW...........",
+      "WWW..........",
+      "WWWS.........",
+      "WWWWS........",
+      "WWWWwS.......",
+      "WWWWWwS......",
+      "WWWWWwwS.....",
+      "WWWWWwwwS....",
+      "WWWWWWwwwS...",
+      "WWWWWWwwwwS..",
+      "WpWWmmWwpwwS.",
+      "WWWWWWWwwwwwS",
+      "WWWWvWWwwSSSS",
+      "WWWv.WWWS....",
+      "WWv..vWWS....",
+      "Wv....WWWS...",
+      "v.....WWWS...",
+      "......vWWv...",
+      ".......vv...."
+    ],
+    "palette": {
+      "W": "#FCFDFF",
+      "w": "#DCE2EC",
+      "S": "#B9C2D2",
+      "v": "#E8ECF3",
+      "p": "#FF9DB5",
+      "m": "#1E2433",
+      "g": "#BFD6EE",
+      "y": "#E8C26A"
+    },
+    "main": "W",
+    "keep": [
+      "p",
+      "g",
+      "y"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [[2, 8], [6, 8]],
+      "color": "#1E2433"
+    },
+    "arms": {
+      "style": "none",
+      "row": 10
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [0, 6],
+      "top": 4
+    },
+    "variants": {
+      "hand": {
+        "art": [
+          ".....Ww......",
+          "...WwWwWw....",
+          "...WwWwWwWw..",
+          "...WwWwWwWw..",
+          "...WwWwWwWw..",
+          "Ww.WwWwWwWw..",
+          "WwwWWWWWWWwS.",
+          ".WwWWWWWWWwS.",
+          ".WWWWWWWWWwS.",
+          "..WWWWWWWWwS.",
+          "..WWWWWWWwwS.",
+          "..pWWmmWpwwS.",
+          "..WWWWWWwwwS.",
+          "...WWWWWwwS..",
+          "...WWWWwwwS..",
+          "....WWwwwS...",
+          "....WWwwS....",
+          "....vvvvS...."
+        ],
+        "eyes": [[3, 8], [7, 8]]
+      },
+      "point": {
+        "art": [
+          "....Ww.......",
+          "....Ww.......",
+          "....Ww.......",
+          "....Ww.......",
+          "....WwWwWw...",
+          "....WwWwWwWw.",
+          ".Ww.WwWwWwWw.",
+          ".WwwWWWWWWWwS",
+          "..WWWWWWWWWwS",
+          "..WWWWWWWWwwS",
+          "..WWWWWWWWwwS",
+          "..WpWWmmWpwwS",
+          "..WWWWWWWwwwS",
+          "...WWWWWWwwS.",
+          "...WWWWWwwwS.",
+          "....WWWwwwS..",
+          "....WWWwwS...",
+          "....vvvvvS..."
+        ],
+        "eyes": [[3, 8], [7, 8]]
+      },
+      "grab": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          ".............",
+          "....WwWwWw...",
+          "...WwWwWwWw..",
+          ".WwWwWwWwWwS.",
+          ".WwwWWWWWWWwS",
+          "..WWWWWWWWWwS",
+          "..WWWWWWWWwwS",
+          "..WWWWWWWWwwS",
+          "..WpWWmmWpwwS",
+          "..WWWWWWWwwwS",
+          "...WWWWWWwwS.",
+          "...WWWWWwwwS.",
+          "....WWWwwwS..",
+          "....WWWwwS...",
+          "....vvvvvS..."
+        ],
+        "eyes": [[3, 8], [7, 8]]
+      },
+      "ibeam": {
+        "art": [
+          "..WWWW..WWwS.",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WmmWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "....WWWWwS...",
+          "...WWWvvwwS..",
+          "..vvvv..vvSS."
+        ],
+        "eyes": [[4, 6], [7, 6]]
+      },
+      "resizeV": {
+        "art": [
+          "......W......",
+          ".....WWS.....",
+          "....WWWwS....",
+          "...WWWWwwS...",
+          "..WWWWWwwwS..",
+          ".vvvWWWwwSSS.",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WWWwS....",
+          "....WmmwS....",
+          "....WWWwS....",
+          ".vWWWWWwwwwS.",
+          "..vWWWWwwwS..",
+          "...vWWWwwS...",
+          "....vWWwS....",
+          ".....vWS.....",
+          "......v......"
+        ],
+        "eyes": [[4, 9], [7, 9]]
+      },
+      "resizeH": {
+        "art": [
+          ".....................",
+          ".....W.........W.....",
+          "....WW.........WW....",
+          "...WWW.........WWW...",
+          "..WWWWWWWWWWWWWWWWW..",
+          ".WWWWWWWWWWWWWWWWWWW.",
+          "vWWWWWWWWWWWWWWWWWWWv",
+          ".SwwwwwwwwwwwwwwwwwS.",
+          "..SwwwSSSSmmSSSwwwS..",
+          "...SwS.........wwS...",
+          "....SS.........wS....",
+          ".....S.........S.....",
+          "....................."
+        ],
+        "eyes": [[8, 4], [11, 4]]
+      },
+      "hourglass1": {
+        "art": [
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS",
+          ".gyyyyyyyg.",
+          ".gyyyyyyyg.",
+          "..gyyyyyg..",
+          "...gyyyg...",
+          "....gyg....",
+          ".....g.....",
+          "....g.g....",
+          "...g...g...",
+          "..g.....g..",
+          ".g.......g.",
+          ".g.......g.",
+          ".ggggggggg.",
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS"
+        ],
+        "eyes": []
+      },
+      "hourglass2": {
+        "art": [
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS",
+          ".g.......g.",
+          ".g.......g.",
+          "..gyyyyyg..",
+          "...gyyyg...",
+          "....gyg....",
+          ".....g.....",
+          "....gyg....",
+          "...g.y.g...",
+          "..g..y..g..",
+          ".gyyyyyyyg.",
+          ".gyyyyyyyg.",
+          ".ggggggggg.",
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS"
+        ],
+        "eyes": []
+      },
+      "hourglass3": {
+        "art": [
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS",
+          ".g.......g.",
+          ".g.......g.",
+          "..g.....g..",
+          "...g...g...",
+          "....g.g....",
+          ".....g.....",
+          "....g.g....",
+          "...gyyyg...",
+          "..gyyyyyg..",
+          ".gyyyyyyyg.",
+          ".gyyyyyyyg.",
+          ".ggggggggg.",
+          "WWWWWWWWWwS",
+          "vvvvvvvvvvS"
+        ],
+        "eyes": []
+      }
+    },
+    "side": {
+      "art": [
+        "............W",
+        "...........WW",
+        "..........WWW",
+        ".........SWWW",
+        "........SWWWW",
+        ".......SwWWWW",
+        "......SwWWWWW",
+        ".....SwwWWWWW",
+        "....SwwwWWWWW",
+        "...SwwwWWWWWW",
+        "..SwwwwWWWWWW",
+        ".SwwpwWmmWWpW",
+        "SwwwwwWWWWWWW",
+        "SSSSwwWWvWWWW",
+        "....SWWW.vWWW",
+        "....SWWv..vWW",
+        "...SWWW....vW",
+        "...SWWW.....v",
+        "...vWWv......",
+        "....vv......."
+      ],
+      "eyes": [[5, 8], [9, 8]],
+      "head": {
+        "cols": [6, 12],
+        "top": 4
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "pointertrail",
+    "travel": [
+      "pointerwarp",
+      "marquee"
+    ],
+    "no": [
+      "lean",
+      "jetpack",
+      "hook",
+      "wormhole",
+      "parachute"
+    ],
+    "attack": "clickaway",
+    "sleep": "hourglass",
+    "idle": [
+      "handwave",
+      "ibeam",
+      "resize",
+      "clickfriend"
+    ],
+    "pointer": "pointertag"
+  },
+  "does": {
+    "pointer": true
+  },
+  "skins": {
+    "black": {
+      "colors": {
+        "W": "#2E3139",
+        "w": "#1D1F25",
+        "S": "#121317",
+        "v": "#3B3F49",
+        "m": "#D5DAE3"
+      },
+      "eyes": {
+        "iris": "#EEF1F6",
+        "white": "#FFFFFF"
+      }
+    },
+    "retro": {
+      "label": "Retro",
+      "colors": {
+        "W": "#9BBC0F",
+        "w": "#8BAC0F",
+        "S": "#306230",
+        "v": "#8BAC0F",
+        "m": "#0F380F",
+        "p": "#306230"
+      },
+      "eyes": {
+        "iris": "#0F380F",
+        "white": "#9BBC0F"
+      }
+    },
+    "sketch": {
+      "label": "Sketch",
+      "body": {
+        "art": [
+          "W............",
+          "WW...........",
+          "WWW..........",
+          "WWWh.........",
+          "WWWWh........",
+          "WWWWhh.......",
+          "WWWWWWh......",
+          "WWWWWhWh.....",
+          "WWWWWWWhh....",
+          "WWWWWWhWWh...",
+          "WWWWWWWWhWh..",
+          "WpWWmmWhpWhh.",
+          "WWWWWWWWWhWWh",
+          "WWWWvWWWhhhhh",
+          "WWWv.WWWh....",
+          "WWv..vWWh....",
+          "Wv....WWWh...",
+          "v.....WWWh...",
+          "......vWWv...",
+          ".......vv...."
+        ],
+        "variants": {
+          "hand": {
+            "art": [
+              ".....Wh......",
+              "...WWWWWh....",
+              "...WhWWWWWh..",
+              "...WWWhWWWW..",
+              "...WWWWWhWW..",
+              "Wh.WhWWWWWh..",
+              "WWWWWWWWWWWh.",
+              ".WhWWWWWWWWh.",
+              ".WWWWWWWWWhh.",
+              "..WWWWWWWWWh.",
+              "..WWWWWWWWWh.",
+              "..pWWmmWpWhh.",
+              "..WWWWWWWhWh.",
+              "...WWWWWhWh..",
+              "...WWWWhWWh..",
+              "....WWhWWh...",
+              "....WWWWh....",
+              "....vvvvh...."
+            ],
+            "eyes": [[3, 8], [7, 8]]
+          },
+          "point": {
+            "art": [
+              "....WW.......",
+              "....Wh.......",
+              "....WW.......",
+              "....WW.......",
+              "....WhWWWW...",
+              "....WWWhWWWW.",
+              ".WW.WWWWWhWW.",
+              ".WhWWWWWWWWhh",
+              "..WWWWWWWWWWh",
+              "..WWWWWWWWWWh",
+              "..WWWWWWWWWhh",
+              "..WpWWmmWphWh",
+              "..WWWWWWWhWWh",
+              "...WWWWWWWWh.",
+              "...WWWWWWWhh.",
+              "....WWWWWhh..",
+              "....WWWWhh...",
+              "....vvvvvh..."
+            ],
+            "eyes": [[3, 8], [7, 8]]
+          },
+          "grab": {
+            "art": [
+              ".............",
+              ".............",
+              ".............",
+              ".............",
+              "....WhWWWW...",
+              "...WhWWWWWh..",
+              ".WWWWWhWWWWh.",
+              ".WhWWWWWWWWhh",
+              "..WWWWWWWWWWh",
+              "..WWWWWWWWWWh",
+              "..WWWWWWWWWhh",
+              "..WpWWmmWphWh",
+              "..WWWWWWWhWWh",
+              "...WWWWWWWWh.",
+              "...WWWWWWWhh.",
+              "....WWWWWhh..",
+              "....WWWWhh...",
+              "....vvvvvh..."
+            ],
+            "eyes": [[3, 8], [7, 8]]
+          },
+          "ibeam": {
+            "art": [
+              "..WWWW..WWWh.",
+              "....WWWWhh...",
+              "....WWWWWh...",
+              "....WWWWWh...",
+              "....WWWWhh...",
+              "....WWWWWh...",
+              "....WWWWWh...",
+              "....WWWWhh...",
+              "....WWWWWh...",
+              "....WWWWWh...",
+              "....WWWWhh...",
+              "....WmmWWh...",
+              "....WWWWWh...",
+              "....WWWWhh...",
+              "....WWWWWh...",
+              "....WWWWWh...",
+              "....WWWWhh...",
+              "....WWWWWh...",
+              "...WWWvvWhh..",
+              "..vvvv..vvhh."
+            ],
+            "eyes": [[4, 6], [7, 6]]
+          },
+          "resizeV": {
+            "art": [
+              "......W......",
+              ".....WWh.....",
+              "....WWWhh....",
+              "...WWWWWWh...",
+              "..WWWWWWhWh..",
+              ".vvvWWWhWhhh.",
+              "....WWWWh....",
+              "....WWWWh....",
+              "....WWWhh....",
+              "....WWWWh....",
+              "....WWWWh....",
+              "....WWWhh....",
+              "....WWWWh....",
+              "....WmmWh....",
+              "....WWWhh....",
+              ".vWWWWWWWhWh.",
+              "..vWWWWWhWh..",
+              "...vWWWhWh...",
+              "....vWWWh....",
+              ".....vWh.....",
+              "......v......"
+            ],
+            "eyes": [[4, 9], [7, 9]]
+          },
+          "resizeH": {
+            "art": [
+              ".....................",
+              ".....W.........W.....",
+              "....WW.........WW....",
+              "...WWW.........WWW...",
+              "..WWWWWWWWWWWWWWWWW..",
+              ".WWWWWWWWWWWWWWWWWWW.",
+              "vWWWWWWWWWWWWWWWWWWWv",
+              ".hhWWhWWhWWhWWhWWhWh.",
+              "..hWhWhhhhmmhhhWhWh..",
+              "...hWh.........hWh...",
+              "....hh.........Wh....",
+              ".....h.........h.....",
+              "....................."
+            ],
+            "eyes": [[8, 4], [11, 4]]
+          },
+          "hourglass1": {
+            "art": [
+              "WWWWWWWWWhh",
+              "vvvvvvvvvvh",
+              ".gyyyyyyyg.",
+              ".gyyyyyyyg.",
+              "..gyyyyyg..",
+              "...gyyyg...",
+              "....gyg....",
+              ".....g.....",
+              "....g.g....",
+              "...g...g...",
+              "..g.....g..",
+              ".g.......g.",
+              ".g.......g.",
+              ".ggggggggg.",
+              "WWWWWWWWWWh",
+              "vvvvvvvvvvh"
+            ],
+            "eyes": []
+          },
+          "hourglass2": {
+            "art": [
+              "WWWWWWWWWhh",
+              "vvvvvvvvvvh",
+              ".g.......g.",
+              ".g.......g.",
+              "..gyyyyyg..",
+              "...gyyyg...",
+              "....gyg....",
+              ".....g.....",
+              "....gyg....",
+              "...g.y.g...",
+              "..g..y..g..",
+              ".gyyyyyyyg.",
+              ".gyyyyyyyg.",
+              ".ggggggggg.",
+              "WWWWWWWWWWh",
+              "vvvvvvvvvvh"
+            ],
+            "eyes": []
+          },
+          "hourglass3": {
+            "art": [
+              "WWWWWWWWWhh",
+              "vvvvvvvvvvh",
+              ".g.......g.",
+              ".g.......g.",
+              "..g.....g..",
+              "...g...g...",
+              "....g.g....",
+              ".....g.....",
+              "....g.g....",
+              "...gyyyg...",
+              "..gyyyyyg..",
+              ".gyyyyyyyg.",
+              ".gyyyyyyyg.",
+              ".ggggggggg.",
+              "WWWWWWWWWWh",
+              "vvvvvvvvvvh"
+            ],
+            "eyes": []
+          }
+        },
+        "side": {
+          "art": [
+            "............W",
+            "...........WW",
+            "..........WWW",
+            ".........hWWW",
+            "........hWWWW",
+            ".......hWWWWW",
+            "......hWWWWWW",
+            ".....hWWWWWWW",
+            "....hWWhWWWWW",
+            "...hWWhWWWWWW",
+            "..hWWhWWWWWWW",
+            ".hWWpWWmmWWpW",
+            "hWWhWWWWWWWWW",
+            "hhhhWhWWvWWWW",
+            "....hWWW.vWWW",
+            "....hWWv..vWW",
+            "...hWWW....vW",
+            "...hWWW.....v",
+            "...vWWv......",
+            "....vv......."
+          ]
+        }
+      },
+      "colors": {
+        "W": "#FBF8F1",
+        "v": "#E9E3D6",
+        "h": "#6E6A64",
+        "m": "#3A3631"
+      },
+      "eyes": {
+        "iris": "#3A3631",
+        "white": "#FBF8F1"
+      }
+    },
+    "aero": {
+      "label": "Aero",
+      "colors": {
+        "W": "#FFFFFF",
+        "w": "#CFE6FA",
+        "S": "#7FBCEB",
+        "v": "#E6F2FC"
+      },
+      "eyes": {
+        "iris": "#173A63",
+        "white": "#FFFFFF"
+      }
+    },
+    "neon": {
+      "label": "Neon",
+      "colors": {
+        "W": "#FF6AD5",
+        "w": "#C13BFF",
+        "S": "#7B2BE0",
+        "v": "#FF9BE6",
+        "m": "#2A0A3A",
+        "p": "#FFE0F6"
+      },
+      "eyes": {
+        "iris": "#2A0A3A",
+        "white": "#FFFFFF"
+      }
+    }
+  }
+}

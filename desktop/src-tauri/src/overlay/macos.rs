@@ -1,0 +1,374 @@
+//! AppKit window code for the overlays and the global cursor: the same functions as `windows.rs`.
+//!
+//! Every overlay is a non-activating panel, so the app you were typing in keeps the keyboard,
+//! also while you click or drag a companion. Tauri makes an ordinary window (tao's `TaoWindow`, an
+//! NSWindow subclass); `attach` turns it into a `CompanionsOverlay`, the NSPanel subclass below,
+//! by changing the object's class (NSPanel adds no instance variables to NSWindow, so tao's own
+//! variables behind them stay valid), adds `NSWindowStyleMaskNonactivatingPanel` and sets the
+//! window server's "prevents activation" flag, which only a panel created as one gets by itself
+//! (`prevent_activation`). The panel can never become the key or main window. This is what the
+//! tauri-nspanel crate does too; its plugin, macros and panel manager aren't needed for these
+//! few lines. WKWebView takes the first click of a window that isn't key (`accept_first_mouse`
+//! in `desktop.rs`), so a press on a companion is a normal pointerdown, and a drag follows.
+//!
+//! - Level: the Dock's + 1 (21). Above normal and floating windows and above the Dock, so
+//!   companions standing on the Dock are drawn over it; below Spotlight (23), the menu bar (24),
+//!   its menus and Control Center. Notification banners share level 21 and come in front of the
+//!   overlays because they are ordered in later.
+//! - Spaces: on every Space, hidden by Mission Control (transient), never in the window cycle;
+//!   in full-screen apps' Spaces only while "Show over full-screen apps" is on
+//!   (`fullScreenAuxiliary`; off, macOS keeps the overlays out of them).
+//! - Click-through: `ignoresMouseEvents`. The tracker records the decision under the state lock
+//!   (`want_click_through`); `sync_click_through` applies it on the main thread, as AppKit
+//!   requires, reading the latest decision when it runs there.
+//! - Coordinates: desktop units are points in CoreGraphics' global display space (origin at the
+//!   main display's top-left, y down, `system/mod.rs`). AppKit's frames start at the bottom left,
+//!   so `place` flips them. WKWebView draws at the screen's backing scale by itself, so pages stay
+//!   in points (`device_pixels` is false) and an art pixel is whole device pixels on Retina.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::{define_class, msg_send, sel, ClassType, MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{
+    NSColor, NSPanel, NSResponder, NSScreen, NSWindow, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
+};
+use objc2_core_graphics::{kCGDockWindowLevel, CGEvent, CGEventSource, CGEventSourceStateID, CGMouseButton};
+use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize};
+use serde_json::{json, Value};
+use tauri::WebviewWindow;
+
+use super::{Pointer, Rect};
+
+/// Above the Dock, below everything the system shows over apps (see the top of this file).
+const LEVEL: isize = kCGDockWindowLevel as isize + 1;
+
+define_class!(
+    /// An overlay window: a panel that never activates the app and never takes the keyboard,
+    /// and whose frame AppKit leaves as it is (by default a window is kept below the menu bar).
+    #[unsafe(super(NSPanel, NSWindow, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "CompanionsOverlay"]
+    struct OverlayPanel;
+
+    impl OverlayPanel {
+        #[unsafe(method(canBecomeKeyWindow))]
+        fn can_become_key_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(canBecomeMainWindow))]
+        fn can_become_main_window(&self) -> bool {
+            false
+        }
+
+        #[unsafe(method(constrainFrameRect:toScreen:))]
+        fn constrain_frame_rect(&self, frame: NSRect, _screen: Option<&NSScreen>) -> NSRect {
+            frame
+        }
+    }
+);
+
+/// An overlay's window, whether it should currently ignore the mouse, and whether it should be
+/// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
+/// looked up through Tauri each time (a window that is gone is skipped).
+#[derive(Clone)]
+pub struct Native {
+    window: WebviewWindow,
+    ignore: Arc<AtomicBool>,
+    shown: Arc<AtomicBool>,
+    /// In full-screen Spaces too ("Show over full-screen apps").
+    over_full_screen: Arc<AtomicBool>,
+}
+
+/// The window's AppKit object. Main thread only (Tauri answers there without a round trip).
+fn ns_window(window: &WebviewWindow) -> Option<Retained<NSWindow>> {
+    let ptr = window.ns_window().ok()?.cast::<NSWindow>();
+    // SAFETY: Tauri hands out its live NSWindow; retaining keeps it alive while it is used here.
+    unsafe { Retained::retain(ptr) }
+}
+
+/// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
+/// called there).
+fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {
+    let n = native.clone();
+    let _ = native.window.run_on_main_thread(move || {
+        if let Some(window) = ns_window(&n.window) {
+            f(&n, &window);
+        }
+    });
+}
+
+fn io_error(message: &str) -> tauri::Error {
+    tauri::Error::Io(std::io::Error::other(message.to_string()))
+}
+
+/// Makes the window an overlay covering exactly `bounds` and shows it without activating the
+/// app. Must run on the main thread, before the tracker starts.
+pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
+    let mtm = MainThreadMarker::new().ok_or_else(|| io_error("overlays are made on the main thread"))?;
+    let ns = ns_window(window).ok_or_else(|| io_error("the overlay has no window"))?;
+    if !ns.isKindOfClass(OverlayPanel::class()) {
+        let object: &AnyObject = &ns;
+        // SAFETY: the new class is an NSWindow subclass (NSPanel) with no instance variables of its
+        // own, so the object's memory (an NSWindow plus tao's variables) fits it as it is.
+        unsafe { AnyObject::set_class(object, OverlayPanel::class()) };
+    }
+    ns.setStyleMask(ns.styleMask() | NSWindowStyleMask::NonactivatingPanel);
+    prevent_activation(&ns);
+    // Panels hide while their app is inactive, which this one always is.
+    ns.setHidesOnDeactivate(false);
+    // Nor do they go with "Hide Companions" (the settings window's app menu, Cmd+H).
+    ns.setCanHide(false);
+    ns.setLevel(LEVEL);
+    let native = Native {
+        window: window.clone(),
+        ignore: Arc::new(AtomicBool::new(true)),
+        shown: Arc::new(AtomicBool::new(true)),
+        over_full_screen: Arc::new(AtomicBool::new(false)),
+    };
+    ns.setCollectionBehavior(spaces(false));
+    ns.setExcludedFromWindowsMenu(true);
+    ns.setAnimationBehavior(NSWindowAnimationBehavior::None);
+    ns.setHasShadow(false);
+    ns.setOpaque(false);
+    ns.setBackgroundColor(Some(&NSColor::clearColor()));
+    ns.setIgnoresMouseEvents(true);
+    place(&ns, bounds, mtm);
+    ns.orderFrontRegardless();
+    Ok(native)
+}
+
+/// Which Spaces an overlay is in: every one, hidden while Mission Control shows (transient),
+/// never in the window cycle, and full-screen apps' Spaces too when `over_full_screen`
+/// (`fullScreenAuxiliary`, else `fullScreenNone`).
+fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
+    let full_screen =
+        if over_full_screen { NSWindowCollectionBehavior::FullScreenAuxiliary } else { NSWindowCollectionBehavior::FullScreenNone };
+    NSWindowCollectionBehavior::CanJoinAllSpaces
+        | NSWindowCollectionBehavior::Transient
+        | NSWindowCollectionBehavior::IgnoresCycle
+        | full_screen
+}
+
+/// "Show over full-screen apps": the overlay joins full-screen Spaces (or leaves them). On the
+/// main thread, without waiting for it; the latest wish wins. A shown overlay is ordered in
+/// again, so it appears in (or goes from) the Space in front at once.
+pub fn over_full_screen(native: &Native, on: bool) {
+    native.over_full_screen.store(on, Ordering::SeqCst);
+    on_main(native, |n, window| {
+        let wanted = spaces(n.over_full_screen.load(Ordering::SeqCst));
+        if window.collectionBehavior() == wanted {
+            return;
+        }
+        window.setCollectionBehavior(wanted);
+        if n.shown.load(Ordering::SeqCst) {
+            window.orderFrontRegardless();
+        }
+    });
+}
+
+/// The window server activates an app when one of its windows is clicked, unless the window
+/// carries the "prevents activation" flag. AppKit sets that flag only for a panel created as a
+/// non-activating one, not when the style is changed later (measured: with the style alone, a
+/// click on a companion made the app frontmost). The window is Tauri's, made before it became a
+/// panel, so the flag is set here with AppKit's own private setter, when it exists.
+fn prevent_activation(ns: &NSWindow) {
+    if ns.respondsToSelector(sel!(_setPreventsActivation:)) {
+        // SAFETY: an NSWindow method taking a BOOL (checked to exist above), on the main thread.
+        unsafe {
+            let _: () = msg_send![ns, _setPreventsActivation: true];
+        }
+    }
+}
+
+/// Whether the window carries that flag, for the log (None where AppKit has no getter).
+fn prevents_activation(ns: &NSWindow) -> Option<bool> {
+    // SAFETY: a BOOL getter without arguments (checked to exist), on the main thread.
+    ns.respondsToSelector(sel!(_preventsActivation)).then(|| unsafe { msg_send![ns, _preventsActivation] })
+}
+
+/// Height of the main display (the one with the menu bar, where both coordinate spaces start).
+fn main_height(mtm: MainThreadMarker) -> Option<f64> {
+    NSScreen::screens(mtm).firstObject().map(|s| s.frame().size.height)
+}
+
+/// Desktop units (top-left origin, y down) to an AppKit frame (bottom-left origin, y up).
+fn to_frame(bounds: Rect, main_height: f64) -> NSRect {
+    NSRect::new(
+        NSPoint::new(f64::from(bounds.left), main_height - f64::from(bounds.bottom)),
+        NSSize::new(f64::from(bounds.width()), f64::from(bounds.height())),
+    )
+}
+
+/// An AppKit frame back in desktop units (for the log).
+fn to_desktop(frame: NSRect, main_height: f64) -> Value {
+    let top = main_height - (frame.origin.y + frame.size.height);
+    json!({ "left": frame.origin.x, "top": top, "right": frame.origin.x + frame.size.width, "bottom": top + frame.size.height })
+}
+
+fn place(ns: &NSWindow, bounds: Rect, mtm: MainThreadMarker) {
+    let Some(height) = main_height(mtm) else { return };
+    ns.setFrame_display(to_frame(bounds, height), true);
+}
+
+/// The page stays in points: WKWebView draws at the screen's whole backing scale, so art pixels
+/// are whole device pixels already.
+pub fn device_pixels(_window: &WebviewWindow) -> bool {
+    false
+}
+
+/// WKWebView has no memory target to set; its content process trims itself.
+pub fn memory_low(_window: &WebviewWindow, _low: bool) {}
+
+/// Records whether the overlay should ignore the mouse (cheap; call under the state lock).
+pub fn want_click_through(native: &Native, ignore: bool) {
+    native.ignore.store(ignore, Ordering::SeqCst);
+}
+
+/// Makes the window match the latest wish, on the main thread (queued from other threads; a late
+/// sync still applies the latest decision).
+pub fn sync_click_through(native: &Native) {
+    on_main(native, |n, window| {
+        let ignore = n.ignore.load(Ordering::SeqCst);
+        if window.ignoresMouseEvents() != ignore {
+            window.setIgnoresMouseEvents(ignore);
+        }
+    });
+}
+
+/// Records whether the window should be shown; true when that changed (then call `show`).
+pub fn want_shown(native: &Native, shown: bool) -> bool {
+    native.shown.swap(shown, Ordering::SeqCst) != shown
+}
+
+/// Hides or shows the window without activating the app or waiting for the main thread. The
+/// latest wish wins when several are queued.
+pub fn show(native: &Native, _shown: bool) {
+    on_main(native, |n, window| {
+        if n.shown.load(Ordering::SeqCst) {
+            window.orderFrontRegardless();
+        } else {
+            window.orderOut(None);
+        }
+    });
+}
+
+/// Back to the front of its level, without activating the app or waiting for the main thread.
+pub fn raise(native: &Native) {
+    on_main(native, |n, window| {
+        if n.shown.load(Ordering::SeqCst) {
+            window.orderFrontRegardless();
+        }
+    });
+}
+
+/// Never: at the overlays' level no app window can come in front of them (an app's own window
+/// would need a level above the Dock's, which only system parts and other overlays use), and the
+/// Dock stays below them. So the overlays never raise themselves again, and what the system
+/// shows above them stays there.
+pub fn should_raise(_native: &Native, _active: u64, _area: Rect, _taskbars: &[u64]) -> bool {
+    false
+}
+
+/// The cursor in points (CoreGraphics' global space: the main display's top-left, y down) and
+/// whether a mouse button is down. Thread-safe: the tracker calls it from its own thread.
+pub fn pointer() -> Option<Pointer> {
+    let event = CGEvent::new(None)?;
+    let at = CGEvent::location(Some(&event));
+    if !at.x.is_finite() || !at.y.is_finite() {
+        return None;
+    }
+    let pressed = [CGMouseButton::Left, CGMouseButton::Right, CGMouseButton::Center]
+        .into_iter()
+        .any(|button| CGEventSource::button_state(CGEventSourceStateID::CombinedSessionState, button));
+    Some(Pointer { x: at.x.floor() as i32, y: at.y.floor() as i32, pressed })
+}
+
+// ---------- measurements ----------
+
+fn clock_ns(clock: libc::clockid_t) -> Option<i64> {
+    let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: a valid clock id and a timespec to write into.
+    (unsafe { libc::clock_gettime(clock, &mut t) } == 0).then(|| t.tv_sec * 1_000_000_000 + t.tv_nsec)
+}
+
+/// Nanoseconds of `CLOCK_UPTIME_RAW` (mach_absolute_time's clock): the same clock other
+/// processes read, for test correlation.
+pub fn timestamp() -> i64 {
+    clock_ns(libc::CLOCK_UPTIME_RAW).unwrap_or(0)
+}
+
+/// The calling thread's system-wide id (as `ps -M` and Instruments show it), cut to 32 bits.
+pub fn thread_id() -> u32 {
+    let mut id = 0u64;
+    // SAFETY: the current thread and a u64 to write into.
+    unsafe { libc::pthread_threadid_np(libc::pthread_self(), &mut id) };
+    id as u32
+}
+
+/// CPU time used by the calling thread so far, in milliseconds.
+pub fn thread_cpu_ms() -> f64 {
+    clock_ns(libc::CLOCK_THREAD_CPUTIME_ID).map_or(0.0, |ns| ns as f64 / 1e6)
+}
+
+pub fn describe(native: &Native) -> Value {
+    let label = native.window.label();
+    let (Some(mtm), Some(ns)) = (MainThreadMarker::new(), ns_window(&native.window)) else {
+        return json!({ "label": label });
+    };
+    let height = main_height(mtm).unwrap_or(0.0);
+    json!({
+        "label": label,
+        "class": ns.class().name().to_string_lossy(),
+        "window": to_desktop(ns.frame(), height),
+        "level": ns.level(),
+        "style_mask": format!("{:#x}", ns.styleMask().0),
+        "collection": format!("{:#x}", ns.collectionBehavior().0),
+        "ignores_mouse": ns.ignoresMouseEvents(),
+        "can_become_key": ns.canBecomeKeyWindow(),
+        "prevents_activation": prevents_activation(&ns),
+        "visible": ns.isVisible(),
+        "backing_scale": ns.backingScaleFactor(),
+    })
+}
+
+/// The screens as AppKit sees them, in desktop units (on the main thread; else none), and the clock.
+pub fn diagnostics() -> Value {
+    let screens: Vec<Value> = MainThreadMarker::new()
+        .map(|mtm| {
+            let height = main_height(mtm).unwrap_or(0.0);
+            NSScreen::screens(mtm)
+                .iter()
+                .map(|s| {
+                    json!({
+                        "name": s.localizedName().to_string(),
+                        "frame": to_desktop(s.frame(), height),
+                        "visible": to_desktop(s.visibleFrame(), height),
+                        "backing_scale": s.backingScaleFactor(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "screens": screens, "clock": "CLOCK_UPTIME_RAW ns" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frames_flip_between_desktop_units_and_appkit() {
+        // The 1512 x 982 point Retina screen, the overlay one point short at the bottom.
+        let frame = to_frame(Rect::new(0, 0, 1512, 981), 982.0);
+        assert_eq!((frame.origin.x, frame.origin.y, frame.size.width, frame.size.height), (0.0, 1.0, 1512.0, 981.0));
+        assert_eq!(to_desktop(frame, 982.0), json!({ "left": 0.0, "top": 0.0, "right": 1512.0, "bottom": 981.0 }));
+        // A monitor above the main one and to its left: negative desktop units, AppKit y above 982.
+        let above = to_frame(Rect::new(-1920, -1080, 0, 0), 982.0);
+        assert_eq!((above.origin.x, above.origin.y), (-1920.0, 982.0));
+    }
+}

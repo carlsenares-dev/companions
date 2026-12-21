@@ -1,0 +1,298 @@
+//! The Accessibility API for the spot finder, used only on its own thread: elements, the few
+//! attributes it reads (roles, subroles, frames, children, character ranges, line numbers and
+//! the bounds of ranges), each call counted and timed; which window an element is
+//! (`_AXUIElementGetWindow`); which app a process is. Never values, titles, descriptions,
+//! identifiers, selected text, strings for ranges, URLs or file names: nothing here can ask for
+//! them (`Name` lists every attribute it reads).
+
+use std::cell::Cell;
+use std::ffi::{c_void, CStr};
+use std::ptr::NonNull;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+use objc2_app_kit::NSRunningApplication;
+use objc2_application_services::{AXCopyMultipleAttributeOptions, AXError, AXUIElement, AXValue, AXValueType};
+use objc2_core_foundation::{CFArray, CFNumber, CFRange, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize};
+
+use super::super::super::Rect;
+use super::super::display::rect;
+
+pub(super) type Element = CFRetained<AXUIElement>;
+
+/// A call gives up after this long (it waits on the app's main thread).
+pub(super) const TIMEOUT_SECONDS: f32 = 0.25;
+
+/// Every attribute the finder reads: geometry and what kind of thing an element is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Name {
+    Role,
+    Subrole,
+    Position,
+    Size,
+    Children,
+    Windows,
+    VisibleCharacterRange,
+    /// Parameterized: the line a character index is on.
+    LineForIndex,
+    /// Parameterized: a line's character range.
+    RangeForLine,
+    /// Parameterized: where a character range is drawn.
+    BoundsForRange,
+}
+
+impl Name {
+    fn cf(self) -> CFRetained<CFString> {
+        CFString::from_static_str(match self {
+            Name::Role => "AXRole",
+            Name::Subrole => "AXSubrole",
+            Name::Position => "AXPosition",
+            Name::Size => "AXSize",
+            Name::Children => "AXChildren",
+            Name::Windows => "AXWindows",
+            Name::VisibleCharacterRange => "AXVisibleCharacterRange",
+            Name::LineForIndex => "AXLineForIndex",
+            Name::RangeForLine => "AXRangeForLine",
+            Name::BoundsForRange => "AXBoundsForRange",
+        })
+    }
+}
+
+/// What the calls on this thread cost since the last `take_tally`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Tally {
+    pub calls: u32,
+    pub time: Duration,
+    pub slowest: Duration,
+    /// Calls an app didn't answer in time (or at all).
+    pub timeouts: u32,
+}
+
+thread_local! {
+    static TALLY: Cell<Tally> = const { Cell::new(Tally { calls: 0, time: Duration::ZERO, slowest: Duration::ZERO, timeouts: 0 }) };
+}
+
+pub(super) fn take_tally() -> Tally {
+    TALLY.with(|t| t.replace(Tally::default()))
+}
+
+/// Runs one call into another process, counted and timed.
+fn counted(f: impl FnOnce() -> AXError) -> AXError {
+    let t0 = Instant::now();
+    let e = f();
+    let took = t0.elapsed();
+    TALLY.with(|t| {
+        let mut v = t.get();
+        v.calls += 1;
+        v.time += took;
+        v.slowest = v.slowest.max(took);
+        if e == AXError::CannotComplete {
+            v.timeouts += 1;
+        }
+        t.set(v);
+    });
+    e
+}
+
+/// Whether an error means the app didn't answer in time (busy, hung or gone).
+pub(super) fn timed_out(e: AXError) -> bool {
+    e == AXError::CannotComplete
+}
+
+/// The application element of a process, with the finder's timeout.
+pub(super) fn application(pid: u32) -> Element {
+    // SAFETY: plain constructors; the timeout applies to calls through this element.
+    unsafe {
+        let el = AXUIElement::new_application(pid as libc::pid_t);
+        el.set_messaging_timeout(TIMEOUT_SECONDS);
+        el
+    }
+}
+
+/// Calls through elements made from it inherit nothing, so the default for every element of
+/// this process: set once, on the finder's thread, before any call.
+pub(super) fn set_default_timeout() {
+    // SAFETY: the system-wide element sets the global default.
+    unsafe {
+        AXUIElement::new_system_wide().set_messaging_timeout(TIMEOUT_SECONDS);
+    }
+}
+
+/// One attribute's value.
+pub(super) fn attr(el: &AXUIElement, name: Name) -> Result<CFRetained<CFType>, AXError> {
+    let mut out: *const CFType = std::ptr::null();
+    let cf = name.cf();
+    // SAFETY: `out` is a live local; the value follows the Create rule.
+    let e = counted(|| unsafe { el.copy_attribute_value(&cf, NonNull::from(&mut out)) });
+    if e != AXError::Success {
+        return Err(e);
+    }
+    NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) }).ok_or(AXError::NoValue)
+}
+
+/// Several attributes in one call; a value is `None` when the element doesn't have it.
+pub(super) fn attrs(el: &AXUIElement, names: &[Name]) -> Result<Vec<Option<CFRetained<CFType>>>, AXError> {
+    let cf: Vec<CFRetained<CFString>> = names.iter().map(|n| n.cf()).collect();
+    let array = CFArray::from_retained_objects(&cf);
+    let mut out: *const CFArray = std::ptr::null();
+    // SAFETY: an array of attribute names; `out` is a live local and follows the Create rule.
+    let e = counted(|| unsafe {
+        el.copy_multiple_attribute_values(array.as_opaque(), AXCopyMultipleAttributeOptions(0), NonNull::from(&mut out))
+    });
+    if e != AXError::Success {
+        return Err(e);
+    }
+    let Some(out) = NonNull::new(out.cast_mut()) else { return Err(AXError::NoValue) };
+    // SAFETY: Create rule; the values are CF objects (an AXValue of type AXError for a missing one).
+    let values: CFRetained<CFArray> = unsafe { CFRetained::from_raw(out) };
+    let values: &CFArray<CFType> = unsafe { values.cast_unchecked() };
+    Ok((0..names.len())
+        .map(|i| values.get(i).filter(|v| !is_error(v) && !is_null(v)))
+        .collect())
+}
+
+/// A parameterized attribute's value for a parameter.
+pub(super) fn param(el: &AXUIElement, name: Name, parameter: &CFType) -> Result<CFRetained<CFType>, AXError> {
+    let mut out: *const CFType = std::ptr::null();
+    let cf = name.cf();
+    // SAFETY: `out` is a live local; the value follows the Create rule.
+    let e = counted(|| unsafe { el.copy_parameterized_attribute_value(&cf, parameter, NonNull::from(&mut out)) });
+    if e != AXError::Success {
+        return Err(e);
+    }
+    NonNull::new(out.cast_mut()).map(|p| unsafe { CFRetained::from_raw(p) }).ok_or(AXError::NoValue)
+}
+
+fn is_error(v: &CFType) -> bool {
+    // SAFETY: reading the type of an AXValue.
+    v.downcast_ref::<AXValue>().is_some_and(|a| unsafe { a.r#type() } == AXValueType::AXError)
+}
+
+fn is_null(v: &CFType) -> bool {
+    v.downcast_ref::<objc2_core_foundation::CFNull>().is_some()
+}
+
+// ---------- values ----------
+
+fn ax_value<T>(v: Option<&CFType>, kind: AXValueType, mut out: T) -> Option<T> {
+    let a = v?.downcast_ref::<AXValue>()?;
+    // SAFETY: `out` has the layout of the type asked for (CGPoint, CGSize, CGRect, CFRange).
+    unsafe { a.value(kind, NonNull::from(&mut out).cast::<c_void>()) }.then_some(out)
+}
+
+/// A frame from an element's position and size (top-left global points, like CoreGraphics).
+pub(super) fn frame(position: Option<&CFType>, size: Option<&CFType>) -> Option<Rect> {
+    let p = ax_value(position, AXValueType::CGPoint, CGPoint::default())?;
+    let s = ax_value(size, AXValueType::CGSize, CGSize::default())?;
+    let r = CGRect { origin: p, size: s };
+    finite(&r).then(|| rect(r))
+}
+
+/// A CGRect value (the bounds of a range).
+pub(super) fn bounds(v: &CFType) -> Option<Rect> {
+    let r = ax_value(Some(v), AXValueType::CGRect, CGRect::default())?;
+    finite(&r).then(|| rect(r))
+}
+
+pub(super) fn range(v: &CFType) -> Option<CFRange> {
+    ax_value(Some(v), AXValueType::CFRange, CFRange { location: 0, length: 0 })
+}
+
+fn finite(r: &CGRect) -> bool {
+    [r.origin.x, r.origin.y, r.size.width, r.size.height].iter().all(|v| v.is_finite() && v.abs() < 1e6)
+}
+
+/// A role or subrole.
+pub(super) fn string(v: Option<&CFType>) -> String {
+    v.and_then(|v| v.downcast_ref::<CFString>()).map(|s| s.to_string()).unwrap_or_default()
+}
+
+pub(super) fn integer(v: &CFType) -> Option<isize> {
+    v.downcast_ref::<CFNumber>()?.as_isize()
+}
+
+/// The elements of an array value (children, windows).
+pub(super) fn elements(v: Option<&CFType>) -> Vec<Element> {
+    let Some(array) = v.and_then(|v| v.downcast_ref::<CFArray>()) else { return Vec::new() };
+    // SAFETY: reinterpreting as an array of CF objects; each is checked below.
+    let array: &CFArray<CFType> = unsafe { array.cast_unchecked() };
+    (0..array.len()).filter_map(|i| array.get(i)?.downcast::<AXUIElement>().ok()).collect()
+}
+
+pub(super) fn number(n: isize) -> CFRetained<CFNumber> {
+    CFNumber::new_isize(n)
+}
+
+pub(super) fn range_value(location: isize, length: isize) -> Option<CFRetained<AXValue>> {
+    let mut r = CFRange { location, length };
+    // SAFETY: `r` is a live CFRange.
+    unsafe { AXValue::new(AXValueType::CFRange, NonNull::from(&mut r).cast::<c_void>()) }
+}
+
+// ---------- windows and apps ----------
+
+type GetWindow = unsafe extern "C" fn(*const AXUIElement, *mut u32) -> AXError;
+
+/// `_AXUIElementGetWindow` (private, but every window manager uses it): a window element's
+/// CGWindowID. Looked up at run time, so a system without it only has no spots inside windows.
+fn get_window() -> Option<GetWindow> {
+    static FOUND: OnceLock<Option<usize>> = OnceLock::new();
+    let address = *FOUND.get_or_init(|| {
+        const NAME: &CStr = c"_AXUIElementGetWindow";
+        // SAFETY: looking up a symbol in the process's loaded images.
+        let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, NAME.as_ptr()) };
+        (!p.is_null()).then_some(p as usize)
+    });
+    // SAFETY: the symbol has this signature (AXError (AXUIElementRef, CGWindowID *)).
+    address.map(|a| unsafe { std::mem::transmute::<usize, GetWindow>(a) })
+}
+
+/// Whether window elements can be matched with the window list at all.
+pub(super) fn can_match_windows() -> bool {
+    get_window().is_some()
+}
+
+/// The CGWindowID of a window element.
+pub(super) fn window_id(el: &AXUIElement) -> Option<u32> {
+    let f = get_window()?;
+    let mut id = 0u32;
+    // SAFETY: a live element and a live local.
+    let e = counted(|| unsafe { f(el, &mut id) });
+    (e == AXError::Success && id != 0).then_some(id)
+}
+
+/// The app a process is: its bundle id (the key of the per-app switches) and its name for
+/// people; a process without a bundle is its executable's file name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Program {
+    pub bundle: String,
+    pub name: String,
+}
+
+pub(super) fn program(pid: u32, exe: impl FnOnce() -> String) -> Program {
+    objc2::rc::autoreleasepool(|_| {
+        let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as libc::pid_t);
+        let bundle = app.as_ref().and_then(|a| a.bundleIdentifier()).map(|s| s.to_string()).filter(|s| !s.is_empty());
+        let name = app.as_ref().and_then(|a| a.localizedName()).map(|s| s.to_string()).filter(|s| !s.is_empty());
+        let bundle = bundle.unwrap_or_else(exe);
+        let name = name.unwrap_or_else(|| bundle.clone());
+        Program { bundle, name }
+    })
+}
+
+/// The pid of a running app by its bundle id (the Dock, Finder).
+pub(super) fn pid_of(bundle: &str) -> Option<u32> {
+    objc2::rc::autoreleasepool(|_| {
+        let apps = NSRunningApplication::runningApplicationsWithBundleIdentifier(&objc2_foundation::NSString::from_str(bundle));
+        apps.iter().filter(|a| !a.isTerminated()).map(|a| a.processIdentifier()).find(|&p| p > 0).map(|p| p as u32)
+    })
+}
+
+/// An element's identity for spot ids (CFHash): the same element gives the same hash while it
+/// lives.
+pub(super) fn hash(el: &AXUIElement) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    el.hash(&mut h);
+    h.finish() & 0xffff_ffff_ffff
+}

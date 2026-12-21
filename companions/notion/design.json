@@ -1,0 +1,79 @@
+{
+  "id": "notion",
+  "name": "Notion",
+  "group": "Apps",
+  "about": "Notion, brought to life: a little ivory cube with its black serif N. It tidies blocks by their six-dot handles, ticks off to-dos, opens its slash menu and makes a page with a friend; when the work is done, it collapses its page and nods off.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".TTTTTTTTTTT...",
+      "DDTTTTTTTTTTT..",
+      "DdWWWWWWWWWWWW.",
+      "DdWWeeWWWeeWWW.",
+      "DdWWeeWWWeeWWW.",
+      "DdWWWWWWWWWWWW.",
+      "DdWWKKKWWWKKWW.",
+      "DdWWWKKWWWKWWW.",
+      "DdWWWKKKWWKWWW.",
+      "DdWWWKWKKWKWWW.",
+      "DdWWWKWWKKKWWW.",
+      "DdWWWKWWWKKWWW.",
+      "DdWWKKWWWKKWWW.",
+      ".dWWWWWWWWWWWW.",
+      "..ssssssssssss."
+    ],
+    "palette": { "W": "#FAFAF7", "T": "#E0E1DE", "s": "#CACDCA", "D": "#303131", "d": "#555856", "K": "#191A1A", "e": "#D8E4E8" },
+    "main": "W",
+    "paint": ["W", "T", "s"],
+    "tones": { "W": 0, "T": -0.12, "s": -0.22 },
+    "eyes": { "style": "pupil", "at": [[4, 3], [9, 3]], "white": "@e", "color": "#262828" },
+    "arms": { "style": "block", "row": 9, "width": 1, "length": 3, "sleeve": 0, "color": "#555856", "hand": "#555856" },
+    "legs": { "style": "block", "cols": [4, 10], "width": 1, "length": 2, "color": "#555856", "foot": "#303131", "footRows": 1 },
+    "clothesRow": 13,
+    "head": { "cols": [2, 13], "top": 0 },
+    "side": {
+      "art": [
+        ".TTTTTT...",
+        "DDTTTTTT..",
+        "DDdWWWWWWW",
+        "DDdWWWeeWW",
+        "DDdWWWeeWW",
+        "DDdWWWWWWW",
+        "DDdWKKWWKW",
+        "DDdWKKWWKW",
+        "DDdWKKWWKW",
+        "DDdWKWKWKW",
+        "DDdWKWWKKW",
+        "DDdWKWWKKW",
+        "DDdWKWWWKW",
+        ".DdWWWWWWW",
+        "..ssssssss"
+      ],
+      "eyes": [[6, 3]],
+      "legs": [4, 7],
+      "armRow": 9,
+      "armCol": 4,
+      "clothesRow": 13,
+      "head": { "cols": [3, 9], "top": 0 },
+      "back": { "col": 0, "rows": [3, 12] }
+    }
+  },
+  "moves": {
+    "walk": "profile",
+    "pace": 0.85,
+    "travel": ["notiondrag"],
+    "attack": "notiontodo",
+    "sleep": "notionnap",
+    "idle": ["notionslash", "notionblocks", "notiontodo", "notionshare"]
+  },
+  "outfits": ["head", "body"],
+  "evil": { "colors": { "K": "#982E38" }, "eyes": { "white": "#FF685B", "iris": "#FF342F" } },
+  "skins": {
+    "black": { "colors": { "K": "#EEEFEA" } },
+    "galaxy": { "colors": { "K": "#EEE5FC" } },
+    "lava": { "colors": { "K": "#FFD7A8" } },
+    "gold": { "colors": { "W": "#F4D37A", "T": "#FFF0B1", "s": "#C99837", "D": "#664B1F", "d": "#9C752A", "K": "#3E2D12" } },
+    "rainbow": { "colors": { "D": "#393940", "d": "#62616B", "K": "#24232B" } },
+    "sparkle": { "colors": { "W": "#E6DFF5", "T": "#F8F2FF", "s": "#B6A7D3", "D": "#494052", "d": "#766881", "K": "#302737" } }
+  }
+}

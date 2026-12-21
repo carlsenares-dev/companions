@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The same strict policy a careful site sends: the companions need nothing more. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Small pixel characters that live on your web page. One script tag adds them to a site.">
+<title>Companions</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="demo.css">
+<script defer src="../dist/companions.min.js" data-companions="bit,clawd,chrome,ferris,tux" data-activity="normal" data-gatherings="normal"></script>
+<script defer src="demo.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top">Companions</a>
+    <nav class="sections" aria-label="Sections">
+      <a href="#what">What they do</a>
+      <a href="#meet">Meet them</a>
+      <a href="#owners">For site owners</a>
+    </nav>
+    <a class="top-link" href="https://github.com/carlsenares-dev/companions">GitHub</a>
+    <button type="button" class="button small" data-companions-settings>Settings</button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <h1>Companions</h1>
+    <p class="lead">Small pixel characters that live on your web page: they find places to stand, nap, travel and now and then get together.</p>
+
+    <div class="install">
+      <div class="install-head">
+        <h2 class="label">Add them to a site with one line</h2>
+        <button type="button" class="button small" data-copy="snippet">Copy</button>
+      </div>
+      <pre class="code"><code id="snippet"><span class="t">&lt;script</span> <span class="a">defer</span> <span class="a">src</span>=<span class="s">"https://carlsenares-dev.github.io/companions/v<span data-version>0.1.0</span>/companions.min.js"</span> <span class="a">data-companions</span>=<span class="s">"bit,chrome"</span><span class="t">&gt;&lt;/script&gt;</span></code></pre>
+      <p class="note">Or download <code>companions.min.js</code> and serve it from your own site. No account, no build step, no cookies.</p>
+    </div>
+  </section>
+
+  <section class="wrap section" id="what" aria-labelledby="what-title">
+    <h2 id="what-title">What they do</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>They find their own spots</h3>
+        <p>Headings, the ends of lines, search fields and the tops of cards and buttons. They never stand where they would cover text, and they ride along when the page scrolls.</p>
+      </article>
+      <article class="card">
+        <h3>They have a life</h3>
+        <p>They rest, look around, lean on walls and nap when you are away. They travel by jetpack, grappling hook or wormhole, and some have ways of their own.</p>
+      </article>
+      <article class="card">
+        <h3>Sometimes together</h3>
+        <p>Now and then a few of them play file basketball or throw a party with a speaker and disco lights. Rarely, two of them have a duel.</p>
+      </article>
+      <article class="card">
+        <h3>You can pick them up</h3>
+        <p>Drag one somewhere else and let go. A click on a companion stays with the companion; everywhere else the page works as before.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap section split" id="settings" aria-labelledby="settings-title">
+    <div>
+      <h2 id="settings-title">Settings for every visitor</h2>
+      <p>The round button in the bottom-left corner opens the settings: who is on the page, their size, how lively they are, and for each one its looks (skins, hats and clothes, the parachute) and what it does on its own.</p>
+      <p>Pause makes them Still or Hidden for the rest of the visit. They start still for visitors who ask their system for reduced motion, and they stop while the tab is in the background.</p>
+    </div>
+    <div class="panel">
+      <p>Your choices stay in this browser and nowhere else.</p>
+      <div class="actions">
+        <button type="button" class="button" data-companions-settings>Open settings</button>
+        <button type="button" class="button quiet" id="forget">Forget my choices</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="meet" aria-labelledby="meet-title">
+    <div class="meet-head">
+      <div>
+        <h2 id="meet-title">Meet them</h2>
+        <p><span data-count>All the companions</span> in the script: critters of our own, holiday figures, app icons, developer mascots, a classic, and gods and creatures of myth. Pick one to bring it onto this page or take it off.</p>
+      </div>
+      <div class="search" role="search">
+        <label class="visually-hidden" for="find">Find a companion</label>
+        <input id="find" type="search" placeholder="Find a companion" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div id="picks" class="picks"></div>
+    <p id="picks-empty" class="empty" hidden>No companion by that name.</p>
+    <p id="picks-off" class="empty" hidden>The companions are not running on this page.</p>
+  </section>
+
+  <section class="wrap section" id="owners" aria-labelledby="owners-title">
+    <h2 id="owners-title">For site owners</h2>
+    <p class="intro">One script and a folder with a file per companion: no dependencies, the script about 96 kB gzipped, and each companion's file loads only when it comes onto the page (a build with just the ones you use is smaller). Everything below is optional.</p>
+
+    <dl class="attributes">
+      <div><dt><code>data-companions</code></dt><dd>Who comes, as a list of ids: <code>bit,chrome,ferris</code>. Phones get the first one.</dd></div>
+      <div><dt><code>data-size</code></dt><dd>The pixel scale, 3 to 8. 4 by default, 3 on phones.</dd></div>
+      <div><dt><code>data-activity</code></dt><dd>How lively they are: <code>lively</code>, <code>normal</code>, <code>calm</code> (the default), <code>chill</code> or <code>background</code>.</dd></div>
+      <div><dt><code>data-gatherings</code></dt><dd>How often they get together, next to the activity level: <code>often</code>, <code>normal</code> (the default), <code>sometimes</code>, <code>rarely</code> or <code>never</code>.</dd></div>
+      <div><dt><code>data-settings-button="false"</code></dt><dd>No round button. Any element with <code>data-companions-settings</code> opens the settings instead.</dd></div>
+      <div><dt><code>data-autostart="false"</code></dt><dd>Nothing happens until your script calls <code>Companions.start(options)</code>.</dd></div>
+    </dl>
+
+    <div class="cards three">
+      <article class="card">
+        <h3>Your own menu</h3>
+        <p><code>window.Companions</code> starts, pauses and resets them, lists the designs, draws portraits and changes who is on the page and how each one looks. The list above is built that way.</p>
+      </article>
+      <article class="card">
+        <h3>Strict Content-Security-Policy</h3>
+        <p>It runs under <code>default-src 'self'</code>: no inline scripts or styles, no eval, nothing from other hosts. Serve the file from your own site and it needs nothing more.</p>
+      </article>
+      <article class="card">
+        <h3>Privacy</h3>
+        <p>No cookies, no tracking, nothing sent anywhere. A visitor's choices stay in their own browser, under keys that start with <code>companions.</code></p>
+      </article>
+    </div>
+    <p class="more"><a href="https://github.com/carlsenares-dev/companions/blob/main/web/README.md">Read the documentation</a>: page hints, the full API, self-hosting and building your own file.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>A free fan project. The code is under the <a href="https://github.com/carlsenares-dev/companions/blob/main/LICENSE">MIT license</a>; the characters and logos belong to their owners (<a href="https://github.com/carlsenares-dev/companions/blob/main/NOTICE.md">NOTICE.md</a>).</p>
+    <p class="foot-links"><a href="https://github.com/carlsenares-dev/companions">GitHub</a> <span aria-hidden="true">·</span> Version <span data-version>0.1.0</span></p>
+  </div>
+</footer>
+</body>
+</html>

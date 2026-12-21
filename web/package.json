@@ -1,0 +1,15 @@
+{
+  "name": "companions-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The website embed of the companions: one script tag.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

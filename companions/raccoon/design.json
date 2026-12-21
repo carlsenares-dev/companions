@@ -1,0 +1,360 @@
+{
+  "id": "raccoon",
+  "name": "Ringo",
+  "group": "Critters",
+  "about": "Ringo, a round little raccoon with a black bandit's mask, a ringed tail and clever little hands. It tiptoes about like a little bandit, scrambles up the sides of windows and drops down off edges, and for far trips hops into a trash can and pops out of another, wearing the lid. It raids Binny the bin (or a trash can of its own) and comes out with a banana peel on its head, washes its apple in a little pond before it eats it, and 'borrows' a friend's hat or something shiny and gives it back. Pests get caught and munched like a snack, a scratch flurry or a banana peel to slip on. It sleeps curled up in a cardboard box, its tail hanging out.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".gg.........gg.",
+      "gWGg.......gGWg",
+      "gWGGgggggggGGWg",
+      ".gGGGGGKGGGGGg.",
+      "gGGWWWGKGWWWGGg",
+      "GKKKKKKGKKKKKKG",
+      "KKKKKKKGKKKKKKK",
+      "GKKKKWWWWWKKKKG",
+      ".GGWWWWNWWWWGG.",
+      "..gGWWmWmWWGg..",
+      "...gGGGGGGGg...",
+      "..gGGLLLLLGGg..",
+      "..GGLLLLLLLGG..",
+      "..gGGLLLLLGGg.."
+    ],
+    "palette": {
+      "G": "#9A98A2",
+      "g": "#77757F",
+      "W": "#F4F2F0",
+      "K": "#3A3640",
+      "N": "#1B1A1E",
+      "m": "#4A4650",
+      "L": "#CFCCD2",
+      "D": "#3B383F",
+      "T": "#3B383F",
+      "t": "#B3B1BA",
+      "R": "#E77B8A"
+    },
+    "main": "G",
+    "paint": [
+      "G",
+      "g",
+      "L",
+      "t",
+      "arms"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          3,
+          5
+        ],
+        [
+          10,
+          5
+        ]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#0B0A0D",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 11,
+      "at": 2,
+      "width": 2,
+      "length": 3,
+      "art": [
+        "GG",
+        "gg",
+        "DD"
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        4,
+        9
+      ],
+      "width": 2,
+      "length": 1,
+      "color": "#3B383F",
+      "foot": "#3B383F"
+    },
+    "behind": [
+      [
+        12,
+        7,
+        [
+          "...T.",
+          "..TTT",
+          "..ttt",
+          "..TTT",
+          "..ttt",
+          ".TTT.",
+          "Ttt.."
+        ]
+      ]
+    ],
+    "head": {
+      "cols": [
+        3,
+        11
+      ],
+      "top": 2
+    },
+    "clothesRow": 11,
+    "mouths": [
+      [
+        7,
+        9
+      ]
+    ],
+    "nose": [
+      7,
+      8
+    ],
+    "paws": [
+      7,
+      12
+    ],
+    "variants": {
+      "snug": {
+        "behind": []
+      },
+      "munch": {
+        "art": [
+          ".gg.........gg.",
+          "gWGg.......gGWg",
+          "gWGGgggggggGGWg",
+          ".gGGGGGKGGGGGg.",
+          "gGGWWWGKGWWWGGg",
+          "GKKKKKKGKKKKKKG",
+          "KKKKKKKGKKKKKKK",
+          "GKKKKWWWWWKKKKG",
+          ".GGWWWWNWWWWGG.",
+          "..gGWWmRmWWGg..",
+          "...gGGWmWGGg...",
+          "..gGGLLLLLGGg..",
+          "..GGLLLLLLLGG..",
+          "..gGGLLLLLGGg.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "......gg.........",
+        ".....gWGg........",
+        "....gGGGGggg.....",
+        "...gGGGGGGGGg....",
+        "..gGGGGGGGWWWg...",
+        "..GGGGGGKKKKKKg..",
+        "..GGGGGKKKKKKKKW.",
+        "..gGGGGGKKWWWWWWN",
+        "...gGGGGGWWWWWm..",
+        "....ggGGGGWWW....",
+        "...gGGGGGGLL.....",
+        "..gGGGGGGLLLL....",
+        "..gGGGGGGLLLL....",
+        "...ggGGGGLLLg...."
+      ],
+      "eyes": [
+        [
+          10,
+          5
+        ]
+      ],
+      "legs": [
+        4,
+        8
+      ],
+      "armCol": 8,
+      "head": {
+        "cols": [
+          4,
+          12
+        ],
+        "top": 2
+      },
+      "back": {
+        "col": 2,
+        "rows": [
+          9,
+          13
+        ]
+      },
+      "mouths": [
+        [
+          15,
+          8
+        ]
+      ],
+      "nose": [
+        16,
+        7
+      ],
+      "tail": {
+        "at": [
+          3,
+          11
+        ],
+        "angle": 118,
+        "art": [
+          "ttt",
+          "TTT",
+          "ttt",
+          "TTT",
+          "ttt",
+          "TTT",
+          ".T."
+        ]
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "sneak",
+    "travel": [
+      "scramble",
+      "trashcan"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "banditfight",
+    "sleep": "boxnap",
+    "idle": [
+      "binraid",
+      "foodwash",
+      "pickpocket"
+    ]
+  },
+  "skins": {
+    "rust": {
+      "label": "Red",
+      "colors": {
+        "G": "#C8622E",
+        "g": "#9C4520",
+        "L": "#F2D7B8",
+        "K": "#7A2E14",
+        "t": "#E9A066",
+        "T": "#7A2E14",
+        "D": "#4A2416",
+        "arms": "#9C4520",
+        "legs": "#4A2416",
+        "feet": "#4A2416"
+      }
+    },
+    "trashking": {
+      "label": "Trash king",
+      "colors": {
+        "Z": "#D3D8DE",
+        "z": "#8E96A0",
+        "r": "#E0453A"
+      },
+      "extra": {
+        "front": [
+          [
+            3,
+            -3,
+            [
+              "Z.Z.Z.Z.Z",
+              "ZZZZrZZZZ",
+              "zzzzzzzzz"
+            ]
+          ]
+        ],
+        "side": [
+          [
+            4,
+            -3,
+            [
+              "Z.Z.Z.Z.Z",
+              "ZZZZrZZZZ",
+              "zzzzzzzzz"
+            ]
+          ]
+        ]
+      }
+    },
+    "burglar": {
+      "label": "Burglar",
+      "colors": {
+        "S": "#2E2B33",
+        "s": "#F2F0EC",
+        "Z": "#26232B",
+        "z": "#3E3A45"
+      },
+      "body": {
+        "art": [
+          ".gg.........gg.",
+          "gWGg.......gGWg",
+          "gWGGgggggggGGWg",
+          ".gGGGGGKGGGGGg.",
+          "gGGWWWGKGWWWGGg",
+          "GKKKKKKGKKKKKKG",
+          "KKKKKKKGKKKKKKK",
+          "GKKKKWWWWWKKKKG",
+          ".GGWWWWNWWWWGG.",
+          "..gGWWmWmWWGg..",
+          "...SSSSSSSSS...",
+          "..sssssssssss..",
+          "..SSSSSSSSSSS..",
+          "..sssssssssss.."
+        ],
+        "side": {
+          "art": [
+            "......gg.........",
+            ".....gWGg........",
+            "....gGGGGggg.....",
+            "...gGGGGGGGGg....",
+            "..gGGGGGGGWWWg...",
+            "..GGGGGGKKKKKKg..",
+            "..GGGGGKKKKKKKKW.",
+            "..gGGGGGKKWWWWWWN",
+            "...gGGGGGWWWWWm..",
+            "....ggGGGGWWW....",
+            "...SSSSSSSSS.....",
+            "..ssssssssss.....",
+            "..SSSSSSSSSS.....",
+            "...sssssssss....."
+          ]
+        },
+        "arms": {
+          "art": [
+            "SS",
+            "ss",
+            "DD"
+          ]
+        }
+      },
+      "extra": {
+        "front": [
+          [
+            3,
+            -2,
+            [
+              "..zZz....",
+              ".ZZZZZZZ.",
+              "ZzZzZzZzZ"
+            ]
+          ]
+        ],
+        "side": [
+          [
+            4,
+            -2,
+            [
+              "..zZz....",
+              ".ZZZZZZZ.",
+              "ZzZzZzZzZ"
+            ]
+          ]
+        ]
+      }
+    }
+  }
+}

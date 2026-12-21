@@ -1,0 +1,626 @@
+{
+  "id": "pegasus",
+  "name": "Pegasus",
+  "group": "Mythology",
+  "about": "Pegasus, the winged horse of Greek myth: white, with a pale-gold mane and tail, big feathered wings on his back and hooves that shine with the lightning he carries for Zeus. He trots along, and flies on beating wings, galloping on the air. Where his hoof strikes the ground a little spring wells up, as Hippocrene did on Mount Helicon, and he drinks from it; he looks up as his own constellation lights up star by star, stretches his wings, and gives a friend a ride through the air the way he carried Bellerophon (Zeus, Athena or Hermes when they're about). Pests get lightning from his hooves or a buffet of his wings, and he fights the same way. He dozes standing up, as horses do, his wings folded. His own looks: Constellation, Golden bridle (Athena's gift) and Thunder-bearer.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...............",
+      "...w.......w...",
+      "..wW...G...Ww..",
+      ".GwcW.GAG.Wcw..",
+      "GAwcWGAAG.Wcw..",
+      "GAWWGAAGWWWWW..",
+      "GAWGAAGWWWWWWw.",
+      "AGWGAGWWWWWWWW.",
+      "AGWWGWWWWWWWWw.",
+      "AWWWWWWWWWWWWw.",
+      "GWWWWWWWWWWWWw.",
+      "AWcWWWWWWWWcWw.",
+      "DwWWWWMMMWWWw..",
+      "DwWWWMkMkMWw...",
+      ".wwWWWMMMWWw...",
+      "...wWWWWWWWw...",
+      "...vwWWWWWwv..."
+    ],
+    "palette": {
+      "W": "#FFFFFF",
+      "w": "#E4E9F2",
+      "v": "#C3CBDA",
+      "F": "#AEB8CC",
+      "M": "#FFE4E1",
+      "k": "#EFB0A6",
+      "c": "#FFC9C4",
+      "G": "#FFF6B0",
+      "A": "#FFD83A",
+      "D": "#E3A92C",
+      "H": "#A8DDFF",
+      "h": "#6FB8EE"
+    },
+    "main": "W",
+    "paint": [
+      "W",
+      "w",
+      "v",
+      "F",
+      "M",
+      "k"
+    ],
+    "mane": "GAD",
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          4,
+          9
+        ],
+        [
+          9,
+          9
+        ]
+      ],
+      "w": 2,
+      "h": 3,
+      "iris": "#1E2433",
+      "white": "#FFFFFF"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        4,
+        9
+      ],
+      "width": 2,
+      "length": 3,
+      "art": [
+        "WW",
+        "WW",
+        "Hh"
+      ]
+    },
+    "head": {
+      "cols": [
+        3,
+        11
+      ],
+      "top": 4
+    },
+    "nose": [
+      7.5,
+      13.5
+    ],
+    "behind": [
+      [
+        -4,
+        5,
+        [
+          "W....",
+          "WW...",
+          "wWW..",
+          "WwWW.",
+          "vWwWW",
+          ".vwWW",
+          "..vW."
+        ]
+      ],
+      [
+        14,
+        5,
+        [
+          "....W",
+          "...WW",
+          "..WWw",
+          ".WWwW",
+          "WWwWv",
+          "WWwv.",
+          ".Wv.."
+        ]
+      ]
+    ],
+    "variants": {
+      "stretch": {
+        "behind": [
+          [
+            -6,
+            2,
+            [
+              "W.......",
+              "WW......",
+              "WWW.....",
+              "wWWWW...",
+              "vwWWWWW.",
+              ".vwwWWWW",
+              "..vvwWWW",
+              "....vvwW"
+            ]
+          ],
+          [
+            13,
+            2,
+            [
+              ".......W",
+              "......WW",
+              ".....WWW",
+              "...WWWWw",
+              ".WWWWWwv",
+              "WWWWwwv.",
+              "WWWwvv..",
+              "Wwvv...."
+            ]
+          ]
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "...................",
+        "...................",
+        ".W..........w......",
+        ".WW........wcG.....",
+        ".wWW......GwcAGw...",
+        ".vwWW....GGAWAGWW..",
+        "..vwWW..GGAWWWWWWw.",
+        ".vwwWWWGGAWWWWWWWW.",
+        "..vvwWWWGAWWWWWWWWw",
+        "...vwWWWAWWWWWWWMMM",
+        "....vwWWAWWWWWWcMkM",
+        "....vWWAwWWWWWWwMMw",
+        "..wwvWAWWWWWWWWww..",
+        ".wWWGAWWWWWWWWWw...",
+        ".wWWWWWWWWWWWWWw...",
+        ".wWWWWWWWWWWWWWw...",
+        "..vwwwwwwwwwwwwv..."
+      ],
+      "eyes": [
+        [
+          14,
+          6
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        2,
+        5,
+        10,
+        13
+      ],
+      "back": {
+        "col": 6,
+        "rows": [
+          12,
+          15
+        ]
+      },
+      "head": {
+        "cols": [
+          9,
+          15
+        ],
+        "top": 3
+      },
+      "nose": [
+        17.5,
+        9.5
+      ],
+      "neck": {
+        "head": [
+          [
+            8,
+            18,
+            11
+          ]
+        ],
+        "pivot": [
+          8,
+          12
+        ],
+        "turn": 30,
+        "drop": 2
+      },
+      "tail": {
+        "at": [
+          1,
+          12
+        ],
+        "art": [
+          "GAD",
+          "GAD",
+          "GAD",
+          "GAD",
+          "GAD"
+        ],
+        "angle": 58,
+        "tip": {
+          "art": [
+            "GAD",
+            "GAD",
+            "GA.",
+            ".A."
+          ],
+          "angle": -42
+        }
+      },
+      "behind": [
+        [
+          3,
+          1,
+          [
+            "w......",
+            "ww.....",
+            "Fww....",
+            "FFww...",
+            ".FFww..",
+            "FFFwww.",
+            ".FFFwww",
+            "..FFwww",
+            "...FFww",
+            "...Fww.",
+            "...Fw.."
+          ]
+        ]
+      ],
+      "variants": {
+        "fly": {
+          "art": [
+            "...................",
+            "...................",
+            "............w......",
+            "...........wcG.....",
+            "..........GwcAGw...",
+            ".........GGAWAGWW..",
+            "........GGAWWWWWWw.",
+            ".......GGAWWWWWWWW.",
+            ".......GGAWWWWWWWWw",
+            "......GGAWWWWWWWMMM",
+            "......GGAWWWWWWcMkM",
+            ".....GGAwWWWWWWwMMw",
+            "..wwGGAWWWWWWWWww..",
+            ".wWWGAWWWWWWWWWw...",
+            ".wWWWWWWWWWWWWWw...",
+            ".wWWWWWWWWWWWWWw...",
+            "..vwwwwwwwwwwwwv..."
+          ],
+          "behind": []
+        },
+        "fold": {
+          "art": [
+            "...................",
+            "...................",
+            "............w......",
+            "...........wcG.....",
+            "..........GwcAGw...",
+            ".........GGAWAGWW..",
+            "........GGAWWWWWWw.",
+            ".......GGAWWWWWWWW.",
+            ".......GGAWWWWWWWWw",
+            "..WWW.GGAWWWWWWWMMM",
+            ".WWWWWWGAWWWWWWcMkM",
+            "WWwwWWWWwWWWWWWwMMw",
+            "vWwwwWWwWWWWWWWww..",
+            ".vvFFwwWWWWWWWWw...",
+            ".wWWWWWWWWWWWWWw...",
+            ".wWWWWWWWWWWWWWw...",
+            "..vwwwwwwwwwwwwv..."
+          ],
+          "behind": [],
+          "neck": {
+            "head": [
+              [
+                7,
+                18,
+                10
+              ],
+              [
+                6,
+                18,
+                9
+              ]
+            ],
+            "pivot": [
+              7,
+              11
+            ],
+            "turn": 30,
+            "drop": 2
+          }
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "skins": {
+    "gold": {
+      "colors": {
+        "W": "#FFE68C",
+        "w": "#F2C24E",
+        "v": "#C9922A",
+        "F": "#B88524",
+        "M": "#FFF0B8",
+        "k": "#E0A021",
+        "G": "#FFFBEA",
+        "A": "#FFF0B0",
+        "D": "#E8C860",
+        "H": "#FFF4C2",
+        "h": "#E0A021"
+      }
+    },
+    "black": {
+      "eyes": {
+        "iris": "#DCE6FF",
+        "white": "#FFFFFF"
+      }
+    },
+    "constellation": {
+      "label": "Constellation",
+      "colors": {
+        "W": "#34448C",
+        "w": "#2A387A",
+        "v": "#1F2B62",
+        "F": "#4B5CA2",
+        "M": "#3C4C92",
+        "k": "#8FA2E0",
+        "c": "#5A6AB0",
+        "G": "#E8EEFF",
+        "A": "#B9C8FF",
+        "D": "#8C9EE8",
+        "H": "#FFF6B0",
+        "h": "#FFD83A",
+        "S": "#FFFFFF",
+        "s": "#FFE27A"
+      },
+      "eyes": {
+        "iris": "#0B0F24",
+        "white": "#FFFFFF"
+      },
+      "extra": {
+        "front": [
+          [
+            7,
+            7,
+            [
+              "S"
+            ]
+          ],
+          [
+            3,
+            13,
+            [
+              "s"
+            ]
+          ],
+          [
+            11,
+            14,
+            [
+              "s"
+            ]
+          ],
+          [
+            5,
+            16,
+            [
+              "S"
+            ]
+          ],
+          [
+            9,
+            15,
+            [
+              "s"
+            ]
+          ],
+          [
+            -2,
+            7,
+            [
+              "s"
+            ]
+          ],
+          [
+            15,
+            8,
+            [
+              "S"
+            ]
+          ]
+        ],
+        "side": [
+          [
+            3,
+            13,
+            [
+              "S"
+            ]
+          ],
+          [
+            10,
+            13,
+            [
+              "S"
+            ]
+          ],
+          [
+            10,
+            15,
+            [
+              "s"
+            ]
+          ],
+          [
+            3,
+            15,
+            [
+              "S"
+            ]
+          ],
+          [
+            12,
+            9,
+            [
+              "s"
+            ]
+          ],
+          [
+            15,
+            4,
+            [
+              "S"
+            ]
+          ],
+          [
+            17,
+            8,
+            [
+              "s"
+            ]
+          ],
+          [
+            2,
+            5,
+            [
+              "s"
+            ]
+          ],
+          [
+            5,
+            8,
+            [
+              "S"
+            ]
+          ]
+        ]
+      }
+    },
+    "bridle": {
+      "label": "Golden bridle",
+      "colors": {
+        "Z": "#FFD24A",
+        "z": "#C98A12",
+        "H": "#FFD83A",
+        "h": "#E0A021"
+      },
+      "extra": {
+        "front": [
+          [
+            2,
+            8,
+            [
+              "Z",
+              "Z",
+              "Z",
+              "Z"
+            ]
+          ],
+          [
+            12,
+            8,
+            [
+              "Z",
+              "Z",
+              "Z",
+              "Z"
+            ]
+          ],
+          [
+            2,
+            12,
+            [
+              "ZZZzZZZzZZZ"
+            ]
+          ]
+        ],
+        "side": [
+          [
+            13,
+            4,
+            [
+              "Z",
+              "Z",
+              "Z",
+              "Z",
+              "Z"
+            ]
+          ],
+          [
+            13,
+            9,
+            [
+              "ZzZZ"
+            ]
+          ],
+          [
+            16,
+            10,
+            [
+              "Z",
+              "Z"
+            ]
+          ],
+          [
+            12,
+            4,
+            [
+              "Z"
+            ]
+          ],
+          [
+            7,
+            10,
+            [
+              "....ZZ",
+              "..ZZ..",
+              "ZZ...."
+            ]
+          ]
+        ]
+      }
+    },
+    "thunder": {
+      "label": "Thunder-bearer",
+      "colors": {
+        "W": "#C3CCE0",
+        "w": "#A3AEC8",
+        "v": "#7E8AA8",
+        "F": "#66728F",
+        "M": "#DCE2EE",
+        "k": "#9AA3B8",
+        "c": "#E8C8D0",
+        "G": "#FFFFFF",
+        "A": "#8FE3FF",
+        "D": "#3E7BFF",
+        "H": "#FFD83A",
+        "h": "#E0A021"
+      },
+      "eyes": {
+        "iris": "#1E2433",
+        "white": "#FFFFFF"
+      },
+      "fx": "charged"
+    }
+  },
+  "moves": {
+    "walk": "trot",
+    "travel": [
+      "pegasusflight"
+    ],
+    "attack": "thunderhooves",
+    "sleep": "standnap",
+    "idle": [
+      "hippocrene",
+      "stargaze",
+      "wingstretch",
+      "pegasusride"
+    ],
+    "no": [
+      "lean"
+    ]
+  },
+  "fight": {
+    "tempo": 0.7
+  }
+}

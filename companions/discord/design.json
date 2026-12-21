@@ -1,0 +1,88 @@
+{
+  "id": "discord",
+  "name": "Disco",
+  "group": "Apps",
+  "about": "Discord, brought to life: Clyde on blurple. It pings the others, goes Idle when it sleeps, loves a party and bans pests with its ban hammer.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..BBBBBBBBBB..",
+      ".BBBBBBBBBBBB.",
+      "BBBBBBBBBBBBBB",
+      "BBBWBBBBBBWBBB",
+      "BBBWWWWWWWWBBB",
+      "BBWWWWWWWWWWBB",
+      "BBWWOOWWOOWWBB",
+      "BBWWOOWWOOWWBB",
+      "BBWWWWWWWWWWBB",
+      "BBWWWWWWWWWWBB",
+      "BBBWWBBBBWWBBB",
+      ".BBBBBBBBBBBB.",
+      "..BBBBBBBBBB.."
+    ],
+    "palette": {
+      "B": "#5865F2",
+      "W": "#FFFFFF",
+      "O": "#5865F2"
+    },
+    "main": "B",
+    "eyes": {
+      "style": "block",
+      "at": [
+        [
+          4,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "white": "@O",
+      "iris": "@~O",
+      "lid": "@W"
+    },
+    "arms": {
+      "row": 7,
+      "color": "#6D6F78"
+    },
+    "legs": {
+      "cols": [
+        4,
+        9
+      ],
+      "color": "#6D6F78"
+    },
+    "clothesRow": 8
+  },
+  "moves": {
+    "attack": "banhammer",
+    "sleep": "status",
+    "idle": [
+      "ping"
+    ]
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "white": {
+      "colors": {
+        "W": "#5865F2"
+      }
+    },
+    "black": {
+      "colors": {
+        "W": "#FFFFFF"
+      }
+    },
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "B": "#7289DA",
+        "O": "#7289DA"
+      }
+    }
+  }
+}

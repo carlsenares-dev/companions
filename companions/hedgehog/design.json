@@ -1,0 +1,262 @@
+{
+  "id": "hedgehog",
+  "name": "Pippin",
+  "group": "Critters",
+  "about": "Pippin, a little hedgehog: a round coat of brown spines with pale tips, a cream face with a pointed snout, a black button nose and shiny eyes. It patters about and snuffles along with its nose to the ground, and when something startles it, it curls into a spiky ball and peeks out before it unrolls. To get somewhere far it curls up and rolls, bouncing, and now and then comes up with a leaf stuck on its spines. When an apple drops beside it, it rolls over it and carries it on its spines, as hedgehogs do in the old stories, and later eats it; a pest it rolls into, spines out. It naps curled up in a pile of autumn leaves, and with Peanut the hamster around, they share a snack.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...s.s.s.s.s...",
+      "..sSsStSsStSs..",
+      ".sStSSSSSSStSs.",
+      "sSSSSStSSSSSSSs",
+      "SStSEFFFFFFESSS",
+      "SSSEFFFFFFFFESS",
+      "sStFHKFFFHKFtSs",
+      ".SSFkkFFFkkFSS.",
+      "..SFFBFFFBFFS..",
+      "...fFFFNFFFf...",
+      "....ffFFFff...."
+    ],
+    "palette": {
+      "S": "#6E4F3A",
+      "t": "#8C6B50",
+      "s": "#CDB08A",
+      "F": "#F1DCBC",
+      "f": "#DDBB92",
+      "E": "#D49A7C",
+      "N": "#1E1614",
+      "B": "#F4A6A2",
+      "K": "#1E1614",
+      "k": "#1E1614",
+      "H": "#FFFFFF",
+      "R": "#E0453A",
+      "r": "#B5302A",
+      "h": "#FF8F7E",
+      "l": "#6B4A2B",
+      "L": "#6DBB4A",
+      "O": "#EE9A35",
+      "o": "#C8642A"
+    },
+    "main": "S",
+    "paint": ["S", "t", "s"],
+    "eyes": { "style": "none", "at": [[4, 6], [9, 6]], "closed": { "H": "F", "K": "F" } },
+    "arms": { "style": "none", "row": 8 },
+    "legs": {
+      "style": "block",
+      "cols": [4, 9],
+      "width": 2,
+      "length": 1,
+      "color": "#9A6A55",
+      "foot": "#9A6A55"
+    },
+    "head": { "cols": [3, 11], "top": 1 },
+    "clothesRow": 7,
+    "sized": {
+      "14x12": {
+        "art": [
+          "...s.s..s.s...",
+          "..sSsStsStSs..",
+          ".sStSSSSSStSs.",
+          "sSSSSStSSSSSSs",
+          "SStSEFFFFFESSS",
+          "SSSEFFFFFFFESS",
+          "sStFHKFFHKFtSs",
+          ".SSFkkFFkkFSS.",
+          "..SFFBFFBFFS..",
+          "..SFFBFFBFFS..",
+          "...fFFFFFFf...",
+          "....ffFFff...."
+        ]
+      },
+      "16x10": {
+        "art": [
+          "...s.s.ss.s.s...",
+          "..sSsStSSsStSs..",
+          ".sStSSSSSSSStSs.",
+          "SStSEFFFFFFFESSS",
+          "SSSEFFFFFFFFFESS",
+          "sStFHKFFFFHKFtSs",
+          ".SSFkkFFFFkkFSS.",
+          "..SFFBFFFFBFFS..",
+          "...fFFFNNFFFf...",
+          "....ffFFFFff...."
+        ]
+      }
+    },
+    "variants": {
+      "ball": {
+        "art": [
+          "...s.s.s.s..",
+          "..sSsStSsSs.",
+          ".sStSSSSStSs",
+          "sSSSSStSSSSS",
+          ".SStSSSSSStS",
+          "sSSSSSSSSSSs",
+          ".SSSStSSSSSS",
+          "sStSSSSSSStS",
+          ".SSSSSSStSSs",
+          "..sSStSSSSs.",
+          "...s.s.s.s.."
+        ],
+        "eyes": []
+      },
+      "peek": {
+        "art": [
+          "...s.s.s.s..",
+          "..sSsStSsSs.",
+          ".sStSSSSStSs",
+          "sSSSSStSSSSS",
+          ".SStSSSSSStS",
+          "sSSSSSSSSSSs",
+          ".SSSStSSSFFS",
+          "sStSSSSSFHKF",
+          ".SSSSSSSFkkF",
+          "..sSStSFFBFN",
+          "...s.s.ff..."
+        ],
+        "eyes": []
+      },
+      "apple": { "behind": [[5, -3, ["..lL.", ".RhRR", "RRhRR", "RRRRr", ".Rrr."]]] },
+      "leaf": { "behind": [[5, -2, ["...Oo", ".OOOo", "OOOo.", "lo..."]]] }
+    },
+    "side": {
+      "art": [
+        "....s.s.s.s.s.....",
+        "..sSsStSsStSsS....",
+        ".sStSSSSSSSSStS...",
+        "sSSSSStSSSSSSSSE..",
+        "SStSSSSSStSSSSFF..",
+        "sSSSSSSSSSSSSFHKF.",
+        "SSSStSSSSSSSFFkkFF",
+        ".SSSSSSSSSSFFFFFFN",
+        "..fffffffffFFFFBF.",
+        "...ffffffffffff..."
+      ],
+      "eyes": [[14, 5]],
+      "legs": [4, 11],
+      "head": { "cols": [9, 15], "top": 1 },
+      "back": { "col": 1, "rows": [2, 7] },
+      "mouths": [[17, 7]],
+      "sized": {
+        "19x9": {
+          "art": [
+            ".....s.s.s.s.s.....",
+            "...sSsStSsStSsS....",
+            ".sSSSSStSSSSSSSSE..",
+            ".SStSSSSSStSSSSFF..",
+            ".sSSSSSSSSSSSSFHKF.",
+            ".SSSStSSSSSSSFFkkFF",
+            "..SSSSSSSSSSFFFFFFN",
+            "...fffffffffFFFFBF.",
+            "....ffffffffffff..."
+          ]
+        }
+      },
+      "variants": {
+        "ball": {
+          "art": [
+            "...s.s.s.s..",
+            "..sSsStSsSs.",
+            ".sStSSSSStSs",
+            "sSSSSStSSSSS",
+            ".SStSSSSSStS",
+            "sSSSSSSSSSSs",
+            ".SSSStSSSSSS",
+            "sStSSSSSSStS",
+            ".SSSSSSStSSs",
+            "..sSStSSSSs.",
+            "...s.s.s.s.."
+          ],
+          "eyes": []
+        },
+        "peek": {
+          "art": [
+            "...s.s.s.s..",
+            "..sSsStSsSs.",
+            ".sStSSSSStSs",
+            "sSSSSStSSSSS",
+            ".SStSSSSSStS",
+            "sSSSSSSSSSSs",
+            ".SSSStSSSFFS",
+            "sStSSSSSFHKF",
+            ".SSSSSSSFkkF",
+            "..sSStSFFBFN",
+            "...s.s.ff..."
+          ],
+          "eyes": []
+        },
+        "sniff": {
+          "art": [
+            "....s.s.s.s.s.....",
+            "..sSsStSsStSsS....",
+            ".sStSSSSSSSSStS...",
+            "sSSSSStSSSSSSSSE..",
+            "SStSSSSSStSSSSSF..",
+            "sSSSSSSSSSSSSSFFF.",
+            "SSSStSSSSSSSSFHKF.",
+            ".SSSSSSSSSSSFFkkFF",
+            "..fffffffffFFFFBFF",
+            "...fffffffffffFFFN"
+          ]
+        },
+        "sniff2": {
+          "art": [
+            "....s.s.s.s.s.....",
+            "..sSsStSsStSsS....",
+            ".sStSSSSSSSSStS...",
+            "sSSSSStSSSSSSSSE..",
+            "SStSSSSSStSSSSSF..",
+            "sSSSSSSSSSSSSSFFF.",
+            "SSSStSSSSSSSSFHKF.",
+            ".SSSSSSSSSSSFFkkFF",
+            "..fffffffffFFFFBFN",
+            "...fffffffffffFFF."
+          ]
+        },
+        "apple": { "behind": [[6, -3, ["..lL.", ".RhRR", "RRhRR", "RRRRr", ".Rrr."]]] },
+        "leaf": { "behind": [[5, -2, ["...Oo", ".OOOo", "OOOo.", "lo..."]]] }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "patter",
+    "pace": 0.9,
+    "travel": ["curlroll"],
+    "no": ["lean"],
+    "attack": "spikeball",
+    "sleep": "leafnap",
+    "idle": ["snuffle", "spinecarry", "sharesnack"]
+  },
+  "skins": {
+    "white": {
+      "colors": { "S": "#ECECEC", "t": "#FFFFFF", "s": "#CFCFCF" }
+    },
+    "toadstool": {
+      "label": "Toadstool",
+      "colors": { "Q": "#D9383C", "q": "#A82632", "X": "#FFF6EA" },
+      "extra": {
+        "front": [[3, -4, ["...QQQ...", ".QQXQQQQ.", "QQQQQQXQQ", "QXQQQQQQq"]]],
+        "side": [[5, -4, ["...QQQ...", ".QQXQQQQ.", "QQQQQQXQQ", "QXQQQQQQq"]]]
+      }
+    },
+    "autumn": {
+      "label": "Autumn leaves",
+      "colors": { "A": "#E8902E", "a": "#C8452A", "Z": "#F2C14E" },
+      "extra": {
+        "front": [[2, 1, ["Aa", ".A"]], [10, 0, ["aZ", "Z."]], [6, -1, [".A", "Aa"]]],
+        "side": [[2, 1, ["Aa", ".A"]], [8, -1, [".Z", "Za"]], [12, 1, ["aA", "A."]]]
+      }
+    },
+    "cactus": {
+      "label": "Cactus",
+      "colors": { "S": "#4F8F4C", "t": "#6DAE68", "s": "#EAF6D6", "P": "#F27BB0", "C": "#FFE066" },
+      "extra": { "front": [[6, -2, [".P.", "PCP", ".P."]]], "side": [[8, -2, [".P.", "PCP", ".P."]]] }
+    },
+    "snowflake": {
+      "label": "Snowflake",
+      "colors": { "S": "#F1EADF", "t": "#FFFFFF", "s": "#D3C4AC", "E": "#E9B3A3" }
+    }
+  }
+}

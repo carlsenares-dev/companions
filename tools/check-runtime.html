@@ -1,0 +1,481 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Runtime contract check</title>
+<button id="find">Unrelated host content</button>
+<canvas id="canvas"></canvas>
+<div id="panel"></div>
+<script type="module">
+import { createRuntime } from '../runtime/index.js';
+import { createStorage } from '../runtime/storage.js';
+import { mountSettings } from '../ui/panel.js';
+import { loadDesigns } from '../engine/designs.js';
+import { animate, tick } from '../engine/core.js';
+import { clockNow, later } from '../engine/clock.js';
+import { discoverLedges, FLOOR, home, refreshWorld } from '../engine/world.js';
+import * as acts from '../engine/acts.js';
+import { arrive } from '../engine/travel.js';
+import { snapShape } from '../engine/companion.js';
+import * as fights from '../engine/fights.js';
+import * as together from '../engine/together.js';
+import { tr } from '../engine/i18n.js';
+
+const checks = [];
+const assert = (ok, message) => { if (!ok) throw new Error(message); checks.push(message); };
+const nothingSaved = () => ({ get: () => undefined, set() {} });
+try {
+  const designs = await loadDesigns(['duck', 'clippy', 'ferris', 'chrome']);
+  let time = 1000, next = 0, subscribers = 0, handleInput, changeWorld;
+  const frames = new Map();
+  const clock = { now: () => time, requestFrame: cb => { frames.set(++next, cb); return next; }, cancelFrame: id => frames.delete(id) };
+  const pump = async (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      time += 16;
+      const batch = [...frames.values()]; frames.clear(); for (const cb of batch) cb();
+      for (let k = 0; k < 10; k++) await Promise.resolve();
+    }
+  };
+  // Frames until cond() holds (at most n); whether it did. finish: frames until a promise settles
+  // (at most n), and what it resolved to ('pending' if it didn't).
+  const pumpUntil = async (cond, n) => { for (let i = 0; i < n && !cond(); i++) await pump(1); return !!cond(); };
+  const finish = async (promise, n) => {
+    let done = false, value;
+    promise.then(v => { done = true; value = v; });
+    await pumpUntil(() => done, n);
+    return done ? value : 'pending';
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const data = new Map([
+    ['duck.color', 'gold'], ['clippy.outfit.head', 'crown'],
+    ['companion.chrome', JSON.stringify({ skin: 'rainbow', size: 1, activity: 'lively', does: { nap: false } })],
+    ['activity', 'chill'], ['gatherings', 'rarely'], ['panel.tab', 'does'],
+    ['onScreen', JSON.stringify(['duck', 'clippy', 'ferris', 'chrome'])],
+  ]);
+  const storage = { get: k => data.get(k), set: (k, v) => data.set(k, v) };
+  let surfaces = [{ id: 'shelf', ownerId: 'host', kind: 'edge', x1: 20, x2: 760, y: 230 }];
+  const world = { snapshot: () => ({ viewport: { width: 800, height: 500 }, surfaces }),
+    subscribe(fn) { changeWorld = fn; subscribers++; return () => { subscribers--; changeWorld = null; }; } };
+  const input = { subscribe(fn) { handleInput = fn; subscribers++; return () => { subscribers--; handleInput = null; }; } };
+  // (In English whatever the browser's languages: the language has checks of its own below.)
+  const args = { canvas: document.querySelector('canvas'), designs, world, input, storage, clock, languages: { preferred: () => ['en'] } };
+  const runtime = await createRuntime(args);
+  assert(runtime.getCompanion('duck').skin === 'gold' && runtime.getCompanion('clippy').outfit.head === 'crown', 'legacy settings load before mounting a panel');
+  assert(runtime.getCompanion('chrome').size === 1 && runtime.getCompanion('chrome').activity === 'lively' && runtime.getCompanion('duck').activity === null
+    && runtime.getOptions().activity === 'chill' && runtime.getOptions().gatherings === 'normal',
+    'saved companion settings (with its own behavior level) and activity apply without a panel; a saved gatherings level is left alone');
+  let refused = false; try { await createRuntime(args); } catch { refused = true; }
+  assert(refused, 'a second runtime is rejected');
+  const { createRuntime: otherEntry } = await import('../runtime/index.js?second-entry');
+  refused = false; try { await otherEntry(args); } catch { refused = true; }
+  assert(refused, 'duplicate module entry points share the same runtime guard');
+  runtime.start(); await pump(50);
+  assert(subscribers === 2 && runtime.inspect.cast.length === 4, 'world and input attach once on start');
+  assert(home() === null && FLOOR.geom().x2 === 800, 'a host without home keeps the entire floor');
+  const ledge = discoverLedges().find(l => l.id === 'shelf');
+  surfaces = []; changeWorld();
+  assert(ledge.geom() === null, 'removed surfaces invalidate existing ledge handles');
+  surfaces = [{ id: 'shelf', ownerId: 'host', kind: 'edge', x1: 20, x2: 760, y: 250 }]; changeWorld();
+  assert(discoverLedges().find(l => l.id === 'shelf') === ledge && ledge.geom().y === 250, 'surface ids retain identity as geometry changes');
+
+  // The same scripts run on a host with no text or writing capability.
+  runtime.setOptions({ alive: false }); await pump(2);
+  const runToEnd = async action => {
+    const me = runtime.inspect.all.duck;
+    runtime.commands.run(me, action); await pump(1300); await me.running;
+  };
+  await runToEnd(g => acts.goHome(g));
+  await runToEnd(g => acts.answer('hello', g));
+  for (const id of ['duck', 'clippy']) {
+    const me = runtime.inspect.all[id];
+    const { ability } = await import('../engine/abilities.js');
+    runtime.commands.run(me, g => ability(id === 'duck' ? 'debug' : 'assist').idle(g));
+    await pump(1600); await me.running;
+  }
+  assert(!runtime.inspect.all.duck.atHome, 'home, writing, help and debugging fall back without host capabilities');
+
+  const order = [], duck = runtime.inspect.all.duck, clippy = runtime.inspect.all.clippy;
+  runtime.commands.run(duck, async g => { try { for (;;) await tick(g); } finally { order.push('cleanup'); } });
+  await pump(2);
+  runtime.commands.run(duck, async () => { order.push('new action'); }); await pump(5);
+  assert(order.join() === 'cleanup,new action', 'interrupted actions clean up before the replacement starts');
+  let groupCleaned = false;
+  runtime.commands.runGroup([duck, clippy], async ([g]) => {
+    try { for (;;) await tick(g); } finally { groupCleaned = true; }
+  });
+  await pump(2); runtime.commands.run(duck, async () => {}); await pump(8);
+  assert(groupCleaned && clippy.idle, 'interrupting one group member releases the others');
+
+  runtime.inspect.cast.forEach((me, i) => {
+    arrive(me, { ledge: FLOOR, dx: 100 + i * 200, rest: 'stand' }); snapShape(me);
+  });
+  await pump(2);
+  const b = duck.bbox, p = { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2, pointerId: 1 };
+  assert(handleInput({ type: 'down', ...p }), 'pointer presses hit a companion');
+  handleInput({ type: 'move', ...p, x: p.x + 20 }); await pump(3);
+  assert(duck.held, 'pointer travel starts dragging');
+  handleInput({ type: 'cancel', ...p }); await pump(80);
+  assert(!duck.held, 'pointer cancellation releases a held companion');
+
+  // Moving between runtimes (a desktop host has one per monitor).
+  const ferris = runtime.inspect.all.ferris, chrome = runtime.inspect.all.chrome, here = () => runtime.getOptions().companions;
+  assert(await runtime.commands.leave('ferris', 'nowhere') === null, 'leaving needs a side');
+  const gone = runtime.commands.leave('ferris', 'right'); await pump(900);
+  const exit = await gone;
+  assert(exit && exit.x > 800 && !here().includes('ferris') && runtime.inspect.cast.length === 3, 'a free companion leaves over an edge and is off this runtime');
+  assert(runtime.commands.enter('ferris', { side: 'left' }) && !runtime.commands.enter('ferris', { side: 'left' }), 'it comes in over an edge, once');
+  await pump(900);
+  assert(here().filter(id => id === 'ferris').length === 1 && ferris.anchor?.ledge === FLOOR && ferris.x > 0 && ferris.x < 400, 'it walks in from that edge onto the floor');
+  const stays = runtime.commands.leave('chrome', 'left'); await pump(5);
+  runtime.commands.run(chrome, async () => {}); await pump(5);
+  assert(await stays === null && here().includes('chrome'), 'an interrupted leave keeps it here');
+  runtime.commands.remove('ferris');
+  assert(!here().includes('ferris'), 'a companion handed over is removed at once');
+  runtime.commands.hold('ferris', { x: 400, y: 100, pointerId: 'native' }); await pump(3);
+  handleInput({ type: 'move', x: 460, y: 120, pointerId: 'native' }); await pump(3);
+  assert(ferris.held && Math.abs(ferris.x - 460) < 1 && here().includes('ferris'), 'a companion handed over while held follows that pointer');
+  handleInput({ type: 'up', x: 460, y: 120, pointerId: 'native' }); await pump(120);
+  assert(!ferris.held && ferris.anchor && Math.abs(ferris.x - 460) < 60, 'let go, it drops where it was released');
+
+  // Show me (runtime/showme.js), with Alive still off: what it lists, playing one, a visit that
+  // leaves again and a duel with a chosen partner.
+  const show = runtime.showMe, keyOf = (id, key) => show.list(id).find(k => k.key === key);
+  assert(keyOf('duck', 'near')?.action === null && keyOf('duck', 'far') && keyOf('duck', 'pests:bug')?.action === 'pests'
+    && keyOf('duck', 'pests:glitch')?.action === 'pests' && keyOf('duck', 'bubble')?.action === 'bubble' && keyOf('duck', 'debug')?.action === 'debug'
+    && keyOf('duck', 'fight.duel')?.partner === true && keyOf('duck', 'fight.evil') && !keyOf('duck', 'fight.evil').partner
+    && keyOf('duck', 'party.host') && keyOf('duck', 'dance.bounce') && !keyOf('duck', 'lean') && !keyOf('duck', 'home'),
+    'Show me lists every action it can do, the pest kinds, the duel (with a partner), evil, walks and games (no home in a world without one)');
+  runtime.setOnScreen('chrome', false);
+  assert(show.partners('duck', 'fight.duel').join() === 'clippy,ferris,chrome' && show.partner('duck', 'fight.duel') === 'clippy'
+    && show.partners('duck', 'think').length === 0, 'its partners: those on screen and free first, then the others');
+  const thinking = show.run('duck', 'think');
+  let thought = await pumpUntil(() => duck.think, 20);
+  assert(thought && await finish(thinking, 400) === true && !duck.think && await show.run('duck', 'no such thing') === false,
+    'Show me plays a move once and says so; an unknown one is refused');
+  const visits = [], offVisits = runtime.on('change', c => { if (c.type === 'visit' || c.type === 'onScreen') visits.push(`${c.type}:${c.id}:${c.on}`); });
+  const savedList = data.get('onScreen'), chromeComes = show.run('chrome', 'sunglasses');
+  await pumpUntil(() => runtime.inspect.cast.includes(chrome), 10);
+  assert(runtime.inspect.cast.includes(chrome) && !here().includes('chrome') && data.get('onScreen') === savedList && visits.join() === 'visit:chrome:true',
+    'one off screen visits for its Show me: on screen, but not a member, and nothing is saved');
+  const played = await finish(chromeComes, 600);
+  await pumpUntil(() => !runtime.inspect.cast.includes(chrome), 3000);
+  assert(played === true && !runtime.inspect.cast.includes(chrome) && data.get('onScreen') === savedList && visits.join() === 'visit:chrome:true,visit:chrome:false',
+    'once its move is over the visitor leaves again its own way');
+  offVisits();
+  assert(await show.run('ferris', 'fight.duel', { with: 'nobody' }) === false && await show.run('ferris', 'fight.duel', { with: 'ferris' }) === false,
+    'a partner that cannot take part is refused');
+  let reservedProtected = false;
+  const offReserved = runtime.on('showMe', event => {
+    if (event.id !== 'ferris' || event.key !== 'fight.duel' || !event.playing) return;
+    // Sessions are reserved before the actions start: Clippy is still free, so this tests the
+    // reservation itself rather than merely rejecting a busy companion.
+    reservedProtected = runtime.inspect.free(clippy) && !acts.hooks.playWith(duck, [clippy], async () => {});
+  });
+  const dueling = show.run('ferris', 'fight.duel', { with: 'clippy' });
+  const started = await pumpUntil(() => fights.duelOn()?.fighters.includes(ferris) && fights.duelOn().fighters.includes(clippy), 20);
+  offReserved();
+  assert(reservedProtected, 'a free member reserved by an unrelated Show me cannot be recruited');
+  assert(started && runtime.inspect.free(duck) && !acts.hooks.playWith(ferris, [duck], async () => {}),
+    'a Show me with a reserved partner rejects an otherwise eligible bystander');
+  assert(started && await finish(dueling, 5000) === true && !fights.duelOn(), 'a duel with the partner chosen plays while Alive is off, and is over');
+
+  // Still: its own last behavior level (engine/activity.js). With Alive on it stays where it is,
+  // isn't free for what others start, joins no party; Show me still plays on it.
+  runtime.setOptions({ alive: true }); await pump(2);
+  runtime.setOptions({ activity: 'still' });
+  assert(runtime.getOptions().activity === 'chill' && data.get('activity') === 'chill', "Still is no level for the whole screen");
+  runtime.setCompanion('clippy', { activity: 'still' }); await pump(3);
+  assert(JSON.parse(data.get('companion.clippy')).activity === 'still' && runtime.getCompanion('clippy').activity === 'still', 'Still is saved with its settings');
+  const where = { x: clippy.x, y: clippy.y };
+  await pump(600);
+  assert(clippy.idle && Math.hypot(clippy.x - where.x, clippy.y - where.y) < 1 && runtime.inspect.free(clippy)
+    && !acts.hooks.playWith(duck, [clippy], async () => {}), 'at Still it stays where it is, resting, and takes part in nothing others start');
+  runtime.commands.startParty(duck);
+  const partying = await pumpUntil(() => together.partyOn(), 1200);
+  let danced = false;
+  for (let i = 0; i < 300; i++) { await pump(1); danced ||= clippy.dancing; }
+  runtime.commands.run(duck, async () => {}); await pump(30);
+  assert(partying && !danced, 'at Still it joins no party');
+  const stillThinks = show.run('clippy', 'think');
+  thought = await pumpUntil(() => clippy.think, 20);
+  assert(thought && await finish(stillThinks, 400) === true, 'Show me plays on a companion at Still');
+  runtime.setCompanion('clippy', { activity: null });
+  runtime.setOptions({ alive: false }); await pump(2);
+
+  let progress = 0, cleaned = false, delayedFired = false;
+  runtime.commands.run(runtime.inspect.all.duck, async g => {
+    try { await animate(1000, g, t => { progress = t; }); } finally { cleaned = true; }
+  });
+  await pump(8); later(() => { delayedFired = true; }, 500);
+  runtime.pause(); const before = progress, pausedAt = clockNow();
+  await pump(400);
+  assert(!delayedFired && progress === before && clockNow() === pausedAt && frames.size === 0 && subscribers === 0, 'pause freezes action time, delayed effects, frames and input');
+  runtime.resume(); await pump(1);
+  assert(progress > before && progress < before + 0.05, 'resume continues without an elapsed-time jump');
+
+  const sentinel = getComputedStyle(document.querySelector('#find')).color;
+  const shadow = document.querySelector('#panel').attachShadow({ mode: 'open' });
+  const panel = mountSettings({ root: shadow, runtime });
+  assert(shadow.querySelector('.companion-settings') && panel.choose('duck'), 'the menu mounts inside Shadow DOM and shows a companion');
+  assert(shadow.querySelector('[data-focus="show:think:think"]') && shadow.querySelector('[data-focus="show:pests:pests:bug"]'),
+    "its Show me buttons come from the runtime's list");
+  data.delete('companion.duck');
+  shadow.querySelector('[data-focus^="does:"]').click(); await settle();
+  assert(data.has('companion.duck'), 'panel switches persist through the runtime');
+  shadow.querySelector('[data-focus="level:calm"]').click(); await settle();
+  assert(JSON.parse(data.get('companion.duck')).activity === 'calm' && duck.activity === 'calm', "the page's Behavior choice is saved with the companion's settings");
+  runtime.setCompanion('duck', { skin: 'sparkle' }); await settle();
+  assert([...shadow.querySelectorAll('[data-focus^="swatch:"][data-focus$=":sparkle"]')].some(b => b.classList.contains('on')), 'the panel follows external setting changes');
+  assert(getComputedStyle(document.querySelector('#find')).color === sentinel, 'panel CSS leaves host content unchanged');
+  panel.hide(); panel.show();
+  runtime.setOnScreen('chrome', false);
+  assert(!JSON.parse(data.get('onScreen')).includes('chrome'), 'membership uses the existing onScreen key');
+  runtime.setOnScreen('chrome', true); await pump(2);
+  assert(runtime.getOptions().companions.includes('chrome'), 'a companion can return after being taken off screen');
+
+  runtime.pause();
+  const destruction = runtime.destroy();
+  assert(destruction === runtime.destroy(), 'concurrent destroy calls share cleanup');
+  await destruction;
+  await pump(80);
+  assert(!delayedFired, 'destroy discards delayed effects');
+  assert(cleaned && frames.size === 0 && subscribers === 0 && shadow.children.length === 0, 'destroy cancels actions, removes the panel and releases subscriptions');
+  assert(runtime.inspect.cast.length === 0 && runtime.inspect.props.size === 0, 'destroy clears cast and props');
+  const memory = createStorage({ get() { throw Error(); }, set() { throw Error(); } });
+  memory.set('activity', 'calm');
+  assert(memory.get('activity') === 'calm', 'unavailable storage falls back to memory');
+  const fresh = await createRuntime({ ...args, storage: memory, options: { companions: ['ferris'], gatherings: 'never',
+    initialSpots: { ferris: { surfaceId: 'shelf', at: 0.25, rest: 'sit' } } } });
+  assert(fresh.inspect.all.ferris.anchor?.ledge.id === 'shelf', 'hosts can choose opening surfaces without a hard-coded companion');
+  assert(fresh.getOptions().gatherings === 'never', "a host's gatherings option applies");
+  fresh.start(); await pump(3);
+  assert(fresh.getOptions().companions.join() === 'ferris', 'a fresh runtime can start after teardown without Clawd');
+  await fresh.destroy();
+
+  // The language (runtime/language.js): 'auto' takes the host's preferred languages, a choice is
+  // saved and its table loads; a missing or broken table is English with one warning, never an error.
+  const warnings = [], warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  const said = new Map([['activity', 'still']]), loaded = [];
+  const tables = { de: { 'menu.size': 'Größe' }, fr: ['not', 'a', 'table'] };
+  const speaking = await createRuntime({ ...args, storage: { get: k => said.get(k), set: (k, v) => said.set(k, v) },
+    languages: { preferred: () => ['de-AT', 'en'], load: async code => { loaded.push(code); return tables[code] ?? null; } },
+    options: { companions: ['duck'] } });
+  assert(speaking.getOptions().activity === 'normal', "a saved screen level of 'still' is refused like any unknown one");
+  const opts = speaking.getOptions();
+  assert(opts.language === 'auto' && opts.systemLanguage === 'de' && opts.languageInUse === 'de' && tr('menu.size', 'Size') === 'Größe',
+    "'auto' takes the host's preferred languages, and the table is in before the runtime is");
+  let redrawn = 0; speaking.on('change', c => { if (c.type === 'options') redrawn++; });
+  speaking.setOptions({ language: 'fr' }); await settle();
+  speaking.setOptions({ language: 'it' }); await settle();
+  speaking.setOptions({ language: 'it' }); await settle();
+  speaking.setOptions({ language: 'xx' }); await settle();
+  assert(speaking.getOptions().language === 'it' && speaking.getOptions().languageInUse === 'en' && tr('menu.size', 'Size') === 'Size'
+    && said.get('language') === 'it' && redrawn >= 4 && loaded.join() === 'de,fr,it,it'
+    && warnings.filter(w => /Français/.test(w)).length === 1 && warnings.filter(w => /Italiano/.test(w)).length === 1,
+    'a choice is saved and loaded; a broken or missing table is English with one warning each');
+  speaking.setOptions({ language: 'de' }); await settle();
+  assert(speaking.getOptions().languageInUse === 'de' && tr('menu.size', 'Size') === 'Größe', 'choosing a language loads its table and reports an options change');
+  await speaking.destroy();
+  assert(tr('menu.size', 'Size') === 'Size', 'a runtime that goes takes its language with it');
+  const plain = await createRuntime({ ...args, storage: nothingSaved(), options: { companions: ['duck'], language: 'ja' } });
+  assert(plain.getOptions().language === 'ja' && plain.getOptions().languageInUse === 'en' && warnings.some(w => /日本語/.test(w) && /loads no languages/.test(w)),
+    "without the host's loader it is English, with a warning");
+  await plain.destroy();
+  console.warn = warn;
+  let failed = false;
+  try { await createRuntime({ ...args, world: { snapshot() { throw Error('bad world'); } } }); } catch { failed = true; }
+  const recovered = await createRuntime(args); await recovered.destroy();
+  assert(failed, 'failed creation releases the singleton reservation');
+  // A host that brings companions when they're needed (the website): a catalog and load().
+  const asked = [], nothing = nothingSaved();
+  const lazy = await createRuntime({ ...args, storage: nothing, designs: { duck: designs.duck },
+    catalog: ['duck', 'clippy', 'ferris', 'chrome'].map(id => ({ id, name: designs[id].name, group: designs[id].group })),
+    load: async (ids, { moves }) => { asked.push(`${moves ? 'moves' : 'design'}:${ids.join()}`); await Promise.resolve(); return Object.fromEntries(ids.map(id => [id, designs[id]])); },
+    options: { companions: ['duck'] } });
+  assert(lazy.getCompanions().join() === 'duck,clippy,ferris,chrome' && lazy.isReady('duck') && !lazy.isReady('ferris', { moves: false }),
+    'a host with a catalog lists everyone and has only those it brought');
+  let early = false; try { lazy.getCompanion('ferris'); } catch { early = true; }
+  assert(early, 'a companion that has not loaded yet says so');
+  await lazy.ready(['clippy', 'chrome'], { moves: false });
+  assert(lazy.isReady('clippy', { moves: false }) && !lazy.isReady('clippy') && asked.join(' ') === 'design:clippy,chrome', 'ready(ids, { moves: false }) brings only their designs');
+  const ferrisComes = lazy.setOnScreen('ferris', true), clippyComes = lazy.setOnScreen('clippy', true);
+  lazy.setOnScreen('ferris', true);                                           // asked twice: loads once
+  lazy.setOnScreen('clippy', false);                                          // off again before it has loaded
+  await ferrisComes; await clippyComes;
+  assert(lazy.getOptions().companions.join() === 'duck,ferris' && asked.filter(a => a === 'moves:ferris').length === 1,
+    'one put on screen comes once it has loaded, unless it was taken off meanwhile');
+  lazy.setOptions({ companions: ['chrome'] }); await lazy.ready(['chrome']); await pump(1);
+  assert(lazy.getOptions().companions.join() === 'chrome', 'setOptions loads who is missing, then shows exactly those');
+  await lazy.destroy();
+
+  // Actual Show me recruitment, beyond a promise resolving: solo sessions can recruit ordinary
+  // friends, a reserved visit keeps its chosen friend, and an evil session can hunt and attack.
+  // BEGIN selected-partner case registry
+  const reservedCases = [
+    {
+      "actor": "hermes",
+      "action": "heraldletter",
+      "chosen": "zeus",
+      "bystanders": [
+        "clawd"
+      ]
+    },
+    {
+      "actor": "elf",
+      "action": "helpsanta",
+      "chosen": "santa",
+      "bystanders": [
+        "clawd"
+      ]
+    },
+    {
+      "actor": "pegasus",
+      "action": "pegasusride",
+      "chosen": "hermes",
+      "bystanders": [
+        "zeus"
+      ]
+    },
+    {
+      "actor": "octopus",
+      "action": "bighug",
+      "chosen": "duck",
+      "bystanders": [
+        "clawd"
+      ]
+    },
+    {
+      "actor": "obsidian",
+      "action": "obsidiangraph",
+      "chosen": "clippy",
+      "bystanders": [
+        "clawd",
+        "chrome",
+        "duck"
+      ]
+    },
+    {
+      "actor": "steam",
+      "action": "steamachievement",
+      "chosen": "discord",
+      "bystanders": [
+        "clawd"
+      ]
+    },
+    {
+      "actor": "notion",
+      "action": "notionshare",
+      "chosen": "vscode",
+      "bystanders": [
+        "clippy"
+      ]
+    }
+  ];
+  const castDesigns = await loadDesigns([...new Set(['duo', 'capybara', 'midas', 'hermes', 'snowman', 'duck', 'clawd',
+    ...reservedCases.flatMap(test => [test.actor, test.chosen, ...test.bystanders])])]);
+  // END selected-partner case registry
+  const fixture = async ids => {
+    const rt = await createRuntime({ ...args, designs: castDesigns, storage: nothingSaved(),
+      options: { companions: ids, alive: false, size: 4, gatherings: 'never' } });
+    rt.start(); await pump(80);
+    rt.inspect.cast.forEach((me, i) => { arrive(me, { ledge: FLOOR, dx: 180 + i * 120, rest: 'stand' }); snapShape(me); });
+    return rt;
+  };
+  // Observe real group participation: resolving Show me also succeeds for a solo fallback.
+  async function selectedVisit({ actor, action, chosen, bystanders }) {
+    const rt = await fixture([actor, ...bystanders]);
+    const A = rt.inspect.all[actor], partner = rt.inspect.all[chosen];
+    const outsiders = bystanders.map(id => rt.inspect.all[id]);
+    let joined = false, stolen = false;
+    try {
+      rt.setCompanion(actor, { activity: 'still' });
+      rt.setCompanion(chosen, { activity: 'still' });
+      await pump(10);
+      rt.on('showMe', event => {
+        if (event.id !== actor || event.key !== action || !event.playing) return;
+        // The selected visitor is deliberately beyond Obsidian's natural 110*scale radius,
+        // and behind three nearer candidates in that case. Explicit actions still reach it.
+        for (const [me, dx] of [[A, 90], ...outsiders.map((me, i) => [me, 190 + i * 100]), [partner, 680]]) {
+          arrive(me, { ledge: FLOOR, dx, rest: 'stand' }); snapShape(me);
+        }
+      });
+      rt.on('frame', () => {
+        joined ||= !A.idle && !partner.idle && A.running === partner.running;
+        stolen ||= outsiders.some(me => !A.idle && !me.idle && A.running === me.running);
+      });
+      assert(await finish(rt.showMe.run(actor, action, { with: chosen, puff: true }), 4000) === true && joined && !stolen,
+        `${actor}'s ${action} includes its selected ${chosen} past nearer bystanders, even at Still`);
+      assert(!rt.getOptions().companions.includes(chosen), `${actor}'s selected visitor leaves membership unsaved`);
+    } finally { await rt.destroy(); }
+  }
+  const randomBefore = Math.random;
+  let seed = 83;
+  Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  try {
+    const duoVisit = await fixture(['duo', 'clawd']), D = duoVisit.inspect.all.duo, C = duoVisit.inspect.all.clawd;
+    let lessonGroup = false, friendSpoke = false;
+    duoVisit.on('frame', () => {
+      lessonGroup ||= D.running === C.running && !D.idle && !C.idle;
+      friendSpoke ||= [...duoVisit.inspect.props].some(p => p.kind === 'speech' && p.owner === C);
+    });
+    assert(await finish(duoVisit.showMe.run('duo', 'greetings'), 2500) === true && lessonGroup && friendSpoke,
+      'Duo\'s solo Show me recruits a free on-screen friend into the lesson and the friend speaks back');
+    await duoVisit.destroy();
+
+    const companyVisit = await fixture(['capybara', 'clawd']), Y = companyVisit.inspect.all.capybara, guest = companyVisit.inspect.all.clawd;
+    let satOnYuzu = false;
+    companyVisit.on('frame', () => { satOnYuzu ||= guest.anchor?.ledge.id.startsWith('top:capybara:') === true; });
+    assert(await finish(companyVisit.showMe.run('capybara', 'company'), 2500) === true && satOnYuzu,
+      'Yuzu\'s solo Show me recruits an on-screen visitor who actually sits on him');
+    await companyVisit.destroy();
+
+    const goldVisit = await fixture(['midas', 'duck']);
+    const M = goldVisit.inspect.all.midas, H = goldVisit.inspect.all.hermes, bystander = goldVisit.inspect.all.duck;
+    goldVisit.setCompanion('midas', { activity: 'still' });
+    goldVisit.setCompanion('hermes', { activity: 'still' });
+    await pump(10);
+    goldVisit.on('showMe', event => {
+      if (event.id !== 'midas' || event.key !== 'midastouch' || !event.playing) return;
+      for (const [me, dx] of [[M, 120], [bystander, 220], [H, 650]]) {
+        arrive(me, { ledge: FLOOR, dx, rest: 'stand' }); snapShape(me);
+      }
+    });
+    const { ability } = await import('../engine/abilities.js');
+    const touch = ability('midastouch'), touchIdle = touch.idle;
+    let nearerBystander = false, visitorProtected = false, visitorGolden = false;
+    touch.idle = async g => {
+      nearerBystander = goldVisit.inspect.free(bystander) && Math.abs(bystander.x - M.x) < Math.abs(H.x - M.x);
+      visitorProtected = goldVisit.inspect.free(H) && !acts.hooks.playWith(bystander, [H], async () => {});
+      return touchIdle(g);
+    };
+    goldVisit.on('frame', () => { visitorGolden ||= H.look.coat?.progress > 0.8; });
+    try {
+      assert(await finish(goldVisit.showMe.run('midas', 'midastouch', { with: 'hermes', puff: true }), 3000) === true
+        && nearerBystander && visitorGolden && !bystander.look.coat,
+        'Midas turns the reserved summoned friend to gold at Still even with a nearer free bystander');
+      assert(visitorProtected && !goldVisit.getOptions().companions.includes('hermes'),
+        'an unrelated companion cannot steal the free reserved visitor, whose membership stays unsaved');
+    } finally { touch.idle = touchIdle; await goldVisit.destroy(); }
+
+    const evilVisit = await fixture(['snowman', 'clawd']), E = evilVisit.inspect.all.snowman;
+    let evilDuel = false, evilShot = false, evilHit = false;
+    evilVisit.on('frame', () => {
+      const duel = fights.duelOn();
+      evilDuel ||= !!E.evil && !!duel?.fighters.includes(E);
+      evilHit ||= !!E.evil && !!duel?.hits;
+      evilShot ||= !!E.evil && [...evilVisit.inspect.props].some(p => p.kind === 'snowball' && p.owner === E && !p.held);
+    });
+    assert(await finish(evilVisit.showMe.run('snowman', 'fight.evil'), 12000) === true && evilDuel && evilShot && evilHit,
+      'an explicit evil Show me recruits a victim, starts a duel, fires its own attack and has a blow land');
+    await evilVisit.destroy();
+    // Selected-partner integration regressions.
+    for (const test of reservedCases) await selectedVisit(test);
+  } finally { Math.random = randomBefore; }
+  document.body.dataset.check = 'pass';
+  document.body.append(Object.assign(document.createElement('pre'), { textContent: checks.join('\n') }));
+  console.log('CONTRACT PASS', checks.length);
+} catch (e) {
+  document.body.dataset.check = 'fail';
+  document.body.append(Object.assign(document.createElement('pre'), { textContent: e.stack }));
+  console.error('CONTRACT FAIL', e.stack);
+}
+</script>

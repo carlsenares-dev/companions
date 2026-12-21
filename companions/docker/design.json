@@ -1,0 +1,298 @@
+{
+  "id": "docker",
+  "name": "Moby Dock",
+  "group": "Mascots",
+  "about": "Moby Dock, Docker's whale: light blue with a pale jaw and a smile, its flukes up behind and a stack of shipping containers on its back, five, three and one, like the logo. It swims through the air in slow waves trailing bubbles, spouts water with a rainbow in the spray, ships containers to its friends (and pests off in one), and dozes afloat, blowing bubbles.",
+  "body": {
+    "kind": "art",
+    "faces": "right",
+    "art": [
+      ".......OO.............",
+      ".......oo.............",
+      "......................",
+      "....T..XX.YY.ZZ.......",
+      "...TT..xx.yy.zz.......",
+      "...TT.................",
+      "T.TT.QQ.RR.SS.UU.VV...",
+      "TTTT.qq.rr.ss.uu.vv...",
+      "..TT..................",
+      "...TBBBBBBBBBBBBBBBBBB",
+      "...bBBBBBBBBBBBBBBBBBB",
+      "....bbbbbbbbbbbbbbbbbb",
+      ".....bbbbbbbbbbbbbbbbb",
+      "......bbbbbbbbbKbbbbKK",
+      ".......dbbbbbbbbKKKKWW",
+      "........ddbbbbbbWWWWW.",
+      "..........ddddWWWWW..."
+    ],
+    "palette": {
+      "B": "#17B5EB",
+      "T": "#17B5EB",
+      "b": "#1396C3",
+      "d": "#1180A8",
+      "W": "#D4EDF1",
+      "K": "#394D54",
+      "O": "#2CC6F0",
+      "o": "#06A2CC",
+      "X": "#2CC6F0",
+      "x": "#06A2CC",
+      "Y": "#2CC6F0",
+      "y": "#06A2CC",
+      "Z": "#2CC6F0",
+      "z": "#06A2CC",
+      "Q": "#2CC6F0",
+      "q": "#06A2CC",
+      "R": "#2CC6F0",
+      "r": "#06A2CC",
+      "S": "#2CC6F0",
+      "s": "#06A2CC",
+      "U": "#2CC6F0",
+      "u": "#06A2CC",
+      "V": "#2CC6F0",
+      "v": "#06A2CC"
+    },
+    "main": "b",
+    "eyes": { "style": "pupil", "at": [[15, 11]], "color": "#20292D" },
+    "arms": { "style": "none", "row": 12 },
+    "legs": { "style": "none", "length": 2 },
+    "head": { "cols": [18, 21], "top": 9 },
+    "clothesRow": 11,
+    "bob": [1, 2600],
+    "blowhole": [20, 9],
+    "cargo": [7, 0],
+    "sized": {
+      "23x16": {
+        "art": [
+          ".......OO..............",
+          ".......oo..............",
+          ".......................",
+          "....T..XX.YY.ZZ........",
+          "...TT..xx.yy.zz........",
+          "...TT..................",
+          "T.TT.QQ.RR.SS.UU.VV....",
+          "TTTT.qq.rr.ss.uu.vv....",
+          "..TT...................",
+          "...TBBBBBBBBBBBBBBBBBBB",
+          "....bbbbbbbbbbbbbbbbbbb",
+          ".....bbbbbbbbbbbbbbbbbb",
+          "......bbbbbbbbbKbbbbbKK",
+          ".......dbbbbbbbbKKKKKWW",
+          "........ddbbbbbbWWWWWW.",
+          "..........ddddWWWWW...."
+        ],
+        "eyes": [[15, 10]]
+      },
+      "21x18": {
+        "art": [
+          ".......OO............",
+          ".......oo............",
+          ".....................",
+          "....T..XX.YY.ZZ......",
+          "...TT..xx.yy.zz......",
+          "...TT................",
+          "T.TT.QQ.RR.SS.UU.VV..",
+          "TTTT.qq.rr.ss.uu.vv..",
+          "..TT.................",
+          "...TBBBBBBBBBBBBBBBBB",
+          "...bBBBBBBBBBBBBBBBBB",
+          "....bbbbbbbbbbbbbbbbb",
+          ".....bbbbbbbbbbbbbbbb",
+          ".....bbbbbbbbbbbbbbbb",
+          "......bbbbbbbbbKbbbKK",
+          ".......dbbbbbbbbKKKWW",
+          "........ddbbbbbbWWWW.",
+          "..........ddddWWWWW.."
+        ],
+        "eyes": [[15, 11]]
+      }
+    },
+    "variants": {
+      "shipped": {
+        "art": [
+          "......................",
+          "......................",
+          "......................",
+          "....T..XX.YY.ZZ.......",
+          "...TT..xx.yy.zz.......",
+          "...TT.................",
+          "T.TT.QQ.RR.SS.UU.VV...",
+          "TTTT.qq.rr.ss.uu.vv...",
+          "..TT..................",
+          "...TBBBBBBBBBBBBBBBBBB",
+          "...bBBBBBBBBBBBBBBBBBB",
+          "....bbbbbbbbbbbbbbbbbb",
+          ".....bbbbbbbbbbbbbbbbb",
+          "......bbbbbbbbbKbbbbKK",
+          ".......dbbbbbbbbKKKKWW",
+          "........ddbbbbbbWWWWW.",
+          "..........ddddWWWWW..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".......OO.............",
+        ".......oo.............",
+        "......................",
+        "....T..XX.YY.ZZ.......",
+        "...TT..xx.yy.zz.......",
+        "...TT.................",
+        "T.TT.QQ.RR.SS.UU.VV...",
+        "TTTT.qq.rr.ss.uu.vv...",
+        "..TT..................",
+        "...TBBBBBBBBBBBBBBBBBB",
+        "...bBBBBBBBBBBBBBBBBBB",
+        "....bbbbbbbbbbbbbbbbbb",
+        ".....bbbbbbbbbbbbbbbbb",
+        "......bbbbbbbbbKbbbbKK",
+        ".......dbbbbbbbbKKKKWW",
+        "........ddbbbbbbWWWWW.",
+        "..........ddddWWWWW..."
+      ],
+      "eyes": [[15, 11]],
+      "head": { "cols": [18, 21], "top": 9 },
+      "back": { "col": 4, "rows": [9, 14] },
+      "variants": {
+        "shipped": {
+          "art": [
+            "......................",
+            "......................",
+            "......................",
+            "....T..XX.YY.ZZ.......",
+            "...TT..xx.yy.zz.......",
+            "...TT.................",
+            "T.TT.QQ.RR.SS.UU.VV...",
+            "TTTT.qq.rr.ss.uu.vv...",
+            "..TT..................",
+            "...TBBBBBBBBBBBBBBBBBB",
+            "...bBBBBBBBBBBBBBBBBBB",
+            "....bbbbbbbbbbbbbbbbbb",
+            ".....bbbbbbbbbbbbbbbbb",
+            "......bbbbbbbbbKbbbbKK",
+            ".......dbbbbbbbbKKKKWW",
+            "........ddbbbbbbWWWWW.",
+            "..........ddddWWWWW..."
+          ]
+        }
+      },
+      "sized": {
+        "23x16": {
+          "art": [
+            ".......OO..............",
+            ".......oo..............",
+            ".......................",
+            "....T..XX.YY.ZZ........",
+            "...TT..xx.yy.zz........",
+            "...TT..................",
+            "T.TT.QQ.RR.SS.UU.VV....",
+            "TTTT.qq.rr.ss.uu.vv....",
+            "..TT...................",
+            "...TBBBBBBBBBBBBBBBBBBB",
+            "....bbbbbbbbbbbbbbbbbbb",
+            ".....bbbbbbbbbbbbbbbbbb",
+            "......bbbbbbbbbKbbbbbKK",
+            ".......dbbbbbbbbKKKKKWW",
+            "........ddbbbbbbWWWWWW.",
+            "..........ddddWWWWW...."
+          ],
+          "eyes": [[15, 10]]
+        },
+        "21x18": {
+          "art": [
+            ".......OO............",
+            ".......oo............",
+            ".....................",
+            "....T..XX.YY.ZZ......",
+            "...TT..xx.yy.zz......",
+            "...TT................",
+            "T.TT.QQ.RR.SS.UU.VV..",
+            "TTTT.qq.rr.ss.uu.vv..",
+            "..TT.................",
+            "...TBBBBBBBBBBBBBBBBB",
+            "...bBBBBBBBBBBBBBBBBB",
+            "....bbbbbbbbbbbbbbbbb",
+            ".....bbbbbbbbbbbbbbbb",
+            ".....bbbbbbbbbbbbbbbb",
+            "......bbbbbbbbbKbbbKK",
+            ".......dbbbbbbbbKKKWW",
+            "........ddbbbbbbWWWW.",
+            "..........ddddWWWWW.."
+          ],
+          "eyes": [[15, 11]]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "travel": ["swim"],
+    "no": [
+      "jetpack",
+      "parachute",
+      "hook",
+      "wormhole",
+      "lean",
+      "chair"
+    ],
+    "attack": "ship",
+    "sleep": "drift",
+    "idle": ["spout", "ship"]
+  },
+  "skins": {
+    "white": { "colors": { "W": "#FFFFFF" } },
+    "black": { "colors": { "W": "#F3F0EA" } },
+    "modern": {
+      "label": "Modern",
+      "colors": {
+        "B": "#1D63ED",
+        "T": "#1D63ED",
+        "b": "#1D63ED",
+        "d": "#1D63ED",
+        "W": "#1D63ED",
+        "K": "#1D63ED",
+        "O": "#1D63ED",
+        "o": "#1D63ED",
+        "X": "#1D63ED",
+        "x": "#1D63ED",
+        "Y": "#1D63ED",
+        "y": "#1D63ED",
+        "Z": "#1D63ED",
+        "z": "#1D63ED",
+        "Q": "#1D63ED",
+        "q": "#1D63ED",
+        "R": "#1D63ED",
+        "r": "#1D63ED",
+        "S": "#1D63ED",
+        "s": "#1D63ED",
+        "U": "#1D63ED",
+        "u": "#1D63ED",
+        "V": "#1D63ED",
+        "v": "#1D63ED"
+      }
+    },
+    "cargo": {
+      "label": "Cargo",
+      "colors": {
+        "O": "#EE8A2E",
+        "o": "#C2621A",
+        "X": "#D2453A",
+        "x": "#A12F26",
+        "Y": "#43A85A",
+        "y": "#2E7E40",
+        "Z": "#EDC23C",
+        "z": "#C49A22",
+        "Q": "#3467B8",
+        "q": "#244B8A",
+        "R": "#22A3A8",
+        "r": "#167A7E",
+        "S": "#9B3247",
+        "s": "#712233",
+        "U": "#93A1AC",
+        "u": "#707E89",
+        "V": "#E2603A",
+        "v": "#B54624"
+      }
+    }
+  }
+}

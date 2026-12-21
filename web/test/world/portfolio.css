@@ -1,0 +1,60 @@
+/* A dark page with see-through cards, for portfolio.html. */
+* { box-sizing: border-box; }
+html { background: #04080a; color-scheme: dark; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; font: 16px/1.5 system-ui, -apple-system, sans-serif; color: #f4f8f8; }
+body > :is(header, main, footer) { position: relative; z-index: 1; }
+.flow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+
+.card { position: relative; border: 1px solid transparent; border-radius: 18px;
+  background: linear-gradient(rgba(12, 20, 24, 0.55), rgba(12, 20, 24, 0.55)) padding-box, linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.03)) border-box;
+  box-shadow: 0 30px 70px -26px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.card > * { position: relative; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #81929a; }
+
+.top, .foot { display: flex; align-items: center; gap: 18px; padding: 18px clamp(16px, 4vw, 40px); }
+.top-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.looks { display: flex; gap: 6px; padding: 5px 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(12, 20, 24, 0.55); }
+.look { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.45); }
+.look-light { background: #f4f5f8; } .look-dark { background: #0b0c10; } .look-sea { background: linear-gradient(135deg, #1c7c7d 0 50%, #a9e5bb 50% 100%); }
+.top .lang { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-decoration: none; color: #afbec4; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(12, 20, 24, 0.55); }
+.foot { margin-top: auto; font-size: 13px; color: #81929a; flex-wrap: wrap; }
+.foot a { text-decoration: none; }
+.linkish { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+
+.home { flex: 1; display: flex; padding: clamp(4px, 2vh, 20px) clamp(16px, 4vw, 40px) 96px; }
+.home-inner { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; display: grid; grid-template-rows: auto 1fr auto; gap: clamp(28px, 6vh, 64px); }
+.intro { max-width: 700px; margin-top: clamp(4px, 3vh, 36px); }
+.intro h1 { font-size: clamp(44px, 6.2vw, 76px); line-height: 1; letter-spacing: -0.045em; font-weight: 600; }
+.lead { margin-top: 20px; max-width: 54ch; font-size: clamp(17px, 1.6vw, 19.5px); line-height: 1.55; color: #afbec4; }
+.tiles { align-self: center; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tile { display: flex; flex-direction: column; justify-content: space-between; gap: 28px; min-height: 172px; padding: 22px; text-decoration: none; }
+.tile-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+.tile-icon:has(.stack) { width: auto; background: none; justify-content: start; }
+.tile-icon .icon { width: 23px; height: 23px; }
+.stack { display: flex; }
+.stack img { width: 38px; height: 38px; border-radius: 10px; }
+.stack img + img { margin-left: -11px; }
+.tile-text { display: flex; flex-direction: column; gap: 4px; }
+.tile-title { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+.tile-sub { font-size: 14px; color: #81929a; }
+.current { padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.current .eyebrow { margin-bottom: 14px; }
+.projects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.projects p { font-size: 14px; line-height: 1.5; color: #afbec4; }
+.projects .project-name { margin-bottom: 4px; }
+.project-name strong { font-size: 15px; font-weight: 600; color: #f4f8f8; margin-right: 8px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.status.building { color: #f2b56b; } .status.available { color: #7fd4c1; }
+
+@media (max-width: 760px) {
+  .tiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; min-height: 0; padding: 16px 18px; }
+  .tile-icon { width: 44px; height: 44px; flex: none; }
+  .stack img { width: 30px; height: 30px; border-radius: 8px; }
+  .tile-title { font-size: 18px; }
+  .tile-sub { font-size: 13.5px; }
+  .projects { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}

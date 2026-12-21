@@ -1,0 +1,1067 @@
+{
+  "id": "jack-o-lantern",
+  "name": "Jack-o'-lantern",
+  "group": "Holidays",
+  "about": "The Jack-o'-lantern, a carved pumpkin with a candle flickering inside its face, a curly stem with a leaf and little vine arms: Halloween's lantern, cute rather than spooky. It hops along on its round bottom, rolls off bumping over its own stem, is carried over by three little bats, and lets itself down from high up on a vine, hanging from its stem. Now and then it carves itself a new face (a big grin, a wink, heart eyes, a spooky one) and keeps it, its candle gutters and nearly goes out, and a little bat comes to doze on its stem. With Mallow on screen they have a spook-off. It spits pumpkin seeds at pests, sprays a fan of them or rolls right into them, and at bedtime its candle goes out with a curl of smoke. Own skins: Turnip (the first jack-o'-lanterns were carved turnips), Will-o'-the-wisp and Candy pail.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..vv....TT.....",
+      ".v..v..tT.GG...",
+      "..v.vvvtTGGgG..",
+      "...LLOoOtoOOo..",
+      ".LLOOoOOOOoOOd.",
+      "LLOOEOOOOOEoOOd",
+      "LOOEYEOOOEYEoOd",
+      "LOyYYYyOyYYYyOd",
+      "LOOoOOOyOOOOoOd",
+      "OOOyOOOOOOOyodd",
+      "OOOyyYOYOYyyOdd",
+      "dOOOyYYYYYyoOdd",
+      ".dOOOoyyyOoOdd.",
+      "..ddOoOOOoOdd.."
+    ],
+    "palette": {
+      "O": "#F5891F",
+      "L": "#FFB04E",
+      "o": "#DC6A12",
+      "d": "#B5500E",
+      "T": "#8A5A2B",
+      "t": "#5E3A1A",
+      "G": "#6CC04A",
+      "g": "#3F8F2E",
+      "v": "#3A8A2A",
+      "V": "#4FA33A",
+      "Y": "#FFEC94",
+      "y": "#FFC22E",
+      "E": "#FFC22E",
+      "Z": "#FFD764",
+      "x": "#FBA62B",
+      "z": "#E5541C",
+      "r": "#A3290E",
+      "k": "#5A2A0C"
+    },
+    "main": "O",
+    "paint": [
+      "O",
+      "L",
+      "o",
+      "d"
+    ],
+    "eyes": {
+      "style": "none",
+      "at": [
+        [
+          4,
+          6
+        ],
+        [
+          10,
+          6
+        ]
+      ],
+      "closed": {
+        "E": "O"
+      },
+      "wide": "oh"
+    },
+    "arms": {
+      "style": "block",
+      "row": 8,
+      "at": 1,
+      "width": 3,
+      "length": 4,
+      "rest": 0.5,
+      "art": [
+        ".V.",
+        ".V.",
+        ".VG",
+        "GG."
+      ]
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [
+        3,
+        11
+      ],
+      "top": 0
+    },
+    "hat": {
+      "letters": [
+        "T",
+        "t",
+        "G",
+        "g",
+        "v"
+      ],
+      "head": {
+        "cols": [
+          3,
+          11
+        ],
+        "top": 3
+      }
+    },
+    "clothesRow": 9,
+    "flicker": {
+      "every": 110,
+      "frames": [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "Y": "y"
+        },
+        {
+          "Y": "Z"
+        },
+        {
+          "Y": "Z"
+        },
+        {
+          "Y": "Z"
+        },
+        {},
+        {
+          "y": "Z",
+          "E": "Z"
+        },
+        {
+          "Y": "Z",
+          "y": "x",
+          "E": "x"
+        }
+      ]
+    },
+    "mouth": [
+      7,
+      10
+    ],
+    "wick": [
+      6,
+      3
+    ],
+    "stem": [
+      8,
+      0
+    ],
+    "variants": {
+      "happy": {
+        "art": [
+          "..vv....TT.....",
+          ".v..v..tT.GG...",
+          "..v.vvvtTGGgG..",
+          "...LLOoOtoOOo..",
+          ".LLOOoOOOOoOOd.",
+          "LLOOyOOOOOyoOOd",
+          "LOOyOyOOOyOyoOd",
+          "LOyoOOyOyOOOyOd",
+          "LOOoOOOOOOOOoOd",
+          "OOyyyyyyyyyyydd",
+          "OOOyYYYYYYYyOdd",
+          "dOOOyYYYYYyoOdd",
+          ".dOOOoyyyOoOdd.",
+          "..ddOoOOOoOdd.."
+        ]
+      },
+      "wink": {
+        "art": [
+          "..vv....TT.....",
+          ".v..v..tT.GG...",
+          "..v.vvvtTGGgG..",
+          "...LLOoOtoOOo..",
+          ".LLOOoOOOOoOOd.",
+          "LLOOEOOOOOOoOOd",
+          "LOOEYEOOOOOOoOd",
+          "LOyYYYyOyyyyyOd",
+          "LOOoOOOOOOOOoOd",
+          "OOOoOOOOOOOyodd",
+          "OOOyoOOOOOyyOdd",
+          "dOOyyYYYYYyoOdd",
+          ".dOOOyyyyyoOdd.",
+          "..ddOoOOOoOdd.."
+        ]
+      },
+      "heart": {
+        "art": [
+          "..vv....TT.....",
+          ".v..v..tT.GG...",
+          "..v.vvvtTGGgG..",
+          "...LLOoOtoOOo..",
+          ".LLOOoOOOOoOOd.",
+          "LLOyoyOOOyOyOOd",
+          "LOyYyYyOyYyYyOd",
+          "LOOyYyOOOyYyoOd",
+          "LOOoyOOOOOyOoOd",
+          "OOOyOOOOOOOyodd",
+          "OOOyyYOYOYyyOdd",
+          "dOOOyYYYYYyoOdd",
+          ".dOOOoyyyOoOdd.",
+          "..ddOoOOOoOdd.."
+        ]
+      },
+      "spooky": {
+        "art": [
+          "..vv....TT.....",
+          ".v..v..tT.GG...",
+          "..v.vvvtTGGgG..",
+          "...LLOoOtoOOo..",
+          ".LLOOoOOOOoOOd.",
+          "LLEOoOOOOOOoEOd",
+          "LOEYEOOOOOEYEOd",
+          "LOyYYYyOyYYYyOd",
+          "LOOoOOOyOOOOoOd",
+          "OOyoyOyOyOyOydd",
+          "OOyYyYyYyYyYydd",
+          "dOOyYYYYYYYyOdd",
+          ".dOOyoyOyOyOdd.",
+          "..ddOoOOOoOdd.."
+        ]
+      },
+      "oh": {
+        "art": [
+          "..vv....TT.....",
+          ".v..v..tT.GG...",
+          "..v.vvvtTGGgG..",
+          "...LLOoOtoOOo..",
+          ".LLOOoOOOOoOOd.",
+          "LLOOEOOOOOEoOOd",
+          "LOOEYEOOOEYEoOd",
+          "LOOyYyOOOyYyoOd",
+          "LOOoyOOOOOyOoOd",
+          "OOOoOOOOOOOOodd",
+          "OOOOoOyyyOOoOdd",
+          "dOOOoOyYyOOoOdd",
+          ".dOOOoyyyOoOdd.",
+          "..ddOoOOOoOdd.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "....vv.TT.....",
+        "...v..vtT.....",
+        "....v.vtTGg...",
+        "...LLOOtoOo...",
+        ".LLOOoOOOOoO..",
+        "LLOOoOOOOEOoO.",
+        "LOOoOOOOEYEOod",
+        "LOOoOOOyYYYyod",
+        "LOOoOOOOOOOyod",
+        "OOOoOOOOyOOOod",
+        "OOOOoOOOyYOYyd",
+        "dOOOoOOOOyYYyd",
+        ".dOOOoOOOOyyd.",
+        "..ddOoOOOodd.."
+      ],
+      "eyes": [
+        [
+          9,
+          6
+        ]
+      ],
+      "head": {
+        "cols": [
+          3,
+          10
+        ],
+        "top": 0
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            2,
+            11
+          ],
+          "top": 3
+        }
+      },
+      "back": {
+        "col": 1,
+        "rows": [
+          5,
+          11
+        ]
+      },
+      "armRow": 9,
+      "armCol": 3,
+      "mouth": [
+        11,
+        10
+      ],
+      "wick": [
+        6,
+        3
+      ],
+      "stem": [
+        7,
+        0
+      ],
+      "variants": {
+        "happy": {
+          "art": [
+            "....vv.TT.....",
+            "...v..vtT.....",
+            "....v.vtTGg...",
+            "...LLOOtoOo...",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOOyOoO.",
+            "LOOoOOOOyOyOod",
+            "LOOoOOOyOOOyod",
+            "LOOoOOOOOOOOod",
+            "OOOoOOOOyyyyyd",
+            "OOOOoOOOOyYYyd",
+            "dOOOoOOOOOyydd",
+            ".dOOOoOOOOodd.",
+            "..ddOoOOOodd.."
+          ]
+        },
+        "wink": {
+          "art": [
+            "....vv.TT.....",
+            "...v..vtT.....",
+            "....v.vtTGg...",
+            "...LLOOtoOo...",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOOOOoO.",
+            "LOOoOOOOOOOOod",
+            "LOOoOOOyyyyyod",
+            "LOOoOOOOOOOOod",
+            "OOOoOOOOOOOOyd",
+            "OOOOoOOOOOOyyd",
+            "dOOOoOOOyYYydd",
+            ".dOOOoOOOyydd.",
+            "..ddOoOOOodd.."
+          ]
+        },
+        "heart": {
+          "art": [
+            "....vv.TT.....",
+            "...v..vtT.....",
+            "....v.vtTGg...",
+            "...LLOOtoOo...",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOyOyoO.",
+            "LOOoOOOOyYyOod",
+            "LOOoOOOOOyOOod",
+            "LOOoOOOOOOOOod",
+            "OOOoOOOOyOOOod",
+            "OOOOoOOOyYOYyd",
+            "dOOOoOOOOyYYyd",
+            ".dOOOoOOOOyyd.",
+            "..ddOoOOOodd.."
+          ]
+        },
+        "spooky": {
+          "art": [
+            "....vv.TT.....",
+            "...v..vtT.....",
+            "....v.vtTGg...",
+            "...LLOOtoOo...",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOEOOoO.",
+            "LOOoOOOOEYEOod",
+            "LOOoOOOyYYYyod",
+            "LOOoOOOOOOOyod",
+            "OOOoOOOOyOyOyd",
+            "OOOOoOOOyYyYyd",
+            "dOOOoOOOOyYYyd",
+            ".dOOOoOOOOydy.",
+            "..ddOoOOOodd.."
+          ]
+        },
+        "oh": {
+          "art": [
+            "....vv.TT.....",
+            "...v..vtT.....",
+            "....v.vtTGg...",
+            "...LLOOtoOo...",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOOEOoO.",
+            "LOOoOOOOEYEOod",
+            "LOOoOOOOyYyOod",
+            "LOOoOOOOOyOOod",
+            "OOOoOOOOOOOOod",
+            "OOOOoOOOOOOyyd",
+            "dOOOoOOOOOOyYd",
+            ".dOOOoOOOOoyy.",
+            "..ddOoOOOodd.."
+          ]
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [
+      15,
+      14,
+      0
+    ],
+    "squash": [
+      15,
+      14,
+      0
+    ],
+    "stretch": [
+      15,
+      14,
+      0
+    ],
+    "tall": [
+      15,
+      14,
+      0
+    ],
+    "side": [
+      14,
+      14,
+      0
+    ],
+    "sideSquash": [
+      14,
+      14,
+      0
+    ],
+    "lean": [
+      14,
+      14,
+      0
+    ],
+    "lie": [
+      15,
+      14,
+      0
+    ],
+    "sideLie": [
+      14,
+      14,
+      0
+    ]
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "pumpkinhop",
+    "hop": "pumpkinhop",
+    "travel": [
+      "vinedrop",
+      "pumpkinroll",
+      "batlift"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "seedspit",
+    "sleep": "candleout",
+    "idle": [
+      "carve",
+      "gutter",
+      "batvisit",
+      "spookoff"
+    ]
+  },
+  "evil": {
+    "colors": {
+      "Y": "#FFB4A0",
+      "y": "#FF3B2A",
+      "E": "#FF3B2A",
+      "Z": "#FF8A70",
+      "x": "#F0301F",
+      "z": "#D8231A"
+    }
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "O": "#F1EBDD",
+        "L": "#FFFFFF",
+        "o": "#D6CBB6",
+        "d": "#B3A68E",
+        "T": "#7D8A4E",
+        "t": "#55602F",
+        "Y": "#FFE27A",
+        "y": "#FFAE2A",
+        "E": "#FFAE2A",
+        "Z": "#FFD05A",
+        "x": "#F7962A"
+      }
+    },
+    "green": {
+      "colors": {
+        "O": "#5E9E3A",
+        "L": "#8CC461",
+        "o": "#447D29",
+        "d": "#33621E",
+        "T": "#8A6A3B",
+        "t": "#5E4524"
+      }
+    },
+    "gold": {
+      "colors": {
+        "d": "#8F6512",
+        "Y": "#FFFFFF",
+        "y": "#FFF1C2",
+        "E": "#FFF1C2",
+        "Z": "#FFF8DE",
+        "x": "#FFE6A0"
+      }
+    },
+    "yellow": {
+      "colors": {
+        "y": "#FF8A1C",
+        "E": "#FF8A1C",
+        "Y": "#FFF3C4",
+        "Z": "#FFE08A",
+        "x": "#F57A14",
+        "z": "#D9480F"
+      }
+    },
+    "turnip": {
+      "label": "Turnip",
+      "body": {
+        "art": [
+          "...G.g...gG....",
+          "....GGg.gGG....",
+          "......gGg......",
+          "....PPPgPPP....",
+          "..PPPPPPPPPpP..",
+          ".PPPEPPPPPEPPp.",
+          "PPPEYEPPPEYEPpp",
+          "WPyYYYyPyYYYypw",
+          "WWPPPPPyPPPPpww",
+          "WWWyPPPPPPPywww",
+          ".WWyyYOYOYyyww.",
+          "..WWyYYYYYyww..",
+          "...wWWyyyWWw...",
+          ".....wwRww....."
+        ],
+        "variants": {
+          "happy": {
+            "art": [
+              "...G.g...gG....",
+              "....GGg.gGG....",
+              "......gGg......",
+              "....PPPgPPP....",
+              "..PPPPPPPPPpP..",
+              ".PPPyPPPPPyPPp.",
+              "PPPyPyPPPyPyPpp",
+              "WPyPPPyPyPPPypw",
+              "WWPPPPPPPPPPpww",
+              "WWyyyyyyyyyyyww",
+              ".WWyYYYYYYYyww.",
+              "..WWyYYYYYyww..",
+              "...wWWyyyWWw...",
+              ".....wwRww....."
+            ]
+          },
+          "wink": {
+            "art": [
+              "...G.g...gG....",
+              "....GGg.gGG....",
+              "......gGg......",
+              "....PPPgPPP....",
+              "..PPPPPPPPPpP..",
+              ".PPPEPPPPPPPPp.",
+              "PPPEYEPPPPPPPpp",
+              "WPyYYYyPyyyyypw",
+              "WWPPPPPPPPPPpww",
+              "WWWWPPPPPPPywww",
+              ".WWyWWWWWWyyww.",
+              "..WyyYYYYYyww..",
+              "...wWyyyyyWw...",
+              ".....wwRww....."
+            ]
+          },
+          "heart": {
+            "art": [
+              "...G.g...gG....",
+              "....GGg.gGG....",
+              "......gGg......",
+              "....PPPgPPP....",
+              "..PPPPPPPPPpP..",
+              ".PPyPyPPPyPyPp.",
+              "PPyYyYyPyYyYypp",
+              "WPPyYyPPPyYyPpw",
+              "WWPPyPPPPPyPpww",
+              "WWWyPPPPPPPywww",
+              ".WWyyYOYOYyyww.",
+              "..WWyYYYYYyww..",
+              "...wWWyyyWWw...",
+              ".....wwRww....."
+            ]
+          },
+          "spooky": {
+            "art": [
+              "...G.g...gG....",
+              "....GGg.gGG....",
+              "......gGg......",
+              "....PPPgPPP....",
+              "..PPPPPPPPPpP..",
+              ".PEPPPPPPPPPEp.",
+              "PPEYEPPPPPEYEpp",
+              "WPyYYYyPyYYYypw",
+              "WWPPPPPyPPPPpww",
+              "WWyWyPyPyPypyww",
+              ".WyYyYyYyYyYyw.",
+              "..WyYYYYYYYyw..",
+              "...wyWyWyWyw...",
+              ".....wwRww....."
+            ]
+          },
+          "oh": {
+            "art": [
+              "...G.g...gG....",
+              "....GGg.gGG....",
+              "......gGg......",
+              "....PPPgPPP....",
+              "..PPPPPPPPPpP..",
+              ".PPPEPPPPPEPPp.",
+              "PPPEYEPPPEYEPpp",
+              "WPPyYyPPPyYyPpw",
+              "WWPPyPPPPPyPpww",
+              "WWWWPPPPPPPpwww",
+              ".WWWWWyyyWWWww.",
+              "..WWWWyYyWWww..",
+              "...wWWyyyWWw...",
+              ".....wwRww....."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "....G.g..g....",
+            ".....GGggG....",
+            "......gGg.....",
+            "....PPPgPP....",
+            "..PPPPPPPPpP..",
+            ".PPPPPPPPEPPp.",
+            "PPPPPPPPEYEPpp",
+            "WPPPPPPyYYYypw",
+            "WWPPPPPPPPPyww",
+            "WWWWPPPPyPpwww",
+            ".WWWWWWWyYOYy.",
+            "..WWWWWWWyYYy.",
+            "...wWWWWWWyy..",
+            ".....wwRw....."
+          ],
+          "variants": {
+            "happy": {
+              "art": [
+                "....G.g..g....",
+                ".....GGggG....",
+                "......gGg.....",
+                "....PPPgPP....",
+                "..PPPPPPPPpP..",
+                ".PPPPPPPPyPPp.",
+                "PPPPPPPPyPyPpp",
+                "WPPPPPPyPPPypw",
+                "WWPPPPPPPPPpww",
+                "WWWWPPPPyyyyyw",
+                ".WWWWWWWWyYYy.",
+                "..WWWWWWWWyy..",
+                "...wWWWWWWw...",
+                ".....wwRw....."
+              ]
+            },
+            "wink": {
+              "art": [
+                "....G.g..g....",
+                ".....GGggG....",
+                "......gGg.....",
+                "....PPPgPP....",
+                "..PPPPPPPPpP..",
+                ".PPPPPPPPPPPp.",
+                "PPPPPPPPPPPPpp",
+                "WPPPPPPyyyyypw",
+                "WWPPPPPPPPPpww",
+                "WWWWPPPPPPpwyw",
+                ".WWWWWWWWWWyy.",
+                "..WWWWWWyYYy..",
+                "...wWWWWWyy...",
+                ".....wwRw....."
+              ]
+            },
+            "heart": {
+              "art": [
+                "....G.g..g....",
+                ".....GGggG....",
+                "......gGg.....",
+                "....PPPgPP....",
+                "..PPPPPPPPpP..",
+                ".PPPPPPPyPyPp.",
+                "PPPPPPPPyYyPpp",
+                "WPPPPPPPPyPPpw",
+                "WWPPPPPPPPPpww",
+                "WWWWPPPPyPpwww",
+                ".WWWWWWWyYOYy.",
+                "..WWWWWWWyYYy.",
+                "...wWWWWWWyy..",
+                ".....wwRw....."
+              ]
+            },
+            "spooky": {
+              "art": [
+                "....G.g..g....",
+                ".....GGggG....",
+                "......gGg.....",
+                "....PPPgPP....",
+                "..PPPPPPPPpP..",
+                ".PPPPPPPEPPPp.",
+                "PPPPPPPPEYEPpp",
+                "WPPPPPPyYYYypw",
+                "WWPPPPPPPPPyww",
+                "WWWWPPPPyPywyw",
+                ".WWWWWWWyYyYy.",
+                "..WWWWWWWyYYy.",
+                "...wWWWWWWy.y.",
+                ".....wwRw....."
+              ]
+            },
+            "oh": {
+              "art": [
+                "....G.g..g....",
+                ".....GGggG....",
+                "......gGg.....",
+                "....PPPgPP....",
+                "..PPPPPPPPpP..",
+                ".PPPPPPPPEPPp.",
+                "PPPPPPPPEYEPpp",
+                "WPPPPPPPyYyPpw",
+                "WWPPPPPPPyPpww",
+                "WWWWPPPPPPpwww",
+                ".WWWWWWWWWWyy.",
+                "..WWWWWWWWwyY.",
+                "...wWWWWWWwyy.",
+                ".....wwRw....."
+              ]
+            }
+          }
+        },
+        "eyes": {
+          "closed": {
+            "E": "P"
+          }
+        }
+      },
+      "colors": {
+        "P": "#8E4A9E",
+        "p": "#6A3279",
+        "W": "#F4ECDF",
+        "w": "#D3C4AE",
+        "R": "#BFA98A",
+        "O": "#F4ECDF",
+        "G": "#6CC04A",
+        "g": "#3F8F2E"
+      }
+    },
+    "wisp": {
+      "label": "Will-o'-the-wisp",
+      "body": {
+        "aura": [
+          {
+            "area": [
+              0.25,
+              0.35,
+              0.75,
+              0.75
+            ],
+            "every": 560,
+            "colors": [
+              "#BFF6FF",
+              "#7FE8FF",
+              "#E6FFFF"
+            ],
+            "size": [
+              0.35,
+              0.6
+            ],
+            "life": 1000,
+            "rise": 9,
+            "drift": 1.5,
+            "fade": 0.85,
+            "awake": true
+          }
+        ]
+      },
+      "colors": {
+        "O": "#3D4F6B",
+        "L": "#5A7399",
+        "o": "#2E3D55",
+        "d": "#222D40",
+        "T": "#4A4E5E",
+        "t": "#30333F",
+        "G": "#6FC9B8",
+        "g": "#3E8F84",
+        "v": "#3E8F84",
+        "V": "#57B3A3",
+        "Y": "#E6FFFF",
+        "y": "#7FE8FF",
+        "E": "#7FE8FF",
+        "Z": "#BFF6FF",
+        "x": "#5FD2F5",
+        "z": "#3FB4E0",
+        "r": "#2F7FA8",
+        "k": "#1C2533"
+      }
+    },
+    "pail": {
+      "label": "Candy pail",
+      "body": {
+        "art": [
+          "...KKKKKKKKK...",
+          "..K.........K..",
+          "..KABCADBCADK..",
+          "..LLLLLLLLLLo..",
+          ".LLOOoOOOOoOOd.",
+          "LLOOEOOOOOEoOOd",
+          "LOOEYEOOOEYEoOd",
+          "LOyYYYyOyYYYyOd",
+          "LOOoOOOyOOOOoOd",
+          "OOOyOOOOOOOyodd",
+          "OOOyyYOYOYyyOdd",
+          "dOOOyYYYYYyoOdd",
+          ".dOOOoyyyOoOdd.",
+          "..ddOoOOOoOdd.."
+        ],
+        "variants": {
+          "happy": {
+            "art": [
+              "...KKKKKKKKK...",
+              "..K.........K..",
+              "..KABCADBCADK..",
+              "..LLLLLLLLLLo..",
+              ".LLOOoOOOOoOOd.",
+              "LLOOyOOOOOyoOOd",
+              "LOOyOyOOOyOyoOd",
+              "LOyoOOyOyOOOyOd",
+              "LOOoOOOOOOOOoOd",
+              "OOyyyyyyyyyyydd",
+              "OOOyYYYYYYYyOdd",
+              "dOOOyYYYYYyoOdd",
+              ".dOOOoyyyOoOdd.",
+              "..ddOoOOOoOdd.."
+            ]
+          },
+          "wink": {
+            "art": [
+              "...KKKKKKKKK...",
+              "..K.........K..",
+              "..KABCADBCADK..",
+              "..LLLLLLLLLLo..",
+              ".LLOOoOOOOoOOd.",
+              "LLOOEOOOOOOoOOd",
+              "LOOEYEOOOOOOoOd",
+              "LOyYYYyOyyyyyOd",
+              "LOOoOOOOOOOOoOd",
+              "OOOoOOOOOOOyodd",
+              "OOOyoOOOOOyyOdd",
+              "dOOyyYYYYYyoOdd",
+              ".dOOOyyyyyoOdd.",
+              "..ddOoOOOoOdd.."
+            ]
+          },
+          "heart": {
+            "art": [
+              "...KKKKKKKKK...",
+              "..K.........K..",
+              "..KABCADBCADK..",
+              "..LLLLLLLLLLo..",
+              ".LLOOoOOOOoOOd.",
+              "LLOyoyOOOyOyOOd",
+              "LOyYyYyOyYyYyOd",
+              "LOOyYyOOOyYyoOd",
+              "LOOoyOOOOOyOoOd",
+              "OOOyOOOOOOOyodd",
+              "OOOyyYOYOYyyOdd",
+              "dOOOyYYYYYyoOdd",
+              ".dOOOoyyyOoOdd.",
+              "..ddOoOOOoOdd.."
+            ]
+          },
+          "spooky": {
+            "art": [
+              "...KKKKKKKKK...",
+              "..K.........K..",
+              "..KABCADBCADK..",
+              "..LLLLLLLLLLo..",
+              ".LLOOoOOOOoOOd.",
+              "LLEOoOOOOOOoEOd",
+              "LOEYEOOOOOEYEOd",
+              "LOyYYYyOyYYYyOd",
+              "LOOoOOOyOOOOoOd",
+              "OOyoyOyOyOyOydd",
+              "OOyYyYyYyYyYydd",
+              "dOOyYYYYYYYyOdd",
+              ".dOOyoyOyOyOdd.",
+              "..ddOoOOOoOdd.."
+            ]
+          },
+          "oh": {
+            "art": [
+              "...KKKKKKKKK...",
+              "..K.........K..",
+              "..KABCADBCADK..",
+              "..LLLLLLLLLLo..",
+              ".LLOOoOOOOoOOd.",
+              "LLOOEOOOOOEoOOd",
+              "LOOEYEOOOEYEoOd",
+              "LOOyYyOOOyYyoOd",
+              "LOOoyOOOOOyOoOd",
+              "OOOoOOOOOOOOodd",
+              "OOOOoOyyyOOoOdd",
+              "dOOOoOyYyOOoOdd",
+              ".dOOOoyyyOoOdd.",
+              "..ddOoOOOoOdd.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "...KKKKKKKK...",
+            "..K........K..",
+            "..KCABDCABCK..",
+            "..LLLLLLLLLo..",
+            ".LLOOoOOOOoO..",
+            "LLOOoOOOOEOoO.",
+            "LOOoOOOOEYEOod",
+            "LOOoOOOyYYYyod",
+            "LOOoOOOOOOOyod",
+            "OOOoOOOOyOOOod",
+            "OOOOoOOOyYOYyd",
+            "dOOOoOOOOyYYyd",
+            ".dOOOoOOOOyyd.",
+            "..ddOoOOOodd.."
+          ],
+          "variants": {
+            "happy": {
+              "art": [
+                "...KKKKKKKK...",
+                "..K........K..",
+                "..KCABDCABCK..",
+                "..LLLLLLLLLo..",
+                ".LLOOoOOOOoO..",
+                "LLOOoOOOOyOoO.",
+                "LOOoOOOOyOyOod",
+                "LOOoOOOyOOOyod",
+                "LOOoOOOOOOOOod",
+                "OOOoOOOOyyyyyd",
+                "OOOOoOOOOyYYyd",
+                "dOOOoOOOOOyydd",
+                ".dOOOoOOOOodd.",
+                "..ddOoOOOodd.."
+              ]
+            },
+            "wink": {
+              "art": [
+                "...KKKKKKKK...",
+                "..K........K..",
+                "..KCABDCABCK..",
+                "..LLLLLLLLLo..",
+                ".LLOOoOOOOoO..",
+                "LLOOoOOOOOOoO.",
+                "LOOoOOOOOOOOod",
+                "LOOoOOOyyyyyod",
+                "LOOoOOOOOOOOod",
+                "OOOoOOOOOOOOyd",
+                "OOOOoOOOOOOyyd",
+                "dOOOoOOOyYYydd",
+                ".dOOOoOOOyydd.",
+                "..ddOoOOOodd.."
+              ]
+            },
+            "heart": {
+              "art": [
+                "...KKKKKKKK...",
+                "..K........K..",
+                "..KCABDCABCK..",
+                "..LLLLLLLLLo..",
+                ".LLOOoOOOOoO..",
+                "LLOOoOOOyOyoO.",
+                "LOOoOOOOyYyOod",
+                "LOOoOOOOOyOOod",
+                "LOOoOOOOOOOOod",
+                "OOOoOOOOyOOOod",
+                "OOOOoOOOyYOYyd",
+                "dOOOoOOOOyYYyd",
+                ".dOOOoOOOOyyd.",
+                "..ddOoOOOodd.."
+              ]
+            },
+            "spooky": {
+              "art": [
+                "...KKKKKKKK...",
+                "..K........K..",
+                "..KCABDCABCK..",
+                "..LLLLLLLLLo..",
+                ".LLOOoOOOOoO..",
+                "LLOOoOOOEOOoO.",
+                "LOOoOOOOEYEOod",
+                "LOOoOOOyYYYyod",
+                "LOOoOOOOOOOyod",
+                "OOOoOOOOyOyOyd",
+                "OOOOoOOOyYyYyd",
+                "dOOOoOOOOyYYyd",
+                ".dOOOoOOOOydy.",
+                "..ddOoOOOodd.."
+              ]
+            },
+            "oh": {
+              "art": [
+                "...KKKKKKKK...",
+                "..K........K..",
+                "..KCABDCABCK..",
+                "..LLLLLLLLLo..",
+                ".LLOOoOOOOoO..",
+                "LLOOoOOOOEOoO.",
+                "LOOoOOOOEYEOod",
+                "LOOoOOOOyYyOod",
+                "LOOoOOOOOyOOod",
+                "OOOoOOOOOOOOod",
+                "OOOOoOOOOOOyyd",
+                "dOOOoOOOOOOyYd",
+                ".dOOOoOOOOoyy.",
+                "..ddOoOOOodd.."
+              ]
+            }
+          }
+        },
+        "hat": {
+          "letters": [
+            "K",
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "head": {
+            "cols": [
+              3,
+              11
+            ],
+            "top": 3
+          }
+        }
+      },
+      "colors": {
+        "O": "#FF8A1C",
+        "L": "#FFC27E",
+        "o": "#E8700A",
+        "d": "#C45A05",
+        "K": "#26262E",
+        "A": "#F0507A",
+        "B": "#4FB3F0",
+        "C": "#FFD23C",
+        "D": "#7CD05A"
+      }
+    }
+  }
+}

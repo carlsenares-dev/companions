@@ -1,0 +1,641 @@
+{
+  "id": "bit",
+  "name": "Bit",
+  "group": "Originals",
+  "about": "Bit, a living pixel and the face of Companions: one big soft square pixel with big eyes, the stuff every picture on a screen is made of, come alive. It scoots along in squishy little springs and hops like jelly, breaks into a stream of its own pixels that pours across the screen and builds it back up over there, and drips down off edges like a drop of jelly. It squashes pests flat, flicks pixels at them or pixelates them into a mosaic that blinks out. It tries on colors (red, green, blue, then all at once), goes low-res and sharpens back, loses a pixel off its corner and gets it back, and splits into four little Bits that hop about and click back together. It sleeps on standby: flopped flat, dimmed, a little light breathing. Its own outfits: Subpixels, Phosphor, Strawberry jelly and Ice cube.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..LLLLLLLLLL..",
+      ".LHHLLBBBBBBB.",
+      "LLHBBBBBBBBBBD",
+      "LBBBBBBBBBBBBD",
+      "LBBBBBBBBBBBBD",
+      "LBBBBBBBBBBBBD",
+      "LBBBBBBBBBBBBD",
+      "LBBBBBBBBBBBBD",
+      "LBpBBBmmBBBpBD",
+      "BBBBBBBBBBBBBD",
+      "BBBBBBBBBBBBDD",
+      ".DDDDDDDDDDDD.",
+      "..dddddddddd.."
+    ],
+    "palette": {
+      "H": "#EAF9FF",
+      "L": "#8FDCFF",
+      "B": "#3DB4F5",
+      "D": "#2A95DE",
+      "d": "#1F78C2",
+      "p": "#FF8FB0",
+      "m": "#1B2A40",
+      "K": "#1B2A40"
+    },
+    "main": "B",
+    "keep": [
+      "p"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [[3, 5], [9, 5]],
+      "color": "#1B2A40"
+    },
+    "arms": {
+      "style": "none",
+      "row": 8
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [1, 12],
+      "top": 0
+    },
+    "variants": {
+      "lowres1": {
+        "art": [
+          ".LLLLLLLLLLBB.",
+          ".LLLLLLLLLLBB.",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBKKBBBBKKBBD",
+          "LBBKKBBBBKKBBD",
+          "LBBKKBBBBKKBBD",
+          "LBBKKBBBBKKBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "BDDDDDDDDDDDDD",
+          "BDDDDDDDDDDDDD",
+          ".dddddddddddd."
+        ],
+        "eyes": []
+      },
+      "lowres2": {
+        "art": [
+          "LLLLLBBBBBBBBB",
+          "LLLLLBBBBBBBBB",
+          "LLLLLBBBBBBBBB",
+          "LLBBBBBBBBBBBB",
+          "LLBBBBBBBBBBBB",
+          "LLBBBBBBBBBBBB",
+          "LLKKKBBBKKKBBB",
+          "LLKKKBBBKKKBBB",
+          "LLKKKBBBKKKBBB",
+          "BBBBBBBBBBBDDD",
+          "BBBBBBBBBBBDDD",
+          "BBBBBBBBBBBDDD",
+          "..ddddddddd..."
+        ],
+        "eyes": []
+      },
+      "popped": {
+        "art": [
+          "..LLLLLLLL....",
+          ".LHHLLBBBBB...",
+          "LLHBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBBBBBBBBBBBBD",
+          "LBpBBBmmBBBpBD",
+          "BBBBBBBBBBBBBD",
+          "BBBBBBBBBBBBDD",
+          ".DDDDDDDDDDDD.",
+          "..dddddddddd.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "..LLLLLLLL..",
+        ".LHHLLBBBBB.",
+        "LLHBBBBBBBBD",
+        "LBBBBBBBBBBD",
+        "LBBBBBBBBBBD",
+        "LBBBBBBBBBBD",
+        "LBBBBBBBBBBD",
+        "LBBBBBBBBBBD",
+        "LBBBBBBmmBpD",
+        "BBBBBBBBBBBD",
+        "BBBBBBBBBBDD",
+        ".DDDDDDDDDD.",
+        "..dddddddd.."
+      ],
+      "eyes": [[5, 5], [9, 5]],
+      "head": {
+        "cols": [1, 10],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [2, 10]
+      },
+      "mouths": [[11, 8]]
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "scoot",
+    "hop": "bounce",
+    "travel": [
+      "drip",
+      "scatter"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "pixelfight",
+    "sleep": "standby",
+    "idle": [
+      "minibits",
+      "colorcycle",
+      "lowres",
+      "poppixel"
+    ]
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FFD6D6",
+      "iris": "#FF2A3A"
+    },
+    "colors": {
+      "K": "#FF2A3A"
+    }
+  },
+  "skins": {
+    "subpixels": {
+      "label": "Subpixels",
+      "body": {
+        "art": [
+          "..rrrgggguuu..",
+          ".rHHrgGGGUUUU.",
+          "rrHRRGGGGUUUUv",
+          "rRRRRGGGGUUUUv",
+          "rRRRRGGGGUUUUv",
+          "rRRRRGGGGUUUUv",
+          "rRRRRGGGGUUUUv",
+          "rRRRRGGGGUUUUv",
+          "rRpRRGmmGUUpUv",
+          "RRRRRGGGGUUUUv",
+          "RRRRRGGGGUUUvv",
+          ".qqqqffffvvvv.",
+          "..QQQFFFFVVV.."
+        ],
+        "variants": {
+          "lowres1": {
+            "art": [
+              ".rrrrgggguuUU.",
+              ".rrrrgggguuUU.",
+              "rRRRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRRKKGGGGKKUUv",
+              "rRRKKGGGGKKUUv",
+              "rRRKKGGGGKKUUv",
+              "rRRKKGGGGKKUUv",
+              "RRRRRGGGGUUUUv",
+              "RRRRRGGGGUUUUv",
+              "RRRRRffffvvvvv",
+              "RRRRRffffvvvvv",
+              ".QQQQFFFFVVVV."
+            ],
+            "eyes": []
+          },
+          "lowres2": {
+            "art": [
+              "rrrrrGGGUUUUUU",
+              "rrrrrGGGUUUUUU",
+              "rrrrrGGGUUUUUU",
+              "RRRRRGGGUUUUUU",
+              "RRRRRGGGUUUUUU",
+              "RRRRRGGGUUUUUU",
+              "RRKKKGGGKKKUUU",
+              "RRKKKGGGKKKUUU",
+              "RRKKKGGGKKKUUU",
+              "RRRRRGGGUUUvvv",
+              "RRRRRGGGUUUvvv",
+              "RRRRRGGGUUUvvv",
+              "..QQQFFFVVV..."
+            ],
+            "eyes": []
+          },
+          "popped": {
+            "art": [
+              "..rrrggggu....",
+              ".rHHrgGGGUU...",
+              "rrHRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRRRRGGGGUUUUv",
+              "rRpRRGmmGUUpUv",
+              "RRRRRGGGGUUUUv",
+              "RRRRRGGGGUUUvv",
+              ".qqqqffffvvvv.",
+              "..QQQFFFFVVV.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "..rrggguuu..",
+            ".rHHggGUUUU.",
+            "rrHRGGGUUUUv",
+            "rRRRGGGUUUUv",
+            "rRRRGGGUUUUv",
+            "rRRRGGGUUUUv",
+            "rRRRGGGUUUUv",
+            "rRRRGGGUUUUv",
+            "rRRRGGGmmUpv",
+            "RRRRGGGUUUUv",
+            "RRRRGGGUUUvv",
+            ".qqqfffvvvv.",
+            "..QQFFFVVV.."
+          ]
+        }
+      },
+      "colors": {
+        "r": "#FF8C8C",
+        "R": "#F0484E",
+        "q": "#C9323C",
+        "Q": "#A12432",
+        "g": "#8FF0A2",
+        "G": "#3CC85A",
+        "f": "#2A9C46",
+        "F": "#1E7A36",
+        "u": "#8FCBFF",
+        "U": "#3B8FF0",
+        "v": "#2A6CC4",
+        "V": "#1F539E",
+        "H": "#FFFFFF"
+      }
+    },
+    "phosphor": {
+      "label": "Phosphor",
+      "body": {
+        "art": [
+          "..yyyyyyyyyy..",
+          ".yYYyyxxxxxxx.",
+          "yyYXXXXXXXXXXz",
+          "yxxxxxxxxxxxxz",
+          "yXXXXXXXXXXXXz",
+          "yxxxxxxxxxxxxz",
+          "yXXXXXXXXXXXXz",
+          "yxxxxxxxxxxxxz",
+          "yXpXXXmmXXXpXz",
+          "xxxxxxxxxxxxxz",
+          "XXXXXXXXXXXXzz",
+          ".zzzzzzzzzzzz.",
+          "..ZZZZZZZZZZ.."
+        ],
+        "variants": {
+          "lowres1": {
+            "art": [
+              ".yyyyyyyyyyxx.",
+              ".yyyyyyyyyyxx.",
+              "yxxXXXXXXXXXXz",
+              "yxxXXXXXXXXXXz",
+              "yXXKKXXXXKKXXz",
+              "yXXKKXXXXKKXXz",
+              "yXXKKXXXXKKXXz",
+              "yXXKKXXXXKKXXz",
+              "yxxXXxxxxXXxxz",
+              "yxxXXxxxxXXxxz",
+              "Xzzzzzzzzzzzzz",
+              "Xzzzzzzzzzzzzz",
+              ".ZZZZZZZZZZZZ."
+            ],
+            "eyes": []
+          },
+          "lowres2": {
+            "art": [
+              "yyyyyyyyXXXXXX",
+              "yyyyyyyyXXXXXX",
+              "yyyyyyyyXXXXXX",
+              "yyxxxxxxxxxxxx",
+              "yyxxxxxxxxxxxx",
+              "yyxxxxxxxxxxxx",
+              "yyKKKXXXKKKzzz",
+              "yyKKKXXXKKKzzz",
+              "yyKKKXXXKKKzzz",
+              "XXzzzzzzzzzzzz",
+              "XXzzzzzzzzzzzz",
+              "XXzzzzzzzzzzzz",
+              "..ZZZZZZZZZ..."
+            ],
+            "eyes": []
+          },
+          "popped": {
+            "art": [
+              "..yyyyyyyy....",
+              ".yYYyyxxxxx...",
+              "yyYXXXXXXXXXXz",
+              "yxxxxxxxxxxxxz",
+              "yXXXXXXXXXXXXz",
+              "yxxxxxxxxxxxxz",
+              "yXXXXXXXXXXXXz",
+              "yxxxxxxxxxxxxz",
+              "yXpXXXmmXXXpXz",
+              "xxxxxxxxxxxxxz",
+              "XXXXXXXXXXXXzz",
+              ".zzzzzzzzzzzz.",
+              "..ZZZZZZZZZZ.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "..yyyyyyyy..",
+            ".yYYyyxxxxx.",
+            "yyYXXXXXXXXz",
+            "yxxxxxxxxxxz",
+            "yXXXXXXXXXXz",
+            "yxxxxxxxxxxz",
+            "yXXXXXXXXXXz",
+            "yxxxxxxxxxxz",
+            "yXXXXXXmmXpz",
+            "xxxxxxxxxxxz",
+            "XXXXXXXXXXzz",
+            ".zzzzzzzzzz.",
+            "..ZZZZZZZZ.."
+          ]
+        },
+        "aura": [
+          {
+            "area": [0.1, 0.1, 0.9, 0.9],
+            "every": 900,
+            "colors": [
+              "#6CF29A",
+              "#B8FFD0"
+            ],
+            "size": [0.3, 0.5],
+            "life": 700,
+            "rise": 3,
+            "drift": 0.5,
+            "fade": 0.7,
+            "awake": true
+          }
+        ]
+      },
+      "colors": {
+        "X": "#15422A",
+        "x": "#0F3320",
+        "y": "#43D87A",
+        "Y": "#B8FFD0",
+        "z": "#0B2618",
+        "Z": "#071A10",
+        "m": "#6CF29A",
+        "p": "#2F9E5B",
+        "K": "#7CFF9E"
+      },
+      "eyes": {
+        "iris": "#7CFF9E",
+        "white": "#E6FFEE"
+      }
+    },
+    "jelly": {
+      "label": "Strawberry jelly",
+      "body": {
+        "art": [
+          "..JJJJJJJJJJ..",
+          ".JHHJJjjjjjjj.",
+          "JJHjjjjjjjjjjk",
+          "Jjjjjjjjjjojjk",
+          "Jjjjjjjjjjjojk",
+          "Jjjjjjjjjjjjjk",
+          "Jjjjjjjjjjjjjk",
+          "Jjjjjjjjjjjjjk",
+          "Jjpjjjmmjjjpjk",
+          "jjjojjjjjjjjjk",
+          "jjjjjjjjjojjkk",
+          ".kkkkkkkkkkkk.",
+          "..nnnnnnnnnn.."
+        ],
+        "variants": {
+          "lowres1": {
+            "art": [
+              ".JJJJJJJJJJjj.",
+              ".JJJJJJJJJJjj.",
+              "Jjjjjjjjjjjjjk",
+              "Jjjjjjjjjjjjjk",
+              "JjjKKjjjjKKjjk",
+              "JjjKKjjjjKKjjk",
+              "JjjKKjjjjKKjjk",
+              "JjjKKjjjjKKjjk",
+              "Jjjjjjjjjjjjjk",
+              "Jjjjjjjjjjjjjk",
+              "jkkkkkkkkkkkkk",
+              "jkkkkkkkkkkkkk",
+              ".nnnnnnnnnnnn."
+            ],
+            "eyes": []
+          },
+          "lowres2": {
+            "art": [
+              "JJJJJjjjjjjjjj",
+              "JJJJJjjjjjjjjj",
+              "JJJJJjjjjjjjjj",
+              "JJjjjjjjjjjjjj",
+              "JJjjjjjjjjjjjj",
+              "JJjjjjjjjjjjjj",
+              "JJKKKjjjKKKjjj",
+              "JJKKKjjjKKKjjj",
+              "JJKKKjjjKKKjjj",
+              "jjjjjjjjjjjkkk",
+              "jjjjjjjjjjjkkk",
+              "jjjjjjjjjjjkkk",
+              "..nnnnnnnnn..."
+            ],
+            "eyes": []
+          },
+          "popped": {
+            "art": [
+              "..JJJJJJJJ....",
+              ".JHHJJjjjjj...",
+              "JJHjjjjjjjjjjk",
+              "Jjjjjjjjjjojjk",
+              "Jjjjjjjjjjjojk",
+              "Jjjjjjjjjjjjjk",
+              "Jjjjjjjjjjjjjk",
+              "Jjjjjjjjjjjjjk",
+              "Jjpjjjmmjjjpjk",
+              "jjjojjjjjjjjjk",
+              "jjjjjjjjjojjkk",
+              ".kkkkkkkkkkkk.",
+              "..nnnnnnnnnn.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "..JJJJJJJJ..",
+            ".JHHJJjjjjj.",
+            "JJHjjjjjjjjk",
+            "Jjjjjjjjjjok",
+            "Jjjjjjjjjjjk",
+            "Jjjjjjjjjjjk",
+            "Jjjjjjjjjjjk",
+            "Jjjjjjjjjjjk",
+            "Jjjjjjjmmjpk",
+            "jjjojjjjjjjk",
+            "jjjjjjjjjokk",
+            ".kkkkkkkkkk.",
+            "..nnnnnnnn.."
+          ]
+        }
+      },
+      "colors": {
+        "J": "#FFA3B8",
+        "j": "#F2526F",
+        "k": "#D53A5A",
+        "n": "#B02848",
+        "o": "#FFC9D5",
+        "H": "#FFFFFF",
+        "p": "#FFD0DA"
+      },
+      "opacity": {
+        "J": 0.9,
+        "j": 0.86,
+        "k": 0.9,
+        "n": 0.92,
+        "o": 0.9
+      }
+    },
+    "ice": {
+      "label": "Ice cube",
+      "body": {
+        "art": [
+          "..IIIIIIIIII..",
+          ".IHHIIiiiiiii.",
+          "IIHiiiIiiiiiic",
+          "IiiiiiiiiiIiic",
+          "IiiiiiiiiiiIic",
+          "Iiiiiiiiiiiiic",
+          "Iiiiiiiiiiiiic",
+          "Iiiiiiiiiiiiic",
+          "Iipiiimmiiipic",
+          "iiIiiiiiiiiiic",
+          "iiiIiiiiiiiicc",
+          ".cccccccccccc.",
+          "..zzzzzzzzzz.."
+        ],
+        "variants": {
+          "lowres1": {
+            "art": [
+              ".IIIIIIIIIIii.",
+              ".IIIIIIIIIIii.",
+              "Iiiiiiiiiiiiic",
+              "Iiiiiiiiiiiiic",
+              "IiiKKiiiiKKiic",
+              "IiiKKiiiiKKiic",
+              "IiiKKiiiiKKiic",
+              "IiiKKiiiiKKiic",
+              "Iiiiiiiiiiiiic",
+              "Iiiiiiiiiiiiic",
+              "iccccccccccccc",
+              "iccccccccccccc",
+              ".zzzzzzzzzzzz."
+            ],
+            "eyes": []
+          },
+          "lowres2": {
+            "art": [
+              "IIIIIIIIiiiiii",
+              "IIIIIIIIiiiiii",
+              "IIIIIIIIiiiiii",
+              "IIiiiiiiiiiiii",
+              "IIiiiiiiiiiiii",
+              "IIiiiiiiiiiiii",
+              "IIKKKiiiKKKiii",
+              "IIKKKiiiKKKiii",
+              "IIKKKiiiKKKiii",
+              "iiiiiiiiiiiccc",
+              "iiiiiiiiiiiccc",
+              "iiiiiiiiiiiccc",
+              "..zzzzzzzzz..."
+            ],
+            "eyes": []
+          },
+          "popped": {
+            "art": [
+              "..IIIIIIII....",
+              ".IHHIIiiiii...",
+              "IIHiiiIiiiiiic",
+              "IiiiiiiiiiIiic",
+              "IiiiiiiiiiiIic",
+              "Iiiiiiiiiiiiic",
+              "Iiiiiiiiiiiiic",
+              "Iiiiiiiiiiiiic",
+              "Iipiiimmiiipic",
+              "iiIiiiiiiiiiic",
+              "iiiIiiiiiiiicc",
+              ".cccccccccccc.",
+              "..zzzzzzzzzz.."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "..IIIIIIII..",
+            ".IHHIIiiiii.",
+            "IIHiiiIiiiic",
+            "IiiiiiiiiiIc",
+            "Iiiiiiiiiiic",
+            "Iiiiiiiiiiic",
+            "Iiiiiiiiiiic",
+            "Iiiiiiiiiiic",
+            "Iiiiiiimmipc",
+            "iiIiiiiiiiic",
+            "iiiIiiiiiicc",
+            ".cccccccccc.",
+            "..zzzzzzzz.."
+          ]
+        }
+      },
+      "colors": {
+        "I": "#F1FCFF",
+        "i": "#BDEBF7",
+        "c": "#8ED3EA",
+        "z": "#6CB8D6",
+        "H": "#FFFFFF",
+        "m": "#2D5C78",
+        "K": "#2D5C78"
+      },
+      "eyes": {
+        "iris": "#2D5C78",
+        "white": "#FFFFFF"
+      },
+      "opacity": {
+        "I": 0.9,
+        "i": 0.84,
+        "c": 0.88,
+        "z": 0.9
+      }
+    },
+    "white": {
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFFFFF",
+        "B": "#F3F0EA",
+        "D": "#E6E1D9",
+        "d": "#D6CFC4",
+        "m": "#3A3632",
+        "K": "#2A2622"
+      }
+    },
+    "black": {
+      "colors": {
+        "H": "#3F3F47",
+        "L": "#2D2D33",
+        "B": "#26262B",
+        "D": "#202024",
+        "d": "#1A1A1D",
+        "m": "#D9D4CC",
+        "K": "#F3F0EA"
+      }
+    }
+  }
+}

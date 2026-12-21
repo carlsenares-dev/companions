@@ -1,0 +1,72 @@
+# Builds and checks the website embed (web/README.md) in headless Chrome, and keeps the built
+# file as an artifact.
+#
+# Runs only when started by hand (Actions tab, "Run workflow"); the same checks run locally.
+name: Website embed
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install esbuild
+        working-directory: web
+        run: npm ci
+
+      - name: Build
+        run: node web/build.mjs
+
+      - name: Find Chrome
+        run: |
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          # The checks keep Chrome's sandbox on. Only where this runner can't give Chrome one does it
+          # start without (COMPANIONS_NO_SANDBOX).
+          if ! timeout 60 "$chrome" --headless=new --disable-gpu --user-data-dir="$(mktemp -d)" --dump-dom about:blank > /dev/null; then
+            echo "::warning::Chrome could not start with its sandbox here; the checks run it without."
+            echo "COMPANIONS_NO_SANDBOX=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check the embed
+        run: node web/check.mjs --no-build --shots "$RUNNER_TEMP/shots/embed"
+
+      - name: Check the page world
+        run: node web/check-world.mjs --out "$RUNNER_TEMP/shots/world"
+
+      - name: Keep the built file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: companions-web
+          path: |
+            web/dist/companions.min.js
+            web/dist/companions.min.js.map
+          if-no-files-found: error
+
+      - name: Keep the screenshots of a failed check
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: companions-web-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

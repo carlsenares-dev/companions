@@ -1,0 +1,519 @@
+# Companions on a website
+
+One script tag puts the companions on any web page. They find places to stand on the page's own
+headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
+and then get together. Visitors can pick them up and change them in a small settings sheet. The
+script and the folder next to it hold every companion and need nothing else: no dependencies, no
+build step on your side, no account, no cookies. A page loads only the script (109.9 kB gzip) and
+the files of those on screen (0.4–56.7 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (23.3 kB gzip) and, opening
+them, every design, for the pictures and descriptions (190.4 kB gzip). These sizes were measured
+with all 127 companions.
+
+The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
+
+## Add them to a site
+
+Put the script and its folder `companions/` side by side on your site, and add one tag, in the
+`<head>` or at the end of the `<body>`:
+
+```html
+<script defer src="/companions/companions.min.js" data-companions="bit,chrome"></script>
+```
+
+That's all. A round button in the bottom-left corner opens the settings.
+
+**The files.** Every version is published at
+`https://carlsenares-dev.github.io/companions/v<version>/`: `companions.min.js` (with its source map,
+`companions.min.js.map`) and the folder `companions/` with one file per companion, one with every
+design and the parts they share. Copy the script and the whole folder, or build them yourself (see
+[Building](#building)). The script loads its files from the folder next to wherever it was loaded
+from, so keep them together. Serving them from your own site is best: it keeps working when GitHub
+doesn't, and a strict Content-Security-Policy needs nothing more.
+
+**Loading it from GitHub Pages.** You can also point the tag at the hosted file. Version folders
+never change, so you can pin the file with its hash:
+
+```html
+<script defer src="https://carlsenares-dev.github.io/companions/v0.1.0/companions.min.js"
+  integrity="sha384-…" crossorigin="anonymous" data-companions="bit,chrome"></script>
+```
+
+To get the hash of a version:
+
+```sh
+curl -s https://carlsenares-dev.github.io/companions/v0.1.0/companions.min.js | openssl dgst -sha384 -binary | openssl base64 -A
+```
+
+Then put `sha384-` in front of what it prints. The hash covers the script only: the companions'
+files it loads from its folder aren't covered (a browser can't check a hash for a file a script
+imports itself), so serve them from your own site where that matters. A page with a
+Content-Security-Policy also needs `https://carlsenares-dev.github.io` in its `script-src` (the
+companions' files load as module scripts; GitHub Pages allows that from any site).
+
+## Options
+
+### The tag
+
+| Attribute | What it does |
+|---|---|
+| `data-companions="bit,chrome"` | Who comes, as a comma-separated list of ids (the folder names in [`companions/`](../companions/index.json)). Unknown ids are left out with a warning in the console. Without it, Bit (the app's face) comes alone. Phones get only the first one. |
+| `data-size="4"` | The pixel scale, 3 to 8. The default is 4. Phones use 3 instead (see `phone` below). |
+| `data-activity="calm"` | How lively they are: `lively`, `normal`, `calm` (the default), `chill` or `background`. |
+| `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
+| `data-language="de"` | The page's language: the settings' "like the browser" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
+| `data-scroll="ride"` | Keep companions with their page spots, even off screen. The default, `fall`, lets them fall onto what is below when a spot leaves the screen. Unknown values warn once and use `fall`. |
+| `data-settings-button="false"` | No round button. Use your own: any element with `data-companions-settings` opens the settings. |
+| `data-storage="mysite"` | Keep the visitor's choices under another name than `companions` (see [Privacy](#privacy)). |
+| `data-autostart="false"` | Don't start on their own: your script calls `Companions.start(options)`. |
+
+The tag's `nonce`, if it has one, is used for the styles (see [Content-Security-Policy](#content-security-policy)).
+
+### Starting them from a script
+
+With `data-autostart="false"`, a script after the tag starts them. Its options win over the
+tag's attributes:
+
+```js
+await Companions.start({
+  companions: ['ares', 'chrome', 'ferris'],
+  looks: { ares: { skin: 'golden' } },        // Golden God, unless the visitor chose otherwise
+  size: 4,                      // 3 to 8
+  activity: 'calm',
+  gatherings: 'rarely',
+  scroll: 'ride',
+  spots: { ares: { on: '#name', at: 0.85 }, chrome: { on: '#search', rest: 'sit' } },
+  settingsButton: true,
+  storage: 'companions',
+  phone: { companions: ['ares'], size: 3, spots: { ares: { on: '#name' } } },
+});
+```
+
+Every option is optional. `phone.companions` replaces the first-one-only rule on phones, and
+`phone.size` the phone size. `nonce` gives the styles a nonce where there is no tag to take it
+from (see [As a module](#as-a-module)). A phone is a narrow screen (600 CSS pixels or less) or a touch screen
+as the main pointer, so touch tablets count as phones too.
+
+| Script option | What it does |
+|---|---|
+| `language: 'de'` | The page's language, as `data-language`. |
+| `scroll: 'ride'` | Ride along with page spots, including off screen, in Moving and Still. The default is `'fall'`; an unknown value warns once and uses it. Also available as `data-scroll`. |
+| `spots: { ares: { on: '#name', at: 0.85, rest: 'stand' } }` | Opening spots by companion id. `on` is a CSS selector (its first match) or an element: above a heading's first line, otherwise on its own box's top edge (a heading with a box of its own, like a background, falls back to that box's top edge). `at` is a fraction from 0 to 1 (default 0.5, kept inside the spot's ends). `rest` is `'stand'` (default) or `'sit'`; headings and other standing-only spots make it stand. Used only at the start, without a puff or hop, including in Still. Missing, covered, off-screen, too small or occupied spots use the usual opening choice instead, which leaves the other companions' chosen spots free. Unknown ids, invalid selectors and selectors matching nothing warn once; off-screen or too small spots don't. Scripts only. |
+| `phone: { spots: { ares: { on: '#phone-name' } } }` | Opening spots for phones instead of `spots`. Without it phones use `spots` too. Starting spots are never saved; companions brought later choose their usual spots. Scripts only. |
+| `looks: { ares: { skin: 'golden' } }` | Starting looks by companion id: any of `skin`, `outfit: { head, body }`, `size` (a relative step from −2 to 2) and `parachute: { color, pattern }`. Leaves `does` alone. Unknown ids, skins and outfits are skipped with one console warning each; a skin or outfit is checked when its design loads. Scripts only; there is no tag attribute. |
+
+`start()` returns a promise of the API. While they run (or are starting), calling it again
+returns the same start and ignores the new options. To start with other options, `await
+Companions.destroy()` first.
+
+### Which settings win
+
+From weakest to strongest: the built-in defaults, then the page's options (the tag or `start()`),
+then the visitor's own choices in the settings sheet or through `setOptions`, `setOnScreen` and
+`setCompanion`. Once a visitor has changed who is on the
+page, their list wins: a companion you add to the tag later doesn't appear for them.
+`Companions.reset()` forgets their choices. Nothing is saved until the visitor changes
+something, so a page's new options reach every visitor who never did.
+
+For each companion, the built-in looks come first, then the page's `looks[id]`, then the visitor's
+saved `companion.<id>` settings. Outfit and parachute fields merge. The page's looks are never
+saved: changing them later reaches every visitor who never changed that companion. Once the
+visitor changes it in the sheet or through `setCompanion`, its settings are saved as usual.
+`getCompanion(id)` returns the looks in effect, including for one brought later by `load()` or
+`setOnScreen()`. `reset()` brings back the page's looks too.
+
+## A menu of your own: `window.Companions`
+
+The script makes `window.Companions`. Deferred scripts after the tag can use it straight away.
+
+| Name | What it does |
+|---|---|
+| `version` | The version of the script, like `'0.1.0'`. |
+| `start(options)` | Starts them (see above). Returns a promise of the API. |
+| `destroy()` | Takes everything away again: the overlay, the listeners, the frames. Returns a promise. |
+| `pause()`, `resume()` | Your own pause, for a video playing, say: everything holds still until `resume()`. |
+| `reset()` | Forgets the visitor's choices and starts again with the page's options. |
+| `openSettings(opener)`, `closeSettings()` | Opens or closes the settings sheet. Focus goes back to `opener` (an element) when it closes. |
+| `on(name, callback)` | Listens to an event (below). Returns a function that stops listening. |
+| `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page. |
+| `setOptions(changes)` | Changes any of `size`, `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
+| `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. |
+| `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, does }`. `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` object replaces the old one). |
+| `getCompanions()` | Every id in the script. |
+| `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
+| `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
+| `groups()` | The group names in the order the settings show them (Originals, Critters, Holidays, Apps, Mascots, Classics, Mythology). |
+| `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
+| `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
+| `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
+| `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
+| `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
+| `regions()` | Where they are now, in viewport pixels, and how they are: `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
+| `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
+| `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
+| `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
+| `showMe(id, key, { with })` | It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. |
+| `hold(id, on)` | `hold(id)` keeps it where it is, for a bubble over it, say: it starts nothing new of its own (it still rides along when the page scrolls) until `hold(id, false)`. Returns whether it's on hold: `false` when it isn't free. The hold ends by itself when the visitor picks it up or changes Motion, when its place goes away, when it leaves the page, and on `destroy()`; `onHold` in `regions()` then turns `false`. |
+
+Everything from `getOptions()` down throws while they aren't running. Ids that don't exist throw
+too, and so do `skins`, `outfits`, `drawPortrait`, `getCompanion` and `setCompanion` for one whose
+design hasn't loaded yet (those on the page always have theirs; `load()` brings the others).
+
+Events:
+
+| Event | Gets |
+|---|---|
+| `start` | The API, once they run (again after `reset()`). |
+| `click` | `{ id }` when a companion is clicked or tapped (pressed and let go without dragging), before its own reaction: hearts and a hop, or waking up. Dragging does not fire it. |
+| `change` | `{ type: 'onScreen', id, on }`, `{ type: 'companion', id }` (its looks or what it does), `{ type: 'loaded', ids, moves }` (their designs arrived; with `moves`, their abilities too), `{ type: 'visit', id, on }` (one came for a Show me, or left again) or `{ type: 'options' }` (also once a language's texts are in). |
+| `settings` | `{ open }` when the settings sheet opens or closes. |
+| `hitRegions` | The same list as `regions()`, after every frame. |
+| `frame` | The animation time of every frame. |
+| `destroy` | Nothing, once they are gone. |
+
+A small menu of your own, with a portrait, the skins and an on/off button for each companion:
+
+```html
+<script defer src="/companions/companions.min.js" data-companions="clawd" data-settings-button="false"></script>
+<script defer src="/js/companion-menu.js"></script>
+...
+<button type="button" data-companions-settings>More settings</button>
+<div id="companion-menu"></div>
+```
+
+```js
+// companion-menu.js
+const menu = document.getElementById('companion-menu');
+
+function render() {
+  menu.replaceChildren(...Companions.designs().map(design => {
+    const portrait = document.createElement('canvas');
+    portrait.width = portrait.height = 64 * devicePixelRatio;  // it draws as big as fits
+    portrait.style.width = portrait.style.height = '64px';    // style properties are fine under a CSP
+    Companions.drawPortrait(portrait, design.id);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = design.name;
+    toggle.setAttribute('aria-pressed', String(design.onScreen));
+    toggle.addEventListener('click', () => Companions.setOnScreen(design.id, !design.onScreen));
+
+    const skins = Companions.skins(design.id).map(skin => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.title = skin.label;
+      chip.style.background = skin.swatch;
+      chip.addEventListener('click', () => Companions.setCompanion(design.id, { skin: skin.key }));
+      return chip;
+    });
+
+    const item = document.createElement('div');
+    item.append(portrait, toggle, ...skins);
+    return item;
+  }));
+}
+
+// Every design first (one file), for the portraits and skins of those not on the page.
+Companions.on('start', () => Companions.load().then(render));   // also after reset()
+Companions.on('change', render);   // the settings sheet changes things too
+```
+
+A bubble of your own over a companion, which stays put while the bubble shows. Give the bubble's
+element `data-companions-ignore`: otherwise the companions take it for part of the page, and the
+speaker loses the room above its spot, falls, and the hold ends.
+
+```js
+const speaker = Companions.regions().find(r => r.free);
+if (speaker && Companions.wave(speaker.id)) Companions.hold(speaker.id);
+const off = Companions.on('hitRegions', list => {
+  const r = list.find(q => q.id === speaker.id);
+  if (!r || r.asleep || !r.onHold) { hideBubble(); off(); }   // picked up, gone, Motion changed...
+  else placeBubble(r);                                        // above r.y, in the middle of r.x .. r.x + r.width
+});
+// When your bubble closes: Companions.hold(speaker.id, false);
+```
+
+A deferred script after the tag runs before the companions have started, so `start` reaches it.
+A script that may run later can `await Companions.start()`: while they run, it returns the same
+start.
+
+## Page hints
+
+The companions find their places on their own. A few attributes help where the page knows better:
+
+- `data-companions-surface` on an element: its top edge is a good place to stand, even without a
+  visible box.
+- `data-companions-ignore` on an element: leave it and everything inside it alone.
+- `data-companions-settings` on any element, also one added later: a click on it opens the
+  settings.
+
+They never stand inside text fields, editors (`contenteditable`, `textarea`, CodeMirror, Monaco,
+Ace) or code blocks, and never where their body would cover text or a control. On a heading they
+stand (never sit) just above its letters, accents included; at the end of a line one sits right
+after the last word (a wide one keeps its whole body off it), never further along the empty line; a
+hat counts toward the room a companion needs. On a search
+field, or a button or box whose content starts right under its top edge, they stand too, so no
+legs hang over its label or icon. A search field's
+inside is a place only while it's empty and not focused. Hidden elements and anything with
+`aria-hidden="true"` are left out. Something on top that paints nothing (an empty link stretched
+over a whole card or tile to make it one link) doesn't hide what is under it. When you scroll, a
+companion rides along with its place. By default, when the place leaves the screen, it falls or
+parachutes onto what is below (in Still it reappears instead). With `scroll: 'ride'` it stays with
+the place off screen and returns with it: see [How they behave](#how-they-behave).
+
+They appear on the page's own places and prefer them while they roam. They walk across the bottom
+edge of the window on their way somewhere, but stay there (stand around, sit, nap, pull out a bed
+or throw a party) only where nothing on the page passes under it, like wide side margins;
+elsewhere they move on. A fixed bar along the bottom, at least 70% of the width, becomes that
+bottom edge.
+
+Autonomous idle moves also respect the free height above their spot. The engine measures their
+body poses, jumps and props from the real drawing code; a wheel or rain cloud that would reach
+into content above is left out of the idle choice. The drawing must also stay within the
+surface span whose room was measured. Brief particle effects (hearts, sparkles, puffs) do not
+restrict the choice. With nothing that fits they carry on with their ordinary small fidgets.
+Hosts/spots without room measurements keep their existing behavior. For regeneration and the
+conservative handling of group/travelling idles, see [Measuring idle reach](../runtime/README.md#measuring-idle-reach):
+
+```sh
+node tools/idle-reach.mjs          # regenerate engine/idle-reach-data.js in plain Node
+node tools/idle-reach.mjs --check  # fail if the table or its source stamp is stale
+```
+
+Those that float (Moby Dock, Mallow, Spark and Cupid) now and then fly around
+slowly in the page's empty parts, wide margins and gaps, keeping their whole body off text,
+controls, images and boxes; when the page scrolls something under one, it moves on. Not while a
+modal dialog is open on the page.
+
+## Content-Security-Policy
+
+The script works under a strict policy, like `default-src 'self'`: no inline scripts, no inline
+styles, no `eval`, no fetches, no images or fonts. It loads its companions' files as module scripts
+from its own folder, so served from your own site, `script-src 'self'` is all it needs. Its styles go in a constructable stylesheet inside its own
+shadow root, and positions are set as style properties; a policy allows both without
+`'unsafe-inline'`.
+
+Older browsers without constructable stylesheets (Safari before 16.4) get a `<style>` element
+instead. For those, give the tag a nonce and allow it for styles too:
+
+```html
+<script defer nonce="r4nd0m" src="/companions/companions.min.js"></script>
+```
+
+```text
+Content-Security-Policy: script-src 'self' 'nonce-r4nd0m'; style-src 'self' 'nonce-r4nd0m'
+```
+
+The nonce must be new on every page load, like any nonce.
+
+## Privacy
+
+No cookies, no tracking, and nothing is sent anywhere: the script makes no network requests at
+all. A visitor's choices stay in their own browser, and only once they change something:
+
+- `localStorage`: `companions.onScreen`, `companions.size`, `companions.activity`,
+  `companions.companion.<id>` (each one's looks, behavior and what it does), `companions.language`
+  (the language picked in the settings) and how the settings look: `companions.panel.theme`,
+  `.panel.colors`, `.panel.list`, `.panel.density` and `.panel.columns`. Older versions also kept
+  `companions.gatherings` and `companions.panel.tab`; they are no longer read, and `reset()`
+  removes them with the rest.
+- `sessionStorage`: `companions.motion`, the Pause choice, for this visit only.
+
+`data-storage="mysite"` puts them under `mysite.` instead. Where site data is blocked (some
+private windows), the choices are kept in memory until the page closes. `Companions.reset()`
+removes them.
+
+## How they behave
+
+- **Hidden tab:** while the tab is in the background, everything stops: no drawing, no timers.
+  They carry on where they were when it comes back.
+- **Reduced motion:** for visitors whose system asks for reduced motion, they start Still, until
+  the visitor picks Moving in the settings.
+- **Scrolling with `scroll: 'ride'`:** companions stay attached to their page spots, sliding out
+  of view and back with the page. The window clips the drawing at its edges, without a fade.
+  Out of view they wait, starting no trips, parties or games, and aren't `free`. Sitting, standing
+  and lounging keep their resting pose; sleepers wake. A walk or flight ends on its destination
+  when it scrolls away, then waits there too. Something on top of its spot (a modal dialog and its
+  backdrop, a banner) works the same way: it waits on the spot out of sight and is back there when
+  the spot shows again. This also works in Still. If the element is gone,
+  or its spot is unusable when it returns, the companion waits out of sight; once the page is
+  quiet it fades in at the nearest free spot, or keeps waiting if there is none. Spots on the
+  bottom edge of the window keep their usual rules. Picking one up and letting go still works
+  as usual. Without this option scrolling keeps its usual behavior.
+- **Nowhere to stay:** they stay on the bottom edge of the window only where nothing passes under
+  it. With no such stretch and no free place on the page either (a dialog covers everything, say),
+  a companion fades out instead of standing over the page, and fades back in at the first place
+  that turns up.
+- **Still:** they do nothing of their own: no walking, hopping, falling or flying, no parties, no
+  moving skins. They sit or stand on the page's own places (the ones they use while moving, where
+  they fit and cover nothing) and ride along with them as the page scrolls, like a picture in the
+  text. With the default `scroll: 'fall'`, when a place leaves the screen or loses its room, the
+  companion is gone at once; once the page has stopped scrolling for a moment, it appears at the
+  free place nearest to where it was,
+  fading in (no trip there). The bottom edge of the window only where nothing passes under it, as
+  the last resort; with no free place at all it waits out of sight and comes back when one is
+  free. It never stands over text, links, buttons or fields. Visitors can still pick one up: let
+  go, it goes straight to the nearest place, without a fall. Choosing Still, each takes its place
+  the same way; back to Moving, they carry on from where they are.
+- **Show me:** every action on a companion's page in the settings has a Show me button: it does
+  it now, once (`showMe()` above). In Moving it simply plays. In Still it plays too, moving skins
+  and all; then they hold still again, each where it can stay (one that can't takes the nearest
+  free place, as when Still is chosen). In Hidden they all show for the move, the others holding
+  still as in Still, and are hidden again once it's over. One that came only for the move leaves
+  again in a puff in Still and Hidden, and walks off in Moving.
+- **Pause:** the settings sheet has Moving, Still and Hidden. The choice lasts for the visit.
+  Beside it a globe picks the language: like the browser, or one of ten. The sheet is the shared
+  menu (`ui/panel.js`, `runtime/README.md`) in its own colors (light or dark like the system, or
+  as picked under Look and language), a window in the middle on a computer and a sheet along the
+  bottom on a phone, where the list of companions comes first and a companion's page over it.
+- **Phones:** one companion at size 3 (unless `phone` says otherwise). Touching a companion holds
+  it instead of scrolling the page. They stand above the browser's toolbars. While the visitor
+  types in a field they keep still, and the on-screen keyboard doesn't push them over the field.
+- **Clicks:** a click on a companion stays with the companion and never reaches the element under
+  it. Everywhere else the page gets its clicks, scrolling, hover and text selection as before.
+- **30 frames a second**, to be light on batteries. Moves take as long as they should.
+- **Printing:** they are not printed.
+- **One copy per page:** a second copy of the script only warns in the console.
+- **What it adds to the page:** one `<companions-overlay>` element (its shadow root holds the
+  canvas, the settings button and the sheet) and a hidden `<companions-probe>` in `<html>` that
+  reads the phone's safe areas. `destroy()` removes both.
+
+## As a module
+
+The source runs unbundled as ES modules, from a copy of this repository on any static server:
+
+```js
+import Companions from '/companions/web/embed.js';
+
+await Companions.start({ companions: ['clawd', 'chrome'] });
+```
+
+A module has no tag, so it reads no `data-` attributes and doesn't start on its own: call
+`start()` yourself. Unbundled, every design is fetched from `companions/` at the start (and the
+abilities of those on screen from `engine/abilities/` when they come), so `companions/`, `engine/`,
+`runtime/`, `ui/` and `web/` must be served next to each other.
+
+The page world works on its own too, for a host of your own (see the
+[runtime's host API](../runtime/README.md)):
+
+```js
+import { createPageWorld } from '/companions/web/page-world.js';
+
+const world = createPageWorld({ root: document, exclude: [myOverlay] });
+```
+
+Pass your own overlay in `exclude`, so the companions don't stand on it. The world's coordinates
+are viewport pixels: the canvas must be `position: fixed` at 0, 0 and as big as the layout
+viewport.
+
+## For contributors
+
+### Files
+
+| File | What it does |
+|---|---|
+| `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
+| `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
+| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. |
+| `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
+| `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
+| `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
+| `sheet.js` | The settings sheet: the shared menu (`ui/panel.js`) in a dialog, with its head: the Pause control, the language and close. |
+| `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
+| `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
+| `clock.js` | The 30-frames-a-second clock. |
+| `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
+| `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
+| `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
+| `check.mjs` | The embed's check in headless Chrome. |
+| `check-world.mjs` | The page world's check on the fixture pages. |
+| `test/` | The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
+| `demo/` | The demo page (the GitHub Pages front page). |
+| `dist/` | The build's output (not in git). |
+
+### Building
+
+```sh
+cd web && npm ci && cd ..                # once: esbuild, pinned in package.json
+node web/build.mjs                       # web/dist/companions.min.js, its .map and web/dist/companions/
+node web/build.mjs --only clawd,chrome   # with just these
+node web/build.mjs --out <file>          # the script somewhere else (its folder companions/ next to it)
+```
+
+The script is a classic script (one tag, `window.Companions` right away) with the engine, the
+runtime, the sheet, the page world and the list of every companion: ids, names and groups, what a
+page's menu needs before any design is here (descriptions are in the designs). Each companion's
+file is an ES module with its design and the abilities it uses, and the designs its abilities draw
+(Hades brings Cerberus); what several of them use is in shared files, and the engine they import is
+the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
+far) are a file of their own too, loaded only when that language is in use. The build empties `companions/` first, but only a folder
+it made itself (it leaves a `.companions-build` file in it).
+
+It prints the sizes and budgets (the script, the designs, the biggest companion with what it
+shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
+or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
+190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
+up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
+the limit after reviewing the size and documenting new headroom here. The designs already weigh
+more than the main script; loading them by group is the next step if menu loading becomes slow.
+The version is in two places
+that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
+
+### Checks
+
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+
+```sh
+node web/check.mjs                           # builds, then checks the embed under a strict CSP
+node web/check.mjs --no-build --shots <dir>  # with the file already built; screenshots there
+node web/check-world.mjs                     # the page world on every fixture page
+node web/check-world.mjs --only article,sticky --out <dir>
+node web/check-world.mjs --only glyphs       # companions on headings and line ends change no pixel of the text
+node web/test/floor.mjs                      # time covering text or controls, and on the bottom edge (3 minutes)
+node web/test/floor.mjs --still --only portfolio   # the same in Still, on one page
+node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,portfolio   # with fliers
+```
+
+`check.mjs` drives the test pages with real mouse, touch and key input: clicks on and next to
+companions, the settings sheet, a hidden tab, 30 frames a second, reduced motion, blocked storage,
+phones, a second copy of the script, `destroy()` and `reset()`, `hold()` and `asleep`. Still runs on
+the blog, docs and portfolio fixtures at 1280×800, 1440×900 and on a phone while the check scrolls
+through the page and back: nothing under a companion may be a word, a field or a control's icon
+(every third frame), and positions may only stay, ride along with the page or change while out of
+sight (every frame); then switching Moving and Still, and letting go of one in Still.
+`check-world.mjs` checks what the page world finds and leaves out on 16 fixture pages, desktop and
+phone, and lets the companions live on each for a while; on the glyphs page it puts 17 companions
+on headings and line ends set in many fonts and checks that no pixel of the text changes, at 1x and
+2x (`--only glyphs` runs just that). Both serve every file with a strict Content-Security-Policy and
+fail on any console error or policy violation. In a restricted test runner only,
+`COMPANIONS_NO_SANDBOX=1` starts Chrome without its sandbox.
+
+To look at a page yourself, build, then run `python tools/serve.py` and open
+<http://127.0.0.1:8765/web/demo/>, or a fixture with the page world drawn over it, like
+<http://127.0.0.1:8765/web/test/world/article.html?debug>. The fixtures' test host also takes
+`?companions=clawd,chrome`, `?size=4` and `?still` (they stay where they are put).
+
+### Releases and GitHub Pages
+
+`.github/workflows/web.yml` builds and checks the embed and keeps the built file as an artifact.
+It runs only when started by hand (Actions tab, "Run workflow"); the same checks
+(`node web/check.mjs`, `node web/check-world.mjs`) run locally.
+
+To publish a version:
+
+1. Set the new version in `web/package.json` and `VERSION` in `web/embed.js`, and merge that to
+   `main`.
+2. Tag that commit `web-v<version>` and push the tag:
+   `git tag web-v0.1.0 && git push origin web-v0.1.0`.
+
+`.github/workflows/web-release.yml` then checks that the tag matches `package.json`, builds,
+runs both checks and adds the folder `v<version>/` to the `gh-pages` branch: `companions.min.js`,
+its `.map` and the demo. It never changes or removes a version folder that is already there (a
+tag for an existing version fails). The front page is the demo, pointing at the newest version.
+The job summary shows the file's `integrity` hash for the docs.
+
+Web versions are tagged `web-v…` and don't make a GitHub Release: the desktop app will read the
+repository's latest release for its updates, and a web version must never become it.
+
+GitHub Pages serves it once it is switched on: Settings → Pages → Deploy from a branch →
+`gh-pages`, folder `/ (root)`.

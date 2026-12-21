@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { BoundsCanvas } from './lib/bounds-canvas.mjs';
+import { recordIdle, loadAbilities } from './lib/idle-recording.mjs';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
+
+const { idleFitsRoom } = await import('../engine/idle-room.js');
+const { IDLE_REACH } = await import('../engine/idle-reach-data.js');
+const { env, wait } = await import('../engine/core.js');
+const { registerAbilities } = await import('../engine/abilities.js');
+const fx = await import('../engine/particles.js');
+const { makeCompanion, cast } = await import('../engine/companion.js');
+const designs = Object.fromEntries(await Promise.all(['hamster', 'snail', 'easter-bunny'].map(async id =>
+  [id, JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url)))])));
+await loadAbilities(designs);
+
+test('recorder transforms offscreen ink, clips, and ignores transparent pixels', () => {
+  const source = new BoundsCanvas(), ctx = new BoundsCanvas().getContext('2d');
+  source.width = source.height = 20;
+  source.ctx.fillRect(2, 4, 3, 6);
+  ctx.fillStyle = 'transparent'; // drawImage ignores the current fill style.
+  ctx.translate(30, 40); ctx.rotate(Math.PI/2); ctx.drawImage(source, 0, 0, 20, 20);
+  assert.deepEqual(ctx.bounds.map(Math.round), [20, 42, 26, 45]);
+  ctx.reset(); ctx.beginPath(); ctx.rect(0, 0, 10, 10); ctx.clip(); ctx.fillRect(5, -5, 10, 10);
+  ctx.fillStyle = '#ffffff00'; ctx.fillRect(-100, -100, 200, 200);
+  assert.deepEqual(ctx.bounds, [5, 0, 10, 5]);
+  ctx.clearRect(5, 0, 1, 1);
+  assert.deepEqual(ctx.bounds, [5, 0, 10, 5], 'partial clears must not discard remaining ink');
+  assert.throws(() => { ctx.shadowBlur = 10; }, TypeError);
+  ctx.reset(); ctx.beginPath(); ctx.ellipse(0, 0, 10, 2, Math.PI/2); ctx.fill();
+  assert.deepEqual(ctx.bounds.map(Math.round), [-2, -10, 2, 10]);
+});
+
+test('shared PRNG is identical to the gallery original', () => {
+  let state = seedOf('hamster:hamsterwheel');
+  const random = randomFrom(state);
+  for (let i = 0; i < 1000; i++) {
+    state = (state + 0x6D2B79F5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    assert.equal(random(), ((t ^ (t >>> 14)) >>> 0) / 4294967296);
+  }
+});
+
+test('picker preserves unknown room and checks missing data, scale, span, hats', () => {
+  const me = makeCompanion(designs.hamster, 4);
+  env.S = 4; env.unit = 1;
+  const q = { x1: 0, x2: 1000, y: 500 };
+  me.x = 500; me.y = q.y;
+  me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  assert.equal(idleFitsRoom(me, 'unmeasured'), true);
+  q.room = null; assert.equal(idleFitsRoom(me, 'unmeasured'), true);
+  q.room = 1000; assert.equal(idleFitsRoom(me, 'unmeasured'), false);
+  const entry = IDLE_REACH.hamster.hamsterwheel;
+  assert.equal(entry.local, true);
+  for (const s of [2,4,8]) {
+    env.S = me.s = s; q.room = entry.up*s;
+    assert.equal(idleFitsRoom(me, 'hamsterwheel'), true);
+    q.room -= 0.01; assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
+  }
+  env.S = me.s = 4; q.room = 72;
+  assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
+  q.room = 1000; q.x1 = me.x-entry.left*4+0.01;
+  assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
+  q.x1 = 0; q.x2 = me.x+entry.right*4-0.01;
+  assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
+  q.x2 = 1000; q.room = entry.up*4; me.outfit.head = 'tophat';
+  assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
+  me.outfit.head = 'none'; me.s = 2; q.room = entry.up*2;
+  assert.equal(idleFitsRoom(me, 'hamsterwheel'), false, 'text shrinking must cover screen-sized props');
+});
+
+test('solo recordings cannot authorize group branches on measured spots', () => {
+  const me = makeCompanion(designs.snail, 4), other = makeCompanion(designs.hamster, 4);
+  env.S = 4; me.x = 500;
+  const q = { x1: 0, x2: 1000, y: 500, room: 1000 };
+  me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  assert.equal(idleFitsRoom(me, 'rainshower'), true);
+  cast.push(other); assert.equal(idleFitsRoom(me, 'rainshower'), false);
+  delete q.room; assert.equal(idleFitsRoom(me, 'rainshower'), true);
+});
+
+test('real drawings include runaway wheel, cloud and jumping body; recordings repeat', async () => {
+  const normal = await recordIdle(designs.hamster, 'hamsterwheel', { seed: 0 });
+  const runaway = await recordIdle(designs.hamster, 'hamsterwheel', { seed: 2 });
+  assert.equal(normal[0], 28);
+  assert.ok(runaway[0] > normal[0], 'rotated body counts above the wheel');
+  assert.deepEqual(await recordIdle(designs.hamster, 'hamsterwheel', { seed: 2 }), runaway);
+  assert.ok((await recordIdle(designs.snail, 'rainshower'))[0] >= 30, 'cloud prop counts');
+  assert.ok((await recordIdle(designs['easter-bunny'], 'binky'))[0] > 25, 'jumping body counts');
+});
+
+test('high drifting particles do not enlarge the idle envelope', async () => {
+  registerAbilities({ 'reach-test-particles': { async idle(g) {
+    fx.heart(g.me.x, g.me.y - 100*g.me.s, g.me.s);
+    await wait(600, g);
+  } } });
+  const bounds = await recordIdle(designs.hamster, 'reach-test-particles');
+  assert.ok(bounds[0] < 20, 'only the body should count, not the heart far above it');
+});

@@ -1,0 +1,1090 @@
+{
+  "id": "hades",
+  "name": "Hades",
+  "group": "Mythology",
+  "about": "Hades, the Greek god of the underworld: a crown of black iron burning with blue-green underworld fire, pale skin, glowing eyes, a black beard, dark robes and cloak, and his two-pronged bident. Six outfits of his own: Pluto, Lord of Riches, Helm of Darkness, Styx, Elysium and Tartarus.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......O......",
+      "..O..OIO..O..",
+      ".OAO.AIA.OAO.",
+      ".kKk.kKk.kKk.",
+      ".KKKKKKKKKKK.",
+      "NKjKjKAKjKjKN",
+      "NNnTTTTTTTnNN",
+      "NNSnnSSSnnSNN",
+      "NNsSSSsSSSsNN",
+      "NNSsSSsSSsSNN",
+      "NNSYYsSsYYSNN",
+      "NNSYSyyySYSNN",
+      "kNsSYYXYYSsNk",
+      "kKKsYXYXYsKKk",
+      "jkKhBYXYBhKkj",
+      "..hBBBYBBBh..",
+      "..RRRgGgRRR..",
+      "..bBhBGBhBb.."
+    ],
+    "palette": {
+      "H": "#8466B5",
+      "h": "#5B4583",
+      "B": "#3B2A55",
+      "b": "#281C3B",
+      "d": "#170F24",
+      "K": "#16151D",
+      "k": "#3E3D4E",
+      "j": "#5C5B70",
+      "T": "#E2E6F0",
+      "S": "#C3C8D8",
+      "s": "#8E95AD",
+      "N": "#1C1A24",
+      "n": "#0D0C12",
+      "Y": "#24222C",
+      "y": "#0E0D12",
+      "X": "#3E3C4A",
+      "R": "#A3213F",
+      "r": "#5E0F24",
+      "V": "#1A1726",
+      "v": "#0F4A44",
+      "W": "#3A3448",
+      "w": "#221E2C",
+      "M": "#C9CFDC",
+      "m": "#7E859C",
+      "I": "#E6FFF6",
+      "O": "#8DFFE0",
+      "A": "#2FE3BE",
+      "C": "#13A88F",
+      "Z": "#0B5C55",
+      "G": "#5CF0D0",
+      "g": "#1E9C8A"
+    },
+    "main": "B",
+    "eyes": {
+      "style": "block",
+      "at": [
+        [
+          3,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "white": "#3CF2CF",
+      "iris": "#F0FFFB",
+      "lid": "@s"
+    },
+    "arms": {
+      "style": "block",
+      "row": 14,
+      "at": 2,
+      "width": 2,
+      "length": 4,
+      "sleeve": 2,
+      "color": "#35264A",
+      "hand": "#D6DAE6",
+      "art": [
+        "hB",
+        "hB",
+        "bB",
+        "SS"
+      ],
+      "grip": "bident",
+      "wrist": -1.5708,
+      "upright": true,
+      "wristSide": -0.82
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        3,
+        7
+      ],
+      "width": 3,
+      "length": 3,
+      "art": [
+        "bBb",
+        "bBb",
+        "nnn"
+      ]
+    },
+    "head": {
+      "cols": [
+        1,
+        11
+      ],
+      "top": 4
+    },
+    "side": {
+      "art": [
+        ".......O.....",
+        "....O.OIO..O.",
+        "...OAOAIA.OA.",
+        "...kKk.kKk.kK",
+        "...KKKKKKKKKK",
+        "..NKjKKjKKjK.",
+        "..NNNnTTTTTT.",
+        ".NNNNsSSnnSS.",
+        ".NNNNsSSSSSS.",
+        ".NNNNsSSSSSSS",
+        "..NNNssSSSSs.",
+        "..NNNNsYYYYY.",
+        "...NNNYYXYYY.",
+        "....NNYXYYXY.",
+        "...kKKYYXYY..",
+        "...hBBBYYB...",
+        "...RRRRRRR...",
+        "...bBBhBBb..."
+      ],
+      "eyes": [
+        [
+          10,
+          8
+        ]
+      ],
+      "eye": {
+        "w": 1,
+        "iris": "#3CF2CF"
+      },
+      "legs": [
+        5,
+        5
+      ],
+      "armCol": 6,
+      "back": {
+        "col": 3,
+        "rows": [
+          14,
+          17
+        ]
+      },
+      "head": {
+        "cols": [
+          4,
+          11
+        ],
+        "top": 4
+      },
+      "tail": {
+        "at": [
+          3,
+          14
+        ],
+        "angle": 10,
+        "art": [
+          "VVV",
+          "VVV",
+          "VvV",
+          "VVV",
+          "vVV"
+        ],
+        "tip": {
+          "angle": 6,
+          "art": [
+            "VVV",
+            "VvV",
+            "V.V",
+            "v.."
+          ]
+        }
+      }
+    },
+    "paint": [
+      "H",
+      "h",
+      "B",
+      "b",
+      "d"
+    ],
+    "aura": [
+      {
+        "area": [
+          0.2,
+          0,
+          0.8,
+          0.14
+        ],
+        "every": 300,
+        "colors": [
+          "@O",
+          "@A",
+          "@I"
+        ],
+        "size": [
+          0.3,
+          0.6
+        ],
+        "life": 700,
+        "rise": 8,
+        "drift": 1,
+        "fade": 0.9,
+        "awake": true
+      }
+    ],
+    "behind": [
+      [
+        -1,
+        7,
+        [
+          "V.............V",
+          "VV...........VV",
+          "VvV.........VvV",
+          "VvV.........VvV",
+          "VvV.........VvV",
+          "VV...........VV",
+          "VV...........VV",
+          "VV...........VV",
+          "VVV.........VVV",
+          "VVV.........VVV",
+          "VVV.........VVV",
+          "VVVVVVVVVVVVVVV",
+          ".VVVVVVVVVVVVV.",
+          ".V.VV.VVV.VV.V."
+        ]
+      ]
+    ]
+  },
+  "items": {
+    "bident": {
+      "art": [
+        "O...O",
+        "M...M",
+        "M...M",
+        "mMMMm",
+        "..m..",
+        "..W..",
+        "..W..",
+        "..W..",
+        "..w..",
+        "..W..",
+        "..W..",
+        "..W..",
+        "..w..",
+        "..W..",
+        "..W..",
+        "..W..",
+        "..w..",
+        "..W..",
+        "..d.."
+      ],
+      "grip": [
+        2,
+        14
+      ],
+      "front": true
+    }
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FF3B1F",
+      "iris": "#FF9A4A"
+    },
+    "colors": {
+      "I": "#FFF0C8",
+      "O": "#FFB04A",
+      "A": "#FF5A1F",
+      "C": "#C2280E",
+      "Z": "#5A0D0A",
+      "G": "#FF5A1F",
+      "g": "#A8200E",
+      "v": "#7A1010"
+    }
+  },
+  "fight": {
+    "tempo": 0.7
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "profile",
+    "pace": 0.85,
+    "attack": "lordofthedead",
+    "travel": [
+      "soulfall",
+      "earthchariot",
+      "shadowpool",
+      "styx"
+    ],
+    "sleep": "bonethrone",
+    "idle": [
+      "countsouls",
+      "pomegranate",
+      "wisp",
+      "heel"
+    ]
+  },
+  "skins": {
+    "pluto": {
+      "label": "Pluto",
+      "colors": {
+        "G": "#FFD54A",
+        "g": "#C98A12",
+        "H": "#E05A6A",
+        "h": "#A82A3C",
+        "B": "#7A1626",
+        "b": "#520E1A",
+        "d": "#300810",
+        "R": "#F4E8D0",
+        "r": "#C9B898",
+        "N": "#2A1A14",
+        "n": "#160C08",
+        "Y": "#3A261C",
+        "y": "#1E120C",
+        "X": "#5A4030",
+        "T": "#F0DCC8",
+        "S": "#D8B898",
+        "s": "#A8846A",
+        "K": "#3A1A14",
+        "k": "#6A3A2A",
+        "j": "#8A5A40",
+        "V": "#3A0A14",
+        "v": "#C98A12",
+        "M": "#FFD54A",
+        "m": "#C98A12",
+        "W": "#5A3A28",
+        "w": "#3A2418",
+        "I": "#F6E8FF",
+        "O": "#D8A8FF",
+        "A": "#A866F0",
+        "C": "#7A34C8",
+        "Z": "#46187A"
+      },
+      "eyes": {
+        "white": "#B070FF",
+        "iris": "#E8C8FF",
+        "lid": "@s"
+      },
+      "body": {
+        "art": [
+          "..G..G..G..G.",
+          "..G.GG.GG.G..",
+          ".gGGgGGGgGGg.",
+          ".GgGGgGgGGgG.",
+          ".gGGGGGGGGGg.",
+          "NNgGgGOGgGgNN",
+          "NNnTTTTTTTnNN",
+          "NNSnnSSSnnSNN",
+          "NNsSSSsSSSsNN",
+          "NNSsSSsSSsSNN",
+          "NNSYYsSsYYSNN",
+          "NNSYSyyySYSNN",
+          "kNsSYYXYYSsNk",
+          "kKKsYXYXYsKKk",
+          "jkKhBYXYBhKkj",
+          "..GhBBYBBRR..",
+          "..bGBBBRRhb..",
+          "..bBGRRhBBb.."
+        ],
+        "side": {
+          "art": [
+            "....G..G..G..",
+            "....GG.GG.GG.",
+            "...gGGgGGgGGg",
+            "...GgGGgGGgGG",
+            "...GGGGGGGGGG",
+            "..NgGgGOGgGg.",
+            "..NNNnTTTTTT.",
+            ".NNNNsSSnnSS.",
+            ".NNNNsSSSSSS.",
+            ".NNNNsSSSSSSS",
+            "..NNNssSSSSs.",
+            "..NNNNsYYYYY.",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...kKKYYXYY..",
+            "...GhBBYYB...",
+            "...bGRRRRR...",
+            "...bBGRhBb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.2,
+              0,
+              0.8,
+              0.14
+            ],
+            "every": 520,
+            "colors": [
+              "@O",
+              "@A",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 8,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          }
+        ]
+      }
+    },
+    "riches": {
+      "label": "Lord of Riches",
+      "colors": {
+        "G": "#FFD54A",
+        "g": "#C98A12",
+        "P": "#3A8CFF",
+        "Q": "#2EC46A",
+        "R": "#E0304A",
+        "r": "#8A1428",
+        "H": "#6A5A40",
+        "h": "#3A3024",
+        "B": "#1E1A16",
+        "b": "#12100C",
+        "d": "#08070A",
+        "K": "#C98A12",
+        "k": "#FFE680",
+        "j": "#FFF2B0",
+        "V": "#14120E",
+        "v": "#C98A12",
+        "M": "#FFE680",
+        "m": "#C98A12",
+        "W": "#E0A82A",
+        "w": "#A8700E",
+        "I": "#FFFBE0",
+        "O": "#FFE680",
+        "A": "#FFC23A",
+        "C": "#E08A10",
+        "Z": "#8A4A08"
+      },
+      "eyes": {
+        "white": "#FFC23A",
+        "iris": "#FFF2B0",
+        "lid": "@s"
+      },
+      "body": {
+        "art": [
+          "......O......",
+          "..O..OIO..O..",
+          ".OAO.AIA.OAO.",
+          ".GgG.GgG.GgG.",
+          ".GGGGGGGGGGG.",
+          "NGRGPGQGPGRGN",
+          "NNnTTTTTTTnNN",
+          "NNSnnSSSnnSNN",
+          "NNsSSSsSSSsNN",
+          "NNSsSSsSSsSNN",
+          "NNSYYsSsYYSNN",
+          "NNSYSyyySYSNN",
+          "kNsSYYXYYSsNk",
+          "kKKsYXYXYsKKk",
+          "jgGhBYXYBhGgj",
+          "..hBGBYBGBh..",
+          "..GGGQGQGGG..",
+          "..bBhGRGhBb.."
+        ],
+        "side": {
+          "art": [
+            ".......O.....",
+            "....O.OIO..O.",
+            "...OAOAIA.OA.",
+            "...GgG.GgG.Gg",
+            "...GGGGGGGGGG",
+            "..NGRGPGQGRG.",
+            "..NNNnTTTTTT.",
+            ".NNNNsSSnnSS.",
+            ".NNNNsSSSSSS.",
+            ".NNNNsSSSSSSS",
+            "..NNNssSSSSs.",
+            "..NNNNsYYYYY.",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...gGGYYXYY..",
+            "...hGBBYYG...",
+            "...GGQGQGG...",
+            "...bBhGRBb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.2,
+              0,
+              0.8,
+              0.14
+            ],
+            "every": 420,
+            "colors": [
+              "@O",
+              "@A",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 8,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          },
+          {
+            "area": [
+              0,
+              0,
+              1,
+              0.9
+            ],
+            "every": 300,
+            "colors": [
+              "#FFF6C0",
+              "#FFE680",
+              "#FFFFFF"
+            ],
+            "size": [
+              0.4,
+              0.8
+            ],
+            "life": 900,
+            "rise": 4,
+            "drift": 1.5,
+            "fade": 0.9
+          }
+        ]
+      },
+      "fx": "gold"
+    },
+    "helm": {
+      "label": "Helm of Darkness",
+      "colors": {
+        "K": "#121118",
+        "k": "#2C2B38",
+        "j": "#4A4958",
+        "X": "#1E1A2C",
+        "x": "#3A3350",
+        "H": "#5A5470",
+        "h": "#3A3550",
+        "B": "#22202E",
+        "b": "#16141F",
+        "d": "#0B0A10",
+        "V": "#14121C",
+        "v": "#4A4468",
+        "M": "#B8B0D8",
+        "m": "#7E76A6",
+        "W": "#22202E",
+        "w": "#14121C",
+        "R": "#4A4468",
+        "r": "#2C2840",
+        "G": "#E6E0F8",
+        "g": "#7E76A6",
+        "I": "#FFFFFF",
+        "O": "#E6E0F8",
+        "A": "#B8B0D8",
+        "C": "#7E76A6",
+        "Z": "#4A4468"
+      },
+      "eyes": {
+        "white": "#E6E0F8",
+        "iris": "#FFFFFF",
+        "lid": "@K"
+      },
+      "body": {
+        "art": [
+          ".....xXx.....",
+          "....xXXXx....",
+          "...xXXXXXx...",
+          "..KKKKKKKKK..",
+          ".KkjjkKkjjkK.",
+          ".KkKKKKKKKkK.",
+          "KKKKKKKKKKKKK",
+          "KkKKKKKKKKKkK",
+          "KkKKKKKKKKKkK",
+          "KKKKKKkKKKKKK",
+          "kKKKKKkKKKKKk",
+          "kKK.KKkKK.KKk",
+          "kNYYXYYYXYYNk",
+          "kKKYYXYXYYKKk",
+          "jkKhBYXYBhKkj",
+          "..hBBBYBBBh..",
+          "..RRRgGgRRR..",
+          "..bBhBGBhBb.."
+        ],
+        "side": {
+          "art": [
+            ".....xXx.....",
+            "....xXXXx....",
+            "...xXXXXXx...",
+            "...KKKKKKKKK.",
+            "..KkjjkKkjjkK",
+            "..KkKKKKKKKKK",
+            ".KKKKKKKKKKKK",
+            ".KkKKKKKKKKKK",
+            ".KkKKKKKKKKKK",
+            ".KKKKKKKKKKKK",
+            "..KKKKKKKKKK.",
+            "..NKK.KKKKK..",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...kKKYYXYY..",
+            "...hBBBYYB...",
+            "...RRRRRRR...",
+            "...bBBhBBb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.1,
+              0.1,
+              0.9,
+              1
+            ],
+            "every": 110,
+            "colors": [
+              "#1E1A2C",
+              "#2A2436",
+              "#14121C"
+            ],
+            "size": [
+              0.9,
+              1.5
+            ],
+            "life": 1200,
+            "rise": 5,
+            "drift": 2,
+            "fade": 0.55
+          },
+          {
+            "area": [
+              0.25,
+              0.35,
+              0.75,
+              0.5
+            ],
+            "every": 600,
+            "colors": [
+              "@O",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 3,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          }
+        ]
+      },
+      "opacity": {
+        "H": 0.6,
+        "h": 0.6,
+        "B": 0.6,
+        "b": 0.6,
+        "d": 0.6,
+        "V": 0.5,
+        "v": 0.5,
+        "R": 0.6,
+        "r": 0.6,
+        "G": 0.6,
+        "g": 0.6
+      }
+    },
+    "styx": {
+      "label": "Styx",
+      "colors": {
+        "H": "#7FD4E6",
+        "h": "#2C8CA8",
+        "B": "#15506A",
+        "b": "#0C3448",
+        "d": "#061C28",
+        "K": "#0C2A38",
+        "k": "#2C6A80",
+        "j": "#7FD4E6",
+        "T": "#E4F4F8",
+        "S": "#B8D8E4",
+        "s": "#7EA8BC",
+        "N": "#0C2A38",
+        "n": "#061620",
+        "Y": "#123A4C",
+        "y": "#08202C",
+        "X": "#2C6A80",
+        "R": "#C6EDE8",
+        "r": "#7FB8C0",
+        "G": "#C6EDE8",
+        "g": "#5FA7A6",
+        "V": "#0A2A38",
+        "v": "#7FD4E6",
+        "M": "#C6EDE8",
+        "m": "#5FA7A6",
+        "W": "#8AA8A6",
+        "w": "#5A7A78",
+        "I": "#F4FDFF",
+        "O": "#BCEFFF",
+        "A": "#6CCBF0",
+        "C": "#2C8CC8",
+        "Z": "#15507E"
+      },
+      "eyes": {
+        "white": "#6CCBF0",
+        "iris": "#BCEFFF",
+        "lid": "@s"
+      },
+      "body": {
+        "art": [
+          "......O......",
+          "..O..OIO..O..",
+          ".OAO.AIA.OAO.",
+          ".kKk.kKk.kKk.",
+          ".KKKKKKKKKKK.",
+          "NKjKjKAKjKjKN",
+          "NNnTTTTTTTnNN",
+          "NNSnnSSSnnSNN",
+          "NNsSSSsSSSsNN",
+          "NNSsSSsSSsSNN",
+          "NNSYYsSsYYSNN",
+          "NNSYSyyySYSNN",
+          "kNsSYYXYYSsNk",
+          "kKKsYXYXYsKKk",
+          "jkKhBYXYBhKkj",
+          "..hBHBYBHBh..",
+          "..BHhBHBhHB..",
+          "..bBHbHbHBb.."
+        ],
+        "side": {
+          "art": [
+            ".......O.....",
+            "....O.OIO..O.",
+            "...OAOAIA.OA.",
+            "...kKk.kKk.kK",
+            "...KKKKKKKKKK",
+            "..NKjKKjKKjK.",
+            "..NNNnTTTTTT.",
+            ".NNNNsSSnnSS.",
+            ".NNNNsSSSSSS.",
+            ".NNNNsSSSSSSS",
+            "..NNNssSSSSs.",
+            "..NNNNsYYYYY.",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...kKKYYXYY..",
+            "...hBHBYYB...",
+            "...BHhBHhB...",
+            "...bBHbHbb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.2,
+              0,
+              0.8,
+              0.14
+            ],
+            "every": 360,
+            "colors": [
+              "@O",
+              "@A",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 8,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          },
+          {
+            "area": [
+              0,
+              0.5,
+              1,
+              1
+            ],
+            "every": 160,
+            "colors": [
+              "#C6D6D8",
+              "#9FB4B8",
+              "#E4EEEE"
+            ],
+            "size": [
+              0.6,
+              1.2
+            ],
+            "life": 1300,
+            "rise": 3,
+            "drift": 3,
+            "fade": 0.4
+          }
+        ]
+      }
+    },
+    "elysium": {
+      "label": "Elysium",
+      "colors": {
+        "H": "#FFFFFF",
+        "h": "#F4F0E4",
+        "B": "#E6E0D0",
+        "b": "#C8C0A8",
+        "d": "#9A9078",
+        "K": "#E8C060",
+        "k": "#FFE7A0",
+        "j": "#FFF6D0",
+        "L": "#6CC46A",
+        "l": "#3E9A4A",
+        "T": "#FFF2E4",
+        "S": "#F2D8C0",
+        "s": "#C8A48A",
+        "N": "#8A6A4A",
+        "n": "#5A4430",
+        "Y": "#A07A52",
+        "y": "#6E5236",
+        "X": "#C49A6A",
+        "G": "#FFD54A",
+        "g": "#C98A12",
+        "R": "#6CC46A",
+        "r": "#3E9A4A",
+        "V": "#F4F0E4",
+        "v": "#FFD54A",
+        "M": "#FFE680",
+        "m": "#C98A12",
+        "W": "#F4F0E4",
+        "w": "#C8C0A8",
+        "I": "#FFFFFF",
+        "O": "#E8FFD8",
+        "A": "#A8F08A",
+        "C": "#5CC860",
+        "Z": "#2E8A3C",
+        "U": "#E6DFD0",
+        "u": "#F4EFE4",
+        "t": "#FFFFFF"
+      },
+      "eyes": {
+        "white": "#7CD860",
+        "iris": "#E8FFD8",
+        "lid": "@s"
+      },
+      "body": {
+        "art": [
+          "......O......",
+          "...O..I..O...",
+          "..ALO.O.OLA..",
+          ".LlL.....LlL.",
+          ".GLlLGLGLlLG.",
+          "NNGLGGGGGLGNN",
+          "NNnTTTTTTTnNN",
+          "NNSnnSSSnnSNN",
+          "NNsSSSsSSSsNN",
+          "NNSsSSsSSsSNN",
+          "NNSYYsSsYYSNN",
+          "NNSYSyyySYSNN",
+          "kNsSYYXYYSsNk",
+          "kKKsYXYXYsKKk",
+          "jkKhBYXYBhKkj",
+          "..hBBBYBBBh..",
+          "..GGGgRgGGG..",
+          "..bBhBGBhBb.."
+        ],
+        "side": {
+          "art": [
+            ".......O.....",
+            ".....O.I..O..",
+            "....LAO.OLA..",
+            "...LlL...LlL.",
+            "...GLlLGLGLlG",
+            "..NGLGGGGGLG.",
+            "..NNNnTTTTTT.",
+            ".NNNNsSSnnSS.",
+            ".NNNNsSSSSSS.",
+            ".NNNNsSSSSSSS",
+            "..NNNssSSSSs.",
+            "..NNNNsYYYYY.",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...kKKYYXYY..",
+            "...hBBBYYB...",
+            "...GGgRgGG...",
+            "...bBhBGBb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.2,
+              0,
+              0.8,
+              0.14
+            ],
+            "every": 480,
+            "colors": [
+              "@O",
+              "@A",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 8,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          },
+          {
+            "area": [
+              0,
+              0.2,
+              1,
+              1
+            ],
+            "every": 380,
+            "colors": [
+              "#FFF6C0",
+              "#FFFFFF",
+              "#E8FFD8"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 1100,
+            "rise": 4,
+            "drift": 1.5,
+            "fade": 0.9
+          }
+        ]
+      }
+    },
+    "tartarus": {
+      "label": "Tartarus",
+      "colors": {
+        "H": "#5A2A24",
+        "h": "#3A1A18",
+        "B": "#22100E",
+        "b": "#160A08",
+        "d": "#0A0404",
+        "K": "#1A1214",
+        "k": "#3A2A2C",
+        "j": "#5A4446",
+        "X": "#2A2224",
+        "x": "#6A5A5C",
+        "G": "#9A9AA6",
+        "g": "#5A5A66",
+        "R": "#FF5A1F",
+        "r": "#C2280E",
+        "V": "#140808",
+        "v": "#C2280E",
+        "M": "#3A2A2C",
+        "m": "#1A1214",
+        "W": "#2A1A18",
+        "w": "#160A08",
+        "I": "#FFF0C8",
+        "O": "#FFB04A",
+        "A": "#FF5A1F",
+        "C": "#C2280E",
+        "Z": "#5A0D0A"
+      },
+      "eyes": {
+        "white": "#FF5A1F",
+        "iris": "#FFB04A",
+        "lid": "@s"
+      },
+      "body": {
+        "art": [
+          "x....O.O....x",
+          "Xx..OAIAO..xX",
+          ".XX.ZAIAZ.XX.",
+          "..XKKZOZKKX..",
+          ".KKKkKKKkKKK.",
+          "NKAKKKAKKKAKN",
+          "NNnTTTTTTTnNN",
+          "NNSnnSSSnnSNN",
+          "NNsSSSsSSSsNN",
+          "NNSsSSsSSsSNN",
+          "NNSYYsSsYYSNN",
+          "NNSYSyyySYSNN",
+          "kNsSYYXYYSsNk",
+          "kKKsYXYXYsKKk",
+          "jkKhBYXYBhKkj",
+          "..hGBBYBBGh..",
+          "..bBGBABGBb..",
+          "..bABBGBBAb.."
+        ],
+        "side": {
+          "art": [
+            "x.....O.O....",
+            "Xx...OAIAO...",
+            ".XX..ZAIAZ...",
+            "..XKKKZOZKKX.",
+            "...KKkKKKkKKK",
+            "..NKAKKKAKKK.",
+            "..NNNnTTTTTT.",
+            ".NNNNsSSnnSS.",
+            ".NNNNsSSSSSS.",
+            ".NNNNsSSSSSSS",
+            "..NNNssSSSSs.",
+            "..NNNNsYYYYY.",
+            "...NNNYYXYYY.",
+            "....NNYXYYXY.",
+            "...kKKYYXYY..",
+            "...hGBBYYG...",
+            "...bBGBABb...",
+            "...bABGBAb..."
+          ]
+        },
+        "aura": [
+          {
+            "area": [
+              0.1,
+              0.1,
+              0.9,
+              1
+            ],
+            "every": 160,
+            "colors": [
+              "#2A1A18",
+              "#3A2A2C",
+              "#1A1214"
+            ],
+            "size": [
+              0.8,
+              1.4
+            ],
+            "life": 1200,
+            "rise": 5,
+            "drift": 2,
+            "fade": 0.55
+          },
+          {
+            "area": [
+              0.1,
+              0,
+              0.9,
+              0.6
+            ],
+            "every": 260,
+            "colors": [
+              "@O",
+              "@A",
+              "@I"
+            ],
+            "size": [
+              0.3,
+              0.6
+            ],
+            "life": 700,
+            "rise": 9,
+            "drift": 1,
+            "fade": 0.9,
+            "awake": true
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,192 @@
+//! The Companions desktop app: a transparent overlay on every monitor runs the shared runtime
+//! (runtime/, engine/) in the world the system layer sees (windows, taskbars), clicks pass through
+//! everywhere except on the companions, a tray icon opens the settings window, one settings
+//! store (`settings.rs`) serves every page, and signed updates install themselves quietly
+//! (`updater.rs`).
+
+mod autostart;
+mod cast;
+mod geometry;
+mod identity;
+#[cfg(target_os = "macos")]
+mod macos;
+mod overlay;
+mod panel;
+mod places;
+mod settings;
+mod system;
+mod tray;
+mod updater;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager, RunEvent};
+
+use crate::identity::Identity;
+use crate::overlay::Overlays;
+use crate::settings::Settings;
+
+/// Every companion's id (`companions/index.json`, served with the pages), so saved and requested
+/// ids can be checked. None if the list can't be read; then nothing is filtered.
+struct Companions(Option<Vec<String>>);
+
+fn companions(app: &AppHandle) -> Option<Vec<String>> {
+    let asset = app.asset_resolver().get("companions/index.json".into())?;
+    serde_json::from_slice(&asset.bytes).ok()
+}
+
+/// WebView2's browser arguments for every window of the app (they all share one browser, which
+/// needs the same arguments from each). Tauri's defaults (no mini menu, no SmartScreen), plus two
+/// that save memory (measured): the network service runs inside the browser process instead of
+/// a process of its own (about 40 MB), and pages of one site share a renderer, so a second
+/// monitor's overlay or the settings window doesn't start another one (about 40 MB each).
+/// Other systems ignore them.
+pub(crate) const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --enable-features=NetworkServiceInProcess2 --process-per-site";
+
+pub(crate) fn is_companion(app: &AppHandle, id: &str) -> bool {
+    app.state::<Companions>().0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+}
+
+/// Where `settings.json` lives: the app's config folder (`%APPDATA%\io.github.ares-empire.companions`
+/// on Windows, `...companions.dev` for a copy that isn't installed: `identity.rs`), or
+/// `COMPANIONS_DEBUG_CONFIG` for tests.
+fn config_dir(app: &AppHandle) -> PathBuf {
+    if let Some(dir) = std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    app.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
+}
+
+/// What keeps the desktop watched; taken and dropped when the app quits (the watchers stop).
+struct Watching(Mutex<Option<overlay::Running>>);
+
+pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
+    // of its own here, before anything reads it (the single-instance lock, folders, webviews).
+    let identity = identity::decide(context.config_mut());
+    // The updater's test switches; the plugin reads its configuration when it starts.
+    let updates = updater::Switches::apply(context.config_mut());
+    let builder = tauri::Builder::default();
+    // macOS: starting never takes the keyboard from the app you are in.
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(false);
+    let app = builder
+        // First, so a second launch exits before anything else starts: it opens the settings
+        // window of the running app instead.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| panel::open(app)))
+        // Updates are native only: no page has the updater's permissions.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(identity)
+        .manage(Overlays::new(overlay::Config::from_env()))
+        .manage(panel::Panel::default())
+        .manage(places::Places::default())
+        .invoke_handler(tauri::generate_handler![
+            overlay::attach,
+            overlay::set_hit_regions,
+            overlay::set_capture,
+            overlay::wandered,
+            overlay::shown,
+            overlay::debug_log,
+            settings::store_set,
+            panel::settings_attach,
+            panel::set_on_screen,
+            panel::set_start_with_windows,
+            panel::open_settings,
+            panel::app_icon,
+            panel::show_me,
+            #[cfg(target_os = "macos")]
+            macos::accessibility::accessibility_state,
+            #[cfg(target_os = "macos")]
+            macos::accessibility::ask_accessibility,
+            #[cfg(target_os = "macos")]
+            macos::accessibility::offer_accessibility,
+        ])
+        .setup(move |app| {
+            // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
+            // Info.plist says so from the start: LSUIElement).
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            let handle = app.handle();
+            let overlays = handle.state::<Overlays>();
+            let log = overlays.logger();
+            let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
+                if entry.get("problem").is_some() {
+                    eprintln!("companions: {entry}");
+                }
+                log(entry);
+            });
+            let dir = config_dir(handle);
+            let opened = Settings::open(&dir, settings::Timing::default(), report);
+            let known = companions(handle);
+            let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), known.as_deref());
+            overlays.logger()(json!({
+                "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
+                "identity": handle.state::<Identity>().describe(),
+            }));
+            if opened.fresh {
+                overlays.offer_hint(overlay::Hint { click: panel::CLICK_HINT, tray: tray::HINT });
+            }
+            // Where companions go, before anything is looked at.
+            overlays.set_places(places::rules(|k| opened.settings.get(k)));
+            app.manage(opened.settings);
+            // macOS: a release copy outside Applications offers to move itself there; moving, it
+            // quits now and the moved copy starts.
+            #[cfg(target_os = "macos")]
+            if macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &*overlays.logger()) {
+                handle.exit(0);
+                return Ok(());
+            }
+            // macOS: a while after the companions appear, one offers the Accessibility permission
+            // (spots inside apps), once and only while it isn't given.
+            #[cfg(target_os = "macos")]
+            if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()) {
+                overlays.offer_once(offer);
+            }
+            app.manage(Companions(known));
+            app.manage(autostart::Autostart::new(handle));
+            let running = overlay::open(handle, on_screen)?;
+            app.manage(Watching(Mutex::new(Some(running))));
+            updater::start(handle, updates);
+            tray::create(handle)?;
+            Ok(())
+        })
+        .build(context)
+        .expect("Companions could not start");
+    app.run(|app, event| match event {
+        // Only Quit ends the app: not the settings window closing, nor the overlays being
+        // rebuilt for new monitors (for a moment there may be no window at all).
+        RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        // Quit, and Windows ending the session (tao turns WM_ENDSESSION into this).
+        RunEvent::Exit => {
+            // macOS: Cmd+Q (the app menu's Quit, while the settings window is in front) and
+            // logging out end the app through AppKit (`terminate:`), which arrives only here.
+            // Like the menu bar's Quit Companions, they install a waiting update and the app
+            // stays closed (after the menu's Quit nothing waits any more).
+            #[cfg(target_os = "macos")]
+            updater::install(app, updater::When::Quit);
+            shut_down(app)
+        }
+        // macOS: the app opened again (Finder, Spotlight) while it runs opens the settings, as a
+        // second launch does elsewhere (the single-instance plugin).
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => panel::open(app),
+        _ => {}
+    });
+}
+
+/// Saves the settings and stops the watchers, the cursor tracker and the tick.
+fn shut_down(app: &AppHandle) {
+    if let Some(settings) = app.try_state::<Settings>() {
+        settings.close();
+    }
+    let overlays = app.state::<Overlays>();
+    overlays.stop();
+    if let Some(watching) = app.try_state::<Watching>() {
+        drop(watching.0.lock().unwrap_or_else(|e| e.into_inner()).take());
+    }
+    overlays.logger()(json!({ "kind": "quit" }));
+}

@@ -1,0 +1,218 @@
+{
+  "id": "firefox",
+  "name": "Foxi",
+  "group": "Apps",
+  "about": "Firefox, brought to life: the fox curled around its purple globe. It rolls everywhere, goes far in a blaze of fire, pounces on pests, chases its tail, blocks tracking cookies with its shield and sleeps curled up under its tail.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "........Y.....",
+      "..O....YYY....",
+      ".OOO..VYYYYY..",
+      ".OOOOVVYYYYYY.",
+      "OOOOOOVVyYYYYY",
+      "OOhhhhhVyyYYYY",
+      "RohhPPPPPPyyYY",
+      "RRoPPPPPPPPyYO",
+      "RRRPPPPPPPPyOO",
+      "RRRBPPPPPPDOOO",
+      ".RRRBBBBDDOOo.",
+      ".MRRRRRRRRRoo.",
+      "..MMRRRRRRRM..",
+      "....MMMMMM...."
+    ],
+    "palette": {
+      "Y": "#FFE03A",
+      "y": "#FFB238",
+      "h": "#FFC24A",
+      "O": "#FF8A1E",
+      "o": "#FF5A3A",
+      "R": "#FF3647",
+      "M": "#E31587",
+      "V": "#C139E6",
+      "P": "#9059FF",
+      "B": "#5B5BE6",
+      "D": "#6A2BC0"
+    },
+    "main": "R",
+    "tones": {
+      "Y": 0.19,
+      "h": 0.16,
+      "y": 0.13,
+      "O": 0.08,
+      "o": 0.03,
+      "M": -0.08,
+      "V": -0.03,
+      "P": -0.1,
+      "B": -0.14,
+      "D": -0.19
+    },
+    "gap": 0.04,
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          4,
+          7
+        ],
+        [
+          8,
+          7
+        ]
+      ]
+    },
+    "arms": {
+      "row": 9,
+      "color": "#5B4E6E"
+    },
+    "legs": {
+      "cols": [
+        4,
+        9
+      ],
+      "color": "#5B4E6E"
+    },
+    "variants": {
+      "curl": {
+        "art": [
+          "..O...........",
+          ".OOO..VVVV....",
+          ".OOOOVVVVVVo..",
+          "OOOOOOVVVVVVO.",
+          "OOhhhhhPPPPPOO",
+          "RohhPPPPPPPPOO",
+          "RRoPPPPPPPPPOO",
+          "RYRBPPPPPPDyOO",
+          "RYYYYyyyyyyyOO",
+          ".YYYYYYYYyyOO.",
+          "..MRRRRRRRRo..",
+          "....MMMMMM...."
+        ],
+        "eyes": [
+          [
+            4,
+            5
+          ],
+          [
+            8,
+            5
+          ]
+        ],
+        "tip": [
+          1,
+          7
+        ]
+      }
+    }
+  },
+  "moves": {
+    "walk": "roll",
+    "travel": [
+      "fireroll"
+    ],
+    "attack": "firepounce",
+    "sleep": "tailcurl",
+    "idle": [
+      "tailchase",
+      "trackers"
+    ]
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "white": {
+      "colors": {
+        "Y": "#FFFFFF",
+        "y": "#EDEAE4",
+        "h": "#F8F6F2",
+        "O": "#E6E2DA",
+        "o": "#DCD7CE",
+        "M": "#CDC7BD",
+        "V": "#BDB7AE",
+        "P": "#A8A29A",
+        "B": "#9A948C",
+        "D": "#8B857E"
+      }
+    },
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "Y": "#FFE07A",
+        "y": "#FFB01F",
+        "h": "#FFC34A",
+        "O": "#F27A0E",
+        "o": "#E2560F",
+        "R": "#D4421A",
+        "M": "#A82E16",
+        "V": "#5FB4EE",
+        "P": "#2C7ACC",
+        "B": "#1F5CA8",
+        "D": "#173F80"
+      }
+    },
+    "nightly": {
+      "label": "Nightly",
+      "colors": {
+        "Y": "#54FFBD",
+        "y": "#3CDCE6",
+        "h": "#36E0F0",
+        "O": "#3AA0FF",
+        "o": "#5A84FF",
+        "R": "#7A63F7",
+        "M": "#7542E5",
+        "V": "#6A3FD6",
+        "P": "#3D2C9E",
+        "B": "#2E3592",
+        "D": "#251E70"
+      }
+    },
+    "devedition": {
+      "label": "Developer Edition",
+      "colors": {
+        "Y": "#80EBFF",
+        "y": "#4FC3F7",
+        "h": "#9DE7FF",
+        "O": "#2AA6F0",
+        "o": "#1890E8",
+        "R": "#0A78DE",
+        "M": "#0058C4",
+        "V": "#3C4FC4",
+        "P": "#24339E",
+        "B": "#1E2B86",
+        "D": "#17206A"
+      }
+    },
+    "private": {
+      "label": "Private browsing",
+      "colors": {
+        "Y": "#EBD6FF",
+        "y": "#B98AFF",
+        "h": "#D2B0FF",
+        "O": "#9050F0",
+        "o": "#7A3BDC",
+        "R": "#6A28C8",
+        "M": "#4E1A9E",
+        "V": "#C9A6FF",
+        "P": "#A779F5",
+        "B": "#9563EA",
+        "D": "#8150D8",
+        "K": "#24103F"
+      },
+      "extra": {
+        "front": [
+          [
+            3,
+            6,
+            [
+              ".KK..KK.",
+              "KKKKKKKK",
+              "KKKKKKKK"
+            ]
+          ]
+        ]
+      }
+    }
+  }
+}

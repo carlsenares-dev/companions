@@ -1,0 +1,339 @@
+//! macOS: monitors from CoreGraphics and `NSScreen`, windows from the CoreGraphics window list,
+//! the Dock as the taskbar, changes from a poll that speeds up while things move plus AppKit's
+//! notifications. Rectangles are points in the global display space ((0, 0) at the main
+//! display's top-left, y down), `scale` 1 and `dpr` the screen's backing scale. The snapshot
+//! needs no permission: no window titles, no screen recording, no Accessibility, no input
+//! monitoring. Spots inside apps (`apps/`) need Accessibility and read nothing without it
+//! (`trusted`); the watcher adds them to its snapshots.
+//!
+//! What the window list shows (`CGWindowListCopyWindowInfo`, on-screen windows without the
+//! desktop's, front to back), on macOS 26 with a notched display:
+//!
+//! - App windows are at layer 0. Higher layers are the system's and apps' extras: the menu bar
+//!   (24, owner "Window Server"), menu bar items (25), menus and pop-ups (101), the Dock (20,
+//!   a window as big as the screen, so it says nothing about where the Dock is), and below 0 the
+//!   wallpaper, desktop icons and widgets.
+//! - Layer 0 also has system UI: Stage Manager's strip ("WindowManager": a frame per thumbnail,
+//!   with the app's real window, scaled down, at exactly the same bounds behind it), the text
+//!   cursor's bubbles ("CursorUIViewService", 64x64) and helpers with an alpha of 0 (an app's
+//!   invisible title bar strip). These are left out by executable name (owner names are
+//!   localized: "Centre de contrôle" is ControlCenter), by the matching Stage Manager frame, by
+//!   alpha and by size.
+//! - A native full-screen window lives in a Space of its own. On a notched display it stops
+//!   below the menu bar, exactly like a zoomed window when
+//!   the Dock hides itself, but its app then also owns an invisible window above the menu bar
+//!   (layer 26) across the menu bar's strip: the title bar that slides down on hover. The menu
+//!   bar items are off screen there. See `covers`.
+//!
+//! The work area is `NSScreen.visibleFrame`, which AppKit wants read on the main thread
+//! (objc2's `MainThreadMarker`): `display` keeps the last reading for the other threads and
+//! asks the main thread for a new one when it is two seconds old or misses a display.
+
+mod apps;
+mod display;
+mod icon;
+mod list;
+mod observers;
+mod session;
+mod watch;
+
+#[cfg(test)]
+mod tests;
+
+pub use self::apps::{take_stats as take_apps_stats, trusted};
+pub use self::icon::{app_icon, program_file};
+pub use self::session::{idle_ms, power, watch_session, SessionWatcher};
+pub use self::watch::{watch, Watcher};
+
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
+use super::{AppWindow, Edge, Monitor, Rect, Snapshot, Taskbar};
+use display::{Display, DockPrefs};
+use list::Listed;
+
+/// `kCGNormalWindowLevel`: where app windows are.
+const NORMAL_LAYER: i32 = 0;
+/// `kCGMainMenuWindowLevel`: the menu bar. Above it, across the menu bar's strip, is the title bar
+/// a full-screen window shows on hover.
+const MENU_BAR_LAYER: i32 = 24;
+/// A window smaller than this (points) is a helper or a leftover, not a window.
+const MIN_WIDTH: i32 = 40;
+const MIN_HEIGHT: i32 = 24;
+/// Processes (by executable file name, which isn't localized) whose layer-0 windows are system UI,
+/// not windows: the Dock, Stage Manager, menu bar items, Notification Center, Spotlight, the
+/// text cursor's bubbles, the screenshot tool, the window server itself.
+const SYSTEM_UI: [&str; 10] = [
+    "Dock",
+    "WindowManager",
+    "ControlCenter",
+    "NotificationCenter",
+    "SystemUIServer",
+    "Spotlight",
+    "CursorUIViewService",
+    "ThemeWidgetControlViewService",
+    "screencaptureui",
+    "WindowServer",
+];
+/// Stage Manager: a thumbnail in its strip is a frame of this process with the app's window at
+/// exactly the same bounds.
+const STAGE_MANAGER: &str = "WindowManager";
+/// The Dock's id as a taskbar. Window ids (CGWindowID) are 32-bit, so these never collide.
+const DOCK_ID: u64 = 2 << 32;
+/// `active` for an app that has no window on screen: this plus its pid.
+const APP_ID: u64 = 1 << 32;
+
+/// The native full-screen windows seen with their title bar strip, for the moments it is away.
+static HELD: LazyLock<Mutex<Held>> = LazyLock::new(Default::default);
+
+pub fn snapshot() -> Snapshot {
+    objc2::rc::autoreleasepool(|_| {
+        let displays = display::displays();
+        let listed = list::windows();
+        let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+        build(&displays, &listed, &display::dock_prefs(), std::process::id(), list::frontmost_pid(), &mut held)
+    })
+}
+
+/// The snapshot from what the system said (pure but for `held`, which carries what full screen
+/// needs from one snapshot to the next): the displays, the window list (front to back), the
+/// Dock's settings, our own pid and the frontmost app's.
+fn build(
+    displays: &[Display],
+    listed: &[Listed],
+    dock: &DockPrefs,
+    own_pid: u32,
+    front_pid: Option<u32>,
+    held: &mut Held,
+) -> Snapshot {
+    let monitors: Vec<Monitor> = displays.iter().map(monitor).collect();
+    let stage = stage_frames(listed);
+    let mut windows: Vec<AppWindow> = listed
+        .iter()
+        .filter(|w| skip_reason(w, &stage, &monitors, own_pid).is_none())
+        .map(|w| AppWindow {
+            id: w.id as u64,
+            pid: w.pid,
+            owner: w.owner.clone(),
+            class: String::new(),
+            bounds: w.bounds,
+            z: 0,
+        })
+        .collect();
+    // Front to back; the front gets the highest z, and the Dock is in front of every window.
+    let count = windows.len() as u32;
+    for (i, w) in windows.iter_mut().enumerate() {
+        w.z = count - i as u32;
+    }
+    let taskbars = dock_bar(&monitors, dock, count + 1).into_iter().collect();
+    let fullscreen = monitors.iter().filter(|m| full_screen(m, &windows, listed, held)).map(|m| m.id.clone()).collect();
+    let foreground = front_pid.and_then(|pid| windows.iter().find(|w| w.pid == pid)).map(|w| w.id);
+    let active = front_pid.map(|pid| active_of(pid, listed));
+    // Spots inside apps: the watcher adds them (`apps::Apps::place`).
+    Snapshot { monitors, windows, taskbars, foreground, active, fullscreen, spots: Vec::new(), web: Vec::new() }
+}
+
+fn monitor(d: &Display) -> Monitor {
+    Monitor {
+        id: format!("display:{}", d.id),
+        primary: d.main,
+        bounds: d.bounds,
+        work: d.work,
+        scale: 1.0,
+        dpr: d.scale,
+        cutouts: d.notch.into_iter().collect(),
+    }
+}
+
+fn stage_frames(listed: &[Listed]) -> Vec<Rect> {
+    listed.iter().filter(|w| w.layer == NORMAL_LAYER && w.exe == STAGE_MANAGER).map(|w| w.bounds).collect()
+}
+
+/// Why a listed window is not one a person would call a window, or `None` when it is.
+/// `stage` are Stage Manager's frames (`stage_frames`).
+fn skip_reason(w: &Listed, stage: &[Rect], monitors: &[Monitor], own_pid: u32) -> Option<&'static str> {
+    if w.layer != NORMAL_LAYER {
+        return Some("layer");
+    }
+    if w.pid == own_pid {
+        return Some("own process");
+    }
+    if !(w.alpha > 0.0) {
+        return Some("transparent");
+    }
+    if w.bounds.width() < MIN_WIDTH || w.bounds.height() < MIN_HEIGHT {
+        return Some("tiny");
+    }
+    if SYSTEM_UI.contains(&w.exe.as_str()) {
+        return Some("system UI");
+    }
+    if stage.contains(&w.bounds) {
+        return Some("stage manager thumbnail");
+    }
+    if !monitors.iter().any(|m| m.bounds.intersect(&w.bounds).is_some()) {
+        return Some("off screen");
+    }
+    if monitors.iter().any(|m| menu_bar(m).is_some_and(|bar| bar.contains(&w.bounds))) {
+        return Some("menu bar");
+    }
+    None
+}
+
+/// The strip above a monitor's work area (the menu bar), or `None` when there is none.
+fn menu_bar(m: &Monitor) -> Option<Rect> {
+    let bar = Rect::new(m.bounds.left, m.bounds.top, m.bounds.right, m.work.top);
+    (!bar.is_empty()).then_some(bar)
+}
+
+/// Full screen on a monitor: the front-most window that covers it (`covers`), with nothing in
+/// front of it that takes half the monitor or more (a small window on top is fine). Native full
+/// screen has a Space of its own, so only that app's windows are on that monitor then; a video,
+/// a game or a slide show in a borderless window covers the whole monitor anyway. Limits: a
+/// game that captures the display draws above layer 0 and isn't seen; a zoomed window with the
+/// Dock and the menu bar both set to hide covers the whole monitor and counts.
+fn full_screen(m: &Monitor, windows: &[AppWindow], listed: &[Listed], held: &mut Held) -> bool {
+    let screen = area(&m.bounds);
+    for w in windows {
+        let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
+        match covers(w, m) {
+            Cover::Whole => return true,
+            Cover::BelowMenuBar => {
+                let space = menu_bar_window(m, listed);
+                let now = Hold { window: w.id, bounds: w.bounds, menu_bar: space };
+                if title_bar_strip(w, m, listed) {
+                    if space.is_some() {
+                        held.0.insert(m.id.clone(), now);
+                    }
+                    return true;
+                }
+                if space.is_some() && held.0.get(&m.id) == Some(&now) {
+                    return true;
+                }
+            }
+            Cover::No => {}
+        }
+        if area(&seen) * 2 >= screen {
+            return false;
+        }
+    }
+    false
+}
+
+enum Cover {
+    /// All of the monitor.
+    Whole,
+    /// All of it below the menu bar: a full-screen window on a notched display, or a zoomed one
+    /// with the Dock hidden.
+    BelowMenuBar,
+    No,
+}
+
+/// How much of a monitor a window covers.
+fn covers(w: &AppWindow, m: &Monitor) -> Cover {
+    if w.bounds.contains(&m.bounds) {
+        return Cover::Whole;
+    }
+    let Some(bar) = menu_bar(m) else { return Cover::No };
+    let below = Rect::new(m.bounds.left, bar.bottom, m.bounds.right, m.bounds.bottom);
+    if w.bounds.contains(&below) { Cover::BelowMenuBar } else { Cover::No }
+}
+
+/// What tells a full-screen window below the menu bar from a zoomed one: its app owns a window
+/// above the menu bar's layer across the menu bar's whole strip, the title bar a full-screen
+/// window shows on hover (invisible until then).
+fn title_bar_strip(w: &AppWindow, m: &Monitor, listed: &[Listed]) -> bool {
+    menu_bar(m).is_some_and(|bar| listed.iter().any(|t| t.pid == w.pid && t.layer > MENU_BAR_LAYER && t.bounds.contains(&bar)))
+}
+
+/// The menu bar's own window on a monitor (layer 24, the window server's). Every Space has one
+/// of its own, so its id says which Space the monitor shows.
+fn menu_bar_window(m: &Monitor, listed: &[Listed]) -> Option<u32> {
+    let bar = menu_bar(m)?;
+    listed.iter().find(|t| t.layer == MENU_BAR_LAYER && t.bounds.contains(&bar)).map(|t| t.id)
+}
+
+/// A full-screen window last seen with its title bar strip, per monitor. AppKit takes the strip
+/// away while the menu bar is down (the pointer at the top, a menu open) and makes a new one
+/// when it has gone up again, after about 1.2 s, or as long as a menu stays open. Meanwhile
+/// nothing in the list tells the window from a zoomed one, so a monitor stays full screen while
+/// the same window has the same bounds in the same Space (the same menu bar window). Leaving the
+/// Space or moving the window ends it at once; no timer is involved.
+#[derive(Debug, Default)]
+struct Held(HashMap<String, Hold>);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Hold {
+    window: u64,
+    bounds: Rect,
+    menu_bar: Option<u32>,
+}
+
+fn area(r: &Rect) -> i64 {
+    r.width().max(0) as i64 * r.height().max(0) as i64
+}
+
+/// The Dock as a taskbar. A Dock that stays up takes its strip out of one monitor's visible
+/// frame (bottom, left or right; the top is the menu bar), so that strip is where it is. The
+/// window list can't say more: the Dock's own window is as big as the screen. The strip is the
+/// monitor's whole side, though the Dock itself is usually narrower (its icons, centred). A Dock
+/// that hides itself takes nothing: it is reported on the monitor with a strip (older systems
+/// keep a few points), else the primary, just outside the monitor on its side (from the Dock's
+/// settings), like a hidden Windows taskbar. Where it shows up when the pointer reaches it isn't
+/// known.
+fn dock_bar(monitors: &[Monitor], prefs: &DockPrefs, z: u32) -> Option<Taskbar> {
+    let reserved = monitors.iter().find_map(|m| reserved_strip(m).map(|(edge, strip)| (m, edge, strip)));
+    let bar = |m: &Monitor, edge, bounds, auto_hide| Taskbar {
+        id: DOCK_ID,
+        monitor: m.id.clone(),
+        bounds,
+        edge,
+        auto_hide,
+        z,
+    };
+    if !prefs.auto_hide {
+        return reserved.map(|(m, edge, strip)| bar(m, edge, strip, false));
+    }
+    let (m, edge) = match reserved {
+        Some((m, edge, _)) => (m, edge),
+        None => (monitors.iter().find(|m| m.primary).or(monitors.first())?, prefs.edge),
+    };
+    Some(bar(m, edge, hidden_strip(m, edge, prefs.thickness()), true))
+}
+
+/// The side of a monitor its visible frame leaves out besides the menu bar, and that strip.
+fn reserved_strip(m: &Monitor) -> Option<(Edge, Rect)> {
+    let (b, w) = (&m.bounds, &m.work);
+    if w.bottom < b.bottom {
+        Some((Edge::Bottom, Rect::new(b.left, w.bottom, b.right, b.bottom)))
+    } else if w.left > b.left {
+        Some((Edge::Left, Rect::new(b.left, w.top, w.left, b.bottom)))
+    } else if w.right < b.right {
+        Some((Edge::Right, Rect::new(w.right, w.top, b.right, b.bottom)))
+    } else {
+        None
+    }
+}
+
+/// Where a hidden Dock waits: just outside the monitor on its side.
+fn hidden_strip(m: &Monitor, edge: Edge, thickness: i32) -> Rect {
+    let b = &m.bounds;
+    match edge {
+        Edge::Left => Rect::new(b.left - thickness, m.work.top, b.left, b.bottom),
+        Edge::Right => Rect::new(b.right, m.work.top, b.right + thickness, b.bottom),
+        Edge::Top | Edge::Bottom => Rect::new(b.left, b.bottom, b.right, b.bottom + thickness),
+    }
+}
+
+/// Some id that changes whenever the focus does. macOS doesn't say which window has the keyboard
+/// focus without Accessibility, so: the frontmost app's front-most window at layer 0 (it comes
+/// to the front when it gets the focus), else its front-most window at any layer (a menu, a
+/// panel), else `APP_ID` plus its pid (an app with no window on screen). Our own windows count.
+fn active_of(pid: u32, listed: &[Listed]) -> u64 {
+    let shown = |w: &&Listed| w.pid == pid && w.layer >= NORMAL_LAYER && w.alpha > 0.0 && !w.bounds.is_empty();
+    listed
+        .iter()
+        .filter(shown)
+        .find(|w| w.layer == NORMAL_LAYER)
+        .or_else(|| listed.iter().find(shown))
+        .map_or(APP_ID | pid as u64, |w| w.id as u64)
+}

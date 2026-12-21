@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-page="home">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Portfolio fixture</title>
+<meta name="color-scheme" content="dark light">
+<link rel="stylesheet" href="portfolio.css">
+</head>
+<body>
+<!-- A made-up person's home page: a big name and lead text, three link tiles, a row of projects, over a
+     full-screen canvas. -->
+<canvas class="flow" aria-hidden="true"></canvas>
+<header class="top">
+  <div class="top-end">
+    <div class="looks" role="group" aria-label="Look">
+      <button type="button" class="look look-light" aria-pressed="false" aria-label="Light"></button>
+      <button type="button" class="look look-dark" aria-pressed="true" aria-label="Dark"></button>
+      <button type="button" class="look look-sea" aria-pressed="false" aria-label="Sea green"></button>
+    </div>
+    <a class="lang" href="#" hreflang="de" lang="de">DE</a>
+  </div>
+</header>
+<main class="home">
+  <div class="home-inner">
+    <section class="intro" id="intro" aria-labelledby="name">
+      <h1 id="name">Ines Halloran</h1>
+      <p class="lead" id="lead">Field ecologist at a coastal reserve, recording seabirds in spring and drawing maps all winter. Listen to the recordings and borrow a field guide, or meet the pixel companions walking around this page.</p>
+    </section>
+    <nav class="tiles" aria-label="Links">
+      <a class="tile card" id="tile-apps" href="#">
+        <span class="tile-icon"><span class="stack"><img src="image.svg" alt="" width="30" height="30"><img src="image.svg" alt="" width="30" height="30"><img src="image.svg" alt="" width="30" height="30"></span></span>
+        <span class="tile-text"><span class="tile-title">Field apps</span><span class="tile-sub">Bird calls, offline maps</span></span>
+      </a>
+      <a class="tile card" id="tile-github" href="#">
+        <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 16 16" class="icon"><circle cx="8" cy="8" r="7" fill="currentColor"/></svg></span>
+        <span class="tile-text"><span class="tile-title">GitHub</span><span class="tile-sub">Maps and sound tools</span></span>
+      </a>
+      <a class="tile card" id="tile-linkedin" href="#">
+        <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 16 16" class="icon"><rect x="1" y="1" width="14" height="14" rx="2" fill="currentColor"/></svg></span>
+        <span class="tile-text"><span class="tile-title">LinkedIn</span><span class="tile-sub">Talks and field courses</span></span>
+      </a>
+    </nav>
+    <section class="current" aria-labelledby="current-title">
+      <div role="document"><h2 class="eyebrow" id="current-title">Currently mapping</h2></div>
+      <ul class="projects">
+        <li><p class="project-name"><strong>Tideline</strong> <span class="status building">In the works</span></p><p>Walking atlas that shows which paths across the marsh stay dry at every tide.</p></li>
+        <li><p class="project-name"><strong>Dawn calls</strong> <span class="status available">Available</span></p><p>Sound library of two hundred seabirds, sorted by colony, season and weather, with every recording on one map.</p></li>
+        <li><p class="project-name"><strong>Hedgerow</strong> <span class="status building">In the works</span></p><p>Drawn guide to the shrubs behind the dunes, each with its own leaves, berries and visitors.</p></li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer class="foot">
+  <a href="#">Imprint</a>
+  <a href="#">Privacy</a>
+  <button type="button" class="linkish">Customize the companions</button>
+</footer>
+<script type="module" src="host.js"></script>
+</body>
+</html>

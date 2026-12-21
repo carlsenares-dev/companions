@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiles made clickable</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="tiles">
+<!-- Like a big shop's home page: each tile fills the screen with a photo, its text lets the pointer
+     through, and an empty link stretched over the whole tile, above the text, makes all of it one link. -->
+<section class="tile" id="tile">
+<picture class="tile-pic"><img id="tile-img" src="image.svg" width="640" height="320" alt=""></picture>
+<div class="tile-text"><h2 id="tile-title">Riverbook Pro</h2><p id="tile-sub">Now with more water.</p></div>
+<a class="tile-link" href="#" aria-hidden="true" tabindex="-1"></a>
+</section>
+<section class="tile">
+<picture class="tile-pic"><img src="image.svg" width="640" height="320" alt=""></picture>
+<div class="tile-text"><h2>Heron Watch</h2><p>It sees the fish first.</p></div>
+<a class="tile-link" href="#" aria-hidden="true" tabindex="-1"></a>
+</section>
+<!-- A dialog's backdrop, switched on by the check. -->
+<div class="backdrop" id="backdrop" hidden></div>
+<script type="module" src="host.js"></script>
+</body>
+</html>

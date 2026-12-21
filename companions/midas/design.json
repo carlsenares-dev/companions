@@ -1,0 +1,490 @@
+{
+  "id": "midas",
+  "name": "King Midas",
+  "group": "Mythology",
+  "about": "King Midas of Phrygia, round and jolly: a gold crown set with a ruby, a sapphire and an emerald, a curly brown beard, a red robe under a purple mantle trimmed with gold, and rings on his fingers. Everything he touches turns to gold: a friend for a while, a rose, his apple (with a sigh), a pest, which he pockets as a little gold statue. He counts and bites his coins, washes his touch off in the river Pactolus, climbs golden steps through the air, sleeps on a heap of gold, and hides the donkey's ears Apollo gave him under his crown. Outfits of his own: the Phrygian cap, Golden statue and Shepherd.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...HZ...IZ...OZ...",
+      "..ZXZz.ZXZz.ZXZz..",
+      "..XZuZZZrrZZZeZz..",
+      ".bzzzzzzzzzzzzzzb.",
+      ".BbSSSSSSSSSSSSbB.",
+      ".BdSSSSSSSSSSSSdB.",
+      ".bBSSSSSSSSSSSSBb.",
+      ".BdSPPSSNNSSPPSdB.",
+      ".dBbBBbBBBBbBBbBd.",
+      ".VdBbBqBBBBqBbBdV.",
+      "VVVdBbBmmmmBbBdVVV",
+      "VVYdBBbBMMBbBBdYVV",
+      "VVYCdBBbBBbBBdCYVV",
+      "VVYCCdBbBBbBdCCYVV",
+      "VVYCCCdBbbBdCCCYVV",
+      "VVYCCCCdBBdCCCCYVV",
+      "VVYCCCCCddCCCCCYVV",
+      "vVYyYYYYRRYYYYyYVv",
+      "vVYCCCCCCCCCCCCYVv",
+      ".vyYYYYYYYYYYYYyv."
+    ],
+    "palette": {
+      "Z": "#FFD23F",
+      "z": "#C9921A",
+      "X": "#FFF1A0",
+      "H": "#FFF1A0",
+      "I": "#FFF1A0",
+      "O": "#FFF1A0",
+      "r": "#E8344A",
+      "u": "#3D86E0",
+      "e": "#2FBF6E",
+      "Q": "#FFFFFF",
+      "Y": "#FFD23F",
+      "y": "#C9921A",
+      "J": "#FFF1A0",
+      "R": "#E8344A",
+      "S": "#F7C9A6",
+      "P": "#F59A9C",
+      "N": "#EFA486",
+      "m": "#A8323E",
+      "q": "#A8323E",
+      "M": "#8A5530",
+      "o": "#5A1820",
+      "T": "#FFFFFF",
+      "B": "#8A5530",
+      "b": "#B07445",
+      "d": "#5E3720",
+      "C": "#C8202E",
+      "c": "#8E1420",
+      "V": "#7A3FB0",
+      "v": "#55267E",
+      "A": "#A39890",
+      "a": "#F2A6B0",
+      "K": "#6E625C"
+    },
+    "main": "C",
+    "paint": [
+      "C",
+      "c",
+      "V",
+      "v"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          5,
+          5
+        ],
+        [
+          11,
+          5
+        ]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#2A1A16",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 11,
+      "at": 1,
+      "width": 2,
+      "length": 6,
+      "sleeve": 4,
+      "art": [
+        "VV",
+        "VV",
+        "Vv",
+        "YY",
+        "SS",
+        "SY"
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        5,
+        10
+      ],
+      "width": 3,
+      "length": 2,
+      "art": [
+        "ccc",
+        "yYY"
+      ],
+      "sideArt": [
+        "ccc",
+        "yYY"
+      ]
+    },
+    "head": {
+      "cols": [
+        2,
+        15
+      ],
+      "top": 0
+    },
+    "hat": {
+      "letters": [
+        "H",
+        "I",
+        "O",
+        "Z",
+        "z",
+        "X",
+        "r",
+        "u",
+        "e"
+      ],
+      "head": {
+        "cols": [
+          2,
+          15
+        ],
+        "top": 4
+      }
+    },
+    "flicker": {
+      "every": 160,
+      "frames": [
+        {},
+        {},
+        {},
+        {},
+        {
+          "H": "Q"
+        },
+        {},
+        {},
+        {},
+        {
+          "I": "Q"
+        },
+        {},
+        {},
+        {},
+        {
+          "O": "Q"
+        },
+        {},
+        {},
+        {
+          "R": "Q"
+        },
+        {},
+        {},
+        {
+          "r": "Q"
+        },
+        {}
+      ]
+    },
+    "nose": [
+      8.5,
+      7
+    ],
+    "aura": [
+      {
+        "area": [
+          0,
+          0.56,
+          0.14,
+          0.78
+        ],
+        "every": 2600,
+        "colors": [
+          "#FFF1A0",
+          "#FFD23F",
+          "#FFFFFF"
+        ],
+        "size": [
+          0.3,
+          0.5
+        ],
+        "life": 650,
+        "rise": 4,
+        "drift": 1,
+        "fade": 0.9,
+        "awake": true
+      },
+      {
+        "area": [
+          0.86,
+          0.56,
+          1,
+          0.78
+        ],
+        "every": 2600,
+        "colors": [
+          "#FFF1A0",
+          "#FFD23F",
+          "#FFFFFF"
+        ],
+        "size": [
+          0.3,
+          0.5
+        ],
+        "life": 650,
+        "rise": 4,
+        "drift": 1,
+        "fade": 0.9,
+        "awake": true
+      }
+    ],
+    "side": {
+      "art": [
+        "......HZ..IZ..OZ..",
+        ".....ZXZzZXZzZXZz.",
+        ".....XZeZZZrrZZZz.",
+        "....bzzzzzzzzzzzz.",
+        "...dBbBSSSSSSSSSS.",
+        "...BBdBSSSSSSSSSS.",
+        "...dBBSSSSSSSSSSSN",
+        "...BdBSSSSSPPSSSNN",
+        "...dBBBSSSSbbbbbB.",
+        "..VdBBBBBBBBBqmBb.",
+        ".VVVdBBbBBBBBBMBB.",
+        ".VVVVdBBBbBBBBBBd.",
+        ".VVVVVYdBBbBBBBdC.",
+        ".VVVVVYCdBBbBBdCC.",
+        ".VVVVVYCCdBBBdCCC.",
+        ".VVVVVYCCCdBdCCCC.",
+        ".VVVVVYCCCCdCCCCC.",
+        ".vVVVVYyYYYYYYRRY.",
+        ".vVVVVYCCCCCCCCCC.",
+        "..vvvvyYYYYYYYYYy."
+      ],
+      "eyes": [
+        [
+          13,
+          5
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        6,
+        11
+      ],
+      "armCol": 8,
+      "back": {
+        "col": 2,
+        "rows": [
+          10,
+          18
+        ]
+      },
+      "head": {
+        "cols": [
+          5,
+          16
+        ],
+        "top": 0
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            4,
+            16
+          ],
+          "top": 4
+        }
+      },
+      "nose": [
+        17,
+        6.5
+      ]
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "patter",
+    "pace": 0.85,
+    "travel": [
+      "coinfall",
+      "goldsteps"
+    ],
+    "attack": "goldfight",
+    "sleep": "coinnap",
+    "idle": [
+      "midastouch",
+      "goldapple",
+      "coinbite",
+      "donkeyears",
+      "pactolus",
+      "goldvisit"
+    ]
+  },
+  "skins": {
+    "phrygian": {
+      "label": "Phrygian cap",
+      "colors": {
+        "Z": "#C8283A",
+        "z": "#8E1426",
+        "X": "#F0606A",
+        "e": "#FFD23F",
+        "C": "#2E6EC0",
+        "c": "#1E4C8E",
+        "V": "#E08A2A",
+        "v": "#B0601A"
+      },
+      "body": {
+        "art": [
+          "........XZZz......",
+          "......XZZZZZZz....",
+          "...XZZZZZzzzZZz...",
+          "..ZeeeeeeeeeeeeZ..",
+          ".ZzSSSSSSSSSSSSzZ.",
+          ".ZzSSSSSSSSSSSSzZ.",
+          ".ZzSSSSSSSSSSSSzZ.",
+          ".zBSPPSSNNSSPPSBz.",
+          ".dBbBBbBBBBbBBbBd.",
+          ".VdBbBqBBBBqBbBdV.",
+          "VVVdBbBmmmmBbBdVVV",
+          "VVYdBBbBMMBbBBdYVV",
+          "VVYCdBBbBBbBBdCYVV",
+          "VVYCCdBbBBbBdCCYVV",
+          "VVYCCCdBbbBdCCCYVV",
+          "VVYCCCCdBBdCCCCYVV",
+          "VVYCCCCCddCCCCCYVV",
+          "vVYyYYYYRRYYYYyYVv",
+          "vVYCCCCCCCCCCCCYVv",
+          ".vyYYYYYYYYYYYYyv."
+        ],
+        "side": {
+          "art": [
+            ".......XZZZz......",
+            ".....XZZZZZZZZZz..",
+            "....XZZZZZZZZZzZz.",
+            "...ZZeeeeeeeeeee..",
+            "...ZZzBSSSSSSSSSS.",
+            "...ZZzBSSSSSSSSSS.",
+            "...ZzBBSSSSSSSSSSN",
+            "...zBBSSSSSPPSSSNN",
+            "...dBBBSSSSbbbbbB.",
+            "..VdBBBBBBBBBqmBb.",
+            ".VVVdBBbBBBBBBMBB.",
+            ".VVVVdBBBbBBBBBBd.",
+            ".VVVVVYdBBbBBBBdC.",
+            ".VVVVVYCdBBbBBdCC.",
+            ".VVVVVYCCdBBBdCCC.",
+            ".VVVVVYCCCdBdCCCC.",
+            ".VVVVVYCCCCdCCCCC.",
+            ".vVVVVYyYYYYYYRRY.",
+            ".vVVVVYCCCCCCCCCC.",
+            "..vvvvyYYYYYYYYYy."
+          ]
+        }
+      }
+    },
+    "statue": {
+      "label": "Golden statue",
+      "fx": "gold",
+      "colors": {
+        "Z": "#F0CE68",
+        "z": "#A97D18",
+        "X": "#FFF1B0",
+        "H": "#FFF1B0",
+        "I": "#FFF1B0",
+        "O": "#FFF1B0",
+        "r": "#F7DA7A",
+        "u": "#F7DA7A",
+        "e": "#F7DA7A",
+        "R": "#F7DA7A",
+        "Y": "#F0CE68",
+        "y": "#A97D18",
+        "J": "#FFF1B0",
+        "S": "#F2D272",
+        "P": "#E4B850",
+        "N": "#EAC25E",
+        "m": "#8A6414",
+        "q": "#8A6414",
+        "M": "#C9982A",
+        "o": "#6A4A0E",
+        "T": "#FFF1B0",
+        "B": "#C9982A",
+        "b": "#E2BA4A",
+        "d": "#9A7016",
+        "C": "#D9A92E",
+        "c": "#A97D18",
+        "V": "#E8BE48",
+        "v": "#B88A20",
+        "A": "#D9A92E",
+        "a": "#F0CE68",
+        "K": "#A97D18"
+      },
+      "eyes": {
+        "white": "#FFF6CF",
+        "iris": "#7A5410"
+      }
+    },
+    "shepherd": {
+      "label": "Shepherd",
+      "colors": {
+        "Z": "#E2C47A",
+        "z": "#B8964E",
+        "X": "#F4DFA0",
+        "C": "#E4D6B8",
+        "c": "#BFAE8A",
+        "V": "#8A6440",
+        "v": "#664828",
+        "Y": "#B8965E",
+        "y": "#8E7040",
+        "J": "#D8BC86",
+        "R": "#7A5230"
+      },
+      "body": {
+        "art": [
+          "..................",
+          ".....XZZZZZZz.....",
+          "....XZZZZZZZZz....",
+          "zXZZZZZZZZZZZZZZZz",
+          ".BbSSSSSSSSSSSSbB.",
+          ".BdSSSSSSSSSSSSdB.",
+          ".bBSSSSSSSSSSSSBb.",
+          ".BdSPPSSNNSSPPSdB.",
+          ".dBbBBbBBBBbBBbBd.",
+          ".VdBbBqBBBBqBbBdV.",
+          "VVVdBbBmmmmBbBdVVV",
+          "VVYdBBbBMMBbBBdYVV",
+          "VVYCdBBbBBbBBdCYVV",
+          "VVYCCdBbBBbBdCCYVV",
+          "VVYCCCdBbbBdCCCYVV",
+          "VVYCCCCdBBdCCCCYVV",
+          "VVYCCCCCddCCCCCYVV",
+          "vVYyYYYYRRYYYYyYVv",
+          "vVYCCCCCCCCCCCCYVv",
+          ".vyYYYYYYYYYYYYyv."
+        ],
+        "side": {
+          "art": [
+            "..................",
+            "......XZZZZZZz....",
+            ".....XZZZZZZZZz...",
+            "..zXZZZZZZZZZZZZZz",
+            "...dBbBSSSSSSSSSS.",
+            "...BBdBSSSSSSSSSS.",
+            "...dBBSSSSSSSSSSSN",
+            "...BdBSSSSSPPSSSNN",
+            "...dBBBSSSSbbbbbB.",
+            "..VdBBBBBBBBBqmBb.",
+            ".VVVdBBbBBBBBBMBB.",
+            ".VVVVdBBBbBBBBBBd.",
+            ".VVVVVYdBBbBBBBdC.",
+            ".VVVVVYCdBBbBBdCC.",
+            ".VVVVVYCCdBBBdCCC.",
+            ".VVVVVYCCCdBdCCCC.",
+            ".VVVVVYCCCCdCCCCC.",
+            ".vVVVVYyYYYYYYRRY.",
+            ".vVVVVYCCCCCCCCCC.",
+            "..vvvvyYYYYYYYYYy."
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "id": "spotify",
+  "name": "Spoti",
+  "group": "Apps",
+  "about": "Spotify, brought to life. It throws the parties, listens to music on its headphones and rides its own sound wave.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....GGGGG....",
+      "..GGGGGGGGG..",
+      ".GGGGGGGGGGG.",
+      ".GGGGGGGGGGG.",
+      "GGGGGGGGGGGGG",
+      "GGKKKKKKKGGGG",
+      "GGGGGGGGGKKKG",
+      "GGGKKKKKKGGGG",
+      "GGGGGGGGGKKGG",
+      ".GGKKKKKGGGG.",
+      ".GGGGGGGKKGG.",
+      "..GGGGGGGGG..",
+      "....GGGGG...."
+    ],
+    "palette": {
+      "G": "#1ED760",
+      "K": "#121212",
+      "H": "#2E2E2E",
+      "C": "#454545"
+    },
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          2
+        ],
+        [
+          8,
+          2
+        ]
+      ]
+    },
+    "arms": {
+      "row": 7,
+      "color": "#5A5A5A"
+    },
+    "legs": {
+      "cols": [
+        4,
+        8
+      ],
+      "color": "#5A5A5A"
+    },
+    "sized": {
+      "14x12": {
+        "art": [
+          "....GGGGGG....",
+          "..GGGGGGGGGG..",
+          ".GGGGGGGGGGGG.",
+          "GGGGGGGGGGGGGG",
+          "GGKKKKKKKKGGGG",
+          "GGGGGGGGGGKKKG",
+          "GGGKKKKKKKGGGG",
+          "GGGGGGGGGGKKGG",
+          ".GGKKKKKKGGGG.",
+          ".GGGGGGGGKKGG.",
+          "..GGGGGGGGGG..",
+          "....GGGGGG...."
+        ],
+        "eyes": [
+          [
+            3,
+            1
+          ],
+          [
+            9,
+            1
+          ]
+        ]
+      },
+      "12x14": {
+        "art": [
+          "....GGGG....",
+          "..GGGGGGGG..",
+          ".GGGGGGGGGG.",
+          ".GGGGGGGGGG.",
+          "GGGGGGGGGGGG",
+          "GGGGGGGGGGGG",
+          "GKKKKKKKGGGG",
+          "GGGGGGGGKKKG",
+          "GGKKKKKKGGGG",
+          "GGGGGGGGKKGG",
+          ".GKKKKKGGGG.",
+          ".GGGGGGGKKG.",
+          "..GGGGGGGG..",
+          "....GGGG...."
+        ],
+        "eyes": [
+          [
+            3,
+            2
+          ],
+          [
+            7,
+            2
+          ]
+        ]
+      }
+    },
+    "variants": {
+      "pulse": {
+        "art": [
+          "....GGGGG....",
+          "..GGGGGGGGG..",
+          ".GGGGGGGGGGG.",
+          ".GGGGGGGGGGG.",
+          "GGGGGGGGGGGGG",
+          "GKKKKKKKKGGGG",
+          "GGGGGGGGGKKKK",
+          "GGKKKKKKKGGGG",
+          "GGGGGGGGGKKKG",
+          ".GKKKKKKGGGG.",
+          ".GGGGGGGKKKG.",
+          "..GGGGGGGGG..",
+          "....GGGGG...."
+        ]
+      },
+      "phones": {
+        "art": [
+          "...HHHHHHH...",
+          "..HGGGGGGGH..",
+          ".HGGGGGGGGGH.",
+          "CCGGGGGGGGGCC",
+          "CCGGGGGGGGGCC",
+          "CCKKKKKKKGGCC",
+          "CCGGGGGGGKKCC",
+          "GGGKKKKKKGGGG",
+          "GGGGGGGGGKKGG",
+          ".GGKKKKKGGGG.",
+          ".GGGGGGGKKGG.",
+          "..GGGGGGGGG..",
+          "....GGGGG...."
+        ]
+      },
+      "phonesBeat": {
+        "art": [
+          "...HHHHHHH...",
+          "..HGGGGGGGH..",
+          ".HGGGGGGGGGH.",
+          "CCGGGGGGGGGCC",
+          "CCGGGGGGGGGCC",
+          "CCKKKKKKKGGCC",
+          "CCGGGGGGGKKCC",
+          "GGKKKKKKKGGGG",
+          "GGGGGGGGGKKKG",
+          ".GKKKKKKGGGG.",
+          ".GGGGGGGKKKG.",
+          "..GGGGGGGGG..",
+          "....GGGGG...."
+        ]
+      }
+    }
+  },
+  "moves": {
+    "travel": [
+      "soundwave"
+    ],
+    "attack": "bassdrop",
+    "sleep": "listen",
+    "idle": [
+      "listen"
+    ]
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "does": {
+    "party.host": true
+  },
+  "skins": {
+    "black": {
+      "colors": {
+        "K": "#1ED760"
+      }
+    },
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "G": "#84BD00"
+      }
+    }
+  }
+}

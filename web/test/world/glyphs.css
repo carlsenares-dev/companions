@@ -1,0 +1,30 @@
+/* The glyphs fixture: text on white only (any pixel that isn't white is ink), in several fonts and
+   line heights, with room above every block for a tall companion. External, for the strict CSP. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; color: #16161a; }
+body { font: 16px/1.5 system-ui, sans-serif; }
+a { color: #1a5fb4; }
+.grid { display: grid; grid-template-columns: 300px 380px 300px 300px; }
+section > * { margin: 150px 0 0; padding: 0; }
+ul { padding-left: 22px; }
+
+.sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.tight { font-size: 60px; line-height: 0.9; font-weight: 700; }
+.serif { font: 44px/1.05 Georgia, "Times New Roman", serif; }
+.sans-text { font: 16px/1.6 system-ui, sans-serif; }
+.serif-text { font: 18px/1.4 Georgia, serif; }
+/* Room between its lines for a companion in a hat: a seat at a short line's end, under the longer line above. */
+.roomy { line-height: 3.4; margin-top: 40px; }   /* (its first line has room above it from its own line height) */
+.times { font-family: "Times New Roman", Times, serif; }
+.loose { font-size: 24px; line-height: 1.8; font-weight: 400; }
+.caps { font: 700 32px/1 "Helvetica Neue", Helvetica, sans-serif; text-transform: uppercase; letter-spacing: .08em; }
+.arial { font: 600 34px/0.95 Arial, sans-serif; }
+.arial code { font: 0.9em Menlo, ui-monospace, monospace; }
+blockquote.serif { font-size: 28px; line-height: 1.3; font-style: italic; }
+.links { font: 18px/1.4 system-ui, sans-serif; }
+.links a { margin-right: 14px; }
+
+/* The demo page's headings (web/demo/demo.css) */
+.demo-h1, .demo-h2 { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.demo-h1 { font-size: 60px; font-weight: 680; line-height: 1.04; letter-spacing: -.03em; }
+.demo-h2 { font-size: 29.6px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }

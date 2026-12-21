@@ -1,0 +1,393 @@
+//! The settings window: a normal window (title bar, in the taskbar while open, the app's icon) on
+//! the primary monitor that shows the shared settings panel (`app/settings.html`, `ui/panel.js`).
+//! It is made when asked for (the tray, launching the app again, a click on a companion whose
+//! switch says so) and destroyed when closed, so its memory comes back; asking again while it is
+//! open brings it to the front. A click on a companion opens it showing that companion
+//! (`open_settings`).
+//!
+//! Its page has a runtime of its own that never runs (no drawing): it knows every companion, and
+//! its membership is the cast (`crate::cast`). Turning a companion on or off there is
+//! `set_on_screen`; every other change is a setting (`settings::store_set`). The page hears what
+//! changes elsewhere over its channel (`PanelEvent`).
+
+use std::sync::Mutex;
+
+use serde::Serialize;
+use std::collections::BTreeMap;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+
+use crate::autostart::{self, Autostart};
+use crate::identity::Identity;
+use crate::overlay::Overlays;
+use crate::settings::Settings;
+
+pub const LABEL: &str = "settings";
+const PAGE: &str = "app/settings.html";
+/// Logical pixels: the panel's two columns and its companion list at full height (620), the
+/// desktop row below it (macOS: and Where companions go as it is before the Accessibility
+/// permission is given, only its row, 96 more). A longer card ("What it does") or a longer
+/// Where companions go scrolls the page.
+const WIDTH: f64 = 1040.0;
+#[cfg(not(target_os = "macos"))]
+const HEIGHT: f64 = 744.0;
+#[cfg(target_os = "macos")]
+const HEIGHT: f64 = 744.0 + 96.0;
+const MIN_WIDTH: f64 = 760.0;
+const MIN_HEIGHT: f64 = 520.0;
+/// The page's background, also shown while it loads (no white flash): the menu's frame in its
+/// Blue colors (ui/theme.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xdc, 0xe7, 0xf2, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x0a, 0x14, 0x20, 0xff);
+
+/// Sent to the settings page over the channel it passed to `settings_attach`.
+#[derive(Clone, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum PanelEvent {
+    /// Another page changed a setting.
+    Stored { key: String, value: String },
+    /// Who is on screen now.
+    Cast { companions: Vec<String> },
+    /// Starting with the system was switched (from the tray).
+    StartWithWindows { on: bool },
+    /// Show this companion's card (it was clicked).
+    Show { id: String },
+    /// Scroll to this part of the window and point it out (a companion's offer was clicked).
+    Reveal { part: String },
+}
+
+/// The parts of the window a click on a companion's offer opens it at (`overlay::Offer`).
+#[cfg(target_os = "macos")]
+const PARTS: &[&str] = &[crate::macos::accessibility::PART];
+#[cfg(not(target_os = "macos"))]
+const PARTS: &[&str] = &[];
+
+/// What a companion whose click opens the settings says once at the app's first start (the
+/// pixel font is small: keep it short).
+pub const CLICK_HINT: &str = "Click me for settings";
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelConfig {
+    store: BTreeMap<String, String>,
+    cast: Vec<String>,
+    start_with_windows: bool,
+    /// What the switch is called on this system.
+    start_label: &'static str,
+    /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
+    /// companions of the first start.
+    click_opens_by_default: &'static [&'static str],
+    /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
+    /// this system has no such switch.
+    over_full_screen_default: Option<bool>,
+    /// Whether this system finds places inside apps, so the page shows "Where companions go"
+    /// (Windows and macOS).
+    places: bool,
+    /// The taskbar is the Dock (macOS): its row is the Dock's icons, not a search box.
+    dock: bool,
+    /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
+    /// apps"), or none where this system needs no permission for spots inside apps.
+    accessibility: Option<bool>,
+    /// The companion to show first (a click on it opened the window).
+    show: Option<String>,
+    /// The part to point out first (a click on a companion's offer opened the window).
+    reveal: Option<String>,
+    debug: bool,
+}
+
+/// The settings page's channel while the window is open, and the companion to show once it is.
+#[derive(Default)]
+pub struct Panel {
+    state: Mutex<PanelState>,
+}
+
+#[derive(Default)]
+struct PanelState {
+    events: Option<Channel<PanelEvent>>,
+    /// Asked for before the page was ready: it gets them when it attaches.
+    show: Option<String>,
+    reveal: Option<String>,
+}
+
+impl Panel {
+    fn lock(&self) -> std::sync::MutexGuard<'_, PanelState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn send(&self, event: PanelEvent) {
+        if let Some(events) = self.lock().events.as_ref() {
+            let _ = events.send(event);
+        }
+    }
+
+    /// Show the companion `id`: now if the page is ready, else when it attaches.
+    fn show(&self, id: &str) {
+        let mut st = self.lock();
+        match st.events.as_ref() {
+            Some(events) => {
+                let _ = events.send(PanelEvent::Show { id: id.to_string() });
+            }
+            None => st.show = Some(id.to_string()),
+        }
+    }
+
+    /// Point out the part `part`: now if the page is ready, else when it attaches.
+    fn reveal(&self, part: &str) {
+        let mut st = self.lock();
+        match st.events.as_ref() {
+            Some(events) => {
+                let _ = events.send(PanelEvent::Reveal { part: part.to_string() });
+            }
+            None => st.reveal = Some(part.to_string()),
+        }
+    }
+
+    /// A setting changed on the page `from`.
+    pub fn stored(&self, from: &str, key: &str, value: &str) {
+        if from != LABEL {
+            self.send(PanelEvent::Stored { key: key.to_string(), value: value.to_string() });
+        }
+    }
+
+    /// The app itself changed a setting the page shows (the list of apps companions have been in).
+    pub fn changed(&self, key: &str, value: &str) {
+        self.send(PanelEvent::Stored { key: key.to_string(), value: value.to_string() });
+    }
+
+    pub fn autostart(&self, on: bool) {
+        self.send(PanelEvent::StartWithWindows { on });
+    }
+
+    fn closed(&self) {
+        *self.lock() = PanelState::default();
+    }
+}
+
+/// Opens the settings window, or brings it to the front when it is open. From any thread.
+pub fn open(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        // macOS: the app in front now gets the keyboard back when the window closes.
+        #[cfg(target_os = "macos")]
+        crate::macos::settings_opening();
+        if let Some(window) = handle.get_webview_window(LABEL) {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            return;
+        }
+        if let Err(e) = build(&handle) {
+            handle.state::<Overlays>().logger()(serde_json::json!({ "kind": "error", "message": format!("the settings window did not open: {e}") }));
+        }
+    });
+}
+
+fn build(app: &AppHandle) -> tauri::Result<()> {
+    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
+        .title(app.state::<Identity>().name())
+        .inner_size(WIDTH, HEIGHT)
+        .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
+        .background_color(BACKGROUND_LIGHT)
+        .additional_browser_args(crate::BROWSER_ARGS)
+        .visible(false);
+    // macOS: Tauri's usual title bar lays the page under it, so the page would be the title bar's
+    // height short (the desktop row at the bottom cut off). This one has the page below it, in
+    // the window's background, with the title in the system's letters for it.
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
+    let window = builder.build()?;
+    // Dark like the system: the window can tell once it's made (it isn't shown yet).
+    if matches!(window.theme(), Ok(tauri::Theme::Dark)) {
+        let _ = window.set_background_color(Some(BACKGROUND_DARK));
+    }
+    let closing = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            closing.state::<Panel>().closed();
+            // macOS: the app you were in gets the keyboard back.
+            #[cfg(target_os = "macos")]
+            crate::macos::settings_closed();
+        }
+    });
+    place_on_primary(app, &window);
+    window.show()?;
+    window.set_focus()?;
+    Ok(())
+}
+
+/// Centered on the primary monitor's work area, and no bigger than it. Moving onto a monitor at
+/// another scale makes Windows resize the window, so the second pass centers the final size.
+fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
+    let Ok(Some(monitor)) = app.primary_monitor() else { return };
+    let work = *monitor.work_area();
+    let scale = monitor.scale_factor();
+    let fit = |w: f64, h: f64| (w.min(f64::from(work.size.width) / scale - 16.0), h.min(f64::from(work.size.height) / scale - 48.0));
+    let (w, h) = fit(WIDTH, HEIGHT);
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    for _ in 0..2 {
+        let Ok(outer) = window.outer_size() else { return };
+        let x = work.position.x + (work.size.width as i32 - outer.width as i32) / 2;
+        let y = work.position.y + (work.size.height as i32 - outer.height as i32).max(0) / 2;
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+// ---------- commands (the settings page calls these) ----------
+
+pub(crate) fn check(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() == LABEL {
+        Ok(())
+    } else {
+        Err(format!("{} is not the settings window", window.label()))
+    }
+}
+
+/// Opens the settings window showing the companion `id`, or brings it to the front showing it.
+pub fn open_showing(app: &AppHandle, id: &str) {
+    app.state::<Panel>().show(id);
+    open(app);
+}
+
+/// Opens the settings window at the part `part`, or brings it to the front there.
+fn open_revealing(app: &AppHandle, part: &str) {
+    app.state::<Panel>().reveal(part);
+    open(app);
+}
+
+/// The page is ready: every setting, who is on screen and whether the app starts with the system.
+/// The channel is in place before any of them is read, so nothing changed meanwhile is missed.
+#[tauri::command]
+pub async fn settings_attach(
+    window: WebviewWindow,
+    panel: tauri::State<'_, Panel>,
+    overlays: tauri::State<'_, Overlays>,
+    settings: tauri::State<'_, Settings>,
+    autostart: tauri::State<'_, Autostart>,
+    events: Channel<PanelEvent>,
+) -> Result<PanelConfig, String> {
+    check(&window)?;
+    let (show, reveal) = {
+        let mut st = panel.lock();
+        st.events = Some(events);
+        (st.show.take(), st.reveal.take())
+    };
+    let config = PanelConfig {
+        store: settings.values(),
+        cast: overlays.cast(),
+        start_with_windows: autostart.is_on(),
+        start_label: autostart::LABEL,
+        click_opens_by_default: crate::cast::DEFAULT_CAST,
+        over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+        places: cfg!(any(windows, target_os = "macos")),
+        dock: cfg!(target_os = "macos"),
+        #[cfg(target_os = "macos")]
+        accessibility: Some(crate::system::trusted()),
+        #[cfg(not(target_os = "macos"))]
+        accessibility: None,
+        show,
+        reveal,
+        debug: overlays.logging(),
+    };
+    overlays.logger()(serde_json::json!({
+        "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
+        "reveal": config.reveal, "accessibility": config.accessibility,
+    }));
+    Ok(config)
+}
+
+/// A companion turned on or off in the settings. Saved, and the page hears who is on screen now
+/// (also when nothing changed, so a page that was behind catches up).
+#[tauri::command]
+pub async fn set_on_screen(
+    window: WebviewWindow,
+    panel: tauri::State<'_, Panel>,
+    overlays: tauri::State<'_, Overlays>,
+    settings: tauri::State<'_, Settings>,
+    id: String,
+    on: bool,
+) -> Result<(), String> {
+    check(&window)?;
+    if !crate::is_companion(window.app_handle(), &id) {
+        return Err(format!("{id} is not a companion"));
+    }
+    overlays.set_on_screen(&id, on, |companions| {
+        let _ = settings.set(crate::cast::SAVED_KEY, &crate::cast::saved(companions));
+        panel.send(PanelEvent::Cast { companions: companions.to_vec() });
+    });
+    Ok(())
+}
+
+/// A click on a companion whose switch says so (an overlay's page): the settings window opens, or
+/// comes to the front, showing that companion. A click on a companion's offer (`overlay::Offer`)
+/// opens it at the offer's `part` instead.
+#[tauri::command]
+pub async fn open_settings(
+    window: WebviewWindow,
+    overlays: tauri::State<'_, Overlays>,
+    id: String,
+    part: Option<String>,
+) -> Result<(), String> {
+    if !overlays.is_overlay(window.label()) {
+        return Err(format!("{} is not an overlay", window.label()));
+    }
+    if !crate::is_companion(window.app_handle(), &id) {
+        return Err(format!("{id} is not a companion"));
+    }
+    if let Some(part) = part.as_deref().filter(|p| !PARTS.contains(p)) {
+        return Err(format!("{part} is not a part of the settings window"));
+    }
+    overlays.logger()(serde_json::json!({ "kind": "panel", "open": "click", "show": id, "part": part, "overlay": window.label() }));
+    match part {
+        Some(part) => open_revealing(window.app_handle(), &part),
+        None => open_showing(window.app_handle(), &id),
+    }
+    Ok(())
+}
+
+/// The longest a Show me is waited for: a page that never answers (it was reloaded, its monitor
+/// went away) counts as not played after this.
+const SHOW_ME_WAIT: std::time::Duration = std::time::Duration::from_secs(6 * 60);
+
+/// Show me (the menu's button): the companion `id` does `key` now (`runtime/showme.js`), with the
+/// partner `with` if it needs one, on the overlay that has it, or visiting the primary monitor
+/// (`Overlays::show_me`). Resolves once it is over: true when it played, false when it couldn't.
+/// The settings window's own runtime never runs, so it plays on an overlay.
+#[tauri::command]
+pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<bool, String> {
+    check(&window)?;
+    for who in std::iter::once(&id).chain(with.as_ref()) {
+        if !crate::is_companion(window.app_handle(), who) {
+            return Err(format!("{who} is not a companion"));
+        }
+    }
+    if key.is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
+        return Err("not a Show me".into());
+    }
+    let answer = overlays.show_me(&id, &key, with.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or(false))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// The settings window's switch: returns whether the app starts with the system now.
+#[tauri::command]
+pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<bool, String> {
+    check(&window)?;
+    crate::tray::set_autostart(window.app_handle(), on)
+}
+
+/// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`
+/// pixels square (16 to 64), as RGBA bytes row by row from the top. Only apps in that list: the
+/// page names the app, the app knows its file.
+#[tauri::command]
+pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings>, app: String, size: u32) -> Result<tauri::ipc::Response, String> {
+    check(&window)?;
+    let key = crate::system::app_key(&app);
+    let list = crate::places::seen_list(settings.get(crate::places::SEEN).as_deref());
+    let file = list.into_iter().find(|e| crate::system::app_key(&e.app) == key).map(|e| e.file).unwrap_or_default();
+    if file.is_empty() {
+        return Err(format!("no file known for {app}"));
+    }
+    let size = size.clamp(16, 64);
+    crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
+}

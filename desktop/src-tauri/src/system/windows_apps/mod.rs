@@ -1,0 +1,1174 @@
+//! Windows: spots inside apps, on desktop icons and on the taskbar through UI Automation
+//! (`system/mod.rs` documents `Spot`; `spots.rs` decides which are kept and how often to look).
+//!
+//! Everything runs on a thread of its own in the multithreaded COM apartment: UI Automation calls
+//! cross into other processes and can block on a busy app, so nothing else waits for them. Calls
+//! give up after a second; a window that fails or is slow is left alone for a while (longer each
+//! time, `spots::backoff`); each wake-up spends a bounded time, the foreground window first. A
+//! window's whole control view comes in one call with what is needed cached. Nothing is looked at
+//! while the app says so (`AppsControl`: nobody on screen, locked, asleep, display off, paused),
+//! and less often on battery. Windows of programs running as administrator are out of reach and
+//! skipped. Chrome and Edge are read through their own controls (`controls::walk_browser`); other
+//! web engines' windows (Firefox, Thunderbird, old MSHTML views) not at all.
+//!
+//! Web pages (Chromium's: Chrome, Edge, Electron, CEF, WebView2) are told apart before any UI
+//! Automation call (`controls::Web`) and never read, unless the user switched that program's page
+//! on: then only while its window is the one in front, only its visible part, on change and at
+//! most once a second, never while it scrolls (`page.rs`, `spots::page_step`). Its spots are kept
+//! apart (`Found::pages`), so they are gone from the very next snapshot when the window goes
+//! behind another or the page is switched off; no call goes into the page from then on.
+//!
+//! The user's switches (`SpotRules`, from `AppsControl`) come first: what they switch off is not
+//! read at all (a program's windows are passed over before any UI Automation call, as are the
+//! desktop's icons and the taskbar), and is forgotten the moment they do; what they switch on is
+//! looked at on the next wake-up. With everything off nothing is called.
+//!
+//! - `uia.rs`: the automation object, elements as cached, visible lines, programs.
+//! - `controls.rs`: what each control is for the shared rules (`spots::window_spots`: fields and
+//!   every other free edge); a browser's own controls; web content.
+//! - `page.rs`: a web page's visible part, when switched on.
+//! - `icons.rs`: desktop icons. `taskbar.rs`: the taskbar's search box.
+//! - `exe_icon.rs`: a program's own icon, for the settings window's list of apps.
+//!
+//! Spots on a window are kept relative to where the window was when they were found, so they
+//! move with it at once (`Apps::place`); a window that changes size is looked at again.
+
+mod controls;
+mod exe_icon;
+mod icons;
+mod page;
+mod taskbar;
+mod uia;
+
+pub use self::exe_icon::app_icon;
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use ::windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+use ::windows::Win32::UI::Accessibility::{
+    IUIAutomationElement, IUIAutomationTextPattern, UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_TextControlTypeId,
+    UIA_TextPatternId,
+};
+
+use super::spots::{
+    backoff, choose, full_rows, join_page, line_seats, merge_lines, order, page_step, scrolled, window_spots, AppsControl, Cadence, Find,
+    PageStep, Part, Scroll, SpotRules,
+};
+use super::windows::DpiScope;
+use super::{AppParts, AppWindow, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use self::controls::Web;
+use self::uia::{app_pid, collect, hwnd, image_path, visible_lines, El, Program, Programs, Uia};
+
+/// The file of the program a window belongs to (the app inside a frame host), for its icon.
+pub fn program_file(w: &AppWindow) -> Option<String> {
+    // SAFETY: read-only queries on a window handle and a process id.
+    let path = unsafe { image_path(app_pid(w)) };
+    (!path.is_empty()).then_some(path)
+}
+
+/// The thread wakes at least this often to see what is due (less often while it may not look).
+const TICK: Duration = Duration::from_millis(100);
+const TICK_OFF: Duration = Duration::from_millis(500);
+/// Wake-ups for changes are at least this far apart (events can come 60 times a second).
+const MIN_PASS: Duration = Duration::from_millis(50);
+/// UI Automation time one wake-up may spend (what is started is finished).
+const BUDGET: Duration = Duration::from_millis(60);
+/// A look slower than this counts as slow: the window is left alone for a while.
+const SLOW: Duration = Duration::from_millis(250);
+/// A window is looked at a second time this soon after its first look: a window that just
+/// opened may still be building what it shows.
+const SETTLE: Duration = Duration::from_secs(1);
+/// Windows behind the foreground one that are looked into (those showing the most; two
+/// monitors often show four or five).
+const BACK_WINDOWS: usize = 5;
+
+// ---------- the watcher's side ----------
+
+/// The latest numbers (`Looker::log_stats`), taken by `take_stats` for the debug log.
+static STATS: Mutex<Option<serde_json::Value>> = Mutex::new(None);
+
+/// What looking into apps cost in the last 10 s and what it found per window, once.
+pub fn take_stats() -> Option<serde_json::Value> {
+    STATS.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// Finds spots on its own thread while it lives; dropping it stops and joins the thread.
+pub(super) struct Apps {
+    shared: Arc<Shared>,
+    control: AppsControl,
+    thread: Option<JoinHandle<()>>,
+}
+
+struct Shared {
+    state: Mutex<State>,
+    wake: Condvar,
+}
+
+#[derive(Default)]
+struct State {
+    stop: bool,
+    /// The user's switches changed: follow them now.
+    woken: bool,
+    /// The latest snapshot from the watcher (its own spots left out).
+    snapshot: Option<Arc<Snapshot>>,
+    /// Windows something changed inside of (WinEvents), and of those, the ones that scrolled.
+    nudged: HashSet<u64>,
+    scrolled: HashSet<u64>,
+    found: Arc<Found>,
+}
+
+/// What was found, as the watcher places it: per window its spots and where the window was.
+#[derive(Default, PartialEq)]
+struct Found {
+    windows: HashMap<u64, Placed>,
+    /// Per window, its spots with its page read (in place of `windows`' for that window: a
+    /// browser's toolbar is in them too), kept only while its page is switched on and it is in
+    /// front (`placed`).
+    pages: HashMap<u64, PagePlaced>,
+    desktop: Vec<Spot>,
+    taskbars: Vec<Spot>,
+    /// Windows that show web content, as told apart.
+    web: Vec<WebWindow>,
+}
+
+#[derive(Clone, PartialEq)]
+struct Placed {
+    at: Rect,
+    spots: Vec<Spot>,
+}
+
+#[derive(Clone, PartialEq)]
+struct PagePlaced {
+    /// The program, whose page switch they follow.
+    app: String,
+    placed: Placed,
+}
+
+impl Apps {
+    /// Starts looking; `changed` is called on the thread whenever what was found changed.
+    pub(super) fn start(parts: AppParts, control: AppsControl, changed: impl Fn() + Send + 'static) -> Apps {
+        let shared = Arc::new(Shared { state: Mutex::new(State::default()), wake: Condvar::new() });
+        let (inner, pace) = (Arc::clone(&shared), control.clone());
+        let thread = thread::Builder::new()
+            .name("companions-apps".into())
+            .spawn(move || run(inner, parts, pace, Box::new(changed)))
+            .ok();
+        let weak = Arc::downgrade(&shared);
+        control.set_waker(Some(Box::new(move || {
+            if let Some(shared) = weak.upgrade() {
+                shared.lock().woken = true;
+                shared.wake.notify_one();
+            }
+        })));
+        Apps { shared, control, thread }
+    }
+
+    /// The latest windows and taskbars, for the thread to look into (the window in front as
+    /// `front` says).
+    pub(super) fn see(&self, snapshot: &Snapshot) {
+        let mut snap = snapshot.clone();
+        snap.spots.clear();
+        snap.foreground = front(snapshot);
+        self.shared.lock().snapshot = Some(Arc::new(snap));
+    }
+
+    /// Something changed inside these windows (typed, a page changed), some of them scrolled:
+    /// look again soon.
+    pub(super) fn nudge(&self, windows: &HashSet<u64>, scrolled: &HashSet<u64>) {
+        if windows.is_empty() && scrolled.is_empty() {
+            return;
+        }
+        let mut st = self.shared.lock();
+        st.nudged.extend(windows.iter().chain(scrolled).copied());
+        st.scrolled.extend(scrolled.iter().copied());
+        drop(st);
+        self.shared.wake.notify_one();
+    }
+
+    /// The spots for this snapshot as `spots::choose` keeps them: those of its windows moved
+    /// with them (a window that changed size has none until it was looked at again; a page's
+    /// only while switched on and in front), the desktop's and the taskbars'.
+    pub(super) fn place(&self, snapshot: &Snapshot) -> Vec<Spot> {
+        let found = Arc::clone(&self.shared.lock().found);
+        placed(&found, snapshot, front(snapshot), &self.control.rules())
+    }
+
+    /// The windows of this snapshot that show web content, the one in front marked.
+    pub(super) fn web(&self, snapshot: &Snapshot) -> Vec<WebWindow> {
+        let found = Arc::clone(&self.shared.lock().found);
+        let front = front(snapshot);
+        found
+            .web
+            .iter()
+            .filter(|x| snapshot.windows.iter().any(|w| w.id == x.id))
+            .map(|x| WebWindow { front: Some(x.id) == front, ..x.clone() })
+            .collect()
+    }
+}
+
+/// What `Apps::place` gives: every window's spots moved with it, a window's page spots instead
+/// of its own only while `front` is that window and its page is switched on, the taskbars' and
+/// the desktop's; then `choose`.
+fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRules) -> Vec<Spot> {
+    let mut out = Vec::new();
+    for w in &snapshot.windows {
+        let page = found.pages.get(&w.id).filter(|p| front == Some(w.id) && rules.page_on(&p.app)).map(|p| &p.placed);
+        let Some(p) = page.or_else(|| found.windows.get(&w.id)) else { continue };
+        if p.at.width() != w.bounds.width() || p.at.height() != w.bounds.height() {
+            continue;
+        }
+        let (dx, dy) = (w.bounds.left - p.at.left, w.bounds.top - p.at.top);
+        out.extend(p.spots.iter().map(|s| moved(s, dx, dy)));
+    }
+    out.extend(found.taskbars.iter().filter(|s| snapshot.taskbars.iter().any(|t| On::Taskbar(t.id) == s.on)).cloned());
+    out.extend(found.desktop.iter().cloned());
+    choose(out, rules)
+}
+
+/// The window in front, for pages: the foreground window; or, with the test switch
+/// `COMPANIONS_DEBUG_PAGES_FRONT`, only the window it names, whatever has the focus.
+fn front(snapshot: &Snapshot) -> Option<u64> {
+    match debug_front() {
+        None => snapshot.foreground,
+        Some(name) => snapshot.windows.iter().find(|w| name.names(w)).map(|w| w.id),
+    }
+}
+
+/// Which window the test switch puts in front.
+#[derive(Clone, Debug, PartialEq)]
+enum Named {
+    /// The frontmost window of this program (`electron.exe`).
+    Program(String),
+    /// The frontmost window of this process (`pid:1234`): a stand-in whose program the computer's
+    /// user runs too (a Chrome of the test's own).
+    Process(u32),
+    /// None (`none`, an empty file): no page is read.
+    Nothing,
+}
+
+impl Named {
+    fn parse(text: &str) -> Named {
+        let t = text.trim();
+        match t.strip_prefix("pid:").map(|p| p.trim().parse::<u32>()) {
+            Some(Ok(pid)) => Named::Process(pid),
+            Some(Err(_)) => Named::Nothing,
+            None if t.is_empty() || t.eq_ignore_ascii_case("none") => Named::Nothing,
+            None => Named::Program(t.to_string()),
+        }
+    }
+
+    fn names(&self, w: &AppWindow) -> bool {
+        match self {
+            Named::Program(p) => w.owner.eq_ignore_ascii_case(p),
+            Named::Process(pid) => w.pid == *pid,
+            Named::Nothing => false,
+        }
+    }
+}
+
+/// Test switch `COMPANIONS_DEBUG_PAGES_FRONT=<program>`, `=pid:<process id>` or `=<file>` (the
+/// file's text says it, read at most once a second): pages are read as if that window were the one
+/// in front, and the window that really is in front never counts, so pages can be tried on a
+/// computer in use without taking the focus and without reading the pages of the apps in use.
+fn debug_front() -> Option<Named> {
+    use std::sync::OnceLock;
+    static SWITCH: OnceLock<Option<(String, bool)>> = OnceLock::new();
+    static READ: Mutex<Option<(Instant, Named)>> = Mutex::new(None);
+    let (value, file) = SWITCH
+        .get_or_init(|| {
+            let v = std::env::var("COMPANIONS_DEBUG_PAGES_FRONT").ok()?.trim().to_string();
+            let file = std::path::Path::new(&v).is_file();
+            (!v.is_empty()).then_some((v, file))
+        })
+        .as_ref()?;
+    if !file {
+        return Some(Named::parse(value));
+    }
+    let mut read = READ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, named)) = read.as_ref().filter(|(at, _)| at.elapsed() < Duration::from_secs(1)) {
+        return Some(named.clone());
+    }
+    let named = Named::parse(&std::fs::read_to_string(value).unwrap_or_default());
+    *read = Some((Instant::now(), named.clone()));
+    Some(named)
+}
+
+impl Drop for Apps {
+    fn drop(&mut self) {
+        self.control.set_waker(None);
+        self.shared.lock().stop = true;
+        self.shared.wake.notify_one();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+fn moved(s: &Spot, dx: i32, dy: i32) -> Spot {
+    let mut s = s.clone();
+    s.x1 += dx;
+    s.x2 += dx;
+    s.y += dy;
+    s.bar = s.bar.map(|b| shift(&b, dx, dy));
+    s
+}
+
+fn shift(r: &Rect, dx: i32, dy: i32) -> Rect {
+    Rect::new(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy)
+}
+
+// ---------- the thread ----------
+
+/// What the thread keeps about one window between looks.
+struct Seen {
+    at: Rect,
+    app: Program,
+    controls: Vec<Spot>,
+    lines: Vec<Spot>,
+    /// Documents whose visible lines are read again and again.
+    docs: Vec<Doc>,
+    looked: Option<Instant>,
+    /// Looks so far: a new window is looked at again soon (it may still be building itself).
+    looks: u32,
+    read: Option<Instant>,
+    /// Left alone until then (it failed or was slow), and how often in a row.
+    rest_until: Option<Instant>,
+    strikes: u32,
+    /// A browser window not laid out as known: not read (looked at again now and then).
+    closed: bool,
+    /// Web content (Chromium's or Firefox's window, a WebView2, CEF or MSHTML window inside, a
+    /// process running WebView2, an element made by Chromium or Gecko). Besides a browser's own
+    /// controls, never read again while the window lives, but its page when switched on.
+    web: Option<Web>,
+    /// A browser laid out as known (its address bar was found), and its own controls from its
+    /// last look, which its page is read together with.
+    browser: bool,
+    own: Vec<Part>,
+    /// Its page, while switched on and in front.
+    page: Option<Page>,
+    /// Its program is switched off: nothing kept, nothing read (`park`).
+    off: bool,
+    /// Looks and reads since the last log line.
+    calls: u32,
+}
+
+/// A window's web page while it is switched on and the window is in front.
+#[derive(Default)]
+struct Page {
+    /// The page's document, found once and kept while it answers.
+    doc: Option<IUIAutomationElement>,
+    /// Looks for the document that found none in a row, and when to look again.
+    misses: u32,
+    find_at: Option<Instant>,
+    /// The last read (or look for the document), whether its events said something changed since,
+    /// and how it moves (its scroll events).
+    read: Option<Instant>,
+    changed: bool,
+    scroll: Scroll,
+    /// The spots of the last read, where the window was then (a browser's own among them); None
+    /// while there is none to show (not found yet, scrolling, failed): the window's own then.
+    at: Rect,
+    spots: Option<Vec<Spot>>,
+    /// For the log: the last read's elements and whether it was cut short; reads and calls since
+    /// the last log line.
+    elements: usize,
+    capped: bool,
+    reads: u32,
+    calls: u32,
+}
+
+/// The window's program was switched off: forget what it had (the text patterns and its page
+/// too) and look at it afresh if it is switched on again.
+fn park(seen: &mut Seen) {
+    seen.off = true;
+    seen.controls.clear();
+    seen.lines.clear();
+    seen.docs.clear();
+    seen.own.clear();
+    seen.page = None;
+    (seen.looked, seen.read) = (None, None);
+}
+
+struct Doc {
+    text: IUIAutomationTextPattern,
+    bounds: Rect,
+    /// Every line is as wide as the document (a terminal's rows): no line ends to sit at, so
+    /// it isn't read again until the window is looked at again.
+    full_rows: bool,
+    /// The previous lines (to tell a scroll from typing) and the ids' generation.
+    lines: Vec<Rect>,
+    generation: u32,
+}
+
+/// Numbers for the debug log.
+#[derive(Default)]
+struct Stats {
+    calls: u32,
+    reads: u32,
+    failures: u32,
+    uia: Duration,
+    slowest: Duration,
+    /// Of `calls`, those for the desktop's icons and for the taskbars.
+    desktop_calls: u32,
+    taskbar_calls: u32,
+    /// Windows passed over because their program is switched off (per wake-up, added up).
+    skipped: u32,
+    /// Pages: reads (looks for the document included), the calls into the apps they took, and
+    /// their time (also in `uia`).
+    page_reads: u32,
+    page_calls: u32,
+    page_uia: Duration,
+}
+
+fn run(shared: Arc<Shared>, parts: AppParts, control: AppsControl, changed: Box<dyn Fn() + Send>) {
+    let _dpi = DpiScope::per_monitor_v2();
+    // SAFETY: COM is initialized for this thread and uninitialized after everything COM is dropped.
+    unsafe {
+        if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
+            return;
+        }
+        if let Some(uia) = Uia::new() {
+            Looker::new(uia, parts, control).run(&shared, &*changed);
+        }
+        CoUninitialize();
+    }
+}
+
+struct Looker {
+    uia: Uia,
+    parts: AppParts,
+    control: AppsControl,
+    seen: HashMap<u64, Seen>,
+    desktop: Vec<Spot>,
+    desktop_looked: Option<Instant>,
+    taskbars: Vec<Spot>,
+    taskbars_looked: Option<Instant>,
+    /// The taskbars when they were looked at (moved or resized: look again).
+    taskbar_at: Vec<(u64, Rect)>,
+    programs: Programs,
+    /// Windows out of reach in the last pass (programs running as administrator).
+    out_of_reach: usize,
+    /// Whether the last wake-up was told not to look.
+    off: bool,
+    /// The user's switches as last followed.
+    rules: SpotRules,
+    stats: Stats,
+    stats_since: Instant,
+}
+
+/// What a window's events said since its last turn.
+#[derive(Clone, Copy, Default)]
+struct Nudge {
+    changed: bool,
+    scrolled: bool,
+}
+
+impl Looker {
+    fn new(uia: Uia, parts: AppParts, control: AppsControl) -> Looker {
+        Looker {
+            uia,
+            parts,
+            control,
+            rules: SpotRules::default(),
+            seen: HashMap::new(),
+            desktop: Vec::new(),
+            desktop_looked: None,
+            taskbars: Vec::new(),
+            taskbars_looked: None,
+            taskbar_at: Vec::new(),
+            programs: Programs::default(),
+            out_of_reach: 0,
+            off: false,
+            stats: Stats::default(),
+            stats_since: Instant::now(),
+        }
+    }
+
+    unsafe fn run(mut self, shared: &Shared, changed: &dyn Fn()) {
+        let mut published = Arc::new(Found::default());
+        let mut last_pass = Instant::now();
+        loop {
+            let since = last_pass.elapsed();
+            if since < MIN_PASS {
+                thread::sleep(MIN_PASS - since);
+            }
+            let (snapshot, nudged, scrolled) = {
+                let mut st = shared.lock();
+                if !st.stop && !st.woken && (st.nudged.is_empty() || self.off) {
+                    let tick = if self.off { TICK_OFF } else { TICK };
+                    st = shared.wake.wait_timeout(st, tick).map(|(g, _)| g).unwrap_or_else(|e| e.into_inner().0);
+                }
+                if st.stop {
+                    return;
+                }
+                st.woken = false;
+                (st.snapshot.clone(), std::mem::take(&mut st.nudged), std::mem::take(&mut st.scrolled))
+            };
+            last_pass = Instant::now();
+            // The user's switches first, also while nothing is looked at: what they switched off
+            // is gone from the next snapshot.
+            self.follow(self.control.rules());
+            // Nothing is looked at while nobody watches or everything is switched off; coming
+            // back, everything is looked at afresh (windows may have changed meanwhile).
+            match Cadence::at(self.control.pace()).filter(|_| !self.rules.nowhere()) {
+                None => self.off = true,
+                Some(cadence) => {
+                    if std::mem::take(&mut self.off) {
+                        for s in self.seen.values_mut() {
+                            (s.looked, s.read) = (None, None);
+                            if let Some(p) = s.page.as_mut() {
+                                p.read = None;
+                            }
+                        }
+                        (self.desktop_looked, self.taskbars_looked) = (None, None);
+                    }
+                    if let Some(snapshot) = &snapshot {
+                        self.pass(snapshot, &nudged, &scrolled, &cadence);
+                    }
+                }
+            }
+            if let Some(snapshot) = &snapshot {
+                let found = Arc::new(self.found(snapshot));
+                if found != published {
+                    published = Arc::clone(&found);
+                    shared.lock().found = found;
+                    changed();
+                }
+            }
+            self.log_stats();
+        }
+    }
+
+    /// The user's switches changed: what was switched off is forgotten (no spots, no text
+    /// patterns or page kept), what was switched on is due at once.
+    fn follow(&mut self, rules: SpotRules) {
+        if rules == self.rules {
+            return;
+        }
+        let was = std::mem::replace(&mut self.rules, rules);
+        let rules = &self.rules;
+        if !rules.icons {
+            self.desktop.clear();
+        } else if !was.icons {
+            self.desktop_looked = None;
+        }
+        if !rules.taskbar {
+            self.taskbars.clear();
+            self.taskbar_at.clear();
+        } else if !was.taskbar {
+            self.taskbars_looked = None;
+        }
+        for s in self.seen.values_mut() {
+            if !rules.app_on(&s.app.exe) {
+                park(s);
+            } else if !rules.page_on(&s.app.exe) {
+                // Its page switched off: no call goes into it from now on.
+                s.page = None;
+            }
+        }
+    }
+
+    /// One wake-up: the foreground window first, then the windows behind, the desktop and the
+    /// taskbar, while the budget lasts; only what the user's switches allow.
+    unsafe fn pass(&mut self, snapshot: &Snapshot, nudged: &HashSet<u64>, scrolled: &HashSet<u64>, cadence: &Cadence) {
+        let now = Instant::now();
+        let started = Instant::now();
+        let alive: HashSet<u64> = snapshot.windows.iter().map(|w| w.id).collect();
+        self.seen.retain(|id, _| alive.contains(id));
+        let pids: Vec<u32> = snapshot.windows.iter().map(|w| w.pid).collect();
+        self.programs.keep_only(&pids);
+        let in_budget = || started.elapsed() < BUDGET;
+        let rules = self.rules.clone();
+
+        if (self.parts.controls || self.parts.edges || self.parts.text) && rules.apps {
+            self.out_of_reach = 0;
+            // Windows of programs switched off are passed over by their process alone (no UI
+            // Automation), and leave their turn to the others.
+            let mut off: HashSet<u64> = HashSet::new();
+            if rules.some_apps_off() {
+                for w in &snapshot.windows {
+                    if !rules.app_on(&self.programs.of_window(w).exe) {
+                        off.insert(w.id);
+                    }
+                }
+                self.stats.skipped += off.len() as u32;
+            }
+            let windows = order(snapshot, BACK_WINDOWS, |w| !off.contains(&w.id));
+            // A page is read only while its window is in front: any other window's page is
+            // forgotten now (no call into it).
+            for (id, s) in self.seen.iter_mut() {
+                if s.page.is_some() && Some(*id) != snapshot.foreground {
+                    s.page = None;
+                }
+            }
+            for w in windows {
+                if !in_budget() {
+                    break;
+                }
+                let front = Some(w.id) == snapshot.foreground;
+                let nudge = Nudge { changed: nudged.contains(&w.id), scrolled: scrolled.contains(&w.id) };
+                self.window(w, front, nudge, now, cadence);
+            }
+        }
+        let shows = desktop_shows(snapshot) || icons_always();
+        if !shows || !rules.icons {
+            self.desktop.clear();
+        } else if self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
+            self.desktop_looked = Some(now);
+            let t0 = Instant::now();
+            let spots = icons::icon_spots(&self.uia, &mut self.programs, &snapshot.windows, icons_always());
+            self.count(t0.elapsed(), spots.is_none());
+            self.stats.desktop_calls += 1;
+            self.desktop = spots.unwrap_or_default();
+        }
+        let bars: Vec<(u64, Rect)> = snapshot.taskbars.iter().map(|t| (t.id, t.bounds)).collect();
+        if self.parts.taskbar && rules.taskbar && in_budget() && (due(self.taskbars_looked, cadence.taskbar, now) || bars != self.taskbar_at) {
+            self.taskbars_looked = Some(now);
+            self.taskbar_at = bars;
+            let mut found = Vec::new();
+            for t in &snapshot.taskbars {
+                let t0 = Instant::now();
+                let spot = taskbar::search_box(&self.uia, &mut self.programs, t.id, &t.bounds, unit_of(&t.bounds));
+                self.count(t0.elapsed(), false);
+                self.stats.taskbar_calls += 1;
+                found.extend(spot);
+            }
+            self.taskbars = found;
+        }
+    }
+
+    /// Looks into one window when it is due: its controls now and then, its text more often,
+    /// and its page (in front, switched on) as `spots::page_step` says.
+    unsafe fn window(&mut self, w: &AppWindow, front: bool, nudge: Nudge, now: Instant, cadence: &Cadence) {
+        let program = self.programs.of_window(w);
+        if program.out_of_reach {
+            // Running as administrator: UI Automation can't reach it. Skipped, quietly.
+            self.seen.remove(&w.id);
+            self.out_of_reach += 1;
+            return;
+        }
+        let seen = self.seen.entry(w.id).or_insert_with(|| Seen {
+            at: w.bounds,
+            app: program.clone(),
+            controls: Vec::new(),
+            lines: Vec::new(),
+            docs: Vec::new(),
+            looked: None,
+            looks: 0,
+            read: None,
+            rest_until: None,
+            strikes: 0,
+            closed: false,
+            web: None,
+            browser: false,
+            own: Vec::new(),
+            page: None,
+            off: false,
+            calls: 0,
+        });
+        seen.app = program;
+        seen.off = false;
+        // What its events said reaches its page even while it rests: while it scrolls (not after
+        // one jump), its spots go.
+        if let Some(page) = seen.page.as_mut() {
+            page.changed |= nudge.changed || nudge.scrolled;
+            if nudge.scrolled {
+                page.scroll.heard(now, cadence.page_quiet);
+                if page.scroll.moving(now, cadence.page_quiet) == Some(true) {
+                    page.spots = None;
+                }
+            }
+        }
+        if seen.web == Some(Web::Sealed) || seen.rest_until.is_some_and(|t| now < t) {
+            return;
+        }
+        // Its own controls (and text): not for a window that shows web content, but a browser's
+        // own (Chrome's and Edge's toolbar, `controls::walk_browser`).
+        if seen.web.is_none() || controls::chromium(&w.class) {
+            let resized = seen.at.width() != w.bounds.width() || seen.at.height() != w.bounds.height();
+            let (controls_every, text_every) = if front { (cadence.front_controls, cadence.front_text) } else { (cadence.back_controls, cadence.back_text) };
+            let settling = seen.looks == 1 && due(seen.looked, SETTLE, now);
+            let look = resized || settling || due(seen.looked, controls_every, now);
+            let read = seen.docs.iter().any(|d| !d.full_rows)
+                && (due(seen.read, text_every, now) || (nudge.changed && due(seen.read, cadence.nudge_text, now)));
+            if look {
+                self.look(w);
+            } else if read {
+                self.read(w, false);
+            }
+        }
+        self.page(w, front, now, cadence);
+    }
+
+    /// The window's page, when its program's page is switched on and it is in front: read as
+    /// `spots::page_step` says; otherwise forgotten, with no call into it.
+    unsafe fn page(&mut self, w: &AppWindow, front: bool, now: Instant, cadence: &Cadence) {
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        let on = front && seen.web == Some(Web::Chromium) && self.rules.page_on(&seen.app.exe);
+        if !on {
+            seen.page = None;
+            return;
+        }
+        let page = seen.page.get_or_insert_with(Page::default);
+        // A window that changed size has none of its spots shown (`placed`): read it again soon.
+        if page.spots.is_some() && (page.at.width() != w.bounds.width() || page.at.height() != w.bounds.height()) {
+            page.changed = true;
+        }
+        // While the document isn't there yet, look for it again when due, more rarely each time.
+        let retry = page.doc.is_none() && page.find_at.is_some_and(|t| now >= t);
+        let since = |t: Option<Instant>| t.map(|t| now.saturating_duration_since(t));
+        match page_step(true, since(page.read), page.changed || retry, page.scroll.moving(now, cadence.page_quiet), cadence) {
+            PageStep::Off | PageStep::Keep => {}
+            PageStep::Scrolling => page.spots = None,
+            PageStep::Read => self.read_page(w, now, cadence),
+        }
+    }
+
+    /// Reads the window's page: its document (found once), then its visible part, into spots
+    /// with the browser's own controls if it is one.
+    unsafe fn read_page(&mut self, w: &AppWindow, now: Instant, cadence: &Cadence) {
+        let t0 = Instant::now();
+        let (find, s) = (Find { fields: self.parts.controls, edges: self.parts.edges }, unit_of(&w.bounds));
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        let Some(page) = seen.page.as_mut() else { return };
+        page.read = Some(now);
+        page.changed = false;
+        page.reads = page.reads.saturating_add(1);
+        let mut calls = 0;
+        let mut failed = false;
+        if page.doc.is_none() {
+            calls += 2;
+            match page::find_document(&self.uia, hwnd(w.id)) {
+                Ok(Some(doc)) => (page.doc, page.misses, page.find_at) = (Some(doc), 0, None),
+                Ok(None) => {
+                    // The app builds its page's tree after the first call: look again in 1, 2,
+                    // 4 s... at most as rarely as the poll.
+                    page.misses = page.misses.saturating_add(1);
+                    let wait = (cadence.page_every * (1u32 << (page.misses - 1).min(4))).min(cadence.page_poll);
+                    page.find_at = Some(now + wait);
+                    page.spots = None;
+                }
+                Err(_) => failed = true,
+            }
+        }
+        if let Some(doc) = page.doc.clone() {
+            match page::read(&self.uia, &doc, &w.bounds) {
+                Ok(Some(read)) => {
+                    calls += read.calls;
+                    // A browser's own controls from its last look, where the window is now.
+                    let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
+                    let own: Vec<Part> = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
+                    let parts = join_page(&own, &controls::parts(&read.els));
+                    // The same ids as the window's own spots (a browser's address bar keeps its
+                    // id, so a companion standing there stays when the page comes and goes).
+                    page.spots = Some(window_spots(&parts, &w.bounds, s, (&seen.app.exe, &seen.app.name), find));
+                    page.at = w.bounds;
+                    (page.elements, page.capped) = (read.els.len(), read.capped);
+                }
+                // Not showing (another tab in front, the page being replaced) or gone: look for
+                // it again in a second.
+                other => {
+                    calls += 1;
+                    failed = other.is_err();
+                    (page.doc, page.spots) = (None, None);
+                    page.find_at = Some(now + cadence.page_every);
+                }
+            }
+        }
+        page.calls = page.calls.saturating_add(calls);
+        seen.calls = seen.calls.saturating_add(1);
+        if failed {
+            strike(seen);
+        }
+        let took = t0.elapsed();
+        self.stats.page_reads += 1;
+        self.stats.page_calls += calls;
+        self.stats.page_uia += took;
+        self.count(took, failed);
+    }
+
+    /// The window's control view in one call (a browser's own controls element by element):
+    /// its boxes and its documents.
+    unsafe fn look(&mut self, w: &AppWindow) {
+        let t0 = Instant::now();
+        let browser = controls::chromium(&w.class);
+        // A web engine's own window (Firefox), web content in a window of its own inside, or a
+        // process running WebView2: not read at all (class names and the process list only,
+        // before any UI Automation call). Chromium's top-level windows show a page too.
+        if browser {
+            if let Some(seen) = self.seen.get_mut(&w.id) {
+                seen.web = Some(Web::Chromium);
+            }
+        } else {
+            let web = controls::web_class(&w.class).max(controls::web_inside(hwnd(w.id)));
+            let web = web.or_else(|| controls::runs_webview(w.pid).then_some(Web::Chromium));
+            if let Some(web) = web {
+                self.web_found(w.id, web);
+                return;
+            }
+        }
+        let result = if browser {
+            controls::walk_browser(&self.uia, hwnd(w.id))
+        } else {
+            self.uia.automation.ElementFromHandleBuildCache(hwnd(w.id), &self.uia.tree).map(|root| {
+                let mut els = Vec::new();
+                collect(&root, None, &mut els);
+                Some(els)
+            })
+        };
+        let took = t0.elapsed();
+        self.count(took, result.is_err());
+        let (parts, s) = (self.parts, unit_of(&w.bounds));
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        // A window's first look is often slow (it is still opening, and the connection to its
+        // program is made): only later ones count as slow.
+        let first = seen.looked.is_none();
+        seen.looked = Some(Instant::now());
+        seen.looks = seen.looks.saturating_add(1);
+        seen.calls = seen.calls.saturating_add(1);
+        seen.at = w.bounds;
+        let els = match result {
+            Ok(Some(els)) => els,
+            // Failed, or a browser window that isn't laid out as known: nothing.
+            other => {
+                if other.is_err() {
+                    strike(seen);
+                }
+                seen.closed = other.is_ok();
+                seen.controls.clear();
+                seen.lines.clear();
+                seen.docs.clear();
+                seen.own.clear();
+                return;
+            }
+        };
+        seen.closed = false;
+        // The last fence, for other apps' windows: an element made by Chromium or Gecko (web
+        // content hosted without a window of its own). This read is thrown away and the window is
+        // never read again. (A browser's own controls are made by Chromium too; its walk is fenced.)
+        if !browser {
+            if let Some(web) = els.iter().filter_map(|e| e.web).max() {
+                self.web_found(w.id, web);
+                return;
+            }
+        }
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        if took > SLOW && !first {
+            strike(seen);
+        } else {
+            seen.strikes = 0;
+        }
+        // Fields, and every other free edge, but not in a browser: its page isn't read here, so
+        // what lies under its toolbar is unknown (with its page read, `read_page` finds them).
+        let find = Find { fields: parts.controls, edges: parts.edges && !browser };
+        let own = controls::parts(&els);
+        seen.controls = if find.fields || find.edges { window_spots(&own, &w.bounds, s, (&seen.app.exe, &seen.app.name), find) } else { Vec::new() };
+        if browser {
+            seen.browser = true;
+            seen.own = own;
+        }
+        let mut docs: Vec<Doc> = Vec::new();
+        if parts.text && !browser {
+            for e in &els {
+                if !is_document(e, s) {
+                    continue;
+                }
+                // The same text exposed again inside it (Word's page in its document): once.
+                if docs.iter().any(|d| mostly_inside(&e.rect, &d.bounds)) {
+                    continue;
+                }
+                let Ok(text) = e.element.GetCachedPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) else { continue };
+                let old = seen.docs.iter().find(|d| d.bounds == e.rect);
+                let (lines, generation, full) = old.map_or((Vec::new(), 0, false), |d| (d.lines.clone(), d.generation, d.full_rows));
+                docs.push(Doc { text, bounds: e.rect, full_rows: full, lines, generation });
+            }
+        }
+        seen.docs = docs;
+        if seen.docs.is_empty() {
+            seen.lines.clear();
+        } else {
+            for d in seen.docs.iter_mut() {
+                d.full_rows = false; // looked at again: read once more
+            }
+            self.read(w, first);
+        }
+    }
+
+    /// The documents' visible lines: one call for the visible ranges, one per range.
+    unsafe fn read(&mut self, w: &AppWindow, first: bool) {
+        let t0 = Instant::now();
+        let s = unit_of(&w.bounds);
+        let Some(seen) = self.seen.get_mut(&w.id) else { return };
+        // Everything of a window is kept relative to where it is now (it may have moved).
+        let (dx, dy) = (w.bounds.left - seen.at.left, w.bounds.top - seen.at.top);
+        if dx != 0 || dy != 0 {
+            seen.controls = seen.controls.iter().map(|s| moved(s, dx, dy)).collect();
+            seen.own = seen.own.iter().map(|p| Part { rect: shift(&p.rect, dx, dy), ..p.clone() }).collect();
+            for d in seen.docs.iter_mut() {
+                d.bounds = shift(&d.bounds, dx, dy);
+                d.lines = d.lines.iter().map(|r| shift(r, dx, dy)).collect();
+            }
+            seen.at = w.bounds;
+        }
+        let mut spots = Vec::new();
+        let mut failed = false;
+        for (k, doc) in seen.docs.iter_mut().enumerate() {
+            if doc.full_rows {
+                continue;
+            }
+            let Some(rects) = visible_lines(&doc.text) else {
+                failed = true;
+                continue;
+            };
+            let lines = merge_lines(&rects, &doc.bounds);
+            if scrolled(&doc.lines, &lines) {
+                doc.generation = doc.generation.wrapping_add(1);
+            }
+            doc.lines = lines;
+            doc.full_rows = full_rows(&doc.lines, &doc.bounds);
+            if !doc.full_rows {
+                spots.extend(line_seats(&doc.lines, &doc.bounds, s, k, doc.generation, (&seen.app.exe, &seen.app.name)));
+            }
+        }
+        seen.read = Some(Instant::now());
+        seen.lines = spots;
+        seen.calls = seen.calls.saturating_add(1);
+        let took = t0.elapsed();
+        if (took > SLOW && !first) || failed {
+            strike(seen);
+        }
+        self.stats.reads += 1;
+        self.count(took, failed);
+    }
+
+    /// A window that shows web content: forgets what it had and never reads it again (but its
+    /// page, when it is Chromium's and switched on).
+    fn web_found(&mut self, id: u64, web: Web) {
+        if let Some(seen) = self.seen.get_mut(&id) {
+            seen.web = Some(web);
+            seen.looked = Some(Instant::now());
+            seen.controls.clear();
+            seen.lines.clear();
+            seen.docs.clear();
+            seen.own.clear();
+        }
+    }
+
+    fn found(&self, snapshot: &Snapshot) -> Found {
+        let mut windows = HashMap::new();
+        let mut pages = HashMap::new();
+        let mut web = Vec::new();
+        for w in &snapshot.windows {
+            let Some(seen) = self.seen.get(&w.id) else { continue };
+            if seen.web == Some(Web::Chromium) {
+                web.push(WebWindow { id: w.id, app: seen.app.exe.clone(), app_name: seen.app.name.clone(), browser: seen.browser, front: false });
+            }
+            let on = |s: &Spot| Spot { on: On::Window(w.id), ..s.clone() };
+            if let Some((at, spots)) = seen.page.as_ref().and_then(|p| Some((p.at, p.spots.as_ref()?))) {
+                let spots = spots.iter().map(on).collect();
+                pages.insert(w.id, PagePlaced { app: seen.app.exe.clone(), placed: Placed { at, spots } });
+            }
+            if seen.controls.is_empty() && seen.lines.is_empty() {
+                continue;
+            }
+            let spots = seen.controls.iter().chain(&seen.lines).map(on).collect();
+            windows.insert(w.id, Placed { at: seen.at, spots });
+        }
+        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), web }
+    }
+
+    fn count(&mut self, took: Duration, failed: bool) {
+        self.stats.calls += 1;
+        self.stats.uia += took;
+        self.stats.slowest = self.stats.slowest.max(took);
+        if failed {
+            self.stats.failures += 1;
+        }
+    }
+
+    /// Every 10 s: what the last 10 s cost and what each window has, for the debug log.
+    fn log_stats(&mut self) {
+        let span = self.stats_since.elapsed();
+        if span < Duration::from_secs(10) {
+            return;
+        }
+        let now = Instant::now();
+        let windows: Vec<serde_json::Value> = self
+            .seen
+            .values_mut()
+            .map(|s| {
+                let calls = std::mem::take(&mut s.calls);
+                let page = s.page.as_mut().map(|p| {
+                    let (reads, calls) = (std::mem::take(&mut p.reads), std::mem::take(&mut p.calls));
+                    serde_json::json!({
+                        "reads": reads, "calls": calls, "document": p.doc.is_some(), "misses": p.misses,
+                        "elements": p.elements, "capped": p.capped, "spots": p.spots.as_ref().map(Vec::len),
+                    })
+                });
+                serde_json::json!({
+                    "app": s.app.exe, "name": s.app.name, "controls": s.controls.len(),
+                    "edges": s.controls.iter().filter(|c| c.id.starts_with("edge")).count(), "lines": s.lines.len(),
+                    "docs": s.docs.len(), "resting": s.rest_until.is_some_and(|t| t > now), "strikes": s.strikes,
+                    "browser_closed": s.closed, "web": s.web.map(|w| format!("{w:?}").to_lowercase()), "off": s.off, "calls": calls,
+                    "page": page,
+                })
+            })
+            .collect();
+        let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
+        let entry = serde_json::json!({
+            "kind": "apps", "ms": span.as_millis() as u64, "pace": self.control.pace(), "rules": self.rules,
+            "calls": self.stats.calls, "desktop_calls": self.stats.desktop_calls, "taskbar_calls": self.stats.taskbar_calls,
+            "reads": self.stats.reads, "failures": self.stats.failures, "uia_ms": ms(self.stats.uia),
+            "slowest_ms": ms(self.stats.slowest), "desktop": self.desktop.len(), "taskbars": self.taskbars.len(),
+            "out_of_reach": self.out_of_reach, "skipped": self.stats.skipped,
+            "page_reads": self.stats.page_reads, "page_calls": self.stats.page_calls, "page_ms": ms(self.stats.page_uia),
+            "windows": windows,
+        });
+        *STATS.lock().unwrap_or_else(|e| e.into_inner()) = Some(entry);
+        self.stats = Stats::default();
+        self.stats_since = Instant::now();
+    }
+}
+
+/// Left alone for a while after a failure or a slow look, longer each time in a row.
+fn strike(seen: &mut Seen) {
+    seen.strikes = seen.strikes.saturating_add(1);
+    seen.rest_until = Some(Instant::now() + backoff(seen.strikes));
+}
+
+fn due(last: Option<Instant>, every: Duration, now: Instant) -> bool {
+    last.is_none_or(|t| now.duration_since(t) >= every)
+}
+
+/// Documents, multi-line fields and big text controls (a terminal's buffer), with text.
+fn is_document(e: &El, s: f64) -> bool {
+    let unit = s / DEFAULT_SIZE;
+    let big = e.rect.height() as f64 > 60.0 * unit;
+    let kind = e.kind == UIA_DocumentControlTypeId.0 || (big && (e.kind == UIA_EditControlTypeId.0 || e.kind == UIA_TextControlTypeId.0));
+    kind && e.has_text && !e.offscreen && !e.password && e.rect.width() as f64 >= 150.0 * unit
+}
+
+fn mostly_inside(r: &Rect, outer: &Rect) -> bool {
+    let area = |r: &Rect| r.width().max(0) as i64 * r.height().max(0) as i64;
+    outer.intersect(r).is_some_and(|i| area(&i) * 2 > area(r))
+}
+
+/// Whether any of the desktop shows (not every monitor covered by a window).
+fn desktop_shows(snapshot: &Snapshot) -> bool {
+    snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)))
+}
+
+/// Test switch `COMPANIONS_DEBUG_APPS_ICONS=always`: read the desktop's icons even where windows
+/// cover them (the engine still keeps companions off what is hidden), to try them on a desktop
+/// that is in use.
+fn icons_always() -> bool {
+    static ALWAYS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ALWAYS.get_or_init(|| std::env::var("COMPANIONS_DEBUG_APPS_ICONS").is_ok_and(|v| v.trim() == "always"))
+}
+
+/// Desktop units per pixel of a companion at the default size, where a rectangle is.
+fn unit_of(r: &Rect) -> f64 {
+    unit_at(r.left + r.width() / 2, r.top + r.height() / 2)
+}
+
+fn unit_at(x: i32, y: i32) -> f64 {
+    use ::windows::Win32::Foundation::POINT;
+    use ::windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONEAREST};
+    use ::windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    // SAFETY: plain Win32 queries on a point.
+    let dpi = unsafe {
+        let m = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+        let (mut dx, mut dy) = (0u32, 0u32);
+        if GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_err() || dx == 0 {
+            96
+        } else {
+            dx
+        }
+    };
+    DEFAULT_SIZE * dpi as f64 / 96.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::system::SpotKind;
+
+    fn spot(id: &str, y: i32, app: &str) -> Spot {
+        Spot {
+            id: id.into(),
+            on: On::Window(1),
+            kind: SpotKind::Edge,
+            x1: 10,
+            x2: 50,
+            y,
+            room: None,
+            bar: None,
+            line: None,
+            stand_only: false,
+            weight: 1.0,
+            app: app.into(),
+            app_name: "A".into(),
+        }
+    }
+
+    #[test]
+    fn spots_move_with_their_window_and_nested_text_counts_once() {
+        let s = Spot { kind: SpotKind::Bar, x2: 50, bar: Some(Rect::new(0, 20, 60, 40)), ..spot("a", 40, "a.exe") };
+        let m = moved(&s, 100, -10);
+        assert_eq!((m.x1, m.x2, m.y, m.bar), (110, 150, 30, Some(Rect::new(100, 10, 160, 30))));
+        assert!(mostly_inside(&Rect::new(10, 10, 90, 90), &Rect::new(0, 0, 100, 100)));
+        assert!(!mostly_inside(&Rect::new(60, 60, 200, 200), &Rect::new(0, 0, 100, 100)));
+    }
+
+    #[test]
+    fn a_page_shows_only_while_switched_on_and_its_window_is_in_front() {
+        let win = |id: u64, z: u32, left: i32| AppWindow { id, pid: id as u32, owner: "x.exe".into(), class: String::new(), bounds: Rect::new(left, 0, left + 800, 600), z };
+        // Chrome (window 1): its address bar alone, or with its page read the address bar and a
+        // picture on the page. Discord (window 2): only its page.
+        let found = Found {
+            windows: HashMap::from([(1, Placed { at: Rect::new(0, 0, 800, 600), spots: vec![spot("field1", 50, "chrome.exe")] })]),
+            pages: HashMap::from([
+                (1, PagePlaced { app: "chrome.exe".into(), placed: Placed { at: Rect::new(0, 0, 800, 600), spots: vec![spot("field1", 50, "chrome.exe"), spot("edge9", 300, "chrome.exe")] } }),
+                (2, PagePlaced { app: "Discord.exe".into(), placed: Placed { at: Rect::new(0, 0, 800, 600), spots: vec![Spot { on: On::Window(2), ..spot("fieldc", 500, "Discord.exe") }] } }),
+            ]),
+            ..Found::default()
+        };
+        // Discord moved since it was read: its spots move with it.
+        let snapshot = Snapshot { windows: vec![win(2, 2, 100), win(1, 1, 0)], ..Snapshot::default() };
+        let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
+        let on = SpotRules::default().with_pages(["discord.exe", "chrome.exe"]);
+        // Pages off: Chrome's address bar only, whatever is in front.
+        assert_eq!(ids(Some(2), &SpotRules::default()), [("field1".to_string(), 10)]);
+        // Discord in front, its page on: its page's spots (moved with it), Chrome's own.
+        assert_eq!(ids(Some(2), &on), [("fieldc".to_string(), 110), ("field1".to_string(), 10)]);
+        // Chrome in front: its spots with its page, in place of its own (its address bar's the
+        // same); Discord's page is gone.
+        assert_eq!(ids(Some(1), &on).iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["field1", "edge9"]);
+        // Nothing of ours in front (another app's window): no page at all.
+        assert_eq!(ids(Some(7), &on), [("field1".to_string(), 10)]);
+        // Chrome switched off as an app: its page goes with it (and its own spots).
+        let chrome_off = SpotRules::new(true, true, true, ["chrome.exe"]).with_pages(["chrome.exe"]);
+        assert!(ids(Some(1), &chrome_off).is_empty());
+    }
+
+    #[test]
+    fn the_test_switch_names_one_window_and_nothing_else_counts() {
+        let w = AppWindow { id: 1, pid: 42, owner: "Electron.exe".into(), class: String::new(), bounds: Rect::new(0, 0, 10, 10), z: 1 };
+        assert_eq!(Named::parse(" electron.exe "), Named::Program("electron.exe".into()));
+        assert_eq!(Named::parse("pid:42"), Named::Process(42));
+        for nothing in ["", "none", "NONE", "pid:x"] {
+            assert_eq!(Named::parse(nothing), Named::Nothing, "{nothing:?}");
+        }
+        assert!(Named::Program("electron.exe".into()).names(&w) && Named::Process(42).names(&w));
+        assert!(!Named::Process(7).names(&w) && !Named::Program("chrome.exe".into()).names(&w) && !Named::Nothing.names(&w));
+    }
+}

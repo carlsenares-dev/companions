@@ -1,0 +1,189 @@
+{
+  "id": "duck",
+  "name": "Rubber Duck",
+  "group": "Mascots",
+  "about": "The rubber duck, every programmer's listener (rubber duck debugging): round and yellow with an orange bill, shiny black eyes and its tail up. It bobs as if it were floating, waddles, squeaks whenever it's squeezed or happy, floats far away in a soap bubble, sits by your writing to listen to your bug until the lightbulb goes on, washes pests away on a wave of bath water and sleeps with its head tucked in.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....LLLL....",
+      "...LLYYYY...",
+      "..LYYYYYYY..",
+      "..YHKYYHKY..",
+      "..YkkYYkkY..",
+      "..YYOOOOYY..",
+      "...YooooY...",
+      ".LYYYYYYYYY.",
+      "LYYYYYYYYYYy",
+      "LyYYYYYYYYyy",
+      "YyyYYYYYYyyy",
+      ".YYYYYYYYYy.",
+      "..dddddddd.."
+    ],
+    "palette": {
+      "Y": "#FFD43B",
+      "L": "#FFE98A",
+      "y": "#F0B91A",
+      "d": "#D99A0B",
+      "O": "#FF8C1A",
+      "o": "#E0620C",
+      "K": "#1C1A1A",
+      "k": "#1C1A1A",
+      "H": "#FFFFFF"
+    },
+    "main": "Y",
+    "paint": [
+      "Y",
+      "L",
+      "y",
+      "d"
+    ],
+    "eyes": { "style": "none", "at": [[3, 3], [7, 3]], "closed": { "H": "Y", "K": "Y" } },
+    "arms": { "style": "none", "row": 8 },
+    "legs": { "style": "none", "length": 1 },
+    "head": { "cols": [2, 9], "top": 0 },
+    "clothesRow": 7,
+    "bob": [1, 2400],
+    "beak": [5.5, 5],
+    "sized": {
+      "13x12": {
+        "art": [
+          "....LLLLL....",
+          "...LLYYYYY...",
+          "..LYYYYYYYY..",
+          "..YHKYYYHKY..",
+          "..YkkYYYkkY..",
+          "..YYOOOOOYY..",
+          "...YoooooY...",
+          ".LYYYYYYYYYY.",
+          "LYYYYYYYYYYYy",
+          "YyyYYYYYYYyyy",
+          ".YYYYYYYYYYy.",
+          "..ddddddddd.."
+        ]
+      },
+      "11x14": {
+        "art": [
+          "....LLL....",
+          "...LLYYY...",
+          "..LYYYYYY..",
+          "..YHKYHKY..",
+          "..YkkYkkY..",
+          "..YYOOOYY..",
+          "...YoooY...",
+          ".LYYYYYYYY.",
+          "LYYYYYYYYYy",
+          "LyYYYYYYYyy",
+          "LyYYYYYYYyy",
+          "YyyYYYYYyyy",
+          ".YYYYYYYYy.",
+          "..ddddddd.."
+        ]
+      }
+    },
+    "variants": {
+      "nod": {
+        "art": [
+          "............",
+          "....LLLL....",
+          "...LLYYYY...",
+          "..LYYYYYYY..",
+          "..YHKYYHKY..",
+          "..YkkYYkkY..",
+          "..YYOOOOYY..",
+          ".LYYooooYYY.",
+          "LYYYYYYYYYYy",
+          "LyYYYYYYYYyy",
+          "YyyYYYYYYyyy",
+          ".YYYYYYYYYy.",
+          "..dddddddd.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".......LLLL...",
+        "......LYYYYY..",
+        "......YYYYHKY.",
+        "......YYYYkkOO",
+        "......YYYYYOOO",
+        "L......YYYYoo.",
+        "LY....YYYYYY..",
+        "LYYLYYYYYYYYY.",
+        "YYYYYyyyYYYYY.",
+        "YYYYYYyyyyYYY.",
+        ".YYYYYYYYYYYY.",
+        "..YYYYYYYYYY..",
+        "...dddddddd..."
+      ],
+      "eyes": [[10, 2]],
+      "head": { "cols": [6, 11], "top": 0 },
+      "back": { "col": 1, "rows": [6, 11] },
+      "mouths": [[13, 4]],
+      "sized": {
+        "15x12": {
+          "art": [
+            "........LLLL...",
+            ".......LYYYYY..",
+            ".......YYYYHKY.",
+            ".......YYYYkkOO",
+            ".......YYYYYOOO",
+            "L.......YYYYoo.",
+            "LY.....YYYYYY..",
+            "LYYLLYYYYYYYYY.",
+            "YYYYYYyyyYYYYY.",
+            ".YYYYYYYYYYYYY.",
+            "..YYYYYYYYYYY..",
+            "...ddddddddd..."
+          ]
+        }
+      },
+      "variants": {
+        "tucked": {
+          "art": [
+            "..............",
+            "..............",
+            "..............",
+            ".......LLLL...",
+            "L....OLYYYYY..",
+            "LY..ooYYYkkY..",
+            "LYY.YYYYYYYY..",
+            "LYYLYYYYYYYYY.",
+            "YYYYYyyyYYYYY.",
+            "YYYYYYyyyyYYY.",
+            ".YYYYYYYYYYYY.",
+            "..YYYYYYYYYY..",
+            "...dddddddd..."
+          ],
+          "head": { "cols": [6, 11], "top": 3 }
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "waddle",
+    "hop": "squeak",
+    "travel": ["bubble"],
+    "no": ["lean"],
+    "attack": "bathwave",
+    "sleep": "headtuck",
+    "idle": ["debug"]
+  },
+  "skins": {
+    "black": { "colors": { "K": "#F3F0EA", "k": "#F3F0EA", "H": "#1C1A1A" } },
+    "pirate": {
+      "label": "Pirate",
+      "colors": { "P": "#1E1B1B", "S": "#F3F0EA" },
+      "extra": {
+        "front": [[0, -2, ["..PPPPPPPP..", ".PPPPSPPPPP.", "PPPPPPPPPPPP"]], [7, 2, ["..P", "PP.", "PP."]]],
+        "side": [[5, -2, ["..PPPP..", ".PPSPPP.", "PPPPPPPP"]]]
+      }
+    },
+    "devil": {
+      "label": "Devil",
+      "colors": { "Y": "#E8342B", "L": "#FF6E5E", "y": "#C21F1A", "d": "#951511", "Z": "#2A1414" },
+      "extra": { "front": [[3, -2, ["Z....Z", "ZZ..ZZ"]]], "side": [[7, -2, ["Z..Z", "ZZ.ZZ"]]] }
+    }
+  }
+}

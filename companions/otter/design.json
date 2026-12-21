@@ -1,0 +1,887 @@
+{
+  "id": "otter",
+  "name": "Pebble",
+  "group": "Critters",
+  "about": "Pebble, a little otter with a cream face, big shiny eyes and a favorite pebble it keeps under its arm. It lopes along, belly-slides anywhere long or down, and swims far along a stream of water. It juggles its pebble, floats on its back in a little pond cracking a clam on its belly, lobs its pebble at pests, and sleeps floating, wrapped in kelp. With Yuzu the capybara about, it floats over and holds its paw, or naps on its back.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".............",
+      ".............",
+      ".............",
+      "....hhhhh....",
+      "..hOOOOOOOh..",
+      ".eOOOOOOOOOe.",
+      ".OKHOOOOOKHO.",
+      ".OkkOOOOOkkO.",
+      ".OFFFNNNFFFO.",
+      "OFFFFFNFFFFFO",
+      ".FPFFmFmFFPF.",
+      "..OFFFFFFFO..",
+      "..OppFFFppO..",
+      "..OOFFFFFOO..",
+      "...oOOOOOo..."
+    ],
+    "palette": {
+      "O": "#704A33",
+      "o": "#523523",
+      "h": "#8C6448",
+      "F": "#F0E4D0",
+      "f": "#D9C6AA",
+      "N": "#1E1612",
+      "m": "#3A2A20",
+      "K": "#15100D",
+      "k": "#15100D",
+      "H": "#FFFFFF",
+      "P": "#F2A3A3",
+      "e": "#4A3226",
+      "p": "#3E2A1E",
+      "g": "#4E8F3A",
+      "G": "#6DAE45"
+    },
+    "main": "O",
+    "paint": [
+      "O",
+      "o",
+      "h",
+      "e",
+      "legs",
+      "feet"
+    ],
+    "eyes": {
+      "style": "none",
+      "at": [
+        [
+          2,
+          6
+        ],
+        [
+          9,
+          6
+        ]
+      ],
+      "closed": {
+        "K": "O",
+        "H": "O",
+        "k": "m"
+      }
+    },
+    "arms": {
+      "style": "none",
+      "row": 11
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        4,
+        7
+      ],
+      "width": 2,
+      "length": 1,
+      "color": "#3E2A1E",
+      "foot": "#3E2A1E"
+    },
+    "head": {
+      "cols": [
+        2,
+        10
+      ],
+      "top": 3
+    },
+    "paws": [
+      6,
+      12
+    ],
+    "variants": {
+      "juggle": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          "....hhhhh....",
+          "..hOOOOOOOh..",
+          ".eOOOOOOOOOe.",
+          ".OKHOOOOOKHO.",
+          ".OkkOOOOOkkO.",
+          ".OFFFNNNFFFO.",
+          "OFFFFFNFFFFFO",
+          ".FPFFmFmFFPF.",
+          "pOOFFFFFFFOOp",
+          "..OOFFFFFOO..",
+          "..OOFFFFFOO..",
+          "...oOOOOOo..."
+        ],
+        "paws": [
+          [
+            0,
+            11
+          ],
+          [
+            12,
+            11
+          ]
+        ]
+      },
+      "throwR": {
+        "art": [
+          ".............",
+          ".............",
+          "...........pp",
+          "....hhhhh..pp",
+          "..hOOOOOOOhO.",
+          ".eOOOOOOOOOO.",
+          ".OKHOOOOOKHO.",
+          ".OkkOOOOOkkO.",
+          ".OFFFNNNFFFO.",
+          "OFFFFFNFFFFFO",
+          ".FPFFmFmFFPF.",
+          "..OFFFFFFFO..",
+          "..OppFFFFOO..",
+          "..OOFFFFFOO..",
+          "...oOOOOOo..."
+        ],
+        "paws": [
+          11.5,
+          2.5
+        ]
+      },
+      "throwL": {
+        "art": [
+          ".............",
+          ".............",
+          "pp...........",
+          "pp..hhhhh....",
+          ".OhOOOOOOOh..",
+          ".OOOOOOOOOOe.",
+          ".OKHOOOOOKHO.",
+          ".OkkOOOOOkkO.",
+          ".OFFFNNNFFFO.",
+          "OFFFFFNFFFFFO",
+          ".FPFFmFmFFPF.",
+          "..OFFFFFFFO..",
+          "..OOFFFFppO..",
+          "..OOFFFFFOO..",
+          "...oOOOOOo..."
+        ],
+        "paws": [
+          0.5,
+          2.5
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".....................",
+        ".....................",
+        ".....................",
+        ".....................",
+        ".....................",
+        ".....................",
+        ".....................",
+        "..............hhh....",
+        "...........ehOOOOh...",
+        "..hhhhhhhhhOOOOOKHh..",
+        ".hOOOOOOOOOOOOOOkkOO.",
+        "oOOOOOOOOOOOOOOFFFFNN",
+        "oOOOOOOOOOOOOOFFPFFFF",
+        ".oOOOOOOOOOOOOFFFFm..",
+        "..ooooooooooooFFF...."
+      ],
+      "legs": [
+        3,
+        12
+      ],
+      "head": {
+        "cols": [
+          11,
+          19
+        ],
+        "top": 7
+      },
+      "back": {
+        "col": 2,
+        "rows": [
+          9,
+          13
+        ]
+      },
+      "mouths": [
+        [
+          20,
+          12
+        ]
+      ],
+      "nose": [
+        20,
+        11
+      ],
+      "tail": {
+        "at": [
+          1,
+          11
+        ],
+        "angle": 75,
+        "art": [
+          "OO",
+          "OO",
+          "OO",
+          "Oo",
+          "oo",
+          "o."
+        ]
+      },
+      "variants": {
+        "slide": {
+          "tail": {
+            "at": [
+              1,
+              4
+            ],
+            "angle": 90
+          },
+          "head": {
+            "cols": [
+              11,
+              19
+            ],
+            "top": 2
+          },
+          "art": [
+            ".....................",
+            ".....................",
+            "..............hhh....",
+            "...........ehOOOOh...",
+            ".hhhhhhhhhhOOOOOKHh..",
+            "OOOOOOOOOOOOOOOOkkOO.",
+            "OOOOOOOOOOOOOOOFFFFNN",
+            ".ooooooooooooooFFFm.."
+          ]
+        },
+        "float": {
+          "tail": false,
+          "paws": [
+            6,
+            6
+          ],
+          "head": {
+            "cols": [
+              13,
+              19
+            ],
+            "top": 2
+          },
+          "art": [
+            "......................",
+            "......................",
+            "...............NN.....",
+            "..............FFFF....",
+            ".p...........FFPFFh...",
+            "pp...........FKHFFOh..",
+            ".pO..ppp....hFkkFOOOe.",
+            ".OOFFFFFFFFFFFFOOOOO..",
+            "oOOOOOOOOOOOOOOOOOOo..",
+            ".oooooooooooooooooo..."
+          ]
+        },
+        "floatup": {
+          "tail": false,
+          "paws": [
+            9.5,
+            4.5
+          ],
+          "head": {
+            "cols": [
+              13,
+              19
+            ],
+            "top": 2
+          },
+          "art": [
+            "......................",
+            "......................",
+            "...............NN.....",
+            "..............FFFF....",
+            ".p.......pp..FFPFFh...",
+            "pp.......pp..FKHFFOh..",
+            ".pO.......O.hFkkFOOOe.",
+            ".OOFFFFFFFFFFFFOOOOO..",
+            "oOOOOOOOOOOOOOOOOOOo..",
+            ".oooooooooooooooooo..."
+          ]
+        },
+        "kelp": {
+          "tail": false,
+          "paws": [
+            7,
+            6
+          ],
+          "head": {
+            "cols": [
+              13,
+              19
+            ],
+            "top": 2
+          },
+          "art": [
+            "......................",
+            "......................",
+            "...............NN.....",
+            "..............FFFF....",
+            ".p....G......FFPFFh...",
+            "pp.....g..G..FKHFFOh..",
+            ".pO..pppg..GhFkkFOOOe.",
+            ".OOFFFFFFgFFFGFOOOOO..",
+            "oOOOOOOOOOgOOOOGOOOo..",
+            ".ooooooooooGoooooGo..."
+          ]
+        },
+        "reach": {
+          "tail": false,
+          "paws": [
+            22.5,
+            6.5
+          ],
+          "head": {
+            "cols": [
+              13,
+              19
+            ],
+            "top": 2
+          },
+          "art": [
+            "........................",
+            "........................",
+            "...............NN.......",
+            "..............FFFF......",
+            ".p...........FFPFFh.....",
+            "pp...........FKHFFOh....",
+            ".pO.........hFkkFOOOepp.",
+            ".OOFFFFFFFFFFFFOOOOOOOpp",
+            "oOOOOOOOOOOOOOOOOOOo....",
+            ".oooooooooooooooooo....."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "lope",
+    "travel": [
+      "waterslide",
+      "slide"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "pebbletoss",
+    "sleep": "kelpnap",
+    "idle": [
+      "shellcrack",
+      "pebblejuggle",
+      "handhold"
+    ]
+  },
+  "skins": {
+    "black": {
+      "colors": {
+        "K": "#F3F0EA",
+        "k": "#F3F0EA",
+        "H": "#2A2A30"
+      }
+    },
+    "seaotter": {
+      "label": "Sea otter",
+      "colors": {
+        "O": "#4F3A2E",
+        "o": "#3A2A21",
+        "h": "#5F483A",
+        "W": "#C9BFB1",
+        "w": "#DED6CA",
+        "F": "#EEE9E1",
+        "p": "#2F231C"
+      },
+      "body": {
+        "art": [
+          ".............",
+          ".............",
+          ".............",
+          "....wwwww....",
+          "..wWWWWWWWw..",
+          ".WWWWWWWWWWW.",
+          ".WKHWWWWWKHW.",
+          ".WkkWWWWWkkW.",
+          ".WFFFNNNFFFW.",
+          "OFFFFFNFFFFFO",
+          ".FPFFmFmFFPF.",
+          "..OFFFFFFFO..",
+          "..OppFFFppO..",
+          "..OOFFFFFOO..",
+          "...oOOOOOo..."
+        ],
+        "variants": {
+          "juggle": {
+            "art": [
+              ".............",
+              ".............",
+              ".............",
+              "....wwwww....",
+              "..wWWWWWWWw..",
+              ".WWWWWWWWWWW.",
+              ".WKHWWWWWKHW.",
+              ".WkkWWWWWkkW.",
+              ".WFFFNNNFFFW.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "pOOFFFFFFFOOp",
+              "..OOFFFFFOO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          },
+          "throwR": {
+            "art": [
+              ".............",
+              ".............",
+              "...........pp",
+              "....wwwww..pp",
+              "..wWWWWWWWwO.",
+              ".WWWWWWWWWWO.",
+              ".WKHWWWWWKHO.",
+              ".WkkWWWWWkkO.",
+              ".WFFFNNNFFFO.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "..OFFFFFFFO..",
+              "..OppFFFFOO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          },
+          "throwL": {
+            "art": [
+              ".............",
+              ".............",
+              "pp...........",
+              "pp..wwwww....",
+              ".OwWWWWWWWw..",
+              ".OWWWWWWWWWW.",
+              ".OKHWWWWWKHW.",
+              ".OkkWWWWWkkW.",
+              ".OFFFNNNFFFW.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "..OFFFFFFFO..",
+              "..OOFFFFppO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".....................",
+            ".....................",
+            ".....................",
+            ".....................",
+            ".....................",
+            ".....................",
+            ".....................",
+            "..............www....",
+            "...........WwWWWWw...",
+            "..hhhhhhhhhWWWWWKHw..",
+            ".hOOOOOOOOOWWWWWkkWW.",
+            "oOOOOOOOOOOWWWWFFFFNN",
+            "oOOOOOOOOOOOOOFFPFFFF",
+            ".oOOOOOOOOOOOOFFFFm..",
+            "..ooooooooooooFFF...."
+          ],
+          "variants": {
+            "slide": {
+              "tail": {
+                "at": [
+                  1,
+                  4
+                ],
+                "angle": 90
+              },
+              "head": {
+                "cols": [
+                  11,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                ".....................",
+                ".....................",
+                "..............www....",
+                "...........WwWWWWw...",
+                ".hhhhhhhhhhWWWWWKHw..",
+                "OOOOOOOOOOOWWWWWkkWW.",
+                "OOOOOOOOOOOOOOOFFFFNN",
+                ".ooooooooooooooFFFm.."
+              ]
+            },
+            "float": {
+              "tail": false,
+              "paws": [
+                6,
+                6
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                "..............FFFF....",
+                ".p...........FFPFFw...",
+                "pp...........FKHFFWw..",
+                ".pO..ppp....wFkkFWWWW.",
+                ".OOFFFFFFFFFFFFOOOOO..",
+                "oOOOOOOOOOOOOOOOOOOo..",
+                ".oooooooooooooooooo..."
+              ]
+            },
+            "floatup": {
+              "tail": false,
+              "paws": [
+                9.5,
+                4.5
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                "..............FFFF....",
+                ".p.......pp..FFPFFw...",
+                "pp.......pp..FKHFFWw..",
+                ".pO.......O.wFkkFWWWW.",
+                ".OOFFFFFFFFFFFFOOOOO..",
+                "oOOOOOOOOOOOOOOOOOOo..",
+                ".oooooooooooooooooo..."
+              ]
+            },
+            "kelp": {
+              "tail": false,
+              "paws": [
+                7,
+                6
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                "..............FFFF....",
+                ".p....G......FFPFFw...",
+                "pp.....g..G..FKHFFWw..",
+                ".pO..pppg..GwFkkFWWWW.",
+                ".OOFFFFFFgFFFGFOOOOO..",
+                "oOOOOOOOOOgOOOOGOOOo..",
+                ".ooooooooooGoooooGo..."
+              ]
+            },
+            "reach": {
+              "tail": false,
+              "paws": [
+                22.5,
+                6.5
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "........................",
+                "........................",
+                "...............NN.......",
+                "..............FFFF......",
+                ".p...........FFPFFw.....",
+                "pp...........FKHFFWw....",
+                ".pO.........wFkkFWWWWpp.",
+                ".OOFFFFFFFFFFFFOOOOOOOpp",
+                "oOOOOOOOOOOOOOOOOOOo....",
+                ".oooooooooooooooooo....."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "starfish": {
+      "label": "Starfish",
+      "colors": {
+        "s": "#F2875A",
+        "S": "#FFC09A"
+      },
+      "body": {
+        "art": [
+          "......s......",
+          "....sSsss....",
+          ".....s.s.....",
+          "....hhhhh....",
+          "..hOOOOOOOh..",
+          ".eOOOOOOOOOe.",
+          ".OKHOOOOOKHO.",
+          ".OkkOOOOOkkO.",
+          ".OFFFNNNFFFO.",
+          "OFFFFFNFFFFFO",
+          ".FPFFmFmFFPF.",
+          "..OFFFFFFFO..",
+          "..OppFFFppO..",
+          "..OOFFFFFOO..",
+          "...oOOOOOo..."
+        ],
+        "variants": {
+          "juggle": {
+            "art": [
+              "......s......",
+              "....sSsss....",
+              ".....s.s.....",
+              "....hhhhh....",
+              "..hOOOOOOOh..",
+              ".eOOOOOOOOOe.",
+              ".OKHOOOOOKHO.",
+              ".OkkOOOOOkkO.",
+              ".OFFFNNNFFFO.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "pOOFFFFFFFOOp",
+              "..OOFFFFFOO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          },
+          "throwR": {
+            "art": [
+              "......s......",
+              "....sSsss....",
+              ".....s.s...pp",
+              "....hhhhh..pp",
+              "..hOOOOOOOhO.",
+              ".eOOOOOOOOOO.",
+              ".OKHOOOOOKHO.",
+              ".OkkOOOOOkkO.",
+              ".OFFFNNNFFFO.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "..OFFFFFFFO..",
+              "..OppFFFFOO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          },
+          "throwL": {
+            "art": [
+              "......s......",
+              "....sSsss....",
+              "pp...s.s.....",
+              "pp..hhhhh....",
+              ".OhOOOOOOOh..",
+              ".OOOOOOOOOOe.",
+              ".OKHOOOOOKHO.",
+              ".OkkOOOOOkkO.",
+              ".OFFFNNNFFFO.",
+              "OFFFFFNFFFFFO",
+              ".FPFFmFmFFPF.",
+              "..OFFFFFFFO..",
+              "..OOFFFFppO..",
+              "..OOFFFFFOO..",
+              "...oOOOOOo..."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".....................",
+            ".....................",
+            ".....................",
+            ".....................",
+            "................s....",
+            "..............sSsss..",
+            "...............s.s...",
+            "..............hhh....",
+            "...........ehOOOOh...",
+            "..hhhhhhhhhOOOOOKHh..",
+            ".hOOOOOOOOOOOOOOkkOO.",
+            "oOOOOOOOOOOOOOOFFFFNN",
+            "oOOOOOOOOOOOOOFFPFFFF",
+            ".oOOOOOOOOOOOOFFFFm..",
+            "..ooooooooooooFFF...."
+          ],
+          "variants": {
+            "slide": {
+              "tail": {
+                "at": [
+                  1,
+                  4
+                ],
+                "angle": 90
+              },
+              "head": {
+                "cols": [
+                  11,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "..............sSsss..",
+                "...............s.s...",
+                "..............hhh....",
+                "...........ehOOOOh...",
+                ".hhhhhhhhhhOOOOOKHh..",
+                "OOOOOOOOOOOOOOOOkkOO.",
+                "OOOOOOOOOOOOOOOFFFFNN",
+                ".ooooooooooooooFFFm.."
+              ]
+            },
+            "float": {
+              "tail": false,
+              "paws": [
+                6,
+                6
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                ".........s....FFFF....",
+                ".p.....sSsss.FFPFFh...",
+                "pp......s.s..FKHFFOh..",
+                ".pO..ppp....hFkkFOOOe.",
+                ".OOFFFFFFFFFFFFOOOOO..",
+                "oOOOOOOOOOOOOOOOOOOo..",
+                ".oooooooooooooooooo..."
+              ]
+            },
+            "floatup": {
+              "tail": false,
+              "paws": [
+                9.5,
+                4.5
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                ".........s....FFFF....",
+                ".p.....sSsss.FFPFFh...",
+                "pp......sps..FKHFFOh..",
+                ".pO.......O.hFkkFOOOe.",
+                ".OOFFFFFFFFFFFFOOOOO..",
+                "oOOOOOOOOOOOOOOOOOOo..",
+                ".oooooooooooooooooo..."
+              ]
+            },
+            "kelp": {
+              "tail": false,
+              "paws": [
+                7,
+                6
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "......................",
+                "......................",
+                "...............NN.....",
+                ".........s....FFFF....",
+                ".p....GsSsss.FFPFFh...",
+                "pp.....gs.s..FKHFFOh..",
+                ".pO..pppg..GhFkkFOOOe.",
+                ".OOFFFFFFgFFFGFOOOOO..",
+                "oOOOOOOOOOgOOOOGOOOo..",
+                ".ooooooooooGoooooGo..."
+              ]
+            },
+            "reach": {
+              "tail": false,
+              "paws": [
+                22.5,
+                6.5
+              ],
+              "head": {
+                "cols": [
+                  13,
+                  19
+                ],
+                "top": 2
+              },
+              "art": [
+                "........................",
+                "........................",
+                "...............NN.......",
+                ".........s....FFFF......",
+                ".p.....sSsss.FFPFFh.....",
+                "pp......s.s..FKHFFOh....",
+                ".pO.........hFkkFOOOepp.",
+                ".OOFFFFFFFFFFFFOOOOOOOpp",
+                "oOOOOOOOOOOOOOOOOOOo....",
+                ".oooooooooooooooooo....."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "snowy": {
+      "label": "Snowy",
+      "colors": {
+        "O": "#E9EEF2",
+        "o": "#C3CFD8",
+        "h": "#FFFFFF",
+        "e": "#9DAEBB",
+        "p": "#7E8D99",
+        "F": "#FFFFFF",
+        "f": "#E5ECF2",
+        "legs": "#7E8D99",
+        "feet": "#7E8D99"
+      }
+    }
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "id": "word",
+  "name": "Word",
+  "group": "Apps",
+  "about": "Word, brought to life: blue folded pages and the white W. It types little letters, checks spelling, makes rainbow WordArt and takes page breaks; with Clippy about, writing a letter is a team effort.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....LLLLLLVVV..",
+      "....HLLLLLLLVVV.",
+      "...HHLLLLLLLVVVV",
+      "...HLLLLLLLLVVVV",
+      "...HLLLLLLLVVVVV",
+      "...HMMMMMPPPVVV.",
+      "...MMMMMMPPPPPPP",
+      ".TTTTTTTtMPPPPPP",
+      "TWTTTTTWtMPPPPPP",
+      "TWTTTTTWtMPPPPPP",
+      "tWttWttWdBBBBBBB",
+      "tWtWtWtWdBBBBBBB",
+      "ttWWtWWtdBBBBBBB",
+      "tttWtWttdBBBBBBB",
+      ".tdddddd.ddDDDD.",
+      ".....DDDDDDDDD.."
+    ],
+    "palette": {
+      "H": "#83E2F5",
+      "L": "#35CEF1",
+      "V": "#A3B0FA",
+      "M": "#2994EC",
+      "P": "#747FF0",
+      "B": "#1055E5",
+      "D": "#073BBC",
+      "T": "#2059CF",
+      "t": "#123BB4",
+      "d": "#09258E",
+      "W": "#FFFFFF",
+      "F": "#FFFFFF"
+    },
+    "main": "M",
+    "keep": [
+      "W",
+      "F"
+    ],
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          6,
+          2
+        ],
+        [
+          11,
+          2
+        ]
+      ]
+    },
+    "arms": {
+      "style": "block",
+      "row": 10,
+      "width": 1,
+      "length": 4,
+      "sleeve": 1,
+      "color": "#31558B",
+      "hand": "#4975A5"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        5,
+        11
+      ],
+      "width": 1,
+      "length": 2,
+      "color": "#31558B",
+      "foot": "#23436F",
+      "footRows": 1
+    },
+    "head": {
+      "cols": [
+        4,
+        14
+      ],
+      "top": 0
+    },
+    "clothesRow": 10,
+    "side": {
+      "art": [
+        "...LLLLVV..",
+        "..HLLLLVVV.",
+        ".HHLLLLVVVV",
+        ".HLLLLLVVVV",
+        ".HLLLLVVVVV",
+        ".HMMMPPVVV.",
+        ".MMMMPPPPPP",
+        ".MMTTTTTTt.",
+        ".MMTWTTTWt.",
+        ".MMTWTTTWt.",
+        ".BBtWtWtWd.",
+        ".BBttWWWtd.",
+        ".BBttWtWtd.",
+        ".BBtdddddd.",
+        "..DDDDDDD..",
+        "...DDDDD..."
+      ],
+      "eyes": [
+        [
+          7,
+          2
+        ]
+      ],
+      "legs": [
+        4,
+        7
+      ],
+      "armCol": 7,
+      "armRow": 10,
+      "head": {
+        "cols": [
+          2,
+          9
+        ],
+        "top": 0
+      },
+      "back": {
+        "col": 1,
+        "rows": [
+          4,
+          13
+        ]
+      }
+    }
+  },
+  "moves": {
+    "walk": "patter",
+    "pace": 1.1,
+    "travel": [
+      "wordbreak"
+    ],
+    "attack": "wordspell",
+    "sleep": "wordnap",
+    "idle": [
+      "wordtype",
+      "wordart",
+      "wordformat",
+      "wordclippy"
+    ]
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "evil": {
+    "eyes": {
+      "white": "#FFD9DD",
+      "iris": "#F01838"
+    }
+  },
+  "skins": {
+    "classic": {
+      "label": "Classic (2019)",
+      "colors": {
+        "H": "#41A5EE",
+        "L": "#41A5EE",
+        "V": "#41A5EE",
+        "M": "#2B7CD3",
+        "P": "#2B7CD3",
+        "B": "#185ABD",
+        "D": "#103F91",
+        "T": "#2B579A",
+        "t": "#244D8B",
+        "d": "#1D3F73"
+      },
+      "body": {
+        "art": [
+          "....LLLLLLLLLLL.",
+          "...LLLLLLLLLLLLL",
+          "...LLLLLLLLLLLLL",
+          "...LLLLLLLLLLLLL",
+          "...MMMMMMMMMMMMM",
+          ".TTTTTTTtMMMMMMM",
+          "TWTTTTTWtMMMMMMM",
+          "TWTTTTTWtMMMMMMM",
+          "tWttWttWdBBBBBBB",
+          "tWtWtWtWdBBBBBBB",
+          "ttWWtWWtdBBBBBBB",
+          "tttWtWttdBBBBBBB",
+          ".tdddddd.DDDDDDD",
+          "...DDDDDDDDDDDDD",
+          "...DDDDDDDDDDDDD",
+          "....DDDDDDDDDDD."
+        ],
+        "side": {
+          "art": [
+            "..LLLLLLLL.",
+            ".LLLLLLLLLL",
+            ".LLLLLLLLLL",
+            ".LLLLLLLLLL",
+            ".MMMMMMMMMM",
+            ".MMTTTTTTt.",
+            ".MMTWTTTWt.",
+            ".MMTWTTTWt.",
+            ".BBtWtWtWd.",
+            ".BBttWWWtd.",
+            ".BBttWtWtd.",
+            ".BBttWtWtd.",
+            ".DDtdddddd.",
+            ".DDDDDDDDD.",
+            ".DDDDDDDDD.",
+            "..DDDDDDD.."
+          ]
+        }
+      }
+    },
+    "paper": {
+      "label": "Word 2013",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#F5F9FF",
+        "V": "#DCE8F7",
+        "M": "#E8EFF8",
+        "P": "#D0DFF1",
+        "B": "#BCCFE8",
+        "D": "#9AB5D9",
+        "T": "#315DA6",
+        "t": "#244A8D",
+        "d": "#1B3975"
+      },
+      "body": {
+        "head": { "cols": [1, 8], "top": 0 },
+        "art": [
+          "...TTTTTT.......",
+          "..TTTTTTTLLLLLL.",
+          ".TTTTTTTTLLLLLLL",
+          "TTTTTTTTTLLLLLLL",
+          "TTTTTTTTTLLTTTTL",
+          "TWTTTTTWTLLLLLLL",
+          "TWTTTTTWTLLTTTTL",
+          "TWttWttWTLLLLLLL",
+          "TWtWtWtWTLLTTTTL",
+          "TtWWtWWtTLLLLLLL",
+          "TttWtWttTLLTTTTL",
+          "TTTTTTTTTLLLLLLL",
+          "TTTTTTTTTLLTTTTL",
+          ".TTTTTTTTLLLLLLL",
+          "..TTTTTTTDDDDDD.",
+          "...TTTTTT......."
+        ],
+        "eyes": {
+          "at": [
+            [
+              2,
+              2
+            ],
+            [
+              6,
+              2
+            ]
+          ]
+        },
+        "side": {
+          "head": { "cols": [0, 6], "top": 0 },
+          "art": [
+            "..TTTTT....",
+            ".TTTTTTLLL.",
+            "TTTTTTTLLLL",
+            "TTTTTTTLLLL",
+            "TTTTTTTLTTL",
+            "TWTTTWTLLLL",
+            "TWTTTWTLTTL",
+            "TWtWtWTLLLL",
+            "TtWWWtTLTTL",
+            "TtWtWtTLLLL",
+            "TtWtWtTLTTL",
+            "TTTTTTTLLLL",
+            "TTTTTTTLTTL",
+            "TTTTTTTLLLL",
+            ".TTTTTTDDD.",
+            "..TTTTT...."
+          ],
+          "eyes": [
+            [
+              4,
+              2
+            ]
+          ]
+        }
+      }
+    },
+    "gold": {
+      "colors": {
+        "H": "#FFF2B5",
+        "L": "#F7D76D",
+        "V": "#FFE6A0",
+        "T": "#A87919",
+        "t": "#8C6415",
+        "d": "#694710"
+      }
+    },
+    "rainbow": {
+      "colors": {
+        "T": "#294DA9",
+        "t": "#213D8A",
+        "d": "#162A64"
+      }
+    },
+    "sparkle": {
+      "colors": {
+        "H": "#F5ECFF",
+        "L": "#DBCCFF",
+        "V": "#E9DBFF",
+        "T": "#8070B8",
+        "t": "#665299",
+        "d": "#4D3B7A"
+      }
+    }
+  }
+}

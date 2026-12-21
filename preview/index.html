@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companions Preview</title>
+<style>
+  :root {
+    --bg: #14110f;
+    --panel: #1e1a17;
+    --ink: #efe6dc;
+    --muted: #a49586;
+    --line: #3a322b;
+    --accent: #d77757;
+    --win: #f7f4ef;
+    --win-ink: #2b2622;
+    --win-bar: #e8e2d9;
+    --win-line: #d8d0c5;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body > main { max-width: 1160px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 650; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+  kbd { font: 12px ui-monospace, Consolas, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  #scene {
+    position: relative; height: 600px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--line); user-select: none;
+    background: linear-gradient(165deg, #2c3548 0%, #1f2433 55%, #2b211a 100%);
+  }
+  #scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(0,0,0,.28); }
+
+  .window { position: absolute; background: var(--win); color: var(--win-ink); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.38); overflow: hidden; display: flex; flex-direction: column; }
+  .titlebar { height: 30px; flex: none; background: var(--win-bar); display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; color: #6d645b; border-bottom: 1px solid var(--win-line); cursor: grab; touch-action: none; }
+  .titlebar:active { cursor: grabbing; }
+  .titlebar .dot { width: 10px; height: 10px; border-radius: 50%; background: #d3c9bc; cursor: pointer; }
+  .titlebar .dot[data-do=close]:hover { background: #e0675a; }
+  .titlebar .dot[data-do=shrink]:hover { background: #e3b341; }
+  .window.small { width: 24% !important; height: 150px !important; }
+  .window[hidden] { display: none; }
+  .titlebar span { margin-left: 6px; }
+
+  #browser { left: 3%; top: 84px; width: 50%; height: 360px; }
+  #browser .toolbar { padding: 10px 12px; border-bottom: 1px solid var(--win-line); flex: none; }
+  .addr { height: 32px; border-radius: 16px; background: #ece6dd; display: flex; align-items: center; padding: 0 14px; color: #81766b; font-size: 13px; }
+  .page { padding: 16px 20px; overflow: hidden; }
+  .page h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.4; }
+  .page p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: #4a423b; }
+  .page .img { height: 70px; border-radius: 6px; background: linear-gradient(120deg, #e9ded0, #e3d6c6); margin: 4px 0 12px; }
+
+  #writer { left: 55%; top: 150px; width: 42%; height: 330px; }
+  .wtools { flex: none; display: flex; gap: 6px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--win-line); background: #f1ece5; }
+  .tbtn { min-width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; font-size: 13px; color: #5a5149; background: #e7e0d6; }
+  .font { padding: 0 10px; height: 24px; border-radius: 5px; display: flex; align-items: center; font-size: 12px; color: #5a5149; background: #e7e0d6; }
+  .paperwrap { flex: 1; background: #ddd6cc; padding: 14px 18px 0; overflow: hidden; }
+  .paper { background: #fffdf9; height: 100%; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.12); font: 14px/1.6 Georgia, "Times New Roman", serif; color: #2b2622; }
+  .paper p { margin: 0 0 10px; }
+  .caret { color: var(--accent); }
+
+  #stage { position: absolute; inset: 0; pointer-events: none; z-index: 1000; }
+
+  #chatbar {
+    position: absolute; z-index: 1001; display: none; width: 300px; align-items: center; gap: 8px;
+    background: #fffaf4; color: #2b2622; border-radius: 22px; padding: 6px 6px 6px 14px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.4); border: 1px solid #e9dccd;
+  }
+  #chatbar.open { display: flex; }
+  #chatInput { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; min-width: 0; }
+  #chatbar .hint { font-size: 11px; color: #9a8e82; padding: 4px 8px; background: #f1e8de; border-radius: 12px; }
+
+  .note { margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .tools { display: flex; align-items: center; gap: 12px; margin: 12px 0; color: var(--muted); font-size: 13px; }
+  .tools button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  /* The menu, at the desktop app's window size. */
+  #settings { height: 744px; border-radius: 14px; overflow: hidden; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Companions: look-and-feel preview</h1>
+  <p class="sub">They find their own spots in each app. Drag windows by their title bars (the first dot closes one, the second shrinks it). Grab a companion to carry it, click it, or leave the mouse alone for a while (click a sleeper to wake it). Under the desktop is the settings menu, as in the app: pick a companion to change its looks and what it does, or press Show me to see a move now; the switch beside each puts it on screen or takes it off.</p>
+
+  <div id="scene">
+    <div class="window" id="browser">
+      <div class="titlebar"><i class="dot" data-do="close" title="Close"></i><i class="dot" data-do="shrink" title="Shrink"></i><i class="dot"></i><span>Browser</span></div>
+      <div class="toolbar" role="toolbar"><div class="addr" role="searchbox">Search or type a web address</div></div>
+      <div class="page" role="document">
+        <h2>Garden shed ideas</h2>
+        <p>A workbench by the window, a shelf for the seed boxes, and a quiet corner for notes.</p>
+        <div class="img"></div>
+        <p>Every tool gets a hook of its own, and the door gets a proper lock.</p>
+      </div>
+    </div>
+    <div class="window" id="writer">
+      <div class="titlebar"><i class="dot" data-do="close" title="Close"></i><i class="dot" data-do="shrink" title="Shrink"></i><i class="dot"></i><span>Document — Writer</span></div>
+      <div class="wtools" role="toolbar"><span class="tbtn"><b>B</b></span><span class="tbtn"><i>I</i></span><span class="tbtn"><u>U</u></span><span class="font">Georgia</span><span class="tbtn">≡</span></div>
+      <div class="paperwrap"><div class="paper" role="document">
+        <p>Packing list for the trip:</p>
+        <p>Charger, the blue notebook and the good headphones. Maybe the small speaker too.</p>
+        <p id="reply" data-live="1"></p>
+      </div></div>
+    </div>
+    <canvas id="stage"></canvas>
+    <div id="chatbar" role="dialog" aria-label="Ask the companion">
+      <input id="chatInput" type="text" placeholder="Ask Clawd…" autocomplete="off" aria-label="Message">
+      <span class="hint">Enter</span>
+    </div>
+  </div>
+
+  <div class="tools"><button id="reopen" type="button">Reopen windows</button><span><kbd>Ctrl</kbd>+<kbd>Space</kbd> chats with Clawd</span></div>
+  <div id="settings"></div>
+  <p class="note">On a real desktop the app drives them, and the panel is its settings window. It finds spots from what's on screen (search fields, toolbars, lines of text, window edges), the way screen readers do, so every app gets its own spots. The shape is the crab from Claude Code's start screen. The chat only shows the visuals; nothing is sent anywhere.</p>
+</main>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

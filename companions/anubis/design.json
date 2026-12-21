@@ -1,0 +1,297 @@
+{
+  "id": "anubis",
+  "name": "Anubis",
+  "group": "Mythology",
+  "about": "Anubis, the Egyptian god of the dead and of embalming, guardian of the tombs and guide of souls: a black jackal's head with tall gold-lined ears, a striped wig of gold and lapis, a broad usekh collar, gold arm bands, a white pleated kilt and his was-sceptre. He weighs hearts against Ma'at's feather, wraps pests up like little mummies, blows away on the desert wind and sleeps on his shrine like the statue in Tutankhamun's tomb. Own outfits: Tomb statue, Inpu and Night.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..K.......K..",
+      ".KYK.....KYK.",
+      ".KGK.....KGK.",
+      ".KGgK...KgGK.",
+      "..KKKKKKKKK..",
+      ".GKKKKKKKKKG.",
+      ".BKKKKKKKKKB.",
+      ".GLKKKkKKKLG.",
+      ".BKKKkkkKKKB.",
+      ".GBdKkkkKdBG.",
+      ".BGdKkkkKdGB.",
+      ".GBddkkkddBG.",
+      ".YGGGknkGGGY.",
+      "..BTBRBRBTB..",
+      "..jGJGJGJGj..",
+      "..gGGGGGGGg..",
+      "..WwWwWGwWw..",
+      "..wWwWwGWwW.."
+    ],
+    "palette": {
+      "K": "#25232C",
+      "k": "#3D3A48",
+      "d": "#16141B",
+      "n": "#0B0A0E",
+      "G": "#F2C14E",
+      "g": "#B8862B",
+      "Y": "#FFE79A",
+      "B": "#2B5FC4",
+      "b": "#1D3F8C",
+      "T": "#3CC8B4",
+      "R": "#E0582E",
+      "W": "#FAF4E1",
+      "w": "#DFD1B2",
+      "I": "#FFFBEA",
+      "O": "#FFE79A",
+      "A": "#F2C14E",
+      "C": "#C98E2E",
+      "Z": "#7A5416",
+      "L": "#FFE79A",
+      "J": "#25232C",
+      "j": "#16141B"
+    },
+    "main": "K",
+    "paint": ["K", "k", "d", "n", "J", "j"],
+    "tones": {
+      "K": 0,
+      "k": 0.1,
+      "d": -0.08,
+      "n": -0.15,
+      "J": 0,
+      "j": -0.08
+    },
+    "eyes": {
+      "style": "block",
+      "at": [[3, 7], [8, 7]],
+      "white": "#FFF6DD",
+      "iris": "#E39A2B",
+      "lid": "@K"
+    },
+    "arms": {
+      "style": "block",
+      "row": 13,
+      "at": 2,
+      "width": 2,
+      "length": 4,
+      "sleeve": 1,
+      "color": "#25232C",
+      "hand": "#25232C",
+      "art": ["Jj", "GG", "Jj", "JJ"],
+      "grip": "was",
+      "wrist": -1.5708,
+      "upright": true,
+      "wristSide": -0.8
+    },
+    "legs": {
+      "style": "block",
+      "cols": [3, 7],
+      "width": 3,
+      "length": 4,
+      "art": ["JJj", "JJj", "GgG", "JJj"]
+    },
+    "head": {
+      "cols": [2, 10],
+      "top": 4
+    },
+    "side": {
+      "art": [
+        "....K........",
+        "....KK.......",
+        "....KYK......",
+        "....KGK......",
+        "...BKgKK.....",
+        "...GKKKKKK...",
+        "...BKKKKLKK..",
+        "...GKKKKKKKKK",
+        "...BdKKKKkkkn",
+        "...GddKKKKKd.",
+        "...BGddKK....",
+        "...GBddd.....",
+        "...YGGGGGY...",
+        "...BTBRBRB...",
+        "...jGJGJGJ...",
+        "...gGGGGGGg..",
+        "...WwWwWGW...",
+        "...wWwWwGw..."
+      ],
+      "eyes": [[9, 6]],
+      "eye": {
+        "w": 1
+      },
+      "legs": [5, 5],
+      "armCol": 6,
+      "back": {
+        "col": 3,
+        "rows": [12, 17]
+      },
+      "head": {
+        "cols": [4, 10],
+        "top": 4
+      },
+      "nose": [12, 8],
+      "variants": {
+        "shrine": {
+          "art": [
+            "................K....",
+            "...............KYK...",
+            "...............KGK...",
+            "..............KKgKK..",
+            "..............KLKKKK.",
+            ".............KKKKKKKn",
+            ".............dKKKkkk.",
+            "...kK.......GGKKK....",
+            "..KKKKk.....GKKKK....",
+            ".KKKKKKKKkKKKKKKK....",
+            ".KKKKKKKKKKKKKKKKKKKK",
+            ".KdKKdKKKKKKKKdKdKdKd",
+            "YYYYYYYYYYYYYYYYYYYYY",
+            "gGBGTGBGTGBGTGBGTGBGg",
+            "gGGGGGGGGGGGGGGGGGGGg",
+            ".gg...............gg."
+          ],
+          "eyes": [[16, 4]],
+          "arms": false
+        }
+      }
+    }
+  },
+  "items": {
+    "was": {
+      "art": [
+        ".Y..",
+        "YGGG",
+        "G..g",
+        "G...",
+        "g...",
+        "G...",
+        "G...",
+        "g...",
+        "G...",
+        "G...",
+        "g...",
+        "G...",
+        "G...",
+        "g...",
+        "G...",
+        "G...",
+        "GG..",
+        "G.G.",
+        "g.g."
+      ],
+      "grip": [0, 11],
+      "front": true
+    }
+  },
+  "moves": {
+    "walk": "profile",
+    "attack": "linenwrap",
+    "travel": ["desertwind", "sunbarque"],
+    "sleep": "shrinenap",
+    "idle": ["weighheart", "soulguide", "templeguard"]
+  },
+  "fight": {
+    "tempo": 0.7
+  },
+  "outfits": ["head"],
+  "skins": {
+    "gold": {
+      "colors": {
+        "L": "#2B5FC4",
+        "G": "#FFF0A0",
+        "g": "#D9A020",
+        "Y": "#FFFFFF"
+      },
+      "eyes": {
+        "white": "#F4F4F4",
+        "iris": "#16234A"
+      }
+    },
+    "statue": {
+      "label": "Tomb statue",
+      "colors": {
+        "K": "#1A191F",
+        "k": "#34323D",
+        "W": "#F2C14E",
+        "w": "#C9962F",
+        "B": "#1A191F",
+        "b": "#0B0A0E",
+        "T": "#FFE79A",
+        "R": "#C9962F",
+        "J": "#1A191F",
+        "j": "#0E0D12"
+      },
+      "eyes": {
+        "white": "#FFFFFF",
+        "iris": "#141217"
+      },
+      "body": {
+        "aura": [
+          {
+            "area": [0, 0, 1, 1],
+            "every": 900,
+            "colors": ["#FFFFFF", "#FFE79A", "#F2C14E"],
+            "size": [0.3, 0.5],
+            "life": 700,
+            "rise": 1,
+            "drift": 0.5,
+            "fade": 0.9
+          }
+        ]
+      }
+    },
+    "inpu": {
+      "label": "Inpu",
+      "colors": {
+        "J": "#B0532C",
+        "j": "#843B1E",
+        "B": "#2A3A66",
+        "b": "#1A2547"
+      }
+    },
+    "night": {
+      "label": "Night",
+      "colors": {
+        "K": "#1E2F6B",
+        "k": "#2F4A9C",
+        "d": "#141F4A",
+        "n": "#0C1330",
+        "J": "#1E2F6B",
+        "j": "#141F4A",
+        "B": "#16141B",
+        "W": "#2A3F86",
+        "w": "#1E2F6B",
+        "T": "#FFE79A",
+        "R": "#F2C14E"
+      },
+      "eyes": {
+        "white": "#FFF6DD",
+        "iris": "#F2C14E"
+      },
+      "body": {
+        "aura": [
+          {
+            "area": [0, 0, 1, 0.85],
+            "every": 650,
+            "colors": ["#FFFFFF", "#FFE79A", "#CFE3FF"],
+            "size": [0.3, 0.55],
+            "life": 1000,
+            "rise": 2,
+            "drift": 1.5,
+            "fade": 0.9
+          }
+        ]
+      }
+    },
+    "black": {
+      "off": true
+    }
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FF3B1F",
+      "iris": "#FFB04A"
+    },
+    "colors": {
+      "L": "#FF3B1F",
+      "T": "#C2280E"
+    }
+  }
+}

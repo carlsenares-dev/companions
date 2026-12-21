@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Dark page fixture</title>
+<link rel="stylesheet" href="fixtures.css">
+</head>
+<body class="dark">
+<div class="backdrop" id="backdrop"></div>
+<main class="column raised">
+<h1 id="title">Night mode</h1>
+<p>Panels only a little lighter than the page still count as boxes.</p>
+<div class="panel" id="panel-1"><h2>Panel</h2><p>A panel on a dark page.</p></div>
+<div class="panel plain" id="panel-plain"><h2>No panel</h2><p>This one has no background, so its top is not an edge.</p></div>
+<div class="panel" id="panel-2"><h2>Another panel</h2><p>Short line.</p></div>
+</main>
+<script type="module" src="host.js"></script>
+</body>
+</html>

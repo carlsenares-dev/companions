@@ -1,0 +1,53 @@
+// Popping up here and there, like a gopher in a lawn: it dives into the ground, the mound races a
+// little way off and its head pops up out of a hole there. It looks this way and that, ducks back
+// down, pops up somewhere else, and then comes all the way out and shakes off the dirt (see
+// burrow.js). Only where it stands, with room around it.
+
+import { wait, animate, clamp, rand, chance, easeOut } from '../core.js';
+import { baseOf } from '../travel.js';
+import { props } from '../stage.js';
+import { moundOf, diveIn, tunnel, popOut } from './burrow.js';
+
+const PEEK = 0.5;                // how far it stays in the ground while it peeks out (up to its nose)
+
+// Its head up out of a hole, a look around, and back down.
+async function peek(g, mound) {
+  const me = g.me, p = me.pose;
+  Object.assign(mound, { x: me.x, y: me.y, rows: 2, crater: true });
+  await animate(200, g, t => { me.sink = 1 - (1 - PEEK) * easeOut(t); mound.w = (me.shape.bw + 2) * Math.min(1, t * 2); });
+  for (const e of chance(0.5) ? ['left', 'right'] : ['right', 'left', 'center']) { p.eyes = e; await wait(rand(380, 650), g); }
+  p.eyes = 'closed';
+  await wait(120, g);
+  await animate(160, g, t => { me.sink = PEEK + (1 - PEEK) * t; mound.w = (me.shape.bw + 2) * (1 - t); });
+  Object.assign(mound, { rows: 3, crater: false });
+  p.eyes = 'center';
+}
+
+export default {
+  label: 'Pops up here and there',
+  async idle(g) {
+    const me = g.me, s = me.s, base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
+    if (!q || q.x2 - q.x1 < 60 * s) return;
+    const lo = q.x1 + 10 * s, hi = q.x2 - 10 * s, home = me.x, mound = moundOf(me);
+    me.moving = true;
+    try {
+      await diveIn(g, mound);
+      // A peek on one side of where it was, then on the other, then back up near where it started.
+      let dir = chance(0.5) ? 1 : -1;
+      for (let k = 0; k < 2; k++) {
+        let x = home + dir * rand(10, 17) * s;
+        if (x < lo || x > hi) x = home - dir * rand(10, 17) * s;
+        await tunnel(g, base, clamp(x, lo, hi), mound);
+        await peek(g, mound);
+        dir = -dir;
+      }
+      await tunnel(g, base, clamp(home + dir * rand(0, 5) * s, lo, hi), mound);
+      await popOut(g, mound);
+    } finally {
+      props.delete(mound);
+      Object.assign(me, { sink: 0, rot: 0, jump: 0, rotAround: 'feet', moving: false });
+      const at = base.geom();
+      if (at && me.anchor) me.anchor = { ...me.anchor, dx: me.x - at.x1 };   // it stays where it came up
+    }
+  },
+};

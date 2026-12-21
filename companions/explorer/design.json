@@ -1,0 +1,101 @@
+{
+  "id": "explorer",
+  "name": "Foldi",
+  "group": "Apps",
+  "about": "The File Explorer, brought to life. It catches files.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".TTTT.......",
+      "TTTTTTTTTTT.",
+      "TFFFFFFFFFFF",
+      "TFFFFFFFFFFF",
+      "TFFFFFFFFFFF",
+      "TFFFFFFFFFFF",
+      "TFFFFFFFFFFF",
+      "TBBBBBBBBBBB",
+      "TBBBBBBBBBBB",
+      ".KKKKKKKKKKK"
+    ],
+    "palette": {
+      "T": "#D99A2B",
+      "F": "#FFC845",
+      "B": "#2C7BE5",
+      "K": "#1F5FB8",
+      "I": "#7A4E10",
+      "S": "#F2EEE6"
+    },
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          3,
+          3
+        ],
+        [
+          7,
+          3
+        ]
+      ]
+    },
+    "arms": {
+      "row": 5,
+      "color": "#D99A2B"
+    },
+    "legs": {
+      "cols": [
+        3,
+        8
+      ],
+      "color": "#B07A1E"
+    },
+    "variants": {
+      "open": {
+        "art": [
+          ".TTTT.......",
+          "TTTTTTTTTTT.",
+          "TIISIIIIISII",
+          "TIIIIIIIIIII",
+          "TFFFFFFFFFFF",
+          "TFFFFFFFFFFF",
+          "TFFFFFFFFFFF",
+          "TBBBBBBBBBBB",
+          "TBBBBBBBBBBB",
+          ".KKKKKKKKKKK"
+        ],
+        "eyes": [
+          [
+            3,
+            4
+          ],
+          [
+            7,
+            4
+          ]
+        ]
+      }
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "black": {
+      "colors": {
+        "T": "#1A1A1E",
+        "B": "#45454E",
+        "K": "#36363D"
+      }
+    },
+    "manila": {
+      "label": "Manila",
+      "colors": {
+        "T": "#B8935A",
+        "F": "#E6CB94",
+        "B": "#D2B079",
+        "K": "#B8935A"
+      }
+    }
+  }
+}

@@ -1,0 +1,1042 @@
+{
+  "id": "android",
+  "name": "Android",
+  "group": "Mascots",
+  "about": "The Android robot, the Bugdroid: a green dome of a head with two antennae and two white eyes, a rounded body, and arms and legs set a little apart from it. It walks along with a robot's swing, and for far trips its antennae spin into a rotor that flies it there. Now and then they perk up and twitch at a signal; it installs an update (now and then it sticks at 99%), then restarts; and it snacks on the sweets Android's versions were named after. With Tux on screen, its old friend from Linux, they high-five. Pests get swiped away like a notification. It dozes off with its antennae drooping. Its own skins: Classic, Cupcake, Gingerbread and Ice cream sandwich.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".A.......A.",
+      "..A.....A..",
+      "...GhGGG...",
+      ".GhGGGGGGG.",
+      ".GGGGGGGGG.",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      "...........",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      "GGGGGGGGGGG",
+      ".GGGGGGGGG."
+    ],
+    "palette": {
+      "G": "#3DDC84",
+      "h": "#7CEAAE",
+      "A": "#3DDC84"
+    },
+    "main": "G",
+    "eyes": { "style": "notch", "at": [[3, 4], [7, 4]], "iris": "#FFFFFF" },
+    "arms": {
+      "style": "block",
+      "row": 8,
+      "at": -1,
+      "width": 2,
+      "length": 6,
+      "color": "#2EC173",
+      "hand": "#2EC173"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [2, 6],
+      "width": 3,
+      "length": 3,
+      "color": "#3DDC84",
+      "foot": "#3DDC84"
+    },
+    "head": { "cols": [1, 9], "top": 2 },
+    "variants": {
+      "perk": {
+        "art": [
+          "..A.....A..",
+          "..A.....A..",
+          "...GhGGG...",
+          ".GhGGGGGGG.",
+          ".GGGGGGGGG.",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "...........",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          ".GGGGGGGGG."
+        ]
+      },
+      "tiltL": {
+        "art": [
+          "..A........",
+          "..A.....AA.",
+          "...GhGGG...",
+          ".GhGGGGGGG.",
+          ".GGGGGGGGG.",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "...........",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          ".GGGGGGGGG."
+        ]
+      },
+      "tiltR": {
+        "art": [
+          "........A..",
+          ".AA.....A..",
+          "...GhGGG...",
+          ".GhGGGGGGG.",
+          ".GGGGGGGGG.",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "...........",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          ".GGGGGGGGG."
+        ]
+      },
+      "droop": {
+        "art": [
+          "...........",
+          "..A.....A..",
+          ".A.GhGGG.A.",
+          ".GhGGGGGGG.",
+          ".GGGGGGGGG.",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "...........",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          ".GGGGGGGGG."
+        ]
+      },
+      "bald": {
+        "art": [
+          "...........",
+          "...........",
+          "...GhGGG...",
+          ".GhGGGGGGG.",
+          ".GGGGGGGGG.",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "...........",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          "GGGGGGGGGGG",
+          ".GGGGGGGGG."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".A......A.",
+        "..A....A..",
+        "...hGGG...",
+        ".hGGGGGGG.",
+        ".GGGGGGGG.",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        "..........",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        "GGGGGGGGGG",
+        ".GGGGGGGG."
+      ],
+      "eyes": [[4, 4], [7, 4]],
+      "legs": [2, 5],
+      "armCol": 4,
+      "head": { "cols": [1, 8], "top": 2 },
+      "back": { "col": 0, "rows": [2, 14] },
+      "variants": {
+        "perk": {
+          "art": [
+            "..A....A..",
+            "..A....A..",
+            "...hGGG...",
+            ".hGGGGGGG.",
+            ".GGGGGGGG.",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "..........",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            ".GGGGGGGG."
+          ]
+        },
+        "tiltL": {
+          "art": [
+            "..A.......",
+            "..A....AA.",
+            "...hGGG...",
+            ".hGGGGGGG.",
+            ".GGGGGGGG.",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "..........",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            ".GGGGGGGG."
+          ]
+        },
+        "tiltR": {
+          "art": [
+            ".......A..",
+            ".AA....A..",
+            "...hGGG...",
+            ".hGGGGGGG.",
+            ".GGGGGGGG.",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "..........",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            ".GGGGGGGG."
+          ]
+        },
+        "droop": {
+          "art": [
+            "..........",
+            "..A....A..",
+            ".A.hGGG.A.",
+            ".hGGGGGGG.",
+            ".GGGGGGGG.",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "..........",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            ".GGGGGGGG."
+          ]
+        },
+        "bald": {
+          "art": [
+            "..........",
+            "..........",
+            "...hGGG...",
+            ".hGGGGGGG.",
+            ".GGGGGGGG.",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "..........",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            "GGGGGGGGGG",
+            ".GGGGGGGG."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": ["head", "body"],
+  "moves": {
+    "walk": "profile",
+    "travel": ["antennacopter"],
+    "attack": "dismiss",
+    "sleep": "antennadroop",
+    "idle": [
+      "antennawiggle",
+      "update",
+      "dessert",
+      "highfive"
+    ]
+  },
+  "skins": {
+    "white": { "eyes": { "iris": "#24292F" } },
+    "yellow": { "eyes": { "iris": "#24292F" } },
+    "sparkle": { "eyes": { "iris": "#24292F" } },
+    "diamond": { "eyes": { "iris": "#24292F" } },
+    "classic": {
+      "label": "Classic",
+      "colors": {
+        "G": "#A4C639",
+        "h": "#C9E07E",
+        "A": "#A4C639",
+        "arms": "#8EAD2C",
+        "hands": "#8EAD2C",
+        "legs": "#A4C639",
+        "feet": "#A4C639"
+      }
+    },
+    "cupcake": {
+      "label": "Cupcake",
+      "colors": {
+        "P": "#F7A8C8",
+        "p": "#FFD6E7",
+        "Q": "#E07AA6",
+        "y": "#FFE16B",
+        "u": "#7FC8F8",
+        "w": "#FFFFFF",
+        "c": "#E53935",
+        "l": "#F2D7A6",
+        "L": "#D9B27A",
+        "A": "#3DDC84"
+      },
+      "eyes": { "iris": "#6B2E45" },
+      "body": {
+        "art": [
+          ".A.......A.",
+          "..A..c..A..",
+          "...PpPPP...",
+          ".PpyPwPuPP.",
+          ".PPPPPPPPP.",
+          "PuPPPPPPPyP",
+          "PQPPQPwPQPP",
+          "...........",
+          "lLlLlLlLlLl",
+          "lLlLlLlLlLl",
+          "lLlLlLlLlLl",
+          "lLlLlLlLlLl",
+          "lLlLlLlLlLl",
+          "lLlLlLlLlLl",
+          ".LlLlLlLlL."
+        ],
+        "variants": {
+          "perk": {
+            "art": [
+              "..A.....A..",
+              "..A..c..A..",
+              "...PpPPP...",
+              ".PpyPwPuPP.",
+              ".PPPPPPPPP.",
+              "PuPPPPPPPyP",
+              "PQPPQPwPQPP",
+              "...........",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              ".LlLlLlLlL."
+            ]
+          },
+          "tiltL": {
+            "art": [
+              "..A........",
+              "..A..c..AA.",
+              "...PpPPP...",
+              ".PpyPwPuPP.",
+              ".PPPPPPPPP.",
+              "PuPPPPPPPyP",
+              "PQPPQPwPQPP",
+              "...........",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              ".LlLlLlLlL."
+            ]
+          },
+          "tiltR": {
+            "art": [
+              "........A..",
+              ".AA..c..A..",
+              "...PpPPP...",
+              ".PpyPwPuPP.",
+              ".PPPPPPPPP.",
+              "PuPPPPPPPyP",
+              "PQPPQPwPQPP",
+              "...........",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              ".LlLlLlLlL."
+            ]
+          },
+          "droop": {
+            "art": [
+              "...........",
+              "..A..c..A..",
+              ".A.PpPPP.A.",
+              ".PpyPwPuPP.",
+              ".PPPPPPPPP.",
+              "PuPPPPPPPyP",
+              "PQPPQPwPQPP",
+              "...........",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              ".LlLlLlLlL."
+            ]
+          },
+          "bald": {
+            "art": [
+              "...........",
+              ".....c.....",
+              "...PpPPP...",
+              ".PpyPwPuPP.",
+              ".PPPPPPPPP.",
+              "PuPPPPPPPyP",
+              "PQPPQPwPQPP",
+              "...........",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              "lLlLlLlLlLl",
+              ".LlLlLlLlL."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".A......A.",
+            "..A.c..A..",
+            "...pPPP...",
+            ".pyPwPuPP.",
+            ".PPPPPPPP.",
+            "PuPPPPPPyP",
+            "PQPQPwPPQP",
+            "..........",
+            "lLlLlLlLlL",
+            "lLlLlLlLlL",
+            "lLlLlLlLlL",
+            "lLlLlLlLlL",
+            "lLlLlLlLlL",
+            "lLlLlLlLlL",
+            ".LlLlLlLl."
+          ],
+          "variants": {
+            "perk": {
+              "art": [
+                "..A....A..",
+                "..A.c..A..",
+                "...pPPP...",
+                ".pyPwPuPP.",
+                ".PPPPPPPP.",
+                "PuPPPPPPyP",
+                "PQPQPwPPQP",
+                "..........",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                ".LlLlLlLl."
+              ]
+            },
+            "tiltL": {
+              "art": [
+                "..A.......",
+                "..A.c..AA.",
+                "...pPPP...",
+                ".pyPwPuPP.",
+                ".PPPPPPPP.",
+                "PuPPPPPPyP",
+                "PQPQPwPPQP",
+                "..........",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                ".LlLlLlLl."
+              ]
+            },
+            "tiltR": {
+              "art": [
+                ".......A..",
+                ".AA.c..A..",
+                "...pPPP...",
+                ".pyPwPuPP.",
+                ".PPPPPPPP.",
+                "PuPPPPPPyP",
+                "PQPQPwPPQP",
+                "..........",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                ".LlLlLlLl."
+              ]
+            },
+            "droop": {
+              "art": [
+                "..........",
+                "..A.c..A..",
+                ".A.pPPP.A.",
+                ".pyPwPuPP.",
+                ".PPPPPPPP.",
+                "PuPPPPPPyP",
+                "PQPQPwPPQP",
+                "..........",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                ".LlLlLlLl."
+              ]
+            },
+            "bald": {
+              "art": [
+                "..........",
+                "....c.....",
+                "...pPPP...",
+                ".pyPwPuPP.",
+                ".PPPPPPPP.",
+                "PuPPPPPPyP",
+                "PQPQPwPPQP",
+                "..........",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                "lLlLlLlLlL",
+                ".LlLlLlLl."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "gingerbread": {
+      "label": "Gingerbread",
+      "colors": {
+        "K": "#C27A3E",
+        "A": "#C27A3E",
+        "k": "#DE9C5E",
+        "w": "#FFFFFF",
+        "R": "#E53935",
+        "g": "#43A047",
+        "arms": "#AE6A32",
+        "hands": "#AE6A32",
+        "legs": "#C27A3E",
+        "feet": "#C27A3E"
+      },
+      "body": {
+        "art": [
+          ".A.......A.",
+          "..A.....A..",
+          "...KkKKK...",
+          ".KKKKKKKKK.",
+          ".KKKKKKKKK.",
+          "KKKKKKKKKKK",
+          "wKwKwKwKwKw",
+          "...........",
+          "KKKKKKKKKKK",
+          "KKKKKRKKKKK",
+          "KKKKKKKKKKK",
+          "KKKKKgKKKKK",
+          "KKKKKKKKKKK",
+          "KKKKKRKKKKK",
+          ".KwKwKwKwK."
+        ],
+        "variants": {
+          "perk": {
+            "art": [
+              "..A.....A..",
+              "..A.....A..",
+              "...KkKKK...",
+              ".KKKKKKKKK.",
+              ".KKKKKKKKK.",
+              "KKKKKKKKKKK",
+              "wKwKwKwKwKw",
+              "...........",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKgKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              ".KwKwKwKwK."
+            ]
+          },
+          "tiltL": {
+            "art": [
+              "..A........",
+              "..A.....AA.",
+              "...KkKKK...",
+              ".KKKKKKKKK.",
+              ".KKKKKKKKK.",
+              "KKKKKKKKKKK",
+              "wKwKwKwKwKw",
+              "...........",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKgKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              ".KwKwKwKwK."
+            ]
+          },
+          "tiltR": {
+            "art": [
+              "........A..",
+              ".AA.....A..",
+              "...KkKKK...",
+              ".KKKKKKKKK.",
+              ".KKKKKKKKK.",
+              "KKKKKKKKKKK",
+              "wKwKwKwKwKw",
+              "...........",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKgKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              ".KwKwKwKwK."
+            ]
+          },
+          "droop": {
+            "art": [
+              "...........",
+              "..A.....A..",
+              ".A.KkKKK.A.",
+              ".KKKKKKKKK.",
+              ".KKKKKKKKK.",
+              "KKKKKKKKKKK",
+              "wKwKwKwKwKw",
+              "...........",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKgKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              ".KwKwKwKwK."
+            ]
+          },
+          "bald": {
+            "art": [
+              "...........",
+              "...........",
+              "...KkKKK...",
+              ".KKKKKKKKK.",
+              ".KKKKKKKKK.",
+              "KKKKKKKKKKK",
+              "wKwKwKwKwKw",
+              "...........",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKgKKKKK",
+              "KKKKKKKKKKK",
+              "KKKKKRKKKKK",
+              ".KwKwKwKwK."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".A......A.",
+            "..A....A..",
+            "...KkKK...",
+            ".KKKKKKKK.",
+            ".KKKKKKKK.",
+            "KKKKKKKKKK",
+            "wKwKwKwKwK",
+            "..........",
+            "KKKKKKKKKK",
+            "KKKKKKRKKK",
+            "KKKKKKKKKK",
+            "KKKKKKgKKK",
+            "KKKKKKKKKK",
+            "KKKKKKRKKK",
+            ".KwKwKwKK."
+          ],
+          "variants": {
+            "perk": {
+              "art": [
+                "..A....A..",
+                "..A....A..",
+                "...KkKK...",
+                ".KKKKKKKK.",
+                ".KKKKKKKK.",
+                "KKKKKKKKKK",
+                "wKwKwKwKwK",
+                "..........",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                "KKKKKKKKKK",
+                "KKKKKKgKKK",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                ".KwKwKwKK."
+              ]
+            },
+            "tiltL": {
+              "art": [
+                "..A.......",
+                "..A....AA.",
+                "...KkKK...",
+                ".KKKKKKKK.",
+                ".KKKKKKKK.",
+                "KKKKKKKKKK",
+                "wKwKwKwKwK",
+                "..........",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                "KKKKKKKKKK",
+                "KKKKKKgKKK",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                ".KwKwKwKK."
+              ]
+            },
+            "tiltR": {
+              "art": [
+                ".......A..",
+                ".AA....A..",
+                "...KkKK...",
+                ".KKKKKKKK.",
+                ".KKKKKKKK.",
+                "KKKKKKKKKK",
+                "wKwKwKwKwK",
+                "..........",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                "KKKKKKKKKK",
+                "KKKKKKgKKK",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                ".KwKwKwKK."
+              ]
+            },
+            "droop": {
+              "art": [
+                "..........",
+                "..A....A..",
+                ".A.KkKK.A.",
+                ".KKKKKKKK.",
+                ".KKKKKKKK.",
+                "KKKKKKKKKK",
+                "wKwKwKwKwK",
+                "..........",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                "KKKKKKKKKK",
+                "KKKKKKgKKK",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                ".KwKwKwKK."
+              ]
+            },
+            "bald": {
+              "art": [
+                "..........",
+                "..........",
+                "...KkKK...",
+                ".KKKKKKKK.",
+                ".KKKKKKKK.",
+                "KKKKKKKKKK",
+                "wKwKwKwKwK",
+                "..........",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                "KKKKKKKKKK",
+                "KKKKKKgKKK",
+                "KKKKKKKKKK",
+                "KKKKKKRKKK",
+                ".KwKwKwKK."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "sandwich": {
+      "label": "Ice cream sandwich",
+      "colors": {
+        "C": "#5D3A1A",
+        "A": "#5D3A1A",
+        "c": "#3B2210",
+        "V": "#FFF6E3",
+        "v": "#F0E0C0",
+        "arms": "#4E3015",
+        "hands": "#4E3015",
+        "legs": "#5D3A1A",
+        "feet": "#5D3A1A"
+      },
+      "body": {
+        "art": [
+          ".A.......A.",
+          "..A.....A..",
+          "...CCCCC...",
+          ".CCcCCcCCC.",
+          ".CCCCCCCCC.",
+          "CcCCCcCCCcC",
+          "CCCCCCCCCCC",
+          "...........",
+          "VvVVvVVvVVv",
+          "VVVVVVVVVVV",
+          "VVVVVVVVVVV",
+          "VVVVVVVVVVV",
+          "CCCCCCCCCCC",
+          "CCcCCcCCcCC",
+          ".CCCCCCCCC."
+        ],
+        "variants": {
+          "perk": {
+            "art": [
+              "..A.....A..",
+              "..A.....A..",
+              "...CCCCC...",
+              ".CCcCCcCCC.",
+              ".CCCCCCCCC.",
+              "CcCCCcCCCcC",
+              "CCCCCCCCCCC",
+              "...........",
+              "VvVVvVVvVVv",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "CCCCCCCCCCC",
+              "CCcCCcCCcCC",
+              ".CCCCCCCCC."
+            ]
+          },
+          "tiltL": {
+            "art": [
+              "..A........",
+              "..A.....AA.",
+              "...CCCCC...",
+              ".CCcCCcCCC.",
+              ".CCCCCCCCC.",
+              "CcCCCcCCCcC",
+              "CCCCCCCCCCC",
+              "...........",
+              "VvVVvVVvVVv",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "CCCCCCCCCCC",
+              "CCcCCcCCcCC",
+              ".CCCCCCCCC."
+            ]
+          },
+          "tiltR": {
+            "art": [
+              "........A..",
+              ".AA.....A..",
+              "...CCCCC...",
+              ".CCcCCcCCC.",
+              ".CCCCCCCCC.",
+              "CcCCCcCCCcC",
+              "CCCCCCCCCCC",
+              "...........",
+              "VvVVvVVvVVv",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "CCCCCCCCCCC",
+              "CCcCCcCCcCC",
+              ".CCCCCCCCC."
+            ]
+          },
+          "droop": {
+            "art": [
+              "...........",
+              "..A.....A..",
+              ".A.CCCCC.A.",
+              ".CCcCCcCCC.",
+              ".CCCCCCCCC.",
+              "CcCCCcCCCcC",
+              "CCCCCCCCCCC",
+              "...........",
+              "VvVVvVVvVVv",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "CCCCCCCCCCC",
+              "CCcCCcCCcCC",
+              ".CCCCCCCCC."
+            ]
+          },
+          "bald": {
+            "art": [
+              "...........",
+              "...........",
+              "...CCCCC...",
+              ".CCcCCcCCC.",
+              ".CCCCCCCCC.",
+              "CcCCCcCCCcC",
+              "CCCCCCCCCCC",
+              "...........",
+              "VvVVvVVvVVv",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "VVVVVVVVVVV",
+              "CCCCCCCCCCC",
+              "CCcCCcCCcCC",
+              ".CCCCCCCCC."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            ".A......A.",
+            "..A....A..",
+            "...CCCC...",
+            ".CCcCCcCC.",
+            ".CCCCCCCC.",
+            "CcCCcCCCcC",
+            "CCCCCCCCCC",
+            "..........",
+            "VvVVvVVvVV",
+            "VVVVVVVVVV",
+            "VVVVVVVVVV",
+            "VVVVVVVVVV",
+            "CCCCCCCCCC",
+            "CCcCCcCCcC",
+            ".CCCCCCCC."
+          ],
+          "variants": {
+            "perk": {
+              "art": [
+                "..A....A..",
+                "..A....A..",
+                "...CCCC...",
+                ".CCcCCcCC.",
+                ".CCCCCCCC.",
+                "CcCCcCCCcC",
+                "CCCCCCCCCC",
+                "..........",
+                "VvVVvVVvVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "CCCCCCCCCC",
+                "CCcCCcCCcC",
+                ".CCCCCCCC."
+              ]
+            },
+            "tiltL": {
+              "art": [
+                "..A.......",
+                "..A....AA.",
+                "...CCCC...",
+                ".CCcCCcCC.",
+                ".CCCCCCCC.",
+                "CcCCcCCCcC",
+                "CCCCCCCCCC",
+                "..........",
+                "VvVVvVVvVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "CCCCCCCCCC",
+                "CCcCCcCCcC",
+                ".CCCCCCCC."
+              ]
+            },
+            "tiltR": {
+              "art": [
+                ".......A..",
+                ".AA....A..",
+                "...CCCC...",
+                ".CCcCCcCC.",
+                ".CCCCCCCC.",
+                "CcCCcCCCcC",
+                "CCCCCCCCCC",
+                "..........",
+                "VvVVvVVvVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "CCCCCCCCCC",
+                "CCcCCcCCcC",
+                ".CCCCCCCC."
+              ]
+            },
+            "droop": {
+              "art": [
+                "..........",
+                "..A....A..",
+                ".A.CCCC.A.",
+                ".CCcCCcCC.",
+                ".CCCCCCCC.",
+                "CcCCcCCCcC",
+                "CCCCCCCCCC",
+                "..........",
+                "VvVVvVVvVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "CCCCCCCCCC",
+                "CCcCCcCCcC",
+                ".CCCCCCCC."
+              ]
+            },
+            "bald": {
+              "art": [
+                "..........",
+                "..........",
+                "...CCCC...",
+                ".CCcCCcCC.",
+                ".CCCCCCCC.",
+                "CcCCcCCCcC",
+                "CCCCCCCCCC",
+                "..........",
+                "VvVVvVVvVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "VVVVVVVVVV",
+                "CCCCCCCCCC",
+                "CCcCCcCCcC",
+                ".CCCCCCCC."
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "evil": { "eyes": { "iris": "#FF3B3B" } }
+}

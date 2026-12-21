@@ -1,0 +1,558 @@
+{
+  "id": "usb",
+  "name": "Giga",
+  "group": "Originals",
+  "about": "Giga, a little USB stick come alive: a metal plug on top, a purple body with big eyes, its cap on its back end and a tiny light that blinks when it's busy. It hops along stiffly. Now and then a port pops up under it and it tries to plug itself in: wrong way round, it flips, wrong again, it flips back, and in it goes on the third try; then it ejects itself safely, with a little check. It copies files to a friend (into Foldi, when he's about), little files flying across while a progress pill fills, and puts on a rainbow light show. For far trips a cable shoots out and it zips along it, and it comes down under its cap like a parachute. Pests get formatted until they go blank and pop, or it topples onto them. It sleeps with its cap on its plug like a nightcap, its light breathing slowly. Own skins: Mint, Coral, Gold-plated, Crystal clear, Sushi, Panda.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..gMMMMg..",
+      "..MkMMkM..",
+      "..MMMMMM..",
+      "..nnnnnn..",
+      ".LLLLLLLL.",
+      "LHBBBBBBeD",
+      "LBBBBBBBBD",
+      "LBBBBBBBBD",
+      "LBBBBBBBBD",
+      "LpBBBBBBpD",
+      "LBBmBBmBBD",
+      "LBBBmmBBBD",
+      "LBBBBBBBBD",
+      "SSSSSSSSSS",
+      "CCCCCCCCCC",
+      ".cccccccc."
+    ],
+    "palette": {
+      "M": "#E4E9F0",
+      "g": "#BAC3CF",
+      "n": "#8C97A6",
+      "k": "#3B3F4A",
+      "H": "#E6DAFF",
+      "L": "#B597FF",
+      "B": "#8F63F2",
+      "D": "#6E43D3",
+      "d": "#5A33B5",
+      "S": "#5A33B5",
+      "C": "#7A50E0",
+      "c": "#5A33B5",
+      "p": "#FF9FC4",
+      "m": "#2A1F45",
+      "W": "#FFFFFF",
+      "w": "#B9B2CC",
+      "e": "#6CF29A",
+      "E": "#E2FFEB",
+      "o": "#3C3A48",
+      "r": "#FF5A6E",
+      "a": "#FFA94D",
+      "y": "#FFE45C",
+      "G": "#6CF29A",
+      "A": "#5AD8FF",
+      "V": "#B07CFF"
+    },
+    "main": "B",
+    "keep": [
+      "p",
+      "k",
+      "M",
+      "g",
+      "n",
+      "e",
+      "E",
+      "o",
+      "r",
+      "a",
+      "y",
+      "G",
+      "A",
+      "V",
+      "W",
+      "w"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [[2, 6], [6, 6]],
+      "color": "#2A1F45"
+    },
+    "arms": {
+      "style": "none",
+      "row": 10
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [2, 7],
+      "top": 0
+    },
+    "variants": {
+      "back": {
+        "art": [
+          "..gMMMMg..",
+          "..MkMMkM..",
+          "..MMMMMM..",
+          "..nnnnnn..",
+          ".LLLLLLLL.",
+          "LHBBBBBBBD",
+          "LBWWWWWWBD",
+          "LBWwwwwWBD",
+          "LBWWWWWWBD",
+          "LBWwwwWWBD",
+          "LBWWWWWWBD",
+          "LBBBBBBBBD",
+          "LBBBBBBBBD",
+          "SSSSSSSSSS",
+          "CCCCCCCCCC",
+          ".cccccccc."
+        ],
+        "eyes": []
+      },
+      "nocap": {
+        "art": [
+          "..........",
+          "..........",
+          "..........",
+          "..gMMMMg..",
+          "..MkMMkM..",
+          "..MMMMMM..",
+          "..nnnnnn..",
+          ".LLLLLLLL.",
+          "LHBBBBBBeD",
+          "LBBBBBBBBD",
+          "LBBBBBBBBD",
+          "LBBBBBBBBD",
+          "LpBBBBBBpD",
+          "LBBmBBmBBD",
+          "LBBBmmBBBD",
+          ".dddddddd."
+        ],
+        "eyes": [[2, 9], [6, 9]],
+        "head": {
+          "cols": [2, 7],
+          "top": 3
+        }
+      },
+      "capped": {
+        "art": [
+          "..........",
+          "..........",
+          "..........",
+          ".cCCCCCCc.",
+          "CCCCCCCCCC",
+          "CCCCCCCCCC",
+          "SSSSSSSSSS",
+          ".LLLLLLLL.",
+          "LHBBBBBBeD",
+          "LBBBBBBBBD",
+          "LBBBBBBBBD",
+          "LBBBBBBBBD",
+          "LpBBBBBBpD",
+          "LBBmBBmBBD",
+          "LBBBmmBBBD",
+          ".dddddddd."
+        ],
+        "eyes": [[2, 9], [6, 9]],
+        "head": {
+          "cols": [1, 8],
+          "top": 3
+        }
+      }
+    },
+    "side": {
+      "art": [
+        "..MM..",
+        "..Mg..",
+        "..MM..",
+        "..nn..",
+        ".LLLL.",
+        "LBBBBD",
+        "LBBBBD",
+        "LBBBBD",
+        "LBBBBD",
+        "LBBBBp",
+        "LBBmmD",
+        "LBBBBD",
+        "LBBBBD",
+        "SSSSSS",
+        "CCCCCC",
+        ".cccc."
+      ],
+      "eyes": [[3, 6]],
+      "head": {
+        "cols": [2, 3],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [5, 12]
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "pumpkinhop",
+    "hop": "pumpkinhop",
+    "travel": [
+      "capchute",
+      "cablezip"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "usbfight",
+    "sleep": "capnap",
+    "idle": [
+      "plugin",
+      "filecopy",
+      "lightshow"
+    ]
+  },
+  "evil": {
+    "eyes": {
+      "white": "#FFD6D6",
+      "iris": "#FF2A3A"
+    },
+    "colors": {
+      "e": "#FF2A3A"
+    }
+  },
+  "skins": {
+    "mint": {
+      "label": "Mint",
+      "colors": {
+        "H": "#91E5CC",
+        "L": "#68DBB9",
+        "B": "#3FD1A6",
+        "D": "#2BB28A",
+        "d": "#259A77",
+        "S": "#259A77",
+        "C": "#30C79A",
+        "c": "#259A77",
+        "m": "#173B33"
+      }
+    },
+    "coral": {
+      "label": "Coral",
+      "colors": {
+        "H": "#FFD6D1",
+        "L": "#FFA89E",
+        "B": "#FF7B6B",
+        "D": "#FF4E38",
+        "d": "#FF3219",
+        "S": "#FF3219",
+        "C": "#FF6452",
+        "c": "#FF3219",
+        "m": "#4A1D1A"
+      }
+    },
+    "goldplated": {
+      "label": "Gold-plated",
+      "colors": {
+        "H": "#6A6672",
+        "L": "#4A4752",
+        "B": "#2E2C33",
+        "D": "#151418",
+        "d": "#060607",
+        "S": "#C9962A",
+        "C": "#E3B544",
+        "c": "#A97D18",
+        "m": "#F3E4B8",
+        "M": "#FFE7A1",
+        "g": "#E3B544",
+        "n": "#A97D18"
+      },
+      "eyes": {
+        "iris": "#F7E7B5",
+        "white": "#FFFFFF"
+      }
+    },
+    "clear": {
+      "label": "Crystal clear",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#DDF2FF",
+        "B": "#A9DCFF",
+        "D": "#76C7FF",
+        "d": "#57BBFF",
+        "S": "#57BBFF",
+        "C": "#8FD2FF",
+        "c": "#57BBFF",
+        "m": "#20405A"
+      },
+      "opacity": {
+        "B": 0.62,
+        "L": 0.75,
+        "D": 0.8,
+        "C": 0.7,
+        "S": 0.85,
+        "c": 0.85,
+        "d": 0.85
+      }
+    },
+    "sushi": {
+      "label": "Sushi",
+      "body": {
+        "art": [
+          "..gMMMMg..",
+          "..MkMMkM..",
+          "..MMMMMM..",
+          "..nnnnnn..",
+          ".OOOOOOOO.",
+          "OOwOOOwOeO",
+          "OwOOOwOOOw",
+          "wOOOwOOOwO",
+          "OOOwOOOwOO",
+          "WpWmWWmWpW",
+          "WWWWmmWWWW",
+          "NNNNNNNNNN",
+          "NNNNNNNNNN",
+          "SSSSSSSSSS",
+          "CCCCCCCCCC",
+          ".cccccccc."
+        ],
+        "side": {
+          "art": [
+            "..MM..",
+            "..Mg..",
+            "..MM..",
+            "..nn..",
+            ".OOOO.",
+            "OOwOOO",
+            "OwOOOw",
+            "wOOOwO",
+            "OOOwOO",
+            "WWWWWp",
+            "WWWmmW",
+            "NNNNNN",
+            "NNNNNN",
+            "SSSSSS",
+            "CCCCCC",
+            ".cccc."
+          ]
+        },
+        "variants": {
+          "back": {
+            "art": [
+              "..gMMMMg..",
+              "..MkMMkM..",
+              "..MMMMMM..",
+              "..nnnnnn..",
+              ".OOOOOOOO.",
+              "OOwOOOwOeO",
+              "OwOOOwOOOw",
+              "wOOOwOOOwO",
+              "OOOwOOOwOO",
+              "WWWWWWWWWW",
+              "WWWWWWWWWW",
+              "NNNNNNNNNN",
+              "NNNNNNNNNN",
+              "SSSSSSSSSS",
+              "CCCCCCCCCC",
+              ".cccccccc."
+            ],
+            "eyes": []
+          },
+          "nocap": {
+            "art": [
+              "..........",
+              "..........",
+              "..........",
+              "..gMMMMg..",
+              "..MkMMkM..",
+              "..MMMMMM..",
+              "..nnnnnn..",
+              ".OOOOOOOO.",
+              "OOwOOOwOeO",
+              "OwOOOwOOOw",
+              "wOOOwOOOwO",
+              "OOOwOOOwOO",
+              "WpWmWWmWpW",
+              "WWWWmmWWWW",
+              "NNNNNNNNNN",
+              ".WWWWWWWW."
+            ],
+            "eyes": [[2, 9], [6, 9]],
+            "head": {
+              "cols": [2, 7],
+              "top": 3
+            }
+          },
+          "capped": {
+            "art": [
+              "..........",
+              "..........",
+              "..........",
+              ".cCCCCCCc.",
+              "CCCCCCCCCC",
+              "CCCCCCCCCC",
+              "SSSSSSSSSS",
+              ".OOOOOOOO.",
+              "OOwOOOwOeO",
+              "OwOOOwOOOw",
+              "wOOOwOOOwO",
+              "OOOwOOOwOO",
+              "WpWmWWmWpW",
+              "WWWWmmWWWW",
+              "NNNNNNNNNN",
+              ".WWWWWWWW."
+            ],
+            "eyes": [[2, 9], [6, 9]],
+            "head": {
+              "cols": [1, 8],
+              "top": 3
+            }
+          }
+        }
+      },
+      "colors": {
+        "O": "#FF8A5C",
+        "w": "#FFE3D3",
+        "W": "#F7F4EC",
+        "N": "#25402F",
+        "S": "#D9D3C4",
+        "d": "#D9D3C4",
+        "C": "#F2EEE4",
+        "c": "#DDD7C9",
+        "m": "#3A2A22",
+        "p": "#FF9FB0"
+      }
+    },
+    "panda": {
+      "label": "Panda",
+      "body": {
+        "art": [
+          "..gMMMMg..",
+          "..MkMMkM..",
+          "..MMMMMM..",
+          "PPnnnnnnPP",
+          "PPLLLLLLPP",
+          "LHWWWWWWeD",
+          "LPPWWWWPPD",
+          "LPPWWWWPPD",
+          "LPPWWWWPPD",
+          "LpWWWWWWpD",
+          "LWWWKKWWWD",
+          "LWWWmmWWWD",
+          "LWWWWWWWWD",
+          "SSSSSSSSSS",
+          "CCCCCCCCCC",
+          ".cccccccc."
+        ],
+        "side": {
+          "art": [
+            "..MM..",
+            "..Mg..",
+            "..MM..",
+            "PPnn..",
+            "PLLLL.",
+            "LWWWWD",
+            "LWWPPD",
+            "LWWPPD",
+            "LWWPPD",
+            "LWWWWp",
+            "LWWWWK",
+            "LWWWmD",
+            "LWWWWD",
+            "SSSSSS",
+            "CCCCCC",
+            ".cccc."
+          ]
+        },
+        "variants": {
+          "back": {
+            "art": [
+              "..gMMMMg..",
+              "..MkMMkM..",
+              "..MMMMMM..",
+              "PPnnnnnnPP",
+              "PPLLLLLLPP",
+              "LHWWWWWWeD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LLWWWWWWWD",
+              "LWWWKKWWWD",
+              "LWWWWWWWWD",
+              "LWWWWWWWWD",
+              "SSSSSSSSSS",
+              "CCCCCCCCCC",
+              ".cccccccc."
+            ],
+            "eyes": []
+          },
+          "nocap": {
+            "art": [
+              "..........",
+              "..........",
+              "..........",
+              "..gMMMMg..",
+              "..MkMMkM..",
+              "..MMMMMM..",
+              "PPnnnnnnPP",
+              "PPLLLLLLPP",
+              "LHWWWWWWeD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LpWWWWWWpD",
+              "LWWWKKWWWD",
+              "LWWWmmWWWD",
+              ".dddddddd."
+            ],
+            "eyes": [[2, 9], [6, 9]],
+            "head": {
+              "cols": [2, 7],
+              "top": 3
+            }
+          },
+          "capped": {
+            "art": [
+              "..........",
+              "..........",
+              "..........",
+              ".cCCCCCCc.",
+              "CCCCCCCCCC",
+              "CCCCCCCCCC",
+              "SSSSSSSSSS",
+              "PPLLLLLLPP",
+              "LHWWWWWWeD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LPPWWWWPPD",
+              "LpWWWWWWpD",
+              "LWWWKKWWWD",
+              "LWWWmmWWWD",
+              ".dddddddd."
+            ],
+            "eyes": [[2, 9], [6, 9]],
+            "head": {
+              "cols": [1, 8],
+              "top": 3
+            }
+          }
+        }
+      },
+      "colors": {
+        "W": "#F7F6F2",
+        "L": "#FFFFFF",
+        "H": "#FFFFFF",
+        "D": "#DEDCD6",
+        "d": "#2C2C33",
+        "K": "#2C2C33",
+        "S": "#2C2C33",
+        "C": "#3A3A42",
+        "c": "#25252B",
+        "m": "#2C2C33",
+        "p": "#FFB3C4",
+        "P": "#45454F"
+      },
+      "eyes": {
+        "iris": "#08080B",
+        "white": "#FFFFFF"
+      }
+    }
+  }
+}

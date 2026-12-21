@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companions Gallery</title>
+<style>
+  :root { --bg: #14110f; --ink: #efe6dc; --muted: #a49586; --line: #3a322b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1600px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; color: var(--muted); font-weight: 600; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  code { font: 13px ui-monospace, Consolas, monospace; }
+  canvas { display: block; max-width: 100%; height: auto; margin: 0 0 12px; border-radius: 8px; image-rendering: pixelated; }
+  .error { color: #ff8a7a; white-space: pre-wrap; font: 13px ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gallery</h1>
+  <p>Every companion, skin, prop and animation, drawn by the engine. <code>node tools/gallery.mjs</code> saves these same pictures into <code>gallery/</code>.</p>
+  <div id="out"></div>
+</main>
+<script>
+  // tools/gallery.mjs waits on this to take the pictures.
+  window.galleryReady = new Promise((done, fail) => { window.galleryDone = done; window.galleryFail = fail; });
+  window.galleryReady.catch(() => {});
+</script>
+<script type="module">
+import './gallery/clock.js';   // first: everything after it runs on the gallery's clock
+import { buildSheets, buildPreviewSheets } from './gallery/sheets.js';
+import { comparePixels } from './gallery/compare.js';
+
+const out = document.getElementById('out');
+let group = null;
+function show(sheet) {
+  if (sheet.group !== group) {
+    group = sheet.group;
+    out.append(Object.assign(document.createElement('h2'), { textContent: group }));
+  }
+  sheet.canvas.title = sheet.file;
+  out.append(sheet.canvas);
+  console.log(`gallery: ${sheet.file}`);   // tools/gallery.mjs shows these as progress
+}
+
+// Compares a picture with the one saved in gallery/: 'same', 'changed' or 'new'. It compares the
+// pixels, not the file bytes, and accepts the measured noise at soft edges and blended fills.
+async function compareWithSaved(sheet) {
+  const res = await fetch(`../gallery/${sheet.file}`, { cache: 'no-store' });
+  if (!res.ok) return 'new';
+  const saved = await createImageBitmap(await res.blob());
+  const { width: w, height: h } = sheet.canvas;
+  if (saved.width !== w || saved.height !== h) { saved.close(); return 'changed'; }
+  const copy = new OffscreenCanvas(w, h).getContext('2d');
+  copy.drawImage(saved, 0, 0);
+  saved.close();
+  return comparePixels(copy.getImageData(0, 0, w, h), sheet.canvas.getContext('2d').getImageData(0, 0, w, h));
+}
+
+// ?only=duck,snail: just those companions, as a preview (nothing is compared or kept in gallery/).
+const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) || null;
+
+// The list of pictures and whether each changed; the pictures themselves are fetched one at a
+// time with png(i), since all of them together are too big for one message.
+async function exportSheets(sheets) {
+  const list = [];
+  for (const sheet of sheets) {
+    const comparison = only ? 'new' : await compareWithSaved(sheet);
+    list.push({ file: sheet.file, group: sheet.group, title: sheet.title, about: sheet.about,
+      status: comparison === 'noise' ? 'same' : comparison, renderingNoise: comparison === 'noise' });
+  }
+  return list;
+}
+const png = (sheets, i) => sheets[i].canvas.toDataURL('image/png').split(',')[1];
+
+try {
+  const sheets = only ? await buildPreviewSheets(only, show) : await buildSheets(show);
+  window.galleryDone({ export: () => exportSheets(sheets), png: i => png(sheets, i) });
+} catch (e) {
+  out.append(Object.assign(document.createElement('p'), { className: 'error', textContent: e.stack || String(e) }));
+  window.galleryFail(e);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+# Builds the desktop app for Windows and macOS and attaches it to a draft release: the Windows
+# installer, the macOS disk image, each system's update with its updater signature (.sig: the
+# installer, the app as .app.tar.gz) and latest.json, which installed copies read to update
+# themselves. A person reviews the draft and publishes it. Runs for a version tag (v0.2.0) or by
+# hand (Actions > Release desktop app > Run workflow), never on a plain push: Windows minutes count
+# double, macOS minutes ten times.
+#
+# Three jobs: the draft release first (so the builds attach to one release), the two builds in
+# parallel, and latest.json last, from both builds' signatures (neither build may write it alone).
+#
+# Repository secrets: TAURI_SIGNING_PRIVATE_KEY (the updater key file's contents) and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD. For macOS, once there is an Apple Developer ID:
+# APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD (signing), and APPLE_API_ISSUER, APPLE_API_KEY
+# and APPLE_API_PRIVATE_KEY (notarization; or APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID). Without
+# them the Mac app is ad-hoc signed and not notarized, and the log says so. desktop/README.md has
+# the whole release procedure.
+name: Release desktop app
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # create the draft release and upload to it
+
+concurrency:
+  group: release-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Check that the tag is the app's version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(node scripts/version.mjs)"
+          echo "Companions $version"
+          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $REF_NAME is not the app's version v$version (npm run set-version -- <version>)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Without the tag yet (a run by hand), publishing the draft creates it on this commit. A run
+      # again for the same version attaches to the same draft.
+      - name: Create the draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ steps.version.outputs.version }}
+          NOTARIZED: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        run: |
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" != true ]; then
+              echo "::error::The release $TAG is published already: set a new version (npm run set-version -- <version>)"
+              exit 1
+            fi
+            echo "Attaching to the draft release $TAG"
+          else
+            notes="Windows: download the \`x64-setup.exe\` below and run it. The companions appear when it finishes.
+          macOS (13 or newer, Apple silicon and Intel): download the \`universal.dmg\` below, open it and drag Companions to Applications, then open Companions from there. The companions appear in a few seconds; Clawd in the menu bar has the settings."
+            if [ "$NOTARIZED" != true ]; then
+              notes="$notes This build isn't notarized yet: the first time, macOS says it can't check it. Open System Settings > Privacy & Security and click Open Anyway under Companions."
+            fi
+            notes="$notes
+
+          Installed copies update themselves."
+            gh release create "$TAG" --draft --title "Companions $TAG" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          # macOS: one app for Apple silicon and Intel (universal-apple-darwin).
+          if [ "$RUNNER_OS" = macOS ]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+          rustc --version
+
+      # Caches made by a tag's run serve re-runs of that tag; runs by hand on the default branch
+      # leave caches that every later run can use.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop/src-tauri -> target
+          cache-on-failure: true
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Build and sign (Windows)
+        if: runner.os == 'Windows'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npx tauri build
+          version="$(node scripts/version.mjs)"
+          nsis=src-tauri/target/release/bundle/nsis
+          mkdir -p release
+          cp "$nsis/Companions_${version}_x64-setup.exe" "$nsis/Companions_${version}_x64-setup.exe.sig" release/
+
+      - name: Build, sign and notarize (macOS)
+        if: runner.os == 'macOS'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Tauri leaves the disk image's window unarranged when CI is set; the runners let
+          # osascript drive Finder, so it gets the same tidy window as a build on a Mac.
+          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
+        run: |
+          # A secret that doesn't exist is an empty variable here, and Tauri would try to sign or
+          # notarize with it: only the ones that exist stay.
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          notarize=()
+          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+            # The certificate's own identity, "Developer ID Application: <name> (<team>)", instead
+            # of the ad-hoc "-" in tauri.macos.conf.json (Tauri checks that it contains this).
+            export APPLE_SIGNING_IDENTITY="Developer ID Application"
+            if [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY:-}" ] && [ -n "$APPLE_API_PRIVATE_KEY" ]; then
+              export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+              printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
+              notarize=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
+            elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+              notarize=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
+            else
+              echo "::error::APPLE_CERTIFICATE is set, but nothing to notarize with: add APPLE_API_ISSUER, APPLE_API_KEY and APPLE_API_PRIVATE_KEY (desktop/README.md, Releasing)"
+              exit 1
+            fi
+            echo "Signing with the Developer ID certificate, notarizing and stapling"
+          else
+            unset APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            echo "::warning title=macOS app not notarized::There is no APPLE_CERTIFICATE secret yet, so the Mac app is ad-hoc signed and not notarized: macOS asks before its first start (System Settings > Privacy & Security > Open Anyway). desktop/README.md (Releasing) says how to add the Developer ID."
+          fi
+          unset APPLE_API_PRIVATE_KEY
+
+          # The app (signed; notarized and stapled with a Developer ID), its update archive with
+          # the updater signature, and the disk image around the app.
+          npx tauri build --target universal-apple-darwin
+          version="$(node scripts/version.mjs)"
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          dmg="$bundle/dmg/Companions_${version}_universal.dmg"
+          if [ ${#notarize[@]} -gt 0 ]; then
+            # The disk image gets a ticket of its own, so macOS opens the download without asking.
+            xcrun notarytool submit "$dmg" --wait "${notarize[@]}"
+            xcrun stapler staple "$dmg"
+          fi
+          mkdir -p release
+          cp "$dmg" release/
+          cp "$bundle/macos/Companions.app.tar.gz" "release/Companions_${version}_universal.app.tar.gz"
+          cp "$bundle/macos/Companions.app.tar.gz.sig" "release/Companions_${version}_universal.app.tar.gz.sig"
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          ls -l release
+          gh release upload "$TAG" release/* --clobber
+
+  updater:
+    name: latest.json
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # Every system's update and its signature are attached now; latest.json lists them all,
+      # with the addresses they have once the draft is published.
+      - name: Write latest.json and attach it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern '*.sig' --dir signatures
+          node scripts/latest-json.mjs signatures "https://github.com/$GH_REPO/releases/download/$TAG" > latest.json
+          cat latest.json
+          gh release upload "$TAG" latest.json --clobber

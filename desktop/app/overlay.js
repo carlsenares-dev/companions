@@ -1,0 +1,351 @@
+// One overlay per monitor. This page runs the shared runtime in the world the native host sees on
+// its monitor (windows, the taskbar), tells the host where the companions are so clicks pass
+// through everywhere else, and moves companions to and from the other monitors when the host says
+// so (src-tauri/src/overlay). Its settings are the app's one store (store.js): a change made in
+// the settings window shows here at once. A Show me from the settings window plays here when this
+// monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
+import { createRuntime } from '../runtime/index.js';
+import { createBrowserInput } from '../runtime/input.js';
+import { loadDesigns } from '../engine/designs.js';
+import { say } from '../engine/speech.js';
+import { count as effects } from '../engine/particles.js';
+import { clockNow } from '../engine/clock.js';
+import { createStore, KEYS } from './store.js';
+import { createMotion, createPacer, RATES } from './pacing.js';
+import { createOffer, SAY_FOR } from './offer.js';
+import { languages } from './languages.js';
+
+const { invoke, Channel } = window.__TAURI__.core;
+const canvas = document.getElementById('stage');
+
+// The browser's own reactions never show on the desktop.
+for (const type of ['contextmenu', 'selectstart', 'dragstart']) document.addEventListener(type, e => e.preventDefault());
+
+// Host events can come while the runtime is still starting: they wait, in order.
+let onHostEvent = null;
+const early = [];
+const hostEvents = new Channel();
+hostEvents.onmessage = event => (onHostEvent ? onHostEvent(event) : early.push(event));
+const config = await invoke('attach', { events: hostEvents });
+const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
+const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
+addEventListener('error', e => report(e.error || e.message));
+addEventListener('unhandledrejection', e => report(e.reason));
+debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
+
+// The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
+// 1), sends the world in them, and the runtime's sizes become whole device pixels (pixelScale:
+// at 125 % size 5 is 6 device pixels). So every art pixel has the same size on every monitor.
+// Where the host couldn't, the page is in logical pixels; at a fractional scale the canvas then
+// draws at logical resolution and the browser enlarges it without smoothing (overlay.css): edges
+// stay sharp, but art pixels alternate by one device pixel in size (6 and 7 at 125 %).
+const dpr = Number.isInteger(devicePixelRatio) ? devicePixelRatio : 1;
+
+// ---------- the world ----------
+// The host sends this monitor's world (its windows' top edges and outlines, the floor on the
+// taskbar) whenever it changes; the runtime reads the latest. Without one (a system whose host
+// layer reports nothing yet) it is just the screen.
+// The bottoms of its windows (and of a taskbar at the top) are undersides a companion can hang
+// from (a bat roosting: engine/world.js), with the room below them down to the floor.
+const undersides = world => (world.occluders || []).map(o => ({ id: `${o.id}:under`, ownerId: o.id, x1: o.l + 4, x2: o.r - 4, y: o.b,
+  room: (world.floor?.y ?? world.viewport.height - 6) - o.b }));
+const fit = world => ({ ...world, viewport: { ...world.viewport, dpr }, undersides: world.undersides ?? undersides(world) });
+let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
+const watchers = new Set();
+const world = {
+  snapshot: () => current,
+  subscribe(changed) { watchers.add(changed); return () => watchers.delete(changed); },
+};
+function setWorld(next) {
+  current = fit(next);
+  for (const changed of watchers) changed();
+}
+
+// ---------- input ----------
+// The browser's pointer events while the overlay accepts the mouse, and the host's: the cursor
+// over other apps (pointerId 'native'), and the idle time of the whole computer. A press that
+// grabs a companion tells the host who it is and to keep accepting the mouse until release.
+const NATIVE = 'native';
+let feed = null;             // the runtime's input handler while it listens
+const moves = { native: 0, browser: 0 };   // counted for the debug log only
+let grabbedPointer = null;   // the browser pointer holding a companion
+let regions = [];            // the latest hit regions, to tell who was grabbed
+const regionAt = (x, y) => regions.findLast(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)?.id ?? null;
+
+function hostInput(browser) {
+  return {
+    subscribe(handle) {
+      const grabbed = new Set();
+      const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
+      const stop = browser.subscribe(e => {
+        // The webview loses the mouse whenever it lets clicks through again: the cursor is still on
+        // this monitor, and the host says when it leaves (pointerOut).
+        if (e.type === 'out') return false;
+        if (e.type === 'down') pacer.boost(GRAB_BOOST);
+        else if (e.type === 'move') cursorAt(e.x, e.y);
+        else pacer.wake();
+        const hit = handle(e);
+        if (e.type === 'down' && hit) {
+          grabbed.add(e.pointerId); grabbedPointer = e.pointerId;
+          if (grabbed.size === 1) capture(true, regionAt(e.x, e.y));
+        } else if ((e.type === 'up' || e.type === 'cancel') && grabbed.delete(e.pointerId)) {
+          if (grabbedPointer === e.pointerId) grabbedPointer = null;
+          if (!grabbed.size) capture(false);
+        }
+        if (e.type === 'move') moves.browser++;
+        if (debug && ['move', 'down', 'up', 'cancel'].includes(e.type)) {
+          debug({ kind: 'pointer', type: e.type, x: e.x, y: e.y, pointerId: e.pointerId, hit: e.type === 'down' ? Boolean(hit) : undefined });
+        }
+        return hit;
+      });
+      feed = handle;
+      return () => {
+        stop(); feed = null;
+        if (grabbed.size) { grabbed.clear(); grabbedPointer = null; capture(false); }
+      };
+    },
+  };
+}
+
+// Hit regions go to the host only when they change, rounded outwards to whole pixels. Requests
+// can overtake each other, so each carries a number and the host ignores older ones.
+let sentRegions = null, seq = 0;
+function sendRegions(list) {
+  regions = list;
+  const rounded = list.map(({ id, x, y, width, height }) => {
+    const left = Math.floor(x), top = Math.floor(y);
+    return { id, x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top };
+  });
+  const key = JSON.stringify(rounded);
+  if (key === sentRegions) return;
+  sentRegions = key;
+  invoke('set_hit_regions', { regions: rounded, seq: ++seq }).catch(report);
+}
+
+// Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
+// fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
+// saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
+let runtime = null;
+const motion = createMotion({
+  inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
+  effects,
+  clock: clockNow,
+  calmMs: () => 1000 / RATES[pacer.mode].calm,
+});
+const pacer = createPacer({ level: () => (runtime ? motion() : 'active'), due: () => motion.due(),
+  mode: config.power, cap: config.debug.fps || Infinity, onError: report });
+// Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
+const GRAB_BOOST = 800;
+// The cursor coming close to a companion gets the active rate for a moment: its eyes follow the
+// cursor (within 200 canvas pixels, runtime/index.js) without waiting for a resting frame.
+const NEAR = 240, NEAR_BOOST = 300;
+function cursorAt(x, y) {
+  const near = runtime?.inspect.cast.some(me => me.bbox && x > me.bbox.l - NEAR && x < me.bbox.r + NEAR && y > me.bbox.t - NEAR && y < me.bbox.b + NEAR);
+  if (near) pacer.boost(NEAR_BOOST, 'active');
+}
+
+// ---------- the runtime ----------
+// The catalog lists everyone; only this monitor's companions need their drawings and moves now.
+const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
+  frozen: config.debug.freeze, clickOpensByDefault: config.clickOpensByDefault });
+const loading = performance.now();
+const catalogResponse = await fetch(new URL('../companions/catalog.json', import.meta.url));
+if (!catalogResponse.ok) throw new Error(`Could not load the companion catalog (${catalogResponse.status})`);
+const catalog = await catalogResponse.json();
+const designs = await loadDesigns(config.companions);
+const loaded = performance.now();
+runtime = await createRuntime({
+  canvas,
+  world,
+  designs,
+  catalog,
+  load: (ids, { moves }) => loadDesigns(ids, { abilities: moves }),
+  storage: store.storage,
+  input: hostInput(createBrowserInput({ target: canvas })),
+  clock: pacer,
+  languages,
+  options: { companions: config.companions, pixelScale: config.pixelScale || 1, ...store.saved() },
+});
+const created = performance.now();
+store.bind(runtime);
+// Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
+if (debug) window.__companions = { runtime, store, config, pacer };
+
+// It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
+// someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
+// draws nothing and costs nothing.
+const LAST_FRAMES = 1000;   // ms: the last one's puff plays out, then the canvas is clear
+let paused = config.paused, running = false, resting = null, showing = 0;
+const someone = () => runtime.inspect.cast.length > 0 || showing > 0;
+function update() {
+  canvas.style.visibility = paused ? 'hidden' : '';
+  resting?.(); resting = null;
+  const want = !paused && someone();
+  if (want) { if (!running) { runtime.resume(); running = true; } return; }
+  if (!running) return;
+  if (paused) { runtime.pause(); running = false; return; }
+  // The last one left: frames go on until its puff is over and the canvas is clear, then it
+  // rests (after that frame is done: pausing inside it would leave its next frame queued).
+  let since = null;
+  resting = runtime.on('frame', now => {
+    since ??= now;
+    if (now - since < LAST_FRAMES) return;
+    resting?.(); resting = null;
+    setTimeout(() => { if (!someone() && running) { runtime.pause(); running = false; } }, 0);
+  });
+}
+
+const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome);
+
+// At the app's first start: once a companion here has been on screen a few seconds, it says once
+// how to find the settings, and that is remembered. One whose click opens them invites the click;
+// if no one's does, one says where the tray icon is (where Windows hides new ones).
+const HINT_AFTER = 3500, HINT_FOR = 7000;
+let hinting = false;   // the hint is still to come or being said
+function hintOnce(hint) {
+  let since = null;
+  hinting = true;
+  const off = runtime.on('frame', now => {
+    since ??= now;
+    if (now - since < HINT_AFTER) return;
+    const free = freeHere();
+    const opener = free.find(c => store.opensSettings(c.design.id));
+    const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
+    if (!me) return;
+    off();
+    store.set(KEYS.hinted, '1');
+    runtime.commands.run(me, async g => { try { await say(g, text, HINT_FOR); } finally { hinting = false; } });
+    debug?.({ kind: 'hint', id: me.design.id, text });
+  });
+}
+
+// macOS: a while after the companions appear, one offers once what the settings window's part
+// `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
+// offer.js says it's time and the app still wants it. A click on it opens the settings there.
+let idleMs = 0;        // the whole computer's, from the host
+let offer = null;      // { plan, part } once the page has one
+function offerOnce({ text, afterMs, part }) {
+  const plan = createOffer({ after: afterMs });
+  offer = { plan, part };
+  const off = runtime.on('frame', now => {
+    if (!plan.due(now, { idleMs, busy: hinting || !freeHere().length })) return;
+    off();
+    invoke('offer_accessibility').then(wanted => {
+      const me = wanted ? freeHere()[0] : null;
+      plan.answer(me?.design.id, clockNow());
+      debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
+      if (me) runtime.commands.run(me, async g => { await say(g, text, SAY_FOR); });
+    }).catch(e => { plan.answer(null, clockNow()); report(e); });
+  });
+}
+
+// A click on a companion whose switch says so (the settings window's "Clicking it opens the
+// settings") opens the settings window showing it; its usual hearts and hop play too. A drag is
+// no click (the runtime tells them apart). A click on the companion making the offer opens it at
+// the offer's part instead.
+runtime.on('click', ({ id }) => {
+  if (offer?.plan.click(id, clockNow())) {
+    invoke('open_settings', { id, part: offer.part }).catch(report);
+    debug?.({ kind: 'click', id, offer: offer.part });
+    return;
+  }
+  const opens = store.opensSettings(id);
+  if (opens) invoke('open_settings', { id }).catch(report);
+  debug?.({ kind: 'click', id, opens });
+});
+
+// Show me (the settings window's button, src-tauri: show_me): it plays here, waking this overlay
+// if nobody is on it yet; a visitor never comes from those on other monitors (`elsewhere`). The
+// app hears when it's over and whether it played. Paused (the tray, full screen), it doesn't play.
+async function showMe({ ticket, id, key, with: partner, elsewhere }) {
+  showing++;
+  update();
+  let played = false;
+  try {
+    played = await runtime.showMe.run(id, key, { with: partner ?? null, elsewhere });
+  } catch (e) {
+    report(e);
+  } finally {
+    showing--;
+    update();
+  }
+  invoke('shown', { ticket, played }).catch(report);
+  debug?.({ kind: 'shown', id, key, with: partner ?? null, played });
+}
+// A visitor that came for a Show me left again: maybe nobody is here now.
+runtime.on('change', change => { if (change.type === 'visit' && !change.on) update(); });
+
+// Asked to wander off over an edge: it goes if it's free, and the host hears where it went.
+async function wander(id, side) {
+  const at = running ? await runtime.commands.leave(id, side) : null;
+  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0 }).catch(report);
+  if (debug) debug({ kind: 'wandered', id, side, gone: Boolean(at), at });
+  update();
+}
+
+async function hostEvent(event) {
+  // Native arrivals need their moves before enter/hold. Show me checks a chosen partner's
+  // design before it asks for that partner's moves, including for games and duels.
+  if (['arrive', 'appear', 'hold', 'showMe'].includes(event.type)) {
+    const ids = [event.id];
+    if (event.type === 'showMe' && event.with) ids.push(event.with);
+    try {
+      await runtime.ready(ids);
+    } catch (e) {
+      if (event.type === 'showMe') invoke('shown', { ticket: event.ticket, played: false }).catch(report);
+      throw e;
+    }
+  }
+  switch (event.type) {
+    case 'pause': case 'resume': paused = event.type === 'pause'; update(); break;
+    case 'world': setWorld(event.world); break;
+    case 'idle':
+      idleMs = event.ms;
+      feed?.({ type: 'idle', ms: event.ms });
+      if (event.active) feed?.({ type: 'key' });   // a key or a click somewhere: sleepers wake
+      break;
+    case 'pointer': moves.native++; feed?.({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
+    case 'pointerOut': feed?.({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor
+    case 'pointerUp': feed?.({ type: 'up', x: event.x, y: event.y, pointerId: NATIVE }); break;
+    case 'wander': wander(event.id, event.side).catch(report); break;
+    case 'arrive': runtime.commands.enter(event.id, { side: event.side, at: event.at }); update(); break;
+    case 'appear': runtime.setOnScreen(event.id, true); update(); break;
+    case 'hold': runtime.commands.hold(event.id, { x: event.x, y: event.y, pointerId: grabbedPointer ?? NATIVE }); pacer.boost(GRAB_BOOST); update(); break;
+    case 'remove': if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
+    case 'vanish': if (runtime.isReady(event.id)) runtime.setOnScreen(event.id, false); update(); break;
+    case 'stored': store.apply(event.key, event.value); break;
+    case 'power': pacer.setMode(event.mode); break;
+    case 'showMe': showMe(event).catch(report); break;
+    default: break;
+  }
+  // Something changed between frames (a window moved, the cursor came close): the next frame
+  // may be needed sooner than a calm one.
+  pacer.wake();
+  if (debug && event.type !== 'pointer' && event.type !== 'idle' && event.type !== 'world') debug({ kind: 'host', event: event.type, id: event.id, key: event.key });
+}
+
+runtime.on('hitRegions', sendRegions);
+// Keep handoffs and their pointer moves/releases in order while a design loads. Only loading
+// waits here: a Show me or a departure runs freely so later events can interrupt it.
+let hostQueue = Promise.resolve();
+onHostEvent = event => { hostQueue = hostQueue.then(() => hostEvent(event)).catch(report); };
+// The debug log counts the cursor's moves every 2 s: the host's (while the overlay ignores the
+// mouse) and the browser's own (while it accepts it); and every 10 s the frames drawn at each rate.
+if (debug) setInterval(() => {
+  if (moves.native || moves.browser) debug({ kind: 'moves', native: moves.native, browser: moves.browser, ms: 2000 });
+  moves.native = moves.browser = 0;
+}, 2000);
+if (debug) {
+  let seen = { ...pacer.stats.levels };
+  setInterval(() => {
+    const now = pacer.stats.levels, frames = Object.fromEntries(Object.keys(now).map(k => [k, now[k] - seen[k]]));
+    seen = { ...now };
+    if (Object.values(frames).some(n => n > 0)) debug({ kind: 'frames', mode: pacer.mode, ms: 10000, ...frames, why: motion.reasons() });
+  }, 10000);
+}
+for (const event of early.splice(0)) onHostEvent(event);
+update();
+if (config.hint) hintOnce(config.hint);
+if (config.offer) offerOnce(config.offer);
+debug?.({ kind: 'started', companions: config.companions, designs: Object.keys(designs).length,
+  ms: { designs: Math.round(loaded - loading), runtime: Math.round(created - loaded), page: Math.round(created) } });

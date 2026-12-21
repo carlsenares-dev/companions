@@ -1,0 +1,81 @@
+{
+  "id": "duke",
+  "name": "Duke",
+  "group": "Mascots",
+  "about": "Duke, Java's little helper: a pointed black body, a white face and a big shiny red nose. He waves Hello, World!, juggles, shares a coffee with Tux and surfs between windows; the garbage collector sweeps pests away.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......B......",
+      ".....BhB.....",
+      ".....BhB.....",
+      "....BBhBB....",
+      "...BBBhBBB...",
+      "...BBBhBBB...",
+      "..BBBBhBBBB..",
+      "..BBBRRRBBB..",
+      ".BBWRHRRRWBB.",
+      ".WWWRRRRRWWW.",
+      ".WWWWRrrWWWW.",
+      "WWWWWWWWWWWWw",
+      "WwWWWWWWWWWWw",
+      "WwWWWWWWWWWWw",
+      ".WwWWWWWWWww.",
+      "..wwWWWWWww.."
+    ],
+    "palette": {
+      "B": "#202126", "h": "#3D3E44", "b": "#15161B",
+      "W": "#FAFAF7", "w": "#D4D6D9",
+      "R": "#EF233B", "r": "#B81532", "H": "#FFAAA9"
+    },
+    "main": "B",
+    "paint": ["B", "h", "b", "arms", "hands"],
+    "eyes": { "style": "none", "at": [[3, 6], [8, 6]] },
+    "arms": {
+      "style": "block", "row": 8, "at": 1, "width": 2, "length": 6,
+      "color": "#202126", "hand": "#202126",
+      "art": ["B.", "B.", "B.", "BB", "Bh", "BB"]
+    },
+    "legs": {
+      "style": "block", "cols": [2, 8], "width": 3, "length": 2,
+      "color": "#E7E8E7", "foot": "#D4D6D9", "footRows": 1
+    },
+    "head": { "cols": [4, 8], "top": 0 },
+    "side": {
+      "art": [
+        "....B......", "...BhB.....", "...BhBB....", "..BBhBB....",
+        "..BBhBBB...", ".BBBhBBB...", ".BBBBBBB...", ".BBBBBRRR..",
+        "BBBBWRHRRR.", "BBBBWRRRRr.", "BBBWWWRRR..", "BBBWWWWWw..",
+        "BBWWWWWWw..", "BBWWWWWWw..", ".BwwWWWww..", "..wwwwww..."
+      ],
+      "eyes": [[7, 6]], "legs": [3, 5], "armCol": 4, "armRow": 8,
+      "head": { "cols": [2, 6], "top": 0 },
+      "back": { "col": 1, "rows": [5, 14] },
+      "nose": [9, 9], "mouths": [[9, 10]]
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "patter", "pace": 1.15,
+    "travel": ["dukesurf"], "attack": "dukegc", "sleep": "dukenap",
+    "idle": ["dukehello", "dukejuggle", "dukecoffee"]
+  },
+  "evil": { "colors": { "B": "#321E33", "h": "#65405E", "W": "#DFD4E7", "R": "#C80035", "r": "#780D36", "H": "#FF6083" } },
+  "skins": {
+    "black": { "off": true },
+    "gold": { "colors": { "W": "#FFF9E9", "w": "#E7D6AD", "R": "#E52C37", "r": "#A6202D", "H": "#FFBF9C" } },
+    "rainbow": { "colors": { "W": "#FFFDFB", "w": "#DCDAE6", "R": "#EF233B", "r": "#B81532", "H": "#FFAAA9" } },
+    "sparkle": { "colors": { "W": "#FCFAFF", "w": "#DCD5EB", "R": "#EB3154", "r": "#AC2447", "H": "#FFC2CE" } },
+    "classic": {
+      "label": "Classic artwork",
+      "colors": { "B": "#111111", "h": "#111111", "b": "#111111", "W": "#FFFFFF", "w": "#EEEEEE", "R": "#EC1522", "r": "#CA101D", "H": "#FF6C70", "arms": "#111111", "hands": "#111111" }
+    },
+    "duchess": {
+      "label": "Duchess",
+      "extra": {
+        "front": [[2, 1, ["RRR...RRR", "RrRRHRRrR", "RRR...RRR"]]],
+        "side": [[2, 1, ["RR.RR", "RrHRR", "RR.RR"]]]
+      }
+    }
+  }
+}

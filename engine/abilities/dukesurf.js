@@ -1,0 +1,45 @@
+// Open artwork's surfer Duke, on a little wooden board over a road of water.
+import { wait, animate, clamp, lerp } from '../core.js';
+import { setShape, spotPoint, spotScale } from '../companion.js';
+import { props } from '../stage.js';
+import { ride } from './waterway.js';
+import { boardProp } from './dukeprops.js';
+import { splash } from './water.js';
+
+const WATER = ['#C8F4FA', '#72D8E8', '#3CA4C3', '#256E99'];
+
+export default {
+  label: 'Surfs between windows',
+  async travel(spot, g) {
+    const me = g.me, p = me.pose, end = spotPoint(me, spot);
+    if (!end) return;
+    const s0 = me.s, s1 = spotScale(me, spot), dir = Math.sign(end.x - me.x) || 1;
+    setShape(me, 'side', 'side', dir);
+    await wait(220, g);
+    Object.assign(p, { armL: -0.65, armR: 1.1, legs: 'spread' });
+    const board = boardProp(me);
+    me.moving = true;
+    try {
+      await animate(240, g, t => { me.jump = Math.sin(t * Math.PI) * 2 * me.s; });
+      me.jump = 0;
+      const ms = clamp(Math.hypot(end.x - me.x, end.y - me.y) / (44 * s0), 1.2, 3.4) * 1000;
+      await ride(g, spot, WATER, { ms, w: 3, on(q, t) {
+        me.x = q.x; me.y = q.y;
+        me.s = Math.round(lerp(s0, s1, t));
+        me.rot = dir * Math.sin(t * Math.PI * 4) * 0.09;
+        me.bob = 0;
+      } });
+      const there = spotPoint(me, spot);
+      if (there) { me.x = there.x; me.y = there.y; }
+      me.rot = 0;
+      splash(me, me.x, me.y, WATER, 0.6);
+      await animate(220, g, t => { board.alpha = 1 - t; me.jump = Math.sin(t * Math.PI) * 2 * me.s; });
+    } finally {
+      props.delete(board);
+      me.rot = 0; me.jump = 0; me.bob = 0;
+      Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand' });
+    }
+    setShape(me, 'normal', 'front');
+    await wait(180, g);
+  }
+};

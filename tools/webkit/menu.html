@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The settings menu, alone</title>
+<style>html, body { height: 100%; margin: 0; } #panel { height: 100%; }</style>
+<div id="panel"></div>
+<script type="module">
+  import { loadDesigns } from '/engine/designs.js';
+  import { createRuntime } from '/runtime/index.js';
+  import { mountSettings } from '/ui/panel.js';
+  const values = new Map();
+  window.runtime = await createRuntime({
+    canvas: document.createElement('canvas'),
+    world: { snapshot: () => ({ viewport: { width: 320, height: 200, dpr: 1 }, surfaces: [], occluders: [] }) },
+    designs: await loadDesigns(),
+    storage: { get: key => values.get(key) ?? null, set: (key, value) => values.set(key, value) },
+    options: { companions: ['bit', 'clawd'] },
+  });
+  window.panel = mountSettings({ root: document.getElementById('panel'), runtime: window.runtime });
+  window.ready = true;
+</script>

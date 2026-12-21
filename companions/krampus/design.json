@@ -1,0 +1,617 @@
+{
+  "id": "krampus",
+  "name": "Krampus",
+  "group": "Holidays",
+  "about": "Krampus, St. Nikolaus's shaggy companion from the Alps: dark fur, curling goat horns, big eyes, a cheeky grin and a long red tongue, cloven hooves, a rusty chain with bells, a bundle of birch switches and a wicker basket on his back. He clatters along, leaps like a goat, comes and goes in a puff of soot and drops down with a clatter of chains. He rattles his chains, marches the Krampuslauf, tries to be scary (and giggles), swats pests with his switches or stuffs them into his basket and stomps off, and naps curled up in his basket with his tongue out. With Santa on screen he walks his rounds behind him, and when Santa's list finds someone evil, Krampus comes for it.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..O................O..",
+      ".Oo................oO.",
+      ".oO................Oo.",
+      ".Oo......H..H......oO.",
+      "..oO...bBBBBBBb...Oo..",
+      "...OobBBBBBBBBBBboO...",
+      "....oOBBHBBBBHBBOo....",
+      "...bBBBCbbBBbbCBBBb...",
+      ".HBbBBCCCCCCCCCCBBbBH.",
+      "bPPBBBCCCCCCCCCCBBBPPb",
+      ".bbBBBCCCCnnCCCCBBBbb.",
+      "...BBBCmCCCCCCmCBBB...",
+      "...bBBCCmWTTWmCCBBb...",
+      "...bBBcCCCTTCCCcBBb...",
+      "...bBBBBHBTTBHBBBBb...",
+      "...BBHBBBBttBBBBHBB...",
+      "...HBBBBBBBBBBBBBBH...",
+      "...BBBBHBBBBBBHBBBB...",
+      "...kKkKkKkKKkKkKkKk...",
+      "...BYBBBBBYYBBBBBYB...",
+      "...byBHBBByyBBBHByb...",
+      "....bB.bB....Bb.Bb...."
+    ],
+    "palette": {
+      "B": "#4A3328",
+      "b": "#2E1F19",
+      "H": "#6E4D3A",
+      "C": "#C88A68",
+      "c": "#A86C50",
+      "P": "#E09A8E",
+      "n": "#5A2E22",
+      "m": "#3A1416",
+      "W": "#FFF4E4",
+      "T": "#E8485E",
+      "t": "#B92F48",
+      "O": "#D9C199",
+      "o": "#94775A",
+      "K": "#A0603A",
+      "k": "#6B3E26",
+      "Y": "#F2C14A",
+      "y": "#B8862A",
+      "L": "#C9A063",
+      "l": "#8F6A3C",
+      "d": "#6A4A2A",
+      "G": "#2A2224",
+      "g": "#4A3E40",
+      "R": "#EAE0CC",
+      "r": "#A4532F",
+      "X": "#D8343E"
+    },
+    "main": "B",
+    "paint": [
+      "B",
+      "b",
+      "H"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          7,
+          8
+        ],
+        [
+          13,
+          8
+        ]
+      ],
+      "w": 2,
+      "h": 3,
+      "iris": "#1E0F0B",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 14,
+      "at": 3,
+      "width": 3,
+      "length": 6,
+      "art": [
+        "HBB",
+        "BBb",
+        "BBb",
+        "BBb",
+        "bbb",
+        "gOg"
+      ],
+      "grip": "rute",
+      "upright": true,
+      "wrist": -1.0,
+      "wristSide": -1.95
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        6,
+        13
+      ],
+      "width": 3,
+      "length": 3,
+      "art": [
+        "BBb",
+        "bBb",
+        "G.G"
+      ]
+    },
+    "head": {
+      "cols": [
+        6,
+        15
+      ],
+      "top": 4
+    },
+    "behind": [
+      [
+        -3,
+        9,
+        [
+          ".r..R.",
+          "dddddd",
+          "LLLLLL",
+          "lLllLl",
+          "LLLLLL",
+          "llLllL",
+          "LLLLLL",
+          "lLllLl",
+          ".LLLL."
+        ]
+      ]
+    ],
+    "side": {
+      "art": [
+        "......OO..............",
+        ".....Oo...............",
+        ".....oO...............",
+        "......OoO..bH.........",
+        ".......oOo.bBBH.......",
+        "........bOoOBBBBb.....",
+        "......bBBBBBBBBBBb....",
+        ".....bBBBBBBBBbbCCC...",
+        "....HBBBBBBBBCCCCCCC..",
+        "...bPPBBBBBBBCCCCCCCC.",
+        "....bbBBBBBBBCCCCCCCn.",
+        ".....BBBBBBBBcmCCCCCC.",
+        ".....bBBBBBBBBcmWmmTT.",
+        ".....bBBBBBBBBBccCC.T.",
+        "......BBBBBBBBBBBB..T.",
+        "......BHBBBBBBBBBB..t.",
+        ".....BBBBBBBBBBBBB....",
+        ".....BBBBBBHBBBBBB....",
+        ".....KkKkKkKkKkKkK....",
+        ".....BBBBBBBBBBBYY....",
+        ".....BbBBHBBBBBByy....",
+        "......b.bB.bB.bB......"
+      ],
+      "eyes": [
+        [
+          16,
+          8
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        7,
+        13
+      ],
+      "armCol": 9,
+      "back": {
+        "col": 5,
+        "rows": [
+          13,
+          20
+        ]
+      },
+      "head": {
+        "cols": [
+          8,
+          17
+        ],
+        "top": 4
+      },
+      "behind": [
+        [
+          0,
+          8,
+          [
+            ".r.R...",
+            "ddddddd",
+            "LLLLLLL",
+            "lLllLll",
+            "LLLLLLL",
+            "llLllLl",
+            "LLLLLLL",
+            "lLllLll",
+            "LLLLLLL",
+            "llLllLl",
+            "LLLLLLL",
+            ".LLLLL."
+          ]
+        ]
+      ],
+      "bells": [
+        [
+          16.5,
+          19.5
+        ]
+      ],
+      "belt": 18,
+      "basket": [
+        3,
+        9
+      ],
+      "variants": {
+        "bare": {
+          "behind": []
+        }
+      }
+    },
+    "bells": [
+      [
+        4,
+        19.5
+      ],
+      [
+        10.5,
+        19.5
+      ],
+      [
+        17,
+        19.5
+      ]
+    ],
+    "belt": 18,
+    "basket": [
+      -0.5,
+      10
+    ],
+    "mouths": [
+      [
+        10.5,
+        12
+      ]
+    ],
+    "variants": {
+      "bare": {
+        "behind": []
+      }
+    }
+  },
+  "items": {
+    "rute": {
+      "art": [
+        "r.R.r",
+        "rR.Rr",
+        ".rRr.",
+        ".rRr.",
+        ".rRr.",
+        ".rRr.",
+        ".XXX.",
+        "..r..",
+        "..r..",
+        "..r.."
+      ],
+      "grip": [
+        2,
+        8
+      ]
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "clatter",
+    "pace": 0.9,
+    "travel": [
+      "chaindrop",
+      "goatleap",
+      "sootpuff"
+    ],
+    "attack": "switches",
+    "sleep": "basketcurl",
+    "idle": [
+      "chainrattle",
+      "krampuslauf",
+      "rawr",
+      "rounds"
+    ]
+  },
+  "skins": {
+    "whitefur": {
+      "label": "White Krampus",
+      "colors": {
+        "B": "#EEE8DE",
+        "b": "#C6BDB0",
+        "H": "#FFFFFF",
+        "C": "#B04A3A",
+        "c": "#85342A",
+        "P": "#F0B0A4",
+        "n": "#3E1A14",
+        "m": "#2A0E10",
+        "O": "#3C3636",
+        "o": "#1F1B1B",
+        "K": "#8F949B",
+        "k": "#5F646B",
+        "Y": "#E8ECF1",
+        "y": "#A7AFB8",
+        "g": "#7A6E66"
+      }
+    },
+    "percht": {
+      "label": "Perchten mask",
+      "colors": {
+        "B": "#6F6253",
+        "b": "#463C33",
+        "H": "#A8998A",
+        "C": "#C08850",
+        "c": "#7E5530",
+        "N": "#C43A2E",
+        "W": "#F6EEDC",
+        "m": "#2A140E",
+        "n": "#5A3220",
+        "P": "#D99484",
+        "O": "#EADFC8",
+        "o": "#9C8668",
+        "K": "#5C3C24",
+        "k": "#3C2616",
+        "Y": "#D9A93A",
+        "y": "#9E7420"
+      },
+      "body": {
+        "art": [
+          "..O....O......O....O..",
+          ".Oo...OoO....OoO...oO.",
+          ".oO...oOo....oOo...Oo.",
+          ".Oo...OoHH..HHoO...oO.",
+          "..oO..bOBBBBBBOb..Oo..",
+          "...OobBBHBBBBHBBboO...",
+          "...bOoBHBBHHBBHBoOb...",
+          "..bBBccccccccccccBBb..",
+          ".HBbBcNCCNCCNCCNcBbBH.",
+          "bPPBBcNCCNCCNCCNcBBPPb",
+          ".bbBBcNCCNccNCCNcBBbb.",
+          ".bBBBcCNNcCCcNNCcBBBb.",
+          ".BBbBccmmmTTmmmccBbBB.",
+          ".BHbBBcWmmTTmmWcBBbHB.",
+          ".BBBBHcWcmTTmcWcHBBBB.",
+          ".BHBBBBcccTTcccBBBBHB.",
+          ".BBHBBHBBBttBBBHBBHBB.",
+          ".HBBHBBBBHBBHBBBBHBBH.",
+          ".BkKkKkKkKKKKkKkKkKkB.",
+          ".bBHBBBByYYYYyBBBBHBb.",
+          ".BbBHBBByYYYYyBBBHBbB.",
+          "..b.bH.bByyyyBb.Hb.b.."
+        ],
+        "side": {
+          "art": [
+            "......OO..............",
+            ".....Oo....OoO........",
+            ".....oO....oOo........",
+            "......OoO..OoHH.......",
+            ".......oOo.bOBBB......",
+            "........bOoOBBBBb.....",
+            "......bBBBBBBBBBBb....",
+            ".....bBBBBBBBBcccccc..",
+            "....HBBBBBBBBcCNCNCC..",
+            "...bPPBBBBBBBcCNCNCCc.",
+            "....bbBBBBBBBcCNCNCCc.",
+            ".....BBBBBBBBcCCNCCCC.",
+            ".....bBBBBBBBBcmmmmTT.",
+            "....HbBBBBBBBBcWmWm.T.",
+            "....BBBBBBBBBBBcWc..T.",
+            "....BHBBBBBBBBBBcc..t.",
+            "....BBBHBBBBBBBHBB....",
+            "....BBBBBBHBBBBBBB....",
+            "....kKkKkKkKkKkKkK....",
+            "....BBHBBBBBBBByYYy...",
+            "....BbBBHBBBBBByYYy...",
+            ".....b.bB.bH.bB.yy...."
+          ]
+        },
+        "arms": {
+          "art": [
+            "HBB",
+            "BBH",
+            "HBb",
+            "BHb",
+            "bBb",
+            "gOg"
+          ]
+        },
+        "legs": {
+          "art": [
+            "HBb",
+            "bHb",
+            "G.G"
+          ]
+        }
+      }
+    },
+    "chocolate": {
+      "label": "Chocolate",
+      "colors": {
+        "B": "#5C3521",
+        "b": "#3D2114",
+        "H": "#9A6544",
+        "C": "#8E5B3A",
+        "c": "#6C4128",
+        "P": "#B98260",
+        "n": "#3D2114",
+        "m": "#2A140C",
+        "O": "#F2E4CB",
+        "o": "#D6C2A0",
+        "W": "#F2E4CB",
+        "T": "#F07894",
+        "t": "#C9506C",
+        "F": "#D2333B",
+        "f": "#9C1F29",
+        "Q": "#F59AA0",
+        "Z": "#F2C230",
+        "z": "#B8891C",
+        "K": "#F2C230",
+        "k": "#B8891C",
+        "g": "#3D2114"
+      },
+      "eyes": {
+        "iris": "#1E0E06",
+        "white": "#FFFFFF"
+      },
+      "body": {
+        "art": [
+          "...................O..",
+          "...................oO.",
+          "...................Oo.",
+          ".o.......HH........oO.",
+          "..oO...bBBBBBBb...Oo..",
+          "...OobBBBBBBBBBBboO...",
+          "....oOBHBBBBBBBBOo....",
+          "...bBHBCbbBBbbCBBBb...",
+          ".bBbHBCCCCCCCCCCBBbBb.",
+          "bPPBHBCCCCCCCCCCBBBPPb",
+          ".bbBBBCCCCnnCCCCBBBbb.",
+          "...BBBCmCCCCCCmCBBB...",
+          "...bBBCCmWTTWmCCBBb...",
+          "...bBBcCCCTTCCCcBBb...",
+          "...fFFQFFFTTFFFQFFf...",
+          "...FFQFFFFttFFFFQFF...",
+          "...FQFFFFFFFFFFFFQF...",
+          "...FFFFQFFFFFFQFFFF...",
+          "...zZzZzZzZZzZzZzZz...",
+          "...FYFFFFFYYFFFFFYF...",
+          "...fyFQFFFyyFFFQFyf...",
+          "....fF.fF....Ff.Ff...."
+        ],
+        "side": {
+          "art": [
+            "......................",
+            "......................",
+            "......................",
+            "........o..bH.........",
+            ".......oOo.bBBH.......",
+            "........bOoOBBBBb.....",
+            "......bBHBBBBBBBBb....",
+            ".....bBHBBBBBBbbCCC...",
+            "....bBHBBBBBBCCCCCCC..",
+            "...bPPBBBBBBBCCCCCCCC.",
+            "....bbBBBBBBBCCCCCCCn.",
+            ".....BBBBBBBBcmCCCCCC.",
+            ".....bBBBBBBBBcmWmmTT.",
+            ".....bBBBBBBBBBccCC.T.",
+            "......fFFQFFFFFFFF..T.",
+            "......FQFFFFFFQFFF..t.",
+            ".....FFFFFFFFFFFQF....",
+            ".....FFQFFFFFFFFFF....",
+            ".....zZzZzZzZzZzZz....",
+            ".....FFFFQFFFFFFYY....",
+            ".....fFFFFFFFQFFyy....",
+            "......f.fF.fF.fF......"
+          ]
+        },
+        "arms": {
+          "art": [
+            "BBB",
+            "BHB",
+            "BHb",
+            "BBb",
+            "bbb",
+            "bbb"
+          ]
+        },
+        "legs": {
+          "art": [
+            "FFf",
+            "fFf",
+            "Z.Z"
+          ]
+        }
+      }
+    },
+    "tracht": {
+      "label": "Lederhosen",
+      "colors": {
+        "U": "#A0703F",
+        "u": "#6B4626",
+        "Z": "#F4F1E8",
+        "V": "#3F6B3A",
+        "v": "#2A4A28",
+        "X": "#B8322E",
+        "Q": "#E9E4DA"
+      },
+      "body": {
+        "art": [
+          "..O......VVVV.Q....O..",
+          ".Oo.....VVVVVQ.....oO.",
+          ".oO.....XXXXXX.....Oo.",
+          ".Oo...vVVVVVVVVv...oO.",
+          "..oO...bBBBBBBb...Oo..",
+          "...OobBBBBBBBBBBboO...",
+          "....oOBBHBBBBHBBOo....",
+          "...bBBBCbbBBbbCBBBb...",
+          ".HBbBBCCCCCCCCCCBBbBH.",
+          "bPPBBBCCCCCCCCCCBBBPPb",
+          ".bbBBBCCCCnnCCCCBBBbb.",
+          "...BBBCmCCCCCCmCBBB...",
+          "...bBBCCmWTTWmCCBBb...",
+          "...bBBcCCCTTCCCcBBb...",
+          "...bBUBBHBTTBHBBUBb...",
+          "...BBUHBBBttBBBHUBB...",
+          "...HBUUUUUZZUUUUUBH...",
+          "...BBUBBHBBBBHBBUBB...",
+          "...uUUUUUUUUUUUUUUu...",
+          "...UUUUUUuUUuUUUUUU...",
+          "...UUUUUUuUUuUUUUUU...",
+          "....uU.uU....Uu.Uu...."
+        ],
+        "hat": {
+          "letters": "VvXQ",
+          "head": {
+            "cols": [
+              6,
+              15
+            ],
+            "top": 4
+          }
+        },
+        "side": {
+          "art": [
+            "......OO..QVVV........",
+            ".....Oo...QVVVV.......",
+            ".....oO....XXXX.......",
+            "......OoOvVVVVVVv.....",
+            ".......oOo.bBBH.......",
+            "........bOoOBBBBb.....",
+            "......bBBBBBBBBBBb....",
+            ".....bBBBBBBBBbbCCC...",
+            "....HBBBBBBBBCCCCCCC..",
+            "...bPPBBBBBBBCCCCCCCC.",
+            "....bbBBBBBBBCCCCCCCn.",
+            ".....BBBBBBBBcmCCCCCC.",
+            ".....bBBBBBBBBcmWmmTT.",
+            ".....bBBBBBBBBBccCC.T.",
+            "......BBBBBBBUBBBB..T.",
+            "......BHBBBBBUBBBB..t.",
+            ".....BBBBBBBBUBBBB....",
+            ".....BBBBBBHBUBBBB....",
+            ".....uUUUUUUUUUUUu....",
+            ".....UUUUUUUUuUUUU....",
+            ".....UUUUUUUUuUUUU....",
+            "......u.uU.uU.uU......"
+          ],
+          "hat": {
+            "head": {
+              "cols": [
+                8,
+                17
+              ],
+              "top": 4
+            }
+          }
+        }
+      }
+    },
+    "gold": {
+      "colors": {
+        "B": "#D9A932",
+        "b": "#9E7414",
+        "H": "#F6D978",
+        "C": "#F4D38A",
+        "c": "#D9B262",
+        "P": "#F7E2A8",
+        "n": "#8A6410",
+        "m": "#6A4808",
+        "O": "#FFF6D6",
+        "o": "#E8C870",
+        "K": "#B8891C",
+        "k": "#8A6410",
+        "Y": "#FFFFFF",
+        "y": "#FFF1B8",
+        "g": "#8A6410",
+        "G": "#7A5A12",
+        "T": "#F2C040",
+        "t": "#C9921A",
+        "W": "#FFFFFF"
+      }
+    }
+  }
+}

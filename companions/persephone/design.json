@@ -1,0 +1,842 @@
+{
+  "id": "persephone",
+  "name": "Persephone",
+  "group": "Mythology",
+  "about": "Persephone, the Greek goddess of spring and queen of the underworld: dark hair, a crown of narcissus and a lilac gown in spring, a crown of black iron and garnets and a deep plum gown in winter, when she is queen below. Her season turns on its own now and then. Four outfits of her own: Proserpina, Kore, the Winter Queen and Golden Persephone.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......a......",
+      "..b..cdc..b..",
+      ".bdb.fgf.bdb.",
+      ".ilmnlmlnmli.",
+      "hHHjHHhHHjHHh",
+      "hHjHHhShHHjHh",
+      "hHHHSSSSSHHHh",
+      "hHHSSSSSSSHHh",
+      "hHSSSSSSSSSHh",
+      "hHSSSSSSSSSHh",
+      "hHSpSSSSSpSHh",
+      "hHHSSSkSSSHHh",
+      ".hHHSSSSSHHh.",
+      ".hhHhsSshHhh.",
+      "..tTTSSSTTt..",
+      "..uUUoqoUUu..",
+      "..tTTTTTTTt..",
+      "..tTtTtTtTt.."
+    ],
+    "palette": {
+      "H": "#4A2240",
+      "h": "#2C1028",
+      "j": "#6E3560",
+      "S": "#F8DCC8",
+      "s": "#E6B8A0",
+      "p": "#F4A2A6",
+      "k": "#C8344E",
+      "T": "#D8C6F2",
+      "t": "#B29AD8",
+      "U": "#6CC46A",
+      "u": "#3E8A44",
+      "I": "#FFFFFF",
+      "O": "#FFF1C8",
+      "A": "#F49AC0",
+      "C": "#FFD54A",
+      "V": "#6CC46A",
+      "v": "#3E8A44",
+      "K": "#E8DDB8",
+      "a": "#FFFFFF",
+      "b": "#FFFFFF",
+      "c": "#FFFFFF",
+      "d": "#FFD54A",
+      "f": "#00000000",
+      "g": "#6CC46A",
+      "i": "#3E8A44",
+      "l": "#6CC46A",
+      "m": "#3E8A44",
+      "n": "#F49AC0",
+      "o": "#6CC46A",
+      "q": "#FFFFFF",
+      "r": "#FFFFFF",
+      "w": "#00000000",
+      "x": "#FFFFFF",
+      "y": "#FFD54A",
+      "z": "#00000000",
+      "B": "#FFD54A",
+      "D": "#00000000",
+      "F": "#3E8A44",
+      "G": "#6CC46A",
+      "J": "#3E8A44",
+      "L": "#3E8A44"
+    },
+    "main": "T",
+    "eyes": {
+      "style": "block",
+      "at": [
+        [
+          3,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "white": "#FFFFFF",
+      "iris": "#2F6E5E",
+      "lid": "@s"
+    },
+    "arms": {
+      "style": "block",
+      "row": 14,
+      "at": 2,
+      "width": 2,
+      "length": 4,
+      "sleeve": 1,
+      "color": "#D8C6F2",
+      "hand": "#F8DCC8",
+      "art": [
+        "tT",
+        "SS",
+        "SS",
+        "SS"
+      ],
+      "grip": "staff",
+      "wrist": -1.5708,
+      "wristSide": -1.35,
+      "upright": true
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        3,
+        7
+      ],
+      "width": 3,
+      "length": 3,
+      "art": [
+        "tTt",
+        "tTt",
+        "sSs"
+      ]
+    },
+    "head": {
+      "cols": [
+        1,
+        11
+      ],
+      "top": 4
+    },
+    "side": {
+      "art": [
+        ".......a.....",
+        "...b..cdc..b.",
+        "..bdb.fgf.bdb",
+        "..ilmnlmlnmli",
+        "..hHHjHHHHHh.",
+        ".hHjHHHHHHHHh",
+        "hHHHHHHjHHHh.",
+        "hHjHHHhSSSSS.",
+        "hHHHHHhSSSSS.",
+        "hHHjHHhSSSSSS",
+        "hHHHHHhSSSpS.",
+        "hHjHHHhsSSSk.",
+        "hHHHHHhhsSS..",
+        ".hHjHHh.sS...",
+        ".hHHhtTTTTTt.",
+        "..hhuUUoqoUu.",
+        "..h.tTTTTTTt.",
+        "....tTtTtTtt."
+      ],
+      "eyes": [
+        [
+          10,
+          8
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "legs": [
+        7,
+        7
+      ],
+      "armCol": 8,
+      "back": {
+        "col": 4,
+        "rows": [
+          14,
+          17
+        ]
+      },
+      "head": {
+        "cols": [
+          2,
+          12
+        ],
+        "top": 4
+      }
+    },
+    "paint": [
+      "T",
+      "t",
+      "U",
+      "u"
+    ],
+    "aura": [
+      {
+        "area": [
+          0.15,
+          0,
+          0.85,
+          0.18
+        ],
+        "every": 1600,
+        "colors": [
+          "@I",
+          "@A",
+          "@O"
+        ],
+        "size": [
+          0.4,
+          0.6
+        ],
+        "life": 1400,
+        "rise": -4,
+        "drift": 2,
+        "fade": 0.9,
+        "awake": true
+      }
+    ]
+  },
+  "items": {
+    "staff": {
+      "art": [
+        ".rwr.",
+        "rxyxr",
+        "zxBxD",
+        ".DFD.",
+        ".GJ..",
+        "..JG.",
+        "..L..",
+        "..J..",
+        "..L.."
+      ],
+      "grip": [
+        2,
+        7
+      ],
+      "front": true
+    }
+  },
+  "winter": {
+    "colors": {
+      "S": "#F0E0E8",
+      "s": "#D2B8C8",
+      "p": "#DCA8BC",
+      "T": "#40204A",
+      "t": "#26122E",
+      "U": "#B02840",
+      "u": "#6E1426",
+      "I": "#F2EEF8",
+      "O": "#C9BEDC",
+      "A": "#7FE8D2",
+      "C": "#E0304A",
+      "V": "#4C4A5E",
+      "v": "#2A2636",
+      "K": "#D8CCE4",
+      "a": "#FF8AA0",
+      "b": "#9A92B4",
+      "c": "#00000000",
+      "d": "#5A5270",
+      "f": "#5A5270",
+      "g": "#E0304A",
+      "i": "#2A2434",
+      "l": "#5A5270",
+      "m": "#5A5270",
+      "n": "#5A5270",
+      "o": "#2A2434",
+      "q": "#E0304A",
+      "r": "#00000000",
+      "w": "#6E1020",
+      "x": "#C8243C",
+      "y": "#FF8A9A",
+      "z": "#C8243C",
+      "B": "#C8243C",
+      "D": "#8A1428",
+      "F": "#C8243C",
+      "G": "#00000000",
+      "J": "#3E3450",
+      "L": "#221C2C"
+    },
+    "aura": [
+      {
+        "area": [
+          0.2,
+          0,
+          0.8,
+          0.14
+        ],
+        "every": 700,
+        "colors": [
+          "@A",
+          "@I",
+          "@C"
+        ],
+        "size": [
+          0.3,
+          0.55
+        ],
+        "life": 800,
+        "rise": 7,
+        "drift": 1,
+        "fade": 0.85,
+        "awake": true
+      }
+    ]
+  },
+  "skins": {
+    "proserpina": {
+      "label": "Proserpina",
+      "colors": {
+        "H": "#8A3A1E",
+        "h": "#5A2210",
+        "j": "#B4582A",
+        "S": "#F6DCCC",
+        "s": "#DEB49E",
+        "p": "#EE9C9C",
+        "k": "#C02A44",
+        "T": "#2E7484",
+        "t": "#1C4A58",
+        "U": "#D8A838",
+        "u": "#A87A20",
+        "I": "#FFFFFF",
+        "O": "#F2D27A",
+        "A": "#E8402A",
+        "C": "#2A1A14",
+        "V": "#6CA84A",
+        "v": "#3E7A34",
+        "K": "#E8DDB8",
+        "a": "#F2D27A",
+        "b": "#E8402A",
+        "c": "#F2D27A",
+        "d": "#C89A3A",
+        "f": "#2A1A14",
+        "g": "#C89A3A",
+        "i": "#4E7A34",
+        "l": "#D8A838",
+        "m": "#D8A838",
+        "n": "#E8402A",
+        "o": "#E8402A",
+        "q": "#00000000",
+        "r": "#E8402A",
+        "w": "#2A1A14",
+        "x": "#00000000",
+        "y": "#2A1A14",
+        "z": "#00000000",
+        "B": "#4E7A34",
+        "D": "#7CA850",
+        "F": "#4E7A34",
+        "G": "#4E7A34"
+      },
+      "body": {
+        "art": [
+          "......a......",
+          "..b..cdc..b..",
+          ".bfb.aga.bfb.",
+          ".ililililili.",
+          "hHHjHHhHHjHHh",
+          "hHjHHhShHHjHh",
+          "hHHHSSSSSHHHh",
+          "hHHSSSSSSSHHh",
+          "hHSSSSSSSSSHh",
+          "hHSSSSSSSSSHh",
+          "hHSpSSSSSpSHh",
+          "hHHSSSkSSSHHh",
+          ".hHHSSSSSHHh.",
+          ".hhHhsSshHhh.",
+          "..tTTSSSTTt..",
+          "..uUUmnmUUu..",
+          "..tTTTTTTTt..",
+          "..tTtTtTtTt.."
+        ],
+        "side": {
+          "art": [
+            ".......a.....",
+            "...b..cdc..b.",
+            "..bfb.aga.bfb",
+            "..ililililili",
+            "..hHHjHHHHHh.",
+            ".hHjHHHHHHHHh",
+            "hHHHHHHjHHHh.",
+            "hHjHHHhSSSSS.",
+            "hHHHHHhSSSSS.",
+            "hHHjHHhSSSSSS",
+            "hHHHHHhSSSpS.",
+            "hHjHHHhsSSSk.",
+            "hHHHHHhhsSS..",
+            ".hHjHHh.sS...",
+            ".hHHhtTTTTTt.",
+            "..hhuUUmnmUu.",
+            "..h.tTTTTTTt.",
+            "....tTtTtTtt."
+          ]
+        }
+      },
+      "items": {
+        "staff": {
+          "art": [
+            ".oqo.",
+            "orwro",
+            "xryrz",
+            ".zBz.",
+            ".DF..",
+            "..FD.",
+            "..G..",
+            "..F..",
+            "..G.."
+          ],
+          "grip": [
+            2,
+            7
+          ],
+          "front": true
+        }
+      },
+      "winter": {
+        "colors": {
+          "S": "#F0DEDE",
+          "s": "#D4B8BC",
+          "T": "#1E4E5E",
+          "t": "#10303C",
+          "I": "#F2EEF8",
+          "O": "#C9BEDC",
+          "A": "#3E8A5A",
+          "C": "#E0304A",
+          "V": "#2E5A3E",
+          "v": "#1A3A26",
+          "K": "#D8CCE4",
+          "a": "#2E6A44",
+          "b": "#2E6A44",
+          "c": "#00000000",
+          "d": "#2E6A44",
+          "f": "#1A4428",
+          "g": "#1A4428",
+          "i": "#1A4428",
+          "l": "#D8A838",
+          "m": "#5A3A20",
+          "n": "#C8243C",
+          "o": "#00000000",
+          "q": "#6E1020",
+          "r": "#C8243C",
+          "w": "#FF8A9A",
+          "x": "#C8243C",
+          "y": "#C8243C",
+          "z": "#8A1428",
+          "B": "#C8243C",
+          "D": "#00000000",
+          "F": "#2E6A44",
+          "G": "#1A4428"
+        }
+      }
+    },
+    "kore": {
+      "label": "Kore",
+      "colors": {
+        "H": "#A0602E",
+        "h": "#6E3E1A",
+        "j": "#C88448",
+        "S": "#FADFCC",
+        "s": "#E6BCA4",
+        "p": "#F6A0A8",
+        "k": "#D04458",
+        "T": "#FBF8F0",
+        "t": "#E2DACA",
+        "U": "#D8506A",
+        "u": "#3E8A44",
+        "I": "#FFFFFF",
+        "O": "#FFE6F0",
+        "A": "#F49AC0",
+        "C": "#FFD54A",
+        "V": "#6CC46A",
+        "v": "#3E8A44",
+        "K": "#E8DDB8",
+        "a": "#F49AC0",
+        "b": "#7AA8F0",
+        "c": "#FFD54A",
+        "d": "#B48CF0",
+        "f": "#6CC46A",
+        "g": "#3E8A44",
+        "i": "#FFFFFF",
+        "l": "#8A5A2A",
+        "m": "#FFFFFF",
+        "n": "#F49AC0",
+        "o": "#FFD54A",
+        "q": "#B8844A",
+        "r": "#7AA8F0"
+      },
+      "body": {
+        "art": [
+          "......a......",
+          "..b..aca..d..",
+          ".bcb.fgf.dcd.",
+          ".gigafgfaiig.",
+          "hHHjHHhHHjHHh",
+          "hHjHHhShHHjHh",
+          "hHHHSSSSSHHHh",
+          "hHHSSSSSSSHHh",
+          "hHSSSSSSSSSHh",
+          "hHSSSSSSSSSHh",
+          "hHSpSSSSSpSHh",
+          "hHHSSSkSSSHHh",
+          ".hHjSSSSSjHh.",
+          ".hhjhsSshjhh.",
+          "..tjTSSSTjt..",
+          "..uhUUaUUhu..",
+          "..tjTTTTTjt..",
+          "..tUtUtUtUt.."
+        ],
+        "side": {
+          "art": [
+            ".......a.....",
+            "...b..aca..d.",
+            "..bcb.fgf.dcd",
+            "..gigafgfaiig",
+            "..hHHjHHHHHh.",
+            ".hHjHHHHHHHHh",
+            "hHHHHHHjHHHh.",
+            "hHjHHHhSSSSS.",
+            "hHHHHHhSSSSS.",
+            "hHHjHHhSSSSSS",
+            "hHHHHHhSSSpS.",
+            "hHjHHHhsSSSk.",
+            "hHHHHHhhsSS..",
+            ".hHjHHh.sS...",
+            ".hHHhtTTTTTt.",
+            "..hhuUUfifUu.",
+            "..h.tTTTTTTt.",
+            "....tUtUtUtt."
+          ]
+        }
+      },
+      "items": {
+        "staff": {
+          "art": [
+            "..l..",
+            ".l.l.",
+            "mnonm",
+            "qrqrq",
+            ".qrq."
+          ],
+          "grip": [
+            2,
+            0
+          ],
+          "front": true
+        }
+      },
+      "season": "spring"
+    },
+    "winterqueen": {
+      "label": "Winter Queen",
+      "colors": {
+        "H": "#94AACC",
+        "h": "#5A6E96",
+        "j": "#CCDAEE",
+        "S": "#FAF4FA",
+        "s": "#DCD0E4",
+        "p": "#C4D2F2",
+        "k": "#7A6AB8",
+        "T": "#C8DCF2",
+        "t": "#8AAAD0",
+        "U": "#4A80C8",
+        "u": "#2E5A9A",
+        "I": "#FFFFFF",
+        "O": "#D8F0FF",
+        "A": "#9AD8FF",
+        "C": "#E8FAFF",
+        "V": "#A8C8E0",
+        "v": "#7898B8",
+        "K": "#FFFFFF",
+        "a": "#E8FAFF",
+        "b": "#E4F6FF",
+        "c": "#8ACCF4",
+        "d": "#FFFFFF",
+        "f": "#3E7AB8",
+        "g": "#FFFFFF",
+        "i": "#E8FAFF",
+        "l": "#3E7AB8",
+        "m": "#8ACCF4"
+      },
+      "body": {
+        "art": [
+          "......a......",
+          "..b...c...b..",
+          ".bcb.cdc.bcb.",
+          ".fcccccccccf.",
+          "hHHjHHhHHjHHh",
+          "hHjHHhShHHjHh",
+          "hHHHSSSSSHHHh",
+          "hHHSSSSSSSHHh",
+          "hHSSSSSSSSSHh",
+          "hHSSSSSSSSSHh",
+          "hHSpSSSSSpSHh",
+          "hHHSSSkSSSHHh",
+          ".hHHSSSSSHHh.",
+          ".hhHhsSshHhh.",
+          "..tTTSSSTTt..",
+          "..uUUfdfUUu..",
+          "..tTTTTTTTt..",
+          "..tTtTtTtTt.."
+        ],
+        "side": {
+          "art": [
+            ".......a.....",
+            "...b...c...b.",
+            "..bcb.cdc.bcb",
+            "..fcccccccccf",
+            "..hHHjHHHHHh.",
+            ".hHjHHHHHHHHh",
+            "hHHHHHHjHHHh.",
+            "hHjHHHhSSSSS.",
+            "hHHHHHhSSSSS.",
+            "hHHjHHhSSSSSS",
+            "hHHHHHhSSSpS.",
+            "hHjHHHhsSSSk.",
+            "hHHHHHhhsSS..",
+            ".hHjHHh.sS...",
+            ".hHHhtTTTTTt.",
+            "..hhuUUfdfUu.",
+            "..h.tTTTTTTt.",
+            "....tTtTtTtt."
+          ]
+        },
+        "eyes": {
+          "style": "block",
+          "at": [
+            [
+              3,
+              8
+            ],
+            [
+              8,
+              8
+            ]
+          ],
+          "white": "#FFFFFF",
+          "iris": "#4AA8E8",
+          "lid": "@s"
+        },
+        "aura": [
+          {
+            "area": [
+              -0.3,
+              -0.2,
+              1.3,
+              0.7
+            ],
+            "every": 240,
+            "colors": [
+              "#FFFFFF",
+              "#DAF2FF"
+            ],
+            "size": [
+              0.3,
+              0.55
+            ],
+            "life": 1500,
+            "rise": -5,
+            "drift": 2,
+            "fade": 0.9
+          }
+        ]
+      },
+      "items": {
+        "staff": {
+          "art": [
+            "..g..",
+            ".gig.",
+            "gilig",
+            ".ili.",
+            "..m..",
+            "..m..",
+            "..l..",
+            "..m..",
+            "..l.."
+          ],
+          "grip": [
+            2,
+            7
+          ],
+          "front": true
+        }
+      },
+      "season": "winter"
+    },
+    "golden": {
+      "label": "Golden Persephone",
+      "colors": {
+        "H": "#8A5A14",
+        "h": "#5A3A0A",
+        "j": "#C8902A",
+        "S": "#F8DCC0",
+        "s": "#E2B48E",
+        "p": "#F2A08A",
+        "k": "#C8344E",
+        "T": "#E8C048",
+        "t": "#B8901C",
+        "U": "#FFF2B0",
+        "u": "#C89A2A",
+        "I": "#FFF6D0",
+        "O": "#FFE680",
+        "A": "#FFD54A",
+        "C": "#FFFFFF",
+        "V": "#D8A830",
+        "v": "#A87A10",
+        "K": "#FFF2B0",
+        "a": "#FFF6D0",
+        "b": "#FFF6D0",
+        "c": "#FFF6D0",
+        "d": "#FFFFFF",
+        "f": "#00000000",
+        "g": "#D8A830",
+        "i": "#A87A10",
+        "l": "#D8A830",
+        "m": "#A87A10",
+        "n": "#FFD86A",
+        "o": "#D8A830",
+        "q": "#FFF6D0",
+        "r": "#FFF6D0",
+        "w": "#00000000",
+        "x": "#FFF6D0",
+        "y": "#FFFFFF",
+        "z": "#00000000",
+        "B": "#FFFFFF",
+        "D": "#00000000",
+        "F": "#A87A10",
+        "G": "#D8A830",
+        "J": "#A87A10"
+      },
+      "body": {
+        "art": [
+          "......a......",
+          "..b..cdc..b..",
+          ".bdb.fgf.bdb.",
+          ".ilmnlmlnmli.",
+          "hHHjHHhHHjHHh",
+          "hHjHHhShHHjHh",
+          "hHHHSSSSSHHHh",
+          "hHHSSSSSSSHHh",
+          "hHSSSSSSSSSHh",
+          "hHSSSSSSSSSHh",
+          "hHSpSSSSSpSHh",
+          "hHHSSSkSSSHHh",
+          ".hHHSSSSSHHh.",
+          ".hhHhsSshHhh.",
+          "..tTTSSSTTt..",
+          "..uUUoqoUUu..",
+          "..tTTTTTTTt..",
+          "..tTtTtTtTt.."
+        ],
+        "side": {
+          "art": [
+            ".......a.....",
+            "...b..cdc..b.",
+            "..bdb.fgf.bdb",
+            "..ilmnlmlnmli",
+            "..hHHjHHHHHh.",
+            ".hHjHHHHHHHHh",
+            "hHHHHHHjHHHh.",
+            "hHjHHHhSSSSS.",
+            "hHHHHHhSSSSS.",
+            "hHHjHHhSSSSSS",
+            "hHHHHHhSSSpS.",
+            "hHjHHHhsSSSk.",
+            "hHHHHHhhsSS..",
+            ".hHjHHh.sS...",
+            ".hHHhtTTTTTt.",
+            "..hhuUUoqoUu.",
+            "..h.tTTTTTTt.",
+            "....tTtTtTtt."
+          ]
+        }
+      },
+      "items": {
+        "staff": {
+          "art": [
+            ".rwr.",
+            "rxyxr",
+            "zxBxD",
+            ".DFD.",
+            ".GF..",
+            "..FG.",
+            "..J..",
+            "..F..",
+            "..J.."
+          ],
+          "grip": [
+            2,
+            7
+          ],
+          "front": true
+        }
+      },
+      "winter": {
+        "colors": {
+          "T": "#D8A830",
+          "t": "#A87A10",
+          "I": "#FFF6D0",
+          "O": "#FFE680",
+          "A": "#FF8AA0",
+          "C": "#E0304A",
+          "V": "#C89A2A",
+          "v": "#8A6010",
+          "K": "#FFF2B0",
+          "a": "#FF8AA0",
+          "b": "#FFF2B0",
+          "c": "#00000000",
+          "d": "#E8B830",
+          "f": "#E8B830",
+          "g": "#E0304A",
+          "i": "#A87A10",
+          "l": "#E8B830",
+          "m": "#E8B830",
+          "n": "#E8B830",
+          "o": "#A87A10",
+          "q": "#E0304A",
+          "r": "#00000000",
+          "w": "#E0304A",
+          "x": "#E8B830",
+          "y": "#FFF6D0",
+          "z": "#E8B830",
+          "B": "#E8B830",
+          "D": "#A87A10",
+          "F": "#E8B830",
+          "G": "#00000000",
+          "J": "#A87A10"
+        }
+      },
+      "fx": "gold"
+    }
+  },
+  "fight": {
+    "tempo": 0.7
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "bloomwalk",
+    "attack": "despoina",
+    "travel": [
+      "flowerlift",
+      "bloomring",
+      "petalcarpet"
+    ],
+    "sleep": "budnap",
+    "idle": [
+      "seasons",
+      "gatherflowers",
+      "bellyrub"
+    ]
+  }
+}

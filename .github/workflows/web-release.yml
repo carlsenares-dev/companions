@@ -1,0 +1,208 @@
+# Publishes a version of the website embed to the gh-pages branch (GitHub Pages), when a tag
+# web-v<version> is pushed. The version must be web/package.json's.
+#
+# gh-pages holds one folder per version, v<version>/ (companions.min.js, its source map, its folder
+# companions/ with each companion's file, and the demo), which never changes once published, and the front page: the demo of the newest version.
+#
+# No GitHub Release: the desktop app will take its updates from the repository's latest release,
+# and a web version must never become it. That's also why web tags start with web-v.
+name: Website embed release
+
+on:
+  push:
+    tags:
+      - 'web-v*'
+
+permissions: {}
+
+# One publish at a time, and never one cancelled half way.
+concurrency:
+  group: web-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check the tag against the version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./web/package.json').version")"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::web/package.json's version \"$version\" is not a version like 1.2.3."
+            exit 1
+          fi
+          if [ "$TAG" != "web-v$version" ]; then
+            echo "::error::The tag $TAG doesn't match web/package.json's version $version: tag it web-v$version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install esbuild
+        working-directory: web
+        run: npm ci
+
+      # Also fails when VERSION in web/embed.js differs from package.json.
+      - name: Build
+        run: node web/build.mjs
+
+      - name: Find Chrome
+        run: |
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          # The checks keep Chrome's sandbox on. Only where this runner can't give Chrome one does it
+          # start without (COMPANIONS_NO_SANDBOX).
+          if ! timeout 60 "$chrome" --headless=new --disable-gpu --user-data-dir="$(mktemp -d)" --dump-dom about:blank > /dev/null; then
+            echo "::warning::Chrome could not start with its sandbox here; the checks run it without."
+            echo "COMPANIONS_NO_SANDBOX=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check the embed
+        run: node web/check.mjs --no-build --shots "$RUNNER_TEMP/shots/embed"
+
+      - name: Check the page world
+        run: node web/check-world.mjs --out "$RUNNER_TEMP/shots/world"
+
+      - name: Put the version folder together
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          out="$RUNNER_TEMP/release/v$VERSION"
+          mkdir -p "$out"
+          cp web/dist/companions.min.js web/dist/companions.min.js.map "$out/"
+          cp -R web/dist/companions "$out/"
+          rm -f "$out/companions/.companions-build"
+          cp -R web/demo/. "$out/"
+          # In the repository the demo loads the build output; here the file is next to it.
+          if [ "$(grep -c -F 'src="../dist/companions.min.js"' "$out/index.html")" != 1 ]; then
+            echo '::error::web/demo/index.html must load src="../dist/companions.min.js" exactly once.'
+            exit 1
+          fi
+          sed -i 's#src="\.\./dist/companions\.min\.js"#src="companions.min.js"#' "$out/index.html"
+          ls -l "$out"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+      - name: Keep the screenshots of a failed check
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-release-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+  # Runs none of the repository's code: it only adds the checked folder to gh-pages.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-release
+          path: ${{ runner.temp }}/release
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pages
+
+      - name: Add the version to gh-pages
+        working-directory: pages
+        run: |
+          shopt -s nullglob dotglob
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch --depth=1 origin gh-pages
+            git switch --force-create gh-pages FETCH_HEAD
+          else
+            git switch --orphan gh-pages                     # the first release
+          fi
+
+          dir="v$VERSION"
+          if [ -e "$dir" ]; then
+            echo "::error::$dir is already published, and a published version never changes. Release a new version instead."
+            exit 1
+          fi
+          cp -R "$RUNNER_TEMP/release/$dir" "$dir"
+
+          # The front page: the demo of the newest version (not counting prereleases), loading that
+          # version's file. Everything at the top except the version folders belongs to it.
+          newest="$(for d in v*/; do d="${d%/}"; echo "${d#v}"; done | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+          newest="${newest:-$VERSION}"
+          for entry in *; do
+            case "$entry" in
+              .git|CNAME) ;;
+              v[0-9]*) [ -d "$entry" ] || rm -rf -- "$entry" ;;
+              *) rm -rf -- "$entry" ;;
+            esac
+          done
+          for file in "v$newest"/*; do
+            case "${file##*/}" in
+              companions.min.js|companions.min.js.map|companions) ;;
+              *) cp -R "$file" . ;;
+            esac
+          done
+          sed -i 's#src="companions\.min\.js"#src="v'"$newest"'/companions.min.js"#' index.html
+          if [ "$(grep -c -F "src=\"v$newest/companions.min.js\"" index.html)" != 1 ]; then
+            echo "::error::The front page doesn't load v$newest/companions.min.js."
+            exit 1
+          fi
+          touch .nojekyll                                    # serve the files as they are
+
+          git add --all
+          # A safety net: nothing may change in a version folder except the new one being added.
+          touched="$(git diff --cached --no-renames --name-status | awk -F '\t' -v dir="$dir/" '$2 ~ /^v[0-9]/ && !($1 == "A" && index($2, dir) == 1)')"
+          if [ -n "$touched" ]; then
+            echo "::error::This would change published versions:"
+            echo "$touched"
+            exit 1
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "Companions web $VERSION"
+          git push origin gh-pages
+          echo "NEWEST=$newest" >> "$GITHUB_ENV"
+
+      - name: Summary
+        run: |
+          file="pages/v$VERSION/companions.min.js"
+          sri="sha384-$(openssl dgst -sha384 -binary "$file" | openssl base64 -A)"
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          url="https://$owner.github.io/${GITHUB_REPOSITORY#*/}/v$VERSION/companions.min.js"
+          echo "$url"
+          echo "integrity: $sri"
+          {
+            echo "## Companions $VERSION"
+            echo
+            echo "Added \`v$VERSION/\` to the \`gh-pages\` branch. The front page shows version $NEWEST."
+            echo
+            echo "- File: $url"
+            echo "- integrity: \`$sri\`"
+            echo
+            echo '```html'
+            echo "<script defer src=\"$url\" integrity=\"$sri\" crossorigin=\"anonymous\" data-companions=\"clawd,chrome\"></script>"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

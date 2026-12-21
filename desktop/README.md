@@ -1,0 +1,755 @@
+# Companions for the desktop
+
+The Windows and macOS app, built with [Tauri v2](https://v2.tauri.app/). A transparent
+overlay covers each monitor and runs the shared runtime (`runtime/`, `engine/`) in that monitor's
+real world: companions sit on window tops, lean on windows in front, fall when a window goes
+away and walk along the taskbar (the Dock on macOS). Clicks pass through everywhere except on
+the companions. The tray icon (the menu bar icon on macOS) opens the settings window. What is
+different on macOS is under "On macOS" below.
+
+## Run it for development
+
+You need Rust (stable), Node 22 or newer, and on Windows the WebView2 runtime (built into
+Windows 11); on macOS 13 or newer, Xcode's command line tools. The overlay host tests also need
+Chrome, Edge or Chromium (`CHROME` can select its path); they use a disposable profile and a fake
+native bridge, without opening desktop overlays.
+
+```sh
+cd desktop
+npm install       # the Tauri CLI, locally
+npm run dev       # build and start the app
+npm run build     # release build and installer (below: The installer and updates)
+npm test          # frame pacing, the version, the store, the macOS permission's row and offer (Node), the native logic (settings, placement, worlds, monitors, updates)
+```
+
+`npm run stage` copies `runtime/`, `engine/`, `ui/`, `companions/`, `i18n/` and `app/` into `dist/`, which
+the app serves, and writes a small `companions/catalog.json` (ids, names and groups). `dev` and
+`build` run it for you; there is no other build step for the web code.
+The tray icon may sit in the hidden-icons area (the ^ next to the clock).
+
+On macOS, `cargo build --manifest-path src-tauri/Cargo.toml` and `src-tauri/target/debug/companions`
+run it without a bundle. Open at login needs the app bundle: `npx tauri build --debug --bundles
+app --no-sign` makes `src-tauri/target/debug/bundle/macos/Companions.app` (about 20 s after a
+build; `--no-sign` skips the updater's signature).
+
+**A development copy runs beside the installed one.** Only the copy the installer put in place
+(its folder has `uninstall.exe`) is "Companions". On macOS it is the other way round: a bare
+executable, a bundle in the build output (`bundle/macos/`, or under a `target` folder) or one
+with another identifier is a development copy, and any other bundle is "Companions", wherever it
+is (Installing on macOS, below). Any other copy, such as a build started from the
+target folder, is decided at start to be a development copy (`src-tauri/src/identity.rs`) and has
+an identity of its own: the identifier `io.github.ares-empire.companions.dev`, so its own
+single-instance lock (launching it again opens its own settings window), its own settings folder
+(`%APPDATA%\io.github.ares-empire.companions.dev`; `COMPANIONS_DEBUG_CONFIG` still overrides it)
+and its own WebView2 profile (`%LOCALAPPDATA%\io.github.ares-empire.companions.dev`), and the
+name "Companions (development copy)": the tray tooltip, the settings window's title and its own
+Start with Windows value. It never updates itself. So it can run while the installed app runs,
+and neither notices the other.
+
+## Where settings are kept
+
+One file, `settings.json`, in the app's config folder: on Windows
+`%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
+name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
+(`companion.<id>`, `activity`, `language`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+`panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
+own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
+`desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
+`desktop.axOffered`, per companion `desktop.clickOpens.<id>` (switches are `true` or `false`, set
+once the switch is used), and where companions go: `desktop.places.icons`,
+`desktop.places.taskbar`, `desktop.places.apps` (`false` when switched off), `desktop.apps.off` (the
+apps switched off, a JSON list of program names in lower case), `desktop.apps.pages` (the apps whose
+web page is switched on, a list like it; off until listed) and `desktop.apps.seen` (the apps
+companions have been in, and apps that show web content once their window was in front, `{ "app",
+"name", "file", "web" }` with `web` `"page"` or `"browser"` for those; written by the app only; see
+What companions stand on). A file that can't be read is kept as `settings.corrupt.json` (one from a
+newer version as `settings.v<N>.json`) and the app starts from the defaults. Delete the file to
+start over (the first-start hint shows again).
+
+## What it does
+
+- **Settings.** `settings.rs` is the one store: every page gets all values when it starts and
+  reads them from memory (`app/store.js`); a change is sent to native code, saved (about half a
+  second later, written whole into a temporary file that then replaces `settings.json`; at once
+  on Quit and when Windows ends the session) and passed to every other page, which applies it to
+  its runtime. So a change in the settings window shows at once on every monitor.
+- **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
+  `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
+  menu's colors (its theme is on the page too, so the window around it matches). The desktop's
+  own parts: on each companion's page the switch "Clicking it opens the settings" (below), and an
+  App settings page with Where companions go (What companions stand on, below; on macOS with the
+  row for the Accessibility permission), Starting and full screen ("Start with Windows" or "Open
+  at login", and on macOS "Show over full-screen apps"), then the menu's own Appearance and
+  Language ("Like the system" or one of ten languages, saved as `language`, the same on every
+  monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
+  (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
+- **A click on a companion opens the settings**, when its switch "Clicking it opens the
+  settings" is on: the window opens, or comes to the front, showing that companion's page, and the
+  companion gives its usual little hop. A drag or a throw is no click (the runtime's own click,
+  `click` in `runtime/README.md`). The switch is on for the companions of the first start (Bit,
+  `cast.rs` `DEFAULT_CAST`) and off for everyone else until it is used; then it is saved like
+  every setting (`app/store.js`), the same on every monitor and wherever the companion goes. Off,
+  a click is just the usual hearts and hop.
+- **Who is on screen** is native (`cast.rs`), saved under `desktop.cast` and restored at start,
+  everyone on the primary monitor. Turned on in the settings, a companion appears on the primary
+  monitor; turned off, it goes with a puff from wherever it is. Each overlay starts with only
+  its monitor's designs and abilities, and a catalog of everyone it can bring. Arrivals,
+  appearances, drag handoffs and Show me partners wait for `runtime.ready`; native events stay
+  in order while loading, including a drag's release or a later removal. Settings for unloaded
+  companions stay in the store until they arrive. An ability also loads any design it draws
+  (`designFor`), without bringing that helper on screen. The settings window still loads everyone.
+  On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
+- **Show me** (the menu's buttons: `runtime/README.md`). The settings window's runtime never runs
+  (nothing is drawn there), so a Show me plays on an overlay: the menu's host hook is
+  `showMe(id, key, { with })` → `invoke('show_me', { id, key, with })`, a promise of true once it
+  played and false when it couldn't (`panel.rs` `show_me`, which waits for the overlay's answer,
+  at most six minutes). The hook passes the partner the settings window's runtime picks when the
+  menu names none, `with: options.with ?? runtime.showMe.partner(id, key)`, so the app can bring
+  it along. It plays on the overlay of the monitor the companion is on; one off screen visits the
+  monitor its partner is on, else the primary (`Cast::show_place` in `cast.rs`). A partner on
+  screen on another monitor comes over first: a puff there and a puff here, like a monitor that
+  went away (who is on screen stays the same, only where; one on its way to another monitor or in
+  the mouse's hand can't, and the Show me answers false). The overlay hears `ShowMe` (with the ids
+  on the other monitors, which never visit it), plays it with `runtime.showMe.run`, waking itself
+  if nobody was on it, and answers with `shown`. A visit leaves the app's list of who is on screen
+  (`desktop.cast`) and the menu's On screen as they were: the visitor leaves again once the move is
+  over. While the tray's Pause, a locked screen or full screen pauses that overlay, it doesn't
+  play (false).
+- **Languages.** Like the system (WebView2 reports Windows' display language, WKWebView the
+  system's preferred languages) or one of ten, picked in the settings window and saved as
+  `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).
+  The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
+- **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
+  neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
+  overlay. Parties and games stay on one monitor.
+- **The tray.** A click opens the settings; the menu has Settings…, Pause or Resume, Start with
+  Windows and Quit Companions. Start with Windows (`autostart.rs`) is the current user's Run key,
+  off until switched on; the tray and the window show the real state. On macOS it is the menu
+  bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
+  as with every menu bar icon, and the switch is Open at login: the app itself as a login item
+  (System Settings > General > Login Items lists it as Companions), only from the app bundle and
+  not from a copy left on the disk image (it would point at nothing once the image is ejected).
+- **One instance.** Launching the app again opens (or brings forward) the settings window of the
+  one that runs, and the second process exits. On macOS opening the app again (Finder,
+  Spotlight) does the same.
+- **First start.** With no settings file yet, Bit says once "Click me for settings" (a few
+  seconds after it appears), and that is remembered. If no one on screen has the switch on, a
+  companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
+  companion offers the Accessibility permission once, a few minutes later (On macOS, below).
+- **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
+  the overlays are rebuilt; companions on a removed monitor appear on the primary.
+- **Dragging across.** The overlay where the press started keeps the mouse until release; when
+  the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
+  to that page until it is dropped.
+- **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
+  with "Show over full-screen apps" switched off, below); a locked session,
+  sleep or the display turning off pauses everything, and coming back takes a fresh look first.
+  The tray's Pause wins. Webviews with nothing to show (paused, hidden, nobody on the monitor) are
+  asked to use little memory.
+- **Crisp pixels.** Each overlay's webview draws at scale 1 (`overlay/windows.rs`,
+  `device_pixels`): its CSS pixels are the monitor's device pixels, the world comes in them, and
+  the runtime's sizes become whole device pixels (`pixelScale`). So every art pixel has the same
+  size on every monitor: size 5 is 5 device pixels at 100 % and 6 at 125 % (it was 6 and 7 in
+  turn).
+- **Staying on top.** A window that was just activated in front of an overlay is covered again
+  without activating the overlay, at most once a second and six times a minute, and never
+  because a window raised itself (so an app that insists on the top wins, no loop). That is an
+  always-on-top window, or one Windows left in front of the always-on-top windows: a WinUI 3 app
+  like the new Paint starts there, and whatever is activated after it lands there too. The
+  taskbar comes in front of the overlays when it is clicked: while it, Start, search, a flyout,
+  a jump list or task view has the focus, it stays there; once the focus goes to any other
+  window, the overlays go back in front of it (the same pace), so a companion in its search box
+  shows again.
+- **Idle and the pointer.** The idle time of the whole computer reaches every page once a second
+  (naps follow real absence; a key or a click elsewhere wakes sleepers; no keys are read). The
+  cursor's moves over an overlay that ignores the mouse reach its page at most 30 times a second,
+  with whether a button is down (`pressed`; a press or release is sent even without movement), and
+  the other monitors' pages get one `pointerOut`, so companions there don't play with a pointer they
+  can't reach (pointer play, `runtime/README.md`). Only the position is sent, never what's under it.
+
+## On macOS
+
+- **A menu bar app.** No Dock icon and no menu bar of its own. Starting it, and clicking or
+  dragging a companion, never takes the keyboard from the app you are in: each overlay is a
+  panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
+  while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
+  had it.
+- **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
+  Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
+  (the same level) come in front when they appear. On every Space; hidden while Mission Control
+  shows. Each overlay covers its whole screen, the menu bar's rows included.
+- **Show over full-screen apps.** A switch in the settings window, on until switched off (saved
+  as `desktop.overFullScreen`): many people work in full-screen apps on a Mac. On, the overlays
+  join full-screen apps' Spaces and a monitor with an app in full screen keeps its companions
+  (they stand on the full-screen window's top edge and the floor). Off, full screen hides and
+  pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
+  an update's quiet moment (the companions are on screen anyway). Windows has no such switch yet.
+- **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
+  the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
+  Privacy & Security > Accessibility); window tops and the Dock itself need nothing. The app works
+  without it and never asks at start; saying no changes nothing. Until it is given, Where
+  companions go (App settings in the settings window) is only a row "Icons and text": "macOS asks you to allow
+  this once. Companions only look at where things are on screen, never at what they say." Its
+  Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
+  doesn't show it (on macOS 26 it comes once per run of the app), System Settings opens at the
+  Accessibility list instead, where Companions is listed, switched off. After a press the row
+  says where to switch it on and its button opens System Settings there. Once allowed, the
+  section shows its switches and apps (What companions stand on, below), and the row under them
+  says On, with a link to change it in System Settings. It follows the permission within a second
+  or two, no restart.
+- **The offer.** Once, after the companions have been on screen three minutes (so the first-start
+  hint is long over), when someone is at the computer and while the permission isn't given, a
+  companion on the primary monitor says "I can sit on your icons and text. Click me!". A click on
+  it while it says so (and a moment after) opens the settings window at that row, pointed out.
+  It comes once: never again after it was said or Allow… was pressed (`desktop.axOffered`); the
+  row stays. If the app quits before its moment, it comes three minutes into the next start.
+- **Trying it without the permission.** A copy started from a terminal has the terminal's
+  permission (the row says On), so build a bundle with an identifier of its own (`npx tauri build
+  --debug --bundles app --no-sign --config '{"identifier":"io.github.ares-empire.companions.dev"}'`)
+  and start it with `open` (debug switches with `open --env NAME=value`). Afterwards `tccutil
+  reset Accessibility io.github.ares-empire.companions.dev` takes it off the list again.
+- **Points.** Desktop units are points (the main display's top-left, y down); the pages are in
+  points too and WKWebView draws them at the screen's backing scale, so an art pixel is whole
+  device pixels on Retina screens.
+- **What it sees** (`system/macos/`): without any permission, displays, app windows from the
+  window list (no titles, no screen recording), the Dock as the taskbar (a Dock that hides itself
+  is no floor; the screen's bottom is), full screen, idle time, power, lock and sleep: companions
+  stand on window tops and the Dock. Desktop icons, the Dock's icons and spots inside apps need the
+  Accessibility permission (Icons and text, above; What companions stand on, below).
+
+## What it costs
+
+**Loading only this monitor's companions** (a recent MacBook, macOS 26, one monitor,
+unoptimized debug build, 127 designs available). Medians of three fresh launches per cast size,
+before and after this change. Each cast is the first 1, 5 or 20 ids in `companions/index.json`;
+the first is Bit. The settings window stays closed.
+
+| On screen | Design loading, ms before → after | Runtime creation, ms before → after | Page creation mark, ms before → after | Overlay renderer RSS, MB before → after | App + WebKit RSS, MB before → after |
+|---|---|---|---|---|---|
+| 1 | 102 → 6 | 11 → 7 | 167 → 69 | 113.6 → 71.9 | 292.2 → 244.1 |
+| 5 | 107 → 11 | 12 → 8 | 172 → 73 | 127.8 → 94.7 | 310.2 → 270.3 |
+| 20 | 102 → 24 | 12 → 8 | 168 → 86 | 169.8 → 139.2 | 354.0 → 319.5 |
+
+Build with `node desktop/scripts/stage.mjs` and
+`cargo build --manifest-path desktop/src-tauri/Cargo.toml`, then launch
+`desktop/src-tauri/target/debug/companions`. Use `COMPANIONS_DEBUG=log,freeze,awake`, a fresh
+`COMPANIONS_DEBUG_CONFIG` folder and `COMPANIONS_DEBUG_LOG` file for each launch, the cast in
+`COMPANIONS_DEBUG_COMPANIONS`, `COMPANIONS_DEBUG_APPS=0`, `COMPANIONS_DEBUG_AX_SETTINGS=0`,
+`COMPANIONS_DEBUG_FPS=30` and `COMPANIONS_DEBUG_POWER=mains`. The runner was otherwise idle.
+The `started` log's existing marks measure `loaded - loading`, `created - loaded`, and `created`
+since page navigation; the last is not time from launching the native process. RSS is sampled
+with `ps -axo pid,ppid,rss,comm` five seconds after `started`, in decimal MB. The renderer is
+the overlay's WebContent process; the total sums the native app, WebContent, GPU and networking
+processes (shared resident pages can be counted more than once). These are resident process
+measurements, not JavaScript heap or source-file sizes. All test processes were quit afterwards.
+
+Measured on a 13th-generation Core i5 laptop (one Full HD screen,
+release build): CPU in % of one core for the app and all its WebView2 processes together, the
+median of three 60 s runs, before this pacing and now.
+
+| | before | now |
+|---|---|---|
+| One companion going about its day | 16.8 % | 6.1 % |
+| One asleep | 15.6 % | 2.8 % |
+| Four going about their day | 26.9 % | 14.2 % |
+| Nobody on screen | 0.8 % | 1.0 % |
+| Memory, one companion (working set) | 408 MB | 378 MB |
+| Memory, nobody on screen | 464 MB | 109 MB |
+
+Every frame an overlay draws costs WebView2 about the same, a few milliseconds of CPU, however
+little changed, so it saves by drawing fewer frames (`app/pacing.js`):
+
+- 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
+  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
+  glance or a breath still shows at once, and the cursor coming close wakes it up.
+- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
+  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
+  most of the cost (the activity level in the settings).
+- The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
+  drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
+  are asked to use little memory, the network service runs inside WebView2's browser process and
+  all windows share one renderer (`BROWSER_ARGS` in `lib.rs`).
+
+## What companions stand on
+
+Besides window tops and the taskbar, companions find places inside apps:
+
+- **Desktop icons**, where the desktop shows: they stand and sit on top of an icon (behind every
+  window, like the desktop) and hop between them. On a Mac only while no setting hides them:
+  with Stage Manager on and its "Show Items: On Desktop" off (Desktop & Dock), there are none.
+- **The taskbar's search box** (Windows): they hop down inside it and lean on its right end,
+  small enough to fit.
+- **The Dock's icons** (macOS): they stand on top of an app, a folder, a document or the Bin,
+  up to 16 of them spread along the Dock, while it shows. A Dock that hides itself has them once
+  it has slid in and holds still, and takes them away as it hides.
+- **Boxes inside apps**: the top of search and address boxes and text fields, such as Chrome's
+  address bar, Explorer's address bar and search box, the search box of Settings or Word, on a
+  Mac Safari's and Chrome's address field and search fields in toolbars, only where nothing
+  would be covered above it.
+- **Any other free edge inside apps** (Windows; the Mac reads boxes only so far): the top of
+  anything with a clear top edge that is long enough for a companion and has free room above it,
+  in every app by one general rule (by what
+  kind of thing it is, its size and where it is, never per app): pictures and what an app draws
+  itself (a canvas, a grid), buttons, cards and panels whose content starts right under their
+  top, bars (a status bar under a short list of files), and a list's rows where they are spaced
+  apart (at most the top two of a list, never a staircase of rows). A companion stands there
+  only where its body covers nothing: no text, button, picture or other box above it, nothing
+  the app draws there, not the title bar, not the inside of a card or a toolbar above it (a box
+  right above counts unless its lower part is empty, like a short file list's), and not the
+  space between a label and its control on the row above. Where its legs would hang over a
+  label or a button right under the edge it only stands (no sitting). In Explorer it is the
+  line under a short file list (the status bar's top); in Settings the screens on the Display
+  page (with two monitors) and a card with room above it; in Paint the top of the canvas when
+  the window leaves room above it; in Character Map (a classic dialog) its status bar. Apps
+  whose controls are packed edge to edge (Calculator, Control Panel, Snipping Tool, Photos,
+  Word's ribbon and page) have none, and browsers have none while their pages are switched off
+  (what lies under their toolbars is unknown then). Boxes count most, then pictures and long
+  edges, list rows least, and a window keeps a handful (`spots::choose`).
+- **Web pages, app by app** (Windows; switched off until switched on, below): in an app made of
+  web content (Discord, Slack, Teams, new Outlook: apps made with Electron, WebView2 or CEF) and
+  in a browser's pages, the same boxes and free edges, read only while that app's window is the
+  one in front: a chat's message box, a search box on the page, pictures, cards and buttons with
+  room above them. Its spots go when its window goes behind another, and while it scrolls; they
+  come back once it holds still (a chat showing a new message at its bottom only jumps: its
+  spots stay and follow a moment later). A page reports what it shows differently from an app
+  in a few ways, all left to the same rules: the box a page draws around a field is often not
+  reported (a chat's message box: the field's own top is the edge, about 11 pixels inside the
+  drawn box), a list reports its whole length (only what shows is read), what the read leaves
+  out (it takes in at most 300 elements) is kept free, and nobody reaches above the page's top
+  (what an app shows above its page, its own menu bar, isn't read). Gaps between a chat's
+  messages, a call's avatars (80 pixels wide) and a header full of text are too small at
+  size 5 (what the finders measure with); in the test chat the message box had just the room a
+  companion of size 5 needs (35 pixels at 100 %), so whether it is a spot depends on how the last
+  message ends.
+- **The ends of lines of text** in apps that report where their lines are, such as Notepad and
+  Word, on a Mac TextEdit and other apps with Cocoa's text view: a companion sits, sized to the
+  text, right after the last word of a line whose neighbours are shorter, and falls or hops off
+  when the text scrolls away.
+
+Spots inside a window move with it at once and are hidden by what is in front of it; new ones
+show up within a fraction of a second after a window opens or its text scrolls. Edges come from
+the same read of a window as its boxes, so they cost no extra calls; they are looked at again
+with the boxes (every 6 s for the window in front, 20 s for those behind, and when a window
+changes size). A web page switched on is read on its own schedule (Pages, app by app, below).
+
+**Where they spend their time.** The taskbar is one place among many: its top counts less than
+any window's top or place inside an app (`FLOOR_WEIGHT` in `system/mod.rs`, 0.4 against the
+engine's own 1.2), and a companion on it that goes somewhere nearby may go anywhere it can see
+(hops climb much less than they drop, so from the taskbar only its search box was in reach and
+companions hardly left it). On a place with nothing to walk along (the end of a line of text, a
+short box) a companion stays a while and looks around instead of leaving at its next little
+move. It still lands on the taskbar when what it stood on goes, and naps and parties there.
+
+What a window shows but doesn't report can't be seen: an app may draw a picture or a panel
+without telling the accessibility interface (Settings' theme preview is one), so the rule only
+trusts room above an edge up to the nearest box, row of the layout or holder it knows of.
+
+On a Mac with a camera notch nobody stands where its head would go into the notch: a window's
+top or any other place just below it is cut there, only companions short enough stand right
+under it, and those beside it keep their whole body out of it (`Monitor::cutouts`).
+
+**Where companions go** (in the settings window, all on until switched off): **Desktop icons**,
+**The taskbar's search box** (on a Mac **The Dock's icons**) and **Inside apps**, and under it a
+switch for every app companions have been in, by its name and with its icon, most recently seen
+first. The list remembers apps after they close, so an app can be switched off before it opens
+again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off
+and every app whose page is switched on. An app is told by its program (`notepad.exe`, without case;
+on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
+go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
+and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
+over before any accessibility call, the desktop's icons and the taskbar likewise, and with
+everything off the app reads nothing. A switch applies at once on every monitor: spots that were
+switched off are gone from the next look (about 10 to 80 ms; companions standing there fall or hop
+off), and what was switched on is looked at again within a fraction of a second (`places.rs`,
+`system/spots.rs` `SpotRules`). On a Mac every one of these places needs the Accessibility
+permission, so until it is given the section is only the row that asks for it (On macOS, Icons and
+text, above); its switches and apps show once it is given.
+
+**Pages, app by app.** An app that shows web content is listed once its window was in front, even
+before companions have been in it, with a switch for its page that is **off until switched on** and
+the line "Reading its page makes it use a little more memory and processor time until you restart
+it." An app that is only its page (Discord, Teams) has that one switch; a browser keeps its own
+switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
+"Its pages". The first call into a page makes the app build its accessibility tree, which it keeps
+until it quits; that is the cost the line states (What a page costs, below). With the switch off
+nothing goes into the page: the window is passed over as before (a browser's toolbar alone), so the
+app's accessibility stays off. Switched on, the page is read only while its window is the one in
+front: its visible part (at most 300 elements, 200 ms), when its events say something changed, at
+most once a second, and every 10 s anyway (twice and three times as rarely on battery and with
+saver), never while it moves: scroll events again and again (one about every half a second while a
+page is scrolled by hand) are scrolling, and its spots go; a burst of them at once (a chat jumping
+to a new message, a flick of the wheel) is a jump, and its spots stay; either way it is read again
+1.2 s after its last scroll event (`spots::Scroll`). When the window goes behind another, its page's
+spots are gone from the next snapshot and nothing is read; switched off, no call goes into it from
+then on (what the app turned on in itself stays until it restarts: that is what the line says).
+Firefox and Thunderbird (Gecko) and old Internet Explorer views stay out of reach and aren't listed:
+reading any of them turns on the whole program's accessibility, and they weren't measured.
+
+**What the app reads.** It reads where controls are through Windows' accessibility interface (UI
+Automation): rectangles, what kind of control something is, and the positions of the visible lines
+of text. It never reads what is written in them: no text, no names, no values, and nothing of
+password fields (in a page switched on the same: what kind of element, where, whether it is on
+screen or a password field, never its text). It looks only while a companion is on screen (not while
+paused, locked, asleep or with the display off), less often on battery, and leaves an app alone for
+a while when it answers slowly.
+
+**Out of reach.** Web content whose page isn't switched on (Pages, app by app, above): web pages,
+apps made with Electron, and web content inside other apps (new Outlook, Teams, the Widgets
+board, apps built with WebView2 or CEF). A browser builds a page's accessibility tree for any
+client that reads it, which costs it memory and CPU for as long as it runs, so without the switch
+the app reads only Chrome's and Edge's own address bars, nothing in Firefox or Thunderbird (Gecko
+draws their toolbars too, so even reading those would turn on their accessibility; they have no
+switch), and nothing in a window it doesn't recognize, that holds a web view (its child windows'
+class names, old Internet Explorer views among them), or whose program runs WebView2: all told
+apart before any accessibility call. One case it can only stop after the fact: an app that draws
+web content without a window of its own for it and without running WebView2 itself; its first
+read meets the page's elements, and that window is then never read again (but its page, once
+switched on). Windows Terminal's text (it reports its rows as wide as the window, so where
+the text ends can't be told without reading it), tabs in title bars (they are the window's top,
+where companions already stand), the taskbar's app buttons, windows of apps running as
+administrator, and the Start menu.
+
+**What it costs** (measured as in What it costs above, with Notepad, Chrome, Explorer and a Terminal
+window open): about 0.3 to 0.5 % of a core for the app itself, with the
+companions held still so only the looking differs; about 10 MB of memory; nothing while nobody
+is on screen (0.9 % in all, as without it). An app being read costs that app a little: Notepad
+0.4 to 4 % (1 to 4 more while it scrolls), Windows Terminal 0.3 %, Explorer up to 1 %, Chrome
+about nothing (its pages stay unread: its memory stays the same). Calls go to apps 5 to
+11 times in 10 s (2 to 3 on battery), the foreground window first; a new window's spots come
+within about 25 ms, a scrolled text's within a few hundred milliseconds. The other free edges
+cost nothing more: they come from the same read (measured with Explorer, Settings, Paint,
+Notepad and Character Map open, one companion: 2.7 % of a core for the app with them and 2.8 %
+without, 9 to 11 calls in 10 s either way; deciding the edges takes under a millisecond a
+window).
+
+**What a page costs** (Pages, app by app, above; the same laptop,
+release build, one companion held still, a Discord-like chat page with 300 messages in stand-ins
+made for the test: an Electron app, a WebView2 app and Chrome with a profile of its own, each in
+front, CPU in % of one core over 30 s, while the rest of the machine used about two cores, so
+differences under half a percent are noise):
+
+| The app, % of a core | quiet: off / on / behind / off again | messages: off / on / behind / off again | scrolling: off / on | memory, MB: before to 15 s after the first read | Companions itself: quiet off / on, messages off / on |
+|---|---|---|---|---|---|
+| Electron | 0.1 / 0.5 / 0.1 / 0.1 | 1.6 / 2.9 / 1.9 / 2.1 | 14.7 / 15.2 | 224 to 235 | 0.5 / 0.7, 0.7 / 1.9 |
+| Electron (again) | 0.5 / 0.4 / 0.1 / 0.2 | 1.4 / 3.1 / 2.2 / 1.7 | 14.9 / 15.2 | 224 to 235 | 0.6 / 1.0, 0.3 / 1.5 |
+| WebView2 | 0.2 / 0.7 / 0.6 / 0.1 | 1.5 / 5.2 / 2.2 / 2.0 | 17.0 / 14.7 | 269 to 277 | 0.3 / 0.7, 0.5 / 1.4 |
+| Chrome | 1.1 / 1.0 / 0.3 / 0.7 | 2.0 / 3.6 / 2.3 / 2.8 | 15.9 / 15.7 | 322 to 327 | 0.4 / 0.6, 0.9 / 1.6 |
+
+With the switch off the page sent no events at all while messages arrived and while it scrolled:
+its accessibility stayed off (nothing went into it; Chrome's own accessibility page said so too).
+The first read turns it on, and it stays on until the app quits: the app then sends events for
+what changes on its page whether or not it is read, which is the lasting cost (about 0.3 to 0.9 %
+of a core with a message every 2 s, behind another window or switched off again; about nothing on
+a quiet page), and its memory grew by 5 to 11 MB. In front and read, a busy chat costs it 1.4 to
+3.8 % more. A read takes the visible part, about 160 elements of the chat page, in about 95 calls
+and 45 to 70 ms; reads come once every 10 s on a quiet page, and once a new message settled
+(about one a message) in a busy chat; none while it scrolls, none while its window is behind
+another or the switch is off. Companions' own app pays about 0.2 to 0.5 % of a core more on a
+quiet page and about 1 % with a message every 2 s. A real app's page is bigger than the test
+chat: a read is cut short at 300 elements, and the app's cost may be larger.
+
+**On a Mac** the same comes through the Accessibility API (`system/macos/apps/`), which needs
+the Accessibility permission (System Settings > Privacy & Security > Accessibility). Without it
+nothing is read; granted while the app runs, the reading starts within a second, and revoked, it
+stops and everything found is forgotten. It reads roles, subroles, frames, character ranges and
+where lines are drawn: never values, titles, names, descriptions, selected text, the text
+itself, URLs or file names, and nothing of password fields. Only windows that are on screen are
+read (the window list decides: Accessibility also lists windows in Stage Manager's other stages
+and other Spaces), the foreground one first, at most 1,500 elements or 30 ms per window.
+
+- **Never web content.** It never steps into a web area (a page) and never switches anything on
+  in an app (`AXEnhancedUserInterface`, `AXManualAccessibility`), so Safari and Chrome give only
+  their own toolbar (the address field, nothing of the page), and apps made of web content give
+  nothing inside: those made with Electron (VS Code, Slack, Discord, Obsidian), Mail's messages
+  (web views), any app's web view. A Mac has no page switches yet (Pages, app by app, above:
+  when a page is read and how its elements become spots is shared, `spots::page_step` and
+  `join_page`, and `Snapshot::web` stays empty).
+- **Not read** either: terminals (Warp has no geometry for its lines, Terminal's rows are as wide
+  as the window), lists, tables, outlines and what a scroll area scrolls besides its text (their
+  names can be edited like fields: Finder's icons and lists), and apps switched off. Finder's
+  search is a round button until it is clicked, so its windows have no box to stand on.
+- **When.** As on Windows: the foreground window first, less often on battery, nothing at all
+  while nobody is on screen or everything is paused, and an app that doesn't answer within a
+  quarter of a second is left alone for a while. Apps whose text is read say when it changes
+  (typing, scrolling), and it is read again within 100 ms; otherwise the foreground window's text
+  gets a glance (two calls) every quarter of a second. The Dock's frame is looked at once a
+  second while it hides itself (at once when it says it shows or hides, every 50 ms while it
+  slides). Whether the desktop's icons show is checked every half a second (settings and the
+  window list, no Accessibility), the icons every 10 s while they do.
+- **What it costs** (a recent MacBook, release build, six companions
+  held still, a TextEdit document in front): about 0.1 % of a core for the app (4.3 % with
+  the reading, 4.2 % without: within the noise; the overlays' drawing is the rest), no memory that
+  shows, and no calls at all while nobody is on screen. 110 to 140 calls in 10 s with that document in front
+  (20 to 30 ms of waiting on apps), 15 to 25 with only a full-screen terminal (the Dock's frame
+  once a second, the window now and then); a window's first look takes 15 to 50 ms while the
+  connection to its app is made. The apps read pay little: TextEdit 0.2 to 0.4 % of a core (0
+  without), Safari and Chrome nothing that shows (their memory stays the same too), the Dock and
+  Finder nothing that shows. A scrolled or typed text's seats come within about a tenth of a
+  second.
+
+## The installer and updates
+
+`npm run build` makes the installer, `src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe`
+(about 2.3 MB; under `CARGO_TARGET_DIR` if that is set), and its updater signature (`.sig`). Signing
+needs the updater's private key in the environment; without it, `--no-sign` makes the installer
+alone:
+
+```sh
+TAURI_SIGNING_PRIVATE_KEY=<the key file's path or contents> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> npm run build
+npm run build -- --no-sign
+```
+
+On macOS, `npm run build -- --target universal-apple-darwin` makes one app for Apple silicon and
+Intel (once: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`), in
+`src-tauri/target/universal-apple-darwin/release/bundle/`: `macos/Companions.app` (11 MB), its
+update `macos/Companions.app.tar.gz` (6 MB) with the `.sig`, and the disk image
+`dmg/Companions_<version>_universal.dmg` (6 MB: the app and a link to Applications, side by side).
+About 2 minutes from nothing on a recent MacBook, 1 minute after a change; Finder opens the disk
+image for a moment to arrange its window. Without the updater's key, `--no-sign` skips both signatures, the
+updater's and the code signature; `--config '{"bundle":{"createUpdaterArtifacts":false}}'`
+instead leaves out only the update and its `.sig`. The code signature depends on what the build
+finds:
+
+- **Nothing** (the default: `signingIdentity` `"-"` in `tauri.macos.conf.json`): signed ad hoc,
+  with the hardened runtime. Fine on the Mac that built it. Downloaded on another Mac, macOS
+  refuses to open it until it is allowed once in System Settings > Privacy & Security (Open
+  Anyway).
+- **A Developer ID in the Keychain:** `APPLE_SIGNING_IDENTITY="Developer ID Application: <name>
+  (<team ID>)"` (`security find-identity -v -p codesigning` lists it). With notarization
+  credentials as well (below), Tauri notarizes the app and staples the ticket to it.
+- **The release workflow** (Releasing, below): the certificate comes from the secrets
+  (`APPLE_CERTIFICATE`, the .p12 in base64, and `APPLE_CERTIFICATE_PASSWORD`; Tauri imports it into
+  a temporary keychain), notarization from an App Store Connect API key (`APPLE_API_ISSUER`,
+  `APPLE_API_KEY`, and `APPLE_API_KEY_PATH`, the .p8 file) or an Apple ID (`APPLE_ID`,
+  `APPLE_PASSWORD`, an app-specific password, and `APPLE_TEAM_ID`). Tauri notarizes and staples the
+  app; the workflow then notarizes and staples the disk image around it.
+
+No entitlements: the pages' JavaScript runs in WebKit's own processes, so the hardened runtime
+needs no exception for it, and the app uses nothing else the runtime guards (camera, microphone,
+location, Apple events to other apps).
+
+- **Installing.** Tauri's NSIS installer, for the current user: no administrator rights, the app
+  in `%LOCALAPPDATA%\Companions`, a Start menu entry (a desktop shortcut too, unless its box on
+  the last page is unticked), and the last page starts the app. WebView2 comes with Windows 11;
+  where it is missing, the installer downloads it. Over a running copy, the copy is closed first
+  without asking (Restart Manager, as at sign-out, so it saves its settings:
+  `src-tauri/windows/hooks.nsh`). Over an older version, the wizard offers to uninstall that
+  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off.
+- **Uninstalling** (Settings > Apps) closes the app and removes it, its shortcuts and Start with
+  Windows (the Run value and Task Manager's StartupApproved entry). Settings stay unless "Delete
+  the application data" is ticked (Tauri's choice).
+- **Installing on macOS.** Open the disk image, drag Companions onto Applications and open it from
+  there (Launchpad, Spotlight). The companions appear a few seconds later; Bit in the menu bar
+  has the settings. Opened straight from the disk image (or from Downloads, the Desktop), it
+  asks once "Move Companions to your Applications folder?" (`macos/moving.rs`): Move to
+  Applications copies it into `/Applications` (`~/Applications` where `/Applications` can't be
+  written; an older copy there goes to the Bin, and so does the original unless it is on the
+  disk image), quits, ejects the disk image (unless something else of it is still open) and
+  starts the copy in Applications. Not Now keeps it where it is, and it doesn't ask again
+  (`desktop.moveAsked`); it is still Companions (the same settings), it just can't update itself
+  on the disk image or while Gatekeeper runs it translocated (a quarantined app started where it
+  was downloaded runs from a hidden read-only copy). To uninstall, quit it from the menu bar and
+  move it to the Bin; the settings stay in
+  `~/Library/Application Support/io.github.ares-empire.companions`.
+- **Updates** (`updater.rs`, `tauri-plugin-updater`). A minute after start and then every four
+  hours the app reads `latest.json` from the repository's latest release, downloads a newer
+  version in the background and checks its signature against the public key in
+  `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
+  another version, is refused. It installs at a quiet moment (nobody has used the computer for
+  five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
+  there, not paused from the tray, not locked), at Quit (the app
+  then stays closed), or from the tray's "Install update", shown while one waits. The installer
+  runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
+  saved first and kept, Start with Windows too, and the next start removes the downloaded
+  installer from the temporary folder. Failures (offline, nothing published, a 404) go to the
+  log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
+  itself, so a build started from the target folder never replaces itself with a release. The
+  pages have no updater permissions.
+- **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
+  `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). Installing unpacks
+  the new app from memory and swaps it for the old one in a single step, so nothing is left in the
+  temporary folder; at the quiet moment or from the menu's "Install update" the app then starts
+  the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
+  is in front, logging out). An app the person can't replace (put into `/Applications` by another
+  administrator) asks for an administrator's password instead (Tauri's choice).
+
+## Releasing
+
+1. Set the version: `npm run set-version -- 0.2.0` writes it into `package.json`,
+   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
+   fails if they disagree). Commit.
+2. Tag that commit `v0.2.0` and push the tag. The **Release desktop app** workflow
+   (`.github/workflows/release-desktop.yml`) checks that the tag is the version and creates a draft
+   release `v0.2.0`. Then, on Windows and macOS at the same time, it runs `npm test`, builds and
+   signs, and attaches the Windows installer, the macOS disk image and each system's update with
+   its `.sig`; last, it writes `latest.json` from both (`scripts/latest-json.mjs`) and attaches it.
+   It can also be started by hand (Actions > Release desktop app > Run workflow) on a branch;
+   publishing that draft then creates the tag on the commit it built. Run again for the same
+   version, it attaches to the same draft.
+3. Try the installer and the disk image from the draft, then publish the draft. Installed copies
+   install it within a few hours, at their next quiet moment.
+
+- The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents)
+  and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- **For macOS, five more** once the Apple Developer ID exists (below). Without them the Mac app is
+  signed ad hoc and not notarized: the workflow says so in its log (a warning), and the draft's
+  text tells people how to open it anyway (Privacy & Security > Open Anyway). With them it is
+  signed with the Developer ID, and the app and the disk image are notarized and stapled, so it
+  opens without any question.
+- **Keep a backup of the private key and its password**, outside the repository. Installed copies
+  accept only updates signed with that key: if it is lost, they can never update again, and
+  everyone has to download a new installer by hand.
+- Installed copies read `releases/latest/download/latest.json`, which follows GitHub's *latest*
+  release. Keep the desktop release the latest one: publish any other release (a website bundle,
+  say) as a pre-release or with "Set as the latest release" unticked (`gh release create
+  --latest=false`).
+- The installer isn't code-signed yet, so Windows SmartScreen warns about it ("More info", "Run
+  anyway"). Code signing (Windows, macOS) is separate from the updater's signature, which is always
+  required.
+
+**The Developer ID for macOS** needs a membership in the Apple Developer Program. Only the
+account holder can make the certificate. On a Mac:
+
+1. **The certificate.** Keychain Access > Certificate Assistant > Request a Certificate From a
+   Certificate Authority: your email, the name "Companions Developer ID", "Saved to disk". That
+   makes a private key in the login keychain and a `.certSigningRequest` file. Then on
+   [developer.apple.com/account](https://developer.apple.com/account): Certificates, IDs &
+   Profiles > Certificates > +, choose **Developer ID Application** (the G2 Sub-CA, as offered),
+   upload the request, download the `.cer` and open it. Keychain Access now lists "Developer ID
+   Application: <name> (<team ID>)" under My Certificates, with its key.
+2. **The .p12.** In Keychain Access > My Certificates, select that certificate > File > Export
+   Items, as `DeveloperID.p12`, with a new strong password. `base64 -i DeveloperID.p12 | pbcopy`
+   copies the secret `APPLE_CERTIFICATE`; the password is `APPLE_CERTIFICATE_PASSWORD`. Keep the
+   .p12 and its password with the updater key's backup, then delete other copies.
+3. **The notarization key.** On [appstoreconnect.apple.com](https://appstoreconnect.apple.com):
+   Users and Access > Integrations > App Store Connect API > Team Keys > + (the first time,
+   request access), the name "Companions notarization", access **Developer**, Generate. Download
+   `AuthKey_<key ID>.p8` (only possible once). The secrets: `APPLE_API_ISSUER` is the Issuer ID
+   above the table, `APPLE_API_KEY` the key's Key ID, `APPLE_API_PRIVATE_KEY` the whole .p8 file
+   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize. (An
+   Apple ID works instead: `APPLE_ID`, `APPLE_PASSWORD`, an app-specific password from
+   account.apple.com, and `APPLE_TEAM_ID` from the membership page.)
+4. **The secrets.** GitHub > the repository > Settings > Secrets and variables > Actions > New
+   repository secret, once for each of the five (or `gh secret set APPLE_CERTIFICATE` and paste).
+5. **Check** the next release's disk image: on another Mac, download it from the draft, open it and
+   start Companions from Applications; no question appears. `spctl -a -vv -t open --context
+   context:primary-signature Companions_<version>_universal.dmg` and `spctl -a -vv
+   /Applications/Companions.app` both say `source=Notarized Developer ID`. Apple's very first
+   notarization can take longer than usual; the job waits up to its hour.
+
+## Debug switches
+
+Environment variables, all off by default:
+
+- `COMPANIONS_DEBUG=log,freeze,awake,away`: `log` prints pointer events, hit regions,
+  click-through switches, worlds, moves between monitors, settings problems and every 10 s the
+  frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
+  handle for tests over the DevTools protocol; `freeze`
+  keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
+  input); `away` reports an hour of idle time, so they nap as if nobody were there.
+- `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
+- `COMPANIONS_DEBUG_CONFIG=<folder>`: keep `settings.json` there instead (tests, a clean start).
+- `COMPANIONS_DEBUG_COMPANIONS=clawd,chrome;terminal`: who is on each monitor at start (primary
+  first), instead of the saved list.
+- `COMPANIONS_DEBUG_SPLIT=1` or `=<file>`: show every monitor as two overlays (its halves), to try
+  wandering, dragging across and rebuilds on one screen. With a file: split while it exists; its
+  text `left` or `right` keeps only that half (the other one "unplugged").
+- `COMPANIONS_DEBUG_WANDER=<seconds>`: how often a companion may wander to another monitor.
+- `COMPANIONS_POLL_MS=8`: how often the cursor is sampled (milliseconds).
+- `COMPANIONS_DEBUG_FPS=30`: a cap on every frame rate (measurements).
+- `COMPANIONS_DEBUG_POWER=battery`, `saver`, `mains` or `display-off`, or `=<file>`: pretend that
+  power state (the file's text is read every second, so a test can switch; without it, the real
+  state).
+- `COMPANIONS_INSET=1`: pixels left uncovered at each monitor's bottom. Covering a monitor
+  exactly makes Windows think a full-screen app runs and hold back notifications.
+- `COMPANIONS_DEBUG_UPDATER=<url>`: read updates from this `latest.json` instead of the latest
+  release, also in a copy that isn't installed. Plain http only on this computer (`127.0.0.1`,
+  `localhost`); the signature is checked the same way. An address that can't be used turns
+  updates off for that run.
+- `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle before an update installs
+  (default 300).
+- `COMPANIONS_DEBUG_APPS=0`: no spots inside apps (measurements); a list keeps only some of
+  `desktop`, `taskbar`, `controls` (boxes), `edges` (the other free edges), `text`. With `COMPANIONS_DEBUG=log` their numbers go to the
+  log every 10 s (`{"kind":"apps"}`: calls in all, for the desktop's icons and for the taskbars,
+  time, the switches, windows passed over because their app is off, and what each window has and
+  how often it was called).
+  `COMPANIONS_DEBUG_PAGES_FRONT=<program>`, `=pid:<process id>` or `=<file>` (its text says it,
+  read every second; `none` for no window): pages switched on are read as if that window were the
+  one in front, and the window really in front never counts (tests on a computer in use: no
+  focus taken, and the pages of the apps in use never read). With `COMPANIONS_DEBUG=log` the
+  `apps` lines also say per window what it shows of the web (`web`) and what its page cost
+  (`page`: reads, calls, elements, whether cut short, spots), and in all (`page_reads`,
+  `page_calls`, `page_ms`).
+  `COMPANIONS_DEBUG_APPS_ICONS=always` reads the desktop's icons even where windows cover them
+  (tests on a desktop in use; on a Mac also while a setting hides them).
+- `COMPANIONS_DEBUG_AX_OFFER=<seconds>` (macOS): a companion offers the Accessibility permission
+  that many seconds after the companions appear instead of three minutes (still once per settings
+  folder: start with a fresh `COMPANIONS_DEBUG_CONFIG` to see it again, and without the
+  permission: Trying it without the permission, above).
+- `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
+  log says when it would have (tests on a Mac in use, where it would come to the front).
+
+## Layout
+
+- `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
+  idle), hit regions, the moves between monitors, a click that opens the settings and the
+  first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
+  `window.__TAURI__` is global.
+- `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
+  `tests/offer.test.mjs`).
+- `app/settings.html`, `settings.js`, `settings.css`: the settings window's page.
+- `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
+  which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`).
+- `app/store.js`: every page's view of the settings store.
+- `app/languages.js`: the runtime's languages for every page (the system's, and each language's
+  table from `i18n/`).
+- `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
+- `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
+  answers with `shown`, `overlay/mod.rs`).
+- `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
+  worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
+  (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
+  (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
+- `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
+  back when the settings window closes (`mod.rs`), where the app bundle is (`place.rs`: the build
+  output, Applications, a read-only volume, translocation), moving it into Applications
+  (`moving.rs`), the Accessibility permission (`accessibility.rs`: whether it is given, asking
+  for it, the offer). `src-tauri/Info.plist` (no
+  Dock icon) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
+  newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
+- `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one
+  module per system behind the same functions (`mod.rs` documents them; `windows.rs` and
+  `windows_session.rs`, the folder `macos/`). `spots.rs`: which spots inside apps are kept
+  (`choose`), which windows are looked into (`order`), how often they are looked for, where a
+  companion fits, and what in a window can be stood on (`window_spots`: boxes and every other free
+  edge, from a window's elements as `Part`s with a `Role`), shared by every system. `windows_apps/`:
+  finding them through UI Automation on a thread of its own (`uia.rs`; `controls.rs` what each
+  control is for the shared rules, a browser's own controls and web content; `page.rs` a web page's
+  visible part, when switched on; `icons.rs`; `taskbar.rs`). When a page is read and whether a
+  window counts as in front is shared (`spots::page_step`, `spots::Scroll`, `spots::join_page`,
+  `Snapshot::web`), so the Mac can fill it later. `macos/apps/`: the same through the Accessibility
+  API (`ax.rs` the calls, `observe.rs` apps' notifications, `controls.rs` the walk and the fields,
+  `text.rs` lines, `icons.rs` desktop icons, `dock.rs` the Dock's icons).
+- `src-tauri/src/cast.rs`: who is on screen and on which monitor, saving it, neighbours and
+  wandering (pure, tested).
+- `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the pages switched
+  on among them), and the list of apps companions have been in and apps that show web content
+  (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
+- `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
+- `src-tauri/src/updater.rs`: updates: looking, downloading, the quiet moment, installing.
+- `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
+  itself, or a development copy with an identity of its own), decided once at start.
+- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
+  Windows on uninstall).
+- `scripts/version.mjs`: the app's one version in five files (`npm run set-version`).
+- `scripts/icons.mjs`: every icon from one drawing (Bit, the app's face, a pixel popping off its
+  corner): `icons/` (icon.png, the PNG sizes, icon.ico with every small icon size, icon.icns) and
+  the website's favicon; `--template` prints the menu bar's one-color rows for `macos/mod.rs`.
+  `tests/icons.test.mjs` checks the files match the drawing. The Windows tray takes the .ico's
+  picture for the screen's small icon size (`tray.rs`), so it stays sharp.
+- `scripts/latest-json.mjs`: the release's `latest.json` from its updater signatures (the release
+  workflow; tested in `tests/latest-json.test.mjs`).
+- `src-tauri/src/geometry.rs`: the one rectangle type.
+- `capabilities/overlay.json` and `capabilities/settings.json` allow each page only the commands
+  it uses.

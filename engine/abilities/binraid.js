@@ -1,0 +1,165 @@
+// Raiding the bin (the raccoon): with Binny about and free, it tiptoes over, has a quick look round,
+// hops up onto Binny's rim (Binny opens wide, eyes wide) and dives in head first. Binny rocks and
+// rattles while out it all comes, flying over the rim: crumpled paper, an apple core, a fish bone.
+// Then up it pops, a banana peel on its head, very pleased with itself, and hops down. Binny looks
+// at the mess. With no Binny about, it raids a trash can of its own (trashcan.js) the same way.
+//
+// raid() is the raid itself, with both run tokens (the raccoon's first), for the gallery.
+
+import { clockNow } from '../clock.js';
+import { env, wait, animate, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
+import { setShape } from '../companion.js';
+import { hooks, standHere, lookAround } from '../acts.js';
+import { gatherings } from '../activity.js';
+import { hopTo, travelTo } from '../travel.js';
+import { props } from '../stage.js';
+import { blit } from '../pixels.js';
+import { say } from '../speech.js';
+import * as fx from '../particles.js';
+import { friendNow } from './bitride.js';
+import { comeBeside } from './gatherflowers.js';
+import { roomBeside } from './roombeside.js';
+import { mouthOf, paperBall, CRUMPLE, PAPER_BITS } from './burp.js';
+import { APPLE } from './snack.js';
+import { peelOn } from './bananapeel.js';
+import { canProp, rimOf, clatter, rattle, lidOff, lidOn } from './trashcan.js';
+import { turnTo } from './jump.js';
+
+const AGAIN = 3 * 60000;         // a raid on Binny at most once in this long (ms), at normal activity
+const BONE = [[-2, -1, '#E9E4D8'], [-1, -1, '#E9E4D8'], [0, -1, '#E9E4D8'], [1, -1, '#E9E4D8'], [-1, -2, '#E9E4D8'], [0, -2, '#E9E4D8'],
+  [-1, 0, '#E9E4D8'], [0, 0, '#E9E4D8'], [2, -2, '#D9D2C2'], [2, 0, '#D9D2C2'], [3, -1, '#D9D2C2'], [-3, -2, '#D9D2C2'], [-3, 0, '#D9D2C2']];
+const TRASH = [null, null, 'core', null, 'bone'];   // what flies out, in turn (null: crumpled paper)
+
+// Out it flies, from the rim (x, y), over to land on the ground beside it (side), and lies there.
+function toss(me, from, ground, side, kind) {
+  const art = kind === 'core' ? APPLE[3] : kind === 'bone' ? BONE : CRUMPLE;
+  const ball = paperBall(me, from.x, from.y, art), x1 = from.x + side * rand(9, 16) * me.s, t0 = clockNow(), ms = rand(520, 700);
+  ball.draw = now => {
+    const t = Math.min(1, (now - t0) / ms), ctx = env.ctx, keep = ctx.globalAlpha;
+    ball.x = lerp(from.x, x1, t); ball.y = lerp(from.y, ground(), t) - 10 * me.s * Math.sin(Math.PI * t);
+    ctx.globalAlpha = keep * ball.alpha;
+    blit(art, ball.x, ball.y, me.s, now, null);
+    ctx.globalAlpha = keep;
+  };
+  props.add(ball);
+  return ball;
+}
+
+// The raid on a bin: `bin` has top() (where it goes in), open(on) and rock(t), its ground and
+// whether it's a friend.
+async function rummage(g, bin) {
+  const me = g.me, p = me.pose, s = me.s, mess = [];
+  // A look round: nobody watching?
+  for (const e of ['left', 'right']) { p.eyes = e; await wait(300, g); }
+  p.eyes = 'center';
+  // Up onto the rim, and in it dives, head first.
+  setShape(me, 'normal', 'front');
+  bin.open(true);
+  me.anchor = null; me.moving = true;
+  await hopTo(() => bin.top(), g);
+  p.eyes = 'down';
+  await animate(380, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = easeInOut(t); });
+  me.alpha = 0;
+  // Rummage, rummage: the bin rocks, and out it all comes.
+  for (let k = 0; k < TRASH.length; k++) {
+    await animate(260, g, t => bin.rock(t));
+    const q = bin.top();
+    mess.push(toss(me, { x: q.x, y: q.y - s }, bin.ground, k % 2 ? 1 : -1, TRASH[k]));
+    fx.burst(q.x, q.y, s, PAPER_BITS, 3, 6, 20, 240);
+  }
+  bin.rock(1);
+  await wait(200, g);
+  // Up it pops, a banana peel on its head.
+  Object.assign(me, { alpha: 1, sink: 1 });
+  const peel = peelOn(me, 7000);
+  peel.owner = null;                                  // (it keeps wearing it after the raid)
+  await animate(300, g, t => { const q = bin.top(); me.x = q.x; me.y = q.y; me.sink = 1 - 0.6 * easeOut(t); });
+  p.eyes = 'closed';
+  fx.heart(me.x, me.y - 12 * s, s);
+  await wait(500, g);
+  p.eyes = 'center';
+  return { mess, peel };
+}
+
+// Hops down from the bin onto `spot`, and the mess fades away after a while.
+async function hopDown(g, spot, mess) {
+  const me = g.me;
+  await animate(160, g, t => { me.sink = 0.4 * (1 - t); });
+  me.sink = 0;
+  await travelTo(spot, g, 'hop');
+  await wait(900, g);
+  await animate(400, g, t => { for (const m of mess) m.alpha = 1 - t; });
+  for (const m of mess) props.delete(m);
+}
+
+// The raid on Binny, with both run tokens (the raccoon's first).
+export async function raid(gR, gB) {
+  const R = gR.me, B = gB.me, s = R.s;
+  const side = await comeBeside(gR, gB, Math.ceil((R.shapes.normal.bw + B.shapes.normal.bw) / 2) + 3);
+  if (!side) return;
+  const back = { ledge: R.anchor.ledge, dx: R.anchor.dx, rest: 'stand' };
+  turnTo(R, -side);
+  try {
+    const bin = {
+      top: () => mouthOf(B),
+      ground: () => B.y,
+      open: on => { B.pose.variant = on ? 'open' : null; B.pose.eyes = on ? 'wide' : 'center'; },
+      rock: t => { B.rotAround = 'feet'; B.rot = t >= 1 ? 0 : 0.1 * Math.sin(t * Math.PI * 2); },
+    };
+    const { mess } = await rummage(gR, bin);
+    bin.open(false);
+    const down = hopDown(gR, back, mess);
+    down.catch(() => {});
+    // Binny looks at the mess, and at the raccoon.
+    B.pose.eyes = side > 0 ? 'left' : 'right';
+    await wait(500, gB);
+    await say(gB, '?', 900);
+    await down;
+  } finally {
+    Object.assign(B, { rot: 0, rotAround: 'feet' });
+    Object.assign(B.pose, { variant: null, eyes: 'center' });
+    Object.assign(R, { sink: 0, alpha: 1 });
+  }
+}
+
+// The raid on a trash can of its own, put down beside it.
+async function ownCan(g) {
+  const me = g.me, s = me.s, room = roomBeside(me, 15, { gap: 1 });
+  if (!room) { await lookAround(g); return; }
+  const back = { ledge: me.anchor.ledge, dx: me.anchor.dx, rest: 'stand' };
+  const can = canProp(me, room.ledge, room.x);
+  can.alpha = 0;
+  try {
+    await clatter(g, can);
+    turnTo(me, room.side);
+    await lidOff(g, can, room.side);
+    const bin = {
+      top: () => rimOf(can),
+      ground: () => can.y,
+      open: () => {},
+      rock: t => { can.tip = t >= 1 ? 0 : 0.1 * Math.sin(t * Math.PI * 2); },
+    };
+    const { mess } = await rummage(g, bin);
+    await hopDown(g, back, mess);
+    await lidOn(g, can);
+    await clatter(g, can, false);
+  } finally {
+    props.delete(can);
+    Object.assign(me, { sink: 0, alpha: 1 });
+  }
+}
+
+export default {
+  label: 'Raids the bin',
+  partners: ['recycle-bin'],
+  async idle(g) {
+    const me = g.me;
+    standHere(me);
+    if (!me.anchor) return;
+    const due = !me.idle || clockNow() - (me.raidedAt ?? -Infinity) > AGAIN * gatherings().wait;
+    const binny = due && (await friendNow(g, 'recycle-bin'));
+    if (binny && hooks.playWith?.(me, [binny], ([gR, gB]) => raid(gR, gB))) { me.raidedAt = clockNow(); return; }   // together from here
+    if (!due && chance(0.5)) { await lookAround(g); return; }
+    await ownCan(g);
+  },
+};

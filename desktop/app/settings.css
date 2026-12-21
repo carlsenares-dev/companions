@@ -1,0 +1,183 @@
+/* The settings window's page. The menu (ui/panel.js) fills it and puts its theme on <html> too
+   (ui/theme.js), so the page and the app's own parts in App settings take the same tokens:
+   var(--frame), var(--well), var(--acc) … The colors before the menu is there match its Blue. */
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+html {
+  background: #DCE7F2;
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    background: #0A1420;
+  }
+}
+
+html.companions-theme {
+  background: var(--frame);
+}
+
+#panel {
+  height: 100%;
+}
+
+/* App settings › Where companions go: a switch for each place, and under "Inside apps" a switch
+   for every app companions have been in, with its icon. */
+.companion-settings .place {
+  padding: 7px 0;
+}
+
+/* Lined up under the text of "Inside apps" (its switch is 34px wide, 10px before its text). */
+.companion-settings .hint.apps-hint {
+  margin: 2px 0 6px 44px;
+}
+
+.companion-settings .apps {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 4px 44px;
+}
+
+.companion-settings .apps.dim {
+  opacity: .45;
+}
+
+.companion-settings .app {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--well);
+}
+
+.companion-settings .app .labeled {
+  min-width: 0;
+}
+
+.companion-settings .app .labeled-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.companion-settings .app .labeled-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-settings .apps .sw:disabled {
+  cursor: default;
+}
+
+/* An app that shows web content: a browser's switch for its pages on the right, and the line
+   about what reading a page costs under it. */
+.companion-settings .app .pages {
+  margin-left: auto;
+}
+
+.companion-settings .app .cost {
+  flex-basis: 100%;
+  margin: 0 0 2px 44px;
+  font-size: 12px;
+}
+
+.companion-settings .appicon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.companion-settings .appicon.letter {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--line-2);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* macOS: the row for the Accessibility permission (access.js): its title and sentence, and its
+   button on the right; the section's only content until it is given, then below the switches,
+   quiet. Pointed out for a moment when a companion's offer opens the window here. */
+.companion-settings .access-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--acc-soft);
+  box-shadow: 0 0 0 1px var(--acc-line);
+}
+
+.companion-settings .access-row:has(button.quiet) {
+  background: var(--well);
+  box-shadow: none;
+}
+
+.companion-settings .access-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.companion-settings .access-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.companion-settings .access-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--live);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.companion-settings .access-on::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.companion-settings .access-text .hint {
+  margin: 3px 0 0;
+}
+
+.companion-settings .access-row button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-weight: 600;
+}
+
+.companion-settings .access-row button.quiet {
+  background: none;
+  color: var(--acc-text);
+}
+
+.companion-settings .access-row.flash {
+  animation: access-flash 2.4s ease-out;
+}
+
+@keyframes access-flash {
+  0%, 35% { box-shadow: 0 0 0 3px var(--acc); }
+  100% { box-shadow: 0 0 0 1px var(--acc-line); }
+}

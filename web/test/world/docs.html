@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A docs site</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body class="docs">
+<header class="docs-bar" id="bar"><span class="logo">Riverkit</span><input id="search" type="search" placeholder="Search docs"><span class="links"><a href="#">Guide</a> <a href="#">API</a> <a href="#">Blog</a></span></header>
+<nav class="docs-side" id="side" aria-label="Docs">
+<h4>Getting started</h4>
+<ul><li><a href="#" class="on">Introduction</a></li><li><a href="#">Install</a></li><li><a href="#">First river</a></li><li><a href="#">Configuration</a></li></ul>
+<h4>Guides</h4>
+<ul><li><a href="#">Reading books</a></li><li><a href="#">Writing back</a></li><li><a href="#">Mist</a></li><li><a href="#">Herons</a></li><li><a href="#">Shelves</a></li></ul>
+<h4>Reference</h4>
+<ul><li><a href="#">river.read()</a></li><li><a href="#">river.rest()</a></li><li><a href="#">page.words</a></li><li><a href="#">isWet()</a></li></ul>
+</nav>
+<main class="docs-main" id="main">
+<h1 id="title">Introduction</h1>
+<p>Riverkit reads books for you, slowly. This page explains how it works and how to start.</p>
+<div class="callout" id="note"><strong>Note.</strong> Riverkit needs water. It will not run in the desert.</div>
+<h2 id="install">Install<a class="anchor" href="#install">#</a></h2>
+<p>Install it with your package manager:</p>
+<pre><code>npm install riverkit</code></pre>
+<p>Then import it where you need it.</p>
+<h2 id="first">Your first river<a class="anchor" href="#first">#</a></h2>
+<p>A river needs a source and a book. Give it both and call <code>read()</code>.</p>
+<pre><code>import { river } from 'riverkit';
+river.read(book).then(page =&gt; console.log(page.words));</code></pre>
+<h3 id="options">Options<a class="anchor" href="#options">#</a></h3>
+<table>
+<tr><th>Option</th><th>Default</th><th>What it does</th></tr>
+<tr><td>speed</td><td>slow</td><td>How fast pages turn</td></tr>
+<tr><td>wet</td><td>true</td><td>Only words with water</td></tr>
+</table>
+<div class="callout warn"><strong>Careful.</strong> Fast rivers forget what they read.</div>
+<h2 id="next">Next steps<a class="anchor" href="#next">#</a></h2>
+<ul><li>Read the guide on shelves.</li><li>Teach the heron.</li><li>Write back.</li></ul>
+<p>That is all you need for now.</p>
+</main>
+<aside class="toc" id="toc"><h4>On this page</h4><a href="#install">Install</a><a href="#first">Your first river</a><a href="#options">Options</a><a href="#next">Next steps</a></aside>
+<script type="module" src="host.js"></script>
+</body>
+</html>

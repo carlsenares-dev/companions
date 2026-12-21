@@ -1,0 +1,68 @@
+{
+  "id": "clawd",
+  "name": "Clawd",
+  "group": "Mascots",
+  "about": "The crab from Claude Code's start screen.",
+  "body": {
+    "kind": "block",
+    "eyes": {
+      "style": "notch"
+    }
+  },
+  "colors": {
+    "body": "#D77757",
+    "eye": "#211A16"
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "babies": true,
+  "shapes": {
+    "normal": [
+      12,
+      4,
+      1
+    ],
+    "squash": [
+      13,
+      3,
+      1
+    ],
+    "stretch": [
+      10,
+      5,
+      1
+    ],
+    "tall": [
+      10,
+      5,
+      2
+    ],
+    "side": [
+      9,
+      4,
+      1
+    ],
+    "sideSquash": [
+      10,
+      3,
+      1
+    ],
+    "lean": [
+      7,
+      6,
+      2
+    ],
+    "lie": [
+      13,
+      3,
+      0
+    ]
+  },
+  "bed": true,
+  "does": {
+    "party.host": true,
+    "basketball.throw": true
+  }
+}

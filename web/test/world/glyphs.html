@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glyphs fixture</title>
+<link rel="stylesheet" href="glyphs.css">
+<script type="module" src="host.js"></script>
+</head>
+<body>
+<!-- Headings and line ends in several fonts and line heights, for the check that companions on them
+     change no text pixel (check-world.mjs, "glyphs"). Nothing on the page but text on white, and
+     room above each spot for a tall companion. -->
+<main class="grid">
+<section>
+  <h1 id="g-accents" class="sans tight">Élan Åsa</h1>
+  <h2 id="g-serif" class="serif">Fjord d'Île</h2>
+  <p id="g-line" class="sans-text">A short line ends here.</p>
+  <p id="g-wide1" class="serif-text">Its Schifffahrt</p>
+</section>
+<section>
+  <h2 id="g-demo" class="demo-h2">What they do</h2>
+  <h1 id="g-title" class="demo-h1">Companions</h1>
+  <p id="g-two" class="serif-text roomy">A paragraph with a long first line,<br>then a short one.</p>
+  <p id="g-wide2" class="sans-text">The whale ends this line.</p>
+</section>
+<section>
+  <h3 id="g-loose" class="times loose">Flight of ÅÉ dlf</h3>
+  <h2 id="g-caps" class="caps">Shipping notes</h2>
+  <ul class="sans-text"><li id="g-item">Löffel, Äpfel</li></ul>
+  <p id="g-wide3" class="serif-text">Horns and a long tail</p>
+</section>
+<section>
+  <h2 id="g-mixed" class="arial">Use <code>data-size</code> <em>well</em></h2>
+  <blockquote id="g-quote" class="serif">“Quietly fine.”</blockquote>
+  <nav id="g-nav" class="links"><a href="#">Docs</a> <a href="#">Ångström</a> <a href="#">Help</a></nav>
+  <p id="g-wide4" class="sans-text">Wings at the end.</p>
+</section>
+</main>
+</body>
+</html>

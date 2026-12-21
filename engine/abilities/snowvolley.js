@@ -1,0 +1,128 @@
+// Snowballs at a pest (the Snowman), never the same move twice running: one scooped up, patted
+// round and thrown in an arc (snowball.js); a quick volley of three little ones flicked from a twig
+// hand; or a big one rolled along the ground, growing as he pushes it, and given a shove so it bowls
+// the pest over and bursts. They all fly or roll at it from afar, so in a duel he keeps his distance
+// ("range": "far"); a big one only rolls along the surface he's on, so when the other isn't on it he
+// throws instead.
+
+import { wait, animate, clamp, rand, weighted, easeOut, lerp } from '../core.js';
+import { setShape, pulse, handPoint } from '../companion.js';
+import { killMite, standHere } from '../acts.js';
+import { baseOf } from '../travel.js';
+import { props } from '../stage.js';
+import snowball, { snowballProp, lob, splat, bigSnowball } from './snowball.js';
+
+// A volley: three little snowballs, flicked one after another from the twig hand nearer the pest.
+const volley = {
+  label: 'A volley of snowballs',
+  async attack(g, mite) {
+    const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L';
+    let ball = null;
+    try {
+      setShape(me, 'normal', 'front');
+      p.eyes = dir > 0 ? 'right' : 'left';
+      for (let k = 0; k < 3; k++) {
+        // Up comes a twig with a little snowball, and flick.
+        p[arm] = 'up';
+        ball = snowballProp(me, { size: 1, held: () => handPoint(me, hand) });
+        await wait(170, g);
+        p[arm] = 'hold';
+        pulse(me, 'stretch');
+        const to = { x: mite.x + (2 - k) * rand(-1, 1) * s, y: mite.y - 2 * s }, from = handPoint(me, hand), far = Math.abs(to.x - from.x) / s;
+        await lob(g, ball, from, to, clamp(far * 11, 240, 520), clamp(far * 0.15, 3, 9));
+        mite.hit = 1;
+        splat(ball.x, ball.y, s, { power: 0.6 });
+        props.delete(ball); ball = null;
+        p[arm] = 'side';
+        if (k < 2) { await wait(90, g); mite.hit = 0; }
+      }
+      splat(mite.x, mite.y - 2 * s, s, { ground: { x: mite.x, y: mite.y } });
+      killMite(mite);
+      await wait(250, g);
+    } finally {
+      if (ball) props.delete(ball);
+      Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
+    }
+  },
+};
+
+// Is the pest (or the other, in a duel) on the surface it's on, so a ball can roll there?
+function sameSurface(me, mite) {
+  const mine = me.anchor && baseOf(me.anchor), theirs = mite.foe ? mite.foe.anchor && baseOf(mite.foe.anchor) : mite.ledge;
+  return !!mine && !!theirs && mine === theirs && !!mine.geom();
+}
+
+// A big one: side-on, he pushes a snowball along in front of him (it grows as it rolls), gives it a
+// shove, and it rolls on by itself and bowls the pest over.
+const BIG = 5;                   // its radius at the end, his pixels
+const bigball = {
+  label: 'Bowls a big snowball',
+  async attack(g, mite) {
+    if (!sameSurface(g.me, mite)) return snowball.attack(g, mite);
+    const me = g.me, p = me.pose, s = me.s, dir = Math.sign(mite.x - me.x) || 1, ledge = baseOf(me.anchor);
+    const ground = () => ledge.geom()?.y ?? me.y;
+    const ball = bigSnowball(me, { r: 1.5, x: me.x + dir * 11 * s, y: ground() });
+    const moving = me.moving;
+    try {
+      setShape(me, 'side', 'side', dir);
+      await wait(200, g);
+      // He pushes it along a little, and it grows (his spot goes along).
+      p.armR = 1.3;
+      me.moving = true;
+      const x0 = ball.x, push = 8 * s;
+      await animate(1100, g, t => {
+        ball.r = lerp(1.5, BIG, t);
+        ball.x = x0 + dir * (push * t + (ball.r - 1.5) * s);
+        ball.angle = dir * (ball.x - x0) / (3 * s);
+        me.x = ball.x - dir * (9 + ball.r) * s;
+        me.jump = Math.abs(Math.sin(t * 3 * Math.PI)) * 0.8 * s;
+      });
+      me.jump = 0;
+      const q = ledge.geom();
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      me.moving = moving;
+      // A shove, and off it rolls by itself.
+      p.armR = 'hold';
+      pulse(me, 'sideSquash');
+      const x1 = ball.x, to = mite.x - dir * (BIG - 1) * s, a0 = ball.angle;
+      await animate(clamp(Math.abs(to - x1) / (60 * s), 0.25, 1.2) * 1000, g, t => {
+        ball.x = lerp(x1, to, easeOut(t)); ball.y = ground();
+        ball.angle = a0 + dir * (ball.x - x1) / (BIG * s);
+      });
+      // Strike! The pest's bowled over and the ball bursts.
+      mite.hit = 1;
+      splat(ball.x, ball.y - BIG * s, s, { ground: { x: ball.x, y: ball.y }, power: 1.3 });
+      props.delete(ball);
+      killMite(mite);
+      p.armR = 'side';
+      await wait(300, g);
+      setShape(me, 'normal', 'front');
+      await wait(150, g);
+    } finally {
+      props.delete(ball);
+      me.jump = 0; me.moving = moving;
+      p.armR = 'side';
+    }
+  },
+};
+
+// Each move: how likely it is on a pest, and in a duel.
+export const MOVES = [
+  { id: 'throw', move: snowball, pest: 3, duel: 1.2 },
+  { id: 'volley', move: volley, pest: 2, duel: 1.6 },
+  { id: 'bigball', move: bigball, pest: 2, duel: 1 },
+];
+
+export default {
+  label: 'Snowballs',
+  range: 'far',
+  moves: MOVES,
+  showcase: MOVES.map(m => [m.move.label, m.move.attack]),
+  async attack(g, mite) {
+    const me = g.me;
+    standHere(me);                                         // (up off an edge it sat on)
+    const m = weighted(MOVES, ({ id, pest }) => (id === me.lastMove ? 0 : pest));
+    me.lastMove = m.id;
+    await m.move.attack(g, mite);
+  },
+};

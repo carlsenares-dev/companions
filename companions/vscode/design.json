@@ -1,0 +1,132 @@
+{
+  "id": "vscode",
+  "name": "Codi",
+  "group": "Apps",
+  "about": "VS Code, brought to life: the blue ribbon with its eyes on the bar. It writes code in a little editor and runs it, debugs pests (breakpoint, squiggle, quick fix), gets around by cutting and pasting itself and dims like a screen to sleep, its z's in a code comment.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".........DLL...",
+      "........DDLLLL.",
+      ".......DDDLLLLL",
+      ".M....DDDDLLLLL",
+      "MMM..DDDD.LLLLL",
+      ".MMMDDDD..LLLLL",
+      "..MMMDD...LLLLL",
+      "..MMMMM...LLLLL",
+      ".DDDMMMM..LLLLL",
+      "DDD..MMMM.LLLLL",
+      ".D....MMMMLLLLL",
+      ".......MMMLLLLL",
+      "........MMLLLLL",
+      ".........MLLLL."
+    ],
+    "palette": {
+      "L": "#23A8F1",
+      "M": "#0084CF",
+      "D": "#0070B4"
+    },
+    "main": "L",
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          10,
+          5
+        ],
+        [
+          13,
+          5
+        ]
+      ]
+    },
+    "arms": {
+      "row": 9,
+      "color": "#3C4A57"
+    },
+    "legs": {
+      "cols": [
+        10,
+        13
+      ],
+      "color": "#3C4A57"
+    },
+    "head": {
+      "cols": [
+        9,
+        14
+      ],
+      "top": 0
+    },
+    "dress": [
+      "L"
+    ],
+    "side": {
+      "art": [
+        "....DLL...",
+        "...DDLLLL.",
+        "..DDDLLLLL",
+        "M.DDDLLLLL",
+        "MMDD.LLLLL",
+        ".MD..LLLLL",
+        "..M..LLLLL",
+        ".MD..LLLLL",
+        "DDMM.LLLLL",
+        "D.MMMLLLLL",
+        "...MMLLLLL",
+        "....MLLLLL",
+        "....MLLLLL",
+        ".....LLLL."
+      ],
+      "eyes": [
+        [
+          7,
+          5
+        ]
+      ],
+      "legs": [
+        6,
+        8
+      ],
+      "armRow": 9,
+      "back": {
+        "col": 2,
+        "rows": [
+          2,
+          11
+        ]
+      },
+      "head": {
+        "cols": [
+          5,
+          9
+        ],
+        "top": 0
+      }
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "moves": {
+    "travel": [
+      "cutpaste"
+    ],
+    "attack": "quickfix",
+    "sleep": "sleepmode",
+    "idle": [
+      "coding"
+    ]
+  },
+  "skins": {
+    "insiders": {
+      "label": "Insiders",
+      "colors": {
+        "L": "#2BC4A4",
+        "M": "#00A383",
+        "D": "#008A70"
+      }
+    }
+  }
+}

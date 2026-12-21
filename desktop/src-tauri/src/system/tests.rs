@@ -1,0 +1,477 @@
+//! `to_world` with made-up desktops: two monitors (a 100 % primary, a 125 % laptop to its left),
+//! taskbars on every side, windows across, beyond and off monitors.
+
+use super::*;
+
+const PRIMARY: &str = r"\\.\DISPLAY5";
+const LAPTOP: &str = r"\\.\DISPLAY1";
+
+fn primary(work: Rect) -> Monitor {
+    Monitor {
+        id: PRIMARY.into(),
+        primary: true,
+        bounds: Rect::new(0, 0, 1920, 1080),
+        work,
+        scale: 1.0,
+        dpr: 1.0,
+        cutouts: Vec::new(),
+    }
+}
+
+/// 1920x1080 physical at 125 %, left of the primary and 120 px lower: negative x, offset y.
+fn laptop() -> Monitor {
+    Monitor {
+        id: LAPTOP.into(),
+        primary: false,
+        bounds: Rect::new(-1920, 120, 0, 1200),
+        work: Rect::new(-1920, 120, 0, 1140),
+        scale: 1.25,
+        dpr: 1.25,
+        cutouts: Vec::new(),
+    }
+}
+
+fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
+    AppWindow { id, pid: 1000 + id as u32, owner: "app.exe".into(), class: "AppClass".into(), bounds, z }
+}
+
+fn bar(id: u64, monitor: &str, bounds: Rect, edge: Edge, auto_hide: bool, z: u32) -> Taskbar {
+    Taskbar { id, monitor: monitor.into(), bounds, edge, auto_hide, z }
+}
+
+fn desktop(monitors: Vec<Monitor>, windows: Vec<AppWindow>, taskbars: Vec<Taskbar>) -> Snapshot {
+    Snapshot { monitors, windows, taskbars, foreground: None, active: None, fullscreen: Vec::new(), spots: Vec::new(), web: Vec::new() }
+}
+
+/// Both monitors with their bottom taskbars (z 50 and 49, in front of every window).
+fn two_monitors(windows: Vec<AppWindow>) -> Snapshot {
+    desktop(
+        vec![primary(Rect::new(0, 0, 1920, 1032)), laptop()],
+        windows,
+        vec![
+            bar(0xb0, PRIMARY, Rect::new(0, 1032, 1920, 1080), Edge::Bottom, false, 50),
+            bar(0xb1, LAPTOP, Rect::new(-1920, 1140, 0, 1200), Edge::Bottom, false, 49),
+        ],
+    )
+}
+
+fn surface<'a>(world: &'a World, id: &str) -> Option<&'a Surface> {
+    world.surfaces.iter().find(|s| s.id == id)
+}
+
+fn occluder<'a>(world: &'a World, id: &str) -> Option<&'a Occluder> {
+    world.occluders.iter().find(|o| o.id == id)
+}
+
+#[track_caller]
+fn near(actual: f64, expected: f64) {
+    assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
+}
+
+#[track_caller]
+fn edge(world: &World, id: &str, x1: f64, x2: f64, y: f64) {
+    let s = surface(world, id).unwrap_or_else(|| panic!("no surface {id}"));
+    near(s.x1, x1);
+    near(s.x2, x2);
+    near(s.y, y);
+}
+
+#[track_caller]
+fn rect_of(world: &World, id: &str, l: f64, t: f64, r: f64, b: f64) {
+    let o = occluder(world, id).unwrap_or_else(|| panic!("no occluder {id}"));
+    near(o.l, l);
+    near(o.t, t);
+    near(o.r, r);
+    near(o.b, b);
+}
+
+#[test]
+fn mixed_dpi_and_a_negative_origin() {
+    // 400x400 physical, 200 px in from the laptop's left and top.
+    let snap = two_monitors(vec![win(10, 3, Rect::new(-1720, 320, -1320, 720))]);
+    let world = to_world(&snap, LAPTOP, 4.0).unwrap();
+    assert_eq!(world.viewport, Viewport { width: 1536.0, height: 864.0, dpr: 1.25 });
+    edge(&world, "win:a:top", 160.0 + 4.0, 480.0 - 4.0, 160.0);
+    let s = surface(&world, "win:a:top").unwrap();
+    assert_eq!((s.owner_id.as_str(), s.kind, s.weight), ("win:a", "edge", 2.0));
+    rect_of(&world, "win:a", 160.0, 160.0, 480.0, 480.0);
+    assert_eq!(occluder(&world, "win:a").unwrap().z, 3);
+
+    let main = to_world(&snap, PRIMARY, 4.0).unwrap();
+    assert_eq!(main.viewport, Viewport { width: 1920.0, height: 1080.0, dpr: 1.0 });
+    assert!(surface(&main, "win:a:top").is_none() && occluder(&main, "win:a").is_none());
+}
+
+#[test]
+fn a_window_across_both_monitors_is_on_both() {
+    let snap = two_monitors(vec![win(0x2a, 1, Rect::new(-300, 200, 300, 600))]);
+
+    // Laptop: from 300 px before its right edge, clipped there without an inset.
+    let laptop = to_world(&snap, LAPTOP, 4.0).unwrap();
+    edge(&laptop, "win:2a:top", 1296.0 + 4.0, 1536.0, 64.0);
+    rect_of(&laptop, "win:2a", 1296.0, 64.0, 1536.0, 384.0);
+
+    // Primary: the other 300 px, from x = 0.
+    let main = to_world(&snap, PRIMARY, 4.0).unwrap();
+    edge(&main, "win:2a:top", 0.0, 296.0, 200.0);
+    rect_of(&main, "win:2a", 0.0, 200.0, 300.0, 600.0);
+}
+
+#[test]
+fn z_order_becomes_z_with_the_front_highest() {
+    let snap = two_monitors(vec![
+        win(1, 3, Rect::new(100, 100, 600, 500)), // front
+        win(2, 2, Rect::new(300, 200, 900, 700)),
+        win(3, 1, Rect::new(500, 300, 1200, 900)), // back
+    ]);
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let z = |id: &str| occluder(&world, id).unwrap().z;
+    assert!(z("win:1") > z("win:2") && z("win:2") > z("win:3"));
+    assert!(z("taskbar:b0") > z("win:1"));
+    // Every window keeps its own edge; the engine decides which parts are hidden.
+    assert_eq!(world.surfaces.len(), 3);
+    edge(&world, "win:3:top", 500.0, 1200.0, 300.0);
+}
+
+#[test]
+fn edges_and_rectangles_are_clipped_to_the_monitor() {
+    let snap = desktop(
+        vec![primary(Rect::new(0, 0, 1920, 1080))],
+        vec![
+            win(1, 2, Rect::new(1800, 300, 2200, 600)), // sticks out on the right (no monitor there)
+            win(2, 1, Rect::new(200, -50, 700, 400)),   // its top is above the monitor
+        ],
+        Vec::new(),
+    );
+    let world = to_world(&snap, PRIMARY, 4.0).unwrap();
+    edge(&world, "win:1:top", 1804.0, 1920.0, 300.0);
+    rect_of(&world, "win:1", 1800.0, 300.0, 1920.0, 600.0);
+    assert!(surface(&world, "win:2:top").is_none());
+    rect_of(&world, "win:2", 200.0, 0.0, 700.0, 400.0);
+}
+
+#[test]
+fn inset_trims_both_ends_and_drops_edges_too_short() {
+    let snap = desktop(
+        vec![primary(Rect::new(0, 0, 1920, 1080))],
+        vec![win(1, 2, Rect::new(100, 100, 106, 300)), win(2, 1, Rect::new(400, 100, 800, 300))],
+        Vec::new(),
+    );
+    let world = to_world(&snap, PRIMARY, 4.0).unwrap();
+    assert!(surface(&world, "win:1:top").is_none(), "6 px wide minus 2 x 4 px");
+    assert!(occluder(&world, "win:1").is_some(), "it still hides what is behind it");
+    edge(&world, "win:2:top", 404.0, 796.0, 100.0);
+
+    for inset in [0.0, -3.0, f64::NAN] {
+        let world = to_world(&snap, PRIMARY, inset).unwrap();
+        edge(&world, "win:1:top", 100.0, 106.0, 100.0);
+        edge(&world, "win:2:top", 400.0, 800.0, 100.0);
+    }
+}
+
+#[test]
+fn the_floor_counts_less_than_any_place_on_a_window_or_the_desktop() {
+    // The lightest of each: a window's top, a list row's short edge, a line's end, one of the
+    // most desktop icons there can be.
+    let lightest = [EDGE_WEIGHT, spots::WEIGHT_ITEM * 0.75, spots::WEIGHT_LINE, spots::WEIGHT_ICONS / spots::MAX_ICONS as f64];
+    assert!(lightest.iter().all(|&w| FLOOR_WEIGHT < w), "{lightest:?}");
+    let snap = two_monitors(Vec::new());
+    assert_eq!(to_world(&snap, PRIMARY, 0.0).unwrap().floor.weight, FLOOR_WEIGHT);
+}
+
+#[test]
+fn the_top_of_a_bottom_taskbar_is_the_floor() {
+    let snap = two_monitors(vec![win(1, 1, Rect::new(0, 0, 1920, 1032))]); // maximized
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1032.0, z: 50, weight: FLOOR_WEIGHT });
+    assert!(world.surfaces.iter().all(|s| !s.id.starts_with("taskbar")), "not a surface");
+    // It still hides what is behind it, but not the point under a companion's feet
+    // (engine/world.js visibleOn checks floor y + 1).
+    let t = occluder(&world, "taskbar:b0").unwrap();
+    assert_eq!((t.l, t.r, t.b, t.z), (0.0, 1920.0, 1080.0, 50));
+    assert!(t.t > world.floor.y + 1.0 && t.t <= world.floor.y + 2.0);
+
+    // The laptop's own taskbar, at 125 %.
+    let laptop = to_world(&snap, LAPTOP, 0.0).unwrap();
+    assert_eq!(laptop.floor, Floor { x1: 0.0, x2: 1536.0, y: 816.0, z: 49, weight: FLOOR_WEIGHT });
+    rect_of(&laptop, "taskbar:b1", 0.0, 818.0, 1536.0, 864.0);
+}
+
+#[test]
+fn a_top_taskbar_leaves_the_floor_at_the_bottom() {
+    let snap = desktop(
+        vec![primary(Rect::new(0, 48, 1920, 1080))],
+        vec![win(1, 1, Rect::new(100, 100, 500, 400))],
+        vec![bar(0xb0, PRIMARY, Rect::new(0, 0, 1920, 48), Edge::Top, false, 2)],
+    );
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    // Two pixels up: the engine counts feet on the last row as off screen.
+    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1078.0, z: 3, weight: FLOOR_WEIGHT });
+    rect_of(&world, "taskbar:b0", 0.0, 0.0, 1920.0, 48.0);
+    assert!(world.surfaces.iter().all(|s| !s.id.starts_with("taskbar")));
+}
+
+#[test]
+fn a_left_taskbar_shortens_the_floor() {
+    let snap = desktop(
+        vec![primary(Rect::new(62, 0, 1920, 1080))],
+        Vec::new(),
+        vec![bar(0xb0, PRIMARY, Rect::new(0, 0, 62, 1080), Edge::Left, false, 1)],
+    );
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    assert_eq!(world.floor, Floor { x1: 62.0, x2: 1920.0, y: 1078.0, z: 2, weight: FLOOR_WEIGHT });
+    rect_of(&world, "taskbar:b0", 0.0, 0.0, 62.0, 1080.0);
+}
+
+#[test]
+fn an_auto_hidden_taskbar_gives_the_monitor_bottom() {
+    // Hidden: two pixels show at the bottom, the rest is below the monitor.
+    let snap = desktop(
+        vec![primary(Rect::new(0, 0, 1920, 1080))],
+        vec![win(1, 1, Rect::new(0, 0, 1920, 1080))],
+        vec![bar(0xb0, PRIMARY, Rect::new(0, 1078, 1920, 1126), Edge::Bottom, true, 2)],
+    );
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1078.0, z: 3, weight: FLOOR_WEIGHT });
+    rect_of(&world, "taskbar:b0", 0.0, 1078.0, 1920.0, 1080.0);
+}
+
+#[test]
+fn a_window_off_this_monitor_is_left_out() {
+    let snap = two_monitors(vec![
+        win(1, 3, Rect::new(-900, 300, -400, 700)), // laptop only
+        win(2, 2, Rect::new(-500, 300, 0, 700)),    // ends exactly where the primary starts
+        win(3, 1, Rect::new(300, 1080, 900, 1300)), // starts exactly at the primary's bottom
+    ]);
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    assert!(world.surfaces.is_empty());
+    assert_eq!(world.occluders.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["taskbar:b0"]);
+    let laptop = to_world(&snap, LAPTOP, 0.0).unwrap();
+    assert!(surface(&laptop, "win:1:top").is_some() && surface(&laptop, "win:2:top").is_some());
+    assert!(occluder(&laptop, "win:3").is_none());
+}
+
+#[test]
+fn an_unknown_monitor_has_no_world() {
+    assert!(to_world(&two_monitors(Vec::new()), r"\\.\DISPLAY9", 0.0).is_none());
+    assert!(to_world(&Snapshot::default(), PRIMARY, 0.0).is_none());
+}
+
+#[test]
+fn json_uses_the_runtime_names() {
+    let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 500, 400))]);
+    snap.foreground = Some(0x2a);
+    let world = serde_json::to_value(to_world(&snap, PRIMARY, 4.0).unwrap()).unwrap();
+    assert_eq!(world["viewport"], serde_json::json!({ "width": 1920.0, "height": 1080.0, "dpr": 1.0 }));
+    assert_eq!(world["floor"], serde_json::json!({ "x1": 0.0, "x2": 1920.0, "y": 1032.0, "z": 50, "weight": FLOOR_WEIGHT }));
+    assert_eq!(
+        world["surfaces"][0],
+        serde_json::json!({
+            "id": "win:2a:top", "ownerId": "win:2a", "kind": "edge", "x1": 104.0, "x2": 496.0, "y": 100.0, "weight": 2.0
+        })
+    );
+    assert_eq!(
+        world["occluders"][0],
+        serde_json::json!({ "id": "win:2a", "z": 1, "l": 100.0, "t": 100.0, "r": 500.0, "b": 400.0 })
+    );
+
+    let json = serde_json::to_value(&snap).unwrap();
+    assert_eq!(json["taskbars"][0]["autoHide"], false);
+    assert_eq!(json["taskbars"][0]["edge"], "bottom");
+    let work = serde_json::json!({ "left": -1920, "top": 120, "right": 0, "bottom": 1140 });
+    assert_eq!(json["monitors"][1]["work"], work);
+    assert_eq!(json["foreground"], 0x2a);
+    assert_eq!(json["fullscreen"], serde_json::json!([]));
+    let power = serde_json::to_value(Power { on_battery: true, battery_saver: false }).unwrap();
+    assert_eq!(power, serde_json::json!({ "onBattery": true, "batterySaver": false }));
+}
+
+/// A Mac's built-in display in points (2 device pixels each) with the camera notch in the middle
+/// of its 33-point menu bar.
+fn notched() -> Monitor {
+    Monitor {
+        id: "display:1".into(),
+        primary: true,
+        bounds: Rect::new(0, 0, 1512, 982),
+        work: Rect::new(0, 33, 1512, 982),
+        scale: 1.0,
+        dpr: 2.0,
+        cutouts: vec![Rect::new(665, 0, 850, 32)],
+    }
+}
+
+/// An edge's stretch, room and whether bodies stay inside it.
+fn piece(world: &World, id: &str) -> Option<(f64, f64, f64, Option<f64>, bool)> {
+    surface(world, id).map(|s| (s.x1, s.x2, s.y, s.room, s.inside == Some(true)))
+}
+
+#[test]
+fn edges_under_a_cutout_leave_room_and_keep_bodies_beside_it() {
+    let snap = desktop(
+        vec![notched()],
+        vec![
+            win(1, 4, Rect::new(0, 33, 1512, 982)),    // full screen below the menu bar
+            win(2, 3, Rect::new(300, 100, 1200, 700)), // across the notch, 68 points below it
+            win(3, 2, Rect::new(700, 150, 1000, 600)), // starting under it
+            win(4, 1, Rect::new(900, 40, 1300, 500)),  // beside it
+        ],
+        Vec::new(),
+    );
+    let world = to_world(&snap, "display:1", 4.0).unwrap();
+    // Right under the notch there is a point of room: nobody fits, but the stretch says so.
+    assert_eq!(piece(&world, "win:1:top"), Some((4.0, 665.0, 33.0, None, true)));
+    assert_eq!(piece(&world, "win:1:1:top"), Some((665.0, 850.0, 33.0, Some(1.0), false)));
+    assert_eq!(piece(&world, "win:1:2:top"), Some((850.0, 1508.0, 33.0, None, true)));
+    assert_eq!(piece(&world, "win:2:top"), Some((304.0, 665.0, 100.0, None, true)));
+    assert_eq!(piece(&world, "win:2:1:top"), Some((665.0, 850.0, 100.0, Some(68.0), false)));
+    assert_eq!(piece(&world, "win:2:2:top"), Some((850.0, 1196.0, 100.0, None, true)));
+    // The first stretch keeps the edge's id.
+    assert_eq!(piece(&world, "win:3:top"), Some((704.0, 850.0, 150.0, Some(118.0), false)));
+    assert_eq!(piece(&world, "win:3:1:top"), Some((850.0, 996.0, 150.0, None, true)));
+    assert_eq!(piece(&world, "win:4:top"), Some((904.0, 1296.0, 40.0, None, false)));
+    assert_eq!(world.surfaces.len(), 9);
+    // Each stretch belongs to its window, which still hides what is behind it whole.
+    assert!(world.surfaces.iter().filter(|s| s.id.starts_with("win:2:")).all(|s| s.owner_id == "win:2"));
+    rect_of(&world, "win:2", 300.0, 100.0, 1200.0, 700.0);
+}
+
+#[test]
+fn edges_out_of_a_tall_companions_reach_stay_whole() {
+    // 400 logical pixels: the tallest companion at the biggest size.
+    let snap = |top| desktop(vec![notched()], vec![win(1, 1, Rect::new(300, top, 1200, 900))], Vec::new());
+    let world = to_world(&snap(432), "display:1", 0.0).unwrap();
+    assert_eq!(world.surfaces.len(), 1);
+    assert_eq!(piece(&world, "win:1:top"), Some((300.0, 1200.0, 432.0, None, false)));
+    let world = to_world(&snap(431), "display:1", 0.0).unwrap();
+    assert_eq!(piece(&world, "win:1:1:top"), Some((665.0, 850.0, 431.0, Some(399.0), false)));
+    // Windows' monitors have no cutouts: nothing changes there.
+    let plain = two_monitors(vec![win(1, 1, Rect::new(300, 10, 1200, 900))]);
+    assert_eq!(to_world(&plain, PRIMARY, 0.0).unwrap().surfaces.len(), 1);
+}
+
+#[test]
+fn cutouts_in_device_pixels() {
+    // The same display with a page in device pixels (2 per point): everything doubles.
+    let snap = desktop(vec![notched()], vec![win(2, 1, Rect::new(300, 100, 1200, 700))], Vec::new());
+    let world = to_world_in(&snap, "display:1", 8.0, 0.5).unwrap();
+    assert_eq!(piece(&world, "win:2:top"), Some((608.0, 1330.0, 200.0, None, true)));
+    assert_eq!(piece(&world, "win:2:1:top"), Some((1330.0, 1700.0, 200.0, Some(136.0), false)));
+    let far = desktop(vec![notched()], vec![win(2, 1, Rect::new(300, 420, 1200, 900))], Vec::new());
+    assert_eq!(to_world_in(&far, "display:1", 0.0, 0.5).unwrap().surfaces.len(), 3, "800 device pixels of reach");
+}
+
+#[test]
+fn json_of_a_stretch_under_a_cutout() {
+    let snap = desktop(vec![notched()], vec![win(2, 1, Rect::new(300, 100, 1200, 700))], Vec::new());
+    let world = serde_json::to_value(to_world(&snap, "display:1", 4.0).unwrap()).unwrap();
+    assert_eq!(world["surfaces"][0]["inside"], true);
+    assert!(world["surfaces"][0].get("room").is_none());
+    assert_eq!(world["surfaces"][1]["room"], 68.0);
+    assert!(world["surfaces"][1].get("inside").is_none());
+    let json = serde_json::to_value(&snap).unwrap();
+    assert_eq!(json["monitors"][0]["cutouts"], serde_json::json!([{ "left": 665, "top": 0, "right": 850, "bottom": 32 }]));
+    let plain = serde_json::to_value(two_monitors(Vec::new())).unwrap();
+    assert!(plain["monitors"][0].get("cutouts").is_none(), "no cutouts, no field");
+}
+
+fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
+    Spot {
+        id: id.into(),
+        on,
+        kind,
+        x1,
+        x2,
+        y,
+        room: None,
+        bar: None,
+        line: None,
+        stand_only: false,
+        weight: 1.5,
+        app: "app.exe".into(),
+        app_name: "App".into(),
+    }
+}
+
+#[test]
+fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
+    let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
+    let mut field = spot("field1", On::Window(0x2a), SpotKind::Edge, 200, 600, 160);
+    field.room = Some(30);
+    field.stand_only = true;
+    let mut line = spot("d0g0l3", On::Window(0x2a), SpotKind::Line, 400, 640, 300);
+    line.line = Some(19);
+    line.room = Some(50);
+    let mut bar = spot("search", On::Taskbar(0xb0), SpotKind::Bar, 700, 850, 1072);
+    bar.bar = Some(Rect::new(630, 1040, 850, 1072));
+    let icon = spot("icon3", On::Desktop, SpotKind::Edge, -1920, -1800, 409);
+    // A spot on a window that is gone is left out.
+    let stale = spot("tab9", On::Window(0x99), SpotKind::Edge, 100, 300, 50);
+    snap.spots = vec![field, line, bar, icon, stale];
+
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let f = surface(&world, "win:2a:field1:top").expect("the field's top");
+    assert_eq!((f.owner_id.as_str(), f.kind, f.x1, f.x2, f.y), ("win:2a", "edge", 200.0, 600.0, 160.0));
+    assert_eq!((f.room, f.sit, f.app.as_deref()), (Some(30.0), Some(false), Some("app.exe")));
+    let t = surface(&world, "win:2a:d0g0l3:t").expect("the line's end");
+    assert_eq!((t.kind, t.scale, t.inside, t.at, t.room), ("text", Some(3.0), Some(true), Some("x1"), Some(50.0)));
+    // The engine finds a bar's top by its id without ":inR"; it leans on the right end.
+    let p = surface(&world, "taskbar:b0:search:top:inR").expect("the search box");
+    assert_eq!((p.kind, p.wall_side, p.scale), ("pill", Some("R"), Some(3.0)));
+    assert_eq!(p.pill, Some(Bounds { l: 630.0, t: 1040.0, r: 850.0, b: 1072.0 }));
+    assert_eq!((p.x1, p.x2, p.y), (634.0, 846.0, 1069.0));
+    assert!(surface(&world, "desktop:icon3:top").is_none(), "the icon is on the other monitor");
+    assert!(world.surfaces.iter().all(|s| !s.id.contains("tab9")));
+    assert!(occluder(&world, "desktop").is_none());
+
+    // On the laptop (125 %, left of the primary), in its logical pixels; desktop icons are
+    // behind every window (z 0, no area).
+    let laptop = to_world(&snap, LAPTOP, 0.0).unwrap();
+    let i = surface(&laptop, "desktop:icon3:top").expect("the icon");
+    assert_eq!((i.owner_id.as_str(), i.x1, i.x2), ("desktop", 0.0, 96.0));
+    near(i.y, (409.0 - 120.0) / 1.25);
+    rect_of(&laptop, "desktop", 0.0, 0.0, 0.0, 0.0);
+    assert_eq!(occluder(&laptop, "desktop").unwrap().z, 0);
+
+    // The JSON the runtime reads: only the fields a spot has.
+    let json = serde_json::to_value(&world).unwrap();
+    let field = json["surfaces"].as_array().unwrap().iter().find(|s| s["id"] == "win:2a:field1:top").unwrap().clone();
+    assert_eq!(
+        field,
+        serde_json::json!({
+            "id": "win:2a:field1:top", "ownerId": "win:2a", "kind": "edge", "x1": 200.0, "x2": 600.0, "y": 160.0,
+            "weight": 1.5, "room": 30.0, "sit": false, "app": "app.exe"
+        })
+    );
+}
+
+#[test]
+fn spots_keep_out_of_a_cutout_like_window_tops() {
+    // A full-screen app on the notched display, with places just under its menu bar.
+    let mut snap = desktop(vec![notched()], vec![win(0x2a, 1, Rect::new(0, 33, 1512, 982))], Vec::new());
+    // A field across the notch: cut like a window's top, keeping what it had (stand only, room).
+    let mut field = spot("field1", On::Window(0x2a), SpotKind::Edge, 500, 1000, 60);
+    field.stand_only = true;
+    field.room = Some(20);
+    // A field beside it: untouched.
+    let beside = spot("field2", On::Window(0x2a), SpotKind::Edge, 900, 1200, 60);
+    // A search bar under it: the bar stays whole and takes the room up to the notch.
+    let mut bar = spot("search", On::Window(0x2a), SpotKind::Bar, 700, 820, 70);
+    bar.bar = Some(Rect::new(680, 46, 820, 70));
+    // Seats at line ends under it: one takes the room, one has none left and goes.
+    let mut seat = spot("l1", On::Window(0x2a), SpotKind::Line, 700, 760, 50);
+    seat.line = Some(16);
+    let mut low = spot("l2", On::Window(0x2a), SpotKind::Line, 700, 760, 32);
+    low.line = Some(16);
+    snap.spots = vec![field, beside, bar, seat, low];
+    let world = to_world(&snap, "display:1", 0.0).unwrap();
+    let get = |id: &str| surface(&world, id).map(|s| (s.x1, s.x2, s.room, s.inside, s.sit));
+    assert_eq!(get("win:2a:field1:top"), Some((500.0, 665.0, Some(20.0), Some(true), Some(false))));
+    assert_eq!(get("win:2a:field1:1:top"), Some((665.0, 850.0, Some(20.0), None, Some(false))));
+    assert_eq!(get("win:2a:field1:2:top"), Some((850.0, 1000.0, Some(20.0), Some(true), Some(false))));
+    assert_eq!(get("win:2a:field2:top"), Some((900.0, 1200.0, None, None, None)));
+    assert_eq!(get("win:2a:search:top:inR"), Some((684.0, 816.0, Some(35.0), None, None)));
+    assert_eq!(get("win:2a:l1:t"), Some((700.0, 760.0, Some(18.0), Some(true), None)));
+    assert!(get("win:2a:l2:t").is_none());
+    // The window's own top is cut too (a point of room under the notch).
+    assert_eq!(get("win:2a:1:top"), Some((665.0, 850.0, Some(1.0), None, None)));
+}

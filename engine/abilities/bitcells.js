@@ -1,0 +1,63 @@
+// A body made of cells that light on and off like bits (Byte): eight Bit-like cells, 4 by 2, each
+// filled with its own letter, bit 7 top left to bit 0 bottom right ("7" ... "0"). A value lights
+// the cells of its 1 bits and switches the others off (drawn as letter "o", pose.swap in rig.js);
+// a cell can also flash white ("W"). And each cell on its own as a little Bit with two dot eyes,
+// for the moves that take it apart (cellsProp). Not an ability itself.
+
+import { props } from '../stage.js';
+import { blit } from '../pixels.js';
+
+export const ALL = 255;
+const N = 7;                     // a cell's size, its pixels
+const FACE = { m: true, p: true };   // its face's letters, left out of a cell on its own
+
+// The letters that show `value` on its cells (white: those flash white instead of lighting), as
+// pose.swap takes them, or null when they're all lit.
+export function bitLetters(value, white = 0) {
+  const swap = {};
+  for (let b = 0; b < 8; b++) {
+    if (white >> b & 1) swap[b] = 'W';
+    else if (!(value >> b & 1)) swap[b] = 'o';
+  }
+  return Object.keys(swap).length ? swap : null;
+}
+
+// It shows `value` on its cells from now on.
+export function showBits(me, value, { white = 0 } = {}) { me.pose.swap = bitLetters(value, white); }
+
+// Where cell `bit` is in its drawing: its left column and top row.
+export const cellAt = bit => ({ col: (bit >= 4 ? 7 - bit : 3 - bit) * N, row: (bit >= 4 ? 0 : 1) * N });
+
+// Where cell `bit`'s top left corner is on screen when it stands at (x, y) at size s (front on).
+export function cellOrigin(me, bit, x = me.x, y = me.y, s = me.s) {
+  const W = me.shapes.normal.bw, H = me.shapes.normal.bh, at = cellAt(bit);
+  return { x: x + (-Math.floor(W / 2) + at.col) * s, y: y + (-H + at.row) * s };
+}
+
+// Cell `bit` on its own, as a little Bit: its pixels from the drawing it wears now (its face's
+// letters filled in with the cell's own), with two dot eyes; eyes: 'open', 'shut' or 'wide'.
+export function cellPixels(me, bit, eyes = 'open') {
+  const art = (me.look.design || me.design).body.art, at = cellAt(bit), px = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    let ch = art[at.row + r][at.col + c];
+    if (ch === '.') continue;
+    if (FACE[ch]) ch = String(bit);
+    px.push([c, r, '@' + ch]);
+  }
+  if (eyes === 'shut') px.push([2, 4, 'E'], [4, 4, 'E']);
+  else for (const c of [2, 4]) { px.push([c, 3, 'E'], [c, 4, 'E']); if (eyes === 'wide') px.push([c, 2, 'E']); }
+  return px;
+}
+
+// Its cells drawn on their own, each where where(bit, now) says ({ x, y, s, eyes } for its top left
+// corner, or null: not drawn), in its look, in front of everyone.
+export function cellsProp(me, where) {
+  const prop = { kind: 'bitCells', owner: me, drawFront(now) {
+    for (let bit = 0; bit < 8; bit++) {
+      const q = where(bit, now);
+      if (q) blit(cellPixels(me, bit, q.eyes), q.x, q.y, q.s, now, me.look);
+    }
+  } };
+  props.add(prop);
+  return prop;
+}

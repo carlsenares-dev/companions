@@ -1,0 +1,72 @@
+/* Plain styles for the page-world fixtures. External, because the check serves every fixture with
+   the checks' strict CSP (no <style> elements, no style attributes). */
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.55 Georgia, "Times New Roman", serif; color: #222; background: #fff; }
+a { color: #1a5fb4; }
+img { max-width: 100%; height: auto; display: block; }
+pre { background: #f3f1ec; border: 1px solid #ddd8cc; padding: 12px 14px; overflow: auto; font: 13px/1.5 Menlo, monospace; }
+.column { max-width: 700px; margin: 0 auto; padding: 24px 20px 120px; }
+.site-head { padding: 14px 20px; border-bottom: 1px solid #e3e0d8; display: flex; gap: 18px; align-items: center; font-family: system-ui, sans-serif; }
+.site-head .name { font-weight: 700; margin-right: auto; }
+blockquote { margin: 1.5em 0; padding: 4px 18px; border-left: 4px solid #c9c2b2; color: #555; }
+figcaption { font-size: 13px; color: #666; margin-top: 6px; }
+
+/* sticky header and a fixed bar along the bottom */
+.sticky-head { position: sticky; top: 0; z-index: 10; height: 64px; background: #20242c; color: #fff; display: flex; align-items: center;
+  padding: 0 20px; gap: 18px; font-family: system-ui, sans-serif; }
+.sticky-head a { color: #cfe0ff; }
+.cookie-bar { position: fixed; left: 0; right: 0; bottom: 0; height: 58px; background: #fff7d6; border-top: 1px solid #e7d58f;
+  display: flex; align-items: center; justify-content: center; gap: 16px; font: 14px system-ui, sans-serif; z-index: 20; }
+.cookie-bar button { padding: 8px 16px; }
+.chat-bubble { position: fixed; right: 18px; bottom: 80px; width: 56px; height: 56px; border-radius: 50%; background: #3a7bd5; z-index: 21; }
+
+/* scroll boxes */
+.scroll-box { height: 320px; overflow: auto; border: 2px solid #b8b2a4; background: #faf8f4; padding: 10px; margin: 20px 0; }
+.scroll-box .item { background: #fff; border: 1px solid #d9d3c5; margin: 12px 0; padding: 30px 14px 10px; }
+.carousel { display: flex; gap: 16px; overflow-x: auto; padding: 40px 6px 10px; border: 2px dashed #ccc; }
+.carousel .item { flex: 0 0 220px; height: 120px; background: #e8f0fb; border: 1px solid #b9cce8; padding: 10px; }
+
+/* search */
+.bar { display: flex; gap: 16px; align-items: center; padding: 70px 24px 18px; background: #f2f4f7; border-bottom: 1px solid #d6dbe2; }
+.pill-search { height: 42px; width: 360px; border-radius: 21px; border: 1px solid #b6bfcc; padding: 0 18px; font-size: 15px; background: #fff; }
+.box-search { height: 40px; width: 260px; border: 1px solid #b6bfcc; border-radius: 20px; background: #fff; padding: 9px 16px; color: #888; font: 15px system-ui; }
+.plain-input { height: 36px; width: 200px; }
+
+/* cards */
+.gray { background: #eceae4; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; max-width: 1000px; margin: 0 auto; padding: 90px 20px 120px; }
+.card { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); padding: 18px; }
+.card h3 { margin: 0 0 8px; }
+.card button { margin-top: 10px; padding: 8px 14px; }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+
+/* editors */
+.editable { border: 1px solid #aab; padding: 12px; min-height: 140px; background: #fffef8; }
+textarea { width: 100%; height: 140px; font: 15px/1.5 system-ui; }
+.cm-editor { background: #1e1e1e; color: #ddd; font: 13px/1.6 Menlo, monospace; padding: 10px; height: 160px; overflow: hidden; }
+
+/* iframe */
+iframe { width: 100%; max-width: 640px; height: 300px; border: 1px solid #ccc; display: block; }
+
+/* dark */
+.dark { background: #111214; color: #e6e6e6; }
+.dark a { color: #8ab4ff; }
+.dark .panel { background: #1b1c20; border-radius: 12px; padding: 20px; margin: 28px 0; }
+.dark .panel.plain { background: transparent; }
+/* A fixed backdrop behind the content that still takes the pointer: not a bar over the page. */
+.backdrop { position: fixed; inset: 0; z-index: 0; background: radial-gradient(60% 50% at 50% 0%, #2a2440, #111214); }
+.raised { position: relative; z-index: 1; }
+
+/* phone: one column */
+@media (max-width: 600px) {
+  .column { padding: 16px 16px 100px; }
+  .bar { flex-wrap: wrap; padding-top: 50px; }
+  .pill-search { width: 100%; }
+}
+
+/* hints, hidden things */
+.hinted { margin: 70px 0 20px; }
+.ignored { margin: 70px 0 20px; }
+.gone { display: none; }
+.invisible { visibility: hidden; }
+.transparent { opacity: 0; }

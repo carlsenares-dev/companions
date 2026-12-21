@@ -1,0 +1,444 @@
+{
+  "id": "spark",
+  "name": "Spark",
+  "group": "Originals",
+  "about": "Spark, a living sparkle: a little four-pointed star of gold with big shiny eyes and pink cheeks, light as air. It never walks: it floats everywhere with a gentle bob, leaving specks of sparkle behind, twirls down like a sycamore seed, and for a long way shoots across the screen like a shooting star with a rainbow tail. Now and then it twinkles so bright that sparkles fly off its points, draws a constellation in the air, dances a figure eight with a rainbow ribbon, or makes a wish on a shooting star. A pest gets a pinwheel spin, a twinkling star flicked at it or a shower of glitter. It sleeps in a corner inside a softly breathing golden halo. Its own outfits: Silver moon, Night sky, Bubblegum and Ember.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".......L.......",
+      ".......L.......",
+      "......LYD......",
+      "......LYD......",
+      ".....LHYYD.....",
+      "...LLHYYYYYD...",
+      ".LLHYYYYYYYYYD.",
+      "LLYYYYYYYYYYYDD",
+      ".YYYYYYYYYYYYD.",
+      "...YpYmYmYpD...",
+      ".....YYmYD.....",
+      "......YYD......",
+      "......YDD......",
+      ".......D.......",
+      ".......d......."
+    ],
+    "palette": {
+      "H": "#FFF3C4",
+      "L": "#FFDA6B",
+      "Y": "#FBBF3A",
+      "D": "#E59A28",
+      "d": "#C97A18",
+      "p": "#FF9A86",
+      "m": "#6B3312",
+      "I": "#FFFFFF",
+      "Q": "#FFF0B8",
+      "A": "#FFCB4D",
+      "C": "#F2A12E"
+    },
+    "main": "Y",
+    "keep": ["p"],
+    "eyes": {"style": "bead", "at": [[4, 6], [9, 6]], "color": "#3A2210"},
+    "arms": {"style": "none", "row": 7},
+    "legs": {"style": "none", "length": 3},
+    "bob": [1, 2400],
+    "aura": [
+      {
+        "area": [0.15, 0.1, 0.85, 0.75],
+        "every": 1300,
+        "colors": ["@Q", "@I"],
+        "size": [0.3, 0.5],
+        "life": 900,
+        "rise": 3,
+        "drift": 1,
+        "fade": 0.8,
+        "awake": true
+      }
+    ],
+    "head": {"cols": [5, 9], "top": 4},
+    "side": {
+      "art": [
+        "......L.......",
+        "......L.......",
+        ".....LYD......",
+        ".....LYD......",
+        "....LHYYD.....",
+        "..LLHYYYYYD...",
+        ".LHYYYYYYYYYD.",
+        "LYYYYYYYYYYYDD",
+        "..YYYYYYYYYYD.",
+        "...YpYYmYmpD..",
+        ".....YYYmD....",
+        ".....YYD......",
+        ".....YDD......",
+        "......D.......",
+        "......d......."
+      ],
+      "eyes": [[5, 6], [9, 6]],
+      "head": {"cols": [4, 8], "top": 4},
+      "back": {"col": 2, "rows": [5, 10]},
+      "mouths": [[8, 9]]
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "travel": ["twirldown", "starfloat", "shootingstar"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "attack": "stardust",
+    "sleep": "starnap",
+    "idle": ["twinkle", "constellation", "rainbowribbon", "wish"]
+  },
+  "evil": {"eyes": {"white": "#FFD6D6", "iris": "#FF2A2A"}},
+  "skins": {
+    "gold": {
+      "colors": {
+        "H": "#FFFBE6",
+        "L": "#FFE38A",
+        "Y": "#EBB022",
+        "D": "#B67D10",
+        "d": "#8A5A06",
+        "I": "#FFFFFF",
+        "Q": "#FFF2C0",
+        "A": "#FFD34D",
+        "C": "#D9970F"
+      }
+    },
+    "white": {
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#FFFFFF",
+        "Y": "#F5F2EC",
+        "D": "#DAD3C8",
+        "d": "#C2B9AB",
+        "I": "#FFFFFF",
+        "Q": "#FFFFFF",
+        "A": "#EEE9E1",
+        "C": "#D2C9BB"
+      }
+    },
+    "black": {"colors": {"m": "#F3F0EA"}},
+    "moon": {
+      "label": "Silver moon",
+      "colors": {
+        "H": "#FFFFFF",
+        "L": "#F4F6FB",
+        "Y": "#DCE2EC",
+        "D": "#AEB7C9",
+        "d": "#8B96AC",
+        "c": "#B8C0D0",
+        "b": "#F2F5FA",
+        "p": "#FFB3C6",
+        "m": "#4A5068",
+        "I": "#FFFFFF",
+        "Q": "#EEF3FF",
+        "A": "#C6D3F2",
+        "C": "#90A4D6"
+      },
+      "eye": "#2B3044",
+      "body": {
+        "art": [
+          ".......L.......",
+          ".......L.......",
+          "......LYD......",
+          "......LcD......",
+          ".....LHYYD.....",
+          "...LLHYYYYYD...",
+          ".LLHYYYYYYYcbD.",
+          "LLcYYYYYYYYYYDD",
+          ".YYYYYYYYYYYYD.",
+          "...YpYmYmYpD...",
+          ".....YYmYD.....",
+          "......cbD......",
+          "......YDD......",
+          ".......D.......",
+          ".......d......."
+        ],
+        "side": {
+          "art": [
+            "......L.......",
+            "......L.......",
+            ".....LYD......",
+            ".....LcD......",
+            "....LHYYD.....",
+            "..LLHYYYYYD...",
+            ".LHYYYYYYYcbD.",
+            "LYcYYYYYYYYYDD",
+            "..YYYYYYYYYYD.",
+            "...YpYYmYmpD..",
+            ".....YYYmD....",
+            ".....cbD......",
+            ".....YDD......",
+            "......D.......",
+            "......d......."
+          ]
+        }
+      }
+    },
+    "night": {
+      "label": "Night sky",
+      "colors": {
+        "H": "#5266B8",
+        "L": "#3B4FA0",
+        "Y": "#263777",
+        "D": "#1B2860",
+        "d": "#121C48",
+        "s": "#FFFFFF",
+        "u": "#8FA2E8",
+        "p": "#FF8FB8",
+        "m": "#FFE8A0",
+        "I": "#FFFFFF",
+        "Q": "#E2E8FF",
+        "A": "#9DB1FF",
+        "C": "#5C74D6"
+      },
+      "eye": "#FFF2B8",
+      "body": {
+        "art": [
+          ".......L.......",
+          ".......L.......",
+          "......LsD......",
+          "......LYD......",
+          ".....LuYYD.....",
+          "...LLHYYYYuD...",
+          ".LLHYYYYYYYYYD.",
+          "LLYYYYYYYYYYsDD",
+          ".uYYYYYYYYYYYD.",
+          "...YpYmYmYpD...",
+          ".....YYmYD.....",
+          "......YYD......",
+          "......YsD......",
+          ".......D.......",
+          ".......d......."
+        ],
+        "cycle": {"variants": ["", "twinkle1", "twinkle2"], "every": 520},
+        "variants": {
+          "twinkle1": {
+            "art": [
+              ".......L.......",
+              ".......L.......",
+              "......LuD......",
+              "......LYD......",
+              ".....LHYYD.....",
+              "...LLHYYYYYD...",
+              ".LsHYYYYYYYYYD.",
+              "LLYYYYYYYYYYuDD",
+              ".YYYYYYYYYYYYD.",
+              "...YpYmYmYpD...",
+              ".....YYmYD.....",
+              "......sYD......",
+              "......YuD......",
+              ".......D.......",
+              ".......d......."
+            ]
+          },
+          "twinkle2": {
+            "art": [
+              ".......L.......",
+              ".......L.......",
+              "......LYD......",
+              "......LYD......",
+              ".....LsYYD.....",
+              "...LLHYYYYsD...",
+              ".LuHYYYYYYYYYD.",
+              "LLYYYYYYYYYYYDD",
+              ".sYYYYYYYYYYYD.",
+              "...YpYmYmYpD...",
+              ".....YYmYD.....",
+              "......uYD......",
+              "......YDD......",
+              ".......D.......",
+              ".......d......."
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "......L.......",
+            "......L.......",
+            ".....LsD......",
+            ".....LYD......",
+            "....LHuYD.....",
+            "..LLHYYYYuD...",
+            ".LHYYYYYYYYYD.",
+            "LYYYYYYYYYYYsD",
+            "..YuYYYYYYYYD.",
+            "...YpYYmYmpD..",
+            ".....YYYmD....",
+            ".....YYD......",
+            ".....YsD......",
+            "......D.......",
+            "......d......."
+          ],
+          "variants": {
+            "twinkle1": {
+              "art": [
+                "......L.......",
+                "......L.......",
+                ".....LuD......",
+                ".....LYD......",
+                "....LHYYD.....",
+                "..LLHYYYYYD...",
+                ".LsYYYYYYYYYD.",
+                "LYYYYYYYYYYYuD",
+                "..YYYYYYYYYYD.",
+                "...YpYYmYmpD..",
+                ".....YYYmD....",
+                ".....sYD......",
+                ".....YuD......",
+                "......D.......",
+                "......d......."
+              ]
+            },
+            "twinkle2": {
+              "art": [
+                "......L.......",
+                "......L.......",
+                ".....LYD......",
+                ".....LYD......",
+                "....LHsYD.....",
+                "..LLHYYYYsD...",
+                ".LuYYYYYYYYYD.",
+                "LYYYYYYYYYYYDD",
+                "..YsYYYYYYYYD.",
+                "...YpYYmYmpD..",
+                ".....YYYmD....",
+                ".....uYD......",
+                ".....YDD......",
+                "......D.......",
+                "......d......."
+              ]
+            }
+          }
+        }
+      }
+    },
+    "bubblegum": {
+      "label": "Bubblegum",
+      "colors": {
+        "H": "#FFF0F7",
+        "L": "#FFC7E0",
+        "Y": "#FF9CC8",
+        "D": "#F277AE",
+        "d": "#D9578F",
+        "p": "#FF6A9A",
+        "m": "#8A2450",
+        "B": "#B79CFF",
+        "b": "#8E70EE",
+        "I": "#FFFFFF",
+        "Q": "#FFE3F1",
+        "A": "#FFA6CF",
+        "C": "#F06FA8"
+      },
+      "eye": "#4A1430",
+      "body": {
+        "art": [
+          ".......L.......",
+          ".......L.......",
+          "...BB.LYD.BB...",
+          "...BbBBbBBbB...",
+          "...BBLHYYDBB...",
+          "...LLHYYYYYD...",
+          ".LLHYYYYYYYYYD.",
+          "LLYYYYYYYYYYYDD",
+          ".YYYYYYYYYYYYD.",
+          "...YpYmYmYpD...",
+          ".....YYmYD.....",
+          "......YYD......",
+          "......YDD......",
+          ".......D.......",
+          ".......d......."
+        ],
+        "side": {
+          "art": [
+            "......L.......",
+            "......L.......",
+            "..BB.LYD.BB...",
+            "..BbBBbBBbB...",
+            "..BBLHYYDBB...",
+            "..LLHYYYYYD...",
+            ".LHYYYYYYYYYD.",
+            "LYYYYYYYYYYYDD",
+            "..YYYYYYYYYYD.",
+            "...YpYYmYmpD..",
+            ".....YYYmD....",
+            ".....YYD......",
+            ".....YDD......",
+            "......D.......",
+            "......d......."
+          ]
+        }
+      }
+    },
+    "ember": {
+      "label": "Ember",
+      "colors": {
+        "H": "#FFF4C2",
+        "L": "#FFD36B",
+        "Y": "#FF9A3A",
+        "D": "#E8562A",
+        "d": "#B82E14",
+        "p": "#FF6A5A",
+        "m": "#5A1606",
+        "I": "#FFFFFF",
+        "Q": "#FFE9A0",
+        "A": "#FFAA3C",
+        "C": "#F05A1E"
+      },
+      "eye": "#3A0E04",
+      "body": {
+        "art": [
+          ".......d.......",
+          ".......D.......",
+          "......DDD......",
+          "......YYY......",
+          ".....YLLLY.....",
+          "...YYLLLLLYY...",
+          ".DDYLLHHHLLYDD.",
+          "dDDYLLHHHLLYDDd",
+          ".DDYLLHHHLLYDD.",
+          "...YpLmLmLpY...",
+          ".....YLmLY.....",
+          "......YYY......",
+          "......DDD......",
+          ".......D.......",
+          ".......d......."
+        ],
+        "side": {
+          "art": [
+            "......d.......",
+            "......D.......",
+            ".....DDD......",
+            ".....YYY......",
+            "....YYLLY.....",
+            "..DYYLLLLYY...",
+            ".DYYLLHHLLYYD.",
+            "dDYYLHHHHLYYDd",
+            "..YYLLHHLLYYD.",
+            "...YpLLmLmpD..",
+            ".....YLLmY....",
+            ".....YYY......",
+            ".....DDD......",
+            "......D.......",
+            "......d......."
+          ]
+        },
+        "aura": [
+          {
+            "area": [0.2, 0.2, 0.8, 0.7],
+            "every": 420,
+            "colors": ["@Q", "@A", "@C"],
+            "size": [0.35, 0.6],
+            "life": 700,
+            "rise": 8,
+            "drift": 1.5,
+            "fade": 0.85,
+            "awake": true
+          }
+        ]
+      }
+    }
+  },
+  "does": {
+    "pointer": true
+  }
+}

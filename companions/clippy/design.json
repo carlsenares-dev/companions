@@ -1,0 +1,116 @@
+{
+  "id": "clippy",
+  "name": "Clippy",
+  "group": "Apps",
+  "about": "Clippy, the Office assistant: a paperclip with big eyes and busy eyebrows. It comes over to where you write, taps on the glass and asks if you'd like help. It springs along, flies a paper plane, springs onto a pest after offering its help, and naps under a sheet of paper.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..HWWWW...",
+      ".W.....D..",
+      ".W.....D..",
+      ".KK...KK..",
+      "KQQ...QQK.",
+      "qQQq.qQQq.",
+      "qQQq.qQQq.",
+      ".qq...qq..",
+      ".W.W...D..",
+      ".W.W...D.D",
+      ".W.W...D.D",
+      ".W..D.D..D",
+      ".W...D...D",
+      ".W.......D",
+      "..W.....D.",
+      "...DDDDD.."
+    ],
+    "palette": {
+      "W": "#9999CC",
+      "D": "#666699",
+      "H": "#CCCCFF",
+      "K": "#1E1E24",
+      "Q": "#F8F8F8",
+      "q": "#BDBDCC"
+    },
+    "main": "W",
+    "keep": ["K", "Q", "q"],
+    "eyes": { "style": "pupil", "at": [[1, 5], [6, 5]], "closed": { "Q": "H", "q": "W" } },
+    "arms": { "style": "none", "row": 9 },
+    "legs": { "style": "none", "length": 0 },
+    "head": { "cols": [1, 7], "top": 0 },
+    "variants": {
+      "brows": {
+        "art": [
+          "..HWWWW...",
+          ".W.....D..",
+          ".KK...KK..",
+          "KW.....DK.",
+          ".QQ...QQ..",
+          "qQQq.qQQq.",
+          "qQQq.qQQq.",
+          ".qq...qq..",
+          ".W.W...D..",
+          ".W.W...D.D",
+          ".W.W...D.D",
+          ".W..D.D..D",
+          ".W...D...D",
+          ".W.......D",
+          "..W.....D.",
+          "...DDDDD.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".HWWW...",
+        "W....D..",
+        "W....D..",
+        "...KK.KK",
+        "..KQQ..Q",
+        "..qQQq.Q",
+        "..qQQq.Q",
+        "...qq..q",
+        "W.W..D..",
+        "W.W..D.D",
+        "W.W..D.D",
+        "W..DD..D",
+        "W......D",
+        "W......D",
+        ".W....D.",
+        "..DDDD.."
+      ],
+      "eyes": [[3, 5], [6, 5]],
+      "head": { "cols": [0, 6], "top": 0 },
+      "back": { "col": 0, "rows": [4, 13] },
+      "variants": {
+        "brows": {
+          "art": [
+            ".HWWW...",
+            "W....D..",
+            "W..KKDKK",
+            "W.K..D..",
+            "...QQ..Q",
+            "..qQQq.Q",
+            "..qQQq.Q",
+            "...qq..q",
+            "W.W..D..",
+            "W.W..D.D",
+            "W.W..D.D",
+            "W..DD..D",
+            "W......D",
+            "W......D",
+            ".W....D.",
+            "..DDDD.."
+          ]
+        }
+      }
+    }
+  },
+  "moves": {
+    "walk": "hop",
+    "travel": ["paperplane"],
+    "attack": "assist",
+    "sleep": "papernap",
+    "idle": ["assist", "brows"]
+  },
+  "outfits": ["head"]
+}

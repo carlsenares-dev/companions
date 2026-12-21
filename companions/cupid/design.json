@@ -1,0 +1,505 @@
+{
+  "id": "cupid",
+  "name": "Cupid",
+  "group": "Mythology",
+  "about": "Cupid, the little god of love (Eros to the Greeks), Aphrodite's son: a chubby winged boy with golden curls, rosy cheeks and a little white cloth, small feathered wings on his back, a golden bow and a quiver of heart-tipped arrows. He never walks: he flutters everywhere, looses an arrow ahead of him and flies after it along its trail of hearts, and drifts down with his wings held up like a feather. Now and then he shoots two friends with one arrow each and they fall in love for a moment, polishes his bow, or flies to his mother Aphrodite for a hug. A pest he shoots falls in love and floats off in hearts, and in a duel his love arrow ends the fight at once: whoever it hits is friendly again, even an evil one. He naps on a little cloud under the stars. Outfits of his own: Valentine, Eros, Putto and Starlight.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......yHy......",
+      "....yHYyYHy....",
+      "...yYYYHYYYy...",
+      "..yHuyuYuyuHy..",
+      "..YYYSSYSSYYY..",
+      ".yYSSSSSSSSSYy.",
+      ".YSSSSSSSSSSSY.",
+      ".YSSSSSSSSSSSY.",
+      ".ySccSSSSSccSy.",
+      "..sSSSSmSSSSs..",
+      "...sSSSSSSSs...",
+      "....PsSSSSs....",
+      "...SSPSSSSSS...",
+      "...SSSPSSSSS...",
+      "...XXjXPXXjX...",
+      "...xXXXXXXXx...",
+      "....SS...SS...."
+    ],
+    "palette": {
+      "Y": "#FFD45E",
+      "y": "#E3A632",
+      "H": "#FFF1AE",
+      "u": "#FFD45E",
+      "S": "#FFE2CE",
+      "s": "#F2C0A8",
+      "c": "#FF9EAE",
+      "m": "#D9606E",
+      "W": "#FFFFFF",
+      "w": "#ECE6F4",
+      "v": "#CBC2DE",
+      "X": "#FFFFFF",
+      "x": "#E4DCD4",
+      "j": "#FFFFFF",
+      "P": "#FF8FB3",
+      "p": "#E0608A",
+      "G": "#FFD54A",
+      "g": "#C98A12",
+      "t": "#FFF4D6",
+      "I": "#FFFFFF",
+      "Q": "#FFD3E1",
+      "A": "#FF6F96",
+      "C": "#D93D6E",
+      "Z": "#A82552"
+    },
+    "main": "S",
+    "paint": [
+      "X",
+      "x",
+      "j",
+      "W",
+      "w",
+      "v"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          4,
+          5
+        ],
+        [
+          9,
+          5
+        ]
+      ],
+      "w": 2,
+      "h": 3,
+      "iris": "#3A2430",
+      "white": "#FFFFFF"
+    },
+    "arms": {
+      "style": "block",
+      "row": 12,
+      "at": 3,
+      "width": 2,
+      "length": 3,
+      "sleeve": 0,
+      "color": "#FFE2CE",
+      "hand": "#FFE2CE",
+      "art": [
+        "sS",
+        "sS",
+        "sS"
+      ],
+      "rest": 0.3,
+      "grip": "bow",
+      "wrist": -1.5708,
+      "upright": true
+    },
+    "legs": {
+      "style": "none",
+      "length": 3
+    },
+    "bob": [
+      1,
+      2200
+    ],
+    "head": {
+      "cols": [
+        2,
+        12
+      ],
+      "top": 1
+    },
+    "behind": [
+      [
+        -3,
+        9,
+        [
+          "WW...",
+          "WWWw.",
+          ".WWww",
+          ".wWwv",
+          "..vwv",
+          "...v."
+        ]
+      ],
+      [
+        13,
+        9,
+        [
+          "...WW",
+          ".wWWW",
+          "wwWW.",
+          "vwWw.",
+          "vwv..",
+          ".v..."
+        ]
+      ]
+    ],
+    "variants": {
+      "flap": {
+        "behind": [
+          [
+            -3,
+            11,
+            [
+              "....w",
+              "WWWww",
+              "WWwwv",
+              ".Wwv.",
+              "..v.."
+            ]
+          ],
+          [
+            13,
+            11,
+            [
+              "w....",
+              "wwWWW",
+              "vwwWW",
+              ".vwW.",
+              "..v.."
+            ]
+          ]
+        ]
+      },
+      "tuck": {
+        "behind": [
+          [
+            0,
+            11,
+            [
+              "Ww.",
+              "WWw",
+              "wWv",
+              ".v."
+            ]
+          ],
+          [
+            12,
+            11,
+            [
+              ".wW",
+              "wWW",
+              "vWw",
+              ".v."
+            ]
+          ]
+        ]
+      },
+      "glide": {
+        "behind": [
+          [
+            -2,
+            6,
+            [
+              "W...",
+              "WW..",
+              "wWW.",
+              ".wWw",
+              "..vw",
+              "...v"
+            ]
+          ],
+          [
+            13,
+            6,
+            [
+              "...W",
+              "..WW",
+              ".WWw",
+              "wWw.",
+              "wv..",
+              "v..."
+            ]
+          ]
+        ]
+      }
+    },
+    "cycle": {
+      "variants": [
+        "",
+        "flap"
+      ],
+      "every": 150
+    },
+    "side": {
+      "art": [
+        ".....yHy......",
+        "...yHYyYHy....",
+        "..yYYYHYYYy...",
+        ".yHuyuYuyuHy..",
+        ".YYYYyYSSYYY..",
+        "yYYYYSSSSSSSS.",
+        "YYYYySSSSSSSSS",
+        "yYYYySSSSSSSS.",
+        ".yYYSSSSSccSS.",
+        "..yYsSSSSSSmS.",
+        "...ysSSSSSSs..",
+        "....AsSSSSs...",
+        "...PPSSSSSSS..",
+        "...PPSSSSSSSS.",
+        "...pPXjXXXjXX.",
+        "....pXxXXXXx..",
+        "......SS.SS..."
+      ],
+      "eyes": [
+        [
+          10,
+          5
+        ]
+      ],
+      "eye": {
+        "w": 1
+      },
+      "armCol": 7,
+      "back": {
+        "col": 3,
+        "rows": [
+          12,
+          15
+        ]
+      },
+      "head": {
+        "cols": [
+          1,
+          12
+        ],
+        "top": 1
+      },
+      "nose": [
+        13.5,
+        6.5
+      ],
+      "behind": [
+        [
+          -3,
+          6,
+          [
+            "WW.....",
+            "WWW....",
+            "wWWW...",
+            ".wWWW..",
+            "..vwWw.",
+            "...vvw.",
+            "....v.."
+          ]
+        ]
+      ],
+      "variants": {
+        "flap": {
+          "behind": [
+            [
+              -4,
+              10,
+              [
+                ".......",
+                "WWWWww.",
+                ".wWWwwv",
+                "..vwwv.",
+                "...v..."
+              ]
+            ]
+          ]
+        },
+        "tuck": {
+          "behind": [
+            [
+              1,
+              10,
+              [
+                "WW...",
+                "wWW..",
+                ".wWWv",
+                "..vv."
+              ]
+            ]
+          ]
+        },
+        "glide": {
+          "behind": [
+            [
+              -1,
+              3,
+              [
+                "W.....",
+                "WW....",
+                "wWW...",
+                ".wWWw.",
+                "..vwWw",
+                "...vvw"
+              ]
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "items": {
+    "bow": {
+      "art": [
+        "..Gg",
+        ".G.t",
+        "G..t",
+        "G..t",
+        "G..t",
+        ".G.t",
+        "..Gg"
+      ],
+      "grip": [
+        0,
+        3
+      ]
+    },
+    "bowUp": {
+      "art": [
+        "..Gg..",
+        "..tG..",
+        "..t.G.",
+        "..t.G.",
+        "..t.G.",
+        "..tG..",
+        "..Gg.."
+      ],
+      "grip": [
+        4,
+        3
+      ]
+    },
+    "bowDrawn": {
+      "art": [
+        "...Gg.....",
+        "..t.G.....",
+        ".t...G..A.",
+        "SWggggGgAA",
+        ".t...G..A.",
+        "..t.G.....",
+        "...Gg....."
+      ],
+      "grip": [
+        6,
+        3
+      ]
+    },
+    "arrow": {
+      "art": [
+        "..A..",
+        ".QAA.",
+        "AAAAA",
+        ".A.C.",
+        "..g..",
+        "..G..",
+        "..G..",
+        "..G..",
+        ".WgW.",
+        ".W.W."
+      ],
+      "grip": [
+        2,
+        9
+      ]
+    }
+  },
+  "skins": {
+    "gold": {
+      "colors": {
+        "X": "#FFE68C",
+        "x": "#E0A82E",
+        "j": "#FFF4C2",
+        "W": "#FFF0B8",
+        "w": "#F2C24E",
+        "v": "#C9922A"
+      }
+    },
+    "valentine": {
+      "label": "Valentine",
+      "colors": {
+        "X": "#E8213B",
+        "x": "#A8102A",
+        "j": "#FFFFFF",
+        "W": "#FFE4EC",
+        "w": "#FFC4D6",
+        "v": "#F29AB6",
+        "P": "#FFFFFF",
+        "p": "#E8D8E0",
+        "G": "#FFD54A"
+      }
+    },
+    "eros": {
+      "label": "Eros",
+      "colors": {
+        "Y": "#7A5236",
+        "y": "#4E3220",
+        "H": "#A2774E",
+        "u": "#5DAA4E",
+        "X": "#7FB2F0",
+        "x": "#4F86C6",
+        "j": "#7FB2F0",
+        "W": "#F4F1EA",
+        "w": "#DCD6C8",
+        "v": "#B8B0A0",
+        "P": "#8C5A33",
+        "p": "#5E3A1F"
+      }
+    },
+    "putto": {
+      "label": "Putto",
+      "colors": {
+        "Y": "#E0AA5E",
+        "y": "#A8702E",
+        "H": "#F6D49A",
+        "u": "#E0AA5E",
+        "X": "#C8333B",
+        "x": "#8E1B2C",
+        "j": "#FFD54A",
+        "W": "#F8F4EC",
+        "w": "#E2DACC",
+        "v": "#C4B8A4",
+        "P": "#FFD54A",
+        "p": "#C98A12"
+      }
+    },
+    "starlight": {
+      "label": "Starlight",
+      "colors": {
+        "Y": "#E6EAF8",
+        "y": "#A8B2D6",
+        "H": "#FFFFFF",
+        "u": "#E6EAF8",
+        "X": "#2C3274",
+        "x": "#1E2258",
+        "j": "#FFE58A",
+        "W": "#5266C0",
+        "w": "#3B4FA0",
+        "v": "#283A80",
+        "P": "#FFE58A",
+        "p": "#C9A030"
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "none",
+    "travel": [
+      "flutterdown",
+      "wingflight",
+      "arrowflight"
+    ],
+    "no": [
+      "lean",
+      "jetpack",
+      "hook",
+      "wormhole",
+      "parachute"
+    ],
+    "attack": "lovearrow",
+    "sleep": "dreamcloud",
+    "idle": [
+      "lovematch",
+      "polishbow",
+      "hugmother"
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+// A nap in the crescent moon: a glint beside her opens into a crescent moon, horns up, that drifts
+// over and settles just above the ground before her. She leans her bow against the air beside it,
+// climbs in and sits down in its curve like in a little boat, and drops off, rocking gently up and
+// down with it as little stars twinkle out around her. Waking, she climbs out, takes her bow
+// again, and the moon shrinks back into a glint.
+//
+// The moon is her outfit's light (moonlight.js).
+
+import { wait, animate, rand, easeOut, easeInOut } from '../core.js';
+import { setShape, snapShape, pulse } from '../companion.js';
+import { props } from '../stage.js';
+import { EMPTY, itemProp, onSurface } from './weapons.js';
+import { moonOf, moonProp, glint, motes } from './moonlight.js';
+
+const R = 12, PHASE = 0.26;        // the crescent's size and how thin it is
+const SEAT = 8;                    // how high she sits in it, her pixels above the ground
+const SINK = 4.5;                  // how far below its middle she sits, down in its curve
+
+// The crescent's middle for her standing at (x, y): she sits down in its curve, which hides her legs.
+const middleOf = (me, x, y) => ({ x, y: y - (SEAT + SINK) * me.s });
+// The top of her head, as she sits.
+const crown = me => me.y - me.jump - (me.shape.bh + 1) * me.s;
+
+export default {
+  label: 'Naps in the crescent moon',
+  sleep: {
+    zeds: me => ({ x: me.x + 4 * me.s, y: crown(me) - me.s }),
+    async fallAsleep(g) {
+      const me = g.me, s = me.s, p = me.pose, light = moonOf(me), base = { x: me.x, y: me.y };
+      me.rot = 0;
+      setShape(me, 'normal', 'front');
+      await wait(200, g);
+      // A glint beside her opens into the crescent, which drifts over and settles under her.
+      const to = middleOf(me, base.x, base.y), from = { x: base.x + 18 * s, y: to.y };
+      glint(me, from.x, from.y, { arm: 3, life: 500 });
+      await wait(200, g);
+      // (The moon in front of her, so she sits in it; its glow behind her.)
+      const shape = { ...from, r: 2, phase: PHASE, tilt: -Math.PI / 2, alpha: 0 };
+      const moon = moonProp(me, { ...shape, glow: 0, front: true }), glow = moonProp(me, { ...shape, glow: 0.45 });
+      me.napGear = { moon, glow, bow: null, next: 0 };
+      const both = q => { Object.assign(moon, q); Object.assign(glow, q); };
+      await animate(900, g, t => {
+        const k = easeInOut(t);
+        both({ x: from.x + (to.x - from.x) * k, y: to.y - Math.sin(Math.PI * t) * 3 * s, r: 2 + (R - 2) * easeOut(t), alpha: Math.min(1, t * 3) });
+      });
+      // Her bow leans against its horn, and in she climbs.
+      Object.assign(p, { holdArm: 'L', grip: EMPTY });
+      me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - 15 * s), y: base.y - 4 * s, angle: -0.2 });
+      Object.assign(p, { armL: 'up', armR: 'up' });
+      await animate(320, g, t => { me.jump = SEAT * s * easeOut(t); });
+      Object.assign(p, { sit: true, armL: 'side', armR: 'side' });
+      me.target = { ...me.shapes.normal, view: 'front', face: me.face };
+      snapShape(me);
+      pulse(me, 'squash');
+      motes(me, me.x, me.y - 2 * s, light, { n: 8, spread: 8 });
+    },
+    // She rocks gently with the moon, and little stars twinkle out around her.
+    sleeping(me, now) {
+      const gear = me.napGear;
+      if (!gear) return;
+      const s = me.s, rock = Math.sin(now / 1300) * 0.7 * s;
+      me.jump = SEAT * s + rock;
+      const mid = middleOf(me, me.x, me.y);
+      for (const m of [gear.moon, gear.glow]) { m.x = mid.x; m.y = mid.y - rock; }
+      if (now > gear.next) {
+        gear.next = now + rand(500, 1100);
+        glint(me, me.x + rand(-18, 18) * s, me.y - rand(10, 28) * s, { arm: 1, life: rand(500, 900) });
+      }
+    },
+    async wakeUp(g) {
+      const me = g.me, s = me.s, p = me.pose, gear = me.napGear || {};
+      // Down out of the moon, and her bow back in her hand.
+      Object.assign(p, { armL: 'up', armR: 'up' });
+      const j = me.jump;
+      await animate(260, g, t => { me.jump = j * (1 - t * t); });
+      me.jump = 0;
+      p.sit = false;
+      pulse(me, 'squash');
+      Object.assign(p, { armL: 'side', armR: 'side', holdArm: 'R', grip: null });
+      if (gear.bow) props.delete(gear.bow);
+      me.napGear = null;
+      // The moon shrinks back into a glint.
+      const { moon, glow } = gear;
+      if (moon) {
+        const gone = () => { props.delete(moon); props.delete(glow); };
+        animate(600, g, t => { for (const m of [moon, glow]) { m.r = Math.max(1, R * (1 - t)); m.alpha = 1 - t * t; m.y -= 0.6 * s * t; } })
+          .then(() => { glint(me, moon.x, moon.y, { arm: 2, life: 400 }); gone(); }, gone);
+      }
+      setShape(me, 'normal', 'front');
+      await wait(200, g);
+    },
+  },
+};

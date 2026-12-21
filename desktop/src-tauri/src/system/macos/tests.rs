@@ -1,0 +1,556 @@
+//! The snapshot from made-up window lists, laid out the way macOS 26 gives them. The display is
+//! the notched one every 14-inch MacBook Pro has by default: 1512x982 points at 2x.
+
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+
+use super::display::{edge_of, flip, notch_between, work_area, Screen};
+use super::*;
+use crate::system::to_world;
+
+const OWN: u32 = 999;
+/// Made-up apps: one in full screen, two with windows on the desktop.
+const READER: u32 = 2100;
+const NOTES: u32 = 2200;
+const CALENDAR: u32 = 2300;
+const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
+/// Below the menu bar and its notch: the visible frame with the Dock hidden.
+const BELOW_MENU_BAR: Rect = Rect::new(0, 33, 1512, 982);
+/// Its camera notch (NSScreen's menu bar areas beside it end at 665 and start at 850).
+const NOTCH: Rect = Rect::new(665, 0, 850, 32);
+
+fn entry(id: u32, pid: u32, layer: i32, alpha: f64, bounds: Rect, owner: &str, exe: &str) -> Listed {
+    Listed {
+        id,
+        pid,
+        layer,
+        alpha,
+        bounds,
+        owner: owner.into(),
+        exe: if layer == 0 { exe.into() } else { String::new() },
+    }
+}
+
+fn xywh(x: i32, y: i32, w: i32, h: i32) -> Rect {
+    Rect::new(x, y, x + w, y + h)
+}
+
+fn built_in(work: Rect) -> Display {
+    Display { id: 1, main: true, bounds: SCREEN, work, scale: 2.0, notch: Some(NOTCH) }
+}
+
+fn auto_hide() -> DockPrefs {
+    DockPrefs { auto_hide: true, edge: Edge::Bottom, tile_size: 44.0 }
+}
+
+fn stays_up() -> DockPrefs {
+    DockPrefs { auto_hide: false, edge: Edge::Bottom, tile_size: 44.0 }
+}
+
+fn ids(s: &Snapshot) -> Vec<u64> {
+    s.windows.iter().map(|w| w.id).collect()
+}
+
+/// An app in a full-screen Space of its own, with the strips AppKit adds (ordered as CoreGraphics
+/// lists them).
+fn full_screen_space() -> Vec<Listed> {
+    vec![
+        entry(301, READER, 26, 0.0, xywh(0, 0, 1512, 33), "Reader", "Reader"),
+        entry(40, 500, 24, 1.0, xywh(0, 0, 1512, 33), "Window Server", "WindowServer"),
+        entry(302, READER, 0, 0.0, xywh(0, 33, 1512, 40), "Reader", "Reader"),
+        entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
+    ]
+}
+
+/// The desktop's Space with Stage Manager: Notes in front, Calendar behind it, the strip
+/// of thumbnails on the left (each a WindowManager frame with the app's window under it), the
+/// menu bar and its items (ControlCenter, its name localized), a cursor bubble.
+fn desktop_space() -> Vec<Listed> {
+    let cc = |id, x, w| entry(id, 510, 25, 1.0, xywh(x, 0, w, 33), "Centre de contrôle", "ControlCenter");
+    vec![
+        cc(32, 1120, 36),
+        cc(31, 1372, 140),
+        entry(41, 500, 24, 1.0, xywh(0, 0, 1512, 33), "Window Server", "WindowServer"),
+        entry(401, NOTES, 0, 1.0, xywh(250, 80, 520, 500), "Notes", "Notes"),
+        entry(410, 530, 0, 1.0, xywh(-8, 250, 64, 64), "WindowManager", "WindowManager"),
+        entry(411, 530, 0, 1.0, xywh(40, 200, 130, 110), "WindowManager", "WindowManager"),
+        entry(412, 2400, 0, 1.0, xywh(40, 200, 130, 110), "Mail", "Mail"),
+        entry(402, CALENDAR, 0, 1.0, xywh(230, 120, 1000, 740), "Calendar", "Calendar"),
+        entry(413, 530, 0, 1.0, xywh(40, 480, 140, 100), "WindowManager", "WindowManager"),
+        entry(414, 2500, 0, 1.0, xywh(40, 480, 140, 100), "Aperçu", "Preview"),
+        entry(420, 540, 0, 1.0, xywh(400, 600, 64, 64), "CursorUIViewService", "CursorUIViewService"),
+    ]
+}
+
+#[test]
+fn native_full_screen_on_the_notched_display() {
+    let s = build(&[built_in(BELOW_MENU_BAR)], &full_screen_space(), &auto_hide(), OWN, Some(READER), &mut Held::default());
+    assert_eq!(s.monitors[0].id, "display:1");
+    assert_eq!(s.monitors[0].cutouts, [NOTCH]);
+    assert_eq!((s.monitors[0].scale, s.monitors[0].dpr), (1.0, 2.0));
+    // The invisible strip (alpha 0) is no window; the full-screen window is.
+    assert_eq!(ids(&s), [303]);
+    assert_eq!(s.windows[0].owner, "Reader");
+    assert_eq!(s.windows[0].class, "");
+    assert_eq!(s.fullscreen, ["display:1"]);
+    assert_eq!((s.foreground, s.active), (Some(303), Some(303)));
+}
+
+#[test]
+fn full_screen_stays_while_the_menu_bar_slides_down() {
+    // The pointer at the top: the menu bar and its items show, the title bar strip grows to
+    // take the window's title bar too (33 + 40 points), and a notification banner's window
+    // (Notification Center, layer 21) covers the display.
+    let list = vec![
+        entry(301, READER, 26, 0.0, xywh(0, 0, 1512, 73), "Reader", "Reader"),
+        entry(31, 510, 25, 1.0, xywh(1372, 0, 140, 33), "Centre de contrôle", "ControlCenter"),
+        entry(40, 500, 24, 1.0, xywh(0, 0, 1512, 33), "Window Server", "WindowServer"),
+        entry(33, 520, 21, 1.0, SCREEN, "Centre de notifications", "NotificationCenter"),
+        entry(302, READER, 0, 0.0, xywh(0, 33, 1512, 40), "Reader", "Reader"),
+        entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
+    ];
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(READER), &mut Held::default());
+    assert_eq!(ids(&s), [303]);
+    assert_eq!(s.fullscreen, ["display:1"]);
+}
+
+#[test]
+fn full_screen_holds_while_the_strip_is_away() {
+    let monitors = [built_in(BELOW_MENU_BAR)];
+    let full = |list: &[Listed], held: &mut Held| build(&monitors, list, &auto_hide(), OWN, Some(READER), held).fullscreen;
+    let mut held = Held::default();
+    assert_eq!(full(&full_screen_space(), &mut held), ["display:1"]);
+    // While the menu bar is down: a menu open from it, the menu bar items showing, the title bar slid down (alpha 1) and no strip. AppKit makes a new strip once the
+    // menu bar has gone up again.
+    let down = vec![
+        entry(501, OWN, 101, 1.0, xywh(1000, 34, 140, 120), "Companions", "companions"),
+        entry(31, 510, 25, 1.0, xywh(1372, 0, 140, 33), "Centre de contrôle", "ControlCenter"),
+        entry(40, 500, 24, 1.0, xywh(0, 0, 1512, 33), "Window Server", "WindowServer"),
+        entry(302, READER, 0, 1.0, xywh(0, 33, 1512, 40), "Reader", "Reader"),
+        entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
+    ];
+    assert_eq!(full(&down, &mut held), ["display:1"]);
+    assert_eq!(full(&down, &mut held), ["display:1"], "for as long as the menu stays open");
+    // Without having seen the strip, the same list says nothing.
+    assert!(full(&down, &mut Held::default()).is_empty());
+    // The same window in another Space (another menu bar window), or moved: not any more.
+    let mut elsewhere = down.clone();
+    elsewhere[2].id = 41;
+    assert!(full(&elsewhere, &mut held).is_empty());
+    let mut moved = down.clone();
+    moved[4].bounds = xywh(12, 33, 1512, 949);
+    assert!(full(&moved, &mut held).is_empty());
+    // A new strip: full screen as before.
+    let mut back = full_screen_space();
+    back[0].id = 304;
+    assert_eq!(full(&back, &mut held), ["display:1"]);
+}
+
+#[test]
+fn a_zoomed_window_with_the_dock_hidden_is_not_full_screen() {
+    // The same rectangle as the full-screen window, but no title bar strip above the menu bar.
+    let list = vec![
+        entry(31, 510, 25, 1.0, xywh(1372, 0, 140, 33), "Centre de contrôle", "ControlCenter"),
+        entry(305, 2600, 0, 1.0, xywh(0, 33, 1512, 949), "Photos", "Photos"),
+    ];
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(2600), &mut Held::default());
+    assert_eq!(ids(&s), [305]);
+    assert!(s.fullscreen.is_empty());
+    // A strip of another app above the menu bar doesn't make it full screen either.
+    let mut other = list.clone();
+    other.insert(0, entry(306, 2700, 26, 0.0, xywh(0, 0, 1512, 33), "Music", "Music"));
+    assert!(build(&[built_in(BELOW_MENU_BAR)], &other, &auto_hide(), OWN, Some(2600), &mut Held::default()).fullscreen.is_empty());
+}
+
+#[test]
+fn a_window_over_the_whole_display_is_full_screen() {
+    // A borderless video, game or slide show, menu bar included.
+    let video = entry(1, 77, 0, 1.0, SCREEN, "QuickTime Player", "QuickTime Player");
+    let small = entry(2, 78, 0, 1.0, xywh(100, 100, 300, 200), "Notes", "Notes");
+    let big = entry(3, 79, 0, 1.0, xywh(0, 33, 1000, 900), "Mail", "Mail");
+    let monitors = [built_in(BELOW_MENU_BAR)];
+    assert_eq!(build(&monitors, &[video.clone()], &auto_hide(), OWN, Some(77), &mut Held::default()).fullscreen, ["display:1"]);
+    // A small window in front of it is fine; one taking half the display or more is what people see.
+    assert_eq!(build(&monitors, &[small, video.clone()], &auto_hide(), OWN, Some(78), &mut Held::default()).fullscreen, ["display:1"]);
+    assert!(build(&monitors, &[big, video], &auto_hide(), OWN, Some(79), &mut Held::default()).fullscreen.is_empty());
+}
+
+#[test]
+fn the_desktop_with_stage_manager() {
+    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), OWN, Some(NOTES), &mut Held::default());
+    // Thumbnails in the strip, Stage Manager's own frames and icons, menu bar items and the
+    // cursor's bubble are left out.
+    assert_eq!(ids(&s), [401, 402]);
+    assert!(s.fullscreen.is_empty());
+    assert_eq!((s.foreground, s.active), (Some(401), Some(401)));
+    // Front to back, the front highest, the Dock in front of all.
+    assert_eq!(s.windows.iter().map(|w| w.z).collect::<Vec<_>>(), [2, 1]);
+    assert_eq!(s.taskbars.len(), 1);
+    assert_eq!(s.taskbars[0].z, 3);
+}
+
+#[test]
+fn windows_people_would_not_call_windows() {
+    let monitors: Vec<Monitor> = [built_in(BELOW_MENU_BAR)].iter().map(monitor).collect();
+    let stage = vec![xywh(40, 200, 130, 110)];
+    let why = |w: Listed| skip_reason(&w, &stage, &monitors, OWN);
+    let app = |bounds| entry(1, 50, 0, 1.0, bounds, "App", "App");
+    assert_eq!(why(app(xywh(100, 100, 400, 300))), None);
+    assert_eq!(why(entry(1, 50, 3, 1.0, xywh(100, 100, 400, 300), "App", "App")), Some("layer"));
+    assert_eq!(why(entry(1, OWN, 0, 1.0, xywh(100, 100, 400, 300), "Companions", "companions")), Some("own process"));
+    assert_eq!(why(entry(1, 50, 0, 0.0, xywh(100, 100, 400, 300), "App", "App")), Some("transparent"));
+    assert_eq!(why(app(xywh(100, 100, 39, 300))), Some("tiny"));
+    assert_eq!(why(app(xywh(100, 100, 300, 23))), Some("tiny"));
+    assert_eq!(why(app(xywh(100, 100, 40, 24))), None);
+    assert_eq!(
+        why(entry(1, 50, 0, 1.0, xywh(0, 400, 64, 64), "CursorUIViewService", "CursorUIViewService")),
+        Some("system UI")
+    );
+    assert_eq!(why(app(xywh(40, 200, 130, 110))), Some("stage manager thumbnail"));
+    // Stage Manager slides its strip off screen when a window needs the room.
+    assert_eq!(why(app(xywh(-300, 200, 160, 120))), Some("off screen"));
+    // An app's own strip in the menu bar.
+    assert_eq!(why(app(xywh(0, 0, 1512, 33))), Some("menu bar"));
+    assert_eq!(why(app(xywh(0, 0, 1512, 34))), None);
+}
+
+#[test]
+fn active_follows_the_frontmost_app() {
+    let list = desktop_space();
+    // An app without a window on screen (Finder with its windows closed) gets an id of its own.
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(4242), &mut Held::default());
+    assert_eq!(s.active, Some(APP_ID | 4242));
+    assert_eq!(s.foreground, None);
+    // Calendar behind Notes: its front-most window.
+    let s = build(&[built_in(BELOW_MENU_BAR)], &list, &auto_hide(), OWN, Some(CALENDAR), &mut Held::default());
+    assert_eq!((s.foreground, s.active), (Some(402), Some(402)));
+    // An app showing only a menu (layer 101): that menu.
+    let mut menu = list.clone();
+    menu.insert(0, entry(8000, 4242, 101, 1.0, xywh(500, 40, 200, 300), "Menu", ""));
+    let s = build(&[built_in(BELOW_MENU_BAR)], &menu, &auto_hide(), OWN, Some(4242), &mut Held::default());
+    assert_eq!((s.foreground, s.active), (None, Some(8000)));
+    // Our own window has the focus: it is active but no window of the snapshot.
+    let mut own = list;
+    own.insert(0, entry(9000, OWN, 0, 1.0, xywh(300, 200, 400, 500), "Companions", "companions"));
+    let s = build(&[built_in(BELOW_MENU_BAR)], &own, &auto_hide(), OWN, Some(OWN), &mut Held::default());
+    assert_eq!((s.foreground, s.active), (None, Some(9000)));
+    assert!(build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), OWN, None, &mut Held::default()).active.is_none());
+}
+
+#[test]
+fn a_dock_that_stays_up_is_its_strip() {
+    let bottom = build(&[built_in(Rect::new(0, 33, 1512, 912))], &[], &stays_up(), OWN, None, &mut Held::default());
+    let t = &bottom.taskbars[0];
+    assert_eq!((t.id, t.monitor.as_str(), t.edge, t.auto_hide), (DOCK_ID, "display:1", Edge::Bottom, false));
+    assert_eq!(t.bounds, Rect::new(0, 912, 1512, 982));
+    assert_eq!(t.z, 1);
+
+    let left = build(&[built_in(Rect::new(70, 33, 1512, 982))], &[], &stays_up(), OWN, None, &mut Held::default());
+    assert_eq!((left.taskbars[0].edge, left.taskbars[0].bounds), (Edge::Left, Rect::new(0, 33, 70, 982)));
+    let right = build(&[built_in(Rect::new(0, 33, 1442, 982))], &[], &stays_up(), OWN, None, &mut Held::default());
+    assert_eq!((right.taskbars[0].edge, right.taskbars[0].bounds), (Edge::Right, Rect::new(1442, 33, 1512, 982)));
+    // No strip anywhere and not hiding: no NSScreen reading yet (work == bounds), or no Dock.
+    assert!(build(&[built_in(SCREEN)], &[], &stays_up(), OWN, None, &mut Held::default()).taskbars.is_empty());
+}
+
+#[test]
+fn a_hidden_dock_waits_outside_its_monitor() {
+    let s = build(&[built_in(BELOW_MENU_BAR)], &[], &auto_hide(), OWN, None, &mut Held::default());
+    let t = &s.taskbars[0];
+    assert_eq!((t.monitor.as_str(), t.edge, t.auto_hide), ("display:1", Edge::Bottom, true));
+    assert_eq!(t.bounds, Rect::new(0, 982, 1512, 982 + 60));
+    assert!(t.bounds.intersect(&SCREEN).is_none());
+    // On the left, from the settings; on the monitor that keeps a few points for it, if one does.
+    let left = DockPrefs { edge: Edge::Left, ..auto_hide() };
+    assert_eq!(
+        build(&[built_in(BELOW_MENU_BAR)], &[], &left, OWN, None, &mut Held::default()).taskbars[0].bounds,
+        Rect::new(-60, 33, 0, 982)
+    );
+    let side = Display {
+        id: 2,
+        main: false,
+        bounds: Rect::new(1512, 0, 3432, 1080),
+        work: Rect::new(1512, 25, 3432, 1076),
+        scale: 1.0,
+        notch: None,
+    };
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &auto_hide(), OWN, None, &mut Held::default());
+    assert_eq!((s.taskbars[0].monitor.as_str(), s.taskbars[0].edge), ("display:2", Edge::Bottom));
+    assert_eq!(s.taskbars[0].bounds, Rect::new(1512, 1080, 3432, 1140));
+}
+
+#[test]
+fn the_dock_on_a_second_display() {
+    // A 1080p display right of the built-in one, its top 200 points higher, with the Dock.
+    let side = Display {
+        id: 3,
+        main: false,
+        bounds: Rect::new(1512, -200, 3432, 880),
+        work: Rect::new(1512, -175, 3432, 810),
+        scale: 1.0,
+        notch: None,
+    };
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &[], &stays_up(), OWN, None, &mut Held::default());
+    assert_eq!(s.monitors[1].id, "display:3");
+    assert!(!s.monitors[1].primary && s.monitors[0].primary);
+    let t = &s.taskbars[0];
+    assert_eq!((t.monitor.as_str(), t.edge, t.bounds), ("display:3", Edge::Bottom, Rect::new(1512, 810, 3432, 880)));
+}
+
+#[test]
+fn a_full_screen_space_on_a_second_display() {
+    // A video in full screen on the side display (no notch: it covers all of it) while the
+    // reader has the focus on the built-in one.
+    let side = Display {
+        id: 3,
+        main: false,
+        bounds: Rect::new(1512, 0, 3432, 1080),
+        work: Rect::new(1512, 25, 3432, 1080),
+        scale: 1.0,
+        notch: None,
+    };
+    let list = vec![
+        entry(303, READER, 0, 1.0, xywh(0, 33, 1512, 949), "Reader", "Reader"),
+        entry(600, 81, 0, 1.0, Rect::new(1512, 0, 3432, 1080), "Safari", "Safari"),
+    ];
+    let s = build(&[built_in(BELOW_MENU_BAR), side], &list, &auto_hide(), OWN, Some(READER), &mut Held::default());
+    assert_eq!(s.fullscreen, ["display:3"]);
+}
+
+#[test]
+fn appkit_rectangles_flip_against_the_main_screen() {
+    let r = |x, y, w, h| CGRect::new(CGPoint::new(x, y), CGSize::new(w, h));
+    // The built-in display: the visible frame starts at the bottom (the Dock hides) and ends
+    // below the 33-point menu bar.
+    assert_eq!(flip(r(0.0, 0.0, 1512.0, 982.0), 982.0), SCREEN);
+    assert_eq!(flip(r(0.0, 0.0, 1512.0, 949.0), 982.0), BELOW_MENU_BAR);
+    // A Dock that stays up: 70 points at the bottom.
+    assert_eq!(flip(r(0.0, 70.0, 1512.0, 879.0), 982.0), Rect::new(0, 33, 1512, 912));
+    // A display right of it and higher up (AppKit's y goes up), one below it, one to the left.
+    assert_eq!(flip(r(1512.0, 102.0, 1920.0, 1080.0), 982.0), Rect::new(1512, -200, 3432, 880));
+    assert_eq!(flip(r(0.0, -1080.0, 1920.0, 1080.0), 982.0), Rect::new(0, 982, 1920, 2062));
+    assert_eq!(flip(r(-2560.0, 0.0, 2560.0, 1440.0), 982.0), Rect::new(-2560, -458, 0, 982));
+}
+
+#[test]
+fn the_work_area_follows_a_display_that_moved() {
+    let s = Screen { display: 1, frame: SCREEN, visible: Rect::new(0, 33, 1512, 912), scale: 2.0, notch: None };
+    assert_eq!(work_area(SCREEN, &s), Rect::new(0, 33, 1512, 912));
+    // Moved (the arrangement changed) before NSScreen was read again: the same insets.
+    assert_eq!(work_area(Rect::new(-1512, 100, 0, 1082), &s), Rect::new(-1512, 133, 0, 1012));
+    // A reading that makes no sense leaves the whole display.
+    let odd = Screen { display: 1, frame: SCREEN, visible: Rect::new(0, 900, 1512, 100), scale: 2.0, notch: None };
+    assert_eq!(work_area(SCREEN, &odd), SCREEN);
+}
+
+#[test]
+fn the_notch_is_the_gap_between_the_menu_bars_two_parts() {
+    // NSScreen's auxiliaryTopLeftArea (0, 950, 665, 32) and auxiliaryTopRightArea (850, 950,
+    // 662, 32) on such a display, flipped against its 982-point height.
+    let r = |x, y, w, h| CGRect::new(CGPoint::new(x, y), CGSize::new(w, h));
+    let left = flip(r(0.0, 950.0, 665.0, 32.0), 982.0);
+    let right = flip(r(850.0, 950.0, 662.0, 32.0), 982.0);
+    assert_eq!(notch_between(left, right), Some(NOTCH));
+    // Displays without a notch report empty areas.
+    assert_eq!(notch_between(Rect::default(), Rect::default()), None);
+    assert_eq!(notch_between(left, Rect::new(600, 0, 1512, 32)), None, "overlapping parts leave no gap");
+}
+
+#[test]
+fn settings_that_hide_the_desktops_icons() {
+    use super::display::icons_hidden;
+    // Stage Manager on, desktop items hidden in it.
+    assert!(icons_hidden(None, Some(true), Some(true), None));
+    // Stage Manager on with its items shown, or off (its own setting doesn't count then).
+    assert!(!icons_hidden(None, Some(true), Some(false), Some(true)));
+    assert!(!icons_hidden(None, Some(false), Some(true), None));
+    assert!(!icons_hidden(None, None, None, None));
+    // Hidden without Stage Manager; Finder drawing no desktop at all.
+    assert!(icons_hidden(None, Some(false), None, Some(true)));
+    assert!(icons_hidden(Some(false), Some(false), None, None));
+}
+
+#[test]
+fn the_docks_settings() {
+    assert_eq!(edge_of(None), Edge::Bottom);
+    assert_eq!(edge_of(Some("bottom")), Edge::Bottom);
+    assert_eq!(edge_of(Some("left")), Edge::Left);
+    assert_eq!(edge_of(Some("right")), Edge::Right);
+    assert_eq!(auto_hide().thickness(), 60);
+    assert_eq!(DockPrefs { tile_size: f64::NAN, ..auto_hide() }.thickness(), 64);
+    assert_eq!(DockPrefs { tile_size: 512.0, ..auto_hide() }.thickness(), 144);
+}
+
+#[test]
+fn the_world_of_the_full_screen_space_and_the_desktop() {
+    // The snapshot goes through the shared conversion like on Windows (logical pixels = points).
+    let s = build(&[built_in(BELOW_MENU_BAR)], &desktop_space(), &auto_hide(), OWN, Some(NOTES), &mut Held::default());
+    let world = to_world(&s, "display:1", 4.0).unwrap();
+    assert_eq!((world.viewport.width, world.viewport.height, world.viewport.dpr), (1512.0, 982.0, 2.0));
+    // No Dock up: the floor is just above the bottom, in front of every window.
+    assert_eq!((world.floor.y, world.floor.z), (980.0, 4));
+    // Notes' top (y 80) reaches under the notch: beside it bodies stay whole, under it only
+    // companions up to 48 points tall stand (the notch ends at 32).
+    let edge = |id: &str| world.surfaces.iter().find(|e| e.id == id).map(|e| (e.x1, e.x2, e.y, e.room, e.inside == Some(true)));
+    assert_eq!(edge("win:191:top"), Some((254.0, 665.0, 80.0, None, true)));
+    assert_eq!(edge("win:191:1:top"), Some((665.0, 766.0, 80.0, Some(48.0), false)));
+    assert_eq!(world.surfaces.iter().filter(|e| e.owner_id == "win:191").count(), 2);
+    // Calendar's top (y 120) starts left of the notch and ends right of it.
+    assert_eq!(edge("win:192:top"), Some((234.0, 665.0, 120.0, None, true)));
+    assert_eq!(edge("win:192:1:top"), Some((665.0, 850.0, 120.0, Some(88.0), false)));
+    assert_eq!(edge("win:192:2:top"), Some((850.0, 1226.0, 120.0, None, true)));
+    assert!(world.occluders.iter().all(|o| !o.id.starts_with("taskbar:")), "the hidden Dock hides nothing");
+
+    let up = build(&[built_in(Rect::new(0, 33, 1512, 912))], &desktop_space(), &stays_up(), OWN, Some(NOTES), &mut Held::default());
+    let world = to_world(&up, "display:1", 4.0).unwrap();
+    assert_eq!((world.floor.y, world.floor.z), (912.0, 3));
+    let dock = world.occluders.iter().find(|o| o.id == format!("taskbar:{DOCK_ID:x}")).unwrap();
+    assert_eq!((dock.t, dock.b), (914.0, 982.0));
+}
+
+// ---------- live (ignored: they read the real desktop) ----------
+
+/// Reads NSScreen from this test's thread. The test process runs no AppKit app and its main
+/// thread only waits for the tests, so nothing else touches AppKit meanwhile; the app itself
+/// reads NSScreen on the main thread only.
+fn read_screens_here() {
+    // SAFETY: see above (diagnostics only).
+    let mtm = unsafe { objc2::MainThreadMarker::new_unchecked() };
+    let screens = display::refresh(mtm);
+    println!("NSScreen: {screens:?}");
+}
+
+fn survey() {
+    let listed = list::windows();
+    let displays = display::displays();
+    let monitors: Vec<Monitor> = displays.iter().map(monitor).collect();
+    let stage = stage_frames(&listed);
+    for w in &listed {
+        let verdict = skip_reason(w, &stage, &monitors, std::process::id()).unwrap_or("window");
+        println!(
+            "  {:>6} layer {:>11} pid {:>6} alpha {:.2} {:>5},{:>5} {:>5}x{:<5} {:<24} [{}] {}",
+            w.id,
+            w.layer,
+            w.pid,
+            w.alpha,
+            w.bounds.left,
+            w.bounds.top,
+            w.bounds.width(),
+            w.bounds.height(),
+            w.owner,
+            w.exe,
+            verdict
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn live_snapshot() {
+    read_screens_here();
+    println!("frontmost pid {:?}, own pid {}", list::frontmost_pid(), std::process::id());
+    println!("Dock settings {:?}", display::dock_prefs());
+    println!("idle {} ms, power {:?}", idle_ms(), power());
+    println!("window list:");
+    survey();
+    let snap = snapshot();
+    println!("snapshot:\n{}", serde_json::to_string_pretty(&snap).unwrap());
+    for m in &snap.monitors {
+        let world = crate::system::to_world_in(&snap, &m.id, 4.0, m.scale).unwrap();
+        println!("world of {}:\n{}", m.id, serde_json::to_string_pretty(&world).unwrap());
+    }
+    println!("costs per call, wall / this process's CPU (the window server works for the list too):");
+    let show = |name: &str, n: u32, f: &mut dyn FnMut()| {
+        let (wall, cpu) = cost(n, f);
+        println!("  {name:<28} {wall:>8.1} us / {cpu:>8.1} us");
+    };
+    show("window list", 200, &mut || drop(list::windows()));
+    show("displays", 200, &mut || drop(display::displays()));
+    show("frontmost app", 200, &mut || {
+        let _ = list::frontmost_pid();
+    });
+    show("snapshot", 200, &mut || drop(snapshot()));
+    show("idle_ms", 1000, &mut || {
+        let _ = idle_ms();
+    });
+    show("power", 100, &mut || {
+        let _ = power();
+    });
+    // What the watcher does between looks: wait 5 ms for a message, read the input state.
+    let (_tx, rx) = std::sync::mpsc::channel::<()>();
+    show("5 ms wait + input state", 200, &mut || {
+        let _ = rx.recv_timeout(std::time::Duration::from_millis(5));
+        let state = objc2_core_graphics::CGEventSourceStateID::CombinedSessionState;
+        let _ = objc2_core_graphics::CGEventSource::button_state(state, objc2_core_graphics::CGMouseButton::Left);
+        let _ = objc2_core_graphics::CGEventSource::flags_state(state);
+    });
+}
+
+/// Wall time and this process's CPU time per call, in microseconds.
+fn cost(n: u32, f: &mut dyn FnMut()) -> (f64, f64) {
+    let (wall, before) = (std::time::Instant::now(), cpu());
+    for _ in 0..n {
+        f();
+    }
+    let per = |d: std::time::Duration| d.as_secs_f64() * 1e6 / n as f64;
+    (per(wall.elapsed()), per(cpu() - before))
+}
+
+extern "C" {
+    fn clock_gettime(clock: u32, tp: *mut [i64; 2]) -> i32;
+}
+
+/// CPU time of this process (all threads).
+fn cpu() -> std::time::Duration {
+    const CLOCK_PROCESS_CPUTIME_ID: u32 = 12;
+    let mut ts = [0i64; 2];
+    // SAFETY: `ts` has timespec's layout on 64-bit macOS (seconds, nanoseconds).
+    unsafe { clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
+    std::time::Duration::new(ts[0] as u64, ts[1] as u32)
+}
+
+/// Prints every change for `COMPANIONS_WATCH_SECONDS` (default 10) and the CPU it took, in all
+/// and second by second.
+#[test]
+#[ignore]
+fn live_watch() {
+    read_screens_here();
+    let seconds: u64 = std::env::var("COMPANIONS_WATCH_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+    let start = std::time::Instant::now();
+    let changes = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let counted = changes.clone();
+    let cpu_before = cpu();
+    let watcher = watch(crate::system::WatchOptions::default(), move |s: &Snapshot| {
+        counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let first: Vec<String> = s
+            .windows
+            .iter()
+            .take(3)
+            .map(|w| format!("{} {:?}", w.owner, (w.bounds.left, w.bounds.top, w.bounds.width(), w.bounds.height())))
+            .collect();
+        println!(
+            "{:>6} ms: {} windows, foreground {:?}, active {:?}, full screen {:?}, front: {}",
+            start.elapsed().as_millis(),
+            s.windows.len(),
+            s.foreground,
+            s.active,
+            s.fullscreen,
+            first.join(" | ")
+        );
+    });
+    // Each second's CPU, with the time since the last input (seconds with input poll faster).
+    let mut last = cpu();
+    for second in 1..=seconds {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let now = cpu();
+        println!("  second {second:>3}: CPU {:>6.2} ms, idle {:>6} ms", (now - last).as_secs_f64() * 1e3, idle_ms());
+        last = now;
+    }
+    drop(watcher);
+    let used = cpu() - cpu_before;
+    println!(
+        "{} changes in {seconds} s; CPU {:.1} ms = {:.3} % of a core",
+        changes.load(std::sync::atomic::Ordering::Relaxed),
+        used.as_secs_f64() * 1e3,
+        used.as_secs_f64() * 100.0 / seconds as f64
+    );
+}

@@ -1,0 +1,226 @@
+{
+  "id": "mail",
+  "name": "Maili",
+  "group": "Apps",
+  "about": "Mail, brought to life: a blue envelope. It delivers letters to the others (love letters and big news), folds itself into a paper plane to fly far, seals pests in an envelope and mails them away, catches files in its open flap and sleeps sealed with a wax heart.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "LLLLLLLLLLLLLL",
+      "VLLLLLLLLLLLLV",
+      "PVLLLLLLLLLLVQ",
+      "PBVLLLLLLLLVBQ",
+      "PBBVLLLLLLVBBQ",
+      "PBBBVLLLLVBBBQ",
+      "PBBBBVLLVBBBBQ",
+      "PBBBBBVVBBBBBQ",
+      "PBBBBBBBBBBBBQ",
+      "PBBBBBBBBBBBBQ"
+    ],
+    "palette": {
+      "B": "#2F8BE6",
+      "L": "#63B3F7",
+      "V": "#1E6FC2",
+      "D": "#1B5FA8",
+      "W": "#FFFFFF",
+      "w": "#C9D6E3",
+      "R": "#E5484D",
+      "P": "#2F8BE6",
+      "Q": "#2F8BE6"
+    },
+    "main": "B",
+    "keep": [
+      "W",
+      "w",
+      "R"
+    ],
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          4,
+          2
+        ],
+        [
+          8,
+          2
+        ]
+      ]
+    },
+    "arms": {
+      "row": 6,
+      "color": "#3A4B5E"
+    },
+    "legs": {
+      "cols": [
+        4,
+        9
+      ],
+      "color": "#3A4B5E"
+    },
+    "seal": [
+      6.5,
+      6.5
+    ],
+    "side": {
+      "art": [
+        "LLLLLLLLLLL",
+        "VLLLLLLLLLV",
+        "PVLLLLLLLVQ",
+        "PBVLLLLLVBQ",
+        "PBBVLLLVBBQ",
+        "PBBBVLVBBBQ",
+        "PBBBBVBBBBQ",
+        "PBBBBBBBBBQ",
+        "PBBBBBBBBBQ",
+        "PBBBBBBBBBQ"
+      ],
+      "eyes": [
+        [
+          4,
+          2
+        ],
+        [
+          7,
+          2
+        ]
+      ],
+      "legs": [
+        3,
+        7
+      ],
+      "armRow": 6,
+      "back": {
+        "col": 1,
+        "rows": [
+          1,
+          8
+        ]
+      },
+      "variants": {
+        "plane": {
+          "art": [
+            "LLLLLLLLLLLLLLLL..",
+            ".VBBBBBBBBBBBBBBLL",
+            "..VBBBBBBBBBBBB...",
+            "....VBBBBBBBB.....",
+            "......VBBBB.......",
+            "........VB........"
+          ],
+          "eyes": [
+            [
+              12,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    "variants": {
+      "open": {
+        "art": [
+          "......LL......",
+          "....LLLLLL....",
+          "..LLLLLLLLLL..",
+          "DDWWWWWWWWWWDD",
+          "BDWwwwwwwwwWDB",
+          "BBWWWWWRWWWWBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB",
+          "BBBBBBBBBBBBBB"
+        ],
+        "eyes": [
+          [
+            4,
+            6
+          ],
+          [
+            8,
+            6
+          ]
+        ]
+      },
+      "fold": {
+        "art": [
+          "......LL......",
+          ".....LLLL.....",
+          "....LLLLLL....",
+          "...LLLLLLLL...",
+          "..VLLLLLLLLV..",
+          ".BBVLLLLLLVBB.",
+          "BBBBVLLLLVBBBB",
+          "BBBBBVLLVBBBBB",
+          "BBBBBBVVBBBBBB",
+          "BBBBBBBBBBBBBB"
+        ],
+        "eyes": [
+          [
+            4,
+            3
+          ],
+          [
+            8,
+            3
+          ]
+        ]
+      }
+    }
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "moves": {
+    "travel": [
+      "foldplane"
+    ],
+    "attack": "mailaway",
+    "sleep": "sealnap",
+    "idle": [
+      "letters"
+    ]
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "L": "#FFFFFF",
+        "V": "#B8C2CD",
+        "D": "#9AA6B2"
+      }
+    },
+    "gmail": {
+      "label": "Gmail",
+      "colors": {
+        "B": "#FFFFFF",
+        "P": "#4285F4",
+        "Q": "#34A853",
+        "L": "#F6F8FC",
+        "V": "#EA4335",
+        "D": "#C5221F"
+      }
+    },
+    "love": {
+      "label": "Love letter",
+      "colors": {
+        "B": "#F37BA6",
+        "P": "#F37BA6",
+        "Q": "#F37BA6",
+        "L": "#FBC2D6",
+        "V": "#D63A72",
+        "D": "#B8285C"
+      }
+    },
+    "kraft": {
+      "label": "Kraft paper",
+      "colors": {
+        "B": "#C9A271",
+        "P": "#C9A271",
+        "Q": "#C9A271",
+        "L": "#DDBE93",
+        "V": "#9E7748",
+        "D": "#87633A"
+      }
+    }
+  }
+}
