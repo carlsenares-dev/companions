@@ -54,6 +54,8 @@ pub enum PanelEvent {
     Show { id: String },
     /// Scroll to this part of the window and point it out (a companion's offer was clicked).
     Reveal { part: String },
+    /// Tests only (`test_commands.rs`): Show me, as the companion's button does.
+    TryShowMe { id: String, key: String },
 }
 
 /// The parts of the window a click on a companion's offer opens it at (`overlay::Offer`).
@@ -204,6 +206,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     window.on_window_event(move |event| {
         if let WindowEvent::Destroyed = event {
             closing.state::<Panel>().closed();
+            closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
             // macOS: the app you were in gets the keyboard back.
             #[cfg(target_os = "macos")]
             crate::macos::settings_closed();
@@ -212,6 +215,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     place_on_primary(app, &window);
     window.show()?;
     window.set_focus()?;
+    // Which window it is, for the debug log: it can stand in the companions' world like any other.
+    app.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "window": crate::overlay::world_name(&window) }));
     Ok(())
 }
 
@@ -252,6 +257,16 @@ pub fn open_showing(app: &AppHandle, id: &str) {
 fn open_revealing(app: &AppHandle, part: &str) {
     app.state::<Panel>().reveal(part);
     open(app);
+}
+
+/// Tests only (`test_commands.rs`): the open window's page asks for a Show me as its button does.
+pub fn try_show_me(app: &AppHandle, id: &str, key: &str) -> Result<(), String> {
+    let panel = app.state::<Panel>();
+    if panel.lock().events.is_none() {
+        return Err("the settings window's page is not ready".into());
+    }
+    panel.send(PanelEvent::TryShowMe { id: id.to_string(), key: key.to_string() });
+    Ok(())
 }
 
 /// The page is ready: every setting, who is on screen and whether the app starts with the system.

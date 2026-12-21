@@ -36,7 +36,8 @@ build; `--no-sign` skips the updater's signature).
 (its folder has `uninstall.exe`) is "Companions". On macOS it is the other way round: a bare
 executable, a bundle in the build output (`bundle/macos/`, or under a `target` folder) or one
 with another identifier is a development copy, and any other bundle is "Companions", wherever it
-is (Installing on macOS, below). Any other copy, such as a build started from the
+is (Installing on macOS, below). One built with an identifier that ends in `.dev` is a development copy
+everywhere, on both systems. Any other copy, such as a build started from the
 target folder, is decided at start to be a development copy (`src-tauri/src/identity.rs`) and has
 an identity of its own: the identifier `io.github.ares-empire.companions.dev`, so its own
 single-instance lock (launching it again opens its own settings window), its own settings folder
@@ -648,6 +649,18 @@ Environment variables, all off by default:
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
   input); `away` reports an hour of idle time, so they nap as if nobody were there.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
+  Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
+  companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
+  stands on with that edge, and whether it is on its way. At once on a change, five a second while
+  one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
+  settings are, as the worlds name it. Quitting waits until the log is written.
+- `COMPANIONS_DEBUG_DO=<file>`: do what each line added to that file says (tests, below): only
+  in a development copy, together with `COMPANIONS_DEBUG=log`, and only if both are there when the
+  app starts. The app people install never takes commands.
+  `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
+  now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
+  the open settings window's page), and `openSettings`, `closeSettings` and `quit` do what they say.
+  Each is logged (`{"kind":"command"}`, with the error if there was one).
 - `COMPANIONS_DEBUG_CONFIG=<folder>`: keep `settings.json` there instead (tests, a clean start).
 - `COMPANIONS_DEBUG_COMPANIONS=clawd,chrome;terminal`: who is on each monitor at start (primary
   first), instead of the saved list.
@@ -689,12 +702,50 @@ Environment variables, all off by default:
 - `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
   log says when it would have (tests on a Mac in use, where it would come to the front).
 
+## The live test
+
+`tests/live/run.mjs` starts a built app on a real desktop, opens ordinary windows of its own and
+checks from the debug log where the companions are: that one gets onto a window, goes with it and
+falls when it closes, the same with the settings window, that every body stays wholly on the screen
+near its top, under a window that covers it and in full screen, that Show me makes a companion travel
+every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
+long, what the app uses at rest, and that it quits cleanly. It judges positions, never pixels.
+
+```sh
+npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
+node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
+```
+
+`build.json` gives the copy an identifier of its own that ends in `.dev`. So it is a development copy
+wherever it lies (`identity.rs`): it never asks to move to Applications, never updates itself, and
+neither meets an installed copy nor another development copy. `run.mjs` starts no other bundle, and no
+installed copy. The app gets settings of its own too.
+
+It takes the screen and the keyboard focus for some minutes, so away from a test runner it only
+starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out <folder>` (a new or an
+empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
+screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
+it needs didn't come about on this computer (the window never went full screen, the screen is too
+small), which the report counts and shows on its own.
+
+The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
+part in `tests/live/cast.mjs`, and the windows are `tests/live/windows.swift` and `windows.cs`. All but
+the windows has tests without a desktop: `tests/live-log.test.mjs` on made-up lines, and
+`tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
+with a good app and then with one thing after another going wrong.
+
+`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app,
+and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
+public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
+every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
   idle), hit regions, the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
+- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
@@ -736,6 +787,7 @@ Environment variables, all off by default:
 - `src-tauri/src/places.rs`: where companions go: the switches as `SpotRules` (the pages switched
   on among them), and the list of apps companions have been in and apps that show web content
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
+- `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
 - `src-tauri/src/updater.rs`: updates: looking, downloading, the quiet moment, installing.
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates

@@ -79,6 +79,11 @@ unsafe extern "system" fn guard(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
     unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
 }
 
+/// The window's handle as a number, as the snapshots have it (`system/windows.rs`).
+pub fn window_id(window: &WebviewWindow) -> Option<u64> {
+    window.hwnd().ok().map(|hwnd| hwnd.0 as usize as u64)
+}
+
 /// Makes the window an overlay covering exactly `bounds` and shows it without activating it.
 /// Must run on the window's thread (the main thread), before the tracker starts.
 pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {

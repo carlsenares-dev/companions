@@ -15,6 +15,7 @@ mod panel;
 mod places;
 mod settings;
 mod system;
+mod test_commands;
 mod tray;
 mod updater;
 
@@ -152,6 +153,7 @@ pub fn run() {
             app.manage(Watching(Mutex::new(Some(running))));
             updater::start(handle, updates);
             tray::create(handle)?;
+            test_commands::start(handle);
             Ok(())
         })
         .build(context)
@@ -189,4 +191,5 @@ fn shut_down(app: &AppHandle) {
         drop(watching.0.lock().unwrap_or_else(|e| e.into_inner()).take());
     }
     overlays.logger()(json!({ "kind": "quit" }));
+    overlays.finish_log();
 }

@@ -1,0 +1,196 @@
+//! Commands for tests (`tests/live/`): with `COMPANIONS_DEBUG=log` and `COMPANIONS_DEBUG_DO=<file>`
+//! the app does what each line added to that file says, one JSON object a line, and logs it
+//! (`{"kind":"command"}`), so a test can ask for one thing at a time and read in the log what came of
+//! it. Only a development copy listens (`identity.rs`; the test's own build is one), and only with
+//! both variables there when it starts: the app people install never looks for the file. The commands can do no more than a person at the computer.
+
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::json;
+use tauri::{AppHandle, Manager};
+
+use crate::identity::Identity;
+use crate::overlay::Overlays;
+use crate::panel;
+
+/// How often the file is looked at.
+const EVERY: Duration = Duration::from_millis(100);
+/// Bytes read at a look, and kept of a line that isn't whole yet: many times what commands need.
+const MOST: usize = 64 * 1024;
+
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase", deny_unknown_fields)]
+enum Command {
+    /// `id` goes now to a place of its choosing on `to`: a window, taskbar or surface as the world
+    /// names it (`win:1f`, `floor`). The page logs whether it found one (`{"kind":"go"}`).
+    Go { id: String, to: String },
+    /// Show me: `id` does `key`, asked of the overlays; `from_settings`: through the settings
+    /// window's page, as its button does (the window has to be open).
+    #[serde(rename_all = "camelCase")]
+    ShowMe {
+        id: String,
+        key: String,
+        #[serde(default)]
+        from_settings: bool,
+    },
+    /// The settings window opens, as from the tray.
+    OpenSettings,
+    CloseSettings,
+    /// Quit Companions, as from the tray.
+    Quit,
+}
+
+/// Whether this copy takes commands at all: never the app people install, whatever it is started with.
+fn listens(release: bool, logging: bool) -> bool {
+    !release && logging
+}
+
+/// Follows the file, if the switches ask for it. Once, at start.
+pub fn start(app: &AppHandle) {
+    let Some(path) = std::env::var_os("COMPANIONS_DEBUG_DO").filter(|p| !p.is_empty()).map(PathBuf::from) else { return };
+    if !listens(app.state::<Identity>().release(), app.state::<Overlays>().logging()) {
+        return;
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new().name("companions-test-commands".into()).spawn(move || {
+        let mut lines = Lines::new(path);
+        loop {
+            std::thread::sleep(EVERY);
+            for line in lines.added() {
+                let result = serde_json::from_str::<Command>(&line).map_err(|e| e.to_string()).and_then(|command| run(&app, command));
+                app.state::<Overlays>().logger()(json!({ "kind": "command", "line": line, "error": result.err() }));
+            }
+        }
+    });
+}
+
+fn run(app: &AppHandle, command: Command) -> Result<(), String> {
+    let known = |id: &str| if crate::is_companion(app, id) { Ok(()) } else { Err(format!("{id} is not a companion")) };
+    match command {
+        Command::Go { id, to } => {
+            known(&id)?;
+            app.state::<Overlays>().go(&id, &to)
+        }
+        Command::ShowMe { id, key, from_settings: true } => {
+            known(&id)?;
+            panel::try_show_me(app, &id, &key)
+        }
+        Command::ShowMe { id, key, from_settings: false } => {
+            known(&id)?;
+            // Its answer is in the log (`{"kind":"shown"}`).
+            app.state::<Overlays>().show_me(&id, &key, None).map(|_| ())
+        }
+        Command::OpenSettings => {
+            panel::open(app);
+            Ok(())
+        }
+        Command::CloseSettings => app.get_webview_window(panel::LABEL).ok_or("the settings window is not open")?.close().map_err(|e| e.to_string()),
+        Command::Quit => {
+            crate::tray::quit_app(app);
+            Ok(())
+        }
+    }
+}
+
+/// The lines added to a file since the last look: whole lines only (one still being written comes
+/// with a later look), and none while the file isn't there. Never more than `MOST` of it is held; of
+/// a longer line only the end is left, which is no command.
+struct Lines {
+    path: PathBuf,
+    read: u64,
+    rest: Vec<u8>,
+}
+
+impl Lines {
+    fn new(path: impl AsRef<Path>) -> Lines {
+        Lines { path: path.as_ref().to_path_buf(), read: 0, rest: Vec::new() }
+    }
+
+    fn added(&mut self) -> Vec<String> {
+        let Ok(mut file) = std::fs::File::open(&self.path) else { return Vec::new() };
+        let mut new = Vec::new();
+        if file.seek(SeekFrom::Start(self.read)).is_err() || file.take(MOST as u64).read_to_end(&mut new).is_err() {
+            return Vec::new();
+        }
+        self.read += new.len() as u64;
+        self.rest.extend(new);
+        let Some(end) = self.rest.iter().rposition(|&b| b == b'\n') else {
+            if self.rest.len() > MOST {
+                self.rest.clear();
+            }
+            return Vec::new();
+        };
+        let whole: Vec<u8> = self.rest.drain(..=end).collect();
+        String::from_utf8_lossy(&whole).lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn parse(line: &str) -> Result<Command, serde_json::Error> {
+        serde_json::from_str(line)
+    }
+
+    #[test]
+    fn the_app_people_install_takes_no_commands() {
+        assert!(!listens(true, true) && !listens(true, false));
+        assert!(listens(false, true) && !listens(false, false));
+    }
+
+    #[test]
+    fn a_line_is_one_command() {
+        assert_eq!(parse(r#"{"do":"go","id":"bit","to":"win:1f"}"#).unwrap(), Command::Go { id: "bit".into(), to: "win:1f".into() });
+        assert_eq!(
+            parse(r#"{"do":"showMe","id":"bit","key":"jetpack"}"#).unwrap(),
+            Command::ShowMe { id: "bit".into(), key: "jetpack".into(), from_settings: false }
+        );
+        assert_eq!(
+            parse(r#"{"do":"showMe","id":"bit","key":"hook","fromSettings":true}"#).unwrap(),
+            Command::ShowMe { id: "bit".into(), key: "hook".into(), from_settings: true }
+        );
+        assert_eq!(parse(r#"{"do":"openSettings"}"#).unwrap(), Command::OpenSettings);
+        assert_eq!(parse(r#"{"do":"quit"}"#).unwrap(), Command::Quit);
+        assert!(parse(r#"{"do":"go","id":"bit"}"#).is_err(), "a part is missing");
+        assert!(parse(r#"{"do":"dance"}"#).is_err());
+        assert!(parse("quit").is_err());
+    }
+
+    #[test]
+    fn lines_come_once_and_whole() {
+        let path = std::env::temp_dir().join(format!("companions-commands-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut lines = Lines::new(&path);
+        assert!(lines.added().is_empty(), "no file yet");
+        let mut file = std::fs::File::create(&path).unwrap();
+        write!(file, "one\ntw").unwrap();
+        assert_eq!(lines.added(), ["one"]);
+        assert!(lines.added().is_empty());
+        write!(file, "o\r\n\nthree\n").unwrap();
+        assert_eq!(lines.added(), ["two", "three"]);
+        assert!(lines.added().is_empty());
+        drop(file);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_file_of_anything_is_read_in_pieces() {
+        let path = std::env::temp_dir().join(format!("companions-commands-long-{}", std::process::id()));
+        let long = "x".repeat(5 * MOST);
+        std::fs::write(&path, format!("{long}\none\n")).unwrap();
+        let mut lines = Lines::new(&path);
+        let mut found = Vec::new();
+        for _ in 0..8 {
+            found.extend(lines.added());
+            assert!(lines.rest.len() <= MOST, "{} bytes kept", lines.rest.len());
+        }
+        assert_eq!(found.last().map(String::as_str), Some("one"), "and goes on after it");
+        assert!(found[0].len() <= 2 * MOST && parse(&found[0]).is_err());
+        std::fs::remove_file(&path).unwrap();
+    }
+}

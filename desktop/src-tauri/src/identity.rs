@@ -17,6 +17,8 @@
 //!
 //! Which is which:
 //!
+//! - A copy built with an identifier that ends in `.dev` (`tests/live/build.json`) is a development
+//!   copy everywhere, on both systems.
 //! - Windows: the copy the installer put in place (its exe sits next to `uninstall.exe`) is the
 //!   release copy and updates itself; any other copy is a development copy.
 //! - macOS: a development copy is a bare executable (`target/debug/companions`), a bundle in the
@@ -80,8 +82,18 @@ impl Identity {
 /// once, before the app is built: the single-instance lock, the path resolver and the webviews
 /// read the identifier from there.
 pub fn decide(config: &mut tauri::Config) -> Identity {
-    let copy = which(&config.identifier);
+    let copy = kind_of(&config.identifier, which);
     decide_as(copy, config)
+}
+
+/// A copy built with a development identifier (the live test's: `desktop/tests/live/build.json`) is a
+/// development copy wherever it is started from; any other goes by where it is (`which`).
+fn kind_of(identifier: &str, which: impl FnOnce(&str) -> Kind) -> Kind {
+    if identifier.ends_with(DEV_SUFFIX) {
+        DEVELOPMENT
+    } else {
+        which(identifier)
+    }
 }
 
 fn decide_as(copy: Kind, config: &mut tauri::Config) -> Identity {
@@ -138,6 +150,14 @@ mod tests {
 
     fn config() -> tauri::Config {
         serde_json::from_value(serde_json::json!({ "identifier": "io.github.ares-empire.companions", "productName": "Companions" })).unwrap()
+    }
+
+    #[test]
+    fn a_build_with_a_development_identifier_is_never_the_release() {
+        let installed = |_: &str| Kind { release: true, updates: true };
+        assert_eq!(kind_of("io.github.ares-empire.companions.live-test.dev", installed), DEVELOPMENT);
+        assert_eq!(kind_of("io.github.ares-empire.companions", installed), installed(""));
+        assert_eq!(kind_of("io.github.ares-empire.companions", |_| DEVELOPMENT), DEVELOPMENT);
     }
 
     #[test]

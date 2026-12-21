@@ -3,9 +3,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ROOT, serve, launchBrowser, openTarget, sleep } from '../../web/test/harness.mjs';
+import { companionIn, notOn, notOnScreen, notShown, showMeResult } from './live/log.mjs';
 
-test('overlays bring designs only when their monitor needs them', { timeout: 90000 }, async t => {
+test('overlays bring designs only when their monitor needs them', { timeout: 240000 }, async t => {
   execFileSync(process.execPath, ['desktop/scripts/stage.mjs'], { cwd: ROOT });
   const server = await serve({ csp: "default-src 'self'" });
   t.after(() => server.close());
@@ -19,8 +22,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 900
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
       return result.result.value;
     };
-    const until = async expression => {
-      const deadline = Date.now() + 10000;
+    const until = async (expression, ms = 15000) => {
+      const deadline = Date.now() + ms;
       while (Date.now() < deadline) {
         if (await evaluate(expression)) return;
         await sleep(20);
@@ -72,7 +75,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 900
     await p.until(`rt.inspect.cast.some(c => c.design.id === 'chrome')`);
     assert.deepEqual((await p.evaluate('bridge.requests')).sort(), ['bit', 'chrome']);
     assert.equal(await p.evaluate(`rt.isReady('chrome') && !rt.isReady('robot')`), true);
-    assert.ok(await p.evaluate('rt.getCompanions().length > 100'));
+    const all = JSON.parse(fs.readFileSync(path.join(ROOT, 'companions/index.json'), 'utf8'));
+    assert.equal(await p.evaluate('rt.getCompanions().length'), all.length, 'the menu knows everyone');
     await p.clean();
   });
 
@@ -157,6 +161,42 @@ test('overlays bring designs only when their monitor needs them', { timeout: 900
     await p.until(`shows.some(e => e.playing)`);
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), ['robot', 'bit']);
     assert.equal(await p.evaluate(`rt.isReady('chrome')`), false);
+    await p.clean();
+  });
+
+  await t.test('a test can send a companion to a window, and the debug log says where everyone is', async () => {
+    const p = await overlay(['bit']), TRIP = 60000;   // (the longest ways take over 20 s on a busy computer)
+    const viewport = { width: 1200, height: 800, dpr: 1 }, floor = { x1: 0, x2: 1200, y: 760, z: 9, weight: 0.4 };
+    const surface = { id: 'win:1f:top', ownerId: 'win:1f', kind: 'edge', x1: 304, x2: 896, y: 300, weight: 2 };
+    const world = moved => ({ viewport, floor, surfaces: [{ ...surface, y: surface.y + moved }],
+      occluders: [{ id: 'win:1f', z: 1, l: 300, t: 300 + moved, r: 900, b: 600 + moved }] });
+    const log = kind => p.evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === '${kind}').map(c => c.args.entry)`);
+    const last = async () => (await log('where')).at(-1);
+    const rests = async owner => { await p.until(`(e => e && !e.moving && e.owner === ${JSON.stringify(owner)})(bridge.calls.findLast(c => c.args?.entry?.kind === 'where')?.args.entry.companions[0])`, TRIP); };
+    await p.send({ type: 'world', world: world(0) });
+    await p.send({ type: 'go', id: 'bit', to: 'win:nothing' });
+    await p.send({ type: 'go', id: 'bit', to: 'win:1f' });
+    await rests('win:1f');
+    assert.deepEqual((await log('go')).map(e => [e.to, e.found, e.on]), [['win:nothing', false, null], ['win:1f', true, 'win:1f:top']]);
+    let line = await last();
+    assert.equal(notOn(companionIn(line, 'bit'), 'win:1f'), null);
+    assert.equal(notOnScreen(companionIn(line, 'bit'), line), null);
+    // The window moves, and it goes along.
+    await p.send({ type: 'world', world: world(50) });
+    await p.until(`bridge.calls.findLast(c => c.args?.entry?.kind === 'where').args.entry.companions[0].y === 350`);
+    line = await last();
+    assert.equal(notOn(companionIn(line, 'bit'), 'win:1f'), null);
+    // To the floor and up again with the jetpack: the lines show the trip.
+    await p.send({ type: 'go', id: 'bit', to: 'floor' });
+    await rests(null);
+    const from = (await log('where')).length;
+    await p.send({ type: 'showMe', ticket: 3, id: 'bit', key: 'jetpack', elsewhere: [] });
+    await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 3)`, TRIP);
+    // (The app itself logs the question and, with its number, the page's answer.)
+    const answer = await p.evaluate(`bridge.calls.find(c => c.command === 'shown').args`);
+    const result = showMeResult([{ kind: 'show_me', ticket: 3, id: 'bit', key: 'jetpack' }, ...(await log('where')).slice(from - 1), { kind: 'shown', ...answer }], 'bit', 'jetpack');
+    assert.equal(notShown(result, { rise: 15 }), null);
+    assert.ok(result.rise > 350, `${result.rise} px up`);
     await p.clean();
   });
 

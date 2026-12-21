@@ -10,10 +10,13 @@ import { loadDesigns } from '../engine/designs.js';
 import { say } from '../engine/speech.js';
 import { count as effects } from '../engine/particles.js';
 import { clockNow } from '../engine/clock.js';
+import { chooseSpot } from '../engine/acts.js';
+import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { languages } from './languages.js';
+import { createReporter } from './whereabouts.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 const canvas = document.getElementById('stage');
@@ -283,6 +286,15 @@ async function wander(id, side) {
   update();
 }
 
+// Tests only (src-tauri/src/test_commands.rs): it goes to a place of its choosing on `to` now, a
+// window or a surface as the world names it. The log says whether there was one.
+function goTo(id, to) {
+  const me = runtime.inspect.cast.find(c => c.design.id === id);
+  const spot = me ? chooseSpot(me, { filter: l => l.id === to || l.ownerId === to }) : null;
+  debug?.({ kind: 'go', id, to, found: Boolean(spot), on: spot?.ledge.id ?? null });
+  if (spot) runtime.commands.run(me, g => travelTo(spot, g));
+}
+
 async function hostEvent(event) {
   // Native arrivals need their moves before enter/hold. Show me checks a chosen partner's
   // design before it asks for that partner's moves, including for games and duels.
@@ -316,6 +328,7 @@ async function hostEvent(event) {
     case 'stored': store.apply(event.key, event.value); break;
     case 'power': pacer.setMode(event.mode); break;
     case 'showMe': showMe(event).catch(report); break;
+    case 'go': goTo(event.id, event.to); break;
     default: break;
   }
   // Something changed between frames (a window moved, the cursor came close): the next frame
@@ -329,6 +342,13 @@ runtime.on('hitRegions', sendRegions);
 // waits here: a Show me or a departure runs freely so later events can interrupt it.
 let hostQueue = Promise.resolve();
 onHostEvent = event => { hostQueue = hostQueue.then(() => hostEvent(event)).catch(report); };
+// The debug log says where everyone is (whereabouts.js).
+if (debug) {
+  const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
+    view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }) });
+  runtime.on('frame', () => reporter.frame(performance.now()));
+  setInterval(() => reporter.beat(performance.now()), 1000);
+}
 // The debug log counts the cursor's moves every 2 s: the host's (while the overlay ignores the
 // mouse) and the browser's own (while it accepts it); and every 10 s the frames drawn at each rate.
 if (debug) setInterval(() => {

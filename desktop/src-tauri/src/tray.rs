@@ -86,12 +86,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 std::thread::spawn(move || updater::install(&app, When::Tray));
             }
-            "quit" => {
-                // A waiting update installs now (the app stays closed); on Windows that ends the
-                // app here, after saving the settings.
-                updater::install(app, When::Quit);
-                app.exit(0);
-            }
+            "quit" => quit_app(app),
             _ => {}
         });
     // macOS: Bit as a template image, colored by the system for light and dark menu bars.
@@ -110,6 +105,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
     Ok(())
+}
+
+/// Quit Companions.
+pub fn quit_app(app: &AppHandle) {
+    // A waiting update installs now (the app stays closed); on Windows that ends the app here,
+    // after saving the settings.
+    updater::install(app, When::Quit);
+    app.exit(0);
 }
 
 /// The app icon at the size Windows draws tray icons (its small icon size: 16 pixels at 100 %, 24

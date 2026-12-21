@@ -495,9 +495,10 @@ To look at a page yourself, build, then run `python tools/serve.py` and open
 
 ### Releases and GitHub Pages
 
-`.github/workflows/web.yml` builds and checks the embed and keeps the built file as an artifact.
-It runs only when started by hand (Actions tab, "Run workflow"); the same checks
-(`node web/check.mjs`, `node web/check-world.mjs`) run locally.
+`.github/workflows/test.yml` builds and checks the embed for every change that can reach it
+(`node web/check.mjs` and `node web/check-world.mjs`, as you can run them yourself) and keeps the
+built file as an artifact for three days. It runs in a public repository only: a private one would
+pay for every run.
 
 To publish a version:
 

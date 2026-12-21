@@ -213,6 +213,8 @@ onEvent = event => {
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
     else if (event.type === 'show') panel.choose(event.id);
     else if (event.type === 'reveal') reveal(event.part);
+    // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.
+    else if (event.type === 'tryShowMe') showMe(event.id, event.key).then(played => debug?.({ kind: 'settings_shown', id: event.id, key: event.key, played }));
   } catch (e) { report(e); }
 };
 for (const event of early.splice(0)) onEvent(event);

@@ -9,7 +9,9 @@
 //                                    a preview of just those companions (listed in index.json or
 //                                    not yet) in <folder>; gallery/ stays as it is
 //
-// Set CHROME to a browser's path if it isn't found on its own.
+// Set CHROME to a browser's path if it isn't found on its own, GALLERY_TIMEOUT to the seconds
+// everything may take (600), and COMPANIONS_NO_SANDBOX=1, only in a restricted test runner, to start
+// the browser without its sandbox.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -24,7 +26,7 @@ const OUT = path.join(ROOT, 'gallery');
 const CHECK = process.argv.includes('--check');
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only'), PREVIEW_OUT = arg('--out');
-const TIMEOUT = 600000;
+const TIMEOUT = (Number(process.env.GALLERY_TIMEOUT) || 600) * 1000;
 
 // ---------- a small web server for the repository ----------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
@@ -73,7 +75,8 @@ function findBrowser() {
 async function launch(profile) {
   const browser = spawn(findBrowser(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', 'about:blank',
+    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+    ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((resolve, reject) => {
     let log = '';

@@ -97,6 +97,12 @@ fn over_full_screen_with(default: Option<bool>, saved: Option<&str>) -> bool {
 
 // ---------- configuration ----------
 
+/// What the overlays' worlds call one of the app's own windows (`win:1f`), for the debug log. On
+/// the main thread.
+pub fn world_name(window: &WebviewWindow) -> Option<String> {
+    platform::window_id(window).map(crate::system::window_key)
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
@@ -139,7 +145,7 @@ pub enum Halves {
 ///   list of `desktop`, `taskbar`, `controls`, `edges`, `text` keeps only those (measurements).
 pub struct Config {
     /// Log lines go to a writer thread, so the tracker never waits on a file.
-    log: Option<mpsc::Sender<String>>,
+    log: Option<mpsc::Sender<Logged>>,
     freeze: bool,
     awake: bool,
     away: bool,
@@ -152,6 +158,40 @@ pub struct Config {
     wander_every: Duration,
     power: Option<PowerDebug>,
     apps: Option<AppParts>,
+}
+
+/// What the debug log's writer thread gets.
+enum Logged {
+    Line(String),
+    /// Answered once every line before it is written.
+    Finish(mpsc::Sender<()>),
+}
+
+/// Starts the thread that writes the debug log to `sink`.
+fn write_log(mut sink: Box<dyn Write + Send>) -> mpsc::Sender<Logged> {
+    let (log, received) = mpsc::channel();
+    let _ = std::thread::Builder::new().name("companions-debug-log".into()).spawn(move || {
+        for entry in received {
+            match entry {
+                Logged::Line(line) => {
+                    let _ = writeln!(sink, "{line}");
+                    let _ = sink.flush();
+                }
+                Logged::Finish(done) => {
+                    let _ = done.send(());
+                }
+            }
+        }
+    });
+    log
+}
+
+/// Waits until everything logged so far is written, two seconds at most.
+fn finish_log(log: &mpsc::Sender<Logged>) {
+    let (done, written) = mpsc::channel();
+    if log.send(Logged::Finish(done)).is_ok() {
+        let _ = written.recv_timeout(Duration::from_secs(2));
+    }
 }
 
 /// What `COMPANIONS_DEBUG_POWER` pretends.
@@ -259,7 +299,7 @@ impl Config {
             .unwrap_or_default();
         let logging = flags.iter().any(|f| f == "log" || f == "1" || f == "true");
         let log = logging.then(|| {
-            let mut sink: Box<dyn Write + Send> = match var("COMPANIONS_DEBUG_LOG") {
+            let sink: Box<dyn Write + Send> = match var("COMPANIONS_DEBUG_LOG") {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
@@ -269,14 +309,7 @@ impl Config {
                 },
                 None => Box::new(std::io::stdout()),
             };
-            let (lines, received) = mpsc::channel::<String>();
-            let _ = std::thread::Builder::new().name("companions-debug-log".into()).spawn(move || {
-                for line in received {
-                    let _ = writeln!(sink, "{line}");
-                    let _ = sink.flush();
-                }
-            });
-            lines
+            write_log(sink)
         });
         let companions = var("COMPANIONS_DEBUG_COMPANIONS").map(|v| {
             v.split(';')
@@ -409,6 +442,8 @@ pub enum HostEvent {
     /// screen comes as a visitor, but never one of `elsewhere` (on screen on another monitor). The
     /// page answers with `shown` and the same `ticket`.
     ShowMe { ticket: u64, id: String, key: String, with: Option<String>, elsewhere: Vec<String> },
+    /// Tests only (`test_commands.rs`): `id` goes to a place of its choosing on `to` now.
+    Go { id: String, to: String },
 }
 
 #[derive(Serialize)]
@@ -834,6 +869,16 @@ impl Overlays {
         Ok(receiver)
     }
 
+    /// Tests only (`test_commands.rs`): `id` goes to a place of its choosing on `to` now, on the
+    /// overlay that has it.
+    pub fn go(&self, id: &str, to: &str) -> Result<(), String> {
+        let st = self.shared.lock();
+        let monitor = &st.cast.get(id).ok_or_else(|| format!("{id} is not on screen"))?.monitor;
+        let overlay = st.overlays.iter().find(|o| &o.monitor.id == monitor && o.events.is_some()).ok_or("no overlay is ready for it")?;
+        overlay.send(HostEvent::Go { id: id.to_string(), to: to.to_string() });
+        Ok(())
+    }
+
     /// The user's switches for where companions go (`places::rules`): the finder follows them at
     /// once, and every snapshot from then on (so every overlay's world) keeps only what they
     /// allow. Set at start, before the watcher, and whenever one of them changes.
@@ -857,6 +902,13 @@ impl Overlays {
     pub fn logger(&self) -> Arc<dyn Fn(Value) + Send + Sync> {
         let shared = Arc::clone(&self.shared);
         Arc::new(move |entry| shared.log(entry))
+    }
+
+    /// Quitting: the debug log's last lines are written before the app is gone.
+    pub fn finish_log(&self) {
+        if let Some(log) = &self.shared.config.log {
+            finish_log(log);
+        }
     }
 
     /// The tray's Pause: hides the companions and makes every overlay click-through until Resume.
@@ -994,7 +1046,7 @@ impl Shared {
             map.insert("t".into(), json!(self.started.elapsed().as_secs_f64() * 1000.0));
             map.insert("qpc".into(), json!(platform::timestamp()));
         }
-        let _ = log.send(entry.to_string());
+        let _ = log.send(Logged::Line(entry.to_string()));
     }
 
     /// Webviews with nothing to show (paused, hidden by full screen, nobody on the monitor) are
@@ -1383,6 +1435,29 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quitting_app_writes_its_log_to_the_end() {
+        /// Slow, like a busy disk.
+        struct Slow(Arc<Mutex<String>>);
+        impl Write for Slow {
+            fn write(&mut self, text: &[u8]) -> std::io::Result<usize> {
+                std::thread::sleep(Duration::from_millis(2));
+                self.0.lock().unwrap().push_str(&String::from_utf8_lossy(text));
+                Ok(text.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let written = Arc::new(Mutex::new(String::new()));
+        let log = write_log(Box::new(Slow(Arc::clone(&written))));
+        for n in 0..20 {
+            log.send(Logged::Line(format!("line {n}"))).unwrap();
+        }
+        finish_log(&log);
+        assert_eq!(written.lock().unwrap().lines().last(), Some("line 19"));
+    }
 
     #[test]
     fn over_full_screen_follows_the_saved_value_where_the_system_has_the_switch() {

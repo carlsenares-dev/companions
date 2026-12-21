@@ -1,0 +1,170 @@
+// What the live test (run.mjs) reads in the app's debug log, and how it judges it. No windows, no
+// processes: only log lines in, answers out, so all of this has unit tests (tests/live-log.test.mjs).
+//
+// The lines it uses (JSON, one a line, `t` in ms since the app started):
+//   started, error, quit      the app's own (`overlay` says which page)
+//   overlay                   an overlay window: `bounds` in desktop units
+//   page                      an overlay's page: `config.unit` desktop units per page pixel
+//   world                     what that overlay's page was told is on its screen
+//   where                     where each companion is (app/whereabouts.js), in page pixels
+//   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
+//   go, show_me, shown        what came of a test's command (src-tauri/src/test_commands.rs)
+import fs from 'node:fs';
+
+// The whole lines of `text` as entries; what isn't JSON (another program's output) is left out.
+export function parse(text) {
+  return text.split('\n').flatMap(line => {
+    try { const entry = JSON.parse(line); return entry && typeof entry === 'object' ? [entry] : []; } catch { return []; }
+  });
+}
+
+// A log file that is still being written.
+export class Log {
+  constructor(file) { this.file = file; this.entries = []; this.at = 0; this.rest = Buffer.alloc(0); }
+  // Reads what was added; returns how many entries there are now (a position for `since`).
+  read() {
+    let size = 0;
+    try { size = fs.statSync(this.file).size; } catch { return this.entries.length; }
+    if (size > this.at) {
+      const fd = fs.openSync(this.file, 'r'), added = Buffer.alloc(size - this.at);
+      const n = fs.readSync(fd, added, 0, added.length, this.at);
+      fs.closeSync(fd);
+      this.at += n;
+      const all = Buffer.concat([this.rest, added.subarray(0, n)]), end = all.lastIndexOf(10) + 1;
+      this.entries.push(...parse(all.toString('utf8', 0, end)));
+      this.rest = all.subarray(end);
+    }
+    return this.entries.length;
+  }
+  since(position = 0) { return this.entries.slice(position); }
+  // The last one of a kind, and the first one that is `ok` ({ at, entry }), from a position on.
+  last(kind, ok = () => true, from = 0) { const at = this.entries.findLastIndex(e => e.kind === kind && ok(e)); return at >= from ? this.entries[at] ?? null : null; }
+  find(ok, from = 0) { const at = this.entries.findIndex((e, i) => i >= from && ok(e)); return at < 0 ? null : { at, entry: this.entries[at] }; }
+}
+
+// ---------- one companion ----------
+export const companionIn = (where, id) => where?.companions.find(c => c.id === id) ?? null;
+// It is somewhere, not on its way, carried or fading.
+export const settled = c => Boolean(c && c.shown && !c.moving && !c.held && c.on);
+// Rounding, and the pixel Windows' overlay leaves free at the bottom.
+const SLACK = 1.5;
+
+// Whether it rests on what belongs to `owner` (`win:1f`), its feet on that edge. Null when it does,
+// else what is wrong.
+export function notOn(c, owner) {
+  if (!c) return 'it is not on this screen';
+  if (!c.shown) return 'it is not drawn';
+  if (c.moving) return `it is still on its way (to ${c.to})`;
+  if (c.owner !== owner) return `it is on ${c.on ?? 'nothing'}, not on ${owner}`;
+  if (!c.edge) return `${c.on} is gone from the world`;
+  if (Math.abs(c.y - c.edge.y) > SLACK) return `its feet are at y ${c.y}, the edge at ${c.edge.y}`;
+  if (c.x < c.edge.x1 - SLACK || c.x > c.edge.x2 + SLACK) return `it is at x ${c.x}, the edge runs from ${c.edge.x1} to ${c.edge.x2}`;
+  return null;
+}
+
+// Whether its whole body is on the screen. Null when it is, else what is wrong.
+export function notOnScreen(c, where) {
+  if (!c) return 'it is not on this screen';
+  if (!c.shown) return 'it is not drawn';
+  if (c.outside <= SLACK) return null;
+  const { l, t, r, b } = c.body;
+  return `${c.outside} px of its body are off the screen: it is on ${c.on ?? 'its way'} at y ${c.y}, its body from ${l},${t} to ${r},${b}, the screen ${where.width} x ${where.height}`;
+}
+
+// Whether it rests on something that is there, with its feet on it and its whole body on the screen.
+// Null when it does, else what is wrong.
+export function notResting(c, where) {
+  if (!c || !c.shown) return notOnScreen(c, where);
+  if (c.held) return 'it is held';
+  if (!settled(c)) return `it is still on its way (to ${c.to ?? 'wherever it lands'})`;
+  if (!c.edge) return `it stands on ${c.on}, which is gone`;
+  if (Math.abs(c.y - c.edge.y) > SLACK) return `its feet are at y ${c.y}, the edge it stands on (${c.on}) at ${c.edge.y}`;
+  return notOnScreen(c, where);
+}
+
+// ---------- the whole run ----------
+// Every stretch of time a companion was drawn partly off its screen for longer than a moment: at
+// rest more than `rest` ms, on its way (a flight near the top) more than `moving` ms. A paused
+// overlay shows nothing, so it ends one.
+export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
+  const open = new Map(), spells = [];
+  const close = key => {
+    const s = open.get(key);
+    open.delete(key);
+    if (s && s.to - s.from > (s.resting ? rest : moving)) spells.push(s);
+  };
+  for (const e of entries) {
+    if (e.kind !== 'where') continue;
+    const here = new Set();
+    for (const c of e.companions) {
+      const key = `${e.overlay} ${c.id}`;
+      if (e.paused || !c.shown || c.outside <= SLACK) continue;
+      here.add(key);
+      const s = open.get(key);
+      const resting = settled(c);
+      // Coming to rest off the screen counts from when it rested.
+      if (s && s.resting === resting) Object.assign(s, { to: e.t, outside: Math.max(s.outside, c.outside), on: c.on ?? s.on });
+      else { close(key); open.set(key, { id: c.id, from: e.t, to: e.t, resting, outside: c.outside, on: c.on }); }
+    }
+    for (const key of [...open.keys()]) if (key.startsWith(`${e.overlay} `) && !here.has(key)) { open.get(key).to = e.t; close(key); }
+  }
+  for (const key of [...open.keys()]) close(key);
+  return spells;
+}
+
+// Who of `ids` the last lines don't show anywhere (every overlay's own last line; a paused one shows
+// nobody, but still says who is there).
+export function absent(entries, ids) {
+  const last = new Map(entries.filter(e => e.kind === 'where').map(e => [e.overlay, e]));
+  return ids.filter(id => ![...last.values()].some(line => companionIn(line, id)));
+}
+
+// ---------- Show me ----------
+// What came of the first Show me of `key` in `entries` (those since it was asked for). The app gives
+// each one a number (`ticket`) and says it again with the answer, so an answer to another one never
+// counts. `answered`, `played` and `reason` are what it said (`answeredAt`: where in `entries`), and
+// from the lines of the overlay it played on: whether it set off, and how far and how high it got
+// from `start`, where it was before (else its first line).
+export function showMeResult(entries, id, key, start = null) {
+  const asked = entries.findIndex(e => e.kind === 'show_me' && e.id === id && e.key === key), { ticket, overlay } = entries[asked] ?? {};
+  const answeredAt = asked < 0 || ticket == null ? -1 : entries.findIndex((e, i) => i > asked && e.kind === 'shown' && e.ticket === ticket);
+  const answer = entries[answeredAt];
+  const lines = asked < 0 ? [] : entries.slice(asked).filter(e => e.kind === 'where' && e.overlay === overlay).map(e => companionIn(e, id)).filter(c => c?.shown);
+  const from = start ?? lines[0];
+  return { answered: Boolean(answer), answeredAt, played: answer?.played ?? null, reason: answer?.reason || null, setOff: lines.some(c => c.moving),
+    far: Math.round(Math.max(0, ...lines.map(c => Math.hypot(c.x - from.x, c.y - from.y)))), rise: Math.round(Math.max(0, ...lines.map(c => from.y - c.y))) };
+}
+// The app said it has no room for it here (`room`: runtime/showme.js), and the companion stayed.
+export const declined = r => r.answered && r.played === false && r.reason === 'room' && !r.setOff;
+// Null when it played and travelled: at least `least` px, and `rise` px up for a way through the air.
+// Else what is wrong. Both have to be so: a trip counts for nothing when the app says it didn't play.
+export function notShown(r, { least = 5, rise = 0 } = {}) {
+  const did = !r.setOff ? 'never set off' : r.far < least ? `got only ${r.far} px far` : r.rise < rise ? `never left the ground (${r.rise} px up)` : null;
+  if (!r.answered) return `the app never answered (the companion ${did ?? 'travelled'})`;
+  if (!r.played) return `the app says it did not play${r.reason ? `: ${r.reason}` : ', and gives no reason'} (the companion ${did ?? 'travelled'})`;
+  return did && `the app says it played, but the companion ${did}`;
+}
+
+// ---------- windows ----------
+// A window as the system tells it (`frame` in desktop units) in an overlay's page pixels.
+export function toPage(frame, { bounds, unit }) {
+  return { l: (frame.x - bounds.left) / unit, t: (frame.y - bounds.top) / unit,
+    r: (frame.x + frame.width - bounds.left) / unit, b: (frame.y + frame.height - bounds.top) / unit };
+}
+// The top edges of a window in a world (more than one where a camera notch cuts it).
+export const topsOf = (world, owner) => (world?.surfaces ?? []).filter(s => s.ownerId === owner && s.kind === 'edge' && s.id.endsWith(':top'));
+
+// ---------- pictures ----------
+// The share of the pixels of `box` ({ l, t, r, b } in the picture's pixels) near one of `colors`
+// ([r, g, b]). `picture` is { width, height, data } in RGBA.
+export function shareOf(picture, box, colors, near = 40) {
+  let all = 0, hits = 0;
+  const l = Math.max(0, Math.round(box.l)), r = Math.min(picture.width, Math.round(box.r));
+  const t = Math.max(0, Math.round(box.t)), b = Math.min(picture.height, Math.round(box.b));
+  for (let y = t; y < b; y++) for (let x = l; x < r; x++) {
+    const i = (y * picture.width + x) * 4;
+    all++;
+    if (colors.some(c => c.every((v, k) => Math.abs(v - picture.data[i + k]) <= near))) hits++;
+  }
+  return all ? hits / all : 0;
+}

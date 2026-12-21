@@ -1,0 +1,113 @@
+// The live test: starts the built app on a real desktop, opens ordinary windows of its own, and
+// checks where the companions are from the app's debug log (positions, never pixels).
+//
+//   node desktop/tests/live/run.mjs --app <Companions.app | companions.exe> [--out <folder>] [--only windows,travel] --take-the-screen
+//
+// The app has to be built for it (`--config tests/live/build.json`): with an identity of its own it
+// never asks to move to Applications and never meets a copy of Companions someone uses. It gets
+// settings, a log and test commands of its own too (app.mjs).
+//
+// This opens and closes windows, makes one full screen and takes the keyboard focus for a few
+// minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
+// CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
+//
+// Parts (--only): start, windows, screen, travel, life, rest. Each starts the app afresh. Prints a
+// line per check and writes results.json, report.md, each part's app.log and, for failed checks, a
+// picture of the screen with whatever is on it to --out: a new or an empty folder, or one from an
+// earlier run. Exit code 1 on a failure. The checks themselves are in checks.mjs.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { freshFolder } from '../../../tools/lib/out-folder.mjs';
+import { programOf, startApp } from './app.mjs';
+import { allDesigns, castOf, designOf } from './cast.mjs';
+import { liveTest, PARTS } from './checks.mjs';
+import { openHelper } from './windows.mjs';
+import { look, take } from './picture.mjs';
+
+const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+const stop = why => { console.error(why); process.exit(2); };
+const system = process.platform === 'darwin' ? 'macOS' : 'Windows', GITHUB = Boolean(process.env.GITHUB_ACTIONS);
+if (!arg('--app')) stop('Usage: node desktop/tests/live/run.mjs --app <the built app> [--out <folder>] [--only <parts>] --take-the-screen');
+if (!process.env.CI && !process.argv.includes('--take-the-screen')) {
+  stop('This opens windows, goes full screen and takes the focus for a few minutes. Add --take-the-screen to run it on this computer.');
+}
+const only = arg('--only')?.split(',').map(s => s.trim()) ?? PARTS, unknown = only.filter(part => !PARTS.includes(part));
+if (unknown.length) stop(`No such part: ${unknown.join(', ')} (${PARTS.join(', ')})`);
+let program, OUT;
+try {
+  program = programOf(arg('--app'));
+  OUT = freshFolder(arg('--out') || path.join(os.tmpdir(), 'companions-live'));
+} catch (e) { stop(e.message); }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-live-test-'));
+
+const MARKS = { pass: '✅', FAIL: '❌', 'not tested': '⚠️' };
+function result({ part, name, status, detail }) {
+  console.log(`${status.padEnd(10)}  ${part}: ${name}${detail ? `  (${detail})` : ''}`);
+  if (GITHUB && status !== 'pass') console.log(`::${status === 'FAIL' ? 'error' : 'warning'} title=Live test on ${system}, ${status}::${part}: ${name}: ${detail.replaceAll('\n', ' ')}`);
+}
+const note = text => console.log(`note        ${text}`);
+
+// A picture of the screen for a failed check, one each. Where the first can't be taken, no other is
+// tried: each could wait for a question on the screen that nobody answers.
+const pictured = new Set();
+let noPictures = false;
+function picture(part, name) {
+  const file = path.join(OUT, 'pictures', `${part}-${name.replace(/[^a-z0-9]+/gi, '-').slice(0, 60)}.png`);
+  if (noPictures || pictured.has(file)) return;
+  pictured.add(file);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const problem = take(file);
+  if (problem) { noPictures = true; note(`no pictures of failed checks: ${problem}`); }
+}
+// Once, whether pictures of the screen can be taken here and show the test's window and a companion.
+function tryPicture({ window, id, body }) {
+  const file = path.join(tmp, 'try.png'), problem = take(file);
+  if (problem) return problem;
+  const colors = Object.values(designOf(id).body.palette ?? {}).map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
+  return look(file, { width: screen.width, frame: window.frame, body, colors });
+}
+
+let windows, screen, done = { results: [], notes: [] };
+const results = [];
+try {
+  windows = await openHelper(tmp);
+  screen = await windows.screen();
+  const about = `${system} ${os.release()}, a screen of ${screen.width} x ${screen.height} (scale ${screen.scale}), the work area ${JSON.stringify(screen.work)}`;
+  note(about);
+  let running = null;
+  try {
+    done = await liveTest({ system, cast: castOf(allDesigns()), windows, screen, picture, tryPicture, only, note,
+      // A runner draws without a graphics card, so its limit is wide.
+      cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
+      clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },
+      startApp(part, options) {
+        const folder = path.join(OUT, part);
+        fs.mkdirSync(folder, { recursive: true });
+        running = startApp({ program, folder, ...options });
+        return running;
+      } });
+  } finally { await running?.end(); }
+  done.notes.unshift(about);
+} catch (e) {
+  const broke = { part: 'all', name: 'the test itself', status: 'FAIL', detail: e.stack || String(e), seconds: 0 };
+  results.push(broke);
+  result(broke);
+} finally {
+  await windows?.quit();
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+
+// ---------- the report ----------
+const count = status => results.filter(r => r.status === status).length;
+const sum = `${count('pass')} passed, ${count('FAIL')} failed, ${count('not tested')} not tested`;
+const cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+const report = [`### Live test on ${system}: ${sum}`, '', ...done.notes.map(n => `- ${n}`), '',
+  '| | Part | Check | What was seen |', '|---|---|---|---|',
+  ...results.map(r => `| ${MARKS[r.status]}${r.status === 'not tested' ? ' not tested' : ''} | ${r.part} | ${cell(r.name)} | ${cell(r.detail)} |`), ''].join('\n');
+fs.writeFileSync(path.join(OUT, 'report.md'), report);
+fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ system, notes: done.notes, results }, null, 2));
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+console.log(`\n${sum}. ${OUT}`);
+process.exitCode = count('FAIL') ? 1 : 0;

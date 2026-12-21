@@ -1,0 +1,215 @@
+// How the live test (live/run.mjs) reads and judges the app's debug log, on made-up lines.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Log, absent, companionIn, declined, notOn, notOnScreen, notResting, notShown, offScreenSpells, parse, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
+import { programOf, seconds } from './live/app.mjs';
+import { allDesigns, castOf } from './live/cast.mjs';
+import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
+import { createReporter, outside, whereabouts } from '../app/whereabouts.js';
+
+const WIN = 'win:1f', SCREEN = { width: 1200, height: 800 };
+// A companion 40 pixels wide and 39 tall standing at (x, y), as app/whereabouts.js logs it.
+const bit = ({ x = 500, y = 300, on = `${WIN}:top`, ...more } = {}) => {
+  const body = { l: x - 20, t: y - 39, r: x + 20, b: y };
+  return { id: 'bit', x, y, size: 3, body, outside: outside(body, SCREEN), on, owner: on?.startsWith('win:') ? on.replace(':top', '') : null,
+    rest: 'stand', edge: on && { x1: 304, x2: 896, y }, moving: false, to: null, idle: true, held: false, asleep: false, shown: true, ...more };
+};
+const where = (t, c, more = {}) => ({ kind: 'where', overlay: 'overlay-0', t, ...SCREEN, paused: false, companions: [c], ...more });
+
+test('a log is read as it grows, whole lines only, without what is not JSON', t => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'live-log-')), 'app.log');
+  t.after(() => fs.rmSync(path.dirname(file), { recursive: true }));
+  const log = new Log(file);
+  assert.equal(log.read(), 0, 'not there yet');
+  fs.writeFileSync(file, '{"kind":"start","t":1}\nnot a line of ours\n{"kind":"where","t":2,"comp');
+  assert.equal(log.read(), 1);
+  const from = log.read();
+  fs.appendFileSync(file, 'anions":[]}\n{"kind":"quit","t":3}\n');
+  log.read();
+  assert.deepEqual(log.since(from).map(e => e.kind), ['where', 'quit']);
+  assert.equal(log.last('where').t, 2);
+  assert.equal(log.last('where', e => e.t > 2), null);
+  // From a position on: what was there before doesn't count.
+  assert.equal(log.last('where', () => true, 1).t, 2);
+  assert.equal(log.last('where', () => true, 2), null);
+  assert.deepEqual([log.find(e => e.t > 0, 1).at, log.find(e => e.kind === 'start', 1)], [1, null]);
+  assert.deepEqual(parse('3\nnull\n{"a":1}'), [{ a: 1 }]);
+});
+
+test('standing on a window: on it, at rest, with the feet on its edge', () => {
+  assert.equal(notOn(bit(), WIN), null);
+  assert.match(notOn(null, WIN), /not on this screen/);
+  assert.match(notOn(bit({ on: 'floor' }), WIN), /it is on floor, not on win:1f/);
+  assert.match(notOn(bit({ moving: true, on: null, to: `${WIN}:top` }), WIN), /still on its way \(to win:1f:top\)/);
+  assert.match(notOn(bit({ edge: null }), WIN), /gone from the world/);
+  assert.match(notOn(bit({ edge: { x1: 304, x2: 896, y: 340 } }), WIN), /feet are at y 300, the edge at 340/, 'the window moved without it');
+  assert.match(notOn(bit({ x: 950 }), WIN), /at x 950/);
+  assert.equal(settled(bit()), true);
+  for (const c of [null, bit({ held: true }), bit({ on: null }), bit({ shown: false })]) assert.equal(settled(c), false);
+});
+
+test('resting: on something that is there, with the feet on it and the whole body on the screen', () => {
+  assert.equal(notResting(bit(), SCREEN), null);
+  assert.match(notResting(null, SCREEN), /not on this screen/);
+  assert.match(notResting(bit({ held: true }), SCREEN), /held/);
+  assert.match(notResting(bit({ on: null, edge: null }), SCREEN), /still on its way/);
+  assert.match(notResting(bit({ edge: null }), SCREEN), /win:1f:top, which is gone/);
+  assert.match(notResting(bit({ edge: { x1: 304, x2: 896, y: 340 } }), SCREEN), /feet are at y 300/);
+  assert.match(notResting(bit({ y: 20 }), SCREEN), /19 px of its body are off the screen/);
+});
+
+test('who is missing: in no overlay\'s last line', () => {
+  const nobody = { companions: [] };
+  assert.deepEqual(absent([where(0, bit())], ['bit', 'robot']), ['robot']);
+  assert.deepEqual(absent([where(0, bit()), where(1000, bit(), nobody)], ['bit']), ['bit']);
+  assert.deepEqual(absent([where(0, bit()), where(1000, bit(), { ...nobody, overlay: 'overlay-1' })], ['bit']), [], 'on the other screen');
+});
+
+test('a body partly above the screen is off it, also when its feet are on it', () => {
+  assert.equal(notOnScreen(bit(), SCREEN), null);
+  // On the top edge of a full-screen window below a camera notch (y 33).
+  assert.match(notOnScreen(bit({ y: 33 }), SCREEN), /^6 px of its body are off the screen: it is on win:1f:top at y 33/);
+  assert.match(notOnScreen(bit({ x: 1190 }), SCREEN), /10 px/);
+  assert.equal(notOnScreen(bit({ y: 38 }), SCREEN), null, 'a pixel of rounding');
+});
+
+test('only longer stretches off the screen count, by whether it rests or flies', () => {
+  const off = { y: 20 }, flying = { y: 20, moving: true, on: null };
+  const run = (...lines) => offScreenSpells(lines.map(([t, c, more]) => where(t, bit(c), more)));
+  assert.deepEqual(run([0, {}], [1000, off], [2000, off], [2400, {}]), []);
+  const [spell, ...others] = run([0, {}], [1000, off], [2000, off], [3000, off], [4000, {}]);
+  assert.deepEqual([spell.id, spell.from, spell.to, spell.outside, spell.on, spell.resting, others.length], ['bit', 1000, 4000, 19, `${WIN}:top`, true, 0]);
+  assert.deepEqual(run([0, flying], [1000, flying], [2000, flying], [2200, {}]), [], 'a flight near the top');
+  assert.equal(run([0, flying], [1000, flying], [2000, flying], [3000, flying]).length, 1, 'still off at the end of the log');
+  assert.deepEqual(run([0, off], [1000, off, { paused: true }], [9000, off, { paused: true }]), [], 'a paused overlay shows nobody');
+  // Two screens: what is on the other one says nothing about this one.
+  assert.equal(offScreenSpells([where(0, bit(off)), where(1000, bit(), { overlay: 'overlay-1' }), where(2000, bit(off)), where(4000, bit())]).length, 1);
+});
+
+test('a Show me counts when the app says it played and it travelled', () => {
+  const at = (x, y, more) => where(0, bit({ x, y, on: 'floor', ...more })), flying = { moving: true, on: null };
+  const asked = more => ({ kind: 'show_me', id: 'bit', key: 'jetpack', ticket: 4, overlay: 'overlay-0', ...more });
+  const shown = more => ({ kind: 'shown', ticket: 4, played: true, overlay: 'overlay-0', ...more });
+  const judge = (entries, need) => notShown(showMeResult([asked(), ...entries], 'bit', 'jetpack'), need);
+  const flight = [at(100, 700), at(150, 400, flying), at(300, 300, { on: `${WIN}:top` }), shown()];
+  assert.deepEqual(showMeResult([asked(), ...flight], 'bit', 'jetpack'),
+    { answered: true, answeredAt: 4, played: true, reason: null, setOff: true, far: 447, rise: 400 });
+  assert.equal(judge(flight, { rise: 15 }), null);
+  assert.equal(showMeResult([asked(), ...flight.slice(1)], 'bit', 'jetpack', bit({ x: 100, y: 700 })).far, 447, 'from where it was before');
+  assert.match(judge([at(100, 700), at(100, 700), shown()]), /says it played, but the companion never set off/, 'what a Show me without a window to fly to did');
+  assert.match(judge([at(100, 700), at(300, 700, flying), at(300, 700), shown()], { rise: 15 }), /never left the ground/);
+  // A trip counts for nothing when the app says it didn't play.
+  assert.match(judge([...flight.slice(0, 3), shown({ played: false, reason: 'room' })]), /says it did not play: room \(the companion travelled\)/);
+  assert.match(judge([at(100, 700), shown({ played: false })]), /gives no reason/);
+});
+
+test('only the answer to this Show me counts, and only on the overlay it played on', () => {
+  const asked = { kind: 'show_me', id: 'bit', key: 'jetpack', ticket: 4, overlay: 'overlay-0' }, result = entries => showMeResult(entries, 'bit', 'jetpack');
+  assert.equal(result([asked, { kind: 'shown', ticket: 3, played: true }]).answered, false, 'an earlier one ends');
+  assert.equal(result([asked, { kind: 'shown', id: 'bit', key: 'jetpack', played: true }]).answered, false, 'the page\'s own line has no number');
+  assert.equal(result([{ kind: 'shown', ticket: 4, played: true }, asked]).answered, false, 'before it was asked');
+  assert.equal(result([{ kind: 'shown', ticket: undefined, played: true }]).answered, false, 'never asked at all');
+  assert.equal(result([asked, where(0, bit({ moving: true }), { overlay: 'overlay-1' }), { kind: 'shown', ticket: 4, played: true }]).setOff, false);
+  assert.match(notShown(result([asked])), /never answered/);
+});
+
+test('declined: no room, and it stayed where it was', () => {
+  const r = { answered: true, played: false, reason: 'room', setOff: false };
+  assert.equal(declined(r), true);
+  for (const other of [{ played: true, reason: null }, { reason: null }, { reason: 'paused' }, { setOff: true }, { answered: false, played: null }]) assert.equal(declined({ ...r, ...other }), false);
+});
+
+test('a window in desktop units is found in the page\'s pixels', () => {
+  // A second monitor at 150 % drawn in logical pixels.
+  const page = { bounds: { left: 1920, top: 100, right: 3840, bottom: 1180 }, unit: 1.5 };
+  assert.deepEqual(toPage({ x: 2220, y: 400, width: 900, height: 600 }, page), { l: 200, t: 200, r: 800, b: 600 });
+  const surfaces = [{ id: `${WIN}:top`, ownerId: WIN, kind: 'edge' }, { id: `${WIN}:1:top`, ownerId: WIN, kind: 'edge' },
+    { id: `${WIN}:field:t`, ownerId: WIN, kind: 'text' }, { id: 'win:2:top', ownerId: 'win:2', kind: 'edge' }];
+  assert.deepEqual(topsOf({ surfaces }, WIN).map(s => s.id), [`${WIN}:top`, `${WIN}:1:top`]);
+  assert.deepEqual(topsOf(null, WIN), []);
+});
+
+test('colors in a picture and ps times', () => {
+  const picture = { width: 4, height: 2, data: new Uint8Array(32).fill(255) };
+  picture.data.set([46, 158, 91], 0); picture.data.set([60, 150, 100], 4);
+  assert.equal(shareOf(picture, { l: 0, t: 0, r: 4, b: 1 }, [[46, 158, 91]]), 0.5);
+  assert.equal(shareOf(picture, { l: 9, t: 9, r: 20, b: 20 }, [[46, 158, 91]]), 0, 'outside the picture');
+  assert.deepEqual(['0:01.50', '12:03.25', '1:00:00', '2-01:00:00'].map(seconds), [1.5, 723.25, 3600, 176400]);
+});
+
+test('only a copy built for tests is started, never Companions itself', t => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-app-')), app = path.join(folder, 'Companions.app');
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  fs.mkdirSync(path.join(app, 'Contents'), { recursive: true });
+  const built = id => fs.writeFileSync(path.join(app, 'Contents/Info.plist'),
+    `<dict><key>CFBundleExecutable</key>\n\t<string>companions</string><key>CFBundleIdentifier</key><string>${id}</string></dict>`);
+  const program = path.join(app, 'Contents/MacOS/companions');
+  built(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'live/build.json'), 'utf8')).identifier);
+  assert.equal(programOf(app), program);
+  assert.equal(programOf(program), program);
+  built('io.github.ares-empire.companions');
+  for (const file of [app, app + path.sep, program]) assert.throws(() => programOf(file), /built as Companions itself/);
+  // Windows: the installer puts uninstall.exe beside the installed copy.
+  const exe = path.join(folder, 'companions.exe');
+  assert.equal(programOf(exe), exe);
+  fs.writeFileSync(path.join(folder, 'uninstall.exe'), '');
+  assert.throws(() => programOf(exe), /installed copy/);
+});
+
+// ---------- the lines the app writes ----------
+const me = (more = {}) => ({ design: { id: 'bit' }, x: 500.04, y: 300, s: 3, alpha: 1, moving: false, idle: true, held: false, sleeping: false, dest: null,
+  bbox: { l: 480, t: 261, r: 520, b: 300 }, anchor: { ledge: { id: `${WIN}:top`, ownerId: WIN, geom: () => ({ x1: 304, x2: 896, y: 300 }) }, rest: 'sit' }, ...more });
+
+test('the app writes where a companion is as the live test reads it', () => {
+  const c = whereabouts(me(), SCREEN);
+  assert.equal(notOn(c, WIN), null);
+  assert.equal(notOnScreen(c, SCREEN), null);
+  assert.deepEqual([c.x, c.rest, c.edge], [500, 'sit', { x1: 304, x2: 896, y: 300 }]);
+  // Leaning on a wall, it stands on what the wall stands on; what it stood on can be gone.
+  const floor = { id: 'floor', ownerId: null, geom: () => null };
+  assert.deepEqual((({ on, owner, edge }) => ({ on, owner, edge }))(whereabouts(me({ anchor: { ledge: { id: 'floor:edgeL', base: floor }, rest: 'lean' } }), SCREEN)),
+    { on: 'floor', owner: null, edge: null });
+  const flying = whereabouts(me({ anchor: null, moving: true, dest: { ledge: floor }, bbox: { l: 480, t: -9, r: 520, b: 30 } }), SCREEN);
+  assert.deepEqual([flying.on, flying.to, flying.outside], [null, 'floor', 9]);
+  assert.equal(whereabouts(me({ bbox: null, alpha: 0 }), SCREEN).shown, false);
+});
+
+test('a line comes at once on a change, a few a second on the way, one a second at rest', () => {
+  const sent = [], one = me();
+  const reporter = createReporter({ cast: () => [one], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line) });
+  for (let now = 0; now < 2000; now += 100) reporter.frame(now);
+  assert.equal(sent.length, 2, 'at rest');
+  Object.assign(one, { moving: true, anchor: null });
+  reporter.frame(2010);
+  assert.equal(sent.length, 3, 'it sets off');
+  for (let now = 2100; now < 3010; now += 100) { one.x += 10; reporter.frame(now); }
+  assert.ok(sent.length >= 6 && sent.length <= 8, `on its way: ${sent.length}`);
+  const before = sent.length;
+  one.bbox = { ...one.bbox, t: -20 };
+  reporter.frame(3011);
+  assert.equal(sent.length, before + 1, 'its body reaches off the screen');
+  reporter.beat(3100);
+  assert.equal(sent.length, before + 1);
+  reporter.beat(4050);
+  assert.equal(sent.length, before + 2, 'no frames, still one a second');
+  assert.equal(companionIn(sent.at(-1), 'bit').outside, 20);
+});
+
+// ---------- who takes part ----------
+test('the cast shows every general way to travel anyone has, with as few as it takes', () => {
+  const designs = allDesigns(), { players, ways, four } = castOf(designs);
+  const anyone = new Set(ACTIONS.filter(a => a.general && designs.some(d => !airborne(d) && possible(d, a.id))).map(a => a.id));
+  assert.deepEqual(new Set(ways.map(w => w.key)), anyone);
+  assert.ok(anyone.size >= 3);
+  assert.equal(players[0], 'bit');
+  assert.ok(players.length >= 2 && four.length === 4 && players.every(id => four.includes(id)));
+  // Without a whole group of companions (here the largest one without Bit) the test goes on with who is there.
+  const sizes = Map.groupBy(designs, d => d.group), bits = designs.find(d => d.id === 'bit').group;
+  const [largest] = [...sizes].filter(([group]) => group !== bits).sort((a, b) => b[1].length - a[1].length)[0];
+  const fewer = castOf(designs.filter(d => d.group !== largest));
+  assert.ok(fewer.players.length >= 2 && fewer.ways.every(w => fewer.players.includes(w.id)));
+  assert.equal(new Set(fewer.four).size, 4);
+});

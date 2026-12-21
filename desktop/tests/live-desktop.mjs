@@ -1,0 +1,162 @@
+// A made-up desktop for tests/live-checks.test.mjs: a screen, windows, the app with its companions and
+// its debug log, all as numbers on a clock that jumps from one event to the next. It does what the
+// app should do, except for what `wrong` names (each is something the live test has to notice, or must
+// not blame on the app).
+import { Log } from './live/log.mjs';
+
+const W = 1200, H = 800, TALL = 39;
+export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
+  ways: ['bit', 'robot'].flatMap(id => ['jetpack', 'hook', 'wormhole', 'parachute'].map(key => ({ id, key }))) };
+
+export function desktop({ wrong = [], system = 'macOS' } = {}) {
+  const is = what => wrong.includes(what);
+  // ---------- the clock ----------
+  let time = 0, order = 0;
+  const due = [];
+  const at = (ms, fn) => { due.push({ t: time + ms, n: ++order, fn }); due.sort((a, b) => a.t - b.t || a.n - b.n); };
+  const clock = { now: () => time, async sleep(ms) {
+    for (const end = time + ms; ;) {
+      if (!due.length || due[0].t > end) { time = end; return; }
+      const next = due.shift();
+      time = next.t;
+      next.fn();
+    }
+  } };
+
+  // ---------- windows ----------
+  const open = new Map();   // key -> frame
+  let app = null, next = 30;
+  const changed = () => at(20, () => app?.changed());
+  if (is('another window')) open.set('win:7', { x: 700, y: 200, width: 400, height: 300 });
+  const held = new Set();
+  const windows = {
+    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); changed(); return w; },
+    async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
+    async close(w) { if (held.delete(w)) { open.delete(w.key); changed(); } },
+    async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
+    async fullScreen(w) {
+      if (is('full screen refused')) return { frame: w.frame, full: false, why: 'made up' };
+      if (w.before) { w.frame = w.before; w.before = null; app.full(false); } else {
+        w.before = w.frame;
+        w.frame = system === 'macOS' ? { x: 0, y: 33, width: W, height: H - 33 } : { x: 0, y: 0, width: W, height: H };
+        at(300, () => app.full(true));
+      }
+      open.set(w.key, w.frame);
+      changed();
+      return { frame: w.frame, full: Boolean(w.before) };
+    },
+  };
+
+  // ---------- the app ----------
+  function startApp(part, { settings, env = {} }) {
+    const t0 = time, log = new Log(null);
+    log.read = () => log.entries.length;
+    const label = 'overlay-0', FLOOR = { id: 'floor', ownerId: null, kind: 'edge', x1: 0, x2: W, y: 780 };
+    const say = e => log.entries.push(JSON.parse(JSON.stringify({ t: time - t0, overlay: label, ...e })));
+    const ids = (env.COMPANIONS_DEBUG_COMPANIONS ?? 'bit').split(',').filter(id => !(is('one never comes') && id === 'robot'));
+    const cast = ids.map((id, i) => ({ id, on: 'floor', dx: 200 + i * 60, x: 200 + i * 60, y: 780, trip: 0 }));
+    const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05) };
+    let world, own = null, ghost = null, full = false, paused = false, tickets = 0, silent = false, asks = 0;
+
+    const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
+    function where() {
+      if (silent) return;
+      say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
+        const s = c.on && surface(c.on), body = { l: c.x - 20, t: c.y - TALL, r: c.x + 20, b: c.y };
+        return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, shown: true, held: false };
+      }) });
+    }
+    // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
+    function trip(c, to, { up = 40, sideways = 30, ms = 800, then = () => {} } = {}) {
+      const mine = ++c.trip, y = c.y;
+      Object.assign(c, { on: null, to: to.id });
+      where();
+      at(ms / 2, () => { if (c.trip === mine) { c.y = Math.min(y, to.y) - up; c.x += sideways; where(); } });
+      at(ms, () => {
+        if (c.trip === mine) {
+          const s = surface(to.id) ?? FLOOR;
+          c.dx = 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
+          Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
+          where();
+        }
+        then();
+      });
+    }
+    the.changed = () => {
+      const all = [...open].map(([key, f]) => ({ key, f }));
+      if ((own || ghost) && !is('settings left out')) all.push({ key: own || ghost, f: { x: 300, y: 200, width: 500, height: 400 } });
+      world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height })),
+        surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
+      say({ kind: 'world', world });
+      for (const c of cast) {
+        const s = c.on && surface(c.on);
+        if (s) { if (!is('left behind')) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
+      }
+      where();
+    };
+    the.full = on => {
+      if (on === full) return;
+      full = on;
+      if (is('full screen not noticed')) return;
+      paused = on && system === 'Windows';
+      say({ kind: 'fullscreen', on });
+      if (on && is('one vanishes')) cast.splice(1, 1);
+      if (on && is('silent in full screen')) silent = true;
+      where();
+    };
+
+    function show({ id, key, fromSettings }) {
+      const c = cast.find(x => x.id === id), ticket = ++tickets, high = world.surfaces;
+      const over = (played, reason = null) => {
+        say({ kind: 'shown', ticket: is('answers another') ? ticket + 100 : ticket, played, reason });
+        say({ kind: 'shown', id, key, played, reason });
+        if (fromSettings && !is('settings hear nothing')) say({ kind: 'settings_shown', id, key, played, overlay: 'settings' });
+      };
+      say({ kind: 'show_me', ticket, id, key });
+      const played = () => (is('moves but says no') ? over(false, 'room') : over(true));
+      // By chance: with another window there, the first ones go to that.
+      const to = high.length && !is('never a window') ? high[key === 'far' && ++asks < 4 ? 0 : high.length - 1] : FLOOR, air = ['jetpack', 'parachute'].includes(key);
+      if (to === FLOOR && air && is('nothing happens')) return at(100, () => over(true));
+      if (is('says no and stays') || (is('no room on the floor') && to === FLOOR && key !== 'far')) return at(100, () => over(false, 'room'));
+      trip(c, to, { up: air || to !== FLOOR ? 60 : 0, then: played });
+    }
+    the.command = what => at(60, () => {
+      if (the.exit) return;
+      const c = cast.find(x => x.id === what.id);
+      if (what.do === 'go') {
+        const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
+        say({ kind: 'go', id: what.id, to: what.to, found: Boolean(s) });
+        if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
+      }
+      if (what.do === 'showMe') show(what);
+      if (what.do === 'openSettings') {
+        own = 'win:5e7';
+        say({ kind: 'panel', window: own });
+        if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
+        the.changed();
+        at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
+      }
+      if (what.do === 'closeSettings') { if (!is('settings stay open')) { if (is('settings stay in the world')) ghost = own; own = null; say({ kind: 'panel', closed: true }); the.changed(); } }
+      if (what.do === 'quit') {
+        say({ kind: 'quit' });
+        silent = true;
+        the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
+      }
+      say({ kind: 'command', line: JSON.stringify(what), error: null });
+    });
+
+    say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H } });
+    say({ kind: 'page', config: { unit: 1 } });
+    app = the;
+    the.changed();
+    say({ kind: 'started', companions: ids });
+    const beat = () => { if (!the.exit) { where(); at(1000, beat); } };
+    at(1000, beat);
+    if (!settings) at(3000, () => say({ kind: 'hint', id: 'bit', text: 'Click me' }));
+    if (settings?.activity === 'lively') at(9000, () => { if (!is('never a window')) trip(cast[0], world.surfaces.at(-1) ?? FLOOR); });
+    return the;
+  }
+  return { system, cast: CAST, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+    picture: () => {}, tryPicture: () => 'made up' };
+}

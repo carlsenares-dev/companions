@@ -91,6 +91,11 @@ fn ns_window(window: &WebviewWindow) -> Option<Retained<NSWindow>> {
     unsafe { Retained::retain(ptr) }
 }
 
+/// The window's number, as the window list has it (`system/macos/list.rs`). Main thread only.
+pub fn window_id(window: &WebviewWindow) -> Option<u64> {
+    u64::try_from(ns_window(window)?.windowNumber()).ok().filter(|&id| id > 0)
+}
+
 /// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {
