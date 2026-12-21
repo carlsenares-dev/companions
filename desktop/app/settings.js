@@ -239,3 +239,23 @@ onEvent = event => {
 for (const event of early.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
 debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });
+
+// ---------- a probe, not part of the app ----------
+// With the debug log on: a page of the app's own in a frame (probe-frame.html). What it reports goes
+// into the log as { kind: 'probe', step }: loaded, runtime, png and answer are what should come; policy
+// and error are what shouldn't; 'done' lists which of the four came within 15 seconds.
+if (debug) {
+  const came = new Set(), frame = document.createElement('iframe');
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.probe !== 'frame') return;
+    const { probe, ...result } = e.data;
+    came.add(result.step);
+    debug({ kind: 'probe', ...result });
+    if (result.step === 'loaded') frame.contentWindow.postMessage({ probe: 'ping', text: 'hello' }, location.origin);
+  });
+  addEventListener('securitypolicyviolation', e => debug({ kind: 'probe', step: 'policy', where: 'window', directive: e.effectiveDirective, blocked: e.blockedURI }));
+  frame.src = 'probe-frame.html';
+  frame.width = 320; frame.height = 200;
+  document.body.append(frame);
+  setTimeout(() => debug({ kind: 'probe', step: 'done', came: [...came].sort(), all: ['loaded', 'runtime', 'png', 'answer'].every(step => came.has(step)) }), 15000);
+}
