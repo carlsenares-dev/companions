@@ -310,7 +310,7 @@ function install() {
         // The runtime keeps the levels and who's on screen; the size is kept here.
         if (change.type === 'options' && runtime.getOptions().size !== size) { size = runtime.getOptions().size; store.set('size', String(size)); }
         if (change.type !== 'options') paintOpener();
-        if (change.type === 'onScreen' && !change.on) { kept.delete(all[change.id]); still.removed(all[change.id]); }
+        if ((change.type === 'onScreen' && !change.on) || change.type === 'failed') { kept.delete(all[change.id]); still.removed(all[change.id]); }
         emit('change', change);
       }),
       runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(regions); emit('hitRegions', regions); }),

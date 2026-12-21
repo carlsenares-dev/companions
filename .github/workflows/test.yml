@@ -217,6 +217,9 @@ jobs:
           cache-on-failure: true
       - run: node desktop/scripts/stage.mjs
       - run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+      # (Here too: only these toolchains have the standard library the app ships with.)
+      - run: node --test desktop/tests/stage.test.mjs
+        if: ${{ !cancelled() }}
       - name: The settings menu in WebKit
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: node tools/check-menu-scroll.mjs

@@ -275,8 +275,8 @@ async function showMe({ ticket, id, key, with: partner, elsewhere }) {
   invoke('shown', { ticket, played }).catch(report);
   debug?.({ kind: 'shown', id, key, with: partner ?? null, played });
 }
-// A visitor that came for a Show me left again: maybe nobody is here now.
-runtime.on('change', change => { if (change.type === 'visit' && !change.on) update(); });
+// A visitor that came for a Show me left again, or one failed and is off: maybe nobody is here now.
+runtime.on('change', change => { if ((change.type === 'visit' && !change.on) || change.type === 'failed') update(); });
 
 // Asked to wander off over an edge: it goes if it's free, and the host hears where it went.
 async function wander(id, side) {

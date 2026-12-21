@@ -62,9 +62,11 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await until('!!window.__companions');
     await evaluate(`window.rt = __companions.runtime; window.shows = []; rt.on('showMe', e => shows.push(e));`);
     const send = event => evaluate(`bridge.send(${JSON.stringify(event)})`);
-    const clean = async () => {
-      assert.deepEqual(await evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error')`), []);
-      assert.deepEqual(page.logs.filter(l => l.level === 'error'), []);
+    // `but`: an error the test made itself.
+    const clean = async (but = null) => {
+      const others = list => list.filter(e => !but || !JSON.stringify(e).includes(but));
+      assert.deepEqual(others(await evaluate(`bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'error')`)), []);
+      assert.deepEqual(others(page.logs.filter(l => l.level === 'error')), []);
       await page.close();
     };
     return { evaluate, until, send, clean };
@@ -162,6 +164,19 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.deepEqual(await p.evaluate('rt.getOptions().companions'), ['robot', 'bit']);
     assert.equal(await p.evaluate(`rt.isReady('chrome')`), false);
     await p.clean();
+  });
+
+  await t.test('an overlay whose last companion fails rests like an empty one, until someone comes', async () => {
+    const p = await overlay(['bit']);
+    await p.evaluate(`window.frames = 0; rt.on('frame', () => frames++)`);
+    await p.until('frames > 5');
+    await p.evaluate(`rt.inspect.all.bit.pose.swap = () => { throw new Error('a broken drawing'); }`);
+    await p.until('!rt.inspect.cast.length');
+    await p.until(`(async () => { const was = frames; await new Promise(r => setTimeout(r, 400)); return frames === was; })()`);
+    await p.evaluate(`rt.inspect.all.bit.pose.swap = null; frames = 0`);
+    await p.send({ type: 'appear', id: 'bit' });
+    await p.until(`frames > 5 && rt.inspect.cast.length === 1`);
+    await p.clean('a broken drawing');
   });
 
   await t.test('a test can send a companion to a window, and the debug log says where everyone is', async () => {

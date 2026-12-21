@@ -43,7 +43,7 @@
 // dodge can cut short (perform).
 
 import { clockNow } from './clock.js';
-import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, Cancelled } from './core.js';
+import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, theirs, Cancelled } from './core.js';
 import { cast, setShape, pulse, spotPoint, snapShape, resetPose } from './companion.js';
 import { travelTo, arrive, fallDown, baseOf } from './travel.js';
 import { discoverLedges, visibleOn, surfaceBelow, FLOOR, castleLeft } from './world.js';
@@ -151,10 +151,10 @@ function litUp(me, ms) {
 const bang = (x, y, s) => fx.emit({ kind: 'sprite', art: BANG_STAR, x, y, life: 240, scale: Math.max(1, Math.round(s * 0.8)), fade: 1 });
 
 // Waits for all of them (anything on a duel's token stops at its next frame once the duel is off),
-// then passes on the first error.
+// then passes on the first error (a real one before being cut short, which it may have caused).
 async function both(...runs) {
-  const out = await Promise.allSettled(runs.filter(Boolean));
-  const bad = out.find(r => r.status === 'rejected');
+  const out = await Promise.allSettled(runs.filter(Boolean)), failed = out.filter(r => r.status === 'rejected');
+  const bad = failed.find(r => !(r.reason instanceof Cancelled)) || failed[0];
   if (bad) throw bad.reason;
 }
 
@@ -318,14 +318,14 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null }) {
   const D = { fighters: [gA.me, gB.me], hits: 0, area, ledges: ledges || discoverLedges, raw: new Map([[gA.me, gA], [gB.me, gB]]),
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
-  D.f = new Map(D.fighters.map((me, i) => {
+  D.f = new Map(D.fighters.map(theirs((me, i) => {
     const stats = me.design.fight || {}, hp = hits?.[i] ?? randInt(...(stats.hits || [3, 5]));
     const quick = floats(me) ? 1.3 : walkStyle(me.design) === 'hop' ? 1.2 : canLeap(me) ? 1 : 0.6;
     return [me, { me, g: inDuel(D.raw.get(me), D), hp, max: hp, act: null, attack: null, hurt: null, heldBy: null,
       back: null, dodge: null, seen: null, dodging: false, struck: false, next: 0, runAt: 0, timing: null, vx: 0, vy: 0, t: null,
       tempo: stats.tempo ?? 1, ultra: ability(stats.ultra)?.ultra ? stats.ultra : null,
       reflex: rand(150, 420), dodgy: Math.min(0.6, rand(0.2, 0.35) * quick), bold: movesOf(me) ? 0.95 : rand(0.65, 0.95) }];
-  }));
+  })));
   return D;
 }
 const fighterOf = (D, me) => D.f.get(me);
@@ -345,7 +345,7 @@ export async function duel(gA, gB, opts = {}) {
     await faceOff(D);
     Object.assign(D, { start: clockNow(), endAt: clockNow() + LONGEST });
     for (const f of D.f.values()) f.next = clockNow() + rand(0, 900);   // not both at once
-    await both(...D.fighters.map(me => fighter(D, me)));
+    await both(...D.fighters.map(theirs(me => fighter(D, me))));
   } catch (e) {
     if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
   } finally {
@@ -356,7 +356,7 @@ export async function duel(gA, gB, opts = {}) {
 
 // Both get up (onto a proper surface), notice each other with an angry mark and square up.
 async function faceOff(D) {
-  await both(...D.fighters.map(async me => {
+  await both(...D.fighters.map(theirs(async me => {
     const g = fighterOf(D, me).g, foe = foeOf(D, me);
     standHere(me);
     const base = baseUnder(me);
@@ -367,7 +367,7 @@ async function faceOff(D) {
     mark(me, ANGER);
     pulse(me, 'stretch');
     await stance(g, foe, rand(500, 800));
-  }));
+  })));
 }
 
 // One fighter's side of the duel, until it's decided: again and again it picks a move from where
@@ -380,6 +380,9 @@ async function fighter(D, me) {
       else await perform(D, me, ...choose(D, me));
     }
     if (f.struck && me.alpha >= 0.5) await defeat(f.g, D, D.ultra.by);   // (the end takes it from there)
+  } catch (e) {
+    if (!(e instanceof Cancelled)) D.over = true;                       // its fight failed: over for the other one too
+    throw e;
   } finally { me.hurry = false; me.tint = null; }
 }
 
@@ -425,6 +428,7 @@ async function perform(D, me, move, keep = false, stop = null) {
     if (f.act === act) f.act = null;
     if (act.cut && D.live()) tidy(D, me);
   });
+  run.catch(() => {});                                                     // (an error waits for `await run` below)
   while (!done) {
     await new Promise(r => frame(r));
     track(f);
@@ -842,7 +846,7 @@ async function finish(D) {
   else if (left(A) === left(B)) D.result = { draw: true };
   else D.result = { winner: left(A) > left(B) ? A : B, loser: left(A) > left(B) ? B : A };
   D.over = true;
-  await both(...here.map(me => ending(D.raw.get(me), D)));
+  await both(...here.map(theirs(me => ending(D.raw.get(me), D))));
 }
 
 async function ending(g, D) {

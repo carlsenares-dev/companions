@@ -12,6 +12,9 @@ import { home, castleLeft, castleScale, floorY } from './world.js';
 import { handPoint } from './companion.js';
 
 export const props = new Set();
+// The one being drawn just now, null outside of it: when a drawing throws, the runtime takes away
+// that one and its owner.
+export let drawing = null;
 const CHAIR = chairPixels(), CASTLE = castlePixels(), BED = bedBackPixels();
 
 // A companion's things go when its action is interrupted.
@@ -20,6 +23,7 @@ export function clearProps(owner) { for (const p of props) if (p.owner === owner
 export function drawStage(now) {
   if (home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
   for (const p of props) {
+    drawing = p;
     const ctx = env.ctx;
     if (p.ledge) {                       // stays on its surface when the window moves
       const g = p.ledge.geom();
@@ -50,12 +54,14 @@ export function drawStage(now) {
     }
     ctx.globalAlpha = 1;
   }
+  drawing = null;
 }
 
 // Drawn after the companions: a bed's blanket (so it lies under it) and a grappling hook's gun (in
 // its owner's hand).
 export function drawStageFront(now) {
   for (const p of props) {
+    drawing = p;
     if (p.kind === 'hook') drawHook(p, now);
     else if (p.kind === 'bed' && p.reveal >= 14) blit(blanketPixels(p.breathIn), p.x, p.y, p.s, now, null);
     else if (p.kind === 'partyLight') drawPartyLight(p, now, 'front');
@@ -65,6 +71,7 @@ export function drawStageFront(now) {
       env.ctx.globalAlpha = 1;
     }
   }
+  drawing = null;
 }
 
 // ---------- party lights ----------

@@ -48,8 +48,9 @@ const NAP = 12000;                        // ms of a nap (a click wakes it soone
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), ready(ids), companion(id), started(), destroyed(), run, runPair, startParty,
-// turnEvil, visit(me), visiting(me), dismiss(me, { puff }), free(me), joins(me, asker), emit.
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), companion(id), started(),
+// destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
+// free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
@@ -82,7 +83,7 @@ export function createShowMe(rt) {
         .map((o, i) => [o.design.id, rank(o), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([id]) => id);
     }
     if (ownIdle(me.design).includes(key)) {
-      const friends = (ability(key)?.partners || []).filter(id => id !== me.design.id && rt.known(id));
+      const friends = (ability(key)?.partners || []).filter(id => id !== me.design.id && rt.known(id) && !rt.barred(id));
       return [...friends.filter(onScreen), ...friends.filter(id => !onScreen(id))];
     }
     return [];
@@ -199,16 +200,18 @@ export function createShowMe(rt) {
 
   // ---------- playing one ----------
   // Over once the companion is back to resting (an evil one: also itself again), when it left the
-  // screen, or when another Show me took it over.
+  // screen or its partner did, or when another Show me took it over.
+  const broken = session => [...session.members].some(m => !rt.cast.includes(m));
   const over = session => () => {
     const { me, key } = session;
-    if (sessions.get(me) !== session || !rt.cast.includes(me)) return true;
+    if (sessions.get(me) !== session || broken(session)) return true;
     return me.idle && !(key === 'fight.evil' && me.evil);
   };
 
   async function run(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
     if (rt.destroyed()) return false;
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
+    if (rt.barred(id)) return false;                           // failed too often: it stays off
     // `elsewhere`: on screen in another runtime (the desktop's other monitors), so not a visitor here.
     const away = new Set(elsewhere);
     if (away.has(id)) return false;
@@ -232,16 +235,18 @@ export function createShowMe(rt) {
     rt.emit('showMe', { id, key, playing: true });
     start(me, key, partner);
     await frameUntil(over(session), LONGEST);
-    // Back to its own life (or a visitor leaves): those resting now; the others once they are.
+    // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
+    // other; the others once they are.
+    const alone = broken(session);
     for (const m of session.members) {
       if (sessions.get(m) !== session) continue;
       sessions.delete(m);
       if (rt.destroyed() || !rt.cast.includes(m)) continue;
       if (puff && rt.visiting(m)) rt.dismiss(m, { puff: true });
-      else if (m.idle) rt.run(m, async () => {});
+      else if (m.idle || (alone && !m.held)) rt.run(m, async () => {});
     }
     rt.emit('showMe', { id, key, playing: false });
-    return true;
+    return !session.failed;                                    // (an error in one of them ended it: index.js, fail)
   }
 
   // Waits for cond() on the runtime's frames, at most ms; false when it ran out of time or the

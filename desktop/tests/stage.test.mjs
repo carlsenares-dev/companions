@@ -82,7 +82,7 @@ test('each text says which version it is for, and the code inside a crate has it
 
 // The toolchain has a library file for every crate compiled into the standard library: those that
 // aren't Rust's own (nor only for tests and macros) need their text.
-test("Rust's standard library: its license, and those of the code of others in it", () => {
+test("Rust's standard library: its license, and those of the code of others in it", t => {
   const RUSTS_OWN = /^(alloc|core|getopts|panic_\w+|proc_macro|profiler_builtins|rustc_literal_escaper|rustc_std_workspace_\w+|std|std_detect|sysroot|test|unwind|windows_link)$/;
   const inside = new Map(crateLicenses().flatMap(({ title, text }) => title.split(', ').filter(of => of.startsWith("Rust's standard library")).map(of => [of.match(/\((.+)\)/)?.[1] ?? '', text])));
   assert.match(inside.get(''), /The Rust Project Contributors/);
@@ -90,6 +90,8 @@ test("Rust's standard library: its license, and those of the code of others in i
   assert.match(inside.get('channels from Crossbeam') ?? '', /2019 The Crossbeam Project Developers/);
   const sysroot = execFileSync('rustc', ['--print', 'sysroot'], { encoding: 'utf8' }).trim();
   const libraries = ['x86_64-pc-windows-msvc', 'aarch64-apple-darwin', 'x86_64-apple-darwin'].map(system => join(sysroot, 'lib/rustlib', system, 'lib')).filter(folder => existsSync(folder));
+  // (A Linux runner's toolchain builds for neither: the workflow runs this on macOS and Windows too.)
+  if (!libraries.length && process.platform === 'linux') return t.skip('this toolchain has none of the systems the app ships for');
   assert.ok(libraries.length, 'the toolchain has one of the systems the app ships for');
   const crates = new Set(libraries.flatMap(folder => readdirSync(folder)).map(file => file.match(/^lib(\w+)-[0-9a-f]+\.rlib$/)?.[1]).filter(name => name && !RUSTS_OWN.test(name)));
   assert.ok(crates.has('hashbrown'));

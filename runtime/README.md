@@ -133,8 +133,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   picks here). Explicit initial options override saved global options and membership. A saved list with
   only companions that no longer exist counts as none; a saved empty one starts with nobody.
 - `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
-  `onScreen`, `loaded` (`{ ids, moves }`), `options` or `visit` (`{ id, on }`: one came on screen
-  only for a Show me, or left again; who is on screen didn't change) changes. `showMe` supplies
+  `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
+  only for a Show me, or left again; who is on screen didn't change) or `failed` (`{ id, text }`:
+  an error took it off the screen for now; When one fails, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
   logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
@@ -143,6 +144,49 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
   `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
   (`list`, `grid`), `panel.density` (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+
+### When one fails
+
+An error in one companion never stops the others. Wherever it comes from, that one goes off the
+screen with everything it had put there, what it did with others ends for them too (a duel, a party,
+a ride, a Show me, which then resolves to `false`), and `change` `{ type: 'failed', id, text }` says
+so with the error's message; the error itself is in the console.
+
+Nobody took it off, so it doesn't count as switched off: no `onScreen` change comes (for a visitor the
+usual `visit` one does), it keeps its place in the saved `onScreen`, and it's back at the next start.
+Until then `getOptions().companions` leaves it out. `setOnScreen(id, true)` brings it back at once,
+`setOnScreen(id, false)` takes it off the saved list too. After its third failure it stays off until
+the next start: `setOnScreen(id, true)` only reports `failed` once more, and `showMe.run`, `enter`
+and `hold` return false for it.
+
+- The frame loop catches what its life each frame, its own drawing, its babies' and its things'
+  throw, and draws the others again in the same frame. A thing or an effect that is nobody's goes alone.
+- Its moves (`run`, `runGroup`) are caught from their setup on. A run that is cut short is no failure:
+  another run began for that companion, so its token isn't the current one any more (`isCurrent` in
+  `engine/core.js`) and its next wait throws `Cancelled`. Anything else thrown while the token is
+  current is one.
+- When several do something together, the one whose part threw goes. The runtime knows it for the setup
+  and for each side of a duel (`theirs` in `engine/core.js`; wrap parts of a new game in it too).
+  Otherwise it takes the one whose wait ended just before the error.
+
+Known limits:
+
+- The wrong one can go. A script may wait on one companion and then change another's pose; when that
+  throws, the one it waited on is taken for the culprit. Telling them apart would need `theirs` around
+  every such line in every game. The harm is small: a healthy companion is gone until the next start or
+  until it's switched on again, and the game ends either way.
+- An error can be only reported in the console, with nobody taken off: when it comes after an
+  interruption, in a run's cleanup or in a group one of whose members was already called away. What
+  such a script still does is often wrong only because it was interrupted, so it says little about the
+  companion. One that is really broken throws again in its next move.
+- The same goes for errors that belong to no run: in a delayed effect (`later()`) and in the last step of
+  a duel's final blow, which runs just after the move that caused it. The runtime can't tell whose they
+  are; the frame loop goes on. An `async` function given to `later()` that rejects is even outside
+  that and reaches the page as an unhandled rejection, so catch in it.
+- An error an ability catches itself never gets here.
+
+`node --test tools/runtime-guard.test.mjs` checks this in Node (`tools/live-runtime.mjs` runs the real
+runtime there on a pretend clock; its canvas only remembers which colors were painted).
 
 Settings load before `start()` whether a panel is mounted or not. Existing keys are retained:
 `companion.<id>` (its `activity` is new: settings saved without it are like everyone), `onScreen`,

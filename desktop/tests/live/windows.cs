@@ -11,6 +11,16 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+// (The Alt key that lets it come to the front would open its menu, and Windows would wait in there
+// for the next key before anything else here went on.)
+class PlainWindow : Form {
+    const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_KEYMENU) return;
+        base.WndProc(ref m);
+    }
+}
+
 public static class LiveWindows {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -83,7 +93,7 @@ public static class LiveWindows {
                 return new Dictionary<string, object> { { "width", b.Width }, { "height", b.Height }, { "scale", 1 }, { "work", Box(w.X, w.Y, w.Width, w.Height) } };
             }
             case "open": {
-                f = new Form { Text = "Live test", StartPosition = FormStartPosition.Manual, BackColor = Color.FromArgb(0x2E, 0x9E, 0x5B), MinimumSize = new Size(1, 1) };
+                f = new PlainWindow { Text = "Live test", StartPosition = FormStartPosition.Manual, BackColor = Color.FromArgb(0x2E, 0x9E, 0x5B), MinimumSize = new Size(1, 1) };
                 f.Show();
                 Place(f, c);
                 Front(f);

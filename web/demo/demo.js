@@ -121,6 +121,7 @@ if (!Companions) {
   });
   Companions.on('change', change => {
     if (change.type === 'onScreen') mark(change.id, change.on);
+    else if (change.type === 'failed') mark(change.id, false);
     else if (change.type === 'companion') draw(change.id);
   });
   Companions.on('start', build);

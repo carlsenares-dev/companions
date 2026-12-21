@@ -37,7 +37,33 @@ export class Cancelled extends Error {}
 export function startRun(me) { me.gen = (me.gen || 0) + 1; return { me, n: me.gen }; }
 export const isCurrent = g => g.n === g.me.gen;
 const nextFrame = () => new Promise(r => frame(r));
-export async function tick(g) { await nextFrame(); if (g.n !== g.me.gen) throw new Cancelled(); }
+// (waits and ranAt: how many of its waits are open, and when the last one ended. In a script for several
+// they tell whose part threw: whosePart in runtime/index.js.)
+export async function tick(g) {
+  const { me } = g;
+  me.waits = (me.waits || 0) + 1;
+  await nextFrame();
+  me.waits--; me.ranAt = clockNow();
+  if (g.n !== me.gen) throw new Cancelled();
+}
+
+// Whose fault an error is, where several do something together (the runtime takes that one off the
+// screen: runtime/index.js). theirs(fn) is fn for one companion of several, noting on whatever it
+// throws that it was this one's part; the first note stays. Being cut short is nobody's fault.
+const faults = new WeakMap();
+export const faultOf = e => faults.get(e) ?? null;
+function blame(e, me) {
+  if (e instanceof Error && !(e instanceof Cancelled) && !faults.has(e)) faults.set(e, me);
+  return e;
+}
+export const theirs = fn => (me, ...rest) => {
+  const failed = e => { throw blame(e, me); };
+  try {
+    const result = fn(me, ...rest);
+    return result instanceof Promise ? result.catch(failed) : result;
+  } catch (e) { return failed(e); }
+};
+
 // A token can carry a tempo: its waits and animations take that many times as long (a god's
 // attacks in a duel: fights.js).
 export async function wait(ms, g) { const end = clockNow() + ms * (g.tempo ?? 1); while (clockNow() < end) await tick(g); }
