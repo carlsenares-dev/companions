@@ -744,11 +744,12 @@ location, Apple events to other apps).
   seconds at most and downloads nothing: unless the answer is "still the same one", the app just
   quits, and the next start finds the update again.
 - **A version that doesn't start properly** can still be repaired by the next release (`starts.rs`).
-  A start is a good one once the app has run for ten minutes or was quit in an orderly way; every other
+  A start is a good one once the app has run for ten minutes and doesn't hang, or was quit in an orderly way; every other
   one (a crash, a killed app, a power cut) counts once, in `starts.json` beside the settings, which
   is there only while there is something to count. After two in a row, the next start looks for an
-  update before anything else (20 seconds at most, and five minutes for a download), installs a newer
-  version at once and starts again as that one; without one it starts as usual. This can't help when
+  update before anything else (20 seconds at most, and two minutes for a download), installs a newer
+  version at once and starts again as that one; without one it starts as usual. Nothing can be seen of
+  the app meanwhile: when somebody ends it then, the next start is a usual one. This can't help when
   the app ends before it gets that far (the program doesn't load, or a plugin fails), when looking for
   updates is itself what is broken, when there is no newer version or no connection, or when the
   update needs an administrator's password. Then the app has to be installed again by hand; settings
@@ -770,6 +771,14 @@ Known limits of installing and updating:
 - A Windows installer that is cut off while it writes the app (a power cut, a full disk) leaves an app
   that doesn't start until it is installed again. Settings and own companions are in another folder
   and stay.
+- The Mac's update is one step on APFS, which every startup disk has had for years. An app on another kind
+  of disk (HFS+, exFAT) is exchanged in two: cut off exactly between them, it is in one of the two
+  `tauri_…_app` folders beside its place.
+- If the copy in Applications hangs while it starts for the first time after a move, instead of ending, the
+  original can't open beside it: end the one that hangs, and open the original again.
+- A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
+- A Windows app folder that was copied somewhere else updates the installed app, not itself.
+- An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
 - A download has no size limit, only a time limit. What isn't signed with the release key is never
   installed, however big it is.
 - On a Mac with two people logged in at once, both with Companions open, the second one's app runs
@@ -830,7 +839,8 @@ branch can ask for an environment, and only the environment says no.
      `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. With the CLI the key stays off the screen:
      `gh secret set TAURI_SIGNING_PRIVATE_KEY --env release < <the key file>`.
 3. **The environment `release-apple`:** the same branch and tag, no reviewers needed. Its secrets, all
-   five once there is a Developer ID (below), none before: `APPLE_CERTIFICATE`,
+   five once there is a Developer ID (below), none before. So whoever can merge into `main` can get at
+   them with a workflow of their own: only people who may have the certificate. `APPLE_CERTIFICATE`,
    `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`.
 4. **The tags** (Settings > Rules > Rulesets > New tag ruleset): active, for `v*`, with Restrict
    creations, updates and deletions; only the maintainer's role may bypass it. A tag brings its own
@@ -841,7 +851,8 @@ branch can ask for an environment, and only the environment says no.
    release's files and tag can't be exchanged.
 
 GitHub makes an environment that doesn't exist by itself, empty and open to every branch, when a
-workflow asks for it. So make both before the first run; **check** looks at them every time, and at 1.
+workflow asks for it. So make both before the first run; **check** looks at them every time, and at 1. It
+doesn't look at 4, 5 and 6.
 
 **A trial** builds, signs and checks everything without a release and without the real key: Actions >
 Release desktop app > Run workflow, any branch, "trial" ticked (or `gh workflow run

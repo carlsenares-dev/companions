@@ -73,6 +73,7 @@ test('an environment that is missing, or open to more than main and the version 
   assert.deepEqual(problems({ release: protectedEnvironment(), 'release-apple': apple }), []);
   assert.match(problems({ 'release-apple': apple }).join(), /the environment release doesn't exist/);
   assert.match(problems({ release: protectedEnvironment({ reviewers: 0 }), 'release-apple': apple }).join(), /release needs nobody's approval/);
+  assert.match(problems({ release: protectedEnvironment({ bypass: true }), 'release-apple': apple }).join(), /administrators can do without the approval/);
   const open = { type: 'branch', name: '*' };
   assert.match(problems({ release: protectedEnvironment({ policies: [open] }), 'release-apple': apple }).join(), /release is open to the branch \*/);
   // GitHub makes a missing environment like this, when a workflow names it.

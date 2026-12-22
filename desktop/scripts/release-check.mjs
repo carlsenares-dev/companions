@@ -111,6 +111,7 @@ export function environmentProblems({ repo }, ask = github) {
     if (name === 'release' && !environment.protection_rules?.some((rule) => rule.type === 'required_reviewers' && rule.reviewers?.length)) {
       problems.push('the environment release needs nobody\'s approval');
     }
+    if (name === 'release' && environment.can_admins_bypass) problems.push('administrators can do without the approval in the environment release');
   }
   return problems.map((problem) => `${problem} (desktop/README.md, Releasing)`);
 }

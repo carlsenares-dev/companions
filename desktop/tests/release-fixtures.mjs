@@ -65,8 +65,9 @@ const MAIN = { type: 'branch', name: 'main' };
 const TAGS = { type: 'tag', name: 'v*' };
 
 /** An environment as the README asks for it. */
-export const protectedEnvironment = ({ policies = [MAIN, TAGS], reviewers = 1 } = {}) => ({
+export const protectedEnvironment = ({ policies = [MAIN, TAGS], reviewers = 1, bypass = false } = {}) => ({
   policies,
+  can_admins_bypass: bypass,
   protection_rules: [
     ...(reviewers ? [{ type: 'required_reviewers', reviewers: Array(reviewers).fill({ type: 'User' }) }] : []),
     { type: 'branch_policy' },

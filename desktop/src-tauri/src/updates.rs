@@ -35,7 +35,7 @@ const DOWNLOAD: Duration = Duration::from_secs(30 * 60);
 /// The same before a start that needs a repair, where nothing else is there yet: somebody offline isn't
 /// kept waiting, and neither for ever is somebody whose app is fine and was only killed twice.
 const ASK_FIRST: Duration = Duration::from_secs(20);
-const DOWNLOAD_FIRST: Duration = Duration::from_secs(5 * 60);
+const DOWNLOAD_FIRST: Duration = Duration::from_secs(2 * 60);
 /// The longest that Quit waits for the feed.
 pub const ASK_AT_QUIT: Duration = Duration::from_secs(2);
 
@@ -215,6 +215,16 @@ impl<O: Outside> Updates<O> {
         Look::Ready
     }
 
+    /// For somebody who holds `work`: whether what waits is what the feed offers now. It is asked, unless it
+    /// said so a moment ago. And once more after a download that took longer than its answer counts.
+    fn is_offered(&self, ask: Duration, download: Duration) -> bool {
+        if self.is_fresh() {
+            return true;
+        }
+        let looks = || self.look_within(ask, download) == Look::Ready;
+        looks() && (self.is_fresh() || (looks() && self.is_fresh()))
+    }
+
     fn drop_ready(&self) {
         // Taken out first: the tray waits for the main thread, which asks what waits.
         let dropped = self.ready().take();
@@ -242,7 +252,7 @@ impl<O: Outside> Updates<O> {
         let Some(version) = self.waiting() else { return };
         // A second click would come to the same, only later.
         self.outside.show(Shown::Works(version));
-        if self.is_fresh() || self.look_within(ASK, DOWNLOAD) == Look::Ready {
+        if self.is_offered(ASK, DOWNLOAD) {
             self.install(When::Tray);
         }
         if let Some(version) = self.waiting() {
@@ -282,12 +292,15 @@ impl<O: Outside> Updates<O> {
     /// about to start again (on Windows the app has ended by then). Otherwise it starts as usual.
     pub fn repair(&self, starts: &Starts) -> bool {
         let _work = self.work();
-        if self.look_within(ASK_FIRST, DOWNLOAD_FIRST) != Look::Ready || !self.installs_alone() {
+        starts.repairing();
+        if !self.is_offered(ASK_FIRST, DOWNLOAD_FIRST) || !self.installs_alone() {
+            starts.restore();
             return false;
         }
         // The count starts anew before the install, so one that changes nothing (an installer that is
         // stopped, a release that contains the old version) can't start the app over and over.
         if !starts.clear() {
+            starts.restore();
             return false;
         }
         let installed = self.install(When::Repair);
@@ -329,6 +342,8 @@ mod tests {
         did: Mutex<Vec<String>>,
         /// Runs while the feed is asked: what somebody else does meanwhile.
         meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+        /// What happens during the next download.
+        downloading: Mutex<Option<fn(&Made)>>,
     }
 
     impl Made {
@@ -376,6 +391,9 @@ mod tests {
         }
         fn download(&self, update: &String, _limit: Duration) -> Option<Vec<u8>> {
             self.did(format!("download {update}"));
+            if let Some(happens) = self.downloading.lock().unwrap().take() {
+                happens(self);
+            }
             self.bytes.lock().unwrap().map(|bytes| format!("{bytes} {update}").into_bytes())
         }
         fn may_replace(&self, _offer: &Offer) -> bool {
@@ -404,6 +422,7 @@ mod tests {
             now: Mutex::new(Moment { steady: Duration::from_secs(1000), day: SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000) }),
             did: Mutex::default(),
             meanwhile: Mutex::default(),
+            downloading: Mutex::default(),
         })
     }
 
@@ -551,6 +570,63 @@ mod tests {
         updates.ask_for_quit();
         assert_eq!(updates.waiting().as_deref(), Some("0.2.0"));
         assert_eq!(updates.outside.done(), [""; 0]);
+    }
+
+    /// Chosen in the tray a day later, when there is 0.3.0, whose download takes longer than the feed's word
+    /// counts. `happens` meanwhile; then what was done.
+    fn slow_from_tray(happens: fn(&Made)) -> Vec<String> {
+        let updates = waiting_for(DAY);
+        updates.outside.offers("0.3.0");
+        *updates.outside.downloading.lock().unwrap() = Some(happens);
+        updates.install_from_tray();
+        updates.outside.done()
+    }
+
+    #[test]
+    fn after_a_slow_download_the_feed_is_asked_again() {
+        assert_eq!(slow_from_tray(|made| made.later(299)), ["ask 60", "download 0.3.0", "install 0.3.0 Tray"]);
+        assert_eq!(slow_from_tray(|made| made.later(300)), ["ask 60", "download 0.3.0", "ask 60", "install 0.3.0 Tray"]);
+        let taken_back = slow_from_tray(|made| {
+            made.later(1200);
+            made.says(Feed::Nothing);
+        });
+        assert_eq!(taken_back, ["ask 60", "download 0.3.0", "ask 60"]);
+        let offline = slow_from_tray(|made| {
+            made.later(1200);
+            made.says(Feed::Unknown);
+        });
+        assert_eq!(offline, ["ask 60", "download 0.3.0", "ask 60"]);
+        let replaced = slow_from_tray(|made| {
+            made.later(1200);
+            made.offers("0.3.1");
+        });
+        assert_eq!(replaced, ["ask 60", "download 0.3.0", "ask 60", "download 0.3.1", "install 0.3.1 Tray"]);
+    }
+
+    #[test]
+    fn a_repair_installs_nothing_that_was_taken_back_while_it_came() {
+        let (folder, starts) = starts_after("slow", 2);
+        let updates = made();
+        updates.outside.offers("0.2.1");
+        *updates.outside.downloading.lock().unwrap() = Some(|made| {
+            made.later(301);
+            made.says(Feed::Nothing);
+        });
+        assert!(!updates.repair(&starts));
+        assert_eq!(updates.outside.done(), ["ask 20", "download 0.2.1", "ask 20"]);
+        assert!(Starts::begin(&folder.0).needs_repair());
+    }
+
+    #[test]
+    fn a_repair_that_is_cut_off_lets_the_next_start_be_a_usual_one() {
+        // (Ended in the middle of the download: what a killed app leaves behind.)
+        let (folder, starts) = starts_after("cut-off", 2);
+        let updates = made();
+        updates.outside.offers("0.2.1");
+        *updates.outside.downloading.lock().unwrap() = Some(|_| panic!("ended here"));
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| updates.repair(&starts))).is_err());
+        assert!(!Starts::begin(&folder.0).needs_repair());
+        assert!(Starts::begin(&folder.0).needs_repair());
     }
 
     #[test]

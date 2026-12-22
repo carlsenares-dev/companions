@@ -19,7 +19,6 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::mpsc;
 use std::time::Duration;
 
 use objc2::MainThreadMarker;
@@ -34,6 +33,7 @@ use super::place::{home, in_applications, Place};
 use crate::identity::Identity;
 use crate::overlay::Overlays;
 use crate::settings::Settings;
+use crate::updater::main_thread_answers;
 
 /// Set (`true`) once the person said "Not Now".
 pub const ASKED: &str = "desktop.moveAsked";
@@ -145,11 +145,7 @@ pub fn arrived(app: &AppHandle, dir: &Path) {
     let _ = std::thread::Builder::new().name("companions-moved".into()).spawn(move || {
         std::thread::sleep(STARTED);
         // The app's main thread still does its work.
-        let (runs, running) = mpsc::channel();
-        let asked = app.run_on_main_thread(move || {
-            let _ = runs.send(());
-        });
-        if asked.is_err() || running.recv().is_err() {
+        if !main_thread_answers(|answer| app.run_on_main_thread(answer)) {
             return;
         }
         let log = app.state::<Overlays>().logger();

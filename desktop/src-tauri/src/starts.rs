@@ -2,11 +2,13 @@
 //! by an update (`updater::repair`).
 //!
 //! - Every start counts as not good from its first moment on, until it proves otherwise: the app has
-//!   run for GOOD_AFTER, or was quit in an orderly way (Quit, the end of the session, an update that
-//!   installs). So a crash, a power cut or a killed app needs nobody to write anything down, and each
+//!   run for GOOD_AFTER and its main thread still answers, or it was quit in an orderly way (Quit, the end
+//!   of the session, an update that installs). So a crash, a power cut or a killed app needs nobody to write anything down, and each
 //!   counts once: it leaves behind the one count its start made.
 //! - After BAD starts in a row that weren't good the next one looks for an update before anything
-//!   else that can fail. So does every one after it, until one is good.
+//!   else that can fail. So does every one after it, until one is good, except the one after a start that
+//!   was ended while it looked: nothing can be seen of the app meanwhile, so somebody whose app is fine may
+//!   have lost patience, or the looking is what fails. That one starts as usual.
 //! - The count is a small file of its own, `starts.json`, beside the settings, and there only while
 //!   there is something to count: `{ "unfinished": 1 }`. Never in settings.json, which may be the very
 //!   thing a version stumbles over. One that can't be read or written means a normal start.
@@ -14,6 +16,7 @@
 //! What this can't repair:
 //! - a version that ends before it gets here (`lib.rs`: the program doesn't load, the app can't be
 //!   built, its plugins or its menu fail), and one whose looking for updates is itself what is broken;
+//! - one that shows nothing although its main thread answers: it still updates like any other;
 //! - one for which there is no newer version, or whose computer is offline at every start;
 //! - an app that only an administrator's password can replace (`updates.rs`): nobody is asked for one
 //!   before the app is there. The tray offers that update, if the app gets as far as its tray.
@@ -43,23 +46,28 @@ pub const GOOD_AFTER: Duration = Duration::from_secs(10 * 60);
 struct Note {
     /// Starts in a row that weren't good, the one that runs now included.
     unfinished: u32,
+    /// The start that runs now looks for an update first, and nothing else is there yet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    repairing: bool,
 }
 
 /// The count, and this start in it.
 pub struct Starts {
     dir: PathBuf,
     before: u32,
+    /// The start before this one was ended while it looked for an update.
+    cut_off: bool,
 }
 
 impl Starts {
     /// A start begins: it is counted at once. Call after the single-instance check, so a second launch
     /// that only opens the settings of the running app is no start.
     pub fn begin(dir: &Path) -> Starts {
-        let before = read(dir).unwrap_or(0);
+        let (before, cut_off) = read(dir).map_or((0, false), |note| (note.unfinished, note.repairing));
         // A count that can't be written can't be taken back either: it would call for a repair at every
         // start from now on.
-        let before = if write(dir, before.saturating_add(1)).is_ok() { before } else { 0 };
-        Starts { dir: dir.to_path_buf(), before }
+        let before = if write(dir, before.saturating_add(1), false).is_ok() { before } else { 0 };
+        Starts { dir: dir.to_path_buf(), before, cut_off }
     }
 
     /// How many starts in a row before this one weren't good.
@@ -69,7 +77,12 @@ impl Starts {
 
     /// Whether this start looks for an update before anything else.
     pub fn needs_repair(&self) -> bool {
-        self.before >= BAD
+        self.before >= BAD && !self.cut_off
+    }
+
+    /// This start looks for an update now, before anything else: `restore` says that it is over.
+    pub fn repairing(&self) {
+        let _ = write(&self.dir, self.before.saturating_add(1), true);
     }
 
     /// This start is good, or the count starts anew: true when no count is left. More than once is fine.
@@ -78,25 +91,25 @@ impl Starts {
             Ok(()) => true,
             Err(e) if e.kind() == io::ErrorKind::NotFound => true,
             // (Held by another program: an empty count says the same.)
-            Err(_) => write(&self.dir, 0).is_ok(),
+            Err(_) => write(&self.dir, 0, false).is_ok(),
         }
     }
 
-    /// The count as `begin` left it, after a `clear` that came too early.
+    /// The count as `begin` left it, after `repairing` or a `clear` that came too early.
     pub fn restore(&self) {
-        let _ = write(&self.dir, self.before.saturating_add(1));
+        let _ = write(&self.dir, self.before.saturating_add(1), false);
     }
 }
 
-/// The count in the file; none without a file, or with one that isn't a count.
-fn read(dir: &Path) -> Option<u32> {
+/// What the file says; nothing without a file, or with one that isn't a count.
+fn read(dir: &Path) -> Option<Note> {
     let path = dir.join(FILE);
     let text = patiently(|| read_bounded(&path, MAX_FILE), |read| read.as_ref().is_err_and(may_pass)).ok()?;
-    serde_json::from_str::<Note>(&text).ok().map(|note| note.unfinished)
+    serde_json::from_str(&text).ok()
 }
 
-fn write(dir: &Path, unfinished: u32) -> io::Result<()> {
-    let text = serde_json::to_string(&Note { unfinished }).map_err(io::Error::other)?;
+fn write(dir: &Path, unfinished: u32, repairing: bool) -> io::Result<()> {
+    let text = serde_json::to_string(&Note { unfinished, repairing }).map_err(io::Error::other)?;
     write_atomic(dir, TEMPORARY, FILE, &text)
 }
 
@@ -117,7 +130,7 @@ pub(crate) mod tests {
             Starts::begin(&self.0);
         }
         fn count(&self) -> Option<u32> {
-            read(&self.0)
+            read(&self.0).map(|note| note.unfinished)
         }
     }
     impl Drop for Folder {
@@ -136,6 +149,22 @@ pub(crate) mod tests {
         let third = Starts::begin(&f.0);
         assert!(third.needs_repair() && third.bad_before() == 2);
         assert!(Starts::begin(&f.0).needs_repair(), "and so does the one after it, as long as none is good");
+    }
+
+    #[test]
+    fn after_a_start_ended_while_it_looked_the_app_starts_as_usual() {
+        let f = Folder::new("cut");
+        f.crash();
+        f.crash();
+        Starts::begin(&f.0).repairing();
+        let next = Starts::begin(&f.0);
+        assert!(!next.needs_repair() && next.bad_before() == 3, "nobody waits for nothing twice in a row");
+        assert!(Starts::begin(&f.0).needs_repair(), "that one ended badly too: it looks again");
+        let looked = Starts::begin(&f.0);
+        looked.repairing();
+        looked.restore();
+        assert!(Starts::begin(&f.0).needs_repair(), "the looking came to its end, and what came after it didn't go well");
+        assert_eq!(std::fs::read_to_string(f.0.join(FILE)).unwrap(), "{\"unfinished\":7}", "nothing more in the file than before");
     }
 
     #[test]

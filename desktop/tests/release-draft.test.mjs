@@ -65,6 +65,15 @@ test('a tag on another commit stops it before a draft exists; on this one it is 
   await draft({ tags: { [TAG]: { annotated: SHA } } }, ({ go }) => go());
 });
 
+test('a tag that comes on another commit while the files go up leaves the draft incomplete', () => {
+  const tags = {};
+  const spoil = ({ method }, answer) => { if (method === 'POST') tags[TAG] = OTHER_SHA; return answer; };
+  return draft({ tags, spoil }, ({ go, gitHub }) => {
+    assert.throws(go, new RegExp(`points at ${OTHER_SHA}[\\s\\S]*The draft is unfinished`));
+    assert.match(gitHub.releases[0].name, /^INCOMPLETE/);
+  });
+});
+
 test('files that are no whole release never reach GitHub', async () => {
   const cases = [
     [/expected/, (folder, names) => rmSync(join(folder, names.diskImage))],

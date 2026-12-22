@@ -310,7 +310,9 @@ fn only_quit_leaves_the_app_closed_after_install() {
 #[test]
 fn freshness_needs_both_clocks_and_excludes_the_deadline() {
     let then = moment();
-    let just_before = FRESH - Duration::from_nanos(1);
+    // (Windows' clock goes in steps of 100 ns: less is no time at all there.)
+    const STEP: Duration = Duration::from_micros(1);
+    let just_before = FRESH - STEP;
     assert!(is_fresh(then, then));
     assert!(is_fresh(
         then,
@@ -322,8 +324,8 @@ fn freshness_needs_both_clocks_and_excludes_the_deadline() {
     for (steady, day) in [
         (then.steady + FRESH, then.day),
         (then.steady, then.day + FRESH),
-        (then.steady - Duration::from_nanos(1), then.day),
-        (then.steady, then.day - Duration::from_nanos(1)),
+        (then.steady - STEP, then.day),
+        (then.steady, then.day - STEP),
     ] {
         assert!(!is_fresh(then, Moment { steady, day }));
     }

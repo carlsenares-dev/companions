@@ -28,7 +28,15 @@ function base64(text, what, length) {
   return bytes;
 }
 
-const lines = (text, what) => base64(text, what).toString('utf8').replace(/\n$/, '').split('\n');
+// (The app refuses what isn't UTF-8 too, also in the comments.)
+function lines(text, what) {
+  const bytes = base64(text, what);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes).replace(/\n$/, '').split('\n');
+  } catch {
+    throw new Error(`${what} isn't text`);
+  }
+}
 
 // As minisign writes a key's number: its eight bytes, the last one first.
 const number = (id) => Buffer.from(id).reverse().toString('hex').toUpperCase();

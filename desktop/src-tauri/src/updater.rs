@@ -29,6 +29,7 @@
 
 use std::net::IpAddr;
 use std::path::Path;
+use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
@@ -280,6 +281,16 @@ pub fn started_well(app: &AppHandle) {
     }
 }
 
+/// Waits until the app's main thread does what it is asked (`run`): one that hangs looks like a running app
+/// from outside, but nobody can use it, and no update installs. False when it never will, as the app ends.
+pub fn main_thread_answers(run: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::Result<()>) -> bool {
+    let (answer, answered) = mpsc::channel();
+    let asked = run(Box::new(move || {
+        let _ = answer.send(());
+    }));
+    asked.is_ok() && answered.recv().is_ok()
+}
+
 /// Starts looking for updates (from the app's setup, once there is a tray).
 pub fn start(app: &AppHandle, switches: Switches) {
     if app.try_state::<Starts>().is_some() {
@@ -287,7 +298,9 @@ pub fn start(app: &AppHandle, switches: Switches) {
         // (Without the thread only an orderly end makes this a good start.)
         let _ = std::thread::Builder::new().name("companions-started".into()).spawn(move || {
             std::thread::sleep(starts::GOOD_AFTER);
-            started_well(&started);
+            if main_thread_answers(|answer| started.run_on_main_thread(answer)) {
+                started_well(&started);
+            }
         });
     }
     if let Some(version) = updates(app).and_then(|updates| updates.waiting()) {
@@ -462,6 +475,31 @@ mod tests {
 
     fn moment(idle_s: u64) -> Moment {
         Moment { idle_ms: idle_s * 1000, ..Moment::default() }
+    }
+
+    #[test]
+    fn a_main_thread_that_hangs_never_answers() {
+        assert!(main_thread_answers(|answer| {
+            answer();
+            Ok(())
+        }));
+        assert!(!main_thread_answers(|answer| {
+            drop(answer);
+            Ok(())
+        }), "the app ended before it came to it");
+        // What it is asked waits as long as the thread hangs, and so does whoever asks.
+        let (hangs, thread) = mpsc::channel();
+        let (said, says) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = said.send(main_thread_answers(|answer| {
+                let _ = hangs.send(answer);
+                Ok(())
+            }));
+        });
+        let answer = thread.recv().unwrap();
+        assert!(says.recv_timeout(Duration::from_millis(100)).is_err(), "it still hangs");
+        answer();
+        assert_eq!(says.recv_timeout(Duration::from_secs(10)), Ok(true));
     }
 
     #[test]

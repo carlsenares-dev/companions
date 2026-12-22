@@ -82,6 +82,8 @@ test('what is no signature, or no key, is refused with the reason', () => {
   assert.throws(() => check({ signature: line(2, () => 'untrusted comment: version:0.2.0') }), /no trusted comment/);
   assert.throws(() => check({ signature: key.sign(data, { version, kind: 'Ed' }) }), /isn't over the file's hash/);
   assert.throws(() => check({ pubkey: 'x' }), /the public key isn't base64/);
+  const stray = Buffer.concat([Buffer.from(key.pubkey, 'base64'), Buffer.from([0xff])]).toString('base64');
+  assert.throws(() => check({ pubkey: stray }), /the public key isn't text/, 'the app refuses it as well, then every update');
   assert.throws(() => check({ pubkey: Buffer.from('untrusted comment: x\nRWQ=\n').toString('base64') }), /42/);
 });
 

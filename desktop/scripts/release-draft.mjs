@@ -112,6 +112,7 @@ export function makeDraft({ repo, sha, folder, version, product, pubkey, notariz
       ask({ method: 'POST', path: `${upload}?name=${encodeURIComponent(name)}`, file: join(folder, name) });
     }
     checkFiles({ repo, id: draft.id, folder, release }, ask);
+    checkTag({ repo, tag, sha }, ask);   // (Uploading takes a while, and somebody may have made it meanwhile.)
     checkAbout(ask({ method: 'PATCH', path: `repos/${repo}/releases/${draft.id}`, body: { ...about, name: title } }), { ...kept, name: title });
   } catch (e) {
     throw new Error(`${e.message}\nThe draft is unfinished: delete "INCOMPLETE, delete: ${title}" (${draft.html_url}), then choose "Re-run all jobs".`);
