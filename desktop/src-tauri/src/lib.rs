@@ -24,7 +24,7 @@ mod updater;
 
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, RunEvent};
@@ -220,8 +220,12 @@ pub fn run() {
             // (`terminate:`), which arrives only here. Like Quit Companions, that installs a waiting
             // update and the app stays closed (after Quit Companions nothing waits any more). The
             // settings page isn't asked any more: it could only answer after this.
+            // Saved first: unpacking an update can take longer than the end of a session waits.
             #[cfg(target_os = "macos")]
-            updater::install(app, updater::When::Quit);
+            {
+                save_all(app);
+                updater::install(app, updater::When::Quit);
+            }
             shut_down(app)
         }
         // macOS: the app opened again (Finder, Spotlight) while it runs opens the settings, as a
@@ -270,20 +274,26 @@ fn write_all(settings: Option<&Settings>, made: Option<&Made>, write: fn(&Settin
 /// on, for as long as the app is there.
 fn within(by: Instant, work: impl FnOnce() + Send + 'static) -> std::io::Result<bool> {
     let (done, finished) = mpsc::channel();
-    std::thread::Builder::new().name("companions-saving".into()).spawn(move || {
+    std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
         work();
         let _ = done.send(());
     })?;
     Ok(finished.recv_timeout(by.saturating_duration_since(Instant::now())).is_ok())
 }
 
+/// How long the app waits at most for the watchers' threads to end when it quits.
+const WATCHERS_STOP: Duration = Duration::from_millis(500);
+
 /// Saves what is left and stops the settings' writer, the watchers, the cursor tracker and the tick.
 fn shut_down(app: &AppHandle) {
     save_with(app, Settings::close);
     let overlays = app.state::<Overlays>();
     overlays.stop();
+    // Dropping them waits for their threads, and one of those may be waiting for this one, the UI thread
+    // (`SetWindowLongPtrW` on Windows). So not for ever: the app ends all the same.
     if let Some(watching) = app.try_state::<Watching>() {
-        drop(watching.0.lock().unwrap_or_else(|e| e.into_inner()).take());
+        let running = watching.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _ = within(Instant::now() + WATCHERS_STOP, move || drop(running));
     }
     overlays.logger()(json!({ "kind": "quit" }));
     overlays.finish_log();
@@ -292,7 +302,6 @@ fn shut_down(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn work_that_hangs_is_not_waited_for_longer_than_its_limit() {

@@ -1252,21 +1252,26 @@ mod tests {
         let config = Config::new("quit");
         let (made, settings) = (config.open(), config.settings());
         settings.set("theme", "before").unwrap();
-        let saving = std::sync::Barrier::new(2);
         std::thread::scope(|scope| {
-            scope.spawn(|| {
+            let (made, settings) = (&made, &settings);
+            let (saving, is_saving) = std::sync::mpsc::channel();
+            let (go_on, goes_on) = std::sync::mpsc::channel::<()>();
+            scope.spawn(move || {
                 made.save(A, &text("{}", ""), 0, |_| {
-                    saving.wait();
-                    std::thread::sleep(Duration::from_millis(100));
+                    saving.send(()).unwrap();
+                    let _ = goes_on.recv();
                     settings.set("theme", "after").unwrap();
                 })
                 .unwrap();
             });
-            saving.wait();
-            crate::write_all(Some(&settings), Some(&made), Settings::close);
-            let written = fs::read_to_string(config.0.join("settings.json")).unwrap();
-            assert!(written.contains("after"), "{written}");
+            is_saving.recv().unwrap();
+            let quitting = scope.spawn(move || crate::write_all(Some(settings), Some(made), Settings::close));
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(!quitting.is_finished(), "it waits as long as the companion is being saved");
+            drop(go_on);
         });
+        let written = fs::read_to_string(config.0.join("settings.json")).unwrap();
+        assert!(written.contains("after"), "{written}");
         assert!(config.at(&file(A)).exists());
     }
 

@@ -513,6 +513,10 @@ fn go(app: &AppHandle, ticket: u64) {
         return;
     }
     if panel.lock().quits.is_some() {
+        // Gone from the screen at once: what is typed from now on would be lost.
+        if let Some(window) = app.get_webview_window(LABEL) {
+            let _ = window.hide();
+        }
         crate::tray::quit_now(app);
         return;
     }
