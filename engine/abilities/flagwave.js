@@ -14,7 +14,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { drawText } from '../pixelfont.js';
 import * as fx from '../particles.js';
-import { free, sameSurface, asOne } from './company.js';
+import { free, sameSurface } from './company.js';
 import { EMPTY } from './weapons.js';
 
 const AGAIN = 4 * 60000;               // a friend gets a flag at most once in this long (ms), at normal activity
@@ -125,7 +125,7 @@ export default {
     const due = !me.idle || clockNow() - (me.wavedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && me.anchor ? cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < NEAR * me.s)
       .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(waving))) { me.wavedAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], waving)) { me.wavedAt = clockNow(); return; }
     await waving([g]);
   },
 };

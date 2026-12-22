@@ -71,7 +71,7 @@ export async function spell([g, ...gFs], word = null) {
     if (row) {
       me.pose.eyes = 'left';
       await Promise.allSettled(order.map((i, k) => travelTo({ ledge: row.base, dx: row.xs[k] - row.base.geom().x1, rest: 'stand' }, gFs[i], 'walk')));
-      for (const o of friends) { o.pose.eyes = 'right'; }
+      for (const gf of gFs) if (isCurrent(gf)) gf.me.pose.eyes = 'right';
       await wait(300, g);
     }
     // Who stands where: a friend in the row, or (alone, or one that didn't get there) a place in the air.
@@ -116,7 +116,7 @@ export async function spell([g, ...gFs], word = null) {
     for (const t of tiles) props.delete(t);
     setLetter(me, 'A');
     me.pose.eyes = 'center';
-    for (const o of friends) o.pose.eyes = 'center';
+    for (const gf of gFs) if (isCurrent(gf)) gf.me.pose.eyes = 'center';
   }
 }
 

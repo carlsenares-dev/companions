@@ -8,7 +8,7 @@ import { tryOne, tally, verdict } from './soak/sky.mjs';
 
 const { travelTo } = await import('../engine/travel.js');
 const { discoverLedges, FLOOR } = await import('../engine/world.js');
-const { Cancelled, wait } = await import('../engine/core.js');
+const { Cancelled, wait, tick } = await import('../engine/core.js');
 const SCREEN = { s: 4, W: 1440, H: 900, seed: 5, moving: false, ledges: [{ id: 'low', x1: 200, x2: 600, y: 620 }, { id: 'high', x1: 900, x2: 1300, y: 300 }],
   trips: [{ id: 'clawd', from: ['floor', 300], to: ['high', 1100], stopAt: null }] };
 const run = (script, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL(`soak/${script}`, import.meta.url)), ...args], { encoding: 'utf8', timeout: 60000 });
@@ -48,6 +48,40 @@ test('one that gives up by itself is a finding, one that was stopped is not', as
   const count = tally();
   assert.deepEqual(await tryOne({ ...SCREEN, trips: [{ ...SCREEN.trips[0], stopAt: 2500 }] }, count), []);
   assert.deepEqual({ arrived: count.arrived, cut: count.cut }, { arrived: 0, cut: 1 });
+});
+
+test('one that can\'t be seen for a moment is a finding, for a single frame it is not', async () => {
+  // (Out of sight without a window or a shadow to be seen in, then on by window as always.)
+  const hidden = frames => async (to, g, how) => { g.me.alpha = 0; for (let k = 0; k <= frames; k++) await tick(g); g.me.alpha = 1; return travelTo(to, g, how); };
+  const trip = { ...SCREEN, trips: [{ id: 'duck', from: ['low', 400], to: ['high', 1100], stopAt: null }] };
+  assert.deepEqual(await tryOne(trip, tally(), hidden(1)), []);
+  assert.match((await tryOne(trip, tally(), hidden(3))).join('\n'), /nobody can see it \(duck\)/);
+  // (Nor may it flicker: every other frame out of sight.)
+  const flickers = async (to, g, how) => { for (let k = 0; k < 8; k++) { g.me.alpha = k % 2; await tick(g); } g.me.alpha = 1; return travelTo(to, g, how); };
+  assert.match((await tryOne(trip, tally(), flickers)).join('\n'), /nobody can see it \(duck\)/);
+});
+
+test('one that ends with the right place but stands beside it is a finding', async () => {
+  const trip = { ...SCREEN, trips: [{ id: 'duck', from: ['low', 400], to: ['high', 1100], stopAt: null }] };
+  const beside = async (to, g, how) => { await travelTo(to, g, how); g.me.x += 40; };
+  assert.match((await tryOne(trip, tally(), beside)).join('\n'), /off its place duck by 40/);
+  const going = async (to, g, how) => { await beside(to, g, how); g.me.moving = true; };
+  const found = (await tryOne(trip, tally(), going)).join('\n');
+  assert.match(found, /off its place duck by 40/);
+  assert.match(found, /still on its way duck/);
+});
+
+test('one that gives up before it was to be stopped gave up by itself', async () => {
+  const trip = { ...SCREEN, trips: [{ id: 'duck', from: ['low', 400], to: ['high', 1100], stopAt: 1500 }, { id: 'clawd', from: ['low', 300], to: ['high', 1000], at: 0 }] };
+  const quits = async (to, g, how) => { if (g.me.design.id !== 'duck') return travelTo(to, g, how); await wait(300, g); throw new Cancelled(); };
+  assert.match((await tryOne(trip, tally(), quits)).join('\n'), /gave up by itself duck/);
+});
+
+test('one cut short in the last small hop may be in the air, but not crooked', async () => {
+  const trip = { ...SCREEN, trips: [{ id: 'duck', from: ['low', 400], to: ['high', 1100], stopAt: 5200 }] };
+  const cut = (rot, jump) => async (to, g, how) => { await travelTo(to, g, how); Object.assign(g.me, { moving: true, jump, rot }); await wait(20000, g); };
+  assert.deepEqual(await tryOne(trip, tally(), cut(0, 9)), []);
+  assert.match((await tryOne(trip, tally(), cut(0.4, 9))).join('\n'), /left crooked/);
 });
 
 test('a run in which no trip by window arrived is red', async () => {

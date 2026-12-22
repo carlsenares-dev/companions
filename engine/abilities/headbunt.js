@@ -15,7 +15,7 @@ import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { onFeet } from './catposes.js';
 import { sitDown, standUp } from './sitdown.js';
 
@@ -109,7 +109,7 @@ export default {
     const me = g.me, due = !me.idle || clockNow() - (me.buntedAt ?? -Infinity) > AGAIN * gatherings().wait;
     // Now and then (less often, or never, as the screen's pace for getting together says); asked to, always.
     const friend = due && !me.evil ? cast.filter(o => free(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(([gC, gF]) => headbunt(gC, gF)))) { me.buntedAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], ([gC, gF]) => headbunt(gC, gF))) { me.buntedAt = clockNow(); return; }
     await slowBlink(g);
   },
 };

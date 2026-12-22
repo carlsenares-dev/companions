@@ -271,7 +271,8 @@ export async function chairBreak(g) {
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
 export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
-  try { await sleepOn(g, awake, how); } catch (e) { ability(sleepStyle(g.me.design))?.sleep?.cutShort?.(g.me); throw e; }
+  // What it keeps at hand for the night (me.napGear) goes with the nap, however that ends.
+  try { await sleepOn(g, awake, how); } catch (e) { ability(sleepStyle(g.me.design))?.sleep?.cutShort?.(g.me); throw e; } finally { g.me.napGear = null; }
 }
 async function sleepOn(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;

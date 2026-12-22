@@ -195,6 +195,15 @@ const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.de
 // catches that and goes on with g (chase does: it stops where it is).
 export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
 
+// A script for a few who do something with each other, over for all of them as soon as one is taken away
+// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
+// the script cleans up before the one that left starts on something new, and nothing it does to a friend
+// comes too late.
+export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
+// The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
+// it touches it): only when the first one leaves, whose thing it is, it's over for all.
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => stoppable(f, () => !isCurrent(g)))]);
+
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
 // or, in the air (a hop cut short), comes down onto what's below.
 export async function stopHere(g, ledges) {

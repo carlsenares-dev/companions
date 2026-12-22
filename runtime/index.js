@@ -18,7 +18,7 @@ import { applySettings, settingsOf } from '../engine/settings.js';
 import { can, airborne } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { pointerInput, pointerAt, travelled, resetPointer, stopHere } from '../engine/pointer.js';
+import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';
@@ -245,15 +245,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
 
     // After something done together, back to its own life. When that ended early (a friend was taken
-    // away) while it was on its way somewhere, or moved by hand off its spot, it stops where it is:
-    // no jump to the far end, or back to where it began. Asked twice (the group's end, then the Show me's), it's stopping already.
+    // away) while it was on its way somewhere, moved by hand off its spot, or up in the air (on its friend's
+    // head), it stops where it is or comes down: no jump to the far end, to the ground, or back to where it
+    // began. Asked twice (the group's end, then the Show me's), it's stopping already.
     const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
       if (!me.idle && stopping.get(me) === me.gen) return;
       const pt = me.anchor && spotPoint(me, me.anchor);
-      const away = me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
+      const below = surfaceBelow(me.x, me.y - 1), up = !me.anchor && !me.atHome && !me.riding && below.g.y - me.y > 2;
+      const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me, async () => {}); return; }
-      const ledges = [surfaceBelow(me.x, me.y - 1).ledge, baseOf(me.dest || me.anchor)];
+      const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
       stopping.set(me, me.gen);
@@ -263,6 +265,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // go back to their own lives. Their run tokens say so (g.together), so an ability can tell it's
     // part of something bigger and doesn't start a game of its own.
     const groups = new WeakMap();                              // companion -> the run tokens of its last group
+    const inGroup = me => !!groups.get(me)?.some(g => g.me === me && g.n === me.gen);
     function runGroup(members, script) {
       if (destroyed) return;
       const gs = members.map(me => Object.assign(startRun(me), { together: true })), before = Promise.all(members.map(stopped));
@@ -283,9 +286,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // One that goes off the screen ends that for all of them at once: a script may be waiting on the
     // others only, and would keep them for the rest of its part.
     function endGroup(me) {
-      const gs = groups.get(me) ?? [], still = g => g.n === g.me.gen;
-      if (!gs.some(g => g.me === me && still(g))) return;      // it had left it already
-      for (const g of gs) if (g.me !== me && still(g)) goOn(g.me);
+      if (!inGroup(me)) return;                                // (it had left it already)
+      for (const g of groups.get(me)) if (g.me !== me && g.n === g.me.gen) goOn(g.me);
     }
     const runPair = (A, B, script) => runGroup([A, B], ([gA, gB]) => script(gA, gB));
 
@@ -419,30 +421,34 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else
-    // (not one at Still, visiting or in a Show me: it stays where it is).
+    // (not one at Still, visiting or in a Show me, nor one doing something with others itself: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S) => {
       for (const me of cast) {
-        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me)) continue;
+        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, g => acts.goNear(g));
       }
     };
 
     // A companion asks others to play a game of its own (an ability: Ferris racing Clawd). If they're
     // all free, everyone leaves what they're doing and plays script(gs), the asker's run token first.
-    // True when it starts.
+    // True when it starts. It's over as soon as one of them has something else to do (picked up, clicked, its
+    // place gone): a script that waits for one of them would else go on with another one, who has left. With one
+    // friend that ends it for both. With more it goes on without a friend that leaves (the script looks whether
+    // it's still there: isCurrent), and is over for all when the asker leaves. `alone`: so it is with one friend, too.
+    const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
-    acts.hooks.playWith = (me, others, script) => {
+    acts.hooks.playWith = (me, others, script, { alone = false } = {}) => {
       if (!others.length || !others.every(o => joins(o, me))) return false;
-      runGroup([me, ...others], script);
+      runGroup([me, ...others], shared(others, script, alone));
       return true;
     };
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable and not in a duel. True when it starts.
-    acts.hooks.takeAlong = (me, others, script) => {
+    acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
       const duel = fights.duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
-      runGroup([me, ...others], script);
+      runGroup([me, ...others], shared(others, script, alone));
       return true;
     };
 
