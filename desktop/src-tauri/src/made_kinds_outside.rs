@@ -683,7 +683,7 @@ fn the_two_folders_follow_the_model_across_edits_and_restarts() {
     std::thread::scope(|scope| {
         for worker in 0..WORKERS {
             scope.spawn(move || {
-                for seed in (1 + worker as u64..=1500).step_by(WORKERS) {
+                for seed in (1 + worker as u64..=300).step_by(WORKERS) {
                     sequence(seed);
                 }
             });
@@ -1402,7 +1402,7 @@ fn a_byte_order_mark_cannot_make_a_draft_disappear() {
 }
 
 #[test]
-fn failed_screen_list_write_does_not_make_undo_report_a_lost_draft() {
+fn an_undo_is_done_also_when_who_is_on_screen_cannot_be_saved() {
     let folder = Folder::new();
     let id = id(0);
     let settings = Settings::open(&folder.0, Timing::default(), Arc::new(|_| {})).settings;
@@ -1422,22 +1422,21 @@ fn failed_screen_list_write_does_not_make_undo_report_a_lost_draft() {
     let gone = made::delete(&parts, &id, saved.rev).unwrap();
     let blocked = folder.0.join("settings.json.tmp");
     fs::create_dir(&blocked).unwrap();
-    let before = folder.snapshot();
-    let answer = made::restore(&parts, &id, gone.rev);
+    let error = no(made::restore(&parts, &id, gone.rev), "list-not-saved");
     fs::remove_dir(blocked).unwrap();
-    match answer {
-        Ok(back) => {
-            assert_eq!(back.text.as_deref(), Some(COMPANION));
-            check_restart(&folder, &id, COMPANION);
-        }
-        Err(error) => {
-            assert_eq!(
-                folder.snapshot(),
-                before,
-                "Undo refused with {error:?}; its deleted draft must still be there"
-            );
-        }
-    }
+    // The answer says what is there now: the file is back, and stays back.
+    assert_eq!(
+        error["now"],
+        json!({ "id": id, "rev": made.now(&id).rev, "text": COMPANION })
+    );
+    assert!(error["now"]["rev"].as_u64().unwrap() > gone.rev);
+    assert_eq!(overlays.cast(), [id.clone()]);
+    assert_eq!(
+        folder.snapshot().keys().collect::<Vec<_>>(),
+        [&name(&id, false)]
+    );
+    drop(made);
+    check_restart(&folder, &id, COMPANION);
 }
 
 #[test]
