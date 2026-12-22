@@ -506,7 +506,8 @@ is under it. The desktop app sends the cursor to the page of the monitor it's on
 a press or release even without movement) and `out` to the others, so a pointer on another monitor
 is out of this one's reach.
 
-An optional `clock` supplies `now()`, `requestFrame(callback)`, and `cancelFrame(handle)`.
+An optional `clock` supplies `now()`, `requestFrame(callback)`, and `cancelFrame(handle)`, and hears with
+`onError(error)`, if it has one, what goes wrong in a frame or a timer (else it's written in the console).
 The runtime wraps it in a pauseable scheduler. Engine animation uses `clockNow()`, `frame()`
 and `later()` from `engine/clock.js`; Ticki's wall clock stays real. The gallery uses its own
 pretend browser clock directly, without creating a runtime. `?timer` is a preview option.
