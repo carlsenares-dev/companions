@@ -387,10 +387,15 @@ function drawTurned(layers, X, Y, s, now, look, me, rig) {
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   offCtx.clearRect(0, 0, w, h);
-  paintLayers(offCtx, layers, -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
+  paintLayers(offCtx, layers.filter(l => !l.level), -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
   const ox = Math.round(X), oy = Math.round(Y);
-  const py = me.rotAround === 'top' ? oy + rig.top * s : me.rotAround === 'center' ? oy + (rig.top + rig.bottom + 1) * s / 2 : oy;
+  const py = me.rotAround === 'top' ? oy + rig.top * s : me.rotAround === 'center' ? oy + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : oy;
   const ctx = env.ctx;
+  // What stays level ("level" in its body) goes where its middle turns to, upright.
+  for (const { px: upright, level } of layers) if (level) {
+    const cos = Math.cos(me.rot), sin = Math.sin(me.rot), x = level[0] * s, y = oy + level[1] * s - py;
+    blit(upright, ox + x * cos - y * sin - x, py + x * sin + y * cos - level[1] * s, s, now, look, me.tint, ctx);
+  }
   ctx.save();
   ctx.translate(ox, py); ctx.rotate(me.rot); ctx.translate(-ox, -py);
   ctx.imageSmoothingEnabled = true;

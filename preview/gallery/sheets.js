@@ -144,8 +144,13 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { court as falseCourt } from '../../engine/abilities/falseking.js';
-import { bout } from '../../engine/abilities/bowback.js';
+import { breadLine } from '../../engine/abilities/crumbs.js';
+import { courting } from '../../engine/abilities/cooing.js';
+import castleagain from '../../engine/abilities/castleagain.js';
+import prismbowl from '../../engine/abilities/prismbowl.js';
+import { hello } from '../../engine/abilities/nicetomeetyou.js';
+import { gently } from '../../engine/abilities/gentlefive.js';
+import { admire } from '../../engine/abilities/secretcolors.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1458,48 +1463,53 @@ const STRIPS = [
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
-  // Nila, the blue jackal who plays the king (abilities/bluedye.js, bluepaws.js, dyevat.js, jackalpack.js, crowncurl.js, falseking.js, touchup.js).
-  { ...ACT, id: 'jackal-king', title: 'Nila is king until somebody howls', S: 3, w: 92, h: 48, frames: 49, wrap: 7, start: ['floor', 46], longest: 45000, cast: ['blue-jackal', 'clawd', 'duck'],
-    about: 'Friends bow to him on his red cushion. Then somebody howls far away. He bites his teeth together, he trembles, and he howls back with all his heart. His crown lands on a friend, so now he bows. Alone, the others answer him.',
-    rows: ds => [{ design: ds['blue-jackal'], label: 'With\nfriends', with: [{ design: ds.clawd, start: ['floor', 12] }, { design: ds.duck, start: ['floor', 82] }] }, { design: ds['blue-jackal'], label: 'Alone' }],
-    run: (g, w, friends) => falseCourt([g, ...friends]) },
-  { ...ACT, id: 'jackal-spot', title: 'Nila dyes the spot he missed', S: 3, w: 70, h: 44, frames: 42, wrap: 7, start: ['floor', 36], longest: 30000, cast: ['blue-jackal'],
-    about: 'The tip of his tail goes into the pot, and he is blue all over. Then it itches, he shakes himself, and all the dye flies off him but at the tip of his tail. Into the pot with all of him.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => ability('touchup').idle(g) },
-  { ...ACT, id: 'jackal-vats', title: 'Nila goes through the dyer\'s vats', S: 3, w: 84, h: 62, frames: 21, wrap: 7, start: ['floor', 16], blocks: [[44, 82, 24]], cast: ['blue-jackal'],
-    about: 'Into a vat of indigo, and out of another one over there. Now and then it is the wrong vat.',
-    rows: ds => ['One trip', 'Another', 'A third'].map(label => ({ design: ds['blue-jackal'], label })), run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'dyevat') },
-  { ...ACT, id: 'jackal-walk', title: 'Nila leaves blue paw prints', S: 3, w: 104, h: 34, frames: 12, wrap: 6, start: ['floor', 14], cast: ['blue-jackal'],
-    about: 'Slowly, his nose in the air, as a king walks. His paw prints are blue.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: (g, w) => travelTo(floorSpot(88, w), g, 'walk') },
-  { ...ACT, id: 'jackal-pack', title: 'Nila calls the others', S: 3, w: 92, h: 40, frames: 21, wrap: 7, start: ['floor', 28], cast: ['blue-jackal'],
-    about: 'He howls, and three jackals who are not blue at all run right over the bug. He has never seen them before.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('jackalpack').attack(g, mite); } } },
-  { ...ACT, id: 'jackal-sleep', title: 'Nila asleep', S: 4, w: 44, h: 34, frames: 18, wrap: 6, start: ['floor', 22], cast: ['blue-jackal'],
-    about: 'Curled up, his crown over his eyes. Now and then he howls in his sleep.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
-  // The kappa (abilities/kappadish.js, bowback.js, dishwalk.js, politewave.js, cucumberboat.js, cucumberlove.js, dishsoak.js).
-  { ...ACT, id: 'kappa-bow', title: 'The kappa bows back', S: 3, w: 84, h: 44, frames: 63, wrap: 7, start: ['floor', 32], longest: 45000, cast: ['kappa', 'clawd'],
-    about: 'Nobody beats him at sumo. But if you bow to him, he has to bow back, and the water on his head, all his strength, runs out. His friend fills it again, and he is so grateful that he bows. Alone, it is a wagtail that bows all day.',
-    rows: ds => [{ design: ds.kappa, label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 74] }] }, { design: ds.kappa, label: 'Alone' }],
-    run: (g, w, friends) => bout([g, ...friends]) },
-  { ...ACT, id: 'kappa-cucumber', title: 'The kappa eats a cucumber', S: 4, w: 44, h: 38, frames: 32, wrap: 8, start: ['floor', 20], cast: ['kappa'],
-    about: 'From one end to the other, all but two slices. Those go on his eyes, until he cannot stand it any longer.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: g => ability('cucumberlove').idle(g) },
-  { ...ACT, id: 'kappa-boat', title: 'The kappa rides a cucumber', S: 3, w: 104, h: 70, frames: 18, wrap: 6, start: ['floor', 16], blocks: [[66, 102, 26]], cast: ['kappa'],
-    about: 'Down a river of his own to where he is going. Then he eats the boat.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'cucumberboat') },
-  { ...ACT, id: 'kappa-walk', title: 'The kappa walks without spilling', S: 4, w: 76, h: 30, frames: 12, wrap: 6, start: ['floor', 12], cast: ['kappa'],
-    about: 'The water in his dish slops to and fro, and stays in.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
-  { ...ACT, id: 'kappa-pest', title: 'The kappa bows to a bug', S: 3, w: 78, h: 44, frames: 24, wrap: 8, start: ['floor', 24], cast: ['kappa'],
-    about: 'He is polite to everybody. All the water on his head goes over the bug.',
-    rows: ds => [{ design: ds.kappa, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('politewave').attack(g, mite); } } },
-  { ...ACT, id: 'kappa-sleep', title: 'The kappa asleep', S: 4, w: 44, h: 36, frames: 24, wrap: 8, start: ['floor', 22], cast: ['kappa'],
-    about: 'In a small pond, a slice of cucumber on each eye. They are his breakfast.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
+  // Coo, a city pigeon (abilities/headbob.js, metroline.js, crumbs.js, cooing.js, nothingthere.js, fromabove.js, fluffup.js).
+  { ...ACT, id: 'pigeon-bread', title: 'Coo and a friend with a roll', S: 3, w: 150, h: 54, frames: 30, wrap: 5, start: ['floor', 100], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'She stares until the friend drops a crumb. That is the mistake: down come the others. The friend lets go of the roll, it is gone, and then nothing at all sends every one of them up in the air.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 72] }] })),
+    run: (g, w, [friend]) => breadLine([g, friend]) },
+  { ...ACT, id: 'pigeon-coo', title: 'Coo bows to a friend', S: 4, w: 72, h: 52, frames: 24, wrap: 6, start: ['floor', 14], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'Her neck puffed out and shimmering in every color, she bows, coos and turns round. In the end the friend bows back, to be polite, and nobody has ever done that.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `To\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
+    run: (g, w, [friend]) => courting([g, friend]) },
+  { ...ACT, id: 'pigeon-metro', title: 'Coo takes the metro', S: 3, w: 130, h: 76, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['pigeon'],
+    about: 'A line draws itself across the screen as on the map, the carriage rolls in, and she looks out of the window all the way. On a longer trip it stops in the middle, where she looks out and decides that this is not it.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(blockSpot(0, 100, w), g, 'metroline') },
+  { ...ACT, id: 'pigeon-steps', title: 'Coo walks', S: 5, w: 44, h: 26, frames: 16, wrap: 8, ms: 1700, start: ['floor', 10], cast: ['pigeon'],
+    about: 'Her head darts ahead, stays where it is while the rest of her walks after it, and darts ahead again.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(floorSpot(34, w), g, 'walk') },
+  // Marigold, a goldfish in her bowl (abilities/bowlroll.js, fishleap.js, castleagain.js, nicetomeetyou.js, prismbowl.js, surprisespit.js, castlenap.js).
+  { ...ACT, id: 'goldfish-roll', title: 'Marigold gets about', S: 5, w: 96, h: 30, frames: 20, wrap: 5, ms: 5600, start: ['floor', 14], cast: ['goldfish'],
+    about: 'She swims against the glass and the bowl rolls. It turns over with its opening, and the water stays level: higher at the back when it sets off, at the front when it stops, and with bubbles while the opening is under it.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(floorSpot(80, w), g, 'walk') },
+  { ...ACT, id: 'goldfish-leap', title: 'Marigold leaps ahead', S: 3, w: 130, h: 90, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['goldfish'],
+    about: 'Out at the top and off in a high arc. The bowl stands there, looks about, hurries after her, goes too far, and is under her just in time.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'fishleap') },
+  { ...ACT, id: 'goldfish-castle', title: 'Marigold discovers her castle', S: 5, w: 50, h: 40, frames: 24, wrap: 8, start: ['floor', 20], cast: ['goldfish'],
+    about: 'A castle! She turns round, blinks and turns back. A castle! And at the other end of the glass there is another fish.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => castleagain.idle(g) },
+  { ...ACT, id: 'goldfish-hello', title: 'Marigold meets a friend, three times', S: 4, w: 76, h: 46, frames: 30, wrap: 6, start: ['floor', 14], cast: ['goldfish', 'clawd', 'gopher'],
+    about: 'Every time she turns round there is somebody new. The third time the friend gives in and says yes, and half the water comes out at the top.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.goldfish, label: `Meets\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 50] }] })),
+    run: (g, w, [friend]) => hello([g, friend]) },
+  { ...ACT, id: 'goldfish-rainbow', title: 'Marigold discovers a rainbow', S: 5, w: 70, h: 44, frames: 16, wrap: 4, start: ['floor', 32], cast: ['goldfish'],
+    about: 'The sun comes through the bowl and leaves a little rainbow on the ground, which swings to and fro with the water.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => prismbowl.idle(g) },
+  // Kapow, a mantis shrimp (abilities/flashpunch.js, punchoff.js, gentlefive.js, secretcolors.js, eyesmeet.js, oneeyeopen.js).
+  { ...ACT, id: 'mantis-five', title: 'Kapow: a gentle high five', S: 3, w: 116, h: 48, frames: 30, wrap: 6, start: ['floor', 16], cast: ['mantis-shrimp', 'clawd', 'gopher'],
+    about: 'It takes aim with great care and taps as softly as it can. The friend comes back, only not quite as near.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds['mantis-shrimp'], label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })),
+    run: (g, w, [friend]) => gently([g, friend]) },
+  { ...ACT, id: 'mantis-colors', title: 'Kapow sees a color', S: 4, w: 76, h: 46, frames: 24, wrap: 6, start: ['floor', 16], cast: ['mantis-shrimp', 'clawd', 'gopher'],
+    about: 'It sees colors nobody else does. The friend looks itself up and down, and for a moment everyone can see it.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds['mantis-shrimp'], label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
+    run: (g, w, [friend]) => admire([g, friend]) },
+  { ...ACT, id: 'mantis-punch', title: 'Kapow and a pest', S: 5, w: 84, h: 40, frames: 32, wrap: 8, start: ['floor', 22], cast: ['mantis-shrimp'],
+    about: 'Both eyes on it, and a flash. The pest is still standing there, for it has not noticed yet.',
+    rows: ds => [{ design: ds['mantis-shrimp'], label: '' }], run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('flashpunch').attack(g, mite); } } },
+  { ...ACT, id: 'mantis-off', title: 'Kapow travels', S: 3, w: 130, h: 90, frames: 24, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['mantis-shrimp'],
+    about: 'A punch on the ground and it is off, with bubbles in every color behind it. It stops with another one.',
+    rows: ds => [{ design: ds['mantis-shrimp'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'punchoff') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
