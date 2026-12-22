@@ -10,8 +10,8 @@
 // A drawing without the cat's looks chases it the same way; by a resting pointer it looks about, gives a big yawn
 // and nods off standing there.
 //
-// It keeps out of the way: while the person works with the pointer it sits and watches (or sleeps
-// on), and when they work on a while it goes back to its own life. Asleep by a pointer nobody moves,
+// It keeps out of the way: while the person works with the pointer it sits and watches (asleep, it
+// wakes and sits up), and when they work on a while it goes back to its own life. Asleep by a pointer nobody moves,
 // it sleeps a good while, then gets up and goes about its day.
 
 import { clockNow } from '../clock.js';
@@ -166,20 +166,20 @@ async function play(g, { shown }) {
       if (shown) break;
       continue;
     }
-    // By the pointer: its routine while the pointer rests, until it moves on.
-    const at = { ...p };
-    const movedOn = () => {
+    // By the pointer: its routine while the pointer rests, until it moves on or the person works.
+    const at = { ...p }, busy = () => !shown && !calm();
+    const over = () => {
       const q = target(me, shown);
-      return !q || ((shown || calm()) && Math.hypot(q.x - at.x, q.y - at.y) > MOVED * me.s);
+      return !q || busy() || Math.hypot(q.x - at.x, q.y - at.y) > MOVED * me.s;
     };
     try {
-      await routine(stoppable(g, movedOn), shown);
+      await routine(stoppable(g, over), shown);
       break;                                                 // it slept its fill: off about its day
     } catch (e) {
       if (!(e instanceof Cancelled) || !isCurrent(g)) throw e;
       me.sleeping = false;
       if (me.pose.variant?.startsWith('sleep')) await uncurl(g);
-      if (target(me, shown)) await startle(g);               // the pointer moved on: off again
+      if (target(me, shown) && !busy()) await startle(g);    // the pointer moved on: off again
     }
   }
   setShape(me, 'normal', 'front');

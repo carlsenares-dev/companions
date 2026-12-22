@@ -1,0 +1,177 @@
+// Plays the animations a person drew for a companion, picture by picture ("plays" in its design; what each has is told in
+// play-pictures.js). One plays where the companion would do something by itself: it walks, sleeps, meets a bug, does
+// something now and then, or a way of its own carries it through the air. What it would do otherwise stays in its design's
+// "moves", so whenever there is no play, or it rests in the skin worn (playNow gives null), that comes.
+//
+//   playNow(me, as)                      the play for it, or null
+//   walkIn(play, ledge, toX, g, options) as an ability's walk (abilities.js)
+//   sleepIn(play)                        as an ability's sleep: made anew for each nap
+//   attackIn(play)                       as an ability's attack
+//   flying(me, trip)                     runs a way of its own with the pictures on it
+//   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves
+//
+// While a picture shows, the companion has the picture's size, and its limbs are those in the picture. However it ends,
+// also cut off at any frame, or with the play taken out of the design or the skin changed: the look is off and the
+// companion has its own size again at once.
+
+import { clockNow } from './clock.js';
+import { animate, tick } from './core.js';
+import { setShape, snapShape, standHere } from './companion.js';
+import { registerAbilities } from './abilities.js';
+import { killMite, miteTo } from './pests.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, roundMs, shapeIn, startOf } from './play-pictures.js';
+export { playNow, playOf, roomOf } from './play-pictures.js';
+
+const PACE = 11;            // its squares per second as it walks, as the walk from the side has it (travel.js)
+const TURNED = 700;         // the longest it waits until it is turned, ms
+const COMES = 650;          // how long a bug takes to come up to it, ms
+
+// ---------- a picture on, and off again ----------
+const shown = new WeakMap();                                   // companion -> { look, shape } as the last picture set them
+function show(me, play, i) {
+  const [look] = play.steps[i], shape = shapeIn(me.look.design || me.design, play, i);
+  me.pose.variant = look;
+  me.shape = shape;
+  me.target = { ...shape, view: play.view, face: me.target.face };
+  shown.set(me, { look, shape });
+}
+// Its own drawing and size again, in the view it has. What something else has set since stays.
+function takeOff(me) {
+  const on = shown.get(me);
+  if (!on) return;
+  shown.delete(me);
+  if (me.pose.variant === on.look) me.pose.variant = null;
+  if (me.shape !== on.shape) return;
+  setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
+  snapShape(me);
+}
+
+// Turns it to a view, and waits until it is turned and has its size there (morph in companion.js does it, a pixel at a
+// time). each() is called every frame meanwhile.
+async function turnTo(g, view, face = g.me.face, each = () => {}) {
+  const me = g.me, turns = view === 'side' || me.design.body.faces === 'right', end = clockNow() + TURNED;
+  setShape(me, view === 'side' ? 'side' : 'normal', view, face);
+  const there = () => me.view === view && (!turns || me.face === face) && ['bw', 'bh', 'leg'].every(k => me.shape[k] === me.target[k]);
+  while (!there() && clockNow() < end) { await tick(g); each(); }
+  snapShape(me);
+}
+async function turnBack(g, each = () => {}) {
+  if (g.me.view === 'front') return;
+  setShape(g.me, 'normal', 'front');
+  await animate(160, g, each);
+}
+
+// Shows its pictures for that many ms, or until it doesn't play any more. each(ms) is called with every picture on.
+async function run(g, play, ms, each) {
+  const me = g.me, start = clockNow();
+  try {
+    for (let t = 0; t < ms && plays(me, play); t = (clockNow() - start) / (g.tempo ?? 1)) {
+      show(me, play, pictureAt(play, t));
+      each?.(t);
+      await tick(g);
+    }
+  } finally { takeOff(me); }
+}
+
+// ---------- walking ----------
+// Along the surface at an even pace; which picture shows goes by the distance, so its feet don't slide.
+export async function walkIn(play, ledge, toX, g, { stayTurned = false } = {}) {
+  const me = g.me, p = me.pose, geo = ledge.geom();
+  if (!geo) return false;
+  const goal = toX - geo.x1;                                   // (along the surface, which may move meanwhile and takes it along)
+  let at = me.x - geo.x1, round = 0;
+  const stay = () => { const now = ledge.geom(); if (now) { me.x = now.x1 + at; me.y = now.y; } return !!now; };
+  if (Math.abs(goal - at) <= 0.5) return true;
+  const dir = Math.sign(goal - at);
+  p.eyes = dir < 0 ? 'left' : 'right';
+  try {
+    await turnTo(g, play.view, dir, stay);
+    for (let last = clockNow(); Math.abs(goal - at) > 0.5;) {
+      // (Taken out on the way, it glides the rest of it as it is.)
+      if (plays(me, play)) show(me, play, pictureAt(play, round * roundMs(play))); else takeOff(me);
+      await tick(g);
+      const now = clockNow(), dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const step = Math.min(Math.abs(goal - at), PACE * me.s * (me.hurry ? 2 : 1) * (me.design.moves?.pace ?? 1) * dt);
+      at += dir * step;
+      round += step / (play.stride * me.s);
+      if (!stay()) return false;
+    }
+  } finally { takeOff(me); p.eyes = 'center'; }
+  if (!stayTurned) await turnBack(g, stay);
+  return stay();
+}
+
+// ---------- now and then ----------
+async function idle(g, name) {
+  const me = g.me, play = playOf(me, name);
+  if (!play) return;
+  standHere(me);
+  await turnTo(g, play.view);
+  await run(g, play, play.times * roundMs(play));
+  await turnBack(g);
+}
+
+// ---------- sleeping ----------
+// The nap goes on between these (sleepOn in acts.js), so the look comes off in the two that end it. Taken out meanwhile, it
+// sleeps on as it is.
+export function sleepIn(play) {
+  let start = 0;
+  return {
+    async fallAsleep(g) {
+      standHere(g.me);
+      await turnTo(g, play.view);
+      start = clockNow();
+      if (plays(g.me, play)) show(g.me, play, 0);
+    },
+    sleeping(me, now) {
+      if (!plays(me, play)) { takeOff(me); return; }
+      show(me, play, pictureAt(play, now - start));
+      me.pose.breath = false;                                  // (it would take the corners off the picture)
+    },
+    // Above the top of what is drawn.
+    zeds: me => ({ x: me.x + (me.view === 'side' ? me.face : 1) * 3 * me.s, y: me.bbox ? me.bbox.t : me.y - (me.shape.bh + me.shape.leg) * me.s }),
+    async wakeUp(g) { takeOff(g.me); await turnBack(g); },
+    cutShort: takeOff,
+  };
+}
+
+// ---------- a bug ----------
+// The bug comes up to where the widest picture reaches it. In a duel `mite` stands for the other companion, which doesn't
+// come (miteTo returns at once), and the one blow counts if it is in reach then (fights.js).
+export const attackIn = play => async (g, mite) => {
+  const me = g.me, dir = Math.sign(mite.x - me.x) || 1, design = me.look.design || me.design;
+  let hit = false;
+  const strike = () => { if (!hit) { hit = true; killMite(mite); } };
+  standHere(me);
+  me.pose.eyes = dir < 0 ? 'left' : 'right';
+  await turnTo(g, play.view, dir);
+  if (plays(me, play)) {
+    const { left, right } = edgesOf(play, design);
+    await miteTo(g, mite, me.x + dir * ((dir > 0 || mirrors(play, design) ? right : left) + 1) * me.s, COMES);
+  }
+  await run(g, play, roundMs(play), t => { if (t >= startOf(play, play.hit)) strike(); });
+  strike();                                                    // (a long frame went past it, or the play was taken out: the bug doesn't stay)
+  await turnBack(g);
+};
+
+// ---------- in the air ----------
+// Runs a trip with a way of its own; the pictures only change how it looks on it (artBody in rig.js asks pose.fly). Its
+// size, turns and height stay the way's: these pictures have the size of its drawing.
+export async function flying(me, trip) {
+  const play = playNow(me, 'fly'), start = clockNow();
+  if (!play) return trip();
+  const fly = me.pose.fly = (now, view) => (view === play.view && plays(me, play) ? play.steps[pictureAt(play, now - start)][0] : null);
+  try { return await trip(); } finally { if (me.pose.fly === fly) me.pose.fly = null; }
+}
+
+// ---------- into its design ----------
+// The one place that makes them moves of the companion. What is registered for a name holds no design and no picture: it
+// looks for its play each time, so it's never an older one.
+export function withPlays(design) {
+  const own = (design.plays || []).filter(play => play.as === 'idle');
+  if (!own.length) return design;
+  const names = own.map(play => playName(design, play));
+  registerAbilities(Object.fromEntries(own.map(({ label }, i) => [names[i], { label, idle: g => idle(g, names[i]) }])));
+  return { ...design, moves: { ...design.moves, idle: [...new Set([...(design.moves?.idle || []), ...names])] } };
+}

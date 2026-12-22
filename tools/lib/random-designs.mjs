@@ -9,7 +9,7 @@ const LOOKS = ['leap', 'lie', 'curl', 'tuck', 'bite', 'duck', 'flap', 'wide'], O
 const without = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
 export function randomDesign(seed) {
-  const random = randomFrom(Math.imul(seed + 1, 2654435761) >>> 0);
+  let random = randomFrom(Math.imul(seed + 1, 2654435761) >>> 0);
   const yes = chance => random() < chance, pick = list => list[Math.floor(random() * list.length)], maybe = (chance, make) => (yes(chance) ? make() : undefined);
   const times = (counts, make) => Array.from({ length: pick(counts) }, make);
   const edge = (lo, hi, between) => (yes(0.35) ? lo : yes(0.45) ? hi : between());
@@ -81,6 +81,20 @@ export function randomDesign(seed) {
     flicker: maybe(0.3, () => ({ every: num(60, 2000), frames: times([1, 4], swap) })), aura: maybe(0.3, () => [{ colors: [tint()], every: num(100, 10000) }]),
   });
 
+  // Arms that differ, or one: from chances of their own, so everything else of a number's design stays as it was.
+  const apart = (arms, chance) => {
+    if (!arms) return;
+    const before = random;
+    random = randomFrom(Math.imul(seed + 1, 1103515245) >>> 0);
+    const arm = () => without({ row: maybe(0.6, () => row(H)), at: maybe(0.4, () => int(-8, 8)), width: maybe(0.6, () => int(1, 6)), length: maybe(0.6, () => int(1, 16)), sleeve: maybe(0.3, () => int(0, 16)), color: maybe(0.5, solid), hand: maybe(0.5, solid), rest: maybe(0.3, () => num(-3.2, 3.2)) });
+    const shown = own => drawing(own?.width ?? armWidth, yes(0.8) ? own?.length ?? arms.length ?? 4 : int(1, 16));
+    if (yes(chance)) Object.assign(arms, without({ right: maybe(0.6, arm), only: maybe(0.3, () => pick(['left', 'right'])), side: maybe(0.3, arm) }));
+    if (arms.right && yes(0.5)) arms.artR = shown(arms.right);
+    if (arms.side && yes(0.7)) arms.sideArt = shown(arms.side);
+    random = before;
+  };
+  apart(body.arms, 0.5);
+
   // Its sizes, and skins with colors, additions and bodies of their own.
   const leg = () => int(0, (body.legs?.length ?? 1) + 2), near = (w, h) => [int(Math.ceil(w / 2), Math.floor(w * 1.5)), int(Math.ceil(Math.max(h / 2, Math.min(3, h))), Math.floor(h * 1.5)), leg()], turned = side ? [SW, SH] : [W, H];
   const shapes = maybe(0.5, () => ({ normal: [W, H, leg()], side: side ? [SW, SH, leg()] : near(W, H), squash: near(W, H), stretch: near(W, H), tall: near(W, H), lie: near(W, H), sideSquash: near(...turned), lean: near(...turned), sideLie: near(...turned) }));
@@ -94,5 +108,7 @@ export function randomDesign(seed) {
     wear: maybe(0.3, () => ({ head: pick(NAMES.hats) })), items: items && maybe(0.3, () => ({ sword: { art: drawing(3, pick([5, 32])) } })), body: maybe(0.7, skinBody),
   });
   const moves = without({ travel: maybe(0.5, () => times([3], () => pick(Object.keys(MADE_MOVES)))), idle: maybe(0.5, () => times([3], () => pick(Object.keys(MADE_MOVES)))), weapon: maybe(0.4, item) });
-  return without({ name: `Chance ${seed}`, items, moves, body, shapes, skins: maybe(0.6, () => Object.fromEntries(times([1, 2], (_, i) => [`skin${i}`, skin(`Skin ${i}`)]))) });
+  const skins = maybe(0.6, () => Object.fromEntries(times([1, 2], (_, i) => [`skin${i}`, skin(`Skin ${i}`)])));
+  for (const { body } of Object.values(skins || {})) apart(body?.arms, 0.3);
+  return without({ name: `Chance ${seed}`, items, moves, body, shapes, skins });
 }

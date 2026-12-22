@@ -67,9 +67,10 @@ export const roomFor = (fit, me, key) => !fit.still && rowsFor(me, key) <= fit.a
 
 // ---------- the sizes there are ----------
 // The runtime's size goes from 3 to 8, times the host's pixelScale, rounded. With this pixelScale that is every
-// whole number of canvas pixels from a small `min` on. `unit`: canvas pixels to a CSS pixel.
+// whole number of canvas pixels from a small `min` on. `unit`: canvas pixels to a CSS pixel. (Two CSS pixels at most, at
+// which the largest drawing still has room. The largest size there is grows with the smallest.)
 export function sizesFor(unit) {
-  const min = Math.max(2, Math.ceil(1.5 * unit)), pixelScale = (min + 0.49) / env.MIN_S;
+  const min = Math.max(2, Math.floor(2 * unit)), pixelScale = (min + 0.49) / env.MIN_S;
   return { min, max: Math.round(env.MAX_S * pixelScale), pixelScale, option: size => clamp(size / pixelScale, env.MIN_S, env.MAX_S) };
 }
 

@@ -7,7 +7,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { wearAll, LARGEST, MISSING } from './lib/wear-design.mjs';
 import { startLive, design as ours } from './live-runtime.mjs';
-import { CAREFUL, FAR_OUT, FULL, HARMFUL, art, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
+import { CAREFUL, FAR_OUT, FULL, HARMFUL, PLAYED, art, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
 import { cleanDesign, COLOR_LETTERS, LIMITS } from '../engine/design-check.js';
 
 const { lookFor, skinsFor } = await import('../engine/skins.js');
@@ -19,7 +19,7 @@ const clean = design => cleanDesign(design, { made: true }).design;
 const passes = HARMFUL.filter(([, , comes]) => typeof comes !== 'string');
 const bodies = {
   'one with legs': plain(), 'one without': plain({ more: { legs: undefined } }), 'one that floats': plain({ more: { legs: { style: 'none', length: 4 } } }), 'one of a single row': plain({ more: { art: ['KKKKKK'], legs: undefined } }),
-  'one of a single column': plain({ more: { art: art(1, 6), legs: { cols: [0], color: '#123456' } } }), 'the biggest drawing': plain({ more: { art: art(48, 48) } }), 'one with everything': FULL,
+  'one of a single column': plain({ more: { art: art(1, 6), legs: { cols: [0], color: '#123456' } } }), 'the biggest drawing': plain({ more: { art: art(48, 48) } }), 'one with everything': FULL, 'with animations of its own': PLAYED,
 };
 
 // In the runtime, one after the other in the place of the last, so Bit sees them all. (Only once wearAll is

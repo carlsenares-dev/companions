@@ -41,7 +41,7 @@ export const PAINT_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 export const ADDED = {
   eyes: ['style', 'at', 'w', 'h', 'color', 'white', 'iris', 'lid', 'glow', 'look'],
   legs: ['style', 'cols', 'width', 'length', 'color', 'foot', 'footRows', 'art', 'sideArt', 'give'],
-  arms: ['style', 'row', 'at', 'width', 'length', 'sleeve', 'color', 'hand', 'swing', 'rest', 'art', 'artR', 'sideArt'],
+  arms: ['style', 'row', 'at', 'width', 'length', 'sleeve', 'color', 'hand', 'swing', 'rest', 'art', 'artR', 'sideArt', 'right', 'only', 'side'],
   hanging: ['parts', 'turn', 'every'],
 };
 

@@ -10,6 +10,7 @@ import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR } from './world.js';
+import { playsOf, shapeIn } from './play-pictures.js';
 
 export const cast = [];
 
@@ -165,14 +166,15 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 // word.
 export const reachOf = me => drawnReach(me).side;
 // That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
-// skin adds (a toadstool on its back).
-const reaches = new WeakMap();                                 // design -> skin -> { side, up, round }
+// skin adds (a toadstool on its back), and in the pictures of its own animations (plays.js). wide: how far
+// out those go where that is further than anything else of it, else 0.
+const reaches = new WeakMap();                                 // design -> skin -> { side, up, wide, round }
 function drawnReach(me) {
   const { look } = me, design = look.design || me.design;
   if (!reaches.has(me.design)) reaches.set(me.design, new Map());
   let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
-    reach = { side: 0, up: 0, round: false };
+    reach = { side: 0, up: 0, wide: 0, round: false };
     try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.get(me.design).set(look.key, reach);
   }
@@ -188,13 +190,20 @@ function measureReach(me, design, reach) {
     reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
     reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
   }
+  for (const play of playsOf(me)) play.steps.forEach(([variant], i) => {
+    if (play.steps.findIndex(([look]) => look === variant) < i) return;
+    const b = bounds(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px), side = Math.max(-b.c0, b.c1 + 1);
+    if (side > reach.side) reach.wide = reach.side = side;
+    reach.up = Math.max(reach.up, -b.r0);
+  });
   const ball = buildCompanion(design, { ...plain, legs: 'none', armL: 'none', armR: 'none' }, 0), body = ball.px.filter(([, r]) => r >= ball.top);
   reach.round = Array.from({ length: 15 }, (_, i) => lowestOf(ball, body, (i + 1) * Math.PI / 8)).every(low => Math.abs(low - (ball.bottom + 1)) <= 1);
 }
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
-// The margin it keeps from the ends of any surface (its geometry g).
-export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
+// The margin it keeps from the ends of any surface (its geometry g). One with a picture that is wider than itself keeps as
+// much as that takes, or it would hang out over the end while the picture shows.
+export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max(9, drawnReach(me).wide) * s);
 // Where its middle may go on a surface between lo and hi (the margins from its ends kept): where all of its
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
@@ -214,6 +223,27 @@ export function seatX(me, g, s) {
 // a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that
 // another refuses, a companion chooses it again and again.
 export const takesPlace = o => o.alpha > 0 || o.moving;
+// The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
+export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
+// It's at a spot now, and stays there.
+export function arrive(me, spot) {
+  if (spot.back) { spot = { ...spot }; delete spot.back; }
+  me.moving = false; me.dest = null; me.anchor = spot;
+  me.s = spotScale(me, spot);
+  const pt = spotPoint(me, spot);
+  if (pt) { me.x = pt.x; me.y = pt.y; }
+  me.jump = 0; me.bob = 0;
+  applyRest(me, spot);
+}
+// Gets up where it is: sitting, lounging or leaning becomes standing on the same surface.
+export function standHere(me) {
+  const a = me.anchor;
+  if (!a || a.rest === 'stand') return;
+  const geo = a.ledge.geom();
+  if (!geo) return;
+  arrive(me, { ledge: a.ledge, base: a.base, dx: clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
+}
+
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
 // it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
 export function landsOn(me, ledge) {
@@ -355,7 +385,7 @@ export function drawCompanion(me, now) {
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];
   if (me.pose.hold) {
-    const arm = me.pose.holdArm || 'R';
+    const arm = rig.holder || me.pose.holdArm || 'R';
     const facing = me.view === 'side' ? me.face : arm === 'L' ? -1 : 1;
     layers.push({ px: itemAt(me.pose.hold, rig.hand[arm], facing) });
   }

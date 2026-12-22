@@ -47,6 +47,8 @@ function readEyes(art) {
 // largest that isn't too large for an eye and is there a second time beside it. twin: that one, or null. In what is too
 // large for an eye to begin with (a thin line across the drawing) it's the square alone.
 export const eyeAt = (art, [c, r]) => (SOLID(art[r]?.[c]) ? eyeIn(readEyes(art), c, r) : null);
+// Whether a square could be one at all: its color covers little enough of the drawing. One of the body couldn't.
+export const couldBeEye = (art, [c, r]) => SOLID(art[r]?.[c]) && readEyes(art).small.has(art[r][c]);
 function eyeIn({ W, H, squares, small }, c, r) {
   const start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
   if (!small.has(squares[start])) return alone;

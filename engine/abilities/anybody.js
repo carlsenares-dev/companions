@@ -2,17 +2,14 @@
 // stomp, a bite, a nap) use these, so each works on a plain drawing too. Not an ability itself.
 
 import { clamp } from '../core.js';
+import { armsKind } from '../arms.js';
 import { aboveHead, pointOf, reachOf } from '../companion.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
 import { knowsLetters } from './fire.js';
 
 // Its arms: 'block' (they turn to any angle), 'stick' (they only have drawn poses) or 'none'.
-export function armsOf(me) {
-  const { kind, arms } = me.design.body;
-  if (kind !== 'art') return 'stick';                  // a plain block of a body (Clawd) has stick arms
-  return !arms || arms.style === 'none' ? 'none' : arms.style === 'block' ? 'block' : 'stick';
-}
+export const armsOf = me => armsKind(me.design.body);
 
 // Whether it hovers above the ground (legs of style "none" with a length).
 export const floats = me => me.design.body.legs?.style === 'none' && (me.design.body.legs.length || 0) > 0;
@@ -48,16 +45,21 @@ export function restingX(me, base, x) {
 
 // Its mouth on screen, as it was last drawn and turned with it: what it breathes or blows comes out there. A
 // drawing marks none, so it's a little under its eyes, or under the middle of one that has none drawn on, and
-// side-on at the very front of it at that height.
+// side-on at the very front of it at that height (where it has nothing there, at the nearest height it has).
 export function mouthOf(me) {
   const { rig, s } = me, b = me.design.body, Y = me.y - me.jump + me.bob;
   if (!rig) return { x: me.x, y: Y - 6 * s };
   const eyes = (me.view === 'side' && b.side?.eyes) || b.eyes?.at || [], tall = rig.bottom - rig.top + 1;
   const under = eyes.length ? (pointOf(me, eyes[0]).y - Y) / s + Math.max(1.5, tall * 0.12) : rig.top + tall * 0.55;
-  const row = Math.round(clamp(under - 0.5, rig.top, rig.bottom)), dir = me.face || 1;
+  const level = Math.round(clamp(under - 0.5, rig.top, rig.bottom)), dir = me.face || 1, off = r => Math.max(0, Math.abs(r - level) - 1);
   // Between its eyes as one sees it from the front (a long one's are at one end of it).
-  let front = me.view !== 'side' && eyes.length ? ((pointOf(me, eyes[0]).x + pointOf(me, eyes.at(-1)).x) / 2 - me.x) / s : 0;
-  if (me.view === 'side') for (const [c, r] of rig.px) if (Math.abs(r - row) <= 1 && c * dir > front * dir) front = c;
+  let front = me.view !== 'side' && eyes.length ? ((pointOf(me, eyes[0]).x + pointOf(me, eyes.at(-1)).x) / 2 - me.x) / s : 0, row = level;
+  if (me.view === 'side' && rig.px.length) {
+    const near = Math.min(...rig.px.map(([, r]) => off(r)));
+    const cells = rig.px.filter(([, r]) => off(r) === near), first = cells.reduce((a, b) => (b[0] * dir > a[0] * dir ? b : a));
+    front = first[0];
+    if (near) row = first[1];
+  }
   const at = { x: (front + 0.5) * s, y: (row + 0.5) * s }, pivot = (me.rotAround === 'center' ? (rig.top + rig.bottom + 1) / 2 : me.rotAround === 'top' ? rig.top : 0) * s;
   const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
   return { x: me.x + at.x * cos - (at.y - pivot) * sin, y: Y + pivot + at.x * sin + (at.y - pivot) * cos };

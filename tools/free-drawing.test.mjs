@@ -17,6 +17,7 @@ import { armsIn, eyeAt, foundAgain, hangingIn, legsIn } from '../maker/guess.js'
 import { build } from '../maker/plans/free.js';
 import * as S from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+const auto = (boxes = []) => ({ how: 'auto', boxes });
 
 const { makeCompanion, setShape, snapShape } = await import('../engine/companion.js');
 const { squish } = await import('../engine/abilities/bounce.js');
@@ -413,10 +414,32 @@ const RULES = {
     assert.deepEqual([count(squares(got.design, 'front'), '#112233'), count(squares(got.design, 'side'), '#665544'), got.notes], [4, 12, ['legs-part']]);
     const same = made(drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB, legs: { ...added, cols: [3] } } }));
     assert.deepEqual([same.design.body.legs, same.design.body.side.legs, same.notes], [{ style: 'block', cols: [1, 6], width: 2, length: 2, color: '#112233', foot: '#445566' }, [3], []]);
-    // None on one side: from the side it has the front's, and none in front leaves the side's in its body.
-    assert.deepEqual(made(drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB } })).notes, ['side-legs']);
+    // None known on one side: from the side it has the front's, and none in front leaves the side's in its body.
+    assert.deepEqual(made(drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB, legs: auto() } })).notes, ['side-legs']);
     const only = made(drawing(BLOB, { kind: 'legs', side: { art: BLOB, legs: added } }));
     assert.deepEqual([only.notes, count(squares(only.design, 'side'), '#112233')], [['no-legs'], 4]);
+  },
+  'where a person said that it has none there, the side has none': () => {
+    const legs = marked([1, 4, 1, 5], [7, 4, 7, 5]), rows = [...BLOB.slice(0, 4), '.L.....L..', '.L.....L..'], added = { how: 'added', cols: [1, 7], length: 2, color: '#112233' };
+    const wide = BLOB.map(row => `..${row}..`), arms = marked([0, 1, 1, 4], [12, 1, 13, 4]), armed = put(wide, ...[1, 2, 3, 4].flatMap(r => [[0, r, 'AA'], [12, r, 'AA']])), ready = { how: 'added', style: 'block', row: 1, width: 2, length: 3, color: '#112233', hand: '#112233' };
+    const seen = (source, view = 'side') => { const { design, notes } = made(source); return { squares: [...atRest(design, view).values()], notes }; };
+    const body = art => [...art.join('')].filter(ch => ch !== '.').length;
+    for (const front of [{ art: rows, legs }, { art: BLOB, legs: added }]) {
+      const none = seen(drawing(front.art, { kind: 'legs', legs: front.legs, side: { art: BLOB } })), some = seen(drawing(front.art, { kind: 'legs', legs: front.legs, side: { art: BLOB, legs: auto() } }));
+      assert.deepEqual([none.squares.length, none.notes], [body(BLOB), []], 'no leg is there');
+      assert.ok(some.squares.length > body(BLOB) && some.notes.includes('side-legs'), 'nothing said: the front’s');
+    }
+    for (const front of [{ art: armed, arms }, { art: BLOB, arms: ready }]) {
+      const none = seen(drawing(front.art, { arms: front.arms, side: { art: BLOB } })), some = seen(drawing(front.art, { arms: front.arms, side: { art: BLOB, arms: auto() } })), shown = squares => squares.filter(color => color !== '#3db4f5').length;
+      const plain = shown([...atRest(made(drawing(BLOB)).design, 'side').values()]);
+      assert.deepEqual([shown(none.squares), none.notes.includes('side-arms')], [plain, false], 'no arm is there');
+      assert.ok(shown(some.squares) > plain && some.notes.includes('side-arms'), 'nothing said: the front’s');
+    }
+  },
+  'an arm added in both views is where each view has it': () => {
+    const arms = { how: 'added', style: 'block', row: 1, width: 2, length: 2, color: '#112233', hand: '#112233' }, at = (row, col) => made(drawing(BLOB, { arms, side: { art: BLOB, arms: { ...arms, row, at: col } } })).design.body.side;
+    const middle = at(1, 0), moved = at(3, 2);
+    assert.deepEqual([moved.armRow - (middle.armRow ?? 1), moved.armCol - middle.armCol], [2, 2]);
   },
   'eyes added in one view and painted in the other: both are there, and all of them shut': () => {
     const rows = put(BLOB, [2, 2, 'KP'], [6, 2, 'KP']), eyes = marked([2, 2, 3, 2], [6, 2, 7, 2]);
@@ -583,7 +606,7 @@ test('what was found is looked for again after a stroke, what a person marked is
   assert.deepEqual(foundAgain(S.paint(own, 'front', [[1, 7], [8, 7]], '#8b5a2b'), 'front', own).front.legs, legs);
 });
 test('another kind of body looks for its legs or for what hangs from it at once, the same kind keeps what was said', () => {
-  const rows = [...BLOB, '.LL....LL.', '.LL....LL.'], found = [[1, 7, 2, 8], [7, 7, 8, 8]], auto = boxes => ({ how: 'auto', boxes });
+  const rows = [...BLOB, '.LL....LL.', '.LL....LL.'], found = [[1, 7, 2, 8], [7, 7, 8, 8]];
   const plain = drawing(rows, { side: { art: rows } }), legs = S.setKind(plain, 'legs'), both = foundAgain(foundAgain(legs, 'front', plain), 'side', plain);
   assert.deepEqual([both.front.legs, both.side.legs, both.front.hanging], [auto(found), auto(found), NONE]);
   const floats = S.setKind(both, 'floats'), hung = foundAgain(floats, 'front', both);

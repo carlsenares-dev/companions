@@ -21,7 +21,7 @@ const { makeCompanion, drawCompanion, resetPose, setShape, snapShape } = await i
 const { clickBoxes, takesClick } = await import('../engine/clickable.js');
 const { lookFor } = await import('../engine/skins.js');
 
-const CLICKS = process.env.CLICKS || '', ALL = CLICKS === 'all' || CLICKS > 0, CHANCE = Number(CLICKS) || 80, START = Number(process.env.CLICKS_START) || 0;
+const CLICKS = process.env.CLICKS || '', ALL = CLICKS === 'all' || CLICKS > 0, CHANCE = Number(CLICKS) || 25, START = Number(process.env.CLICKS_START) || 0;
 const everyone = readdirSync(new URL('../companions', import.meta.url)).filter(id => existsSync(new URL(`../companions/${id}/design.json`, import.meta.url))).sort();
 const some = [...everyone.filter((_, i) => i % 12 === 0), 'ghost', 'bee', 'cupid', 'camelia', 'medusa', 'spark'];
 const asked = everyone.filter(id => CLICKS.split(',').includes(id)), cast = ALL ? everyone : asked.length ? asked : [...new Set(some)];

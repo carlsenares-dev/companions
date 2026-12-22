@@ -43,7 +43,10 @@ const WAYS = [['front', 1], ['side', 1], ['side', -1], ['front', -1]];
 // The letters a design, or its skin, has a color for.
 function coloredIn({ body: { palette, arms, legs } }, skin) {
   const limbs = { arms: arms?.color, hands: arms?.hand, legs: legs?.color, feet: legs?.foot };
-  return new Set(['main', ...Object.keys(palette || {}), ...Object.keys(limbs).filter(key => limbs[key]), ...Object.keys(skin?.colors || {})]);
+  const all = new Set(['main', ...Object.keys(palette || {}), ...Object.keys(limbs).filter(key => limbs[key]), ...Object.keys(skin?.colors || {})]);
+  // The right arm's own, or the one for both.
+  for (const [key, own, both] of [['armsR', arms?.right?.color, 'arms'], ['handsR', arms?.right?.hand, 'hands']]) if (own || all.has(both)) all.add(key);
+  return all;
 }
 
 // Draws all of it and returns { side (the largest canvas), squares (the most in one frame, without a hat or clothes), sparks }.

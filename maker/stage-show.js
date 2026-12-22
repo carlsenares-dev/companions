@@ -28,6 +28,7 @@ const ID = 'stage';                                            // the companion'
 const TOUR = [{ key: 'far', floor: true }, { key: 'far', floor: true }, { key: 'dance.jumpy' }, { key: 'far' }, { key: 'far', floor: true }, { key: 'wander' }];
 const PAUSE = [1600, 3400];                                    // ms between two of them
 const AGAIN = 350;                                             // ms after a new design until the tour goes on
+const SHUT = 260;                                              // ms its eyes are shut when it's asked to blink
 const NOTHING = 4000;                                          // ms until it looks again, when none of them can be played
 const TRIES = 2;                                               // other places on the floor where a move is tried that came to nothing
 // Who comes for a game or a fight that needs another: someone who can take the other part. (Its own things name
@@ -107,7 +108,14 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       if (on) { turns++; playing = key; } else if (--turns === 0) playing = null;
       if (on || !turns) tell('playing', { key: playing });
     });
-    runtime.on('frame', drawn);
+    runtime.on('frame', now => { drawn(); shut(now); });
+  }
+  // Asked to blink: for a while its next blink is always about to begin, so it's long enough to be seen.
+  let shutting = null;                                         // since when
+  function shut(now) {
+    if (shutting === null || !onStage()) return;
+    shutting ||= now;
+    if (now - shutting < SHUT) me().nextBlink = now; else shutting = null;
   }
   function drawn() {
     if (!current || current.shown || !onStage()) return;
@@ -244,6 +252,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       runtime.setCompanion(ID, { skin: worn.skin, outfit: { head: worn.head } });
       refit();
     },
+    blink() { shutting = 0; },
     tour(on) { tourWanted = !!on; hold(); if (on) soon(0); },
     rest(on) { resting = !!on; run(); take(); },
     reducedMotion(on) { calm = !!on; hold(); if (!calm) soon(AGAIN); },

@@ -28,7 +28,7 @@ const { ability, registerAbilities } = await import('../engine/abilities.js');
 const { lookFor } = await import('../engine/skins.js');
 const { ITEMS } = await import('../engine/props.js');
 const { sleep, pestFight } = await import('../engine/acts.js');
-const { attackOnce } = await import('../engine/fights.js');
+const { attackOnce, rangeOf } = await import('../engine/fights.js');
 const { pointerInput, resetPointer, play: playPointer } = await import('../engine/pointer.js');
 const { WALKS, ATTACKS, SLEEPS } = await import('../ui/content.js');
 const { setLanguage } = await import('../engine/i18n.js');
@@ -181,7 +181,7 @@ function watch(me, design, grounds) {
 // ---------- the person's pointer ----------
 // What it does at `t` ms of a pointer play: it rests, wanders slowly, rests, is worked with (WORK), rests again
 // and leaves (GONE). A play must keep out of its way while they work, and be over soon after it's gone.
-const WORK = [14000, 19000], GONE = 24000, SOON = 8000;
+const WORK = [16000, 23000], GONE = 28000, SOON = 8000;
 function person(t, before, x, y) {
   if (t >= GONE) { if (before < GONE) pointerInput({ type: 'out' }); return; }
   if (t >= WORK[0] && t < WORK[1]) pointerInput({ type: 'key' });
@@ -196,16 +196,21 @@ const TRIPS = { up: ['floor', 'low'], down: ['low', 'floor'], across: ['low', 'h
 const SPOTS = { floor: 190, low: 75, high: 330, short: 190 };       // where on each surface, its pixels
 const ENDS = { floor: [0, 420], low: [20, 130], high: [250, 400], short: [170, 210] };   // and where each begins and ends
 
-// Cuts short what `me` does, as the runtime does (settle): the run stops at its next frame and its props go. What is
-// still there three seconds later nobody would take away, and a form or an outfit would stay on.
-async function leftBehind(me, stopped, clock, draw) {
-  const { outfit, tint } = me;
+// Cuts short what `me` does, which looked like `before` as it began: the run stops at its next frame, and has to leave
+// it to be seen, in its own colors and clothes. Then as the runtime does (settle): its props go, and it stands
+// as ever. What is still there three seconds later nobody would take away.
+const looksOf = me => ({ alpha: me.alpha, tint: me.tint, outfit: JSON.stringify(me.outfit), form: me.pose.form, swap: me.pose.swap });
+async function leftBehind(me, before, stopped, clock, draw) {
   await stopped();
+  const left = [], after = looksOf(me);
+  if ('restoreHead' in me) after.outfit = before.outfit;             // (the runtime gives back what was on its head)
+  for (const k of Object.keys(before)) if ((after[k] ?? null) !== (before[k] ?? null)) left.push(`leaves its ${k} changed${k === 'alpha' ? ` (${me.alpha.toFixed(2)})` : ''}`);
+  const { outfit, tint } = me;
   for (const c of cast) clearProps(c);
   Object.assign(me, { jump: 0, bob: 0, sink: 0, alpha: 1 });
   resetPose(me); setShape(me, 'normal', 'front'); snapShape(me);
   for (let n = 0; n < 90; n++) { await clock.step(STEP); if (n % 3 === 0) draw(); }
-  const left = [...props].map(p => `leaves a ${p.kind} behind`);
+  for (const p of props) left.push(`leaves a ${p.kind} behind`);
   if (me.outfit !== outfit || me.tint !== tint || me.pose.form || me.pose.swap || me.pose.variant) left.push('is changed for good');
   for (const k of ['jump', 'sink', 'rot']) if (me[k]) left.push(`goes on: ${k} ${me[k]}`);
   return left.map(w => `cut short, it ${w}`.replace('it goes', 'it still goes'));
@@ -237,7 +242,10 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
   listen(me, design);
   cast.splice(0, cast.length, me);
   const other = foe && makeCompanion(foe, S);
-  if (other) { arrive(other, spot('floor', SPOTS.floor + 45)); snapShape(other); other.look = lookFor(foe); cast.push(other); }
+  if (other) {                                                      // as far from it as in a duel, with a few pixels between them up close
+    const apart = (me.shape.bw + other.shape.bw) / 2 + (rangeOf(me) === 'far' ? 30 : 3);
+    arrive(other, spot('floor', SPOTS.floor + apart)); snapShape(other); other.look = lookFor(foe); cast.push(other);
+  }
   reachOf(me);                                                      // (measured once, from its drawing)
   env.ctx = new BoundsCanvas().getContext('2d');
   const draw = () => {
@@ -252,7 +260,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     hop: g => travelTo(spot('floor', SPOTS.floor + 14), g, 'hop'),
     travel: g => (from ? travelTo(spot(to, to === from ? 60 : SPOTS[to]), g, id) : fallDown(g)),
     sleep: g => sleep(g, () => true, { minMs: 4000, bed: true }),
-    attack: g => (other ? attackOnce(g, startRun(other), { area: { x1: 0, x2: env.W }, ledges: () => [FLOOR] }) : pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug')),
+    attack: g => (other ? attackOnce(g, startRun(other), { area: { x1: 0, x2: env.W }, ledges: () => [FLOOR] }).then(n => { hits = n; }) : pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug')),
     pointer: g => playPointer(g, { shown: seed % 2 === 1 }),
     idle: g => ability(id).idle(g),
   };
@@ -266,7 +274,8 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     if (!done && action) wrong.push('never stops when it is cut short');
   };
   const t0 = clock.now(), watched = film && watch(me, design, () => Object.values(ledges).map(l => l.geom().y));
-  let done = false, action = null, ms = 0, end = null;
+  let done = false, action = null, ms = 0, end = null, hits = 0, stood = null;
+  const before = looksOf(me);
   try {
     draw();
     if (film) watched.frame(true);
@@ -287,8 +296,13 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
       if (n % 3 === 0) draw();
       if (film) watched.frame(n % 3 === 0);
       run.drawing = false;
+      // While the person works it doesn't sleep on by the pointer, and doesn't go about.
+      if (theirs && t > WORK[0] + 1500 && t < WORK[1]) {
+        if (me.sleeping) wrong.push('sleeps on while the person works');
+        if (Math.abs(me.x - (stood ??= me.x)) > 2 * S) wrong.push('goes about while the person works');
+      }
     }
-    if (!done && cut < LONGEST) wrong.push(...await leftBehind(me, stopped, clock, draw));
+    if (!done && cut < LONGEST) wrong.push(...await leftBehind(me, before, stopped, clock, draw));
     else if (!done) wrong.push(`still going after ${LONGEST / 1000} s`);
     else if (!wrong.length) {
       const left = { rot: 0, jump: 0, sink: 0, alpha: 1, s: S };
@@ -306,7 +320,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     props.clear(); fx.clear(); cast.length = 0;
   }
   if (theirs && ms > GONE + SOON) wrong.push(`plays on ${(ms - GONE) / 1000} s after the pointer is gone`);
-  const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film, ...watched.turns() }) };
+  const result = { lacks: run.lacks, asked: run.asked, wrong: [...new Set(wrong)], ms, end, hits, ...(film && { signs: watched.end(), film: run.film, ...watched.turns() }) };
   run.film = null;
   return result;
 }
@@ -535,17 +549,14 @@ test('a ball turns by the way it goes, side-on too, and what isn\'t one rolls on
 
 test('an attack works on another companion too, and nothing stays behind when a move is cut short', async () => {
   const problems = new Set(), foe = { ...drawing('legs', 'normal', {}), id: 'plain-foe', moves: { attack: 'stomp' } };
-  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'sleep', 'pointer'].includes(l))) {
-    for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
-      const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
-      for (const against of list === 'attack' ? [null, foe] : [null]) {
-        const { wrong, ms } = await play(design, list, id, { foe: against });
-        for (const w of wrong) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
-        for (const part of [0.25, 0.5, 0.75]) {
-          const { wrong: w2 } = await play(design, list, id, { foe: against, cut: ms * part });
-          for (const w of w2) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
-        }
-      }
+  for (const [id, entry] of PLAYED) for (const list of entry.as) for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
+    const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
+    for (const against of list === 'attack' ? [null, foe] : [null]) for (const trip of tripsOf(list, entry, kind)) {
+      const say = w => problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
+      const { wrong, ms, hits } = await play(design, list, id, { foe: against, trip });
+      wrong.forEach(say);
+      if (against && !hits) say('never hits it');
+      for (const part of [0.25, 0.5, 0.75]) (await play(design, list, id, { foe: against, trip, cut: ms * part })).wrong.forEach(say);
     }
   }
   assert.deepEqual([...problems], []);
@@ -626,6 +637,20 @@ test('a drawing breathes and blows from the front of it, a little under its eyes
     assert.ok(y > t && y < b, `${name}: ${y} is above or below it (${t} to ${b})`);
     const off = view === 'front' ? Math.abs(x - (l + r) / 2) : Math.abs(x - (face < 0 ? l : r));
     assert.ok(off <= 1.5 * S, `${name}: ${off / S} pixels off the ${view === 'front' ? 'middle' : 'edge'}`);
+  }
+  // Side-on with only its back (or its front) at that height, or nothing at all: still on a filled pixel. (Its eyes
+  // are painted into it: one drawn on would be a filled pixel there.)
+  const { w, h } = SIZES.wide;
+  const under = row => Array.from({ length: h }, (_, r) => (r < h / 4 ? 'Ā'.repeat(w) : r < h - 1 ? row : 'ā'.repeat(w)));
+  for (const art of [under('ā'.repeat(8).padEnd(w, '.')), under('ā'.repeat(8).padStart(w, '.')), under('.'.repeat(w))]) for (const face of [-1, 1]) {
+    const design = { ...drawing('noLegs', 'wide', { side: true }), moves: movesWith('noLegs', 'attack', 'stomp') };
+    design.body.side = { ...design.body.side, art };
+    const me = makeCompanion(design, S);
+    me.look = lookFor(design); Object.assign(me, { x: 200 * S, y: 200 * S });
+    setShape(me, 'normal', 'side', face); snapShape(me);
+    drawCompanion(me, 0);
+    const { x, y } = mouthOf(me), c = (x - me.x) / S - 0.5, r = (y - me.y) / S - 0.5;
+    assert.ok(me.rig.px.some(([a, b]) => Math.abs(a - c) < 0.6 && Math.abs(b - r) < 1.6), `a mouth at ${c}, ${r}, beside the drawing (${face})`);
   }
 });
 

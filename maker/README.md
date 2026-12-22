@@ -1,6 +1,6 @@
 # maker
 
-Makes companions out of what a person brings: a player skin, the 64 x 64 PNG block games use for a player's looks (one file in, one companion out, nothing to mark or set), or a drawing of their own in the pixel editor. The editor's screen isn't here yet, only everything under it. Everything runs in the page; nothing leaves it. Plain modules without dependencies, the same in Node and in every browser.
+Makes companions out of what a person brings: a player skin, the 64 x 64 PNG block games use for a player's looks (one file in, one companion out, nothing to mark or set), or a drawing of their own in the pixel editor. Everything runs in the page; nothing leaves it. Plain modules without dependencies, the same in Node and in every browser.
 
 | File | What it does |
 |---|---|
@@ -13,6 +13,8 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `source.js` | a drawing in the pixel editor (its source), every change to it, undo; what a source is and its check are in [`engine/made-source.js`](../engine/made-source.js) |
 | `guess.js` | finds eyes from one tap, legs, arms, hanging parts and where a hat sits; says how often it's right |
 | `plans/free.js` | `build`: a drawing as a design |
+| `shapes.json` | the shapes somebody can start from in the pixel editor (below) |
+| `editor/` | the pixel editor itself, the screen (below) |
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
 
 ## Opening a skin
@@ -58,7 +60,48 @@ const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' 
 - `build` always answers for a source that `cleanSource` gave: with a design that `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)) gives back unchanged, or with a `problem`. The codes in `problem` and `notes`, and what `parts` has for the outlines, are at the top of `plans/free.js`.
 - At rest a companion shows every painted square where it was painted, in its color, from the front and from a side drawn by hand; what can't be shown like that has a note. The engine has one length for all legs and one kind of eyes for both views. So when the legs are longer in one view, there only their lowest rows move, as many as both views have (`legs-part`), and when a part is added in one view and painted in the other, `build` paints the added one in, as it looks at rest: in the colors it had (`"@main"` stays the main color of the front), in a drawing that gets the rows and columns this needs, up to 48. What doesn't fit then isn't there (`eyes-cut`, `legs-cut`).
   Known limits of that mix (a part added in one view and painted in the other), all seen at once in the preview: near the drawing's edge an added eye can lose squares, and its glow; an added arm can cover a painted one; a main color that changes can hide an eye that has it; on a drawing of a few squares, marks that lie over each other can leave nothing to build. The same kind of part in both views has none of this, so a screen that offers added parts gives both views the same kind.
+- In a side drawn by hand `"none"` is what a person said: it has no legs or arms there, whatever the front has. `"auto"` with nothing found shows the front's (`side-legs`, `side-arms`). The engine always draws a thin pair of arms, so there only the note says it. An arm added in both views has its height and its place (`row`, `at`) in each. `addedIn` gives the squares and places of what was added, for a screen that shows them over the drawing.
 - Five whole drawings are in [`tools/maker/`](../tools/maker), with a companion's file as the first version wrote it (`saved-free-1.json`): it always has to open and build the same design.
+
+- `sideToPaint(source)` in `plans/free.js` gives the side that's made from the front as a drawing to go on with, for `setSide(source, { from: 'drawn', ...side })`. The companion looks the same with it, ready eyes included, wherever they are. Two things can differ, both from the side: what a painted arm hides as a whole (an eye, a leg, an edge) isn't in the drawing, and ready arms can be further in or out when something ready lies beside the body, because they stand at the side's edge and a drawn side is only as large as what is on it.
+- The shapes to start from are drawings too, in [`shapes.json`](shapes.json): `{ id: source }`, each just as `cleanSource` gives it back, in the order they're shown. A new one needs nothing but its drawing there and a name in `ui/strings.js` (`editor.shape.<id>`): the start screen shows it under its kind of body, with its picture made from it. Keep it a beginning: one or two colors of the starter palette (`STARTER` in `editor/colors.js`) and its eyes, in the middle of its grid because the mirror is on, with empty squares around it for ears and a tail. `node --test tools/shapes.test.mjs` checks that and lets each live a day.
+
+## The editor
+
+```js
+import { createEditor } from './maker/editor/editor.js';
+import { checkDesign } from './maker/stage-check.js';
+
+const editor = createEditor(root, { source, name, check: checkDesign,   // root: an element or a ShadowRoot; no source: it asks what it will be
+  onChange: (source, name) => keepDraft(source, name),                  // after every step; its promise says when "Draft kept" is true
+  onDone: ({ design, source, name }) => use(design, source, name),
+  onBack: () => leave() });
+editor.now();                                                           // { source, name }, with everything that's on the grid (source null while it still asks)
+editor.destroy();                                                       // what is open is kept and told once more, then nothing is told any more
+```
+
+It fills its place and lays itself out by that: three columns from 700 pixels on, everything under one another below that. Inside `.companion-settings` it only adds its own styles, elsewhere it brings the menu's too, and the default theme if there is none around it. Its texts are in `ui/strings.js` under `editor.`.
+
+| File in `editor/` | What it does |
+|---|---|
+| `work.js` | the drawing somebody works on, without a page: its steps, the one thing that is open right now, and every action |
+| `editor.js` | the screen over it: which part shows what, what the host is told, building and showing, keys |
+| `marks.js` | what somebody says about the drawing by pointing at it: where its eyes, arms, legs and what dangles are, ready ones that lie over it, where an arm turns and where its hat sits; pure, for tests in Node |
+| `tools.js` | what each tool does with the places somebody points at; pure, for tests in Node |
+| `canvas.js` | the grid: any drawing, the pointer and the keyboard on it, frames that can be taken hold of, which square was clicked. It doesn't know what a companion is |
+| `palette.js`, `chooser.js`, `colors.js` | the row of colors, choosing one, and what a color is called |
+| `preview.js`, `words.js` | the moving companion ([`STAGE.md`](STAGE.md)) with its buttons, and what is said about a drawing |
+| `panel.js`, `sizing.js`, `start.js` | what kind of body it is, what is known of its eyes, arms, legs and what dangles, and where its side comes from; the size at the grid's edges; the first question, with the shapes to start from |
+| `kit.js`, `icons.js`, `styles.js` | what they share |
+
+- One thing is open at a time: a stroke, a selection that floats, a frame that's being moved, a color that's being changed, a name that's being typed. Whatever else is done first ends it and keeps what's there as one step, also `now()` and `destroy()`; only Escape and a press the system breaks off take it back. A second finger anywhere in the editor ends a stroke too, and so does a grid that gets another size or place under the pointer: the stroke is what was colored until then. A new action goes into `DOES` in `work.js` and has that by itself; `node --test tools/editor-open.test.mjs` tries every action with everything that can be open.
+- A press on the grid colors, until somebody asks for something else. "Click its eyes" under the preview, or its eyes in the panel while none are known, makes the next click take an eye. "Frame them" makes a press draw a frame. A row of the panel that is open shows its frames, and they can be moved, made larger and taken away; coloring closes it. The line of the hat is there while somebody colors, so the middle of every square beside it, and beside a frame, is for coloring, however small squares are (`gripOn` in `canvas.js`). What a person set stays where it is when the squares under it change. What was found is looked for again after a stroke, until somebody moves it.
+- Ready ones and colored ones are never mixed: adding some takes the frames off the colored ones in both views, and putting a frame around colored ones takes the ready ones out of both. After every other step `unmixed` in `marks.js` sees to it, whatever was done before: with "No legs" and back to "Has legs" a side whose legs were set to "None" still has none beside ready ones in front. No square changes with that, and the line over the grid says what it means for the other view.
+- Known limits: ready legs begin right under the body, so they only move across. Both ready arms start equally high and equally far in, so one moves with the other. What dangles can be framed but not added. The engine always draws thin arms at the side.
+- One step of undo is `{ source, name }`: a stroke, a fill, a color from opening the chooser to closing it, a selection from picking it up to putting it down, an edge, a side drawn or thrown away, a frame from taking hold of it to letting go (with the arrow keys: to Enter), a name. Undo gives back the very same source, and Mirror as it was where a step had turned it by itself ("My drawing shows it from the side"), unless somebody has switched it since. What was chosen at the first question is no step: as long as nothing else has been done, Undo leads back to the question.
+- A drawing is built after the next frame, never during a stroke, and only the newest one. From the moment there is a newer one, what the check says about an earlier one no longer counts.
+- A host may call `destroy()` while it's told of a step or of the finished design. The step it was just told is then the last one: an Undo in the middle of a stroke keeps the stroke, tells the host, and undoes nothing if that closes the editor.
+- `node tools/check-editor.mjs` uses it in WebKit and Chrome: mouse, finger, keyboard, what is done in the middle of a stroke, every size in light and dark, how long a frame takes, and that nothing is left when it's closed. Its part `held` has a mouse the browser itself moves, and in Chrome fingers, for what made-up events can't show (that a stroke goes on outside the grid). `preview/editor.html` is a page for trying it.
 
 ## Keeping it
 

@@ -55,7 +55,9 @@ import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
-import { attackWith, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
+import { inTurn } from './arms.js';
+import { playNow } from './plays.js';
+import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
 
 // ---------- the look of it ----------
 // The anger mark that pops up when it picks a fight, and a question mark when its fight is called off.
@@ -104,8 +106,9 @@ const SHOT = 160;              // ... and how far it can shoot
 const LONGEST = 20000;         // ms of fighting before it's decided on hits left
 
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
-// ability: arrows, fireballs, beams, skulls, a tongue...), else up close.
-export const rangeOf = me => (ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
+// ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
+// for it (plays.js).
+export const rangeOf = me => (!playNow(me, 'attack') && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
 
 const half = me => (me.shape.bw / 2) * me.s;
 const height = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -125,7 +128,7 @@ const groundOf = me => baseUnder(me) || (me.dest ? baseOf(me.dest) : surfaceBelo
 const goal = me => (me.moving && me.dest && spotPoint(me, me.dest)) || me;
 // The moves of an attack made of several ("moves" in its ability: Ares's), or null, and how far
 // apart the furthest-reaching of them still lands (0 when none reaches further than up close).
-const movesOf = me => ability(attackStyle(me.design))?.moves || null;
+const movesOf = me => (!playNow(me, 'attack') && ability(attackStyle(me.design))?.moves) || null;
 const longReach = me => Math.max(0, ...(movesOf(me) || []).map(m => m.reach || 0));
 
 // Something popping up over its head for a moment (the anger mark, "!", "?").
@@ -500,7 +503,7 @@ async function strike(D, g) {
     pulse(me, 'squash');
     fx.star(me.x + toward * half(me), me.y - height(me) * 0.6, 300);
     await wait(rand(120, 220), g);
-    await (m ? m.move.attack(g, S) : attackWith(attackStyle(me.design))(g, S));
+    await (m ? m.move.attack(g, S) : attackOf(me)(g, S));
   } finally {
     S.done = true;
     f.attack = null;
@@ -827,11 +830,12 @@ async function dizzy(g) {
 }
 
 // One attack of A's on B as in a duel, outside one (the gallery shows every attack this way): B
-// just stands there and takes it.
+// just stands there and takes it. Returns how many blows landed.
 export async function attackOnce(gA, gB, { area = null, ledges = null } = {}) {
   const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters;
   Object.assign(fighterOf(D, B), { calm: true, dodgy: 0 });
   await both(perform(D, A, g => strike(D, g), true).finally(() => { D.stop = true; }), fighter(D, B));
+  return D.hits;
 }
 
 // ---------- the end ----------
@@ -915,7 +919,7 @@ export async function goDown(g) {
     await animate(340, g, t => {
       me.rot = 0.17 * Math.sin(t * Math.PI * 3);
       me.jump = Math.abs(Math.sin(me.rot)) * half(me) * 0.7;      // up on the foot it leans on
-      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], armL: me.rot > 0 ? 'up' : 'side', armR: me.rot > 0 ? 'side' : 'up' });
+      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], ...inTurn(me.design.body, me.rot > 0) });
       circle();
     });
     // Bump.

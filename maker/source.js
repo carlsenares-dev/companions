@@ -125,12 +125,13 @@ export function fill(source, view, from, color) {
 
 // ---------- moving the drawing ----------
 // A view's marks when its squares move by [dx, dy] in a drawing that is w by h then. What falls off is cut, and a
-// mark with nothing left goes. What was added isn't one of the squares: arms and hanging parts can lie under the last
+// mark with nothing left goes. The line its hat sits on goes on beside it instead, as long as anything is painted there
+// (art: its squares then). What was added isn't one of the squares: arms and hanging parts can lie under the last
 // row and stay there.
-function movedMarks(view, dx, dy, w, h) {
+function movedMarks(view, dx, dy, w, h, art) {
   const box = b => boxOf([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], w, h), marks = {}, before = view.art[0].length;
   for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h, before);
-  const mouth = view.mouth && box(view.mouth), head = view.head && headOf({ cols: view.head.cols.map(c => c + dx), top: Math.max(0, view.head.top + dy) }, w, h);
+  const mouth = view.mouth && box(view.mouth), head = view.head && art.some(row => /[^.]/.test(row)) && { cols: view.head.cols.map(c => clamp(c + dx, 0, w - 1)), top: clamp(view.head.top + dy, 0, h - 1) };
   return { ...marks, mouth: mouth || undefined, head: head || undefined };
 }
 function movedPart(part, value, box, dx, dy, w, h, before) {
@@ -172,7 +173,7 @@ const movedArt = (art, dx, dy, w, h) => Array.from({ length: h }, (_, r) => Arra
 
 function placed(source, view, dx, dy, w, h) {
   const drawn = viewOf(source, view);
-  const { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h), { mouth: a, head: b, ...rest } = drawn, art = movedArt(drawn.art, dx, dy, w, h);
+  const art = movedArt(drawn.art, dx, dy, w, h), { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h, art), { mouth: a, head: b, ...rest } = drawn;
   // An added part that couldn't be kept where it goes to (a hanging one that ends further down than a drawing can)
   // holds all of it where it is.
   if (PARTS.some(part => marks[part].how === 'added' && !same(cleanPart(part, marks[part], art, source.colors), marks[part]))) return source;
