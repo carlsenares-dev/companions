@@ -80,8 +80,11 @@ test('every move that leaves a companion where it got to asks first whether it h
   const { readdir, readFile } = await import('node:fs/promises');
   const dir = new URL('../engine/abilities/', import.meta.url), found = [];
   for (const name of (await readdir(dir)).filter(n => n.endsWith('.js'))) {
-    for (const [i, line] of (await readFile(new URL(name, dir), 'utf8')).split('\n').entries()) {
+    const lines = (await readFile(new URL(name, dir), 'utf8')).split('\n');
+    for (const [i, line] of lines.entries()) {
       const who = line.match(/\b(\w+)\.anchor = \{ \.\.\.\1\.anchor/)?.[1];
+      // (Asked in the line itself, or just before it: `if (!me.anchor) return;`.)
+      if (who && lines.slice(Math.max(0, i - 2), i).some(l => new RegExp(`^\\s*if \\((.*\\|\\| )?!${who}\\.anchor( \\|\\|.*)?\\) return;`).test(l))) continue;
       if (who && !new RegExp(`if \\(.*\\b${who}\\.anchor\\b.*\\) .*${who}\\.anchor = |if \\((.*&& )?${who}\\.anchor\\) `).test(line)) found.push(`${name}:${i + 1}`);
     }
   }

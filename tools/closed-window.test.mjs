@@ -3,13 +3,14 @@
 // The moves here are made up ones, put in the place of a companion's own thing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { open, trial, soak } from './soak/interrupt.mjs';
+import { open, trial, soak, stage, run } from './soak/interrupt.mjs';
 
 const E = await open();
 await E.loadAbilities(E.designs);
 const { wait, animate, tick } = await import('../engine/core.js');
-const { travelTo, baseOf } = await import('../engine/travel.js');
+const { travelTo, arrive, baseOf } = await import('../engine/travel.js');
 const { discoverLedges } = await import('../engine/world.js');
+const { topLedge } = await import('../engine/abilities/ontop.js');
 const [mover, key] = E.ids.map(id => [id, E.catalog.ownIdle(E.designs[id]).find(k => E.ability(k)?.idle && !E.ability(k).partners)]).find(([, k]) => k);
 const company = ['duck'];
 
@@ -75,3 +76,94 @@ test('the long random run closes windows under whoever walks, and sees a move th
     assert.ok(bad.bad > 0, lines.join('\n'));
   });
 });
+
+test('a run nobody cuts short says who loses the ground although nothing closed', async () => {
+  const nowhere = { ledge: { id: 'nowhere', kind: 'edge', geom: () => null }, dx: 0, rest: 'stand' };
+  const lost = async g => { Object.assign(g.me, { moving: true, dest: nowhere, anchor: null }); try { await wait(300, g); } finally { g.me.moving = false; } };
+  await made(lost, async () => {
+    const got = await trial(E, mover, key, { company, seed: 1 });
+    assert.ok(got.left.includes(`loses its ground under way, and nothing closed: ${mover} (nowhere)`), JSON.stringify(got.left));
+  });
+});
+
+// A screen of its own, with what console.error said on it.
+async function screen(list, seed, job, lost, options) {
+  const errors = [], say = console.error;
+  console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n')[0] || String(x)).join(' '));
+  const S = await stage(E, list, seed, 0.5, lost, options);
+  try { await run(20000, () => S.rt.inspect.cast.every(o => o.idle)); await job(S, S.rt.inspect); }
+  finally { let done = false; S.rt.destroy().then(() => { done = true; }); await run(5000, () => done); console.error = say; }
+  return errors;
+}
+
+test('it ends just the same what it does of its own accord', async () => {
+  let read = 0;
+  const errors = await screen([mover, 'duck'], 'own accord', async (S, { all, cast }) => {
+    const me = all[mover];
+    S.rt.commands.run(me, async g => {
+      me.idle = true;                                          // (as while it lives its own life: engine/acts.js, aliveLoop)
+      const spot = spotOn('mid', 0.9), base = spot.ledge;
+      await travelTo(spot, g, 'walk');
+      read = base.geom().x1;
+    });
+    await run(5000, () => me.moving);
+    await run(200);
+    S.removeWindow('mid');
+    await run(8000, () => me.anchor && !me.moving);
+    assert.ok(cast.includes(me), 'still on screen');
+    assert.equal(baseOf(me.anchor).id, 'floor');
+  });
+  assert.deepEqual([errors, read], [[], 0]);
+});
+
+test('left to themselves, nobody loses the ground under way while every window stays', async () => {
+  const lost = [];
+  for (const seed of [1, 2]) {
+    const list = ['duck', 'cupid', 'santa', 'hamster', 'glyph', 'bit'];
+    const errors = await screen(list, `alone ${seed}`, () => run(3 * 60000),
+      (me, spot) => { if (me.moving && spot?.ledge?.kind !== 'top') lost.push(`${me.design.id} (${spot?.ledge?.id})`); }, { alive: true });   // (a friend's head goes when they walk off)
+    assert.deepEqual(errors, []);
+  }
+  assert.deepEqual(lost, []);
+});
+
+test('whoever sits on a head is in the hand at once when picked up, and comes down before anything else it does', async () => {
+  for (const how of ['picked', 'clicked']) {
+    const errors = await screen(['duck', mover], `on a head ${how}`, async (S, { all }) => {
+      const me = all[mover], host = all.duck;
+      S.rt.commands.run(me, async g => { arrive(me, { ledge: topLedge(host, 0), dx: 0, rest: 'stand' }); await wait(60000, g); });
+      await run(500);
+      assert.equal(me.anchor.ledge.kind, 'top');
+      if (how === 'clicked') {
+        let from = null;
+        S.rt.commands.run(me, async () => { from = me.anchor?.ledge.kind; });
+        await run(8000, () => from);
+        assert.ok(from && from !== 'top', `it begins on ${from}`);
+      } else {
+        const x = (me.bbox.l + me.bbox.r) / 2, y = (me.bbox.t + me.bbox.b) / 2;
+        S.input({ type: 'down', x, y, pointerId: 1 });
+        S.input({ type: 'move', x: x + 20, y, pointerId: 1, pressed: true });
+        await run(100);
+        assert.equal(me.held, true);
+        S.input({ type: 'up', x: x + 20, y, pointerId: 1 });
+        await run(8000, () => me.idle);
+      }
+    });
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('a bird flies off again when its perch is gone just as it lands', async () => {
+  const { birdVisit } = await import('../engine/abilities/birds.js');
+  const { clockNow } = await import('../engine/clock.js');
+  const errors = await screen(['duck'], 'bird', async (S, { all, props }) => {
+    let at = { x: 300, y: 300 };
+    const t0 = clockNow(), bird = birdVisit(all.duck, () => at, { stay: 5000 });
+    bird.drawFront(t0);
+    at = null;
+    for (const t of [1100, 1500, 2100]) bird.drawFront(t0 + t);     // (1100 ms: to the millisecond when it has landed)
+    assert.deepEqual([bird.gone, props.has(bird)], [true, false]);
+  });
+  assert.deepEqual(errors, []);
+});
+

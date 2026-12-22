@@ -113,7 +113,7 @@ export async function open() {
 }
 
 // A runtime with these companions standing on the middle window, the first one in its middle.
-async function stage(E, list, seed, first) {
+export async function stage(E, list, seed, first, lost = () => {}, options = {}) {
   Math.random = E.randomFrom(E.seedOf(seed));
   pretend.frames = []; pretend.timers = [];
   let windows = [
@@ -130,11 +130,11 @@ async function stage(E, list, seed, first) {
   const rt = await E.createRuntime({ canvas: fakeCanvas(), designs: Object.fromEntries(list.map(id => [id, E.designs[id]])), world,
     input: { subscribe(fn) { feed = fn; return () => { feed = null; }; } },
     clock: { now: () => pretend.t, requestFrame: cb => { pretend.frames.push(cb); return cb; }, cancelFrame: cb => { pretend.frames = pretend.frames.filter(f => f !== cb); } },
-    options: { companions: list, alive: false, size: 5, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])) } });
+    options: { companions: list, alive: false, size: 5, place: (me, why, spot) => { if (why === 'lost') lost(me, spot); return false; }, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])), ...options } });
   rt.start();
   return { rt, input: e => feed?.(e), removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
 }
-const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
+export const run = async (ms, until = () => false) => { for (const end = pretend.t + ms; pretend.t < end;) { if (until()) return true; await step(); } return until(); };
 
 // ---------- what a companion is like when it rests ----------
 // What one keeps on its drawing on purpose, through everything it does. (A form is a look kept that way too; a move
@@ -256,9 +256,10 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
   const rejected = e => errors.push('unhandled: ' + (e?.stack?.split('\n').slice(0, 3).join(' | ') || e));
   process.on('unhandledRejection', rejected);
   let S = null, note = null, tested = true, left = [], took = 0, helpers = new Set();
+  const fell = new Set();                // who lost its ground under way
   const walks = [];                      // from when to when it was under way, ms into the move
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at);
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at, (o, spot) => { if (o.moving) fell.add(`${o.design.id} (${spot?.ledge?.id ?? spot?.ledge?.kind ?? 'nothing'})`); });
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -280,6 +281,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     if (!kind) {
       await run(LONGEST, () => { busy(); return over; });
       took = pretend.t - t0;
+      for (const who of fell) left.push(`loses its ground under way, and nothing closed: ${who}`);
       if (!over) left.push(`still going after ${LONGEST / 1000} s`);
       else if (!over.played) { tested = false; note = unplayed(); }
     } else {
@@ -304,7 +306,8 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
       if (over || (me.idle && !(key === 'fight.evil' && me.evil))) { tested = false; note = over && !over.played ? unplayed() : 'over already'; }
       else switch (kind) {
         case 'picked': await grab(me); break;
-        case 'window': case 'walking': lose(me); break;
+        case 'window': lose(me); break;
+        case 'walking': if (me.moving) lose(me, spotId(me) ?? me.along?.id); else { tested = false; note = 'not under way then'; } break;
         case 'startwindow': lose(me, began); break;
         case 'removed': rt.setOnScreen(id, false); break;
         case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }

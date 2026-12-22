@@ -448,7 +448,8 @@ node web/build.mjs --out <file>          # the script somewhere else (companions
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
 runtime, the sheet, the page world and the list of every companion: ids, names and groups, what a
 page's menu needs before any design is here (descriptions are in the designs). Each companion's
-file is an ES module with its design and the abilities it uses, and the designs its abilities draw
+file is an ES module with its design and the abilities it uses, how far its idle animations reach (its
+lines of `engine/idle-reach-data.js`: the script's own table is empty), and the designs its abilities draw
 (Hades brings Cerberus); what several of them use is in shared files, and the engine they import is
 the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
 far) are a file of their own too, loaded only when that language is in use. The build empties `companions/` first, but only a folder

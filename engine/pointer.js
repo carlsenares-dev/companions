@@ -342,7 +342,7 @@ async function pounce(g, p) {
 async function followInAir(g, { shown, end }) {
   const me = g.me, s = me.s, p = me.pose, home = me.anchor;
   const from = me.anchor ? baseOf(me.anchor) : null;
-  me.anchor = null; me.moving = true; me.dest = home;       // (interrupted, it's back on its spot at once)
+  me.anchor = null; me.moving = true; me.dest = home && { ...home, back: true };   // (interrupted, it's back on its spot at once)
   let t0 = clockNow(), last = t0, still = 0;
   try {
     while (clockNow() < end) {

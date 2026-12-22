@@ -36,6 +36,7 @@ const SLOWEST = 6500;                    // ms a trip may take (Anansi, the wide
 const FAINT = 0.05;                      // (fainter than that, it's as good as gone)
 const SEEN = 0.1;                        // so much of it can always be seen,
 const BLINK = 10;                        // but for a single frame among so many
+const THIN = { spark: BLINK - 1 };       // (or a few: a thin star, of which only the tip is over the sill for a moment)
 const REST = { legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', blink: false };
 
 // Plays trips [{ id, from, to, at, stopAt }] (a place: [surface's id, or 'floor', x]) until all have ended.
@@ -160,7 +161,7 @@ export async function tryOne(trip, count = tally(), go = travelTo) {
         if (![me.x, me.y, me.rot, me.s, me.alpha].every(Number.isFinite)) bad('not a number');
         const gone = me.alpha < FAINT && showing(me, open, now, W, H) < SEEN;
         unseen.set(me, [...(unseen.get(me) || []), gone].slice(-BLINK));
-        if (unseen.get(me).filter(Boolean).length > 1) bad('nobody can see it', `(${me.design.id})`);
+        if (unseen.get(me).filter(Boolean).length > (THIN[me.design.id] ?? 1)) bad('nobody can see it', `(${me.design.id})`);
       }
     } });
     out.forEach((o, i) => {

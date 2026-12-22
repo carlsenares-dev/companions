@@ -47,7 +47,7 @@ export function birdVisit(me, perch, { delay = 0, stay = 4000, kind = pick(Objec
     const at = perch();
     if (!start) start = at ? { x: at.x + from * 36 * s, y: at.y - 26 * s } : null;
     if (!start) { done(); return; }
-    if (leaveAt === null && (t > IN + stay || (!at && t > IN))) leaveAt = t;
+    if (leaveAt === null && (t > IN + stay || (!at && t >= IN))) leaveAt = t;
     const flap = Math.floor(now / BEAT) % 2 ? 'up' : 'down';
     let look = 'sit';
     if (t < IN) {                                   // flying in, slowing as it lands

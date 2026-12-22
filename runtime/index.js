@@ -239,7 +239,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (g.n !== me.gen) return;                            // replaced again while it waited
         if (destroyed || !cast.includes(me)) return;
         try {
-          const down = mounted(me);
+          const down = snap && mounted(me);                    // (not when it's picked up: it's in the hand at once)
           if (down) { me.anchor = null; me.y -= me.jump; }
           settle(me, snap && !down);
           if (down) await fallDown(g);
@@ -472,9 +472,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const tooHigh = me => [me.anchor && baseOf(me.anchor), me.along, me.dest && baseOf(me.dest)]
       .some(l => l && l.kind !== 'air' && !clearsTop(me, l));
     // Whether one that is under way has lost its ground: what it is going to, moves along or goes round on. (Out of
-    // sight, in a wormhole or behind sky windows, it comes out first.)
-    const groundGone = me => me.moving && !me.idle && me.alpha > 0
-      && ((me.dest && !spotPoint(me, me.dest)) || (me.along && !me.along.geom()) || (me.anchor && !baseOf(me.anchor).geom()));
+    // sight, in a wormhole or behind sky windows, it comes out first. A wall to lean on can be gone for a moment while a
+    // window is resized: the surface below it counts then. And `back` is only where it would return to.)
+    const gone = (me, spot) => !(spot.rest === 'lean' ? baseOf(spot).geom() : spotPoint(me, spot));
+    const groundGone = me => me.moving && me.alpha > 0
+      && ((me.dest && !me.dest.back && gone(me, me.dest)) || (me.along && !me.along.geom()) || (me.anchor && !baseOf(me.anchor).geom()));
 
     // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
     // or went). Smaller steps, and those of a window made bigger, just take along whoever is on it.
