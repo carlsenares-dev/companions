@@ -87,9 +87,9 @@ pub(crate) fn is_companion(app: &AppHandle, id: &str) -> bool {
     Parts::of(app).is_companion(id)
 }
 
-/// A problem, for whoever started the app from a terminal. Where there is nothing to write to it is
-/// in the debug log only (`eprintln!` would panic, and that ends the app).
-fn complain(mut to: impl std::io::Write, entry: &Value) {
+/// A problem, for whoever started the app from a terminal (`to`: stderr). Where there is nothing to write
+/// to it is in the debug log only (`eprintln!` would panic, and that ends the app).
+pub(crate) fn complain(mut to: impl std::io::Write, entry: impl std::fmt::Display) {
     let _ = writeln!(to, "companions: {entry}");
 }
 
@@ -331,9 +331,9 @@ mod tests {
                 Err(std::io::ErrorKind::BrokenPipe.into())
             }
         }
-        complain(Closed, &json!({ "problem": "damaged" }));
+        complain(Closed, json!({ "problem": "damaged" }));
         let mut written = Vec::new();
-        complain(&mut written, &json!({ "problem": "damaged" }));
+        complain(&mut written, json!({ "problem": "damaged" }));
         assert_eq!(written, b"companions: {\"problem\":\"damaged\"}\n");
     }
 }

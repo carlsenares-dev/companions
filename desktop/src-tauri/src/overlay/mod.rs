@@ -311,7 +311,7 @@ impl Config {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
-                        eprintln!("companions: cannot open debug log {path}: {e}; logging to stdout");
+                        crate::complain(std::io::stderr(), format_args!("cannot open debug log {path}: {e}; logging to stdout"));
                         Box::new(std::io::stdout())
                     }
                 },

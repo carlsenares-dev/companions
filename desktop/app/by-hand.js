@@ -27,12 +27,15 @@ const HANDS = {
     }
   },
   press({ on }) { reach(on).click(); },
-  // In place of what is in the field, which isn't left: the menu doesn't know yet that the person is done.
-  type({ into, text }) {
+  // In place of what is in the field, which isn't left: the menu doesn't know yet that the person is done. After
+  // that the page does nothing else for `busy` ms, as on a slow computer.
+  type({ into, text, busy = 0 }) {
     const field = reach(into);
     field.focus();
     field.value = text;
     field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    // (once the answer is on its way)
+    if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
   },
   look: () => ({ title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent) }),
 };

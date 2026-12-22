@@ -84,7 +84,8 @@ await part('a skin is dropped on the page', async () => {
   let far = 0;
   await press(focusOn('show:walk:near'), () => focusOn('show:walk:near').classList.contains('busy'));
   await until(() => (far = Math.max(far, Math.abs(me.x - from))) > 20, 'a walk', 20000);
-  check('it walks', `${Math.round(far)} pixels`, me.bbox && me.alpha > 0.5);
+  await until(() => !me.moving && me.bbox && me.alpha > 0.5, 'its arrival', 20000);   // (on some ways it can't be seen for a moment)
+  check('it walks', `${Math.round(far)} pixels`, true);
   one('.main').scrollTop = 0;
 });
 
