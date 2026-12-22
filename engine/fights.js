@@ -41,8 +41,12 @@
 // picked up or clicked, taken off screen, its window closed) stops at once, and whoever is left
 // goes back to its own life. Inside a duel, each move runs on a token of its own that a hit or a
 // dodge can cut short (perform).
+//
+// The website loads this file only when there's something to fight (runtime/fights.js), so nothing here is kept between
+// fights: who duels is in duel.js, who is evil on the companion itself (me.evil).
 
 import { clockNow } from './clock.js';
+import { duelBegins, duelEnds } from './duel.js';
 import { env, clamp, rand, chance, pick, lerp, weighted, easeOut, tick, wait, animate, frame, isCurrent, theirs, Cancelled } from './core.js';
 import { cast, setShape, pulse, spotPoint, snapShape, resetPose } from './companion.js';
 import { travelTo, arrive, fallDown, baseOf } from './travel.js';
@@ -306,9 +310,7 @@ function hold(D, me, S) {
 }
 
 // ---------- a duel ----------
-let current = null;
-// The duel going on, for the ones watching (null when there's none).
-export const duelOn = () => (current?.live() ? current : null);
+export { duelOn } from './duel.js';
 
 // A run token that stops when the duel does: what a fighter does in it ends at its next frame, as
 // if cancelled, while its own run goes on (to the end of the duel). `duel` tells what it starts.
@@ -346,7 +348,7 @@ const worn = D => clamp((clockNow() - D.start - 8000) / 12000, 0, 1);
 // ledges (what to stand on).
 export async function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts);
-  current = D;
+  duelBegins(D);
   try {
     await faceOff(D);
     Object.assign(D, { start: clockNow(), endAt: clockNow() + LONGEST });
@@ -354,9 +356,7 @@ export async function duel(gA, gB, opts = {}) {
     await both(...D.fighters.map(theirs(me => fighter(D, me))));
   } catch (e) {
     if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
-  } finally {
-    if (current === D) current = null;
-  }
+  } finally { duelEnds(D); }
   await finish(D);
 }
 
@@ -1062,7 +1062,7 @@ export async function turnEvil(g, ms = rand(55000, 85000)) {
       if (chance(0.4)) smoke(me);
     });
   } finally { me.rot = 0; }
-  me.evil = { until: clockNow() + ms, chased: new Set() };
+  me.evil = { until: clockNow() + ms, chased: new Set(), calmDown };
   p.eyes = 'center';
   fx.burst(me.x, me.y - height(me) * 0.7, s, ['#FF2A2A', '#FF8A8A', '#8E1B2C'], 14, 9, 0, 500);
   pulse(me, 'stretch');

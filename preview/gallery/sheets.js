@@ -1068,7 +1068,7 @@ const STRIPS = [
       const id = a.me.design.id;
       if (id === 'aphrodite') return cupidHug(g, a);
       if (id === 'ares') return fights.duel(g, a, { hits: [5, 3], area: pictureOf(w), ledges: () => [FLOOR] });
-      a.me.evil = { until: Infinity, chased: new Set() };   // (evil, for him to cure)
+      a.me.evil = { until: Infinity, chased: new Set(), calmDown: fights.calmDown };   // (evil, for him to cure)
       return cure(g, a);
     } },
   // The Unicorn's horn magic on a friend (abilities/hornmagic.js).

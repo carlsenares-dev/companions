@@ -821,6 +821,105 @@ try {
     await page.close();
   }
 
+  // ---------- the fights: a file of their own, for a page with something to fight ----------
+  {
+    // (The build's own modules, as its files take them from the script. A duel is due at once instead of after an hour or two.)
+    const own = file => `globalThis[Symbol.for('companions.modules')]['${file}']`, duel = `${own('engine/duel.js')}.duelOn()`;
+    const dueNow = page => page.eval(`${own('engine/activity.js')}.ACTIVITY.calm.fights = 0;`);
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/fights-[A-Z0-9]+\.js$/.test(u)).length;
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await dueNow(page);
+    await sleep(3000);
+    check(files(page) === 0, 'fights: a page with one companion never loads them', `${files(page)} times`);
+    await page.eval("return Companions.setOnScreen('chrome', true);");
+    const fighting = await page.waitFor(`return !!${duel};`, 15000);
+    const who = fighting && await page.eval(`return ${duel}?.fighters.map(me => me.design.id).sort().join();`);
+    check(who === 'chrome,clawd' && files(page) === 1, 'fights: two that fight load them once a duel is due, and have it', `${who}, loaded ${files(page)} times`);
+    // Another start on the same page: they're here already.
+    await page.eval('await Companions.destroy(); await Companions.start();');
+    const again = await page.waitFor(`return !!${duel};`, 15000);
+    check(again && files(page) === 1, 'fights: the next duel, after destroy() and start(), loads nothing', `loaded ${files(page)} times`);
+    reportLogs(page, 'fights');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // Their file isn't there: nobody misses it. (What the browser itself says about a file that didn't come is its own.)
+    const without = await openPage('/web/test/bundle.html', { blocked: ['*/web/dist/companions/fights-*.js'] });
+    await without.waitFor('return Companions.regions().length === 2;');
+    await dueNow(without);
+    for (let i = 0; i < 50 && !files(without); i++) await sleep(100);
+    await sleep(3000);
+    const automatic = files(without);
+    const played = await without.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");
+    const seen = await without.eval(`return { duel: !!${duel}, on: Companions.regions().length };`);
+    check(automatic === 1 && played === false && !seen.duel && seen.on === 2, 'fights: with their file missing there is no duel, a Show me of one says no, and the companions go on',
+      JSON.stringify({ automatic, played, ...seen }));
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(!errors.length, 'fights: and no error on the page', errors.map(e => e.text).join(' | ').slice(0, 300));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+  // A Show me of a duel brings them for one alone on the page, too: its partner visits (known to the page, as in the menu).
+  {
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    const shown = await page.eval("await Companions.load(['chrome']); return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });");
+    const loaded = page.requests.filter(u => /\/fights-[A-Z0-9]+\.js$/.test(u)).length;
+    check(shown === true && loaded === 1, 'fights: a Show me of a duel loads them and plays', `${shown}, loaded ${loaded} times`);
+    reportLogs(page, 'fights: Show me');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+
+  // The script's tag a second time on the page: a duel after it is the first copy's like everything else, so both fight on the page.
+  {
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    const duel = await page.eval(`await new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement('script'), { src: '/web/dist/companions.min.js', onload: resolve, onerror: reject })));
+      const tall = Math.max(...Companions.regions().map(r => r.height)), seen = [], off = Companions.on('hitRegions', list => seen.push(...list));
+      const played = await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });
+      off();
+      return { played, seen: seen.length, outside: seen.filter(r => r.x + r.width < 0 || r.y + r.height < 0 || r.x > innerWidth || r.y > innerHeight).length,
+        grown: Math.max(...seen.map(r => r.height)) / tall };`);
+    check(duel.played === true && duel.seen > 0 && !duel.outside && duel.grown < 3, 'fights: a duel after a second script tag is fought on the page, at their own size', JSON.stringify(duel));
+    reportLogs(page, 'fights: a second script tag');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+  // Their file takes its time (every request for it waits until Fetch.disable), and the visitor or the page goes on meanwhile.
+  for (const meanwhile of ['hidden', 'destroy']) {
+    const page = await openPage('/web/test/bundle.html');
+    await page.waitFor('return Companions.regions().length === 2;');
+    await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/fights-*.js' }] });
+    await page.eval("window.__shown = 'loading'; Companions.showMe('clawd', 'fight.duel', { with: 'chrome' }).then(r => { __shown = r; }, e => { __shown = String(e); });");
+    const asked = () => page.requests.some(u => /\/fights-[A-Z0-9]+\.js$/.test(u));
+    for (let i = 0; i < 50 && !asked(); i++) await sleep(100);
+    const state = () => page.eval(`const f = window.__test.frames; await new Promise(r => setTimeout(r, 400));
+      return { shown: __shown, hidden: ${SHADOW}.querySelector('canvas').hidden, frames: window.__test.frames - f, on: Companions.regions().length };`);
+    if (meanwhile === 'hidden') {
+      await page.eval("Companions.setOptions({ motion: 'hidden' });");
+      await sleep(200);
+      const loading = await state();
+      check(asked() && loading.shown === 'loading' && loading.hidden && loading.frames === 0, 'fights: Hidden, chosen while a Show me of a duel loads, hides them at once', JSON.stringify(loading));
+      await page.send('Fetch.disable');
+      const answered = await page.waitFor("return __shown !== 'loading';", 5000), after = await state();
+      check(answered && after.shown === false && after.hidden && after.frames === 0, 'fights: and once they are here that duel is not played', JSON.stringify(after));
+      await page.eval("Companions.setOptions({ motion: 'moving' });");
+      check(await page.eval("return await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });") === true, 'fights: in Moving again, the next one is');
+    } else {
+      await page.eval('await Companions.destroy(); await Companions.start();');
+      await page.send('Fetch.disable');
+      const answered = await page.waitFor("return __shown !== 'loading';", 5000);
+      await sleep(500);
+      const after = await state();
+      check(asked() && answered && after.shown === false && after.on === 2 && !after.hidden && after.frames > 0, 'fights: destroy() while a Show me of a duel loads ends it, and the next start goes on', JSON.stringify(after));
+    }
+    reportLogs(page, `fights: ${meanwhile} while they load`);
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+  }
+
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' } });
@@ -877,7 +976,9 @@ try {
     const page = await openPage('/web/test/bundle.html?manual', { ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false, motion: 'still' } });
     await page.waitFor('return window.Companions && Companions.regions().length === 1;');
     await page.eval(`window.__clicks = { page: 0, companion: 0 }; Companions.on('click', () => { window.__clicks.companion++; });
-      addEventListener('click', e => { if (e.target.localName !== 'companions-overlay') window.__clicks.page++; }, true);`);
+      let pressed = false;                                 // (each press once: one on a form's label is a click on its field too)
+      addEventListener('pointerdown', () => { pressed = true; }, true);
+      addEventListener('click', e => { if (pressed && e.target.localName !== 'companions-overlay') { window.__clicks.page++; pressed = false; } }, true);`);
     const [me] = await settled(page), { on, beside } = await pointsOf(page, me);
     check(on && beside, `${label}: its region has room beside it`, JSON.stringify({ me, on, beside }));
     if (on && beside) {
