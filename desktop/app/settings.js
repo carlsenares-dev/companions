@@ -66,6 +66,7 @@ const runtime = await createRuntime({
   designs,
   storage: store.storage,
   languages,
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);

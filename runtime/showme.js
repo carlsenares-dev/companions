@@ -17,7 +17,8 @@
 //                             free spot on screen for it), 'paused' (the runtime isn't running),
 //                             'partner' (nobody to take part, or not that one), 'elsewhere' (it's on
 //                             another screen), 'unknown' (no such key), 'nothing' (nothing came of it),
-//                             'replaced' (a newer Show me took it over) or 'failed' (an error in it, or
+//                             'replaced' (a newer Show me took it over, or somebody picked one of them up or
+//                             took it off while something loaded for it) or 'failed' (an error in it, or
 //                             its partner, ended it, or it had too many and stays off).
 //                             `elsewhere`: ids on screen in another runtime (the desktop's other
 //                             monitors), never brought here as visitors; `puff`: visitors leave in a
@@ -40,7 +41,6 @@ import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/
 import { skyWindowsFit } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
-import * as fights from '../engine/fights.js';
 import { play as playWithPointer } from '../engine/pointer.js';
 import { leaveOver } from './edges.js';
 
@@ -51,17 +51,19 @@ const ROLES = {
   'basketball.catch': 'basketball.throw', // catching: a shooter
   'party.join': 'party.host',             // joining a party: one who throws it
 };
+const FIGHTS = new Set(['fight.duel', 'fight.evil']);   // what needs the fights (fights.js)
 const PARTNER_WAIT = 6000;                // ms a friend has to get ready for an own thing done with it (one walking in needs a few seconds)
 const NAP = 12000;                        // ms of a nap (a click wakes it sooner)
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), barred(id) (failed too often: it stays off), ready(ids), companion(id), started(),
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
+  let turns = 0;                          // which Show me was asked for first, while something loads for one
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
   // ---------- what there is to show ----------
@@ -283,7 +285,7 @@ export function createShowMe(rt) {
     switch (key) {
       case 'home': return rt.run(me, g => acts.goHome(g));
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => fights.duel(gA, gB)));
+      case 'fight.duel': return rt.runPair(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB)));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(together.basketball));
@@ -332,6 +334,7 @@ export function createShowMe(rt) {
   const run = async (id, key, options) => (await play(id, key, options)).played;
 
   async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
+    const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
     if (rt.barred(id)) return no('failed');                    // failed too often: it stays off
@@ -349,11 +352,16 @@ export function createShowMe(rt) {
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
+    const equipped = !FIGHTS.has(key) || !!rt.fights.code || await rt.fights.bring();
     if (rt.destroyed() || !rt.started()) return no('paused');
+    if (!equipped) return no('failed');                        // a fight, and the fights can't be had
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
+    // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.
+    const newer = m => sessions.get(m)?.turn > turn || (m.held && !before.get(m)?.held) || (before.get(m)?.member && !rt.cast.includes(m));
+    if ([me, partner].some(m => m && newer(m))) return no('replaced');
 
-    const session = { me, key, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
+    const session = { me, key, turn, members: new Set([me, partner].filter(Boolean)), played: true, reason: null };
     for (const m of session.members) {
       const older = sessions.get(m);
       if (older) Object.assign(older, { played: false, reason: 'replaced' });
