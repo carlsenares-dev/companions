@@ -684,16 +684,18 @@ pub async fn settings_attach(
 #[tauri::command]
 pub async fn set_on_screen(window: WebviewWindow, id: String, on: bool) -> Result<OnScreen, Refused> {
     // Off the threads the pages' commands share: saving waits for the disk.
-    on_disk(asked_by_settings(&window)?, move |parts| {
-        // No made companion comes or goes meanwhile: nobody who was just deleted appears, and every
-        // overlay knows a new one before it is told to show it.
-        let _still = parts.made.hold();
-        if !parts.is_companion(&id) {
-            return Err(refused(Code::NotFound, format!("{id} is not a companion")));
-        }
-        put_on_screen(parts, &id, on, None)
-    })
-    .await
+    on_disk(asked_by_settings(&window)?, move |parts| switch(parts, &id, on)).await
+}
+
+/// Turns the companion `id` on or off (`set_on_screen`).
+pub(crate) fn switch(parts: &Parts<'_>, id: &str, on: bool) -> Result<OnScreen, Refused> {
+    // No made companion comes or goes meanwhile: nobody who was just deleted appears, and every
+    // overlay knows a new one before it is told to show it.
+    let _still = parts.made.hold();
+    if !parts.is_companion(id) {
+        return Err(refused(Code::NotFound, format!("{id} is not a companion")));
+    }
+    put_on_screen(parts, id, on, None)
 }
 
 /// Puts `id` on screen or takes it off, tells the settings window who is on screen now, and saves

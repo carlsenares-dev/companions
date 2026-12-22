@@ -916,13 +916,17 @@ test('the little ones it splits into stand side by side on its surface, near its
   const all = [[5, 4], [11, 10], [18, 12], [22, 9], [30, 26], [32, 8]].map(([w, h]) => [plainOne('minibits', w, h), one => one]);
   const armed = plainOne('minibits', 11, 10);
   all.push([{ ...armed, id: `${armed.id}-arms`, body: { ...armed.body, arms: { row: 5, color: '#3E8E5A' } } }, one => one]);
+  // (One that is narrow in the first frame of its idle animation and wider in the next.)
+  const breathing = plainOne('minibits', 14, 10), thin = box(8, 10).map(row => `...${row}...`);
+  const cycle = { every: 400, variants: ['thin', 'wide'] }, variants = { thin: { art: thin }, wide: { art: box(14, 10) } };
+  all.push([{ ...breathing, id: `${breathing.id}-breathing`, body: { ...breathing.body, cycle, variants } }, one => one, 14]);
   all.push([bit, () => 2 * S]);
   ENDS.short = [170, 216];                                            // (just wide enough to split at all)
   try {
-    for (const [design, gap] of all) for (const on of ['low', 'short']) {
+    for (const [design, gap, widest = 0] of all) for (const on of ['low', 'short']) {
       const [x1, x2] = ENDS[on], half = design.body.art[0].length / 2, h = design.body.art.length;
       for (const x of [x1 + half, (x1 + x2) / 2, x2 - half]) {
-        let inRow = false, past = 0, w = 0;                               // (w: how wide it's drawn, with its arms)
+        let inRow = false, past = 0, w = widest;                          // (w: how wide it's drawn, with its arms)
         const { wrong } = await play(design, 'idle', 'minibits', { at: [on, x, 'stand'], see: (me, now) => {
           const crowd = [...props].find(q => q.kind === 'minibits');
           if (!w && me.rig) { const own = bounds(me.rig.px); w = own.c1 - own.c0 + 1; }

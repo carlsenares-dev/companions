@@ -1679,6 +1679,12 @@ mod tests {
     fn save(parts: &Parts<'_>, text: &str) {
         made::save(parts, MADE, text, parts.made.now(MADE).rev).unwrap();
     }
+    fn remove(parts: &Parts<'_>) {
+        made::delete(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
+    fn bring_back(parts: &Parts<'_>) {
+        made::restore(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
     const BLUE: &str = r#"{"color":"blue"}"#;
     const GREEN: &str = r#"{"color":"green"}"#;
 
@@ -1709,9 +1715,9 @@ mod tests {
 
         save(parts, &whole(blue, "2")); // another note, the same design
         save(parts, &whole(green, "2"));
-        made::delete(parts, id).unwrap();
+        made::delete(parts, id, 4).unwrap();
         assert!(overlays.cast().is_empty());
-        made::restore(parts, id).unwrap();
+        made::restore(parts, id, 5).unwrap();
 
         // 1 saved, 2 on screen, 3 and 4 saved again, 5 deleted, 6 off the screen, 7 back, 8 on screen again.
         let saved = |rev: u64, text: String| json!({ "type": "madeSaved", "id": id, "rev": rev, "text": text });
@@ -1817,14 +1823,14 @@ mod tests {
                 overlays.shared.lock().cast.get(MADE).map(|m| m.monitor.clone())
             };
             let old = asked();
-            made::delete(parts, MADE).unwrap();
+            remove(parts);
             assert_eq!(answer(old), None);
             // Back before the answer came: it is where it appeared, and only there.
             let old = {
-                made::restore(parts, MADE).unwrap();
+                bring_back(parts);
                 let old = asked();
-                made::delete(parts, MADE).unwrap();
-                made::restore(parts, MADE).unwrap();
+                remove(parts);
+                bring_back(parts);
                 old
             };
             let new = asked();

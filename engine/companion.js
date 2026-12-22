@@ -184,10 +184,15 @@ function measureReach(me, design, reach) {
     const { px, swings = [] } = buildCompanion(design, pose, now), b = bounds(px);
     reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
     reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
-    reach.span ??= [b.c0, b.c1 + 1];
+    if (!sit) reach.span = reach.span ? [Math.min(reach.span[0], b.c0), Math.max(reach.span[1], b.c1 + 1)] : [b.c0, b.c1 + 1];
   }
+  // (What fills a corner of its box is no ball, and most do.)
+  const art = design.body.art, corner = !art || (art[0]?.[0] ?? '.') !== '.' || (art[0]?.at(-1) ?? '.') !== '.';
+  if (corner) return;
   const ball = buildCompanion(design, { ...plain, legs: 'none', armL: 'none', armR: 'none' }, 0), body = ball.px.filter(([, r]) => r >= ball.top);
-  reach.round = Array.from({ length: 15 }, (_, i) => lowestOf(ball, body, (i + 1) * Math.PI / 8)).every(low => Math.abs(low - (ball.bottom + 1)) <= 1);
+  let i = 1;
+  while (i < 16 && Math.abs(lowestOf(ball, body, i * Math.PI / 8) - (ball.bottom + 1)) <= 1) i++;
+  reach.round = i === 16;
 }
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
@@ -244,7 +249,8 @@ function lowestOf(rig, px, angle) {
 // Whether its body, seen from the front, is a ball that rolls smoothly: whichever way it's turned, it
 // reaches as far down as it does standing, give or take a pixel.
 export const isRound = me => drawnReach(me).round;
-// From where to where it's drawn as it stands, arms and all, from its middle (its pixels).
+// From where to where it's drawn as it stands, arms and all and in every frame of its idle animation, from its
+// middle (its pixels).
 export const spanOf = me => drawnReach(me).span || [-me.shapes.normal.bw / 2, me.shapes.normal.bw / 2];
 
 export function spotPoint(me, spot) {
