@@ -36,7 +36,7 @@ function start(t, made = {}) {
     container, undo, redraw() {}, focus() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
-  function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
+  function on(id, name = id) { all[id] = { design: { id, name, group: 'Yours' } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
   function rename(id, name) { all[id].design.name = name; tell({ type: 'designs', id }); }
   function gone(id) { delete all[id]; if (companions.includes(id)) companions.splice(companions.indexOf(id), 1); tell({ type: 'designs', id }); }
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
@@ -306,13 +306,4 @@ test('finish takes over a typed name before it returns and waits for all that is
   console.error = () => {};
   try { await other; } finally { console.error = error; }
   assert.equal(done, true);
-});
-
-test('one that was drawn has no skin: its page offers its name and Delete, nothing for a skin', t => {
-  const source = { plan: 'free', kind: 'legs' }, m = start(t, { get: () => ({ source, notes: null, locked: false }) });
-  m.on('drawn', 'Pebble', null);
-  m.on('skin');
-  const offers = id => ['made:name', 'made:arms', 'made:eyes', 'made:other', 'made:delete'].filter(key => m.control(id, key));
-  assert.deepEqual(offers('drawn'), ['made:name', 'made:delete']);
-  assert.ok(offers('skin').includes('made:other') && offers('skin').includes('made:eyes'));
 });

@@ -1,0 +1,366 @@
+{
+  "id": "floppy",
+  "name": "Clack",
+  "group": "Objects",
+  "about": "A disk from when 1.44 megabytes was a lot, with a label for a face and a shutter it can't leave alone: click, clack. Clack saves you exactly where you stand, and if you walk off, it loads you, and there you are again. It saves itself, too, before it tries anything. Everything it saves is final. Then final 2.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "lBBBBBBBBBBBBBd",
+      "ltAOOOOOOOOOAHd",
+      "lBWWWWWWWWWWWBd",
+      "lBLLLLLLLLLLLBd",
+      "lBWWWWWWWWWWWBd",
+      "lBWWWWWWWWWWWBd",
+      "lBWpWWmWmWWpWBd",
+      "lBLLLLLmLLLLLBd",
+      "lBWWWWWWWWWWWBd",
+      "lBBBBBBBBBBBBBd",
+      "lBbbbbbbbbbbbBd",
+      "lBbIIIIIIISbbBd",
+      "lBbIEEISSSSbbBd",
+      "lBbIEEISSSSbbBd",
+      "lBbIEEISSSsbbd.",
+      "lBbISSSSSSsbd.."
+    ],
+    "palette": {
+      "l": "#66748F",
+      "B": "#3E4960",
+      "d": "#29314A",
+      "b": "#323B50",
+      "t": "#29314A",
+      "H": "#1B2133",
+      "W": "#FBF8F0",
+      "L": "#CFDCEB",
+      "A": "#FBF8F0",
+      "O": "#FF8A3C",
+      "p": "#FFB9A6",
+      "m": "#2A2F45",
+      "I": "#F2F5F9",
+      "S": "#CBD3DE",
+      "s": "#98A3B4",
+      "E": "#5E6880",
+      "q": "#6E4A3A",
+      "n": "#A2745A"
+    },
+    "main": "B",
+    "paint": ["l","B","d","b","t"],
+    "tones": {"B":0,"l":0.14,"d":-0.12,"b":-0.06,"t":-0.12},
+    "eyes": {"style":"bead","w":2,"h":3,"at":[[4,3],[9,3]],"iris":"#2A2F45","white":"#8497C4"},
+    "arms": {"style":"none","row":9},
+    "legs": {"style":"none","length":0},
+    "head": {"cols":[3,11],"top":0},
+    "clothesRow": 9,
+    "variants": {
+      "open1": {
+        "art": [
+          "lBBBBBBBBBBBBBd",
+          "ltAOOOOOOOOOAHd",
+          "lBWWWWWWWWWWWBd",
+          "lBLLLLLLLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWpWWmWmWWpWBd",
+          "lBLLLLLmLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBBBBBBBBBBBBBd",
+          "lBbbbbbbbbbbbBd",
+          "lBbqIIIIIIISbBd",
+          "lBbqIEEISSSSbBd",
+          "lBbqIEEISSSSbBd",
+          "lBbqIEEISSSsbd.",
+          "lBbbISSSSSSsd.."
+        ],
+        "piece": true
+      },
+      "open2": {
+        "art": [
+          "lBBBBBBBBBBBBBd",
+          "ltAOOOOOOOOOAHd",
+          "lBWWWWWWWWWWWBd",
+          "lBLLLLLLLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWpWWmWmWWpWBd",
+          "lBLLLLLmLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBBBBBBBBBBBBBd",
+          "lBbbbbbbbbbbbBd",
+          "lBbqqIIIIIIISBd",
+          "lBbqnIEEISSSSBd",
+          "lBbqqIEEISSSSBd",
+          "lBbqqIEEISSSsd.",
+          "lBbbbISSSSSSd.."
+        ],
+        "piece": true
+      },
+      "open3": {
+        "art": [
+          "lBBBBBBBBBBBBBd",
+          "ltAOOOOOOOOOAHd",
+          "lBWWWWWWWWWWWBd",
+          "lBLLLLLLLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWpWWmWmWWpWBd",
+          "lBLLLLLmLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBBBBBBBBBBBBBd",
+          "lBbbbbbbbbbbbBd",
+          "lBbqqqqIIIIIIBd",
+          "lBbqnqqIEEISSBd",
+          "lBbqqnqIEEISSBd",
+          "lBbqqqqIEEISSd.",
+          "lBbbbbbISSSSd.."
+        ]
+      },
+      "bare": {
+        "art": [
+          "lBBBBBBBBBBBBBd",
+          "ltAOOOOOOOOOAHd",
+          "lBWWWWWWWWWWWBd",
+          "lBLLLLLLLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWpWWmWmWWpWBd",
+          "lBLLLLLmLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBBBBBBBBBBBBBd",
+          "lBbbbbbbbbbbbBd",
+          "lBbqqqqbbbbbbBd",
+          "lBbqnqqbbbbbbBd",
+          "lBbqqnqbbbbbbBd",
+          "lBbqqqqbbbbbbd.",
+          "lBbbbbbbbbbbd.."
+        ]
+      },
+      "lift1": {
+        "art": [
+          "lBBBBBBBBBBBBBd",
+          "ltAOOOOOOOOOAHd",
+          "lBWWWWWWWWWWWBd",
+          "lBLLLLLLLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWWWWWWWWWWWBd",
+          "lBWpWWmWmWWpWBd",
+          "lBLLLLLmLLLLLBd",
+          "lBWWWWWWWWWWWBd",
+          "lBBBBBBBBBBBBBd",
+          "lBbbbbbbbbbbbBd",
+          "lBbqqIIIIIIISBd",
+          "lBbqnIEEISSSSBd",
+          "lBbqqIEEISSSSBd",
+          "lBbqqIEEISSSsd.",
+          "lBbbbISSSSSSd.."
+        ],
+        "piece": true
+      },
+      "shutter": {"art":["IIIIIIIS","IEEISSSS","IEEISSSS","IEEISSSs","ISSSSSSs"],"eyes":[],"piece":true}
+    },
+    "side": {
+      "art": [
+        "lBBBBBBBBBBBBBd",
+        "ltAOOOOOOOOOAHd",
+        "lBWWWWWWWWWWWBd",
+        "lBLLLLLLLLLLLBd",
+        "lBWWWWWWWWWWWBd",
+        "lBWWWWWWWWWWWBd",
+        "lBWWWpWWmWmWpBd",
+        "lBLLLLLLLmLLLBd",
+        "lBWWWWWWWWWWWBd",
+        "lBBBBBBBBBBBBBd",
+        "lBbbbbbbbbbbbBd",
+        "lBbIIIIIIISbbBd",
+        "lBbIEEISSSSbbBd",
+        "lBbIEEISSSSbbBd",
+        "lBbIEEISSSsbbd.",
+        "lBbISSSSSSsbd.."
+      ],
+      "eyes": [[6,3],[11,3]],
+      "head": {"cols":[3,11],"top":0},
+      "back": {"col":0,"rows":[3,11]},
+      "variants": {
+        "open1": {
+          "art": [
+            "lBBBBBBBBBBBBBd",
+            "ltAOOOOOOOOOAHd",
+            "lBWWWWWWWWWWWBd",
+            "lBLLLLLLLLLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWpWWmWmWpBd",
+            "lBLLLLLLLmLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBBBBBBBBBBBBBd",
+            "lBbbbbbbbbbbbBd",
+            "lBbqIIIIIIISbBd",
+            "lBbqIEEISSSSbBd",
+            "lBbqIEEISSSSbBd",
+            "lBbqIEEISSSsbd.",
+            "lBbbISSSSSSsd.."
+          ]
+        },
+        "open2": {
+          "art": [
+            "lBBBBBBBBBBBBBd",
+            "ltAOOOOOOOOOAHd",
+            "lBWWWWWWWWWWWBd",
+            "lBLLLLLLLLLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWpWWmWmWpBd",
+            "lBLLLLLLLmLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBBBBBBBBBBBBBd",
+            "lBbbbbbbbbbbbBd",
+            "lBbqqIIIIIIISBd",
+            "lBbqnIEEISSSSBd",
+            "lBbqqIEEISSSSBd",
+            "lBbqqIEEISSSsd.",
+            "lBbbbISSSSSSd.."
+          ]
+        },
+        "open3": {
+          "art": [
+            "lBBBBBBBBBBBBBd",
+            "ltAOOOOOOOOOAHd",
+            "lBWWWWWWWWWWWBd",
+            "lBLLLLLLLLLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWpWWmWmWpBd",
+            "lBLLLLLLLmLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBBBBBBBBBBBBBd",
+            "lBbbbbbbbbbbbBd",
+            "lBbqqqqIIIIIIBd",
+            "lBbqnqqIEEISSBd",
+            "lBbqqnqIEEISSBd",
+            "lBbqqqqIEEISSd.",
+            "lBbbbbbISSSSd.."
+          ]
+        },
+        "bare": {
+          "art": [
+            "lBBBBBBBBBBBBBd",
+            "ltAOOOOOOOOOAHd",
+            "lBWWWWWWWWWWWBd",
+            "lBLLLLLLLLLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWWWWWWWWWBd",
+            "lBWWWpWWmWmWpBd",
+            "lBLLLLLLLmLLLBd",
+            "lBWWWWWWWWWWWBd",
+            "lBBBBBBBBBBBBBd",
+            "lBbbbbbbbbbbbBd",
+            "lBbqqqqbbbbbbBd",
+            "lBbqnqqbbbbbbBd",
+            "lBbqqnqbbbbbbBd",
+            "lBbqqqqbbbbbbd.",
+            "lBbbbbbbbbbbd.."
+          ]
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [15,16,0],
+    "squash": [15,16,0],
+    "stretch": [15,16,0],
+    "side": [15,16,0],
+    "sideSquash": [15,16,0],
+    "tall": [15,16,0],
+    "lean": [15,16,0],
+    "lie": [15,16,0],
+    "sideLie": [15,16,0]
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "totter",
+    "travel": ["driveslot"],
+    "attack": "bindit",
+    "sleep": "writeprotect",
+    "idle": ["savepoint","clickclack","finalfinal"],
+    "no": ["lean"]
+  },
+  "skins": {
+    "clear": {
+      "label": "See-through",
+      "colors": {
+        "l": "#D9F4F2",
+        "B": "#A9DDDD",
+        "d": "#76B9BF",
+        "b": "#93CDD0",
+        "t": "#5E9FA8",
+        "H": "#E9FBFA",
+        "W": "#FFFFFF",
+        "L": "#D3ECEE",
+        "A": "#FFFFFF",
+        "O": "#FF6FA5",
+        "p": "#FFC1D6",
+        "m": "#1F4A55",
+        "q": "#6E4A3A",
+        "n": "#A2745A"
+      },
+      "eyes": {"iris":"#1F4A55"}
+    },
+    "seven": {
+      "label": "Disk 7 of 11",
+      "colors": {
+        "l": "#D8D3C4",
+        "B": "#BEB7A4",
+        "d": "#958D79",
+        "b": "#A8A08C",
+        "t": "#7F7764",
+        "H": "#5D5747",
+        "W": "#FFFFFF",
+        "L": "#E4DFD2",
+        "A": "#FFFFFF",
+        "O": "#2F6FD0",
+        "p": "#E9D3C4",
+        "m": "#3B3A36"
+      },
+      "eyes": {"iris":"#3B3A36"}
+    },
+    "glow": {
+      "label": "Glow in the dark",
+      "colors": {
+        "l": "#C8FF8A",
+        "B": "#8FEB4E",
+        "d": "#4FB53A",
+        "b": "#6BD044",
+        "t": "#3B8F33",
+        "H": "#E9FFD0",
+        "W": "#17202B",
+        "L": "#2B3A48",
+        "A": "#17202B",
+        "O": "#B26BFF",
+        "p": "#5B3F8A",
+        "m": "#C8FF8A",
+        "I": "#4B5563",
+        "S": "#363F4D",
+        "s": "#262D38",
+        "E": "#10151C"
+      },
+      "eyes": {"iris":"#C8FF8A"}
+    },
+    "rescue": {
+      "label": "Emergency disk",
+      "colors": {
+        "l": "#FF7D6B",
+        "B": "#E23B36",
+        "d": "#A82230",
+        "b": "#C02B33",
+        "t": "#8A1A2A",
+        "H": "#6A1222",
+        "W": "#FFFFFF",
+        "L": "#FFD9D3",
+        "A": "#FFFFFF",
+        "O": "#FFD23F",
+        "p": "#FFB3A6",
+        "m": "#5A1020"
+      },
+      "eyes": {"iris":"#5A1020"}
+    }
+  }
+}

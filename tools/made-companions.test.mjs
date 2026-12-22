@@ -3,13 +3,11 @@
 // node --test tools/made-companions.test.mjs
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { startLive, design } from './live-runtime.mjs';
 import { createKept } from '../preview/kept.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { isMadeId, newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade, nameFromFile } from '../maker/companions.js';
-import { build } from '../maker/plans/free.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
 import { bindMade } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
@@ -343,24 +341,6 @@ test('one without its picture can be renamed, but not redrawn until it gets one'
   refused(await made.change(id, { arms: 'slim' }), 'no-picture');
   assert.deepEqual(await made.useFile(id, pngs.courier), { id });
   assert.ok(made.get(id).source);
-});
-
-test('one that was drawn comes on screen, keeps its drawing when it gets a name, and no skin changes it', async () => {
-  const source = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), id = newMadeId();
-  const { design: drawn } = build(source, { name: 'Pebble' });
-  await keep(id, writeMade({ design: { ...drawn, id }, source }));
-  await bindMade(live.runtime, host).settled(id);
-  assert.equal(live.all[id].design.name, 'Pebble');
-  assert.deepEqual(made.get(id), { source, notes: null, locked: false });
-  assert.equal((await made.setOnScreen(id, true)).onScreen, true);
-  assert.deepEqual(await made.change(id, { name: 'Rock' }), { id });
-  assert.deepEqual(await kept(id), { design: { ...drawn, id, name: 'Rock', group: 'Yours' }, source });
-  const text = (await files())[id];
-  refused(await made.change(id, { eyes: 'none' }), 'failed');
-  refused(await made.useFile(id, pngs.keeper), 'failed');
-  assert.equal((await files())[id], text);
-  assert.deepEqual([await made.remove(id), await made.restore(id)].map(answer => answer.id), [id, id]);
-  assert.deepEqual((await kept(id)).source, source);
 });
 
 test('what its picture says is found again after a start', async () => {

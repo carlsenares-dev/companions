@@ -4,11 +4,8 @@
 //
 //   const stage = createStage(element, { check, onRefused, onFailed, onState, label })
 //   stage.show(design)             returns the design's number, which the answers name
-//   stage.drop()                   the newest one can't be shown: those that aren't in the frame yet don't come any more,
-//                                  and the one that is there goes on. Returns that one's number (0: none is)
 //   stage.play(key)                a move now (a Show me key): resolves to { played, reason }
 //   stage.wear({ hat, skin })
-//   stage.blink()                  it shuts its eyes once, now, long enough to be seen
 //   stage.ground('light' | 'dark' | 'checkered')
 //   stage.tour(on)                 the tour that repeats; without it, it plays unless the system asks for less motion
 //   stage.rest(on)                 covered by something, or in the background: nothing is drawn, and of the designs
@@ -36,7 +33,6 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   let frame = null, number = 0, ready = false, gone = false;
   let count = 0, answered = 0;                                 // the newest design's number, and the last one with an answer
   let waiting = null, sending = false, sentAt = -SPACING;      // the design to send next: { n, text }
-  let checking = null;                                         // the one that is being checked, as long as it's wanted
   let onIt = null, good = null, again = null;                  // what this frame has, what was drawn, and what to begin with
   let bringing = 0;                                            // the number of the one it begins with, until that has its answer
   let told = 0;                                                // the newest design a frame has said something about
@@ -135,30 +131,25 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     pump();
     return n;
   }
-  function drop() {
-    waiting = checking = null;
-    return (onIt ?? again ?? good)?.n ?? 0;
-  }
-  // The newest one goes out, SPACING after the one before; whatever came in between, during its check or
-  // during a rest, is left out.
+  // The newest one goes out, SPACING after the one before; whatever came in between, or during a rest, is
+  // left out.
   async function pump() {
     if (sending || !waiting || !open()) return;
     sending = true;
     const early = sentAt + SPACING - performance.now();
     if (early > 0) await new Promise(done => setTimeout(done, early));
     if (waiting && open()) {
-      const next = checking = waiting, at = number;
+      const next = waiting, at = number;
       waiting = null;
       try {
         const checked = await check(JSON.parse(next.text));
-        if (checking !== next || waiting) { /* it isn't the newest any more */ }
-        else if (at === number && open()) send({ n: next.n, text: JSON.stringify(checked.design) });
+        if (at === number && open()) send({ n: next.n, text: JSON.stringify(checked.design) });
         else waiting ??= next;                                 // (another frame meanwhile, or a rest: after that)
       } catch (e) {
-        if (!gone && checking === next && newest(next.n)) onRefused({ design: next.n, code: String(e?.code ?? 'unreadable'), text: String(e?.message ?? e), notes: [] });
+        if (!gone && newest(next.n)) onRefused({ design: next.n, code: String(e?.code ?? 'unreadable'), text: String(e?.message ?? e), notes: [] });
       }
     }
-    sending = false; checking = null;
+    sending = false;
     if (gone) return;
     pump(); ask();
   }
@@ -227,9 +218,8 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   load(null);
 
   return {
-    show, drop, play,
+    show, play,
     wear: ({ hat = 'none', skin = 'original' } = {}) => keep('wear', { hat, skin }),
-    blink() { if (ready && !gone) put('blink'); },
     ground: look => keep('ground', { look }),
     tour: on => keep('tour', { on: !!on }),
     rest(on) { wantsRest = !!on; rested(); },

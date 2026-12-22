@@ -1,0 +1,281 @@
+{
+  "id": "ahuizotl",
+  "name": "Ahuizotl",
+  "group": "Mythology",
+  "about": "The water dog of the old Aztec stories, with wet, spiky fur and a hand at the end of his tail. He's a good dog. The hand is another matter: it waves at everybody, plays tricks behind his back and pulls things out of the water that aren't his. They're only borrowed. He sleeps holding his own hand.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...s..s.s..s...",
+      ".bb.sBsBsBs.bb.",
+      "beeb.BBBBB.beeb",
+      "beeBBBhBhBBBeeb",
+      ".bBllhBBBhllBb.",
+      "..BlllBBBlllB..",
+      ".sBlllBBBlllBs.",
+      "..BlllBlBlllB..",
+      ".sBBllNNNllBBs.",
+      "..BBlllNlllBB..",
+      "...bllmmmllb...",
+      "..sbBlllllBbs..",
+      "...BBlllllBB...",
+      "..sBBlllllBBs..",
+      "...bBBlllBBb..."
+    ],
+    "palette": {
+      "B": "#1E5479",
+      "b": "#153D5C",
+      "s": "#2E77A0",
+      "h": "#6CC1DC",
+      "l": "#B7DCE3",
+      "e": "#E39A78",
+      "N": "#131C27",
+      "m": "#5E8894",
+      "M": "#6B2C36",
+      "T": "#1E5479",
+      "t": "#153D5C",
+      "H": "#F0AC84",
+      "q": "#CB7F5C",
+      "O": "#F0AC84",
+      "o": "#CB7F5C"
+    },
+    "main": "B",
+    "behind": [
+      [
+        13,
+        -3,
+        [
+          "..H.H.H",
+          "..H.H.H",
+          "..HHHHH",
+          ".HHHHHH",
+          "..HHHHq",
+          "...HHq.",
+          "...TT..",
+          "...TT..",
+          "...TT..",
+          "...tTT.",
+          "....TT.",
+          "....TT.",
+          "...tTT.",
+          "..tTT..",
+          ".TTTT..",
+          "TTTTt.."
+        ]
+      ]
+    ],
+    "keep": ["l", "N", "m", "M", "e", "H", "q", "O", "o"],
+    "eyes": { "style": "bead", "at": [[3, 5], [10, 5]], "w": 2, "h": 3, "iris": "#10202E", "white": "#FFFFFF" },
+    "legs": {
+      "style": "block",
+      "cols": [4, 9],
+      "width": 2,
+      "length": 3,
+      "art": ["BB", "OO", "OO"],
+      "sideArt": ["BB", "OO", "OO"]
+    },
+    "head": { "cols": [2, 12], "top": 1 },
+    "clothesRow": 11,
+    "mouths": [[7, 10]],
+    "nose": [7, 8],
+    "variants": {
+      "smile": {
+        "art": [
+          "...s..s.s..s...",
+          ".bb.sBsBsBs.bb.",
+          "beeb.BBBBB.beeb",
+          "beeBBBhBhBBBeeb",
+          ".bBllhBBBhllBb.",
+          "..BlllBBBlllB..",
+          ".sBlllBBBlllBs.",
+          "..BlllBlBlllB..",
+          ".sBBllNNNllBBs.",
+          "..BBlllNlllBB..",
+          "...blmMMMmlb...",
+          "..sbBlllllBbs..",
+          "...BBlllllBB...",
+          "..sBBlllllBBs..",
+          "...bBBlllBBb..."
+        ]
+      },
+      "oops": {
+        "art": [
+          "...s..s.s..s...",
+          ".bb.sBsBsBs.bb.",
+          "beeb.BBBBB.beeb",
+          "beeBBBhBhBBBeeb",
+          ".bBllhBBBhllBb.",
+          "..BlllBBBlllB..",
+          ".sBlllBBBlllBs.",
+          "..BlllBlBlllB..",
+          ".sBBllNNNllBBs.",
+          "..BBlllNlllBB..",
+          "...bllMMMllb...",
+          "..sbBlllllBbs..",
+          "...BBlllllBB...",
+          "..sBBlllllBBs..",
+          "...bBBlllBBb..."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".........s..s.s...",
+        "..........sBsB.s..",
+        "........bbb.BBBB..",
+        ".......bBeebBllBB.",
+        "........beebllllB.",
+        ".......sBbbBllllB.",
+        "........BBBBllllll",
+        ".......sBBBBBBllNN",
+        "..s..s..BBBBBlllll",
+        ".sBsBBsBBBBBBllmm.",
+        "sBhBBhBBhBBBBBll..",
+        "BBBBBBBBBBBBll....",
+        "BBBBBBBBBBBlll....",
+        "bBBBBBBBBBBll.....",
+        ".bBBllllllBb......"
+      ],
+      "eyes": [[13, 4]],
+      "eye": { "w": 2, "h": 3 },
+      "legs": [1, 8],
+      "head": { "cols": [9, 16], "top": 1 },
+      "mouths": [[15, 9]],
+      "nose": [16, 7],
+      "tail": {
+        "at": [1.5, 11],
+        "angle": 128,
+        "art": ["TT", "TT", "TT", "TT", "TT", "tT", "TT", "TT", "TT"],
+        "tip": { "angle": 52, "art": ["..TT..", "..HH..", ".HHHH.", "HHHHHq", "HHHHH.", ".H.H.H", ".H.H.H"] }
+      },
+      "variants": {
+        "smile": {
+          "art": [
+            ".........s..s.s...",
+            "..........sBsB.s..",
+            "........bbb.BBBB..",
+            ".......bBeebBllBB.",
+            "........beebllllB.",
+            ".......sBbbBllllB.",
+            "........BBBBllllll",
+            ".......sBBBBBBllNN",
+            "..s..s..BBBBBlllll",
+            ".sBsBBsBBBBBBlMMm.",
+            "sBhBBhBBhBBBBBll..",
+            "BBBBBBBBBBBBll....",
+            "BBBBBBBBBBBlll....",
+            "bBBBBBBBBBBll.....",
+            ".bBBllllllBb......"
+          ]
+        },
+        "nap": {
+          "art": [
+            "...........s..s.s....",
+            "............sBsB.s...",
+            "..........bbb.BBBB...",
+            "...s..s..bBeebBllBB..",
+            "..sBsBBs..beebllllB..",
+            ".sBhBBhBsBbbBBllllB..",
+            ".BBBBBBBBBBBBBBlllll.",
+            "BBBBBBBBBBBBBBBBllNN.",
+            "BBBBBBBBBBsBBBBlllll.",
+            "bBBBBBBBBBBBBBBllmm..",
+            "bOObBllllllBOOOOOO..."
+          ],
+          "eyes": [[15, 4]],
+          "legs": [],
+          "tail": false
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "handwalk",
+    "travel": ["tailpull"],
+    "no": ["lean"],
+    "attack": "tailflick",
+    "sleep": "handheld",
+    "idle": ["tailears", "pooldip"],
+    "pace": 1.05
+  },
+  "skins": {
+    "mosaic": {
+      "label": "Turquoise mosaic",
+      "colors": {
+        "B": "#25A79B",
+        "b": "#177A78",
+        "s": "#7FE3D0",
+        "h": "#C9FFF0",
+        "l": "#F2EEDC",
+        "e": "#D8433B",
+        "T": "#25A79B",
+        "t": "#177A78",
+        "H": "#F5C445",
+        "q": "#C98F22",
+        "O": "#F5C445",
+        "o": "#C98F22",
+        "N": "#3A1D24",
+        "m": "#B9A98A"
+      }
+    },
+    "stone": {
+      "label": "Carved in stone",
+      "colors": {
+        "B": "#8C8A85",
+        "b": "#66645F",
+        "s": "#A9A7A0",
+        "h": "#C9C6BD",
+        "l": "#BDBAB1",
+        "e": "#B5533F",
+        "T": "#8C8A85",
+        "t": "#66645F",
+        "H": "#B5B2A9",
+        "q": "#85827B",
+        "O": "#B5B2A9",
+        "o": "#85827B",
+        "N": "#3D3B38",
+        "m": "#7D7A74",
+        "M": "#4A4744"
+      }
+    },
+    "codex": {
+      "label": "Painted book",
+      "colors": {
+        "B": "#F1E3C2",
+        "b": "#C9A46C",
+        "s": "#C8402F",
+        "h": "#F7D354",
+        "l": "#FFF7E4",
+        "e": "#2C9C93",
+        "T": "#F1E3C2",
+        "t": "#C9A46C",
+        "H": "#C8402F",
+        "q": "#8F2A22",
+        "O": "#C8402F",
+        "o": "#8F2A22",
+        "N": "#2A1C1A",
+        "m": "#2A1C1A"
+      }
+    },
+    "night": {
+      "label": "Lake at night",
+      "colors": {
+        "B": "#16193F",
+        "b": "#0D0F2B",
+        "s": "#3E45A0",
+        "h": "#F6F1C4",
+        "l": "#59639F",
+        "e": "#8E7BE0",
+        "T": "#16193F",
+        "t": "#0D0F2B",
+        "H": "#F6F1C4",
+        "q": "#C9BE84",
+        "O": "#F6F1C4",
+        "o": "#C9BE84",
+        "N": "#05060F",
+        "m": "#2A2F63"
+      }
+    }
+  }
+}

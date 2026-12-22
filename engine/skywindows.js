@@ -160,7 +160,7 @@ function drawBehind(me, now, alpha = 1, tint = me.tint) {
   const own = me.tint;
   Object.assign(me, { alpha, tint });
   drawCompanion(me, now);
-  Object.assign(me, { alpha: 0, tint: own, bbox: null, hit: null });
+  Object.assign(me, { alpha: 0, tint: own, bbox: null });
 }
 
 // ---------- the row ----------

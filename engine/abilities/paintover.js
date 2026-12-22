@@ -42,8 +42,7 @@ export function coat(me, key, holdMs, paintLook = null) {
     const fade = (now - state.fadeFrom) / FADE;
     return fade <= 0 || 0.75 * hash(c + 50, r + 50, 11) + 0.25 * clamp(f, 0, 1) > fade;
   };
-  // (What only its own skin has, a hat it draws on, keeps its color where the paint has none for it.)
-  look.color = (tag, c, r, now) => (painted(c, r, now) && (paint.has?.(tag) ?? true) ? paint : own).color(tag, c, r, now);
+  look.color = (tag, c, r, now) => (painted(c, r, now) ? paint : own).color(tag, c, r, now);
   // Its skin's sparkles and shines come with the paint, while most of it is on.
   Object.defineProperty(look, 'fx', { get: () => {
     const fade = (clockNow() - state.fadeFrom) / FADE;

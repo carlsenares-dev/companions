@@ -169,7 +169,7 @@ function linesAt(shown, size) {
 // empty) or, without that, the front's. Those of another drawing than the one shown (the front's on a
 // side view, or on a look of another size) keep their size: their places are brought over in
 // proportion and moved inside. What still sticks out of the drawing is left off.
-export function partsOn(body, profile, w, h) {
+function partsOn(body, profile, w, h) {
   const own = profile?.hanging?.parts, parts = own || body.hanging?.parts;
   if (!parts?.length) return [];
   const from = (own && profile.art) || body.art, w0 = from[0].length, h0 = from.length;

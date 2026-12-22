@@ -15,6 +15,7 @@
  "corner",
  "lag",
  "loose-shadow",
+ "almost",
  "clawd",
  "chrome",
  "terminal",
@@ -45,6 +46,8 @@
  "bat",
  "ghost",
  "baby-dragon",
+ "pigeon",
+ "mantis-shrimp",
  "zombie",
  "skeleton",
  "slime",
@@ -55,6 +58,8 @@
  "odd-sock",
  "origami",
  "cassette",
+ "matryoshka",
+ "floppy",
  "santa",
  "elf",
  "krampus",
@@ -121,5 +126,10 @@
  "wolpertinger",
  "nessie",
  "ratatoskr",
- "chicken-hut"
+ "chicken-hut",
+ "heinzel",
+ "kratt",
+ "blue-jackal",
+ "kappa",
+ "ahuizotl"
 ]

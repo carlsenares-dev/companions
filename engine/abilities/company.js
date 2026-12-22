@@ -11,7 +11,7 @@
 
 import { clockNow } from '../clock.js';
 import { wait, rand, chance, clamp, isCurrent, still } from '../core.js';
-import { cast, setShape } from '../companion.js';
+import { cast, setShape, spotScale } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -47,22 +47,36 @@ export const sameSurface = (a, b) => !!(a.anchor && b.anchor) && baseOf(a.anchor
 // letter's sender), hooks.playWith(me, friends, asOne(([g, ...gs]) => ...)).
 export { asOne } from '../pointer.js';
 
+// How far from its middle that place beside it is (screen pixels). `guest`: who is to stand there. When that one is
+// drawn at a bigger scale its own width, front or side, counts too, or it would stand over it.
+export function besideBy(me, guest = null) {
+  const near = (me.shape.bw / 2 + 12) * me.s, s = guest ? scaleThere(me, guest) : me.s;
+  if (s <= me.s) return near;
+  return Math.max(near, me.shape.bw / 2 * me.s + (Math.max(guest.shapes.normal.bw, guest.shapes.side.bw) / 2 + 1) * s);
+}
+const scaleThere = (me, guest) => (me.anchor ? spotScale(guest, { ledge: baseOf(me.anchor) }) : guest.s);
 // A place beside it on its surface, on one of these `sides` of it (1 right, -1 left): the first with room, or null.
-function roomAt(me, sides) {
-  const base = me.anchor && baseOf(me.anchor), q = base?.geom(), s = me.s, off = (me.shape.bw / 2 + 12) * s;
+// `guest`: who is to stand there (see besideBy).
+function roomAt(me, sides, guest = null) {
+  const at = placesBy(me, guest), d = at && sides.find(one => me.x + one * at.off >= at.lo && me.x + one * at.off <= at.hi);
+  return d ? { ledge: at.base, dx: me.x + d * at.off - at.x1, rest: 'stand' } : null;
+}
+// How far off that is, and from where to where on its surface somebody can stand; null when it stands on nothing just now.
+function placesBy(me, guest) {
+  const base = me.anchor && baseOf(me.anchor), q = base?.geom();
   if (!q) return null;
-  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s;
-  const d = sides.find(one => me.x + one * off >= lo && me.x + one * off <= hi);
-  return d ? { ledge: base, dx: me.x + d * off - q.x1, rest: 'stand' } : null;
+  const s = guest ? Math.max(me.s, scaleThere(me, guest)) : me.s;
+  return { base, x1: q.x1, off: besideBy(me, guest), lo: q.x1 + 9 * s, hi: (base === FLOOR ? castleLeft() : q.x2) - 9 * s };
 }
 
 // A place beside it on its surface, `side` of it (1 right, -1 left), or the other side when there's
-// no room; null when it stands on nothing just now.
-export function beside(me, side) {
-  const place = roomAt(me, [side, -side]), base = me.anchor && baseOf(me.anchor), q = base?.geom(), s = me.s;
-  if (place || !q) return place;
-  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s;
-  return { ledge: base, dx: clamp(me.x, lo, hi) - q.x1, rest: 'stand' };
+// no room; null when it stands on nothing just now. For a `guest` (see besideBy) without room on either
+// side it's as far off as the surface goes.
+export function beside(me, side, guest = null) {
+  const place = roomAt(me, [side, -side], guest), at = !place && placesBy(me, guest);
+  if (!at) return place;
+  const { lo, hi } = at, x = guest && hi > lo ? (hi - me.x > me.x - lo ? hi : lo) : clamp(me.x, lo, hi);
+  return { ledge: at.base, dx: x - at.x1, rest: 'stand' };
 }
 
 // Friends side by side across the top of one that stays standing: where each sits (of its width from its middle, for
