@@ -509,9 +509,10 @@ test('a long one that turns goes over its corners, not into the ground, and does
 test('a ball turns by the way it goes, side-on too, and what isn\'t one rolls on the ground', async () => {
   // How far it turned for each pixel of its way, and how far it was from the ground at most (its pixels).
   const roll = async (design, side) => {
-    let first = null, last = null, off = 0;
+    let started = false, first = null, last = null, off = 0;
     const { wrong } = await play({ ...design, moves: { ...design.moves, walk: 'roll' } }, 'walk', 'roll', { see: me => {
-      if (!last && side && me.view !== 'side') { setShape(me, 'side', 'side', -1); snapShape(me); }
+      if (side && !started) { setShape(me, 'side', 'side', -1); snapShape(me); setShape(me, 'normal', 'front'); }   // (turning back as it sets off)
+      started = true;
       if (me.rotAround !== 'center') return;
       if (me.rot) off = Math.max(off, Math.abs(me.jump / S - groundLift(me, me.rot)));
       if (me.pose.legs === 'none' && (!last || Math.abs(me.rot) > Math.abs(last.rot))) first ??= last = { x: me.x, rot: me.rot }, last = { x: me.x, rot: me.rot };

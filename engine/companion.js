@@ -237,11 +237,12 @@ function lowestOf(rig, px, angle) {
   }
   return lowest;
 }
-// Whether its body is a ball that rolls smoothly: whichever way it's turned, it reaches as far down (a hat
-// aside) as it does standing, give or take a pixel.
+// Whether its body, seen from the front, is a ball that rolls smoothly: whichever way it's turned, it
+// reaches as far down as it does standing, give or take a pixel.
 export function isRound(me) {
-  const { px, top, bottom } = me.rig, body = px.filter(([, r]) => r >= top);
-  for (let i = 1; i < 16; i++) if (Math.abs(lowestOf(me.rig, body, i * Math.PI / 8) - (bottom + 1)) > 1) return false;
+  const pose = { ...restPose(), ...me.shapes.normal, legs: 'none', armL: 'none', armR: 'none', view: 'front', face: 1, extra: me.look.extra, outfit: { body: 'none', head: 'none' } };
+  const rig = buildCompanion(me.look.design || me.design, pose, 0), body = rig.px.filter(([, r]) => r >= rig.top);
+  for (let i = 1; i < 16; i++) if (Math.abs(lowestOf(rig, body, i * Math.PI / 8) - (rig.bottom + 1)) > 1) return false;
   return true;
 }
 

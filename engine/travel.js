@@ -165,7 +165,7 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     await wait(200, g);
     p.legs = 'walk'; p.stride = 0;
   }
-  let ball = null, radius = 0;                                // (known once it's drawn without its legs)
+  const ball = rolls && isRound(me), radius = (ball ? me.shape.bh : (me.target.bw + me.target.bh) / 2) * me.s / 2;
   let last = clockNow(), legT = 0, legB = false;
   while (Math.abs(goal - dx) > 0.5) {
     await tick(g);
@@ -176,8 +176,6 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     if (!geo) return false;
     me.x = geo.x1 + dx; me.y = geo.y;
     if (rolls) {                                                // a ball rolls: it turns by the distance covered
-      ball ??= isRound(me);
-      radius ||= (ball ? me.shape.bh : (me.shape.bw + me.shape.bh) / 2) * me.s / 2;
       me.rot += stepX / radius;
       if (!ball) me.jump = groundLift(me, me.rot) * me.s;       // (any other shape goes over its corners, none of them into the ground)
       continue;
