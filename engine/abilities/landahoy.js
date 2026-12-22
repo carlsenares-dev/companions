@@ -22,6 +22,7 @@ import { free, beside, sameSurface } from './company.js';
 import { itsTurn } from './nowandthen.js';
 import { seat } from './hitchhike.js';
 import { CARGO, dip, gullFlies, gullProp, paperHat, placeOf, seaProp, spray, waterAt } from './whaleparts.js';
+import { asLongAs, everyFrame, holding, placeOn } from './footing.js';
 
 const AGAIN = 3 * 60000;         // with a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // who's nearer than this, its squares
@@ -130,7 +131,7 @@ export async function voyage([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, q = F.pose, s = me.s;
   standHere(me); standHere(F);
   if (!me.anchor || !F.anchor) return;
-  let water = null, hat = null, flag = null, riding = false;
+  let water = null, hat = null, flag = null, riding = null;
   try {
     const side = Math.sign(F.x - me.x) || 1, by = beside(me, side, F);
     if (me.face !== side) setShape(me, 'normal', 'front', side);
@@ -142,22 +143,23 @@ export async function voyage([g, gF]) {
     pulse(F, 'squash');
     await wait(180, gF);
     F.anchor = null; F.moving = true; F.dest = null;
-    await hopTo(() => lookout(me), gF);
-    riding = true;
+    riding = holding(F);
+    const [sea, seaF] = asLongAs([g, gF], riding);          // (the trip is over when somebody else puts the friend somewhere)
+    await hopTo(() => lookout(me), seaF);
     const ride = () => { const at = lookout(me); F.x = at.x; F.y = at.y; F.rot = me.rot * 0.7; };
     ride();
-    await Promise.all([dip(g), animate(240, gF, ride)]);
+    await Promise.all([dip(sea), animate(240, seaF, ride)]);
     setShape(F, 'normal', 'front', me.face);
     hat = { kind: 'paperhat', owner: F, off: 6, drawFront(now) { const at = seat(F); paperHat(at.x, at.y - hat.off * F.s + F.s, F.s, now); } };
     props.add(hat);
-    await animate(260, gF, t => { ride(); hat.off = 6 * (1 - easeOut(t)); });
+    await animate(260, seaF, t => { ride(); hat.off = 6 * (1 - easeOut(t)); });
     water = waters(me);
     p.eyes = 'center';
-    await sail(g, water.sea, water.isle, ride, {
+    await sail(sea, water.sea, water.isle, ride, {
       waves: on => { q.eyes = on ? 'wide' : 'center'; },
       land: async go => {
         q.eyes = 'wide';
-        const said = say(gF, 'Land!', 900).catch(() => {});
+        const said = say(seaF, 'Land!', 900).catch(() => {});
         await go(900, () => {});
         await said;
         q.eyes = 'center';
@@ -165,13 +167,12 @@ export async function voyage([g, gF]) {
     });
     // There they are.
     F.rot = 0;
-    for (const eyes of ['left', 'right', 'center']) { p.eyes = q.eyes = eyes; await wait(300, g); }
+    for (const eyes of ['left', 'right', 'center']) { p.eyes = q.eyes = eyes; await animate(300, sea, ride); }
     const to = () => spotPoint(F, home);
     if (!to()) return;
     let last = to();
-    await hopTo(() => (last = to() || last), gF);
+    await hopTo(() => (last = to() || last), seaF);
     if (!to()) return;
-    riding = false;
     F.moving = false;
     arrive(F, home);
     const out = Math.sign(F.x - me.x) || 1, x = F.x + out * (F.shape.bw / 2 + 2) * F.s - (out < 0 ? 6 * s : 0);
@@ -189,8 +190,8 @@ export async function voyage([g, gF]) {
     for (const prop of [water?.sea, water?.isle, hat, flag]) if (prop) props.delete(prop);
     Object.assign(me, { jump: 0, rot: 0 });
     p.eyes = 'center';
-    if (isCurrent(gF) || riding) F.rot = 0;
-    if (isCurrent(gF)) { q.eyes = 'center'; if (!riding) F.moving = false; }
+    if (isCurrent(gF) || riding?.()) F.rot = 0;
+    if (isCurrent(gF)) { q.eyes = 'center'; if (!riding?.()) F.moving = false; }
   }
 }
 
@@ -218,20 +219,21 @@ async function alone(g) {
         p.eyes = 'center';
       },
     });
-    for (const eyes of ['left', 'right', 'center']) { p.eyes = eyes; bird.dir = eyes === 'left' ? -1 : eyes === 'right' ? 1 : dir; await wait(300, g); }
+    for (const eyes of ['left', 'right', 'center']) { p.eyes = eyes; bird.dir = eyes === 'left' ? -1 : eyes === 'right' ? 1 : dir; await animate(300, g, ride); }
     // The captain goes ashore, where there's room for that.
     const q = baseOf(me.anchor).geom(), off = (me.shape.bw / 2 + 8) * s;
     if (q) {
-      const out = [dir, -dir].find(d => me.x + d * off > q.x1 + 6 * s && me.x + d * off < q.x2 - 6 * s) || dir, x = clamp(me.x + out * off, q.x1 + 6 * s, q.x2 - 6 * s);
-      await gullFlies(g, bird, () => ({ x, y: me.y }), 600, 1.5);
-      Object.assign(bird, { x, y: me.y, look: 'sit', dir: out });
+      const out = [dir, -dir].find(d => me.x + d * off > q.x1 + 6 * s && me.x + d * off < q.x2 - 6 * s) || dir, x = clamp(me.x + out * off, q.x1 + 6 * s, q.x2 - 6 * s), ashore = placeOn(baseOf(me.anchor), x, me.y);
+      await gullFlies(g, bird, ashore, 600, 1.5);
+      Object.assign(bird, { look: 'sit', dir: out });
+      const sits = everyFrame(g, () => Object.assign(bird, ashore()));
       p.eyes = out > 0 ? 'right' : 'left';
       flag = flagProp(me, x + (out > 0 ? 6 : -11) * s);
-      await plant(g, flag, x + out * 8 * s);
+      await plant(sits, flag, x + out * 8 * s);
       bird.look = 'call';
-      await wait(500, g);
+      await wait(500, sits);
       bird.look = 'sit'; p.eyes = 'closed';
-      await wait(1000, g);
+      await wait(1000, sits);
       p.eyes = 'center';
     }
     const gone = { x: bird.x + dir * 60 * s, y: Math.max(-10 * s, me.y - 60 * s) };

@@ -94,23 +94,28 @@ export default {
       await animate(ms * 0.55, g, t => at(0.52 * easeOut(t), full * 1.5 * easeOut(t)));
       p.eyes = 'wide';
       await wait(300, g);
-      await animate(ms * 0.6, g, t => at(0.52 * (1 - t * t), full * (1.5 - 2.5 * t * t)));
-      at(0, 0);
-      standing();
-      pulse(me, 'squash');
-      fx.burst(me.x, me.y, me.s, ['#EDE7DF', '#D8CFC2'], 6, 5, 0, 280);
-      await settingOff(g, start, stood, async g => {
-        await wait(260, g);
-        p.eyes = 'down';
-        await wait(260, g);
-        // More of them.
-        await stick(g, 1, 240);
-        await stick(g, 2, 200);
-        p.eyes = 'center';
-        await wait(300, g);
-      });
-      folded();
-      await animate(ms, g, t => at(t, full * 3 * t));
+      // (Unless there's nothing left to come back to: then it flies on from there.)
+      const back = !start || start.geom();
+      if (back) {
+        await animate(ms * 0.6, g, t => at(0.52 * (1 - t * t), full * (1.5 - 2.5 * t * t)));
+        at(0, 0);
+        standing();
+        pulse(me, 'squash');
+        fx.burst(me.x, me.y, me.s, ['#EDE7DF', '#D8CFC2'], 6, 5, 0, 280);
+        await settingOff(g, start, stood, async g => {
+          await wait(260, g);
+          p.eyes = 'down';
+          await wait(260, g);
+          // More of them.
+          await stick(g, 1, 240);
+          await stick(g, 2, 200);
+          p.eyes = 'center';
+          await wait(300, g);
+        });
+        folded();
+      }
+      const [t0, r0] = back ? [0, 0] : [0.52, 1.5];
+      await animate(ms, g, t => at(lerp(t0, 1, t), full * lerp(r0, 3, t)));
       at(1, 0);
       standing();
       p.eyes = 'wide';

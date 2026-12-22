@@ -41,12 +41,19 @@ export function holding(F) {
   return () => F.moving && F.anchor === anchor && F.dest === dest;
 }
 
-// The run token g for a part of a move in which it stays at at() ({ x, y }, or null: where it is): it's put there every
-// frame, before the move goes on.
-export const keptAt = (g, at) => stoppable(g, () => {
-  const q = isCurrent(g) && at();
+// Whether a surface is still where it was when this was called: ends a move that can't go along (asLongAs).
+export function unmoved(ledge) {
+  const at = placeOn(ledge, 0, 0);
+  return () => Math.abs(at().x) + Math.abs(at().y) < 3;
+}
+
+// The run token g for a part of a move in which fn() is called every frame, before the move goes on.
+export const everyFrame = (g, fn) => stoppable(g, () => { if (isCurrent(g)) fn(); return false; });
+
+// The same for a part in which it stays at at() ({ x, y }, or null: where it is).
+export const keptAt = (g, at) => everyFrame(g, () => {
+  const q = at();
   if (q) { g.me.x = q.x; g.me.y = q.y; }
-  return false;
 });
 
 // The first part of a way to travel, while it still stands on the surface it leaves (`start`, at from(): placeOn):

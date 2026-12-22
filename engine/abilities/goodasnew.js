@@ -19,6 +19,7 @@ import { friendNear, nextTo } from './gentlefive.js';
 import { seat } from './hitchhike.js';
 import { itsTurn } from './nowandthen.js';
 import { CROWN, FLOWERS, NOTE, NOTE_BITS, butterfly, inside, recycles, rim, thing, toss } from './binparts.js';
+import { everyFrame } from './footing.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const KEEPS = 9000;              // how long the friend keeps the crown on (ms)
@@ -56,10 +57,10 @@ export async function remade([g, gF]) {
     pulse(me, 'stretch');
     const crown = put(CROWN, rim(me).x, rim(me).y);
     q.eyes = 'up';
-    const c = { x: crown.x, y: crown.y };
-    await animate(520, g, t => { crown.y = c.y - 9 * s * easeOut(t); crown.x = rim(me).x; });
+    const over = t => { crown.x = rim(me).x; crown.y = rim(me).y - 9 * s * easeOut(t); };
+    await animate(520, g, over);
     for (let i = 0; i < 5; i++) fx.star(crown.x + rand(-6, 6) * s, crown.y - rand(-1, 7) * s, 380 + i * 70);
-    await wait(420, g);
+    await animate(420, g, () => over(1));
     p.variant = null; p.eyes = side > 0 ? 'right' : 'left';
     await toss(g, crown, () => { const at = seat(F); return { x: at.x, y: at.y + F.s }; }, 560, 4);
     props.delete(crown);
@@ -106,14 +107,14 @@ async function alone(g) {
     // One flower, and another one.
     p.variant = 'open'; p.eyes = 'up';
     const places = [[0, 7], [-3.5, 4.5], [3.5, 5], [-0.2, 3.2]], flowers = [];
+    g = everyFrame(g, () => flowers.forEach((f, k) => { const at = rim(me); f.x = at.x + places[k][0] * s; f.y = at.y + (10 - f.up) * s; }));
     for (const [i, [dx, up]] of places.entries()) {
       const flower = thing(me, FLOWERS[i], me.x, me.y, { front: false });
       things.push(flower); flowers.push(flower);
       flower.clip = inside(me);
       flower.up = 0;
-      const all = () => flowers.forEach((f, k) => { const at = rim(me); f.x = at.x + places[k][0] * s; f.y = at.y + (10 - f.up) * s; });
       pulse(me, 'stretch');
-      await animate(360, g, t => { flower.up = (up + 3) * easeOut(t) + Math.sin(t * Math.PI) * 1.2; all(); });
+      await animate(360, g, t => { flower.up = (up + 3) * easeOut(t) + Math.sin(t * Math.PI) * 1.2; });
       fx.star(flower.x, flower.y - 9 * s, 420);
       await wait(130, g);
     }
@@ -130,18 +131,18 @@ async function alone(g) {
       if (t > 0.4) p.eyes = dir > 0 ? 'right' : 'left';
     });
     p.eyes = 'down';
-    await animate(1100, g, () => { fly.px = butterfly(clockNow() / 3); });
+    const sits = { x: fly.x - me.x, y: fly.y - me.y }, flutter = (dx, dy, slow = 1) => Object.assign(fly, { px: butterfly(clockNow() / slow), x: me.x + sits.x + dx, y: me.y + sits.y + dy });
+    await animate(1100, g, () => flutter(0, 0, 3));
     // That tickles.
     p.eyes = 'closed';
-    await animate(620, g, t => { me.jump = -Math.sin(t * Math.PI / 2) * 1.2 * s; me.rot = -0.1 * dir * t; if (t > 0.5) p.eyes = 'up'; });
-    const off = { x: fly.x, y: fly.y };
+    await animate(620, g, t => { me.jump = -Math.sin(t * Math.PI / 2) * 1.2 * s; me.rot = -0.1 * dir * t; flutter(0, 0, 3); if (t > 0.5) p.eyes = 'up'; });
     p.eyes = 'closed';
     pulse(me, 'stretch');
     for (const f of flowers) for (let i = 0; i < 9; i++) fx.emit({ kind: 'square', x: f.x + rand(-3, 3) * s, y: f.y - rand(6, 10) * s, vx: (dir * rand(2, 16) + rand(-6, 6)) * s, vy: -rand(4, 18) * s, g: 16 * s, life: rand(900, 1700), size: rand(0.6, 1.1), color: pick(['#FF6FA5', '#FFB3CF', '#3EB6F2', '#B58CF0', '#FFFFFF', '#FFE27A']), fade: 1, wobble: true });
     for (const f of flowers) props.delete(f);
     await animate(900, g, t => {
       me.jump = -1.2 * s * Math.max(0, 1 - t * 5); me.rot = 0.12 * dir * Math.max(0, 1 - t * 3);
-      fly.px = butterfly(clockNow()); fly.x = off.x + dir * 40 * s * easeOut(t); fly.y = off.y - (26 * t + 4 * Math.sin(t * 14)) * s; fly.alpha = Math.min(1, (1 - t) * 4);
+      flutter(dir * 40 * s * easeOut(t), -(26 * t + 4 * Math.sin(t * 14)) * s); fly.alpha = Math.min(1, (1 - t) * 4);
     });
     p.variant = null;
     p.eyes = 'center';

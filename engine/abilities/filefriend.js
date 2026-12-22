@@ -18,6 +18,7 @@ import * as fx from '../particles.js';
 import { friendNear, nextTo } from './gentlefive.js';
 import { standIn } from './standin.js';
 import { SHADE_OFF, edgeOf, insideProp, openUp, shut, bump, paper } from './folderparts.js';
+import { asLongAs, holding, placeOn } from './footing.js';
 
 const AGAIN = 3 * 60000;                               // a friend at most once in this long (ms), at normal activity
 const PAPER = '#FFF6E0', INK = '#4A4038';
@@ -32,11 +33,12 @@ export function divider(letter, color = '#D9534A', w = 9) {
 // How far a friend has to go down to be all gone, hat and all (me.sink: 1 is its body and legs).
 const wholeOf = F => (F.rig ? -F.rig.hatTop : F.shape.bh + F.shape.leg + 6) / (F.shape.bh + F.shape.leg) + 0.05;
 
-export async function filed([g, gF]) {
+export async function filed(gs) {
+  let [g, gF] = gs;
   const me = g.me, F = gF.me, p = me.pose, f = F.pose, s = me.s;
   standHere(me); standHere(F);
   if (!me.anchor || !F.anchor) return;
-  let card = null, hat = null;
+  let card = null, hat = null, out = false;
   const tab = { up: 0 }, shade = { on: null };
   // Over the opening: where they go in and come out.
   const mouth = () => { const e = edgeOf(me); return { x: e.x, y: e.y }; };
@@ -46,7 +48,7 @@ export async function filed([g, gF]) {
     await wait(300, g);
     if (!(await nextTo(g, F))) return;
     setShape(me, 'normal', 'front');
-    const there = Math.sign(F.x - me.x) || 1, home = { ...F.anchor };
+    const there = Math.sign(F.x - me.x) || 1;
     p.eyes = there > 0 ? 'right' : 'left'; f.eyes = there > 0 ? 'left' : 'right';
     await wait(250, g);
     openUp(me);
@@ -54,13 +56,17 @@ export async function filed([g, gF]) {
     await wait(450, g);
     // In they go.
     f.eyes = 'wide';
+    const back = placeOn(baseOf(F.anchor), F.x, F.y);              // (where they stood)
     F.moving = true;
+    // (It's over for both when somebody else puts them somewhere. As long as they're down in it, they go where it goes.)
+    const held = holding(F);
+    [g, gF] = asLongAs([g, gF], () => { if (held() && F.sink > 0) inside(); return out || held(); });
     pulse(F, 'squash');
     await wait(140, gF);
-    const from = { x: F.x, y: F.y }, high = 9 * s, s0 = F.s, sIn = Math.max(1, Math.min(F.s, Math.floor(12 * s / F.shapes.normal.bw) || 1));
-    await animate(480, gF, t => { const q = mouth(); F.x = lerp(from.x, q.x, t); F.y = lerp(from.y, q.y, t) - 4 * high * t * (1 - t); F.s = t > 0.5 ? Math.max(sIn, s0 - 1) : s0; });
+    const high = 9 * s, s0 = F.s, sIn = Math.max(1, Math.min(F.s, Math.floor(12 * s / F.shapes.normal.bw) || 1));
+    await animate(480, gF, t => { const a = back(), q = mouth(); F.x = lerp(a.x, q.x, t); F.y = lerp(a.y, q.y, t) - 4 * high * t * (1 - t); F.s = t > 0.5 ? Math.max(sIn, s0 - 1) : s0; });
     const whole = wholeOf(F);
-    await animate(200, gF, t => { inside(); F.sink = whole * t * t; });
+    await animate(200, gF, t => { F.sink = whole * t * t; });
     F.alpha = 0;
     for (let k = 0; k < 3; k++) paper(me, 0.8);
     pulse(me, 'squash');
@@ -86,7 +92,6 @@ export async function filed([g, gF]) {
     openUp(me);
     // Up they come, with something on their head.
     const low = F.shape.bh + F.shape.leg < 10, peek = low ? 0.12 : 0.35;             // (how far down a low one stays, to be seen at all)
-    inside();
     F.alpha = 1; F.sink = whole; f.eyes = 'closed';
     hat = { kind: 'lampshade', owner: me, at: null, turn: 0, drawFront(now) {
       const q = shade.on ? shade.on() : null;
@@ -100,26 +105,25 @@ export async function filed([g, gF]) {
     props.add(hat);
     const top = () => F.y - F.jump + (F.sink > 0 ? F.sink * (F.shape.bh + F.shape.leg) * F.s : 0) + (F.rig ? F.rig.hatTop : -(F.shape.bh + F.shape.leg)) * F.s + (low ? 1 : 2) * s;
     shade.on = () => ({ x: F.x, y: top() });
-    await animate(300, gF, t => { inside(); F.sink = lerp(whole, peek, t); });
+    await animate(300, gF, t => { F.sink = lerp(whole, peek, t); });
     await wait(450, gF);
     f.eyes = 'left'; await wait(300, gF);
     f.eyes = 'right'; await wait(300, gF);
     f.eyes = 'center'; await wait(350, gF);
     p.eyes = 'up';
     // Out, back to where they stood.
-    const back = () => { const q = baseOf(home).geom(); return q ? { x: q.x1 + home.dx, y: q.y } : from; };
-    const out = { x: F.x, y: F.y };
-    await animate(140, gF, t => { inside(); F.sink = peek * (1 - t); });
+    await animate(140, gF, t => { F.sink = peek * (1 - t); });
     F.sink = 0;
-    await animate(480, gF, t => { const q = back(); F.x = lerp(out.x, q.x, t); F.y = lerp(out.y, q.y, t) - 4 * high * t * (1 - t); if (t > 0.5) F.s = s0; });
+    await animate(480, gF, t => { const a = mouth(), q = back(); F.x = lerp(a.x, q.x, t); F.y = lerp(a.y, q.y, t) - 4 * high * t * (1 - t); if (t > 0.5) F.s = s0; });
+    out = true;
     F.moving = false;
     pulse(F, 'squash');
     f.eyes = p.eyes = 'center';
     p.eyes = there > 0 ? 'right' : 'left'; f.eyes = 'up';
     await wait(700, gF);
     // The lampshade goes back to where it belongs. Wherever that is.
-    const a = { x: F.x, y: top() }, t0 = { t: 0 };
-    shade.on = () => { const q = mouth(), t = t0.t; return { x: lerp(a.x, q.x, t), y: lerp(a.y, q.y + 5 * s, t) - 4 * 7 * s * t * (1 - t) }; };
+    const up = top() - F.y, t0 = { t: 0 };
+    shade.on = () => { const q = mouth(), t = t0.t; return { x: lerp(F.x, q.x, t), y: lerp(F.y + up, q.y + 5 * s, t) - 4 * 7 * s * t * (1 - t) }; };
     f.eyes = there > 0 ? 'left' : 'right';
     await animate(430, g, t => { t0.t = t; });
     shade.on = null;
@@ -132,8 +136,8 @@ export async function filed([g, gF]) {
   } finally {
     if (card) props.delete(card);
     if (hat) props.delete(hat);
-    if (isCurrent(g)) { Object.assign(p, { variant: null, eyes: 'center', armL: 'side', armR: 'side' }); setShape(me, 'normal', 'front'); }
-    if (isCurrent(gF)) {
+    if (isCurrent(gs[0])) { Object.assign(p, { variant: null, eyes: 'center', armL: 'side', armR: 'side' }); setShape(me, 'normal', 'front'); }
+    if (isCurrent(gs[1])) {
       F.sink = 0; F.alpha = 1; F.moving = false; f.eyes = 'center';
       const q = F.anchor && baseOf(F.anchor).geom();
       if (q) { F.s = spotScale(F, F.anchor); F.x = q.x1 + F.anchor.dx; F.y = q.y; }

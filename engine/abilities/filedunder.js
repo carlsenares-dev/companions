@@ -2,10 +2,10 @@
 // it over A, thinks about that, and no: B. In it goes, down go the dividers, shut, and a pat. In a duel the other one is
 // handed back out, with a label on: B.
 
-import { env, wait, animate, lerp, clamp, isCurrent, easeOut } from '../core.js';
+import { env, wait, animate, lerp, isCurrent, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { miteTo } from '../acts.js';
-import { baseOf } from '../travel.js';
+import { shove } from './weapons.js';
 import { props } from '../stage.js';
 import { letterPx } from './commandline.js';
 import * as fx from '../particles.js';
@@ -32,11 +32,8 @@ export default {
       for (const i of [2, 1, 0]) { await animate(duel ? 60 : 130, g, t => { up[i] = easeOut(t); }); pulse(me, 'squash'); if (!duel) await wait(90, g); }
       await coming;
       // Up to it, and it has it by a feeler.
-      const base = me.anchor && baseOf(me.anchor), geo = base?.geom(), x0 = me.x, x1 = geo ? clamp(mite.x - dir * 10 * s, geo.x1 + 6 * s, geo.x2 - 6 * s) : x0;
-      me.moving = true;
-      try { await animate(240, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 2 * s * t * (1 - t); }); }
-      finally { if (isCurrent(g)) { me.moving = false; me.jump = 0; } }
-      if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
+      await shove(g, () => mite.x - dir * 10 * s, 240, t => t, t => { me.jump = 4 * 2 * s * t * (1 - t); });
+      me.jump = 0;
       p[dir > 0 ? 'armR' : 'armL'] = 'up';
       const from = { x: mite.x, y: mite.y }, s0 = mite.s, small = Math.max(1, Math.round(s0 * (duel ? 0.6 : 0.8)));
       mite.ledge = null;
@@ -102,6 +99,7 @@ export default {
     } finally {
       props.delete(cards);
       if (label) props.delete(label);
+      if (isCurrent(g)) me.jump = 0;
       if (isCurrent(g)) Object.assign(p, { variant: null, armL: 'side', armR: 'side' });
     }
     p.eyes = 'center';

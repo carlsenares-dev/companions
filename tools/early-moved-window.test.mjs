@@ -55,7 +55,7 @@ async function played(id, key, { friend = null, change = null, which = 'here', a
       await world.play(FRAME);
       frames.push(all.map(o => {
         const q = Object.fromEntries(world.screen.surfaces.map(l => [l.id, { x: o.x - l.x1, y: o.y - l.y, w: l.x2 - l.x1 }]));
-        return { q, on: (o.anchor || o.dest) && baseOf(o.anchor || o.dest).id, x: o.x, seen: o.alpha > 0.5, up: o.jump, tall: (o.shape.bh + o.shape.leg) * o.s, half: o.shape.bw * o.s / 2 };
+        return { q, on: (o.anchor || o.dest) && baseOf(o.anchor || o.dest).id, x: o.x, seen: o.alpha > 0.5, walks: !move.travel && o.moving && !!o.along, up: o.jump, tall: (o.shape.bh + o.shape.leg) * o.s, half: o.shape.bw * o.s / 2 };
       }));
     }
     await world.play(500);
@@ -91,7 +91,7 @@ async function movedUnder(id, key, friend) {
       const who = i ? 'the friend' : 'it', places = Object.fromEntries(['here', 'there'].map(l => [l, whole.frames.map(f => f[i]).filter(f => stands(f, l)).map(f => f.q[l].x)]));
       const late = lasting(got.frames, at + 1, n => {
         const f = got.frames[n][i], was = whole.frames[Math.min(n, whole.frames.length - 1)][i], ledge = ['here', 'there'].find(l => stands(was, l));
-        if (!f.seen || !ledge) return null;
+        if (!f.seen || !ledge || f.walks) return null;                 // (walking over to a friend is travel.js's: it turns round first, and hops after its window)
         const q = f.q[ledge], off = Math.max(Math.abs(q.y), -q.x, q.x - q.w);
         if (off > f.tall) return `${who} is ${Math.round(off)} off`;
         const near = Math.min(...places[ledge].map(x => Math.abs(x - q.x)));

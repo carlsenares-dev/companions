@@ -8,7 +8,7 @@
 
 import { clockNow } from '../clock.js';
 import { wait, animate, tick, lerp, clamp, chance, rand, pick, isCurrent, easeInOut } from '../core.js';
-import { pulse, spotPoint } from '../companion.js';
+import { pulse } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
@@ -20,6 +20,7 @@ import { friendNear, nextTo } from './gentlefive.js';
 import { itsTurn } from './nowandthen.js';
 import { apart, breath, foxLeaps, foxProp, frostProp, inABlaze, steam } from './foxparts.js';
 import { foxOut } from './foxaway.js';
+import { footing } from './footing.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const tags = Object.fromEntries([...'YyhOoRM'].map(k => [k, '@' + k]));
@@ -42,15 +43,15 @@ YYYy
 ..Y.
 `, tags, -2, 0);
 
-// The fox as a scarf, in front of everybody: from x to x2 (its tail's end first) at the height y.
+// The fox as a scarf, in front of everybody: from x to x2 (its tail's end first) at the height y, which at() gives.
 function scarfProp(me, at) {
-  const scarf = { kind: 'scarf', owner: me, ...at, drawFront(now) {
-    const s = me.s, dir = Math.sign(scarf.x2 - scarf.x) || 1, n = Math.max(3, Math.round(Math.abs(scarf.x2 - scarf.x) / s)), X = Math.round(scarf.x), Y = Math.round(scarf.y + Math.sin(now / 500) * 0.4 * s), px = [];
+  const scarf = { kind: 'scarf', owner: me, drawFront(now) {
+    const { x, x2, y } = at(), s = me.s, dir = Math.sign(x2 - x) || 1, n = Math.max(3, Math.round(Math.abs(x2 - x) / s)), X = Math.round(x), Y = Math.round(y + Math.sin(now / 500) * 0.4 * s), px = [];
     for (let c = 0; c < n; c++) px.push([dir > 0 ? c : -c - 1, 0, '@O'], [dir > 0 ? c : -c - 1, 1, c % 5 === 2 ? '@O' : '@o'], [dir > 0 ? c : -c - 1, 2, '@R']);
     blit(px, X, Y, s, now, me.look);
     const low = Math.max(4, Math.floor((me.y - Y) / s) - 1), tail = TAIL.filter(([, row]) => row < low);        // (it doesn't hang down to the ground)
     blit(dir > 0 ? tail : mirror(tail), X + dir * 2 * s, Y, s, now, me.look);
-    blit(dir > 0 ? HEAD : mirror(HEAD), Math.round(scarf.x2), Y + s, s, now, me.look);
+    blit(dir > 0 ? HEAD : mirror(HEAD), Math.round(x2), Y + s, s, now, me.look);
   } };
   props.add(scarf);
   return scarf;
@@ -60,6 +61,7 @@ export async function lent([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, q = F.pose, s = me.s;
   standHere(me); standHere(F);
   if (!me.anchor || !F.anchor) return;
+  const own = footing(me);
   let fox = null, frost = null, scarf = null, snowOn = F, shivers = F, over = false;
   // It snows on one of them, and that one shivers, until it's warm again.
   const weather = async () => {
@@ -78,17 +80,19 @@ export async function lent([g, gF]) {
     }
   };
   const visit = async () => {
-    const side = Math.sign(F.x - me.x) || 1, home = me.x;
+    const side = Math.sign(F.x - me.x) || 1;
     p.eyes = side > 0 ? 'right' : 'left'; q.eyes = 'up';
     await wait(900, g);
     q.eyes = 'wide';
     await wait(1100, g);
     // Off it goes, and round the friend's neck.
     await inABlaze(g, () => { apart(me, true); frost = frostProp(me); fox = foxProp(me, me.x, me.y - 4 * s); fox.dir = side; fox.frame = 'run1'; }, 420);
-    const neck = Math.min(mouthOf(F).y + s, F.y - (F.shape.leg + 2.5) * F.s), half = Math.min(13, F.shape.bw / 2 + 1) * F.s;
-    await foxLeaps(g, fox, () => ({ x: F.x, y: neck + 4 * s }), 460, 7);
+    const neck = Math.max(F.y - mouthOf(F).y - s, (F.shape.leg + 2.5) * F.s), half = Math.min(13, F.shape.bw / 2 + 1) * F.s;      // (how high its neck is)
+    await foxLeaps(g, fox, () => ({ x: F.x, y: F.y - neck + 4 * s }), 460, 7);
     props.delete(fox);
-    scarf = scarfProp(me, { x: F.x - side * half, x2: F.x + side * half, y: neck });
+    let shared = 0;
+    const low = Math.min(neck, 7 * s);
+    scarf = scarfProp(me, () => ({ x: lerp(F.x - side * half, me.x - side * 6 * s, shared), x2: F.x + side * half, y: F.y - lerp(neck, low, shared) }));
     snowOn = null; shivers = null;
     pulse(F, 'squash');
     q.eyes = 'closed';
@@ -105,13 +109,12 @@ export async function lent([g, gF]) {
     p.eyes = side > 0 ? 'right' : 'left';
     await wait(600, g);
     // It hops over, as close as it gets, and there's fox enough for both.
-    const close = F.x - side * (F.shape.bw / 2 * F.s + 5.5 * s), low = Math.max(neck, me.y - 7 * s), n = Math.max(1, Math.round(Math.abs(close - me.x) / s / 5));
+    const close = F.x - side * (F.shape.bw / 2 * F.s + 5.5 * s) - me.x, n = Math.max(1, Math.round(Math.abs(close) / s / 5));
     shivers = null;
-    me.moving = true;
-    for (let i = 0, x0 = me.x; i < n; i++) await animate(210, g, t => { me.x = lerp(x0, close, (i + t) / n); me.jump = 3 * s * Math.sin(t * Math.PI); });
+    for (let i = 0; i < n; i++) await animate(210, g, t => { own.by(close * (i + t) / n); me.jump = 3 * s * Math.sin(t * Math.PI); });
     me.jump = 0;
     snowOn = null;
-    await animate(520, g, t => { const k = easeInOut(t); scarf.x = lerp(F.x - side * half, me.x - side * 6 * s, k); scarf.y = lerp(neck, low, k); });
+    await animate(520, g, t => { shared = easeInOut(t); });
     steam(me);
     p.eyes = 'closed';
     pulse(me, 'squash');
@@ -123,9 +126,8 @@ export async function lent([g, gF]) {
     p.eyes = 'center'; q.eyes = side > 0 ? 'left' : 'right';
     props.delete(scarf);
     await inABlaze(g, () => { props.delete(frost); apart(me, false); }, 480);
-    for (let i = 0, x0 = me.x; i < n; i++) await animate(210, g, t => { me.x = lerp(x0, home, (i + t) / n); me.jump = 2.5 * s * Math.sin(t * Math.PI); });
+    for (let i = 0; i < n; i++) await animate(210, g, t => { own.by(close * (1 - (i + t) / n)); me.jump = 2.5 * s * Math.sin(t * Math.PI); });
     me.jump = 0;
-    me.moving = false;
     pulse(F, 'stretch');
     q.eyes = 'center';
     await wait(500, g);
@@ -137,9 +139,8 @@ export async function lent([g, gF]) {
     over = true;
     for (const prop of [fox, frost, scarf]) if (prop) props.delete(prop);
     apart(me, false);
-    const at = me.anchor && spotPoint(me, me.anchor);
-    if (at && me.moving) me.x = at.x;
-    Object.assign(me, { rot: 0, jump: 0, moving: false });
+    own.by(0);
+    Object.assign(me, { rot: 0, jump: 0 });
     p.eyes = 'center';
     if (isCurrent(gF)) { F.rot = 0; q.eyes = 'center'; }
   }

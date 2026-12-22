@@ -17,6 +17,7 @@ import * as fx from '../particles.js';
 import { FIRE, middleOf } from './fireroll.js';
 import { apart, breath, embers, foxLeaps, foxProp, frostProp, inABlaze, steam } from './foxparts.js';
 import { itsTurn } from './nowandthen.js';
+import { asLongAs, unmoved } from './footing.js';
 
 const FAR = 34;                  // how far from the world the fox runs, its squares
 
@@ -34,6 +35,7 @@ function sparkProp(me, x, y) {
 export async function foxOut(g) {
   const me = g.me, p = me.pose, s = me.s, base = baseOf(me.anchor), geom = base.geom();
   if (!geom) return;
+  [g] = asLongAs([g], unmoved(base));                                 // (the fox runs about on it: over when it's moved)
   // How far the fox can run: on this surface, on the screen, with all four paws.
   const [a, b] = onScreen(me, s, geom.x1 + 8 * s, geom.x2 - 8 * s), lo = Math.max(a, me.x - FAR * s), hi = Math.min(b, me.x + FAR * s);
   const side = hi - me.x > me.x - lo ? 1 : -1, end = d => (d > 0 ? Math.max(hi, me.x) : Math.min(lo, me.x)), y = me.y;

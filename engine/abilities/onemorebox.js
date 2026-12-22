@@ -9,7 +9,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, tick, lerp, clamp, easeInOut } from '../core.js';
-import { pulse, spotPoint } from '../companion.js';
+import { pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -18,6 +18,7 @@ import { restingX } from './anybody.js';
 import { itsTurn } from './nowandthen.js';
 import { blow } from './spout.js';
 import { CARGO, DUST, boxesProp, dip, gullFlies, gullProp, placeOf } from './whaleparts.js';
+import { everyFrame, footing } from './footing.js';
 
 // What comes, the first one first: how wide and how high it is (its squares), and its two shades.
 const MORE = [[4, 3, '#FF8A80', '#E5564B'], [6, 4, '#FFC266', '#F09A2E'], [8, 5, '#FFE37A', '#EDC23C'], [11, 5, '#8EDB8B', '#55B65A'], [14, 6, '#B79BF0', '#8E6CDB']]
@@ -49,8 +50,7 @@ export default {
     if (n < 2 || !itsTurn(me, 'onemorebox', 8, 16)) return;
     standHere(me);
     // How far it can go to either side, from where it stands (which moves along with its window).
-    const base = baseOf(me.anchor), dir = me.face || 1, spot = me.anchor, at = { x: me.x, y: me.y };
-    const home = () => Object.assign(at, spotPoint(me, spot)), under = off => { const { x, y } = home(); me.x = x + clamp(off, lo, hi); me.y = y; };
+    const base = baseOf(me.anchor), dir = me.face || 1, own = footing(me), under = off => own.by(clamp(off, lo, hi));
     const lo = Math.min(0, Math.max(-5 * s, restingX(me, base, me.x - 5 * s) - me.x)), hi = Math.max(0, Math.min(5 * s, restingX(me, base, me.x + 5 * s) - me.x));
     const tower = [], prop = boxesProp(me, tower, { front: true });
     let bird = null, sway = 0, top = null;
@@ -66,7 +66,6 @@ export default {
     };
     me.rotAround = 'center';
     try {
-      me.moving = true;
       p.eyes = 'up';
       await balance(200);
       for (let i = 0; i < n; i++) {
@@ -99,9 +98,8 @@ export default {
       bird = gullProp(me, { x: clamp(top.x - dir * 60 * s, -8 * s, env.W + 8 * s), y: Math.max(8 * s, top.y - 12 * s) });
       await gullFlies(g, bird, () => top, 850, 1);
       bird.look = 'sit'; bird.dir = dir;
-      Object.assign(bird, { x: top.x, y: top.y });
       p.eyes = 'up';
-      await wait(620, g);
+      await balance(620, () => Object.assign(bird, { x: top.x, y: top.y }));
       // That was one too many.
       p.eyes = 'wide';
       const far = tower.length > 3 ? 0.95 : 1.15;
@@ -167,21 +165,22 @@ export default {
       p.eyes = 'up';
       await gullFlies(g, bird, seat, 700, 1);
       bird.look = 'sit'; bird.dir = dir;
-      Object.assign(bird, seat());
+      const sits = everyFrame(g, () => Object.assign(bird, seat()));
       p.eyes = 'wide';                                    // nothing falls?
-      await wait(650, g);
+      await wait(650, sits);
       p.eyes = 'closed';
       bird.look = 'call';
-      await wait(420, g);
+      await wait(420, sits);
       bird.look = 'sit';
-      await wait(200, g);
-      const back = me.x - home().x, away = { x: bird.x + dir * 70 * s, y: Math.max(-10 * s, bird.y - 40 * s) };
+      await wait(200, sits);
+      const back = me.x - own.at().x, away = { x: bird.x + dir * 70 * s, y: Math.max(-10 * s, bird.y - 40 * s) };
       p.eyes = 'center';
       await Promise.all([gullFlies(g, bird, () => away, 900, 1), animate(500, g, t => { under(back * (1 - easeInOut(t))); })]);
     } finally {
       props.delete(prop);
       if (bird) props.delete(bird);
-      Object.assign(me, { moving: false, rot: 0, rotAround: 'feet', jump: 0 });
+      own.by(0);
+      Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
       if (p.variant === 'bare') p.variant = null;
       p.eyes = 'center';
     }

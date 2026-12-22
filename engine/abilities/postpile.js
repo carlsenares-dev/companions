@@ -43,10 +43,10 @@ export default {
     const ends = endsOf(me);
     if (!ends || (me.idle && clockNow() - (me.buriedAt ?? -Infinity) < AGAIN)) return;
     me.buriedAt = clockNow();
-    const x0 = me.x, high = (me.shapes.normal.bh + me.shapes.normal.leg) * s, sky = Math.min(me.y, high + 40 * s);
+    const high = (me.shapes.normal.bh + me.shapes.normal.leg) * s, sky = Math.min(me.y, high + 40 * s), roomRight = ends.x2 - me.x >= me.x - ends.x1;
     // Every letter of the heap: where it lies ({ dx, y } from its middle on the ground), when it comes, and since when it's off again.
     const letters = HEAP.flatMap((row, r) => row.map(c => ({ dx: (c + rand(-1, 1)) * s, y: -r * 2.6 * s, art: ENVELOPES[Math.floor(rand(0, ENVELOPES.length))], at: 1300 + (r * 4 + Math.abs(c) / 5) * 55 + rand(0, 120), gone: null, vx: 0 })))
-      .filter(l => x0 + l.dx - 3.5 * s >= ends.x1 && x0 + l.dx + 4.5 * s <= ends.x2);
+      .filter(l => me.x + l.dx - 3.5 * s >= ends.x1 && me.x + l.dx + 4.5 * s <= ends.x2);
     const first = [{ dx: 0, y: -high, at: 0, art: ENVELOPES[0] }, { dx: -2 * s, y: -high, at: 750, art: ENVELOPES[1] }];
     const t0 = clockNow(), FALL = 430;
     const heap = { kind: 'postheap', owner: me, letters, wind: null, dir: 1, eyes: null, number: 0, pop: 0, held: null, drawFront(now) {
@@ -56,19 +56,19 @@ export default {
         const k = clamp((t - l.at) / FALL, 0, 1), away = heap.wind === null ? 0 : Math.max(0, heap.wind * 1.7 - (0.5 - heap.dir * l.dx / (26 * s)) * 0.7);
         if (away >= 1) continue;
         env.ctx.globalAlpha = Math.min(1, k * 6) * (1 - away);          // (out of the air, not out of nowhere)
-        blit(l.art, x0 + l.dx + Math.sin(k * 6 + l.at) * (1 - k) * 2 * s + heap.dir * away * away * 34 * s, me.y - s + l.y - (1 - k * k) * sky - Math.sin(away * 4) * 7 * s, s, now, null);
+        blit(l.art, me.x + l.dx + Math.sin(k * 6 + l.at) * (1 - k) * 2 * s + heap.dir * away * away * 34 * s, me.y - s + l.y - (1 - k * k) * sky - Math.sin(away * 4) * 7 * s, s, now, null);
         env.ctx.globalAlpha = 1;
       }
       // Its eyes, looking out between them.
       if (heap.eyes) for (const c of [-3, 1]) {
-        const x = Math.round(x0 + c * s), y = Math.round(me.y - 8 * s), ctx = env.ctx, look = { left: [0, 1], right: [1, 1], up: [0, 0] }[heap.eyes] || [0, 1];
+        const x = Math.round(me.x + c * s), y = Math.round(me.y - 8 * s), ctx = env.ctx, look = { left: [0, 1], right: [1, 1], up: [0, 0] }[heap.eyes] || [0, 1];
         ctx.fillStyle = '#24405F'; ctx.fillRect(x - s, y - s, 4 * s, 4 * s);
         if (heap.eyes === 'shut') continue;
         ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, 2 * s, 2 * s);
         ctx.fillStyle = me.look.eye; ctx.fillRect(x + look[0] * s, y + look[1] * s, s, s);
       }
-      if (heap.held) blit(HEARTED, heap.held.x, heap.held.y, s, now, null);
-      if (heap.number && heap.pop > 0) drawPill(env.ctx, { x: x0 + 8 * s, y: me.y - Math.max(high, 15 * s), u: unitOf(s), color: '#E5484D', text: String(heap.number), k: heap.pop });
+      if (heap.held) blit(HEARTED, me.x, me.y + heap.held.y, s, now, null);
+      if (heap.number && heap.pop > 0) drawPill(env.ctx, { x: me.x + 8 * s, y: me.y - Math.max(high, 15 * s), u: unitOf(s), color: '#E5484D', text: String(heap.number), k: heap.pop });
     } };
     props.add(heap);
     const some = side => { const l = letters.filter(o => !o.gone && Math.sign(o.dx || 1) === side).at(-1) || letters.filter(o => !o.gone).at(-1); if (l) l.gone = true; return l; };
@@ -106,30 +106,30 @@ export default {
         const side = k % 2 ? 1 : -1, l = some(side);
         p.eyes = side < 0 ? 'left' : 'right';
         p.armL = side < 0 ? 'up' : 'side'; p.armR = side < 0 ? 'side' : 'up';
-        fx.emit({ kind: 'sprite', art: l?.art || ENVELOPES[k % 4], x: x0 + side * 6 * s, y: me.y - rise - 7 * s, vx: side * rand(10, 17) * s, vy: -rand(12, 18) * s, g: 46 * s, life: 700, scale: s });
+        fx.emit({ kind: 'sprite', art: l?.art || ENVELOPES[k % 4], x: me.x + side * 6 * s, y: me.y - rise - 7 * s, vx: side * rand(10, 17) * s, vy: -rand(12, 18) * s, g: 46 * s, life: 700, scale: s });
         await wait(170 - 8 * k, g);
       }
       // That one.
       Object.assign(p, { eyes: 'wide', armL: 'side', armR: 'side' });
-      heap.held = { x: x0, y: me.y - rise - 13 * s };
-      fx.star(x0 + 4 * s, heap.held.y - 3 * s, 480);
+      heap.held = { y: -rise - 13 * s };                         // (over the ground)
+      fx.star(me.x + 4 * s, me.y + heap.held.y - 3 * s, 480);
       p.eyes = 'up'; p.armL = p.armR = 'up';
       await wait(760, g);
       const y1 = heap.held.y;
       p.eyes = 'closed';
-      await animate(260, g, t => { heap.held.y = lerp(y1, me.y - rise - 3 * s, easeInOut(t)); });
+      await animate(260, g, t => { heap.held.y = lerp(y1, -rise - 3 * s, easeInOut(t)); });
       Object.assign(p, { armL: 'hold', armR: 'hold' });
-      fx.heart(x0 - 4 * s, me.y - rise - 12 * s, s);
+      fx.heart(me.x - 4 * s, me.y - rise - 12 * s, s);
       await wait(350, g);
-      fx.heart(x0 + 4 * s, me.y - rise - 12 * s, s);
+      fx.heart(me.x + 4 * s, me.y - rise - 12 * s, s);
       await wait(450, g);
       // The wind comes for the rest of it.
-      heap.dir = ends.x2 - x0 >= x0 - ends.x1 ? 1 : -1;
+      heap.dir = roomRight ? 1 : -1;
       heap.wind = 0;
       await animate(1300, g, t => {
         heap.wind = t;
         me.jump = rise * (1 - easeInOut(clamp((t - 0.25) / 0.5, 0, 1)));
-        heap.held.y = me.y - me.jump - 3 * s;
+        heap.held.y = -me.jump - 3 * s;
         if (t > 0.3) p.eyes = heap.dir > 0 ? 'right' : 'left';
       });
       me.jump = 0;
@@ -138,11 +138,11 @@ export default {
       await wait(300, g);
       p.variant = 'open';
       pulse(me, 'stretch');
-      await animate(420, g, t => { heap.held.y = me.y - (3 + 14 * Math.sin(t * Math.PI * 0.62) - 5 * t) * s; });
+      await animate(420, g, t => { heap.held.y = -(3 + 14 * Math.sin(t * Math.PI * 0.62) - 5 * t) * s; });
       heap.held = null;
       p.variant = null; p.eyes = 'closed';
       pulse(me, 'squash');
-      fx.heart(x0, me.y - high - 2 * s, s);
+      fx.heart(me.x, me.y - high - 2 * s, s);
       await wait(700, g);
     } finally {
       props.delete(heap);

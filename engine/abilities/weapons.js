@@ -79,16 +79,18 @@ export function itemProp(me, name, { x, y, angle = 0, front = false }) {
 
 // A quick move along the surface it stands on, to x over ms (a lunge, a charge, a leap at
 // something that moves: x can be a function, read every frame), its spot moving with it. fn(t)
-// runs alongside. Standing on nothing, it only runs fn.
+// runs alongside. Standing on nothing, it only runs fn. A number is a place on its surface, and goes along when that is
+// moved; once it stands on another one (the host has put it there), only fn runs.
 export async function shove(g, x, ms, ease = t => t, fn = () => {}) {
-  const me = g.me, a = me.anchor, base = a && a.rest === 'stand' ? baseOf(a) : null, goal = typeof x === 'function' ? x : () => x;
-  const x0 = me.x, to = q => (q ? clamp(goal(), q.x1 + 6 * me.s, q.x2 - 6 * me.s) : x0);
+  const me = g.me, a = me.anchor, base = a && a.rest === 'stand' ? baseOf(a) : null, q0 = base?.geom(), x0 = me.x;
+  const off = q => (q && q0 ? q.x1 - q0.x1 : 0), goal = q => (typeof x === 'function' ? x() : x + off(q));
+  const to = q => (q ? clamp(goal(q), q.x1 + 6 * me.s, q.x2 - 6 * me.s) : x0), left = () => base && me.anchor && baseOf(me.anchor) !== base;
   me.moving = true;
   try {
-    await animate(ms, g, t => { const q = base?.geom(); me.x = lerp(x0, to(q), ease(t)); if (q) me.y = q.y; fn(t); });
+    await animate(ms, g, t => { const q = base?.geom(); if (!left()) { me.x = lerp(x0 + off(q), to(q), ease(t)); if (q) me.y = q.y; } fn(t); });
   } finally { me.moving = false; }
   const q = base?.geom();
-  if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  if (q && me.anchor && !left()) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
 }
 
 // The surface a pest is on (its ledge), or in a duel the one the other companion stands on (its

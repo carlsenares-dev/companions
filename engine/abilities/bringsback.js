@@ -9,12 +9,14 @@ import { clockNow } from '../clock.js';
 import { wait, animate, tick, clamp, easeInOut, easeOut } from '../core.js';
 import { pulse } from '../companion.js';
 import { standHere } from '../acts.js';
+import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { CRUMPLE, PAPER_BITS } from './burp.js';
 import { itsTurn } from './nowandthen.js';
 import { roomBeside } from './roombeside.js';
 import { DODO, NOTE, SOCK, inside, rim, thing, toss } from './binparts.js';
+import { asLongAs, unmoved } from './footing.js';
 
 export default {
   label: 'Brings something back',
@@ -23,6 +25,7 @@ export default {
     if (!me.anchor || !itsTurn(me, 'bringsback', 4, 9)) return;
     const room = roomBeside(me, 19, { gap: 3, prefer: me.face || 1 }), side = room ? room.side : 1;
     standHere(me);
+    if (room) [g] = asLongAs([g], unmoved(baseOf(me.anchor)));          // (its visitor walks on it: over when it's moved)
     const things = [];
     const put = (...args) => { const it = thing(me, ...args); things.push(it); return it; };
     const gone = it => props.delete(it);

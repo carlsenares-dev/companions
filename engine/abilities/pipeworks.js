@@ -21,6 +21,7 @@ import { restingX } from './anybody.js';
 import { roomBeside } from './roombeside.js';
 import { standIn } from './standin.js';
 import { commandLine, putAway } from './commandline.js';
+import { footing } from './footing.js';
 
 const AGAIN = 5 * 60000;                               // ms before it does this again on its own
 const HIGH = 15, REACH = 10;                           // the pipe: how high, and how far from it Termi stands (its pixels)
@@ -52,24 +53,23 @@ export const PIPES = {
   },
 };
 
-// Termi as the pipe leaves it. pipe: { x (its middle on screen, null: no pipe), k (0..1, how far it has grown) }; as:
+// Termi as the pipe leaves it. pipe: { x (its middle from the left end of what it's on, null: no pipe), k (0..1, how far it has grown) }; as:
 // what the line says (a key of PIPES, or null). What's to `side` of the pipe has been through it; without one, all of it.
 export function piped(me, side) {
   const set = { kind: 'piped', owner: me, as: null, x: null, k: 0, high: HIGH, base: null, drawFront(now) {
     set.hide();
-    const look = me.evil ? evilLook(me.design, me.look) : me.look, s = me.s, Y = me.y - me.jump + me.bob;
+    const look = me.evil ? evilLook(me.design, me.look) : me.look, s = me.s, Y = me.y - me.jump + me.bob, q = set.base?.geom(), bar = q && set.x !== null ? q.x1 + set.x : null;
     const rig = buildCompanion(designOf(me), { ...me.pose, outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape }, now);
     const px = rig.layers?.length ? rig.layers.flatMap(l => l.px || []) : rig.px, X = Math.round(me.x);
-    const through = c => set.x === null || (X + (c + 0.5) * s - set.x) * side > 0;
+    const through = c => bar === null || (X + (c + 0.5) * s - bar) * side > 0;
     blit(px.filter(q => !set.as || !through(q[0])), X, Y, s, now, look);
     if (set.as === 'CAT' && me.bbox && through(0)) me.bbox = { ...me.bbox, t: me.bbox.t - 2 * s };      // (what it says goes over its ears)
     if (set.as) blit(PIPES[set.as](px, look, now, rig).filter(q => through(q[0])), X, Y, s, now, look);
     // The pipe: a stroke as on a dark screen, up from the ground.
-    const q = set.base?.geom();
-    if (set.x !== null && set.k > 0 && q) {
-      const n = Math.round(set.high * set.k), bar = [];
-      for (let r = 1; r <= n; r++) for (let c = -1; c <= 1; c++) bar.push([c, -r, c || r === 1 || r === n ? '@D' : '@P']);
-      blit(bar, Math.round(set.x - s / 2), q.y, s, now, look);
+    if (bar !== null && set.k > 0) {
+      const n = Math.round(set.high * set.k), rows = [];
+      for (let r = 1; r <= n; r++) for (let c = -1; c <= 1; c++) rows.push([c, -r, c || r === 1 || r === n ? '@D' : '@P']);
+      blit(rows, Math.round(bar - s / 2), q.y, s, now, look);
     }
   } };
   return standIn(me, set);
@@ -102,7 +102,6 @@ export default {
         const step = Math.floor((clockNow() - t0) / 110) % 2;
         me.x = q.x1 + lerp(from, to, t); me.y = q.y;
         p.legs = step ? 'walkB' : 'walkA'; me.bob = step ? -Math.max(1, Math.round(s * 0.4)) : 0;
-        if (set) set.x = q.x1 + barDx;
       }
       p.legs = 'stand'; me.bob = 0; p.eyes = 'center';
       if (me.anchor) me.anchor = { ...me.anchor, dx: to };
@@ -111,7 +110,7 @@ export default {
     // The pipe goes over it, or back.
     const sweep = async back => {
       p.eyes = 'wide';
-      await animate(700, g, t => { const q = x1(); if (q !== undefined) set.x = q + dx0 + side * lerp(8, -8, back ? 1 - t : t) * s; });
+      await animate(700, g, t => { set.x = dx0 + side * lerp(8, -8, back ? 1 - t : t) * s; });
     };
     const go = async () => { through = !through; await (room ? stroll(through ? farDx : dx0) : sweep(!through)); };
     const type = async text => { p.eyes = 'up'; line.write(''); await wait(130, g); set.as = text; await line.type(g, text, 95); await line.enter(g); p.eyes = 'center'; };
@@ -124,10 +123,10 @@ export default {
       set = piped(me, side);
       set.base = base;
       if (!room) set.high = 11;                         // (under the line, which stays over its head)
-      set.x = x1() + barDx;
+      set.x = barDx;
       line.write('');
       // Up it comes, and the line goes over it.
-      const over = () => ({ x: set.x, y: (base.geom()?.y ?? me.y) - (HIGH + 1) * s });
+      const over = () => { const q = base.geom(); return { x: q ? q.x1 + set.x : me.x, y: (q?.y ?? me.y) - (HIGH + 1) * s }; };
       const own = () => ({ x: me.x, y: me.y - (me.shapes.normal.bh + me.shapes.normal.leg + 2) * s });
       let glide = 0;
       if (room) line.at = () => { const a = own(), b = over(); return { x: lerp(a.x, b.x, glide), y: lerp(a.y, b.y, glide) }; };
@@ -169,14 +168,12 @@ export default {
       p.eyes = 'closed';
       await wait(400, g);
       // Off with it: a good shake.
-      const x = me.x;
-      me.moving = true;
-      const shake = t => { me.x = x + Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 1.6) * s; };
+      const own = footing(me), shake = t => own.by(Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 1.6) * s);
       await animate(260, g, t => shake(t / 2));
       set.as = null;
-      for (let i = 0; i < 10; i++) fx.emit({ kind: 'square', x: x + rand(-6, 6) * s, y: me.y - rand(5, 12) * s, vx: rand(-13, 13) * s, vy: -rand(4, 14) * s, g: 46 * s, life: rand(350, 650), size: 0.9, color: me.look.color(i % 2 ? '@L' : '@P', 0, 0, 0), shrink: true });
+      for (let i = 0; i < 10; i++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(5, 12) * s, vx: rand(-13, 13) * s, vy: -rand(4, 14) * s, g: 46 * s, life: rand(350, 650), size: 0.9, color: me.look.color(i % 2 ? '@L' : '@P', 0, 0, 0), shrink: true });
       await animate(260, g, t => shake(0.5 + t / 2));
-      me.x = x; me.moving = false;
+      own.by(0);
       p.eyes = 'center';
       await wait(400, g);
     } finally {

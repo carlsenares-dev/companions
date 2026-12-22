@@ -61,7 +61,7 @@ export async function seated([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, f = F.pose, s = me.s;
   standHere(me); standHere(F);
   if (!me.anchor || !F.anchor) return;
-  await travelTo(beside(F, Math.sign(me.x - F.x) || 1, me), g);
+  await travelTo(beside(F, Math.sign(me.x - F.x) || 1, me, me.design.body.variants.stool.art[0].length), g);
   if (!sameSurface(me, F)) return;
   const stood = footing(F), dir = Math.sign(F.x - me.x) || 1, toward = dir > 0 ? 'right' : 'left', back = dir > 0 ? 'left' : 'right';
   // Up on it, k of the way there from where it stood.
