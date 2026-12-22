@@ -46,9 +46,29 @@ test('a sound move is played whole and cut short, and nothing is found', () => b
 
 test('a move that can\'t be shown tested nothing, and a run of only those is red', async () => {
   const got = await soak(E, { ...options, moves: ['nosuchmove'] }, () => {});
-  assert.deepEqual([got.runs, got.wholes, got.cuts, got.bad], [1, 0, 0, 0]);
+  assert.deepEqual([got.runs, got.wholes, got.cuts], [1, 0, 0]);
   assert.deepEqual(got.wasted, { "can't be shown: unknown": 1 });
   assert.equal(verdict(got).ok, false);
+});
+
+test('a move nobody has is a finding, also beside one that is fine', () => broken(async g => { await wait(3000, g); }, async (say, lines) => {
+  const got = await soak(E, { ...options, moves: [key, 'nosuchmove'] }, say);
+  assert.equal(got.cuts, 2);
+  assert.equal(got.bad, 1);
+  assert.match(lines.join('\n'), /nosuchmove: none of them has it/);
+}));
+
+test('a cut counts only while the move is still going, to the very frame', () => {
+  let done = false;
+  return broken(async g => { done = false; await wait(500, g); done = true; }, async () => {
+    const { took } = await trial(E, mover, key, { company, seed: 1 }), counted = [];
+    for (let ms = took - 150; ms <= took + 50; ms += 25) {
+      const got = await trial(E, mover, key, { kind: 'clicked', when: 1, length: ms, company, seed: 1 });
+      assert.equal(got.tested, !done, `at ${ms} of ${took} ms`);
+      counted.push(got.tested);
+    }
+    assert.ok(counted[0] && !counted.at(-1), 'some were in time and some were not');
+  });
 });
 
 test('a cut after the move is over, or one that doesn\'t happen, tested nothing', () => broken(async g => { await wait(500, g); }, async () => {
@@ -81,4 +101,55 @@ test('letters left swapped by a cut are a finding, the colors a companion wears 
     assert.doesNotMatch(text, /clicked at/);
     assert.match(await play(me => { me.pose.swap = { L: 'K' }; }), /clicked at .*corner\.pose\.swap/);
   } finally { own.idle = was; }
+});
+
+// ---------- what stays on purpose ----------
+const { props } = await import('../engine/stage.js');
+const { lookFor } = await import('../engine/skins.js');
+const { clockNow } = await import('../engine/clock.js');
+const found = lines => lines.filter(l => /whole: | at [\d. s,]+: /.test(l)).join('\n');
+// A thing put down that says it stays for `ms`, and does for `really` ms.
+const putDown = (kind, ms, really) => async g => {
+  const thing = { kind, owner: null, until: clockNow() + ms, draw(now) { if (now > thing.until - ms + really) props.delete(thing); } };
+  props.add(thing);
+  await wait(300, g);
+};
+
+test('something that says how long it stays has that long, and is a finding if it stays on', async () => {
+  await broken(putDown('egg', 60000, 60000), async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  await broken(putDown('egg', 60000, Infinity), async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: egg/); });
+  props.clear();
+  await broken(async g => { props.add({ kind: 'crumb', owner: null, draw() {} }); await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: crumb/); });
+  props.clear();
+});
+
+test('a coat of paint has the time it lasts, a look that just stays on is a finding', async () => {
+  const { coat } = await import('../engine/abilities/paintover.js');
+  await broken(async g => { coat(g.me, 'gold', 30000).progress = 1; await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  await broken(async g => { g.me.look = lookFor(g.me.design, 'gold'); await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: .*another look/); });
+});
+
+test('a season is remembered, but a change of it stopped halfway is a finding', async () => {
+  const { lookIn } = await import('../engine/abilities/seasons.js');
+  const seasons = E.ability('seasons'), was = seasons.idle, play = async idle => {
+    const lines = [];
+    seasons.idle = idle;
+    try { await soak(E, { ...options, names: ['cactus'], moves: ['seasons'] }, l => lines.push(l)); } finally { seasons.idle = was; }
+    return lines.join('\n');
+  };
+  const turned = await play(async g => { g.me.look = lookIn(g.me, 'winter'); await wait(300, g); });
+  assert.match(turned, /remembers cactus\.season/);
+  assert.equal(found(turned.split('\n')), '');
+  assert.match(await play(async g => { g.me.look = Object.create(lookIn(g.me, 'winter')); await wait(300, g); }), /whole: cactus: another look/);
+});
+
+test('what a companion wears on its drawing for good is no finding, on anyone else it is', async () => {
+  const swapped = async (id, key) => {
+    const move = E.ability(key), was = move.idle, lines = [];
+    move.idle = async g => { g.me.pose.swap = { L: 'K' }; await wait(300, g); };
+    try { await soak(E, { ...options, names: [id], moves: [key] }, l => lines.push(l)); } finally { move.idle = was; }
+    return found(lines);
+  };
+  assert.equal(await swapped('slime', 'lostfound'), '');
+  assert.match(await swapped(mover, key), /pose\.swap/);
 });

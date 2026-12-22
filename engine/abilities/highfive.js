@@ -8,7 +8,7 @@
 // companion has (where it is, walking, jumping, turning, an arm up), so it works with any Tux.
 
 import { clockNow } from '../clock.js';
-import { wait, chance, rand } from '../core.js';
+import { wait, chance, rand, still } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -38,6 +38,7 @@ export async function highFive(gA, gB) {
   A.pose.eyes = side > 0 ? 'right' : 'left';
   A.pose.variant = 'perk';
   await travelTo({ ledge: base, dx: A.x + side * GAP * s - q.x1, rest: 'stand' }, gB);
+  still(gA);                                                     // (it may be on to something else by now)
   A.pose.variant = null;
   if (!B.anchor || baseOf(B.anchor).id !== base.id) return;      // (it couldn't get there)
   // Face to face, and up they jump, hands meeting at the top.

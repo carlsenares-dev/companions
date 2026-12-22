@@ -8,7 +8,7 @@
 // hooks.playWith, runtime/index.js), and alone it finds a stray nightmare drifting by.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, rand, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
+import { wait, animate, chance, rand, isCurrent, still, easeOut, easeInOut, lerp } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -116,6 +116,7 @@ export async function sleepWell([g, gF]) {
       dozing = true;
     });
     if (dozing) { nap = doze(gF); nap.catch(() => {}); }
+    still(g);                                               // (it may be on to something else by now)
     const spot = there() && placeBeside(me, F);
     if (spot) await travelTo(spot, g, baseOf(spot).id === baseOf(me.anchor).id ? 'walk' : undefined);
     if (spot) await eatDream(g, F, () => dozing && there());

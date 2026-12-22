@@ -6,7 +6,7 @@
 // only now and then; with nobody about it points and clicks at the air and looks around.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, chance } from '../core.js';
+import { env, wait, animate, lerp, chance, still } from '../core.js';
 import { cast, heightOf, spotPoint, pulse, applyRest } from '../companion.js';
 import { gatherings } from '../activity.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
@@ -59,6 +59,8 @@ export async function clickOn(gC, gF, how = null) {
   const C = gC.me, F = gF.me, s = C.s, home = { ...F.anchor };
   const spot = besideOf(C, F);
   if (spot) await travelTo(spot, gC);
+  still(gF);                                                     // (it may be on to something else by now)
+  if (!C.anchor || !F.anchor) return;
   const head = () => ({ x: F.x, y: F.bbox ? F.bbox.t : F.y - heightOf(F) });
   C.pose.eyes = F.x < C.x ? 'left' : 'right';
   F.pose.eyes = C.x < F.x ? 'left' : 'right';

@@ -11,7 +11,7 @@
 // (hitchhike() with a way of its own: the sloth's, piggyback.js).
 
 import { clockNow } from '../clock.js';
-import { env, rand, chance, tick, wait } from '../core.js';
+import { env, rand, chance, tick, wait, still } from '../core.js';
 import { cast, setShape, pulse, spotPoint, fits } from '../companion.js';
 import { travelTo, hopTo, arrive, fallDown, baseOf } from '../travel.js';
 import { planRoute, FLOOR, castleLeft } from '../world.js';
@@ -93,6 +93,7 @@ export async function ride(gS, gH, spot, route = null, way = SNAIL) {
   turnTo(H, -side);
   pulse(H, 'squash');
   await wait(250, gH);
+  still(gS);                                                     // (it may be on to something else by now)
   // Up it hops onto the friend's head. (Riding, it's on its way, but to nowhere of its own.)
   S.anchor = null; S.moving = true; S.dest = null;
   await hopTo(() => seat(H), gS);

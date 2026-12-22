@@ -10,7 +10,7 @@
 // for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, rand, chance, clamp, isCurrent } from '../core.js';
+import { wait, rand, chance, clamp, isCurrent, still } from '../core.js';
 import { stoppable } from '../pointer.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
@@ -93,6 +93,7 @@ export async function company([g, ...friends]) {
       await travelTo({ ledge: topLedge(me, face * SEATS[seat]), dx: 0, rest: 'sit' }, gg, 'hop');
       o.pose.eyes = o.x < me.x ? 'right' : 'left';
     }));
+    still(g);                                                  // (it may have lost its place meanwhile)
     // They sit there a while, hearts floating up; it shuts its eyes, content.
     p.eyes = 'closed';
     for (let k = 0; k < 5; k++) {
@@ -107,6 +108,7 @@ export async function company([g, ...friends]) {
       await wait(i * 300, gg);
       await travelTo(beside(me, Math.sign(gg.me.x - me.x) || 1), gg, 'hop');
     }));
+    still(g);                                                  // (it may have lost its place meanwhile)
   }
   await loafUp(g);
   setShape(me, 'normal', 'front');

@@ -22,7 +22,7 @@ import { gatherings } from '../activity.js';
 import { say, speak } from '../speech.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, sameSurface } from './company.js';
+import { free, sameSurface, asOne } from './company.js';
 import { friendNow } from './bitride.js';
 import { moreRoom } from './moreroom.js';
 import { chirp, offTheGround, bounding } from './flitahead.js';
@@ -65,6 +65,7 @@ async function beckon(g, hops = 2) {
 
 // Up onto the stump from where she stands, in one bound, and down on top of it (`up`), or off it to
 // beside it on the side `dir`. She stands on the stump by being that much off the ground (jump).
+// False when the window under it is gone by then.
 async function toTheTop(g, nest) {
   const me = g.me, p = me.pose, x0 = me.x, dir = Math.sign(nest.x - x0) || me.face;
   me.moving = true;
@@ -76,7 +77,9 @@ async function toTheTop(g, nest) {
   });
   me.x = nest.x; me.jump = STUMP_H * me.s; me.bob = 0;
   Object.assign(p, { variant: null, armR: 'side', legs: 'stand' });
+  if (!nest.ledge.geom()) return false;
   me.anchor = spotAt(nest.ledge, nest.x);
+  return true;
 }
 async function offTheTop(g, nest, dir) {
   const me = g.me, p = me.pose, q = nest.ledge.geom(), h = STUMP_H * me.s, to = q ? clamp(nest.x + dir * 15 * me.s, q.x1 + 7 * me.s, q.x2 - 7 * me.s) : nest.x;
@@ -183,7 +186,7 @@ export async function lead([g, f]) {
     const coming = travelTo(spotAt(base, way.x - dir * (STUMP_W / 2 + half + 1) * s), f, 'walk');
     coming.catch(() => {});
     await grow(g, nest);
-    await toTheTop(g, nest);
+    if (!await toTheTop(g, nest)) return;
     await waitUpThere(g, friend, dir, coming);
     await tada(g);
     p.variant = null;
@@ -253,7 +256,7 @@ async function alone(g) {
     setShape(me, 'normal', 'front');
     await wait(550, g);
     await beckon(g, 1);
-    await toTheTop(g, nest);
+    if (!await toTheTop(g, nest)) return;
     await tada(g);
     p.variant = null;
     // She looks at the honey, and at you, and at the honey.
@@ -316,7 +319,7 @@ export default {
     if (due && roomy && chance(me.idle ? 0.7 : 1)) {
       const near = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
       const friend = await friendNow(g, 'bee') || near.find(o => free(me, o));
-      if (friend && hooks.playWith?.(me, [friend], lead)) { me.ledAt = clockNow(); return; }   // together from here
+      if (friend && hooks.playWith?.(me, [friend], asOne(lead))) { me.ledAt = clockNow(); return; }   // together from here
     }
     await alone(g);
   },

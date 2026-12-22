@@ -10,7 +10,7 @@
 // ninthBit() is the meeting itself, with both run tokens (Byte's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, lerp, clamp } from '../core.js';
+import { tick, wait, animate, lerp, clamp, still } from '../core.js';
 import { pulse, setShape } from '../companion.js';
 import { travelTo, hopTo, arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -20,7 +20,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { topAt } from './ontop.js';
-import { beside } from './company.js';
+import { beside, sameSurface } from './company.js';
 import { friendNow } from './bitride.js';
 import { squish, turn, wobble } from './bounce.js';
 import { ALL, showBits } from './bitcells.js';
@@ -49,7 +49,8 @@ export async function ninthBit(gY, gB) {
   const side = Math.sign(B.x - Y.x) || 1;
   Y.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(beside(Y, side), gB);
-  if (!B.anchor || baseOf(B.anchor).id !== baseOf(Y.anchor).id) return;
+  still(gY);                                                     // (it may be on to something else by now)
+  if (!sameSurface(B, Y)) return;
   const base = baseOf(Y.anchor), q = base.geom(), s = Y.s;
   turnTo(B, -side);
   await wait(300, gY);
