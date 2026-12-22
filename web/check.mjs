@@ -54,6 +54,7 @@ const server = await serve({ csp: CSP,
   } });
 const BASE = server.base;
 const { cdp, close: closeBrowser } = await launchBrowser();
+setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 20 * 60000).unref();
 
 // Runs in every test page before its own scripts (DevTools scripts aren't bound by the page's CSP):
 // records CSP violations, animation frames, pending timers, listeners on the page's global objects

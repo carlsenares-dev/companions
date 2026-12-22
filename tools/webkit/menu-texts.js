@@ -1,12 +1,15 @@
 // Runs inside the app's settings window (tools/check-menu.mjs, settings.js): in every language, at the window's
-// smallest size and its usual one, goes through what the menu can show and looks at every text there. Is it cut
-// off, does it stick out of its card or lie over something else, does a title or a button take more lines than it
-// has, is it a text at all, and in this language. What it looks at is drawn by the page itself.
+// smallest size and its usual one, with scroll bars that take room and without, goes through what the menu can show
+// and looks at every text there. Is it cut off, does it stick out of its card or lie over something else, does a title
+// or a button take more lines than it has, is it a text at all, and in this language. What it looks at is drawn by the
+// page itself.
 // Returns a JSON list of { what, saw, ok }.
-const { one, all, frames, focusOn, words, press, size, speak, onScreen, openPage } = window.steps;
+const { one, all, frames, focusOn, words, press, size, bars, speak, onScreen, openPage } = window.steps;
 const { LANGUAGES, addTexts } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
-const SIZES = [[760, 520], [1040, 744]];                       // desktop/src-tauri/src/panel.rs
+const SMALLEST = [760, 520], USUAL = [1040, 744];               // desktop/src-tauri/src/panel.rs
+// Each differs from the one before in one thing, and so does the way back.
+const WAYS = [[SMALLEST, true], [SMALLEST, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
 const { config, made } = window.__companions, app = window.app, companions = runtime.inspect.all;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -28,8 +31,10 @@ function keysIn(texts) {
   for (const [key, text] of texts) if (/\{\w+\}/.test(text)) filled.push([key, formOf(text)]); else if (!same.has(text)) same.set(text, key);
   return text => same.get(text) ?? filled.find(([, form]) => form.test(text))?.[0] ?? null;
 }
+// The longest names a person can give (engine/made-file.js: 24 characters), each one word of wide letters.
+const LONGEST = { ru: 'Щ'.repeat(24), ja: 'ウルトラスーパーハイパーデラックスロボットマスタ' }, longest = () => LONGEST[code] ?? 'W'.repeat(24);
 // The same in every language: names, also of files.
-const NAMES = new Set([...Object.values(LANGUAGES), 'Nova', 'Zuzu', 'Notes', 'Firefox', 'Discord']), isName = text => NAMES.has(text) || /^\S+\.(png|json)$/.test(text);
+const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Notes', 'Firefox', 'Discord']), isName = text => NAMES.has(text) || /^\S+\.(png|json)$/.test(text);
 const KEYS = new Set(ENGLISH.flatMap(([key]) => [key, key.replace(/^menu\./, '')]).filter(key => key.includes('.')));
 
 // ---------- looking at what is there ----------
@@ -99,7 +104,7 @@ function look(root) {
         if (hides(overflowY)) { top = Math.max(top, edge.top); bottom = Math.min(bottom, edge.bottom); }
       }
       return { left, right, top, bottom };
-    }).filter(r => r.right > r.left && r.bottom > r.top);
+    }).filter(r => r.right > r.left && r.bottom > r.top + 1);   // (of a line that is cut off a hair can be left)
     // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
     if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
     if (node.placeholder) {
@@ -127,7 +132,7 @@ function look(root) {
     for (const { node: at, seen, isText } of things) if (isText && node.contains(at)) for (const r of seen) if (!rows.some(row => r.top < row.bottom && r.bottom > row.top)) rows.push(r);
     return rows.length;
   };
-  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button', 2]]) for (const node of root.querySelectorAll(which)) {
+  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe)', 2], ['.foe', 4]]) for (const node of root.querySelectorAll(which)) {
     const lines = node.getClientRects().length ? linesOf(node) : 0;
     if (lines > most) add('lines', plain(node.textContent), `takes ${lines} lines, not ${most}`);
   }
@@ -151,12 +156,12 @@ function textsIn(root) {
 // ---------- one language ----------
 const seen = new Set(ENGLISH.map(([, text]) => text));         // what English says anywhere, also with names filled in
 const looked = new Set();                                      // the texts that were looked at, in English
-let code = 'en', own = [], keyOf = () => null, found = [];     // found: per size, a line for each thing that is wrong
+let code = 'en', own = [], keyOf = () => null, found = [];     // found: per way, a line for each thing that is wrong
 async function language(next) {
   await speak(code = next);
   own = code === 'en' ? ENGLISH : await tableOf(`/i18n/${code}.json`);
   keyOf = keysIn(own);
-  found = SIZES.map(() => new Map());
+  found = WAYS.map(() => new Map());
 }
 const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
 function strangers(root) {
@@ -168,11 +173,13 @@ function strangers(root) {
   }
   return out;
 }
-let turn = 0;
+let turn = 0, barsNow = null;
 async function visit(where, root = () => one('.companion-settings')) {
-  for (const i of turn++ % 2 ? [1, 0] : [0, 1]) {              // (from the size it has, so it changes less often)
-    const [width, height] = SIZES[i];
+  const ways = [...WAYS.keys()];
+  for (const i of turn++ % 2 ? ways.reverse() : ways) {        // (from the one it has, so it changes less often)
+    const [width, height] = WAYS[i].size;
     if (one('.companion-settings').offsetWidth !== width) await size(width, height);
+    if (barsNow !== WAYS[i].bars) await bars(barsNow = WAYS[i].bars);
     for (const pane of all('.main, .list')) pane.scrollTop = 0;
     for (const problem of [...look(root()), ...strangers(root())]) {
       const line = inWords(problem);
@@ -204,6 +211,9 @@ async function beforeAccess() {
   await visit('App settings, before the Mac was asked', page);
 }
 async function tour([nova, zuzu]) {
+  for (const id of [nova, zuzu]) await made.change(id, { name: longest() });
+  await until(() => [nova, zuzu].every(id => companions[id].design.name === longest()), 'the long names');
+
   // the list and a companion
   await onScreen(['bit', 'clawd', nova]);
   await openPage('bit');
@@ -238,8 +248,8 @@ async function tour([nova, zuzu]) {
   await onScreen([]);
   await press(focusOn('filter:on'), () => one('.empty') !== null);
   await visit('nobody on screen', side);
-  find('tux');
-  await until(() => one('.empty p').textContent.includes('tux'), 'nobody of that name');
+  find(longest());
+  await until(() => one('.empty p').textContent.includes(longest()), 'nobody of that name');
   await visit('nobody of that name on screen', side);
   find('');
   await press(focusOn('filter:all'), () => !one('.empty'));
@@ -255,6 +265,9 @@ async function tour([nova, zuzu]) {
     await until(() => one('.deleted')?.textContent !== row, 'the reason');
     await visit(`Zuzu can't come back (${why}), in pictures`, side);
   }
+  await openPage(nova);
+  await until(() => one('.tag'), 'what only Nova can do');
+  await visit('the only one a person made, with the longest name', page);
   made.restore = restore;
   await made.restore(zuzu);
   await until(() => companions[zuzu], 'Zuzu coming back');
@@ -351,7 +364,9 @@ async function tour([nova, zuzu]) {
   focusOn('onscreen:bit').click();
   await until(() => all('.notice').length === 2, 'the list not being saved');
   delete app.fail.set_on_screen;
-  await visit('everyone paused, two messages above the page');
+  // (Here the list has the least room. There will be more companions one day than there are now.)
+  for (const [key, many] of [['on', 125], ['all', 1250]]) { const button = focusOn(`filter:${key}`); button.textContent = button.textContent.replace(/\d+/, many); }
+  await visit('everyone paused, two messages above the page, ten times as many companions');
   config.dock = false;
   panel.refresh();
   await frames();
@@ -412,7 +427,8 @@ async function notices(what, kind, key, change, root = page) {
 const says = (key, other) => text => { const now = other ?? Array(4).fill(text).join(' '); addTexts('de', { [key]: now }); return Object.assign(() => addTexts('de', { [key]: text }), { text: now }); };
 const styled = rule => () => { const sheet = Object.assign(document.createElement('style'), { textContent: rule }); document.head.append(sheet); return () => sheet.remove(); };
 async function trouble() {
-  await size(...SIZES[0]);
+  await size(...SMALLEST);
+  await bars(barsNow = false);
   await language('de');
   await press(focusOn('makeentry'), () => one('.make') !== null);
   await notices('a text that is cut off', 'cut', 'menu.appSettingsSub', says('menu.appSettingsSub'), side);
@@ -438,10 +454,10 @@ try {
     await language(next);
     let ended = null;
     try { await tour(own); } catch (error) { ended = error?.message || String(error); }
-    SIZES.forEach(([width], i) => {
+    WAYS.forEach(({ size: [width], bars }, i) => {
       const lines = [...new Map([...earlier.get(next)[i], ...found[i]])].map(([line, where]) => `${line} [${where}]`);
       if (ended) lines.unshift(`it ended early: ${ended}`);
-      check(`${next}, ${width} px`, lines.length ? `${lines.length}\n         ${lines.join('\n         ')}` : 'everything fits', !lines.length);
+      check(`${next}, ${width} px${bars ? ', scroll bars' : ''}`, lines.length ? `${lines.length}\n         ${lines.join('\n         ')}` : 'everything fits', !lines.length);
     });
     if (ended) break;
   }

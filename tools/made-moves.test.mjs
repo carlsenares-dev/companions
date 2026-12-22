@@ -831,3 +831,82 @@ test('what only the first owner of a resting move says or shows, nobody else doe
   assert.ok(drawn.has('heart') && drawn.has('#FF6F9C'), 'it draws hearts');
   assert.deepEqual(['bit', '#3DB4F5'].filter(one => drawn.has(one)), []);
 });
+
+// A plain one of any size, as `id` would be played on it.
+const plainOne = (id, w, h) => {
+  const one = designOf(id, MADE_MOVES[id], 'idle', 'noLegs', 'tiny', {});
+  return { ...one, id: `plain-${w}x${h}`, body: { ...one.body, art: box(w, h) } };
+};
+
+test('friends come up on one at rest only where they have room, and visit beside it otherwise', async () => {
+  const { hooks } = await import('../engine/hooks.js'), before = hooks.playWith, off = [];
+  // A visit from start to end, as the runtime plays one for a few (playWith).
+  registerAbilities({ visited: { label: 'Is visited', async idle(g) {
+    let together = null;
+    hooks.playWith = (host, friends, script) => { together = script([g, ...friends.map(f => startRun(f))]); return true; };
+    try { await ability('company').idle(g); await together; } finally { hooks.playWith = before; }
+  } } });
+  // The host's size, where it stands, its friends as [width, how far from it], and how each visits it.
+  for (const [w, h, at, friends, expected] of [
+    [5, 4, ['floor', 190], [[17, -40], [17, 45]], ['beside', 'beside']],
+    [5, 4, ['floor', 190], [[17, -40], [17, -65]], ['beside', 'beside']],
+    [11, 10, ['floor', 190], [[17, -40], [17, 45]], ['up', 'beside']],
+    [11, 10, ['floor', 190], [[17, -40], [11, -65]], ['up', 'beside']],
+    [30, 26, ['floor', 190], [[17, -40], [14, 45]], ['up', 'up']],
+    [30, 26, ['floor', 190], [[14, 40], [17, 65]], ['up', 'up']],
+    [11, 10, ['low', 124], [[17, -40], [17, -65]], ['up', 'away']],
+    [5, 4, ['low', 127], [[17, -40], [17, -65]], ['beside', 'away']],
+  ]) {
+    const name = `${friends.map(([fw]) => fw).join(' and ')} on ${w}x${h} at ${at}`, how = friends.map(() => 'away'), added = [], starts = [];
+    const { wrong } = await play(plainOne('company', w, h), 'idle', 'visited', { at: [...at, 'stand'], see: me => {
+      if (!added.length) for (const [fw, dx] of friends) {
+        const design = plainOne('company', fw, 12), one = makeCompanion(design, S), { ledge } = me.anchor;
+        arrive(one, { ledge, dx: me.x + dx * S - ledge.geom().x1, rest: 'stand' }); snapShape(one);
+        one.look = lookFor(design);
+        added.push(one); starts.push(one.x); cast.push(one);
+      }
+      for (const [i, one] of added.entries()) if (!one.moving && one.anchor) {
+        if (one.anchor.ledge?.kind === 'top') how[i] = 'up';
+        else if (how[i] === 'away' && Math.abs(one.x - starts[i]) > S) how[i] = 'beside';
+      }
+      // Nobody at rest stands or sits in somebody else.
+      const still = [me, ...added].filter(one => !one.moving && one.bbox);
+      for (const [i, a] of still.entries()) for (const b of still.slice(i + 1)) {
+        const across = Math.min(a.bbox.r, b.bbox.r) - Math.max(a.bbox.l, b.bbox.l), down = Math.min(a.bbox.b, b.bbox.b) - Math.max(a.bbox.t, b.bbox.t);
+        if (across > S && down > 2 * S) off.push(`${name}: ${a.design.id} and ${b.design.id} share ${(across / S).toFixed(1)} x ${(down / S).toFixed(1)} pixels`);
+      }
+    } });
+    off.push(...wrong.map(what => `${name}: ${what}`));
+    if (how.join() !== expected.join()) off.push(`${name}: ${how}, not ${expected}`);
+  }
+  assert.deepEqual([...new Set(off)].slice(0, 20), []);
+});
+
+test('the little ones it splits into stand side by side on its surface, near its end too', async () => {
+  const off = [], { short } = ENDS, bit = JSON.parse(await readFile(new URL('../companions/bit/design.json', import.meta.url), 'utf8'));
+  // Each with how far apart its little ones stand: one of their own pixels, and for Bit two of its own.
+  const all = [[5, 4], [11, 10], [18, 12], [22, 9], [30, 26], [32, 8]].map(([w, h]) => [plainOne('minibits', w, h), one => one]);
+  all.push([bit, () => 2 * S]);
+  ENDS.short = [170, 216];                                            // (just wide enough to split at all)
+  try {
+    for (const [design, gap] of all) for (const on of ['low', 'short']) {
+      const [x1, x2] = ENDS[on], w = design.body.art[0].length, h = design.body.art.length;
+      for (const x of [x1 + w / 2, (x1 + x2) / 2, x2 - w / 2]) {
+        let inRow = false, past = 0;
+        const { wrong } = await play(design, 'idle', 'minibits', { at: [on, x, 'stand'], see: (me, now) => {
+          const crowd = [...props].find(q => q.kind === 'minibits');
+          if (!crowd) return;
+          const [l, t, r, b] = extent(() => crowd.draw(now)), one = (b - t) / h;      // one: a little one's pixel, when none of them is up in the air
+          if (Math.abs(r - l - 4 * w * one - 3 * gap(one)) > 1.5) return;
+          inRow = true;
+          past = Math.max(past, x1 - l / S, r / S - x2);
+        } });
+        const name = `${design.id} on ${on} at ${x}`;
+        if (!inRow) off.push(`${name}: never four in a row, side by side`);
+        if (past > PAST) off.push(`${name}: ${past.toFixed(1)} pixels past the end`);
+        off.push(...wrong.map(what => `${name}: ${what}`));
+      }
+    }
+  } finally { ENDS.short = short; }
+  assert.deepEqual(off, []);
+});

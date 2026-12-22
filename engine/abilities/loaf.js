@@ -16,9 +16,12 @@ import { topAt, headTop } from './ontop.js';
 
 const BIRD_EVERY = [6000, 14000];     // ms between birds dropping by while it sleeps
 
+// Its drawing of it lying like a loaf, if it has one.
+export const loafArt = me => me.design.body.side?.variants?.loaf?.art;
+
 // Down into a loaf, side-on facing `face`, all at once with a puff of dust. False without a loaf drawing.
 export async function loafDown(g, face) {
-  const me = g.me, p = me.pose, art = me.design.body.side?.variants?.loaf?.art;
+  const me = g.me, p = me.pose, art = loafArt(me);
   if (!art) return false;
   setShape(me, 'side', 'side', face);
   await wait(220, g);
