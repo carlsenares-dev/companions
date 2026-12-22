@@ -178,11 +178,6 @@ import { straightened } from '../../engine/abilities/straighten.js';
 import { everywhere } from '../../engine/abilities/multicursor.js';
 import { attached } from '../../engine/abilities/attachment.js';
 import { seated } from '../../engine/abilities/wireseat.js';
-import { along } from '../../engine/abilities/handalong.js';
-import { serve } from '../../engine/abilities/dinnerserved.js';
-import { voyage } from '../../engine/abilities/landahoy.js';
-import { lent } from '../../engine/abilities/foxscarf.js';
-import { remade } from '../../engine/abilities/goodasnew.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1970,90 +1965,6 @@ const STRIPS = [
   { ...TRAVEL_UP, id: 'clippy-magnet', title: 'Clippy is pulled over by a magnet', w: 80, h: 66, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[44, 78, 18]], cast: ['clippy'],
     about: 'It leans, it holds out, and clack. The small paperclips that came along drop off again, the last one onto its head.',
     rows: ds => [{ design: ds.clippy, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'magnet') },
-  // Gopher, who is never only one (abilities/gopherfolk.js, handalong.js, afteryou.js, lastminute.js, seesaw.js).
-  { ...ACT, id: 'gopher-along', title: 'Gopher passes a carrot along to itself', S: 4, w: 96, h: 52, frames: 40, wrap: 5, start: ['floor', 10], longest: 40000, cast: ['gopher', 'clawd'],
-    about: 'Everyone in the row takes just one bite. What reaches the friend is the green. Alone it gets that back itself.',
-    rows: ds => [{ design: ds.gopher, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 84] }] }, { design: ds.gopher, label: 'Alone' }],
-    run: (g, w, [friend]) => along(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'gopher-cake', title: 'Gopher and Gopher and one slice of cake', S: 4, w: 58, h: 40, frames: 56, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'After you. No, after you. Each waits for the other until both are asleep, and there is always one more of it.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-cake-narrow', title: 'Gopher and a slice of cake, where there is room for one', S: 4, w: 34, h: 36, frames: 10, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], cast: ['gopher'],
-    about: 'Then nobody has to be asked.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-later', title: 'Gopher does it at the last moment', S: 4, w: 40, h: 60, frames: 45, wrap: 9, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'Later, later, later. Then four of it do everything in one second.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-later-narrow', title: 'Gopher does it later, where there is no room beside it', S: 4, w: 34, h: 68, frames: 30, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], longest: 40000, cast: ['gopher'],
-    about: 'Then it all stands on its head.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-seesaw', title: 'Gopher is thrown over by itself', S: 4, w: 118, h: 78, frames: 36, wrap: 6, start: ['floor', 24], blocks: [[82, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'One on this end, one on that end, and it takes one more.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'seesaw') },
-  { ...ACT, id: 'gopher-seesaw-down', title: 'Gopher is thrown down by itself', S: 4, w: 118, h: 96, frames: 18, wrap: 6, start: [0, 100], blocks: [[66, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'The seesaw stays on the surface it leaves, inside its ends.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'seesaw') },
-  // Tux, in evening dress down to the belly (abilities/startsup.js, icefloe.js, dinnerserved.js, eggonfeet.js).
-  { ...ACT, id: 'tux-starts', title: 'Tux starts up', S: 4, w: 38, h: 54, frames: 60, wrap: 10, start: ['floor', 18], longest: 40000, cast: ['tux'],
-    about: 'Eyes, beak, wings, feet. It has to have a look for its feet.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('startsup').idle(g) },
-  { ...ACT, id: 'tux-floe', title: 'Tux drifts over on an ice floe', S: 4, w: 118, h: 74, frames: 42, wrap: 6, start: ['floor', 18], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'It looks straight ahead, however little of the floe is left.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-floe-down', title: 'Tux drifts down on an ice floe', S: 4, w: 118, h: 74, frames: 18, wrap: 6, start: [0, 98], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'All the way down on the swell, and off at the cube.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-dinner', title: 'Tux serves dinner', S: 4, w: 64, h: 40, frames: 40, wrap: 8, start: ['floor', 10], longest: 40000, cast: ['tux', 'clawd'],
-    about: 'A silver dish, a bow, and a fishbone. Alone it serves you.',
-    rows: ds => [{ design: ds.tux, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 50] }] }, { design: ds.tux, label: 'Alone' }],
-    run: (g, w, [friend]) => serve(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'tux-egg', title: 'Tux finds an egg on its feet', S: 4, w: 60, h: 36, frames: 48, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['tux', 'duck'],
-    about: 'Whoever comes out of it, it takes after Tux.',
-    rows: ds => [{ design: ds.tux, label: '' }, { design: ds.tux, label: `With\n${ds.duck.name}`, with: [{ design: ds.duck, start: ['floor', 54] }] }], run: g => ability('eggonfeet').idle(g) },
-  { ...ACT, id: 'tux-egg-narrow', title: 'Tux and the egg, where there is no room beside it', S: 4, w: 34, h: 56, frames: 30, wrap: 10, start: [0, 17], blocks: [[8, 26, 4]], longest: 40000, cast: ['tux'],
-    about: 'Then it comes from above.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('eggonfeet').idle(g) },
-  // Moby Dock: whatever is in the boxes, it ships them.
-  { ...ACT, id: 'moby-boxinbox', title: 'Moby Dock looks into a container', S: 4, w: 76, h: 46, frames: 30, wrap: 5, start: ['floor', 20], longest: 30000, cast: ['docker'],
-    about: 'In the container is a small whale, looking into a container. Above it two doors open in the sky. What it does they do too, and when it looks up, so do they.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('boxinbox').idle(g) },
-  { ...ACT, id: 'moby-onemorebox', title: 'Moby Dock takes one more on board', S: 3, w: 84, h: 62, frames: 36, wrap: 6, start: ['floor', 42], longest: 30000, cast: ['docker'],
-    about: 'Each one is bigger than the one before. Then a gull sits down on top, and that was one too many.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('onemorebox').idle(g) },
-  { ...ACT, id: 'moby-landahoy', title: 'Moby Dock goes to sea', S: 3, w: 104, h: 52, frames: 32, wrap: 4, start: ['floor', 40], longest: 30000, cast: ['docker', 'clawd'],
-    about: 'Up go the waves, past goes an island, and "Land!": they are where they were. With nobody free the gull is captain.',
-    rows: ds => [{ design: ds.docker, label: 'with a friend', with: [{ design: ds.clawd, start: ['floor', 68] }] }, { design: ds.docker, label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? voyage([g, friend]) : ability('landahoy').idle(g)) },
-  { ...TRAVEL_UP, id: 'moby-breach-up', title: 'Moby Dock dives in and breaches, up', w: 84, h: 66, frames: 30, wrap: 6, start: ['floor', 18], blocks: [[46, 82, 22]], cast: ['docker'],
-    about: 'Down it goes, and its containers are left bobbing. Over there it comes up out of the edge, all of it, and they come after it, each onto its own place.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 64, w), g, 'breach') },
-  // Foxi: a small round world, and the fox made of fire that keeps it warm. It's still a fox.
-  { ...ACT, id: 'foxi-nightside', title: 'Foxi gives the world a spin', S: 5, w: 34, h: 24, frames: 24, wrap: 8, start: ['floor', 17], longest: 20000, cast: ['firefox'],
-    about: 'It stops half way round, where it is night and everybody is asleep. Quietly back again.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('nightside').idle(g) },
-  { ...ACT, id: 'foxi-foxaway', title: 'Foxi: the fox is out', S: 3, w: 92, h: 34, frames: 30, wrap: 5, start: ['floor', 46], longest: 26000, cast: ['firefox'],
-    about: 'The fox is off after a spark, and the world gets cold without it. It comes back as soon as it sees that.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('foxaway').idle(g) },
-  { ...ACT, id: 'foxi-foxscarf', title: 'Foxi keeps a friend warm', S: 3, w: 80, h: 40, frames: 28, wrap: 7, start: ['floor', 26], longest: 26000, cast: ['firefox', 'chrome'],
-    about: 'It snows on the friend, and the fox lies round its neck. Then somebody else is cold, and there is fox enough for both.',
-    rows: ds => [{ design: ds.firefox, label: '', with: [{ design: ds.chrome, start: ['floor', 48] }] }], run: (g, w, [friend]) => lent([g, friend]) },
-  { ...TRAVEL_UP, id: 'foxi-catch-up', title: 'Foxi is thrown over and caught, up', w: 104, h: 66, frames: 24, wrap: 6, start: ['floor', 30], blocks: [[66, 102, 22]], cast: ['firefox'],
-    about: 'The fox kicks, the world flies, and the fox runs along underneath. It has time for a scratch.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'catchtheworld') },
-  // Binny: it can't throw anything away, not really.
-  { ...ACT, id: 'binny-forgood', title: 'Binny throws something away for good', S: 3, w: 84, h: 34, frames: 30, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin'],
-    about: 'As long as it looks, it is only paper lying there.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('forgood').idle(g) },
-  { ...ACT, id: 'binny-bringsback', title: 'Binny brings something back', S: 3, w: 64, h: 40, frames: 30, wrap: 6, start: ['floor', 22], longest: 26000, cast: ['recycle-bin'],
-    about: 'An odd sock, and whose it is.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('bringsback').idle(g) },
-  { ...ACT, id: 'binny-goodasnew', title: 'Binny makes something of it', S: 3, w: 68, h: 42, frames: 24, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin', 'duck'],
-    about: 'A note that did not work out, and what becomes of it. Alone it is a vase, until it is tickled.',
-    rows: ds => [{ design: ds['recycle-bin'], label: 'with a friend', with: [{ design: ds.duck, start: ['floor', 46] }] }, { design: ds['recycle-bin'], label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? remade([g, friend]) : ability('goodasnew').idle(g)) },
-  { ...TRAVEL_UP, id: 'binny-throws-up', title: 'Binny throws itself over there, up', w: 100, h: 66, frames: 24, wrap: 6, start: ['floor', 18], blocks: [[64, 98, 20]], cast: ['recycle-bin'],
-    about: 'There is always a bin. Round the rim, on the edge, and in.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 80, w), g, 'throwsitself') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,

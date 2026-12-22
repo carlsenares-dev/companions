@@ -260,13 +260,15 @@ function makeLook(design, key) {
     return c;
   };
 
+  // What a tag says, and the color it always has (`still`; null when the skin moves on it).
   const tags = new Map();
   const parse = tag => {
     let p = tags.get(tag);
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
-      const k = tag.slice(1 + role.length);
-      p = { role, key: k === 'main' ? main : k };
+      const k = tag.slice(1 + role.length), key = k === 'main' ? main : k;
+      const still = !kind || pal.keep.has(key) || (BUSY.has(kind) && features.has(key));
+      p = { role, key, still: still ? staticColor(key, role) : null };
       tags.set(tag, p);
     }
     return p;
@@ -276,8 +278,8 @@ function makeLook(design, key) {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
-    const { role, key: k } = parse(tag);
-    if (pal.keep.has(k) || (BUSY.has(kind) && features.has(k))) return staticColor(k, role);
+    const { role, key: k, still } = parse(tag);
+    if (still) return still;
     if (kind === 'rainbow') {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = k === main ? 60 : Math.round((rainbowAt.get(pal.colors[k]) ?? 0.6) * 100);
