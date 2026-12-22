@@ -39,19 +39,10 @@ export const MADE_MOVES = {
   scoot: { as: ['walk'], needs: { floats: false }, uses: { sized: true } },
   roll: { as: ['walk'], needs: { floats: false }, uses: { round: true } },
   none: { as: ['walk'], needs: { floats: true } },
-  dash: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
-  gambol: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
-  shamble: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
-  bloomwalk: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
-  pointertrail: { as: ['walk'], more: true, needs: { floats: false } },
 
   // Small jumps, and ways to get far.
   leap: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sideLooks: ['leap'], sized: true }, ownSize: ['leap'] },
   bounce: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sized: true } },
-  slowhop: { as: ['hop'], more: true, needs: { floats: false } },
-  squeak: { as: ['hop'], more: true, needs: { floats: false } },
-  slink: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
-  rubberband: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
   fly: { as: ['travel'], uses: { side: true } },
   teleport: { as: ['travel'] },
   burrow: { as: ['travel', 'attack'], needs: { floats: false } },
@@ -59,13 +50,6 @@ export const MADE_MOVES = {
   waft: { as: ['travel'], needs: { floats: true }, uses: { side: true } },
   swim: { as: ['travel'], needs: { floats: true } },
   driftdown: { as: ['travel'], down: true, needs: { floats: true }, uses: { side: true } },
-  scatter: { as: ['travel'], more: true },
-  bubble: { as: ['travel'], more: true },
-  rainbowslide: { as: ['travel'], more: true, uses: { side: true } },
-  shootingstar: { as: ['travel'], more: true, uses: { side: true } },
-  cranelift: { as: ['travel'], more: true },
-  lilypads: { as: ['travel'], more: true, needs: { floats: false }, uses: { side: true, sideLooks: ['leap'] }, ownSize: ['leap'] },
-  flowerlift: { as: ['travel'], more: true, down: true },
 
   // Asleep.
   bed: { as: ['sleep'] },

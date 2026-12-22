@@ -13,7 +13,7 @@ const LEAN = 0.1;                // radians it leans into it
 const EVERY = 45;                // ms between afterimages
 
 export default {
-  label: 'Glides with a trail',
+  label: 'Glides along, trails and all',
   async walk(ledge, toX, g) {
     const me = g.me, p = me.pose;
     let geo = ledge.geom();

@@ -54,7 +54,7 @@ const SIZES = {
   tiny: { w: 5, h: 4, eyes: { style: 'none', at: [] } },            // (eyes painted into the drawing)
   wide: { w: 32, h: 32, eyes: { style: 'none', at: [] } },
   flat: { w: 32, h: 8, eyes: { style: 'none', at: [] } },
-  long: { w: 22, h: 9, eyes: { style: 'none', at: [] } },
+  long: { w: 22, h: 9, eyes: { style: 'none', at: [] } },            // (a dachshund)
 };
 const KINDS = {
   legs: { legs: { cols: [2, 8], color: '#3E8E5A' } },
@@ -76,7 +76,7 @@ function drawing(kind, size, has, { letters = {}, ownSize = [] } = {}) {
     body.side = { art: box(w, h), eyes: eyes.at.slice(1), legs: kind === 'legs' ? [1, w - 2] : [], variants: looks(has.sideLooks) };
     for (const m of has.marks || []) body.side[m] = sideMarks[m];
   }
-  return { id: `plain-${kind}-${size}`, name: 'Plain', group: 'Yours', about: '', outfits: ['head'], body };
+  return { id: `plain-${kind}-${size}`, name: 'Plain', group: 'Originals', about: '', outfits: ['head'], body };
 }
 
 // ---------- what a move asks for ----------
@@ -137,6 +137,7 @@ BoundsContext.prototype.paint = function (...a) {
 function watch(me, design, grounds) {
   const signs = {}, { legs } = design.body, hovers = legs?.style === 'none' && legs.length > 0;
   let x = me.x, solid = true, way = 0;                               // way: how far its legs carried it
+  let deep = 0;                                                      // how far a corner went into the ground while it was turned, its pixels
   let first = null, changed = false, step1 = null, stepped = false;  // its first picture, and its first while they do
   // How far above the ground the lowest corner of its drawing is, its pixels.
   const gap = () => {
@@ -155,9 +156,11 @@ function watch(me, design, grounds) {
       const picture = JSON.stringify([me.rig.px, me.rot, me.jump, me.alpha, me.sink]), whole = `${picture} ${me.x} ${me.y}`;
       changed ||= whole !== (first ??= whole);
       if (step && walks) stepped ||= picture !== (step1 ??= picture);
+      if (me.rot && here && grounds().some(y => Math.abs(y - me.y) < 1)) deep = Math.max(deep, -gap());
       const squashed = me.shape.bh < me.shapes[me.view === 'side' ? 'side' : 'normal'].bh, tilted = Math.abs(me.rot) > 0.08;
       if (hovers && (squashed || tilted) && grounds().some(y => Math.abs(y - me.y) < 1) && gap() > 1.5) signs.floats = 'pushes off, lands or rocks on ground it hovers over';
     },
+    deep: () => deep,
     end() {
       if (!changed) signs.any = 'does nothing';
       if (way > 10 * me.s && !stepped) signs.legs = 'slides along stiffly: only its legs would move';
@@ -176,8 +179,8 @@ const ENDS = { floor: [0, 420], low: [20, 130], high: [250, 400], short: [170, 2
 // Plays `id` as its `list` ("travel" on a trip): what it lacked, what it asked for, what went wrong, how
 // long it took, and where it was and how it rested at the end. at: [surface, x, rest] to start from.
 // film: also what looked wrong (signs) and a number for all that was drawn. luck: what its randomness
-// follows (two runs with the same luck differ only by what they do). each: called with the companion after every picture.
-async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, each = null, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
+// follows (two runs with the same luck differ only by what they do).
+async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
   const real = { random: Math.random, now: Date.now }, clock = new RecordingClock(seedOf(luck));
   useClock(clock);
   Date.now = () => new Date(2026, 0, 1, 10, 10).getTime() + clock.now();
@@ -204,7 +207,6 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     env.ctx.reset();
     drawStage(clock.now()); drawCompanion(me, clock.now()); drawStageFront(clock.now()); fx.draw(clock.now());
     run.drawing = false;
-    each?.(me);
   };
   const go = {
     walk: g => travelTo(spot('floor', SPOTS.floor - 40), g, 'walk'),
@@ -249,7 +251,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     useClock(null); Date.now = real.now; Math.random = real.random;
     props.clear(); fx.clear(); cast.length = 0;
   }
-  const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film }) };
+  const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film, deep: watched.deep() }) };
   run.film = null;
   return result;
 }
@@ -270,9 +272,6 @@ function designOf(id, entry, list, kind, size, has) {
 
 // Needs that nothing above shows: the move plays without them, and looks out of place.
 const LOOKS_WRONG = {
-  gambol: { floats: 'one that floats would step and spring on ground it hovers over' },
-  slowhop: { floats: 'one that floats would push off ground it hovers over; it goes everywhere by its way to travel' },
-  squeak: { floats: 'one that floats would hop on ground it hovers over; it goes everywhere by its way to travel' },
   waft: { floats: 'one that stands on the ground would float about like a ghost' },
   swim: { floats: 'one that stands on the ground would swim off through the air' },
   driftdown: { floats: 'one that stands on the ground would come down like a sheet' },
@@ -433,6 +432,20 @@ test('a wide one near the end of its surface is still all on it after a move', a
   assert.deepEqual([...problems], []);
 });
 
+// These go into the ground on purpose.
+const DIGS = new Set(['burrow', 'popup', 'dig', 'grave']);
+const DEEP = 1.5;                                                   // (the engine draws whole pixels, and a pixel's corner is no harm)
+test('a long one that turns goes over its corners, not into the ground', async () => {
+  const problems = new Set();
+  for (const [id, entry] of PLAYED.filter(([id]) => !DIGS.has(id))) for (const list of entry.as) {
+    for (const kind of Object.keys(KINDS).filter(k => k !== 'floats' && fitsKind(entry, k))) for (const trip of tripsOf(list, entry, kind)) {
+      const { deep } = await play(designOf(id, entry, list, kind, 'long', entry.needs || {}), list, id, { trip, film: true });
+      if (deep > DEEP) problems.add(`${id}: ${deep.toFixed(1)} pixels of it go into the ground (${list}, ${kind}, ${trip})`);
+    }
+  }
+  assert.deepEqual([...problems], []);
+});
+
 test('a move plays the same for one that sits, or not at all where there is no room', async () => {
   const problems = [];
   for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
@@ -448,76 +461,6 @@ test('a move plays the same for one that sits, or not at all where there is no r
   assert.ok(popup.ms <= STEP && popup.end.rest === 'sit', `popup without room: ${popup.ms} ms, then it ${popup.end.rest}s`);
 });
 
-test('what comes with a way to go fits the size of the drawing', async () => {
-  const there = kind => [...props].find(q => q.kind === kind);
-  const watching = async (id, list, kind, size, each, trip = 'along') => {
-    const { wrong } = await play(designOf(id, MADE_MOVES[id], list, kind, size, {}), list, id, { trip, each });
-    assert.deepEqual(wrong, [], `${id} on a ${size} one`);
-  };
-  const big = SIZES.big, small = SIZES.tiny;
-  // All of it is inside the bubble, its corners too.
-  let r = 0;
-  await watching('bubble', 'travel', 'noLegs', 'big', () => { r = Math.max(r, there('bubble')?.r ?? 0); }, 'across');
-  assert.ok(r >= Math.hypot(big.w, big.h) / 2, `a bubble of ${r}`);
-  // It looks out of the pot of gold, and a big one fits in.
-  for (const size of ['normal', 'big', 'long', 'tiny']) {
-    const { w, h } = SIZES[size];
-    let wide = 0, shown = 1;
-    await watching('rainbowslide', 'travel', 'noLegs', size, me => {
-      const pot = there('potOfGold');
-      if (!pot || me.sink < 0.13) return;
-      wide = pot.s / S * 19;
-      shown = Math.min(shown, 1 - me.sink - (me.y - (pot.y - 9 * pot.s)) / (h * S));   // (its rim and the gold before it: 9 of its pixels)
-    }, 'across');
-    assert.ok(wide >= w && shown > 0.35, `${size}: ${shown} of it shows over a pot ${wide} wide`);
-  }
-  // What a wide one lands on is bigger.
-  for (const [id, prop, trip] of [['lilypads', 'lilypad', 'across'], ['flowerlift', 'bigflower', 'down']]) {
-    let s = 0;
-    await watching(id, 'travel', 'noLegs', 'big', () => { s = there(prop)?.s ?? s; }, trip);
-    assert.equal(s, 2 * S, id);
-  }
-  // The crane's hook takes hold of its back where that's lower than its head.
-  const dog = designOf('cranelift', MADE_MOVES.cranelift, 'travel', 'noLegs', 'long', {});
-  dog.body.art = dog.body.art.map((row, r) => (r < 4 ? '.'.repeat(16) + row.slice(16) : row));
-  let hook = null;
-  const { wrong } = await play(dog, 'travel', 'cranelift', { trip: 'across', each: me => { const crane = there('crane'); if (crane?.held) hook ??= (crane.y - me.y) / S; } });
-  assert.deepEqual([wrong, hook], [[], -(9 - 4) - 6], 'the hook on its back');
-  // Slinking draws nobody out further than twice as long, or thinner than half.
-  let long = 0, thin = Infinity;
-  await watching('slink', 'walk', 'noLegs', 'tiny', me => { long = Math.max(long, me.shape.bw); });
-  await watching('slink', 'hop', 'noLegs', 'normal', me => { thin = Math.min(thin, me.shape.bw); });
-  assert.ok(long <= 2 * small.w && thin >= SIZES.normal.w / 2, `slinks ${long} long, ${thin} thin`);
-  // A squeak comes out of the top of one without a bill: the first note shows over it, not on it.
-  const { paint } = BoundsContext.prototype;
-  let low = -Infinity, over = null;
-  BoundsContext.prototype.paint = function (...a) { if (/^#(FFB13D|FF7A3E|FFD23F)$/i.test(this.fillStyle)) low = Math.max(low, a[0][3]); return paint.apply(this, a); };
-  try {
-    await watching('squeak', 'hop', 'noLegs', 'big', me => { if (low > -Infinity) over ??= (me.y - me.jump - me.shape.bh * S - low) / S; low = -Infinity; });
-  } finally { BoundsContext.prototype.paint = paint; }
-  assert.ok(over > -1, `the first note is ${over} over it`);
-  // The flowers come up behind it, not under it; and one without legs rocks as it goes.
-  const flowers = new Set(), near = [];
-  let rocks = 0;
-  await watching('bloomwalk', 'walk', 'legs', 'big', me => {
-    for (const f of there('meadow')?.flowers ?? []) if (!flowers.has(f)) { flowers.add(f); near.push(Math.abs(there('meadow').where(f).x - me.x) / S - me.shapes.side.bw / 2); }
-  });
-  await watching('bloomwalk', 'walk', 'noLegs', 'normal', me => { rocks = Math.max(rocks, Math.abs(me.rot)); });
-  assert.ok(near.length > 2 && Math.min(...near) > -4.5 && rocks > 0.1, `flowers ${near} past its back, rocks ${rocks}`);
-});
-
-test('what only the first owner of a move says, nobody else does', async () => {
-  const says = async group => {
-    let said = false;
-    // (Its luck: always the rare thing.)
-    const each = () => { Math.random = () => 0.05; said ||= [...props].some(q => q.kind === 'speech'); };
-    const { wrong } = await play({ ...designOf('dash', MADE_MOVES.dash, 'walk', 'legs', 'normal', {}), group }, 'walk', 'dash', { at: ['floor', SPOTS.high], each });
-    assert.deepEqual(wrong, []);
-    return said;
-  };
-  assert.deepEqual([await says('Holidays'), await says('Yours')], [true, false]);
-});
-
 test('a wrong entry is noticed', async () => {
   registerAbilities({ endless: { label: 'Never stops', async idle(g) { for (;;) await tick(g); } },
     lettered: { label: 'Shows its color', async idle(g) { const { me } = g; fx.burst(me.x, me.y, me.s, [me.look.color('@ɀ', 0, 0, 0)], 4, 4, 0, 400); for (let k = 0; k < 6; k++) await tick(g); } } });
@@ -527,14 +470,14 @@ test('a wrong entry is noticed', async () => {
     ['bite', { as: ['attack'], uses: { side: true } }, /asks for sideLooks bite/],
     ['liedown', { ...MADE_MOVES.liedown, uses: { side: true, sideLooks: ['lie'], marks: ['tail'] } }, /asks for marks neck/],
     ['dig', { as: ['sleep'], uses: { looks: ['twitch', 'yawn'] } }, /never asks for looks yawn/],
-    ['lettered', { as: ['idle'] }, /asks for letters ɀ/],
+    ['wish', { as: ['idle'] }, /asks for letters A/],
     ['pinch', { as: ['attack'], uses: { side: true } }, /throws/],                      // (it needs arms)
     ['endless', { as: ['idle'] }, /still going/],
     ['fly', { ...MADE_MOVES.fly, needs: { floats: true } }, /needs floats, but nothing is wrong without it/],
     ['bite', { ...MADE_MOVES.bite, needs: { arms: true } }, /needs arms, but nothing is wrong without it/],
     ['teleport', { ...MADE_MOVES.teleport, letters: { 'ɀ': '#3366CC' } }, /letter ɀ: nothing it draws has that color/],
   ];
-  await abilitiesOf({ pinch: wrong[6][1] });
+  await abilitiesOf({ wish: wrong[5][1], pinch: wrong[6][1] });
   for (const [id, entry, expected] of wrong) assert.match((await problemsOf(id, entry)).join('\n'), expected, id);
   assert.deepEqual(await problemsOf('lettered', { as: ['idle'], letters: { 'ɀ': '#3366CC' } }), []);
 });

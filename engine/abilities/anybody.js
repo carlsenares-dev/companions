@@ -5,7 +5,6 @@ import { clamp } from '../core.js';
 import { aboveHead, reachOf } from '../companion.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
-import { knowsLetters } from './fire.js';
 
 // Its arms: 'block' (they turn to any angle), 'stick' (they only have drawn poses) or 'none'.
 export function armsOf(me) {
@@ -16,15 +15,6 @@ export function armsOf(me) {
 
 // Whether it hovers above the ground (legs of style "none" with a length).
 export const floats = me => me.design.body.legs?.style === 'none' && (me.design.body.legs.length || 0) > 0;
-
-// Whether somebody painted it in the editor: then what only a move's first owner says stays unsaid.
-export const painted = me => !knowsLetters(me.design);
-
-// A part only some companions' designs name (a duck's "beak"), or undefined. Nobody who paints one can add
-// it, so a move that asks this way has to look right without it.
-export const ownPart = (body, name) => (body && Object.hasOwn(body, name) ? body[name] : undefined);
-// The same for a look only its first owner has: its name if it's drawn (from the front or the side), else null.
-export const ownLookOf = ({ design: { body } }, name) => (ownPart(body.variants, name) || ownPart(body.side?.variants, name) ? name : null);
 
 // Along the surface `base` to x, staying turned: its own walk, or gliding for one that can't walk.
 export const closeIn = (g, base, x) => walkOn(base, x, g, { stayTurned: true, ...(walkStyle(g.me.design) === 'none' && { style: 'fly' }) });

@@ -1,14 +1,13 @@
 // Running as fast as he can, the Gingerbread Man's walk: side-on, leaning into it, his legs a blur
 // and his arm pumping, bobbing up with every stride, with little puffs of dust kicked up behind him
 // (its pace, "pace" in its moves, sets how fast). Now and then, on a long run on his own, he calls
-// out "Run, run, as fast as you can!" as he goes (one somebody painted only runs).
+// out "Run, run, as fast as you can!" as he goes.
 
 import { clockNow } from '../clock.js';
 import { tick, rand, chance, pick } from '../core.js';
 import { speak } from '../speech.js';
 import * as fx from '../particles.js';
 import { bobWalk } from './patter.js';
-import { painted } from './anybody.js';
 
 const LEAN = 0.13;                 // how far he leans into the run (radians)
 const PUMP = 0.85;                 // how far his arm swings forward and back (radians)
@@ -18,7 +17,7 @@ const CALL = 0.12;                 // how often a long run on his own comes with
 const LONG = 70;                   // a long run, in his pixels
 
 export default {
-  label: 'Dashes along',
+  label: 'Runs as fast as he can',
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose, s = me.s;
     if (Math.abs(toX - me.x) < 0.5) return !!ledge.geom();     // already there
@@ -26,7 +25,7 @@ export default {
     const walk = bobWalk(ledge, toX, g, opts, RISE).finally(() => { done = true; });
     walk.catch(() => {});
     // His call, now and then: not in a duel or while playing with others.
-    if (Math.abs(toX - me.x) > LONG * s && !g.duel && !g.together && !me.evil && !painted(me) && chance(CALL)) {
+    if (Math.abs(toX - me.x) > LONG * s && !g.duel && !g.together && !me.evil && chance(CALL)) {
       speak(g, 'Run, run, as fast as you can!').then(b => { bubble = b; closeAt = clockNow() + 1800; }).catch(() => {});
     }
     try {
