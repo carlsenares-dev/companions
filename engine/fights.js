@@ -55,6 +55,7 @@ import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
+import { inTurn } from './arms.js';
 import { attackWith, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
 
 // ---------- the look of it ----------
@@ -918,7 +919,7 @@ export async function goDown(g) {
     await animate(340, g, t => {
       me.rot = 0.17 * Math.sin(t * Math.PI * 3);
       me.jump = Math.abs(Math.sin(me.rot)) * half(me) * 0.7;      // up on the foot it leans on
-      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], armL: me.rot > 0 ? 'up' : 'side', armR: me.rot > 0 ? 'side' : 'up' });
+      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], ...inTurn(me.design.body, me.rot > 0) });
       circle();
     });
     // Bump.

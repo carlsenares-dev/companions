@@ -1,0 +1,100 @@
+// Which moves somebody can pick for the companion they draw, without a page: a row for each moment, its tiles, and what a
+// click on one does. What a move is called, its picture and how it all looks: animations.js.
+//
+//   momentsOf(source, design)            its rows, in the order they're shown: [ROW, ...]
+//   picked(source, design, as, id)       a click on a tile → { source, key, full }: the drawing with it (the same one when
+//                                        nothing changes), what the preview plays then (a Show me key, null: nothing), and
+//                                        whether there are as many as there can be already
+//
+// design: what the build step made of the source (../plans/free.js), null while there is none. What is on is read from
+// that, not from the picks, so what it does by itself is marked too. The picks stay in the source whatever happens to the
+// drawing: one that doesn't fit any more waits there, and is on again once it fits.
+//
+// ROW: { as, several, on: [id], waits: [{ id, needs }], tiles: [TILE], opens }
+//   as        its place in "moves": walk, hop, travel, sleep, attack or idle      several: more than one can be on
+//   on        what it does now       waits: what was picked and doesn't fit       opens: one that is on, or waits, is behind "More"
+// TILE: { id, on, needs, part, waits, stays, more, mood }
+//   id        a move of engine/made-moves.js, null (its plain hop) or GENERAL (the ways to travel everyone has: they're on
+//             when it has none of its own)
+//   needs     what it lacks: "arms", "wideArms" or "legs", null when it can do it. part: the row of "Body" that has it
+//   stays     it can't be taken off: one that floats needs a way that goes up, and this is the one it has by itself
+//   more      behind "More"          mood: calm, funny, magic or null
+// In `waits` needs can also be "floats", "ground" or "other": another kind of body, or what nobody can add in the editor.
+import { NEEDS } from '../../engine/design-check.js';
+import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
+import { GENERAL } from '../film-moves.js';
+import { pickMove } from '../source.js';
+
+export const MOODS = ['calm', 'funny', 'magic'], MOST = 12;   // (MOST: as many as picksOf in engine/made-source.js keeps)
+const MOMENTS = ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle'], SEVERAL = new Set(['travel', 'idle']), GROUND = new Set(['walk', 'hop']);
+const UP = MADE_DEFAULTS.floats.travel[0];                     // the way one that floats has by itself
+
+// What a drawing lacks for a move: { needs, part } with the words above, null when nothing.
+function lack(id, { kind }, design, table) {
+  const wants = table[id]?.needs ?? {}, bodyless = { legs: yes => (kind === 'legs') === yes, floats: yes => (kind === 'floats') === yes };
+  const has = (need, wanted) => (design ? NEEDS[need]?.(wanted, design.body) : bodyless[need]?.(wanted) ?? true);
+  const missing = Object.keys(wants).filter(need => !has(need, wants[need]));
+  if (!missing.length) return null;
+  const words = missing.map(need => {
+    if (need === 'arms') return { needs: wants.arms === 'block' ? 'wideArms' : 'arms', part: 'arms' };
+    // (Legs can be added to one that is to have some. The others are another kind of body.)
+    if (need === 'legs') return { needs: wants.legs ? 'legs' : 'other', part: wants.legs && kind === 'legs' ? 'legs' : null };
+    return { needs: need === 'floats' ? (wants.floats ? 'floats' : 'ground') : 'other', part: null };
+  });
+  return words.find(({ part }) => !part) ?? words[0];
+}
+
+// What it does now, in each place. (Without a design: what was picked, or what its kind of body does by itself.)
+function movesNow({ kind, picks }, design) {
+  if (design) return design.moves;
+  const moves = { ...MADE_DEFAULTS[kind], ...picks };
+  return kind === 'floats' && !moves.travel.length ? { ...moves, travel: [UP] } : moves;
+}
+
+export function momentsOf(source, design, table = MADE_MOVES) {
+  const moves = movesNow(source, design), floats = source.kind === 'floats';
+  return MOMENTS.filter(as => !(floats && GROUND.has(as))).map(as => {
+    const several = SEVERAL.has(as), lacks = id => lack(id, source, design, table);
+    const on = [moves[as] ?? (several ? [] : null)].flat(), picks = [source.picks[as] ?? []].flat();
+    if (as === 'travel' && !floats && !on.length) on.push(GENERAL);
+    const waits = picks.filter(id => !on.includes(id) && lacks(id)).map(id => ({ id, needs: lacks(id).needs }));
+    // One that floats keeps the way it has by itself for as long as none of the others goes up.
+    const stays = id => as === 'travel' && floats && id === UP && !on.some(other => other !== id && !table[other]?.down);
+    const tile = (id, { more = false, mood = null } = {}) => {
+      const missing = lacks(id), isOn = on.includes(id);
+      return { id, on: isOn, needs: missing?.needs ?? null, part: missing?.part ?? null, waits: waits.some(one => one.id === id), stays: isOn && stays(id), more: !!more, mood: as === 'idle' ? mood : null };
+    };
+    let tiles = Object.entries(table).filter(([, entry]) => entry.as.includes(as)).map(([id, entry]) => tile(id, entry)).filter(one => !one.needs || one.part);
+    if (as === 'idle') { const place = ({ mood }) => (MOODS.includes(mood) ? MOODS.indexOf(mood) : MOODS.length); tiles = tiles.sort((a, b) => place(a) - place(b)); }
+    if (as === 'travel' && !floats) tiles.unshift(tile(GENERAL));
+    // (Without legs its own hop is another, one of the tiles.)
+    if (as === 'hop' && (!moves.hop || (source.kind === 'legs' && (!design || NEEDS.legs(true, design.body))))) tiles.unshift(tile(null));
+    tiles = [...tiles.filter(one => !one.more), ...tiles.filter(one => one.more)];
+    return { as, several, on, waits, tiles, opens: tiles.some(one => one.more && (one.on || one.waits)) };
+  });
+}
+
+// The Show me key (runtime/showme.js) that plays a move.
+export function keyOf(as, id) {
+  if (as === 'walk') return 'near';
+  if (as === 'hop') return 'hop';
+  if (as === 'sleep') return id === 'bed' ? 'bed' : 'nap';
+  if (as === 'attack') return 'pests:bug';
+  return id === GENERAL ? 'jetpack' : id;
+}
+
+export function picked(source, design, as, id, table = MADE_MOVES) {
+  const row = momentsOf(source, design, table).find(one => one.as === as), tile = row?.tiles.find(one => one.id === id), same = { source, key: null, full: false };
+  if (!tile || tile.needs) return same;
+  const played = { ...same, key: keyOf(as, id) }, waiting = row.waits.map(one => one.id);
+  // One choice: another one takes the place of what is on, and of one that waits.
+  if (!row.several) return tile.on && !waiting.length ? played : { ...played, source: pickMove(source, as, id) };
+  if (tile.stays || (id === GENERAL && tile.on)) return played;
+  // The general ways are there while it has none of its own. What waits stays.
+  if (id === GENERAL) return { ...played, source: pickMove(source, as, waiting) };
+  // What it is chosen from: the picks, as long as one of them fits. Else what it does by itself, which is what is on then.
+  const picks = source.picks[as], list = picks && (!picks.length || picks.some(one => !waiting.includes(one))) ? picks : [...waiting, ...row.on.filter(one => one !== GENERAL)];
+  if (tile.on) return { ...same, source: pickMove(source, as, list.filter(one => one !== id)) };
+  if (list.length >= MOST) return { ...same, full: true };
+  return { ...played, source: pickMove(source, as, [...list, id]) };
+}

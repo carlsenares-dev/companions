@@ -3,11 +3,13 @@
 // node --test tools/made-companions.test.mjs
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { startLive, design } from './live-runtime.mjs';
 import { createKept } from '../preview/kept.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { isMadeId, newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade, nameFromFile } from '../maker/companions.js';
+import { build } from '../maker/plans/free.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
 import { bindMade } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
@@ -163,6 +165,21 @@ test('put on screen by a host that can not save it: the answer says that it is t
   refused(await made.setOnScreen(id, false), 'not-on-screen');
   back();
   assert.deepEqual(await made.setOnScreen(id, true), { id, onScreen: true });
+});
+
+test('one that somebody else took off, or put on, before the answer came stays like that here', async () => {
+  const id = await add(), own = host.setOnScreen;
+  for (const on of [true, false]) {
+    live.runtime.setOnScreen(id, !on);
+    host.setOnScreen = async (one, asked) => { await own(one, asked); live.runtime.setOnScreen(one, !asked); return !asked; };
+    assert.deepEqual(await made.setOnScreen(id, on), { id, onScreen: !on });
+    assert.equal(isOn(id), !on);
+  }
+  const { rev } = await made.remove(id);
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: false }, 'also when it was brought back');
+  // One that only an error took off here comes back when a person switches it on.
+  host.setOnScreen = async () => true;
+  assert.deepEqual([await made.setOnScreen(id, true), isOn(id)], [{ id, onScreen: true }, true]);
 });
 
 test('two files at once are two companions', async () => {
@@ -342,6 +359,35 @@ test('one without its picture can be renamed, but not redrawn until it gets one'
   refused(await made.change(id, { arms: 'slim' }), 'no-picture');
   assert.deepEqual(await made.useFile(id, pngs.courier), { id });
   assert.ok(made.get(id).source);
+});
+
+test('one that was drawn comes on screen, keeps its drawing when it gets a name, and no skin changes it', async () => {
+  const source = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), id = newMadeId();
+  const { design: drawn } = build(source, { name: 'Pebble' });
+  await keep(id, writeMade({ design: { ...drawn, id }, source }));
+  await bindMade(live.runtime, host).settled(id);
+  assert.equal(live.all[id].design.name, 'Pebble');
+  assert.deepEqual(made.get(id), { source, notes: null, locked: false });
+  assert.equal((await made.setOnScreen(id, true)).onScreen, true);
+  assert.deepEqual(await made.change(id, { name: 'Rock' }), { id });
+  assert.deepEqual(await kept(id), { design: { ...drawn, id, name: 'Rock', group: 'Yours' }, source });
+  const text = (await files())[id];
+  refused(await made.change(id, { eyes: 'none' }), 'failed');
+  refused(await made.useFile(id, pngs.keeper), 'failed');
+  assert.equal((await files())[id], text);
+  assert.equal((await made.restore(id, (await made.remove(id)).rev)).id, id);
+  assert.deepEqual((await kept(id)).source, source);
+});
+
+test('an error in one who hears of a picture that was looked at keeps nobody else from hearing of it', async t => {
+  const { design, source } = await openSkin(pngs.keeper), id = newMadeId(), heard = [], said = t.mock.method(console, 'error', () => {});
+  await keep(id, writeMade({ design: { ...design, id, name: 'Kim' }, source }));
+  assert.ok(await live.until(() => live.all[id]));
+  made.on(() => { throw new Error('a page that breaks'); });
+  made.on(which => heard.push(which));
+  made.get(id);
+  assert.ok(await live.until(() => said.mock.callCount()));
+  assert.deepEqual([heard, said.mock.calls.map(call => call.arguments[0].message)], [[id], ['a page that breaks']]);
 });
 
 test('what its picture says is found again after a start', async () => {

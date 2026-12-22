@@ -14,8 +14,8 @@
 //                             that is kept, when the host knows it
 //   setOnScreen(id, on)    -> a promise; `on` is true or false there
 //
-// So there is one rule for everything that comes from the host, in any order and any number of times (hear): a change
-// counts when its rev is higher than what is known. Answers and refusals are changes like the ones it tells.
+// So there is one rule for everything that comes from the host, in any order and any number of times (follow.js): a
+// change counts when its rev is higher than what is known. Answers and refusals are changes like the ones it tells.
 //
 // A file is read, its design gets what its plan adds, and the runtime gets it: added, in the place of the one
 // before, or taken away; one after the other for each companion. A file whose design it already shows changes
@@ -24,6 +24,7 @@
 // none of that id here, and nothing to say about it.
 import { applyPlan } from '../engine/plans.js';
 import { isMadeId, isOtherKind, readMade, writeMade } from '../engine/made-file.js';
+import { follow } from './follow.js';
 
 export const MOST_MADE = 50;                                    // companions of their own a person can add (how many files a host keeps: LIMITS)
 
@@ -41,7 +42,7 @@ export function bindMade(runtime, host) {
   const known = new Map();
   const unshown = new Map();                                   // id -> why the runtime doesn't show what is known (an error, or undefined)
   const turns = new Map();                                     // id -> the last thing asked of the runtime for it
-  let listed = 0, noList = null, stopped = false;
+  let noList = null, stopped = false;
   function inTurn(id, job) {
     const turn = (turns.get(id) ?? Promise.resolve()).then(job), quiet = turn.catch(() => {});
     turns.set(id, quiet);
@@ -70,42 +71,29 @@ export function bindMade(runtime, host) {
     } catch (error) { unshown.set(id, error); }
   }
 
+  // Whatever goes wrong with one file stays with that one: the files after it are read.
+  const readOne = (id, text) => { try { return readMade(text, { id, source: true }); } catch { return { problem: 'refused' }; } };
   // The only way in for what the host keeps.
-  function hear({ id, rev, text }) {
+  const store = follow(host, ({ id, rev, text }) => {
     const was = known.get(id);
-    if (!(rev > (was?.rev ?? listed))) return;
-    let read = text === null ? { design: null } : isMadeId(id) ? readMade(text, { id, source: true }) : { problem: 'refused' };
+    let read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
     if (read.problem === 'damaged' && isOtherKind(text)) read = { design: null };
     if (read.problem) known.set(id, { ...(was ?? { text, design: null }), rev, locked: read.problem !== 'damaged', problem: read.problem });
     else {
       known.set(id, { rev, text, design: read.design, source: read.source ?? null, locked: !!read.locked });
       if (isMadeId(id)) inTurn(id, () => show(id));            // (nobody else's design is touched)
     }
-  }
+  });
   const settled = id => turns.get(id) ?? Promise.resolve();
 
   // Asks the host for a change. Resolves to its rev once the runtime has been brought to what is known then (that may
   // be something newer), and rejects as the host does, then too.
   async function ask(id, request) {
-    try {
-      const change = await request;
-      hear(change);
-      return change.rev;
-    } catch (error) {
-      if (error?.now) hear(error.now);
-      throw error;
-    } finally { await settled(id); }
+    try { return (await store.ask(request)).rev; } finally { await settled(id); }
   }
 
-  const off = host.subscribe(hear);
   const ready = (async () => {
-    try {
-      const { rev, files } = await host.list(), here = new Set(files.map(({ id }) => id));
-      files.forEach(hear);
-      // (one that was told before the list came and isn't in it has gone since)
-      for (const id of known.keys()) if (!here.has(id)) hear({ id, rev, text: null });
-      listed = rev;
-    } catch (error) { noList = { id: null, problem: 'unreadable', error }; }
+    try { await store.ready; } catch (error) { noList = { id: null, problem: 'unreadable', error }; }
     await Promise.all(turns.values());
   })();
 
@@ -125,7 +113,7 @@ export function bindMade(runtime, host) {
     remove: (id, on = made.rev(id)) => ask(id, host.remove(id, on)),
     restore: (id, on) => ask(id, host.restore(id, on)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded
-    stop() { stopped = true; off?.(); bindings.delete(runtime); },
+    stop() { stopped = true; store.stop(); bindings.delete(runtime); },
   };
   bindings.set(runtime, { host, made });
   runtime.on('destroy', made.stop);

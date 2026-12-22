@@ -8,9 +8,9 @@ const AGAIN = ' Close the window again to close it anyway.';
 const later = () => { let end; const promise = new Promise(resolve => { end = resolve; }); return { promise, end }; };
 
 // every: how often it looks whether all is saved, after the window stayed open.
-function setUp({ settled = async () => [], finish = async () => {}, unsaved = () => false, limit = 40, every = 200 } = {}) {
+function setUp({ settled = async () => [], finish = async () => {}, unsaved = () => false, sendNow, limit = 40, every = 200 } = {}) {
   const done = [], said = [];
-  const closing = createClosing({ limit, every, settled, text: t,
+  const closing = createClosing({ limit, every, settled, text: t, sendNow,
     menu: { finish() { done.push('finish'); return finish(); }, unsaved, lock: on => done.push(on ? 'lock' : 'unlock') },
     answer: async ({ ticket, stay }) => { done.push(`${stay ? 'stay' : 'close'} ${ticket}`); }, say: words => said.push(words) });
   return { closing, done, said };
@@ -35,6 +35,17 @@ test('it waits for what is under way, also for what the menu saves only then', a
   }
   await closed;
   assert.deepEqual([done.at(-2), await answer], ['close 1', { id: 'a' }]);
+});
+
+test('what waits to be sent goes at once, before anything it could have to wait for', async () => {
+  const stuck = later(), sent = [];
+  const { closing, done } = setUp({ sendNow: () => sent.push(done.join()) });
+  closing.track('Alex', stuck.promise);
+  const closed = closing.close(1);
+  assert.deepEqual(sent, ['finish'], 'after what is typed was taken over');
+  await closed;
+  assert.equal(done.at(-2), 'stay 1');
+  stuck.end({ id: 'a' });                    // (else it goes on looking whether all is saved)
 });
 
 test('what was refused keeps the window open and is said; the next time only what is new counts', async () => {

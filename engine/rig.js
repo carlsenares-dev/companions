@@ -21,6 +21,7 @@ import { clamp, hash } from './core.js';
 import { mirror, linePx } from './pixels.js';
 import { drawOutfit } from './outfits.js';
 import { ITEMS } from './props.js';
+import { armsInView, differ, rowOfArm, rowsOut, soleArm } from './arms.js';
 import { carefulFit, carefulSquare, hangingLimbs, widestTurn } from './careful.js';
 
 // The size of each shape: [width, height, leg length]. A design can give its own; art bodies
@@ -86,38 +87,47 @@ export function buildCompanion(design, p, now) {
   // (Resized with care an eye keeps to the drawing; glasses may stick out.)
   drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
   // Arms attach at the body's edges, or `at` columns further in (so ears or a wide drawing can
-  // stick out past them).
-  const [insetL, insetR] = body.armInset || [0, 0], AL = L0 + insetL, AR = R0 - insetR;
+  // stick out past them). Whose arm each one is: armsInView in arms.js.
+  const { shoulders } = body, AL = L0 + shoulders.L.inset[0], AR = R0 - shoulders.R.inset[1];
 
   // What hangs from it ("hanging": careful.js), behind it and behind its limbs.
   const hanging = hangingLimbs(design.body, body, p, now, L0, top);
   limbs.push(...hanging);
 
   // Arms. Turned to the side, the front arm works as usual and the back arm hides behind.
-  const ar = top + body.armRow, armPx = [];
+  const rows = { L: top + shoulders.L.row, R: top + shoulders.R.row }, armPx = [];
   const putArm = (c, r, tag, inner) => { put(c, r, tag); armPx.push({ c, r, inner }); };
-  const armL = side ? (p.pack || p.armL === 'none' ? 'none' : 'back') : p.armL;
+  // A body whose arms differ, or with one, holds what belongs to a hand it doesn't have right beside its outline at
+  // that height. (All others: beside where an arm would begin.)
+  const beside = which => {
+    const left = which === 'L', cols = shoulders.differ ? body.px.filter(([, r]) => r === shoulders[which].row).map(([c]) => L0 + c) : [];
+    return [left ? Math.min(...(cols.length ? cols : [AL])) - 1 : Math.max(...(cols.length ? cols : [AR])) + 1, rows[which]];
+  };
+  // One arm does what one hand does: seen from the front it also stands in for the other one.
+  const alone = !!body.arms?.only, sole = alone && !side ? (shoulders.L.missing ? 'R' : 'L') : null, own = sole && soleArm(p, sole);
+  const poses = { L: side ? (p.pack || p.armL === 'none' ? 'none' : 'back') : p.armL, R: p.armR };
+  if (sole) poses[sole] = own.pose;
+  const holder = alone ? sole || 'R' : p.holdArm || 'R';
   if (body.arms?.style === 'block') {
     // Turned, the near arm hangs over the body (where the side view says) and swings while walking,
     // more for long arms ("swing": how much more).
-    // (The design's "at" is already in AL and AR; armLimb's own `at` is only the side view's near arm.)
     // pose.armsFront draws both arms over the body (fists brought to its chest).
-    const a = { ...body.arms, at: undefined, L0: AL, R0: AR, ar, side, swing: side ? armSwing(p) * (body.arms.swing ?? 1) : 0, front: !!p.armsFront };
-    const near = side && body.armCol !== undefined ? { at: L0 + body.armCol + (body.arms.width || 2) / 2, layer: 'front' } : {};
-    // Side-on, the one arm that shows can have a drawing of its own ("sideArt": the outside of its sleeve).
-    if (side && body.arms.sideArt) Object.assign(near, { art: body.arms.sideArt, artR: null });
-    for (const [which, pose] of [['L', armL], ['R', p.armR]]) {
-      const limb = armLimb(pose, which, which === 'R' ? { ...a, ...near } : a);
-      hand[which] = limb ? limb.hand : which === 'L' ? [AL - 1, ar] : [AR + 1, ar];
+    const swing = side ? armSwing(p) * (body.arms.swing ?? 1) : 0;
+    for (const which of ['L', 'R']) {
+      const arm = shoulders[which], pose = poses[which];
+      const limb = arm.missing ? null : armLimb(pose, which, { ...arm, L0: AL, R0: AR, ar: rows[which], side, swing, front: !!p.armsFront,
+        ...(arm.col === undefined ? { at: undefined } : { at: L0 + arm.col + arm.width / 2, layer: 'front' }) });   // (its own `at` is already in AL and AR)
+      hand[which] = limb ? limb.hand : beside(which);
       // What it grips (a sword), or always holds when its hand is free and not folded away (its
       // design's "grip"), turns with the arm; drawn first, so the fist closes over the handle.
       // A design that carries something in each hand ("gripL" too: a spear and a shield) keeps
       // each in its own hand; "upright" keeps what it carries pointing the same way whatever the arm does.
-      const holds = which === (p.holdArm || 'R'), both = !!body.arms.gripL;
-      const own = both ? (which === 'L' ? body.arms.gripL : body.arms.grip) : holds && body.arms.grip;
-      const grip = holds && p.grip ? p.grip : (holds && p.hold) || pose === 'crossed' ? null : own;
+      // (Where the arms differ, the one that shows from the side is the left one or the right one: its own hand's.)
+      const holds = which === holder, both = !!body.arms.gripL, ofLeft = arm.which === 'side' ? which === 'L' : arm.which === 'L';
+      const carried = both && ofLeft ? body.arms.gripL : both || (holds && (alone || ofLeft === (which === 'L'))) ? body.arms.grip : null;
+      const grip = holds && p.grip ? p.grip : (holds && p.hold) || pose === 'crossed' ? null : carried;
       // ("wristSide": turned the way it carries it in profile, a spear leaning forward past its face.)
-      const ownWrist = (both && which === 'L' ? body.arms.wristL : side ? body.arms.wristSide ?? body.arms.wrist : body.arms.wrist) || 0;
+      const ownWrist = (both && ofLeft ? body.arms.wristL : side ? body.arms.wristSide ?? body.arms.wrist : body.arms.wrist) || 0;
       const wrist = holds && p.grip ? p.wrist || 0 : (holds && p.wrist) || ownWrist;   // "wrist" in its arms: how it carries its own item
       const upright = !!body.arms.upright && !(holds && p.grip);
       const item = limb && grip && gripLimb(limb, itemArt(design, grip, mirrored !== (which === 'L')), which, wrist, upright);
@@ -125,16 +135,20 @@ export function buildCompanion(design, p, now) {
       if (limb) limbs.push(limb);
     }
   } else if (!body.arms || body.arms.style === 'none') {   // no arms: things it holds are at its sides
-    hand.L = [AL - 1, ar]; hand.R = [AR + 1, ar];
+    hand.L = beside('L'); hand.R = beside('R');
   } else {
-    if (armL === 'back') put(AL - 1, ar, body.darkTag);
-    else (ARM[armL] || ARM.side).forEach(([dc, dr], i) => putArm(AL + dc, ar + dr, body.armTag, i === 0));
-    if (p.armR === 'crossed') for (let c = AR - 3; c <= AR - 1; c++) put(c, ar, body.darkTag);   // folded across the front
-    else (ARM[p.armR] || ARM.side).forEach(([dc, dr], i) => putArm(AR - dc, ar + dr, body.armTag, i === 0));
-    const hl = HAND[armL] || HAND.side, hr = HAND[p.armR] || HAND.side;
-    hand.L = [AL + hl[0], ar + hl[1]];
-    hand.R = [AR - hr[0], ar + hr[1]];
+    for (const which of ['L', 'R']) {
+      const { missing, tag } = shoulders[which], pose = poses[which], ar = rows[which], dark = `@~${tag.slice(1)}`;
+      if (missing) { hand[which] = beside(which); continue; }
+      const col = which === 'L' ? dc => AL + dc : dc => AR - dc, folded = which === 'L' ? AL + 1 : AR - 3;
+      if (pose === 'back') put(AL - 1, ar, dark);
+      else if (pose === 'crossed' && (which === 'R' || sole)) for (let c = folded; c < folded + 3; c++) put(c, ar, dark);   // across the front
+      else (ARM[pose] || ARM.side).forEach(([dc, dr], i) => putArm(col(dc), ar + dr, tag, i === 0));
+      const [dc, dr] = HAND[pose] || HAND.side;
+      hand[which] = [col(dc), ar + dr];
+    }
   }
+  if (own?.lent) hand[sole === 'L' ? 'R' : 'L'] = hand[sole];
 
   // Legs.
   const legPx = [];
@@ -203,7 +217,9 @@ export function buildCompanion(design, p, now) {
   // All its pixels in one list (turned limbs roughly), for its size and for where to grab it.
   const px = layers.flatMap(layer => (layer.px ? layer.px : approxCells(layer.limb)));
   return { px, layers, hand, top, bottom, L0, R0, hatTop: Math.min(top, hatTop), seatTop: Math.min(top, clothed.seat ?? hatTop),   // (seatTop: where something sits on its head)
-    ...(level && { level }), ...(swings.length && { swings }) };   // (level: the point what stays level turns about; swings: how far each part that hangs from it goes at its widest turn)
+    ...(alone && { holder }),   // (holder: where it has one arm, the hand that holds what's in its hand)
+    ...(level && { level }),    // (level: the point what stays level turns about)
+    ...(swings.length && { swings }) };   // (swings: how far each part that hangs from it goes at its widest turn)
 }
 
 // ---------- bodies ----------
@@ -237,8 +253,8 @@ function blockBody(p, bw, bh) {
   const eyes = side ? [[3, eyeRow], [bw - 2, eyeRow]] : [[2, eyeRow], [bw - 3, eyeRow]];
   const legCols = bw >= 10 ? [1, 3, bw - 4, bw - 2] : [0, 2, bw - 3, bw - 1];
   const armRow = Math.round((bh - 1) / 2);
-  return { px, bw, bh, eyes, eyeStyle: 'notch', armRow, clothesRow: armRow, legCols, arms: { style: 'stick' },
-    armTag: '@body', legTag: '@body', darkTag: '@~body' };
+  const arm = { row: armRow, inset: [0, 0], tag: '@body' };
+  return { px, bw, bh, eyes, eyeStyle: 'notch', clothesRow: armRow, legCols, arms: { style: 'stick' }, shoulders: { L: arm, R: arm }, legTag: '@body' };
 }
 
 // Each letter's opposite number in its row: the first for the last, and so on.
@@ -325,16 +341,26 @@ function artBody(body, p, bw, bh, now) {
   const lenses = profile ? null : body.eyes.lenses?.map(eyeCell);
   // A look can change stance (an upright animal dropping onto all fours), keeping rigid limbs.
   const legCols = (sideVariant?.legs || profile?.legs || variant?.legs || body.legs?.cols || []).map(to.col);
-  const armRow = body.arms ? clamp(to.row(profile?.armRow ?? body.arms.row), 0, bh - 1) : Math.round(bh / 2);
+  // Its arms, the left side's painted one if it has a side of its own there.
+  const arms = left && body.arms ? { ...body.arms, sideArt: left.arm } : body.arms, rowOn = r => clamp(to.row(r), 0, bh - 1);
+  const armRow = arms ? rowOn(profile?.armRow ?? arms.row) : Math.round(bh / 2);
   const clothesAt = profile?.clothesRow ?? body.clothesRow;
   const clothesRow = clothesAt !== undefined ? clamp(to.row(clothesAt), 0, bh - 1) : armRow;
-  const armInset = body.arms?.at ? to.inset(body.arms.at) : [0, 0];
   const bare = hatOff && (profile ? sideVariant?.hat?.head || profile.hat?.head : variant?.hat?.head || hatOff.head);   // (its own hat off)
   const headAt = bare || (profile ? sideVariant?.head || profile.head : variant?.head || body.head);   // a look can move it (a lid)
   const head = headAt && { cols: to.cols(headAt.cols), top: to.firstRow(headAt.top || 0) };
   // Where its back is in the side view (the jetpack straps on there).
   const back = profile?.back && { col: to.col(profile.back.col), top: to.firstRow(profile.back.rows[0]), bottom: to.lastRow(profile.back.rows[1]) };
-  const armCol = profile?.armCol !== undefined ? to.col(profile.armCol) : undefined;
+  // Where each arm starts: its row, how far in, and in the side view the near one's column. (One of another width than
+  // the first arm keeps its middle there, on whole squares; the painted one's column is its own.)
+  const armCol = profile?.armCol !== undefined ? to.col(profile.armCol) : undefined, inView = arms && armsInView(arms, side, p.face);
+  // (Where they differ, one that begins above the body or below it stays there. Alike they're held at its edge.)
+  const place = arm => {
+    const row = rowOfArm(arms, arm, profile?.armRow), named = profile?.art && (profile.armRow !== undefined || (arm.which === 'side' && arms.side?.row !== undefined)) ? profile : body;
+    return { ...arm, row: rowOn(row) + (differ(arms) ? rowsOut(row, Math.max(H, named.art.length)) : 0), inset: arm.at ? to.inset(arm.at) : [0, 0] };
+  };
+  const shoulders = inView ? { L: place(inView.L), R: place(inView.R), differ: differ(arms) } : { L: { row: armRow, inset: [0, 0] }, R: { row: armRow, inset: [0, 0] } };
+  if (inView && armCol !== undefined) shoulders.R.col = armCol + (shoulders.R.which === 'side' ? 0 : Math.floor(((arms.width || 2) - shoulders.R.width) / 2));
   // Its neck in the side view: where its head is (areas [left, right, bottom]: those columns,
   // from above the drawing down to that row), the joint the head turns around, and how far it
   // turns (degrees) and drops (rows) at a full nod. A front drawing can have one too ("neck" in
@@ -357,9 +383,9 @@ function artBody(body, p, bw, bh, now) {
   const tailAt = profile?.tail && sideVariant?.tail !== false && { ...profile.tail, ...sideVariant?.tail,
     tip: profile.tail.tip && { ...profile.tail.tip, ...sideVariant?.tail?.tip } };
   const tail = tailAt && { ...tailAt, at: to.point(tailAt.at) };
-  return { px, bw, bh, W, H, profile, look: artOf(body, profile, shown), fit, places: to, eyes, lenses, eyeStyle: body.eyes.style || 'pupil', eyeDef, armRow, clothesRow, armInset, head, back, armCol, legCols, neck, extra, behind, splay, tail,
-    arms: (sideVariant || variant)?.arms === false ? null : (left && body.arms ? { ...body.arms, sideArt: left.arm } : body.arms) || null,
-    legs: left && body.legs ? { ...body.legs, sideArt: left.leg } : body.legs, armTag: '@arms', legTag: '@legs', darkTag: '@~arms' };
+  return { px, bw, bh, W, H, profile, look: artOf(body, profile, shown), fit, places: to, eyes, lenses, eyeStyle: body.eyes.style || 'pupil', eyeDef, clothesRow, shoulders, head, back, legCols, neck, extra, behind, splay, tail,
+    arms: (sideVariant || variant)?.arms === false ? null : arms || null,
+    legs: left && body.legs ? { ...body.legs, sideArt: left.leg } : body.legs, legTag: '@legs' };
 }
 
 // ---------- resizing ----------
@@ -536,7 +562,7 @@ const ARM_ANGLE = { side: 0, down: 0, hold: QUARTER, reach: QUARTER * 1.5, up: M
 // The arms swing back and forth while it walks in profile, opposite to the legs.
 const armSwing = p => (p.legs === 'walk' ? -0.45 * Math.sin(p.stride || 0) : p.legs === 'walkA' ? -0.35 : p.legs === 'walkB' ? 0.35 : 0);
 
-function armLimb(pose, which, { L0, R0, ar, width: w = 2, length: n = 4, sleeve = 2, swing = 0, at, layer, side, rest, art, artR, front }) {
+function armLimb(pose, which, { L0, R0, ar, width: w, length: n, sleeve, swing, at, layer, side, rest, rows, tag: own, handTag, front }) {
   if (pose === 'side' && rest) pose = rest;             // its own resting pose ("rest": "forward": held out in front)
   if (pose === 'none' || pose === 'back') return null;
   const left = which === 'L', crossed = pose === 'crossed';
@@ -549,9 +575,9 @@ function armLimb(pose, which, { L0, R0, ar, width: w = 2, length: n = 4, sleeve 
   const angle = endOn ? 0 : (left ? 1 : -1) * out + (pose === 'side' || pose === 'down' ? swing : 0);
   // The pivot is the middle of the arm's top square, just outside the body (or where the side view says).
   const pivot = [at ?? (left ? L0 - w / 2 : R0 + 1 + w / 2), ar + w / 2];
-  const px = [], drawn = (!left && artR) || art;
+  const px = [];
   for (let k = 0; k < n; k++) for (let j = 0; j < w; j++) {
-    const tag = drawn ? limbArt(drawn, k, j, w, left) : k < sleeve ? '@arms' : '@hands';
+    const tag = rows ? limbArt(rows, k, j, w, left) : k < sleeve ? own : handTag;
     if (tag) px.push([j, k, tag]);
   }
   const limb = { kind: 'arm', which, w, n, px, pivot, ox: -w / 2, oy: -w / 2, angle, sleeve, layer: crossed || front ? 'front' : layer || 'back' };

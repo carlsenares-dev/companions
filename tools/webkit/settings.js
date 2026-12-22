@@ -6,7 +6,7 @@ import { runHere } from './run.js';
 
 const ASKED = 'refused because the script asked for it';
 let events = null, rev = 0, cast = ['bit'];
-const files = new Map(), deleted = new Map();
+const files = new Map(), deleted = new Map(), drafts = new Map(), discarded = new Map();
 const app = window.app = {
   fail: {},                                  // command -> the code it is refused with
   wait: {},                                  // command -> a promise its answer waits for
@@ -14,6 +14,8 @@ const app = window.app = {
   given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
   errors: [],                                // what went wrong in the page
   tell: event => events.onmessage(event),
+  // Another window has kept a draft (or it's gone: null).
+  drafts: (id, text) => app.tell({ type: text === null ? 'draftRemoved' : 'draftSaved', id, rev: ++rev, text }),
 };
 const screen = () => ({ rev: ++rev, companions: [...cast] });
 const commands = {
@@ -26,6 +28,9 @@ const commands = {
   made_save: ({ id, text }) => { files.set(id, text); return { id, rev: ++rev }; },
   made_delete: ({ id }) => { deleted.set(id, files.get(id)); files.delete(id); return { id, rev: ++rev, text: null }; },
   made_restore: ({ id }) => { files.set(id, deleted.get(id)); return { id, rev: ++rev, text: files.get(id) }; },
+  draft_save: ({ id, text }) => { drafts.set(id, text); return { id, rev: ++rev }; },
+  draft_delete: ({ id }) => { discarded.set(id, drafts.get(id)); drafts.delete(id); return { id, rev: ++rev, text: null }; },
+  draft_restore: ({ id }) => { drafts.set(id, discarded.get(id)); return { id, rev: ++rev, text: drafts.get(id) }; },
   accessibility_state: () => app.given,
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
@@ -34,7 +39,7 @@ const commands = {
 window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {}) {
   await app.wait[command];
   const code = app.fail[command];
-  if (code) throw { code, message: ASKED, now: screen() };
+  if (code) throw { code, message: ASKED, now: command === 'set_on_screen' ? screen() : null };
   return commands[command]?.(args) ?? null;
 } } };
 

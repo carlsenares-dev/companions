@@ -58,12 +58,13 @@ export async function writeSkin(folder) {
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
 }
 
-// The companions somebody made whose files are in the app's `folder`: [{ id, name, looks }], or { id, problem }
-// for a file that can't be read.
+// The companions somebody made whose files are in the app's `folder`: [{ id, name, looks, moves, picks }], or { id, problem }
+// for a file that can't be read. `moves`: what it does, as its design says; `picks`: what somebody picked of that in the
+// editor, which it shows when the companion is changed again (null for a skin's).
 export function madeIn(folder) {
   if (!fs.existsSync(folder)) return [];
   return fs.readdirSync(folder).filter(name => name.startsWith('my-') && name.endsWith('.json')).map(name => {
-    const id = name.slice(0, -'.json'.length), { design, problem } = readMade(fs.readFileSync(path.join(folder, name), 'utf8'), { id });
-    return design ? { id, name: design.name, looks: looks(design) } : { id, problem };
+    const id = name.slice(0, -'.json'.length), { design, source, problem } = readMade(fs.readFileSync(path.join(folder, name), 'utf8'), { id, source: true });
+    return design ? { id, name: design.name, looks: looks(design), moves: design.moves ?? null, picks: source?.picks ?? null } : { id, problem };
   });
 }

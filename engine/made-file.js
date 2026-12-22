@@ -1,15 +1,22 @@
-// The file of a made companion: one a person made, not one of the repo's. The only place that knows its
-// text, its id and its name, and that decides what may be in it. Pure: nothing from Node or the browser.
+// The file of a made companion: one a person made, not one of the repo's; and at the end that of a draft, a
+// drawing somebody still works on. The only place that knows their text, their id and their name, and that
+// decides what may be in them. Pure: nothing from Node or the browser.
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "source": { ... } }
 //
+// There are two kinds. One made from a player skin has "plan": "player" in its design; one that was drawn
+// has no plan.
+//
 // `design` is what runs, without what its plan adds: applyPlan (plans.js) comes after the check here,
-// never before. `source` is what it was made from (maker/skin/index.js), to change it later; a design
-// runs without one.
+// never before. `source` is what it was made from, to change it later: a skin (maker/skin/index.js) or a
+// drawing (made-source.js), its "plan" says which. A design runs without one.
 //
 // The file lies where anything on the computer can change it, so nothing in it is believed: what comes
-// out is new, built field by field from what the skin import can write (maker/plans/player.js).
+// out is new, built field by field, for a skin from what its import can write (maker/plans/player.js), for
+// a drawing from what the engine can draw (design-check.js).
 
+import { cleanDesign } from './design-check.js';
+import { cleanSource, same } from './made-source.js';
 import { PLANS } from './plans.js';
 
 // The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
@@ -61,28 +68,42 @@ export function kindOf(text) {
 // (One that says nothing of the kind counts as a companion that is damaged.)
 export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 
-// text: the file's. Never throws. Returns { design, source } or { problem }:
+// text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
-//   "refused"  its design isn't one the import makes, or not the one it should be
+//   "refused"  its design isn't one that can be made, or not the one it should be
 // Options:
 //   id      the id the file is kept under: the design has to have it
 //   source  true: also give the source. It's null when there is none, or none this version can use
 // `locked: true` beside a design: the file has something that would be lost by writing it again, from a
-// newer version or not readable. The companion runs, but nothing may write over its file.
-export function readMade(text, { id, source: wanted = false } = {}) {
+// newer version or not readable. The companion runs, but nothing may write over its file. (A skin's design
+// with something unknown is refused, a drawn one runs without it.)
+export function readMade(text, options) {
+  // (Refused, not damaged: nothing may write over a file that this version doesn't understand.)
+  try { return read(text, options); } catch { return { problem: 'refused' }; }
+}
+function read(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || text.length > LIMITS.file || bytesIn(text) > LIMITS.file) return { problem: 'damaged' };
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
   if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
-  const design = checkPlayer(file.design);
-  if (!design || (id !== undefined && design.id !== id)) return { problem: 'refused' };
-  const source = checkSource(file.source);
-  const whole = hasOnly(file, ['format', 'version', 'design'], ['source'])
-    && (file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)));
-  return { design, source: wanted ? source : null, ...(!whole && { locked: true }) };
+  const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
+  const whole = got.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
+  return { design: got.design, source: wanted ? got.source : null, ...(!whole && { locked: true }) };
+}
+
+// Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
+function readSkin(file) {
+  const design = checkPlayer(file.design), source = checkSource(file.source);
+  return design && { design, source, whole: file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)) };
+}
+// A source from a later version ("by") is null here: nothing can be changed then, and the file stays as it is.
+function readDrawn(file) {
+  const drawn = checkDrawn(file.design), source = cleanSource(file.source);
+  return drawn && { design: drawn.design, source, whole: !drawn.left && (file.source == null || same(source, file.source)) };
 }
 
 // What a player skin's companion was made from, as openSkin gave it: a new object with the fields known
@@ -107,18 +128,17 @@ function checkEyes(eyes) {
 // ---------- what may be in a design ----------
 
 // What the import gives a palette: at most 48 colors, and letters in the order of the alphabet from
-// "\u00C0" on, a new one for each kind of pixel and color. So a color can have one on the head and one on
-// what it wears; each pixel of an eye has its own (two eyes of at most 3 x 4 in front, two columns of 4 on
-// each side), and two are for shut eyes.
-const MOST_COLORS = 48, MOST_EYES = 2 * 3 * 4 + 2 * 2 * 4, MOST_LETTERS = 2 * MOST_COLORS + MOST_EYES + 2;
+// "\u00C0" on, a new one for each part of it, kind of pixel and color. Its parts are the head, the top (body
+// and arms) and the legs, and no letter is on two of them: a person can color each on its own (paint.js). So a
+// color can have one on the head, and on the top and the legs one for bare skin and one for clothes; each pixel
+// of an eye has its own (two eyes of at most 3 x 4 in front, two columns of 4 on each side), and two are for
+// shut eyes.
+const MOST_COLORS = 48, MOST_EYES = 2 * 3 * 4 + 2 * 2 * 4, MOST_LETTERS = 5 * MOST_COLORS + MOST_EYES + 2;
 const LETTERS = new Set(Array.from({ length: MOST_LETTERS + 2 }, (_, i) => String.fromCharCode(0xC0 + i)).filter(ch => ch !== '\u00D7' && ch !== '\u00F7'));   // (not the signs for times and divided by)
 
 // The head is the first rows of a drawing. Around it something can stand out behind the drawing, at these
 // places: [column, row, width, height].
 const HEAD = 8, AROUND = [[0, -1, 8, 1], [-1, 0, 1, 8], [8, 0, 1, 8]];
-
-const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
-  || (isObject(a) && isObject(b) && hasOnly(a, Object.keys(b)) && Object.keys(b).every(key => same(a[key], b[key])));
 
 // A design as it may run, or null. The given one is a player skin's: its id, its name and its body, with
 // nothing its plan adds. Every field is compared with what the import can write; one that's missing, one
@@ -130,6 +150,17 @@ export function checkPlayer(design) {
   try { return { id, name, group, plan, body: checkBody(design.body, PLANS.player.body) }; } catch { return null; }
 }
 
+// The same for one that was drawn: { design, left }, or null. The check of designs (cleanDesign) leaves out
+// what it doesn't know or can't be right, and puts some in order (a name that's too long, a description with
+// line breaks, a list of moves); left says that anything came out of it another way than it's in the file.
+function checkDrawn({ id, group = GROUP, ...design }) {
+  if (!isMadeId(id) || group !== GROUP) return null;
+  try {
+    const { design: { name, ...checked }, notes } = cleanDesign(design, { made: true });
+    return { design: { id, name, group, ...checked }, left: notes.length > 0 || !same({ name, ...checked }, design) };
+  } catch { return null; }
+}
+
 // body: the design's; plan: the measures it has to have. Throws at the first thing that isn't right.
 function checkBody(body, plan) {
   const need = ok => { if (!ok) throw new Error('Not a body the import makes'); };
@@ -137,9 +168,9 @@ function checkBody(body, plan) {
   need(hasOnly(body, ['kind', 'art', 'palette', 'main', 'eyes', 'arms', 'legs', 'side', 'gap', 'sized'], ['behind', 'paint', 'keep']));
   need(body.kind === 'art' && body.gap === 0.01);
 
-  // Its colors, and which letters its drawings use: in the end that has to be all of them.
+  // Its colors, and which letters its drawings use, each on which part: in the end that has to be all of them.
   need(isObject(body.palette));
-  const letters = Object.keys(body.palette), palette = {}, used = new Set();
+  const letters = Object.keys(body.palette), palette = {}, partOf = new Map();
   for (const ch of letters) {
     const hex = body.palette[ch];
     need(LETTERS.has(ch) && typeof hex === 'string' && /^#[0-9A-F]{6}$/.test(hex));   // (the key first: writing "__proto__" would change the new object)
@@ -149,22 +180,25 @@ function checkBody(body, plan) {
   need(colors.size <= MOST_COLORS);
   const color = hex => { need(colors.has(hex)); return hex; };
   const known = ch => { need(typeof ch === 'string' && Object.hasOwn(palette, ch)); return ch; };
-  const drawn = ch => { used.add(known(ch)); return ch; };
+  const drawn = (ch, part) => { if (!partOf.has(known(ch))) partOf.set(ch, part); need(partOf.get(ch) === part); return ch; };
+  const ofHead = ch => drawn(ch, 'head');
   const each = list => { need(Array.isArray(list) && new Set(list).size === list.length); return Array.from(list, known); };
   const swaps = (map, letter) => { need(isObject(map)); return Object.fromEntries(Object.keys(map).map(ch => [letter(ch), letter(map[ch])])); };
   const measures = (part, of) => { need(Object.keys(of).every(key => same(part[key], of[key]))); return structuredClone(of); };
 
-  // A drawing: h rows of w letters. empty(c, r): there it has to have nothing ("."), everywhere else a letter.
-  const drawing = (rows, [w, h], empty = () => false) => {
+  // A drawing: h rows of w letters. part(r): which part a row of it is, 'head', 'top' or 'legs'. empty(c, r): there
+  // it has to have nothing ("."), everywhere else a letter.
+  const drawing = (rows, [w, h], part, empty = () => false) => {
     need(Array.isArray(rows) && rows.length === h);
     return Array.from(rows, (row, r) => {
       need(typeof row === 'string' && row.length === w);
-      for (let c = 0; c < w; c++) { if (empty(c, r)) need(row[c] === '.'); else drawn(row[c]); }
+      for (let c = 0; c < w; c++) { if (empty(c, r)) need(row[c] === '.'); else drawn(row[c], part(r)); }
       return row;
     });
   };
+  const ofTop = () => 'top', ofLegs = () => 'legs', whole = r => (r < HEAD ? 'head' : 'top');
   // Side-on: the head is full, the body under it 4 wide, in the middle.
-  const sideOn = rows => drawing(rows, [W, H], (c, r) => r >= HEAD && (c < 2 || c >= W - 2));
+  const sideOn = rows => drawing(rows, [W, H], whole, (c, r) => r >= HEAD && (c < 2 || c >= W - 2));
   // What stands out around the head: each place at most once, in their order, with something drawn there.
   const around = list => {
     let last = -1;
@@ -174,7 +208,7 @@ function checkBody(body, plan) {
       const at = AROUND.findIndex(([c, r]) => c === entry[0] && r === entry[1]);
       need(at > last);
       last = at;
-      const [c, r, w, h] = AROUND[at], rows = drawing(entry[2], [w, h], (x, y) => entry[2][y][x] === '.');
+      const [c, r, w, h] = AROUND[at], rows = drawing(entry[2], [w, h], () => 'head', (x, y) => entry[2][y][x] === '.');
       need(rows.some(row => /[^.]/.test(row)));
       return [c, r, rows];
     });
@@ -185,17 +219,17 @@ function checkBody(body, plan) {
     need(hasOnly(arms, [...Object.keys(ARMS), 'sleeve', 'color', 'hand', 'art', 'artR', 'sideArt']));
     need(Number.isInteger(arms.sleeve) && arms.sleeve >= 1 && arms.sleeve < ARMS.length);
     return { ...measures(arms, ARMS), sleeve: arms.sleeve, color: color(arms.color), hand: color(arms.hand),
-      art: drawing(arms.art, ARM), artR: drawing(arms.artR, ARM), sideArt: drawing(arms.sideArt, ARM) };
+      art: drawing(arms.art, ARM, ofTop), artR: drawing(arms.artR, ARM, ofTop), sideArt: drawing(arms.sideArt, ARM, ofTop) };
   };
   const legsOf = legs => {
     need(hasOnly(legs, [...Object.keys(LEGS), 'color', 'foot', 'art', 'sideArt']));
     need(Array.isArray(legs.art) && legs.art.length === LEGS.cols.length);
     return { ...measures(legs, LEGS), color: color(legs.color), foot: color(legs.foot),
-      art: Array.from(legs.art, rows => drawing(rows, LEG)), sideArt: drawing(legs.sideArt, LEG) };
+      art: Array.from(legs.art, rows => drawing(rows, LEG, ofLegs)), sideArt: drawing(legs.sideArt, LEG, ofLegs) };
   };
   const leftOf = left => {
     need(hasOnly(left, ['art', 'arm', 'leg'], ['behind']));
-    return { art: sideOn(left.art), ...behind(left), arm: drawing(left.arm, ARM), leg: drawing(left.leg, LEG) };
+    return { art: sideOn(left.art), ...behind(left), arm: drawing(left.arm, ARM, ofTop), leg: drawing(left.leg, LEG, ofLegs) };
   };
   const sideOf = side => {
     need(hasOnly(side, [...Object.keys(SIDE), 'art', 'eyes'], ['behind', 'left']));
@@ -211,7 +245,7 @@ function checkBody(body, plan) {
     const [c, r] = eyes.at[0], at = [[c, r], [W - 1 - c, r]];
     need(Number.isInteger(c) && c >= 0 && c < W / 2 && Number.isInteger(r) && r >= 0 && r < HEAD && same(eyes.at, at));
     if (!Object.hasOwn(eyes, 'closed')) { need(!Object.hasOwn(eyes, 'gaze')); return { style: 'none', at }; }
-    const closed = swaps(eyes.closed, drawn), eye = ch => { need(typeof ch === 'string' && Object.hasOwn(closed, ch)); return ch; };
+    const closed = swaps(eyes.closed, ofHead), eye = ch => { need(typeof ch === 'string' && Object.hasOwn(closed, ch)); return ch; };
     need(Object.keys(closed).length >= 2 && Object.keys(closed).length <= MOST_EYES);
     if (!Object.hasOwn(eyes, 'gaze')) return { style: 'none', at, closed };
     need(hasOnly(eyes.gaze, ['left', 'right']));
@@ -226,20 +260,28 @@ function checkBody(body, plan) {
     need(Array.isArray(body.paint) && same(body.paint.slice(-2), ['arms', 'legs']));
     return { paint: [...each(body.paint.slice(0, -2)), 'arms', 'legs'] };
   };
-  // The front in other sizes: landing and lying always, stretched only for eyes the engine would spoil.
+  // The front in other sizes: landing and lying always, stretched only for eyes the engine would spoil. Each is the
+  // front's own rows in their order, some left out or doubled, with one and the same column left out or doubled.
   const sizes = sized => {
+    const isResized = (rows, w) => Array.from({ length: W }, (_, c) => body.art.map(row => row.slice(0, c) + (w > W ? row[c] + row[c] : '') + row.slice(c + 1)))
+      .some(front => { let at = 0; return rows.every(row => (at = front.indexOf(row, at)) >= 0); });
     need(hasOnly(sized, SIZES.slice(0, 2), SIZES.slice(2)));
-    return Object.fromEntries(Object.keys(sized).map(size => { need(hasOnly(sized[size], ['art'])); return [size, { art: drawing(sized[size].art, size.split('x').map(Number)) }]; }));
+    return Object.fromEntries(Object.keys(sized).map(size => {
+      const [w, h] = size.split('x').map(Number), { art } = sized[size];
+      need(hasOnly(sized[size], ['art']) && Array.isArray(art) && art.length === h && isResized(Array.from(art), w));
+      return [size, { art: Array.from(art) }];
+    }));
   };
 
   const eyes = eyesOf(body.eyes);
-  const checked = { kind: 'art', art: drawing(body.art, [W, H]), palette, main: known(body.main), eyes, arms: armsOf(body.arms), legs: legsOf(body.legs),
+  const checked = { kind: 'art', art: drawing(body.art, [W, H], whole), palette, main: known(body.main), eyes, arms: armsOf(body.arms), legs: legsOf(body.legs),
     side: sideOf(body.side), ...behind(body), gap: body.gap, ...painted(), sized: sizes(body.sized) };
-  need(used.size === letters.length);
+  need(partOf.size === letters.length);
   return checked;
 }
 
 // ---------- its id ----------
+// (A draft has the id of its companion, or the one its companion is going to have.)
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 export const isMadeId = id => typeof id === 'string' && /^my-[a-z0-9]{12}$/.test(id);
@@ -282,3 +324,55 @@ export function cleanName(text) {
   } while (name !== before);   // (what is left can have come together anew; it only gets shorter)
   return SHOWS.test(name) ? name : '';
 }
+
+// ---------- a draft ----------
+//
+//   { "format": "companion-draft", "version": 1, "name": text or null, "was": text or null, "source": { ... } }
+//
+// A drawing somebody still works on (made-source.js), kept apart from its companion: it has no design, and it can be
+// anything between an empty grid and a finished one. name null: it's called what its companion is called. was: the
+// mark (markOf) of the companion's source when the work on it began, null for a companion that is still to come.
+const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
+
+// How long a draft's text may be, in bytes as in the app (src-tauri/src/kept.rs), not in letters. (How many there may
+// be: as many as companions, MOST_MADE in runtime/made.js. LIMITS above isn't about drafts.)
+export const MAX_FILE = 256 * 1024;
+export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
+
+// The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
+export function writeDraft({ name = null, was = null, source }) {
+  return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
+}
+
+// text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
+// { name, was, source }. With locked: true it says more than this version knows (a newer version wrote it, or
+// something in it would be lost by writing it again): source is then what can still be shown of it, or null, and
+// nothing may write over the file or take it away.
+export function readDraft(text) {
+  if (typeof text !== 'string') return { problem: 'damaged' };
+  const closed = { name: null, was: null, source: null, locked: true };
+  if (isTooLong(text)) return closed;
+  let file;
+  try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
+  if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
+  if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
+  if (!isObject(file.source)) return { problem: 'damaged' };
+  const { name = null, was = null } = file, source = cleanSource(file.source);
+  const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
+    && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
+  return whole ? { name, was, source } : { ...closed, name: cleanName(name) || null, source };
+}
+
+// A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
+// restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)
+export function markOf(source) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const byte of new TextEncoder().encode(JSON.stringify(inOrder(source)))) {
+    a = Math.imul(a ^ byte, 2654435761);
+    b = Math.imul(b ^ byte, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const isMark = text => typeof text === 'string' && /^[a-z0-9]{1,16}$/.test(text);

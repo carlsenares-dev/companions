@@ -63,13 +63,14 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
   }
   document.documentElement.append(host);
 
-  // One target per companion, from the runtime's hit regions (logical canvas pixels = client pixels).
+  // One target per companion, from the runtime's hit regions (logical canvas pixels = client pixels): the
+  // box around it, cut to its parts that take clicks. Everything between them stays the page's.
   // They carry the companion's name for screen readers but stay out of the tab order: the
   // settings opener is the keyboard's way in.
   const byId = new Map();
   function setRegions(regions) {
     const seen = new Set();
-    for (const { id, x, y, width, height } of regions) {
+    for (const { id, x, y, width, height, parts } of regions) {
       seen.add(id);
       let target = byId.get(id);
       if (!target) {
@@ -81,6 +82,7 @@ export function createOverlay({ nonce, button = true, nameOf = id => id, onOpen 
       }
       const s = target.style;
       s.left = x + 'px'; s.top = y + 'px'; s.width = width + 'px'; s.height = height + 'px';
+      s.clipPath = `path("${parts.map(p => `M${p.x - x} ${p.y - y}h${p.width}v${p.height}h${-p.width}z`).join('')}")`;
     }
     for (const [id, target] of byId) if (!seen.has(id)) { target.remove(); byId.delete(id); }
   }

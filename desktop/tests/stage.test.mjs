@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MADE_MOVES } from '../../engine/made-moves.js';
 import { licenses } from '../../tools/licenses.mjs';
 import { crateLicenses, shipped, textsOf } from '../scripts/crate-licenses.mjs';
 
@@ -33,13 +34,33 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
 });
 
-test('the settings window gets what makes a companion from a skin, and the live preview', t => {
+test('the settings window gets what makes a companion from a skin or a drawing, the editor and the live preview', t => {
   const out = temp(t);
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const files = readdirSync(join(out, 'maker'), { recursive: true, withFileTypes: true }).filter(f => f.isFile())
     .map(f => relative(join(out, 'maker'), join(f.parentPath, f.name)).replaceAll('\\', '/'));
-  assert.deepEqual(files.sort(), ['companions.js', 'plans/player.js', 'shades.js', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
-    'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js']);
+  const isEditor = file => file.startsWith('editor/');
+  assert.deepEqual(files.filter(isEditor).sort(), readdirSync(resolve(desktop, '../maker/editor')).map(name => `editor/${name}`).sort());
+  assert.ok(files.includes('editor/editor.js'));
+  assert.deepEqual(files.filter(file => !isEditor(file)).sort(), ['arms.js', 'companions.js', 'drafts.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'guess.js', 'plans/free.js', 'plans/player.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+    'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js']);
+});
+
+// The editor starts it by its address, so no import of a page leads to it.
+test('the worker that films a companion\'s moves is there, with everything it imports', t => {
+  const out = temp(t), todo = [join(out, 'maker/film-worker.js')], all = new Set(todo);
+  execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
+  for (const file of todo) {
+    assert.ok(existsSync(file), relative(out, file));
+    for (const [, from] of readFileSync(file, 'utf8').matchAll(/^(?:import\s*|(?:import|export)\s[^'"()=;]*?\sfrom\s*)['"]([^'"]+)['"]/gm)) {
+      const next = resolve(dirname(file), from);
+      if (!all.has(next)) { all.add(next); todo.push(next); }
+    }
+  }
+  const files = todo.map(file => relative(out, file).replaceAll('\\', '/'));
+  for (const file of ['maker/film-page.js', 'maker/film.js', 'maker/film-moves.js', 'engine/companion.js', 'engine/design-check.js']) assert.ok(files.includes(file), file);
+  // The moves come only when they're filmed.
+  for (const id of Object.keys(MADE_MOVES)) if (existsSync(join(desktop, '../engine/abilities', `${id}.js`))) assert.ok(existsSync(join(out, 'engine/abilities', `${id}.js`)), id);
 });
 
 test('the bundle ships it, from a build with the crates', () => {

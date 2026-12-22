@@ -12,7 +12,8 @@
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
 //   host                      an overlay's page was told something (`event`)
 //   command                   a test's command was done (src-tauri/src/test_commands.rs), and what came of it:
-//   go, show_me, shown, settings_did
+//   go, show_me, shown, settings_did. What came of a Show me is there twice: from the app, with its number (`ticket`),
+//   and from the page that played it, with the companion and the `key`
 import fs from 'node:fs';
 
 // The whole lines of `text` as entries; what isn't JSON (another program's output) is left out.
@@ -128,14 +129,16 @@ export function absent(entries, ids) {
 // each one a number (`ticket`) and says it again with the answer, so an answer to another one never
 // counts. `answered`, `played` and `reason` are what it said (`answeredAt`: where in `entries`), and
 // from the lines of the overlay it played on: whether it set off, and how far and how high it got
-// from `start`, where it was before (else its first line).
+// from `start`, where it was before (else its first line). `ms`: how long after it was asked for the
+// answer came. `what`: the key its page says it played, in the line of its own (null without one).
 export function showMeResult(entries, id, key, start = null) {
   const asked = entries.findIndex(e => e.kind === 'show_me' && e.id === id && e.key === key), { ticket, overlay } = entries[asked] ?? {};
   const answeredAt = asked < 0 || ticket == null ? -1 : entries.findIndex((e, i) => i > asked && e.kind === 'shown' && e.ticket === ticket);
   const answer = entries[answeredAt];
   const lines = asked < 0 ? [] : entries.slice(asked).filter(e => e.kind === 'where' && e.overlay === overlay).map(e => companionIn(e, id)).filter(c => c?.shown);
-  const from = start ?? lines[0];
-  return { answered: Boolean(answer), answeredAt, played: answer?.played ?? null, reason: answer?.reason || null, setOff: lines.some(c => c.moving),
+  const from = start ?? lines[0], page = asked < 0 ? null : entries.find((e, i) => i > asked && e.kind === 'shown' && e.id === id);
+  return { answered: Boolean(answer), answeredAt, played: answer?.played ?? null, reason: answer?.reason || null, what: page?.key ?? null,
+    ms: answer ? Math.round(answer.t - entries[asked].t) : null, setOff: lines.some(c => c.moving),
     far: Math.round(Math.max(0, ...lines.map(c => Math.hypot(c.x - from.x, c.y - from.y)))), rise: Math.round(Math.max(0, ...lines.map(c => from.y - c.y))) };
 }
 // The app said it has no room for it here (`room`: runtime/showme.js), and the companion stayed.
@@ -147,6 +150,15 @@ export function notShown(r, { least = 5, rise = 0 } = {}) {
   if (!r.answered) return `the app never answered (the companion ${did ?? 'travelled'})`;
   if (!r.played) return `the app says it did not play${r.reason ? `: ${r.reason}` : ', and gives no reason'} (the companion ${did ?? 'travelled'})`;
   return did && `the app says it played, but the companion ${did}`;
+}
+// Null when `key`, a move it does on the spot, is what played, and to its end: that is at least `least` ms after it was asked
+// for. Else what is wrong.
+export function notPlayed(r, key, least) {
+  if (!r.answered) return 'the app never answered';
+  if (r.what && r.what !== key) return `it was ${r.what} that played, not ${key}`;
+  if (!r.played) return `the app says ${key} did not play${r.reason ? `: ${r.reason}` : ', and gives no reason'}`;
+  if (!r.what) return `the app says it played, but its page does not say that it was ${key}`;
+  return r.ms < least ? `${key} was over after ${r.ms} ms, and it takes ${least} at least` : null;
 }
 
 // ---------- one somebody made ----------
