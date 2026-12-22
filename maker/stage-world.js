@@ -10,7 +10,6 @@ import { makeCompanion, drawCompanion } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
 import { can, ownTravel, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability, BUILT_IN } from '../engine/abilities.js';
-import { differ } from '../engine/arms.js';
 
 const EDGE = 9;                  // what the engine keeps from the ends of a surface (marginOn in engine/companion.js)
 const JUMP = 3;                  // a hop on the spot, and a stretch
@@ -42,16 +41,15 @@ export function measure(me) {
   Object.assign(c, { look: me.look, x: 0, y: 0 });
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
   const pictures = document.createElement('canvas').getContext('2d'), before = env.ctx;
-  const box = (view, sit, head, face = 1) => {
-    Object.assign(c, { view, face, outfit: { ...outfit, head }, shape: { ...c.shapes[view === 'side' ? 'side' : 'normal'] } });
+  const box = (view, sit, head) => {
+    Object.assign(c, { view, face: 1, outfit: { ...outfit, head }, shape: { ...c.shapes[view === 'side' ? 'side' : 'normal'] } });
     c.pose.sit = sit;
     const boxes = frames.map(now => { drawCompanion(c, now); return c.bbox; });
     return { up: Math.max(...boxes.map(b => -b.t)), side: Math.max(...boxes.map(b => Math.max(-b.l, b.r))) };
   };
   env.ctx = pictures;
   try {
-    // (Arms that differ: turned the other way it shows the other one.)
-    const awake = [['front'], ['side'], ...(differ(design.body.arms) ? [['side', -1]] : [])].flatMap(([view, face]) => [false, true].map(sit => box(view, sit, outfit.head, face)));
+    const awake = ['front', 'side'].flatMap(view => [false, true].map(sit => box(view, sit, outfit.head)));
     const up = Math.max(...awake.map(b => b.up)), side = Math.max(...awake.map(b => b.side));
     const asleep = BUILT_IN.has(sleepStyle(design)) ? box('front', true, 'nightcap').up : 0;
     return { up, side, rows: Math.max(up + JUMP, asleep), rise: riseOf(me) };

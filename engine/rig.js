@@ -129,7 +129,7 @@ export function buildCompanion(design, p, now) {
       // A design that carries something in each hand ("gripL" too: a spear and a shield) keeps
       // each in its own hand; "upright" keeps what it carries pointing the same way whatever the arm does.
       // (Where the arms differ, the one that shows from the side is the left one or the right one: its own hand's.)
-      const holds = which === holder, both = !!body.arms.gripL, ofLeft = (arm.of ?? arm.which) === 'L';
+      const holds = which === holder, both = !!body.arms.gripL, ofLeft = arm.which === 'side' ? which === 'L' : arm.which === 'L';
       const carried = both && ofLeft ? body.arms.gripL : both || (holds && (alone || ofLeft === (which === 'L'))) ? body.arms.grip : null;
       const grip = holds && p.grip ? p.grip : (holds && p.hold) || pose === 'crossed' ? null : carried;
       // ("wristSide": turned the way it carries it in profile, a spear leaning forward past its face.)

@@ -99,14 +99,6 @@ version: whether a design can be used is for the pages to say.
   file was damaged or taken away while the app ran, the text the app has in memory goes there.
   Files with other names are never touched.
 
-**Drawings somebody still works on** are kept in `made/drafts/`, deleted ones in `made/drafts/deleted/`
-(`src-tauri/src/drafts.rs`, and the folder's rules in `src-tauri/src/kept.rs`), in much the same way: whole files, damaged
-ones aside, a number for each change, 30 days for a deleted one. A draft has the id of its companion. They have limits of
-their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. What another
-program wrote there is told before anything takes its place, and the drawing goes on beside it. A draft with a
-field this version doesn't know is one from a newer version. Their delete can leave out the number it builds on, and
-their Undo has none.
-
 Known limits of what is kept:
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
@@ -114,16 +106,11 @@ Known limits of what is kept:
   on it then is not taken.
 - Closed twice in a row, before its page has answered, the settings window counts that as once: if something
   can't be saved then, it takes a third time to close it.
-- Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
-  the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
+- Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
   logging out of macOS and installing an update from the tray don't ask the page.
 - On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
-  below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
-  "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
-  then, and the companion is either the old one or the new one.
+  below). It waits for the change of a companion that is running then, not for others that wait behind it.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
-- A deleted drawing that a newer version of the app wrote can be replaced by one with the same id that is deleted
-  later, and goes after its 30 days. (A companion's can't.)
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -155,10 +142,9 @@ Known limits of what is kept:
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
   1. The app sends `closing { ticket }` and waits for three seconds at most.
-  2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
-     still held), sends every drawing that isn't kept yet, takes no more changes, and waits for every request on
-     its way: settings, companions, drawings, files still opening. With "Use it" under way it sends what was colored
-     since once more after that. It gives all this 0.7 seconds.
+  2. The page takes over what is typed or picked but not sent yet (a name in its field), takes no more
+     changes, and waits for every request on its way: settings, companions, files still opening. It gives
+     that 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
@@ -173,8 +159,8 @@ Known limits of what is kept:
   stays, or opens again once it is gone if it was too late for that.
 
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
-  then. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
-  brought back, and for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
+  then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
+  for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
@@ -205,11 +191,6 @@ Known limits of what is kept:
     when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
     isn't held any more (`set_capture` with its id). Whatever is asked for a companion waits until its
     last change is there; pausing and the windows' places never wait.
-- **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
-  of them, and nothing about them changes who is on screen or what they look like. The commands are
-  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: any that was told) and
-  `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
-  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -427,17 +408,11 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 15 for what drifts slowly all the time (falling snow), 5 while only z's drift over
-  sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
-  coming close wakes it up.
-- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
-  so many one is nearly always moving fast, and would have all of them drawn twice as often.
-- What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
-  `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
-  them. All but the last wait for the next beat, 30 a second, so that several share their frames.
-- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
-  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
-  companions are decides most of the cost (the activity level in the settings).
+  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
+  glance or a breath still shows at once, and the cursor coming close wakes it up.
+- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
+  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
+  most of the cost (the activity level in the settings).
 - The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
@@ -1189,8 +1164,7 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
-  together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
-  the drawings somebody still works on, and `tests/drawing.test.mjs` coloring one in the window.
+  together, the settings window with two overlays, against `tests/fake-app.mjs`.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
@@ -1198,8 +1172,6 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   answers with `shown`, `overlay/mod.rs`).
 - `src-tauri/src/made.rs`: what a person made: its folder, its rules, and the commands (tested, with a table of what
   each command does with whatever lies there).
-  `src-tauri/src/drafts.rs`: the drawings somebody still works on, and their commands (tested); `src-tauri/src/kept.rs`:
-  their folder, its rules and limits.
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart

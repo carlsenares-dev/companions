@@ -6,10 +6,7 @@
 //   stage.show(design)             returns the design's number, which the answers name
 //   stage.drop()                   the newest one can't be shown: those that aren't in the frame yet don't come any more,
 //                                  and the one that is there goes on. Returns that one's number (0: none is)
-//   stage.play(key, { design })    a move now (a Show me key, or 'hop': once on the spot): resolves to { played, reason }.
-//                                  With the number of a design it's played once, as soon as that one is there, and 'dropped'
-//                                  when it never will be: a newer one came, drop() was called, or it couldn't be shown.
-//                                  Only the last move that was asked for counts
+//   stage.play(key)                a move now (a Show me key): resolves to { played, reason }
 //   stage.wear({ hat, skin })
 //   stage.blink()                  it shuts its eyes once, now, long enough to be seen
 //   stage.ground('light' | 'dark' | 'checkered')
@@ -45,7 +42,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   let told = 0;                                                // the newest design a frame has said something about
   const sent = new Map(), stuck = new Map();                   // n -> its text, until something newer is good; n -> how often it was lost
   const kept = new Map(), calls = new Map();                   // type -> what holds until it's changed; call -> a move's answer
-  let asked = null, called = 0;                                // the move to play once the design is there: { key, answer, design }
+  let asked = null, called = 0;                                // the move to play once the design is there
   let wantsRest = false, seen = true, beatAt = 0, watchedAt = 0;
 
   // (A function with a body, so that WebKit names this window as the source: see tell in stage.js.)
@@ -60,9 +57,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     onIt = null; ready = false; bringing = 0; number = ++frames;
     frame = document.createElement('iframe');
     frame.title = label; frame.tabIndex = -1;
-    // (Nothing in it is there to be clicked, and it's a page of its own: a file dropped on it, another finger or the keyboard
-    // after a click would be gone from this one.)
-    Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0', pointerEvents: 'none' });
+    Object.assign(frame.style, { display: 'block', width: '100%', height: '100%', border: '0' });
     frame.src = `${PAGE.href}#${number}`;
     beatAt = watchedAt = performance.now();
     seeing.observe(frame);
@@ -99,15 +94,12 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       }
       if (newest(design) || design === bringing) onState({ state: 'shown', design, notes, still, size, keys, noRoom });
       brought(design);
-      ask();
     },
     refused({ design, code, text, notes }) {
-      unasked(design);
       if (newest(design)) onRefused({ design, code, text, notes });
       brought(design);
     },
     failed({ design, key, text, empty }) {
-      unasked(design);
       if (newest(design)) onFailed({ design, code: 'error', key, text, empty });
       if (empty) emptied();
       brought(design);
@@ -135,7 +127,6 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   // ---------- designs ----------
   function show(design) {
     if (gone) return 0;
-    unasked(count);
     const n = ++count;
     let text;
     try { text = JSON.stringify(design); } catch { /* not data: it goes on as nothing, which no check lets through */ }
@@ -146,7 +137,6 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   }
   function drop() {
     waiting = checking = null;
-    unasked(count);
     return (onIt ?? again ?? good)?.n ?? 0;
   }
   // The newest one goes out, SPACING after the one before; whatever came in between, during its check or
@@ -165,10 +155,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
         else if (at === number && open()) send({ n: next.n, text: JSON.stringify(checked.design) });
         else waiting ??= next;                                 // (another frame meanwhile, or a rest: after that)
       } catch (e) {
-        if (!gone && checking === next) {
-          unasked(next.n);
-          if (newest(next.n)) onRefused({ design: next.n, code: String(e?.code ?? 'unreadable'), text: String(e?.message ?? e), notes: [] });
-        }
+        if (!gone && checking === next && newest(next.n)) onRefused({ design: next.n, code: String(e?.code ?? 'unreadable'), text: String(e?.message ?? e), notes: [] });
       }
     }
     sending = false; checking = null;
@@ -184,34 +171,22 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
 
   // ---------- what it does and wears ----------
   function keep(type, data) { if (gone) return; kept.set(type, data); if (ready) put(type, data); }
-  function play(key, { design = 0 } = {}) {
+  function play(key) {
     return new Promise(answer => {
       if (gone) { answer({ played: false, reason: 'paused' }); return; }
       asked?.answer({ played: false, reason: 'replaced' });
-      asked = null;
-      if (design && design !== count) { answer({ played: false, reason: 'dropped' }); return; }
-      asked = { key, answer, design };
+      asked = { key, answer };
       ask();
     });
   }
-  // Once the newest design is on its way, or, asked for with a design, once that is drawn (which it can be already).
-  // During a rest nothing is played.
-  const isThere = () => ready && !bringing && onIt?.n === count && good?.n === count;
+  // Once the design it was asked for is on its way. During a rest nothing is played.
   function ask() {
-    if (!asked || (asked.design ? !isThere() : !resting() && (!ready || waiting || sending))) return;
+    if (!asked || !resting() && (!ready || waiting || sending)) return;
     const { key, answer } = asked, call = ++called;
     asked = null;
     if (resting()) { answer({ played: false, reason: 'paused' }); return; }
     calls.set(call, answer);
     put('play', { key, call });
-  }
-
-  // The design a move was asked for with won't be there any more.
-  function unasked(n) {
-    if (!asked?.design || asked.design !== n) return;
-    const { answer } = asked;
-    asked = null;
-    answer({ played: false, reason: 'dropped' });
   }
 
   // ---------- whether it lives ----------
@@ -238,7 +213,6 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     if (worked) good = null;
     const about = n || waiting?.n || 0;
     if (n) load(good); else { unload(); stuck.delete(0); waiting = null; }
-    unasked(about);
     if (newest(about)) onFailed({ design: about, code: 'stuck', key: null, text: '', empty: !good });
     if (!good) emptied();
   }

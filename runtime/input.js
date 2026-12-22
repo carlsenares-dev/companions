@@ -5,11 +5,10 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
 } }) {
   return {
     subscribe(handle) {
-      // (One signal ends them all, also those of a start that fails on its way, and whatever a page made of removeEventListener.)
-      const listeners = new AbortController(), captured = new Set();
+      const listeners = [], captured = new Set();
       const on = (node, type, fn, options) => {
-        try { node.addEventListener(type, fn, { ...options, signal: listeners.signal }); }
-        catch (e) { listeners.abort(); throw e; }
+        node.addEventListener(type, fn, options);
+        listeners.push(() => node.removeEventListener(type, fn, options));
       };
       // A move says what pointer it is (a touch can't hover) and whether a button is down (a drag).
       on(activityTarget, 'pointermove', e => handle({ type: 'move', ...toPoint(e), pointerId: e.pointerId, pointerType: e.pointerType, pressed: e.buttons !== 0 }), { passive: true });
@@ -30,7 +29,7 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
         if (captured.delete(e.pointerId) && target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
       });
       return () => {
-        listeners.abort();
+        for (const off of listeners) off();
         for (const id of captured) if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
         captured.clear();
       };

@@ -16,9 +16,6 @@ const ICONS = {
   walk: `<circle cx="9" cy="2.9" r="1.4" fill="currentColor"/><path d="M4.8 14l2-3.7L6.5 7l-2.2 1.7M6.5 6.6c1-1.2 2.3-1.3 3 0l.6 1.5 2 .7M7 10l2.3 1.5.7 2.7" ${line}/>`,
   hat: `<path d="M4.6 10.5V3.7c0-.6.4-.9.9-.9h5c.5 0 .9.3.9.9v6.8M1.9 11.8c0-.8.6-1.3 1.4-1.3h9.4c.8 0 1.4.5 1.4 1.3M4.6 8.3h6.8" ${line}/>`,
   trash: `<path d="M3 4.4h10M6.2 4.4V2.9h3.6v1.5M4.2 4.4l.6 8.2c0 .5.4.9.9.9h4.6c.5 0 .9-.4.9-.9l.6-8.2" ${line}/>`,
-  copy: `<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.2" ${line}/><path d="M10.4 3.4v-.1c0-.5-.4-.8-.9-.8H3.3c-.5 0-.8.4-.8.8v6.2c0 .5.4.9.8.9h.1" ${line}/>`,
-  cut: `<path d="M4.6 2.4l5.9 8.4M11.4 2.4l-5.9 8.4" ${line}/><circle cx="4.2" cy="12" r="1.7" ${line}/><circle cx="11.8" cy="12" r="1.7" ${line}/>`,
-  paste: `<path d="M5.6 3.4H4.2c-.5 0-.9.4-.9.9v8.4c0 .5.4.9.9.9h7.6c.5 0 .9-.4.9-.9V4.3c0-.5-.4-.9-.9-.9h-1.4" ${line}/><path d="M5.8 2.3h4.4v2.3H5.8zM5.8 8.9h4.4M8 6.9v4" ${line}/>`,
   minus: '<path d="M3.4 8h9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   // what can be added, as it looks
   'eyes-round': '<path d="M1.5 5h5v6h-5zM9.5 5h5v6h-5z" fill="currentColor" opacity=".35"/><path d="M4 8h2.5v3H4zM12 8h2.5v3H12z" fill="currentColor"/>',

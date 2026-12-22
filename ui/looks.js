@@ -13,7 +13,6 @@ import { skinName, hatName, clothesName, blockName, patternName } from './conten
 import { h, card, oneStop } from './dom.js';
 import { sprites, canopy, picture, fitScale } from './portrait.js';
 import { stillSwatch } from './swatches.js';
-import { recolorRow } from './recolor.js';
 
 // A round swatch for a look (swatches.js): a moving skin's picture comes from its CSS class.
 export function paintSwatch(node, look, extra = '') {
@@ -30,7 +29,7 @@ function blockPicture(me, kind) {
   return { canvas, w, h };
 }
 
-// ctx: { setCompanion(edit), showMeButton(key) → a Show me button or null, and what recolor.js needs }.
+// ctx: { setCompanion(edit), showMeButton(key) → a Show me button or null }.
 export function looksCard(ctx, me) {
   const design = me.design, settings = settingsOf(me);
   const keys = skinsFor(design), shared = keys.filter(k => SKINS[k]), own = keys.filter(k => !SKINS[k]);
@@ -89,5 +88,5 @@ export function looksCard(ctx, me) {
           'data-focus': `pattern:${p}`, onclick: () => ctx.setCompanion({ parachute: { pattern: p } }) }, picture(canopies[i], kc), h('span', {}, patternName(p)))),
         ctx.showMeButton('parachute')), '.chute'));
   }
-  return card({ section: 'looks', icon: 'looks', title: t('looks') }, skinRow, recolorRow(ctx, me), hatRow, clothesRow, blockRow, chuteRow);
+  return card({ section: 'looks', icon: 'looks', title: t('looks') }, skinRow, hatRow, clothesRow, blockRow, chuteRow);
 }

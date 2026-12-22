@@ -13,8 +13,8 @@ import { measureGuesses } from './lib/painted-companions.mjs';
 import { cleanDesign } from '../engine/design-check.js';
 import { readMade, writeMade } from '../engine/made-file.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../engine/made-moves.js';
-import { armsIn, eyeAt, foundAgain, hangingIn, legsIn, mouthIn } from '../maker/guess.js';
-import { build, sideToPaint } from '../maker/plans/free.js';
+import { armsIn, eyeAt, foundAgain, hangingIn, legsIn } from '../maker/guess.js';
+import { build } from '../maker/plans/free.js';
 import * as S from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 const auto = (boxes = []) => ({ how: 'auto', boxes });
@@ -183,17 +183,6 @@ test('several fills at once are one change, of the drawing before it', () => {
   assert.equal(filled([]), source);
   assert.equal(filled([[-1, 0], [7, 7]]), source);
 });
-test('a mouth that was found and one that isn\'t there go along, are kept, and an older file\'s stays as it is', () => {
-  const box = [4, 4, 5, 4], found = { how: 'auto', boxes: [box] }, of = mouth => drawing(put(BLOB, [4, 4, 'PP']), { mouth }), is = source => source.front.mouth;
-  assert.deepEqual([of(box), of(found), of(NONE), of()].map(is), [box, found, NONE, undefined]);
-  for (const wrong of [{ how: 'painted', boxes: [box] }, { how: 'auto', boxes: [] }, { how: 'auto' }, { how: 'added' }, { how: 'auto', boxes: [[90, 90, 91, 91]] }, [1, 2]]) assert.equal(is(of(wrong)), undefined, JSON.stringify(wrong));
-  assert.deepEqual([box, found, NONE].map(mouth => is(S.shift(of(mouth), 'front', 1, 1))), [[5, 5, 6, 5], { how: 'auto', boxes: [[5, 5, 6, 5]] }, NONE]);
-  assert.deepEqual([box, found, NONE].map(mouth => is(S.move(of(mouth), 'front', [3, 3, 6, 5], 0, 1))), [[4, 5, 5, 5], { how: 'auto', boxes: [[4, 5, 5, 5]] }, NONE]);
-  assert.deepEqual([box, found, NONE].map(mouth => is(S.shift(of(mouth), 'front', 0, -5))), [undefined, undefined, NONE], 'gone with its squares');
-  const said = value => is(S.setPart(of(), 'front', 'mouth', value));
-  assert.deepEqual([marked(box), box, found, NONE, marked(), auto([]), null].map(said), [box, box, found, NONE, NONE, undefined, undefined]);
-  assert.equal(is(S.setPart(of(box), 'front', 'mouth', auto([]))), undefined, 'nothing is known of it then');
-});
 test('undo and redo give the very same drawings, and share what didn\'t change', () => {
   let source = S.emptySource('legs', 48, 48);
   const history = S.createHistory(source), steps = [source];
@@ -299,9 +288,10 @@ const RULES = {
     const wide = BLOB.map(row => `...${row}...`), arms = (squares, boxes) => { const got = made(drawing(put(wide, ...squares), { arms: marked(...boxes) })); return { ...got.design.body.arms, notes: got.notes }; };
     assert.deepEqual(arms([[1, 3, 'AA'], [13, 3, 'AA']], [[1, 3, 2, 3], [13, 3, 14, 3]]), { row: 3, color: '#808080', notes: [] });
     assert.deepEqual(arms([[1, 2, 'AB'], [1, 3, 'AA'], [13, 2, 'BA'], [13, 3, 'AA']], [[1, 2, 2, 3], [13, 2, 14, 3]]), { style: 'block', row: 2, width: 2, length: 2, art: ['BA', 'AA'], notes: [] });
-    assert.deepEqual(arms([[0, 2, 'KAA'], [13, 2, 'AAK']], [[0, 2, 2, 2], [13, 2, 15, 2]]), { style: 'block', row: 2, width: 1, length: 3, rest: 'hold', art: ['A', 'A', 'K'], notes: [] });
-    assert.deepEqual(arms([[13, 2, 'A'], [13, 3, 'A']], [[13, 2, 13, 3]]), { style: 'block', row: 2, width: 1, length: 2, art: ['A', 'A'], only: 'right', notes: [] });
-    assert.deepEqual(arms([[2, 1, 'A'], [13, 3, 'A']], [[2, 1, 2, 1], [13, 3, 13, 3]]), { style: 'block', row: 1, width: 1, length: 1, art: ['A'], right: { row: 3 }, notes: [] });
+    assert.deepEqual(arms([[0, 2, 'KAA'], [13, 2, 'AAK']], [[0, 2, 2, 2], [13, 2, 15, 2]]), { style: 'block', row: 2, width: 1, length: 3, art: ['A', 'A', 'K'], notes: ['arms-hang'] });
+    const alone = arms([[13, 2, 'A'], [13, 3, 'A']], [[13, 2, 13, 3]]);
+    assert.deepEqual([alone.art, alone.artR], [['.', '.'], ['A', 'A']]);
+    assert.deepEqual([arms([[2, 1, 'A'], [13, 3, 'A']], [[2, 1, 2, 1], [13, 3, 13, 3]])].map(a => [a.row, a.notes]), [[2, ['arms-height']]]);
   },
   'an arm turns at the dot': () => {
     const rows = put(BLOB.map(row => `..${row}..`), [0, 2, 'AA'], [0, 3, 'AA'], [0, 4, 'AA'], [12, 2, 'AA'], [12, 3, 'AA'], [12, 4, 'AA']), boxes = [[0, 2, 1, 4], [12, 2, 13, 4]];
@@ -373,21 +363,6 @@ const RULES = {
     assert.deepEqual([side.art[0].length, side.eyes, side.legs, side.art[4]], [9, [[3, 2], [7, 2]], [1, 6], 'BBBBBPPBB']);
     const plain = made(S.setSide(source, { from: 'plain' })).design.body.side;
     assert.deepEqual([plain.art, plain.eyes, plain.legs], [BLOB, undefined, [1, 7]]);
-  },
-  'a mouth is between the eyes on the side made from the front, whoever found it, and moves know where it is': () => {
-    const face = put([...BLOB, '.LL....LL.'], [2, 2, 'K'], [7, 2, 'K'], [4, 4, 'PP']), of = mouth => drawing(face, { kind: 'legs', eyes: marked([2, 2, 2, 2], [7, 2, 7, 2]), legs: marked([1, 7, 2, 7], [7, 7, 8, 7]), mouth });
-    const mouth = [4, 4, 5, 4], own = made(of(mouth)).design.body, auto = made(of({ how: 'auto', boxes: [mouth] })).design.body;
-    assert.deepEqual(auto, own);
-    assert.deepEqual([own.mouths, own.side.mouths], [[[4.5, 4]], [[5.5, 4]]]);
-    for (const known of [undefined, NONE]) { const { body } = made(of(known)).design; assert.deepEqual([body.mouths, body.side.mouths, body.art], [undefined, undefined, own.art], 'the front stays the same'); }
-    const plain = made(S.setSide(of(mouth), { from: 'plain' })).design.body;
-    assert.deepEqual([plain.mouths, plain.side.mouths], [[[4.5, 4]], undefined]);
-    // On a side that is colored by hand it's where it was, and stays there by itself.
-    const drawn = S.setSide(of(mouth), { from: 'drawn', ...sideToPaint(of(mouth)) }), [c0, r0, c1, r1] = drawn.side.mouth;
-    assert.deepEqual([drawn.side.art[r0].slice(c0, c1 + 1).replace(/./g, ch => (drawn.colors[ch] === drawn.colors.P ? 'P' : ch)), r1 - r0, made(drawn).design.body.side.mouths], ['PP', 0, own.side.mouths]);
-    assert.deepEqual(sideToPaint(of(NONE)).mouth, NONE);
-    const moved = S.setPart(drawn, 'side', 'mouth', [c0 - 1, r0, c1, r1 + 1]);
-    assert.deepEqual([made(moved).design.body.mouths, moved.front], [own.mouths, drawn.front]);
   },
   'side legs made from the front never share a column': () => {
     for (let w = 4; w <= 24; w++) for (let n = 1; n <= 6; n++) for (const width of [1, 2, 3]) {
@@ -622,21 +597,6 @@ test('eyes, legs, arms and hanging parts are found', () => {
   assert.deepEqual([legsIn(BLOB).boxes, armsIn(BLOB).boxes, legsIn(['....', '....']).boxes], [[], [], []]);
   assert.deepEqual(hangingIn([...BLOB, 'G...GG...G', 'G...GG....']).boxes, [[0, 7, 0, 8], [4, 7, 5, 8], [9, 7, 9, 7]]);
 });
-test('a mouth is found where there can be no doubt, and nowhere else', () => {
-  const eyes = [[2, 2, 2, 2], [7, 2, 7, 2]], face = put(BLOB, [2, 2, 'K'], [7, 2, 'K']), at = (...more) => mouthIn(put(face, ...more), eyes);
-  assert.deepEqual(at([4, 4, 'PP']), [4, 4, 5, 4]);
-  assert.deepEqual(at([3, 4, 'P'], [4, 5, 'PP'], [6, 4, 'P']), [3, 4, 6, 5], 'a smile hangs together by its corners');
-  assert.deepEqual(at([4, 4, 'PP'], [1, 3, 'G'], [8, 3, 'G']), [4, 4, 5, 4], 'cheeks are no mouth');
-  const none = {
-    'nothing there': [], 'beside the middle': [[5, 4, 'PP']], 'above its eyes': [[4, 1, 'PP']], 'between its eyes': [[4, 2, 'PP']], 'on its edge': [[4, 6, 'PP']],
-    'a nose over a mouth': [[4, 3, 'PP'], [3, 5, 'GGGG']], 'a nose over a mouth of two halves': [[4, 3, 'PP'], [3, 5, 'G'], [6, 5, 'G']], 'two colors': [[4, 4, 'PP'], [3, 4, 'G']], 'higher than wide': [[4, 3, 'PP'], [4, 4, 'PP'], [4, 5, 'PP']],
-  };
-  for (const [what, more] of Object.entries(none)) assert.equal(at(...more), null, what);
-  const odd = put(BLOB.map(row => `${row}.`.replace('B.', 'BB')), [2, 2, 'K'], [8, 2, 'K'], [5, 4, 'P']);
-  assert.equal(mouthIn(odd, [[2, 2, 2, 2], [8, 2, 8, 2]]), null, 'one square may be a nose');
-  const mouth = put(face, [4, 4, 'PP']);
-  for (const [what, some] of Object.entries({ none: [], one: eyes.slice(0, 1), three: [...eyes, [4, 1, 4, 1]], 'one over the other': [[2, 1, 2, 1], [7, 2, 7, 2]] })) assert.equal(mouthIn(mouth, some), null, `${what}: eyes`);
-});
 test('what was found is looked for again after a stroke, what a person marked is not', () => {
   const source = drawing([...BLOB, '..........'], { kind: 'legs', legs: { how: 'auto', boxes: [] }, eyes: marked([2, 2, 2, 2]) });
   const painted = S.paint(source, 'front', [[1, 7], [8, 7]], '#8b5a2b'), after = foundAgain(painted, 'front', source);
@@ -677,7 +637,7 @@ test('an eye that is found is never larger than one can be, and looking for them
 });
 test('on our own companions the guesses are as often right as maker/guess.js says', t => {
   const got = measureGuesses(), right = Object.fromEntries(Object.entries(got).map(([what, { exact, near, wrong, none }]) => [what, [exact, near, wrong.length - none, none]]));
-  assert.deepEqual(right, { eyes: [74, 35, 14, 0], mouth: [16, 0, 0, 60], noMouth: [40, 0, 0, 0], legs: [83, 0, 7, 0], noLegs: [34, 0, 10, 0], arms: [17, 8, 1, 20], noArms: [85, 0, 3, 0], head: [53, 51, 19, 0] },
+  assert.deepEqual(right, { eyes: [74, 35, 14, 0], legs: [85, 0, 5, 0], noLegs: [35, 0, 9, 0], arms: [16, 7, 1, 18], noArms: [89, 0, 3, 0], head: [53, 51, 19, 0] },
     'exact, within one square, wrong, not found: a new companion or a better guess changes them, here and in the head of maker/guess.js');
   t.diagnostic(JSON.stringify(right));
 });
@@ -772,10 +732,8 @@ test('a drawn companion whose file says anything another way than it is read is 
     assert.deepEqual([what, got.problem, got.locked], [what, undefined, true]);
   }
 });
-// (But that its moves know where its mouth is since then.)
 test('the file of the first version still opens and builds the same companion', () => {
-  const text = readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8').trim(), file = JSON.parse(text), got = readMade(text, { id: file.design.id, source: true }), { id, group, ...design } = structuredClone(file.design);
-  design.body.mouths = [[5.5, 6]]; design.body.side.mouths = [[6, 6]];
+  const text = readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8').trim(), file = JSON.parse(text), got = readMade(text, { id: file.design.id, source: true }), { id, group, ...design } = file.design;
   assert.deepEqual(got.source, file.source);
   assert.deepEqual(build(got.source, { name: design.name }), { ...build(file.source, { name: design.name }), design });
   assert.deepEqual(got.design, file.design);

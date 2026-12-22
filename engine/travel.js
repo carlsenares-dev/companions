@@ -513,7 +513,7 @@ export async function hookTo(spot, g) {
   gun.sag = 0;
   if (down) {
     // Lowered down to it: a hop off, out and down along the rope, and a soft landing on the hook.
-    Object.assign(p, { ...(!(me.look.design || me.design).body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
+    Object.assign(p, { ...(!me.design.body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
     pulse(me, 'squash'); await wait(90, g);
     setShape(me, 'stretch');
     me.rotAround = 'center';

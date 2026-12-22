@@ -286,8 +286,7 @@ test('on their way when the window goes full screen, they fall from where they a
 
 test('where there is no room for the nightcap, they sleep without it', async t => {
   const d = await desktop(t, ['clawd'], world([400, 280, 1100, 780])), [me] = d.cast;
-  // (None of its own things either: it would finish the one it is at before it sleeps.)
-  d.runtime.setCompanion('clawd', { does: { bed: false, ...Object.fromEntries(me.design.moves.idle.map(id => [id, false])) } });
+  d.runtime.setCompanion('clawd', { does: { bed: false } });
   await d.run(100);
   // Clawd is 5 rows tall, and the cap stands 5 rows up as it goes on: with room for 8, and for 10.
   for (const [room, head] of [[8 * SIZE, 'none'], [10 * SIZE, 'nightcap']]) {

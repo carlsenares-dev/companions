@@ -461,46 +461,6 @@ test('moved and of another width at once, it shakes and counts its columns from 
   same(h, before.slice(0, n).map((v, c) => Math.min(v * 0.3 < 0.5 ? 0 : v * 0.3, cap[c])));
 });
 
-test('put somewhere else at the same height, narrower or wider, it takes its snow along', () => {
-  const next = [900, 400, 1500, 800];
-  let p = page({ a: A, b: B });
-  fill(p.field);
-  let before = p.heap('a').h.slice();
-  assert.ok(p.to({ a: next, b: B }).length > 0, 'it shakes');
-  let { h, cap, x0 } = p.heap('a');
-  assert.equal(x0, 904);
-  same(h, [...h].map((_, c) => { const v = (before[c] ?? 0) * 0.3; return Math.min(v < 0.5 ? 0 : v, cap[c]); }));
-  // Back from another Space it has all of it, wherever it is now.
-  p = page({ a: A });
-  fill(p.field);
-  before = p.heap('a').h.slice();
-  p.to({});
-  p.to({ a: [300, 400, 1100, 800] }, { ms: 5000 });
-  ({ h, cap, x0 } = p.heap('a'));
-  assert.equal(x0, 304);
-  same(h, [...h].map((_, c) => Math.min(before[c] ?? 0, cap[c])));
-});
-
-test('a window half a pixel wider than a whole number only moves, though its width goes up and down by one', () => {
-  for (const pace of [0.3, 1, 7.3]) {
-    const at = x => [Math.round(x), 400, Math.round(x + 500.5), 800], p = page({ a: at(100), b: [1300, 900, 1500, 1000] }), heap = fill(p.field) && p.heap('a');
-    const from = heap.x0, marked = [20, 50, 80];
-    for (const c of marked) heap.got[c] = T0 - c;
-    let x = 100, fell = 0;
-    for (let i = 0; i < 270 / pace; i++) { x += pace; fell += p.to({ a: at(x), b: [1300, 900, 1500, 1000] }).length > 0; }
-    assert.equal(fell, 1, `${pace} a step: it shakes once`);
-    assert.ok(Math.abs(heap.x0 - from - (at(x)[0] - 100)) < S, `${pace} a step: its first column went along`);
-    for (const c of marked) assert.equal(heap.got[c], T0 - c, `${pace} a step: column ${c} too`);
-    // And made wider afterwards it leaves its snow where it is, a pixel at a time and at once.
-    p.wait(600);
-    const there = heap.x0 + 50 * S, [l, t, r, b] = at(x), on = X => heap.got[Math.floor((X - heap.x0) / S)];
-    for (let i = 1; i <= 30; i++) p.to({ a: [l - i, t, r, b], b: [1300, 900, 1500, 1000] });
-    assert.ok([-S, 0, S].some(d => on(there + d + 1) === T0 - 50), `${pace}: a pixel at a time`);
-    p.to({ a: [l + 1, t, r, b], b: [1300, 900, 1500, 1000] });
-    assert.ok([-S, 0, S].some(d => on(there + d + 1) === T0 - 50), `${pace}: back in one go`);
-  }
-});
-
 test('of a covered part nothing is seen to fall: it is simply gone', () => {
   const front = [500, 300, 1200, 700], windows = { a: A, b: B, front };
   for (const next of [{ ...windows, a: shift(A, 0, 50) }, { b: B, front }]) {

@@ -3,36 +3,19 @@
 // that very one back when nothing changed.
 //
 // place: [x, y] in squares from the drawing's top left corner, with fractions, also outside it. square: [column, row].
-// After every change what is found by itself (legs, arms ...) is looked for once more (maker/guess.js), and a frame in which
-// nothing is left goes, whoever put it there: a part of the same change, so one Undo has both back.
+// After every change what is found by itself (legs, arms ...) is looked for once more (maker/guess.js).
 //
 // Mirroring colors two halves at once: column c and column width - 1 - c.
 //   an even width (6):  0-5  1-4  2-3      the middle is the line between two columns
 //   an odd width (5):   0-4  1-3  2        the middle column is its own mirror, and is colored once
 import { foundAgain } from '../guess.js';
-import { changeColor, flip, LARGEST, lay, move, paint, partIn, PARTS, resize, shift, SMALLEST, viewOf } from '../source.js';
+import { changeColor, flip, LARGEST, move, paint, resize, shift, SMALLEST, viewOf } from '../source.js';
 
 export const TIPS = [1, 2, 3];                                 // how many squares wide a pencil is
 export const EDGES = ['left', 'top', 'right', 'bottom'];
 
 const sizeOf = art => [art[0].length, art.length];
-const again = (before, next, view) => (next === before ? before : foundAgain(withoutEmptied(next, view, before), view, before));
-export const isBlank = (art, [c0, r0, c1, r1]) => art.slice(r0, r1 + 1).every(row => !/[^.]/.test(row.slice(c0, c1 + 1)));
-// Without the frames that had something in them before and have nothing now. (One that was put where nothing is yet waits
-// there for its squares.)
-function withoutEmptied(source, view, before) {
-  const drawn = viewOf(source, view), was = viewOf(before, view), next = { ...drawn };
-  if (drawn.art === was.art) return source;
-  const isEmptied = (box, had) => isBlank(drawn.art, box) && !(had && isBlank(was.art, had));     // had: the same one before
-  for (const part of PARTS) {
-    const { boxes = [], turn } = drawn[part], had = was[part].boxes?.length === boxes.length ? was[part].boxes : [], stays = boxes.map((box, i) => !isEmptied(box, had[i])), kept = (_, i) => stays[i];
-    if (stays.every(Boolean)) continue;
-    next[part] = drawn[part].how === 'painted' && !stays.some(Boolean) ? { how: 'none' } : { ...drawn[part], boxes: boxes.filter(kept), ...(turn && { turn: turn.filter(kept) }) };
-  }
-  const [lips, had] = [drawn, was].map(one => partIn(one, 'mouth').boxes?.[0]);
-  if (lips && isEmptied(lips, had)) delete next.mouth;
-  return [...PARTS, 'mouth'].some(part => next[part] !== drawn[part]) ? { ...source, [view]: next } : source;
-}
+const again = (before, next, view) => (next === before ? before : foundAgain(next, view, before));
 export const mirrorColumn = (c, width) => width - 1 - c;
 
 // ---------- pencil and eraser ----------
@@ -117,17 +100,6 @@ const squaresIn = ([c0, r0, c1, r1]) => { const out = []; for (let r = r0; r <= 
 export const moved = (source, view, box, [dx, dy]) => again(source, move(source, view, box, dx, dy), view);
 export const flipped = (source, view, box, way) => again(source, flip(source, view, box, way), view);
 export const emptied = (source, view, box) => painted(source, view, squaresIn(box), null);
-
-// ---------- a piece that is copied ----------
-// (pieceOf and lay in maker/source.js) As it is with its corner at a place in a drawing of that size: cut to what is on
-// it. null when nothing is.
-export function pieceAt({ size: [w, h], cells }, [c0, r0], size) {
-  const box = boxBetween([c0, r0], [c0 + w - 1, r0 + h - 1], size), left = box ? cells.map(([c, r, color]) => [c + c0 - box[0], r + r0 - box[1], color]).filter(([c, r]) => c >= 0 && r >= 0 && c <= box[2] - box[0] && r <= box[3] - box[1]) : [];
-  return left.length ? { at: box.slice(0, 2), size: [box[2] - box[0] + 1, box[3] - box[1] + 1], cells: left } : null;
-}
-// Where it goes in a drawing of that size: where it was copied from, or in the middle when that isn't all there.
-export const placeFor = ({ at, size }, room) => (at.every((v, i) => v + size[i] <= room[i]) ? at : at.map((_, i) => Math.floor((room[i] - size[i]) / 2)));
-export const laid = (source, view, piece, place) => { const next = lay(source, view, piece, place); return next && again(source, next, view); };
 
 // ---------- the whole drawing ----------
 export const shifted = (source, view, [dx, dy]) => again(source, shift(source, view, dx, dy), view);

@@ -393,7 +393,6 @@ const NOT_LOADED = {
   'a loader that throws': () => { throw new Error('not found'); },
   'a module that is none': async () => undefined,
   'a module without createWeather': async () => ({}),
-  'a loader that fails without a reason': async () => { throw undefined; },
 };
 for (const [what, failing] of Object.entries(NOT_LOADED)) {
   test(`${what}: reported once, and tried again when the choice changes`, async () => {
@@ -429,7 +428,7 @@ async function whileLoading(meanwhile) {
   await live.step(2);
   assert.equal(waiting.length, 1);
   await meanwhile(runtime);
-  return { runtime, module: waiting[0], waiting };
+  return { runtime, module: waiting[0] };
 }
 
 test('switched off while it loads', async () => {
@@ -453,22 +452,6 @@ test('switched off and on again while it loads: one of it, with the latest choic
   assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
   assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
   assert.equal(loads, 1);
-});
-
-test('switched off and on again while it loads, and that load fails: asked for once more, for the latest choice', async () => {
-  const { module, waiting } = await whileLoading(async () => {
-    choose({ kind: 'off' }); await live.step(2);
-    wall += 1000;
-    choose({ kind: 'snow', often: 'often' }); await live.step(2);
-  });
-  module.fail();
-  await live.step(3);
-  assert.equal(loads, 2);
-  assert.deepEqual(live.ended, [], 'the choice that failed is not the one that counts');
-  waiting[1].come();
-  await live.step(3);
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
-  assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
 });
 
 test('paused while it loads', async () => {

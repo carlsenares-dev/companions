@@ -6,7 +6,8 @@
 // the two halves of the throw, scoop() and hurl(), and a big snowball to roll (bigSnowball).
 
 import { env, wait, animate, clamp, rand, pick } from '../core.js';
-import { setShape, pulse, handPoint } from '../companion.js';
+import { setShape, pulse, handPoint, baseOf } from '../companion.js';
+import { hooks } from '../hooks.js';
 import { killMite } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -78,8 +79,8 @@ function drawBigBall(b, s) {
   ctx.globalAlpha = 1;
 }
 
-// The throw's first half: he bends down and scoops up snow, and pats it round between his hands.
-// The snowball, held there.
+// The throw's first half: he bends down and scoops up snow, and pats it round between his hands. Where
+// snow lies (the weather's: engine/weather/) it's a little less then. The snowball, held there.
 export async function scoop(g) {
   const me = g.me, p = me.pose, s = me.s;
   let ball = null;
@@ -90,6 +91,7 @@ export async function scoop(g) {
     me.target = { ...me.shapes.squash, view: 'front', face: me.face };
     Object.assign(p, { armL: 0.5, armR: 0.5, grip: EMPTY });   // (whatever he carries, put away)
     await wait(260, g);
+    if (me.anchor) hooks.weather?.take?.(baseOf(me.anchor), me.x, 1);
     for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-4, 4) * s, vy: -rand(4, 9) * s, g: 50 * s,
       life: rand(300, 500), size: rand(0.4, 0.7), color: pick(SNOW), fade: 1 });
     setShape(me, 'normal', 'front');

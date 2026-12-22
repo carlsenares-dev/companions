@@ -2,7 +2,7 @@
   "id": "recycle-bin",
   "name": "Binny",
   "group": "Apps",
-  "about": "The Recycle Bin, brought to life: see-through, with green arrows. It can't throw anything away, not really. It eats files (it opens wide to catch them in file basketball), burps up paper, finds a dodo in itself, makes a crown out of a friend's crumpled note, and goes far by crumpling itself up and landing in another bin.",
+  "about": "The Recycle Bin, brought to life: the see-through bin with the green arrows. It eats files (it opens wide to catch them in file basketball), burps up a crumpled paper now and then, empties itself out, swallows a pest whole, and snores paper in its sleep.",
   "body": {
     "kind": "art",
     "art": [
@@ -59,41 +59,13 @@
           "...bbbbbb..."
         ],
         "eyes": [[3, 4], [7, 4]]
-      },
-      "still": {
-        "art": [
-          ".RRRRRRRRRR.",
-          "RIIIIIIIIIIr",
-          "RRRRRRRRRRRr",
-          ".HBBBBBBBBb.",
-          ".HBBBBBBBBb.",
-          ".HBBBBBBBBb.",
-          ".HBBBBBBBBb.",
-          ".HBBBGGGBBb.",
-          ".HGGBBBGGBb.",
-          ".HGGBBBgGBb.",
-          ".HGBBBBBBBb.",
-          "..GBBBBBBb..",
-          "..HBBGGGGb..",
-          "..BBBgGBbb..",
-          "...bbbbbb..."
-        ],
-        "eyes": []
       }
     }
   },
   "moves": {
-    "travel": ["throwsitself"],
     "attack": "swallow",
     "sleep": "snore",
-    "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew"]
-  },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
+    "idle": ["burp", "empty"]
   },
   "outfits": ["head", "body"],
   "skins": {

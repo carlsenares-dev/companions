@@ -1,7 +1,6 @@
 // What the page world costs per frame on pages that redraw much, in a headless Chrome: milliseconds for the page's
-// changes as they are told (callback), for a look at the page (snapshot) and for discoveries, each per frame, the worst
-// single ones, and what one discovery takes by itself (oneScan, the middle one). Nothing is checked: the numbers are for a
-// person to read, before and after a change.
+// changes as they are told (callback), for a look at the page (snapshot) and for discoveries, each per frame, and the worst
+// single ones. Nothing is checked: the numbers are for a person to read, before and after a change.
 //
 //   node web/test/redraw-cost.mjs [seconds] [another tree's folder ...]      (3 seconds for each page; this tree first)
 //
@@ -18,15 +17,15 @@ const page = rows => `<!doctype html><meta charset=utf-8><title>cost</title><lin
 
 // Runs in the page.
 async function measure(mode, ms) {
-  const spent = { callback: [], snapshot: [], scan: [], timer: 0 }, set = window.setTimeout.bind(window);
+  const spent = { callback: [], snapshot: [], timer: 0 }, set = window.setTimeout.bind(window);
   const { createPageWorld } = await import('/web/page-world.js');
-  window.setTimeout = (fn, wait) => set(() => { const t0 = performance.now(); fn(); spent.timer += performance.now() - t0; spent.scan.push(world.stats().ms); }, wait);
+  window.setTimeout = (fn, wait) => set(() => { const t0 = performance.now(); fn(); spent.timer += performance.now() - t0; }, wait);
   const world = createPageWorld({});
   world.subscribe(() => {}); world.snapshot();
   const list = document.querySelector('#list'), tick = document.querySelector('#tick'), frame = () => new Promise(requestAnimationFrame);
   for (let i = 0; i < 40; i++) { await frame(); world.snapshot(); }
   const scans = world.stats().scans;
-  spent.timer = 0; spent.scan.length = 0;
+  spent.timer = 0;
   let n = 0, last = 0, redraws = 0;
   const start = performance.now();
   while (performance.now() - start < ms) {
@@ -45,7 +44,7 @@ async function measure(mode, ms) {
   }
   const sum = a => a.reduce((p, q) => p + q, 0);
   return { mode, elements: document.querySelectorAll('*').length, frames: n, scans: world.stats().scans - scans, callback: sum(spent.callback) / n, snapshot: sum(spent.snapshot) / n,
-    discovery: spent.timer / n, oneScan: spent.scan.sort((a, b) => a - b)[spent.scan.length >> 1] ?? 0, all: (sum(spent.callback) + sum(spent.snapshot) + spent.timer) / n, worstCallback: Math.max(...spent.callback), worstSnapshot: Math.max(...spent.snapshot) };
+    discovery: spent.timer / n, all: (sum(spent.callback) + sum(spent.snapshot) + spent.timer) / n, worstCallback: Math.max(...spent.callback), worstSnapshot: Math.max(...spent.snapshot) };
 }
 
 const browser = await launchBrowser();

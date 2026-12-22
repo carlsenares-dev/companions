@@ -2,7 +2,7 @@
 // a copy in place of the element), and to the eye nothing happened. page-world.js lets the new elements go on as the old
 // ones, so whoever sits on one stays there.
 //
-//   const dom = reading(document);        // once: how to read the page's nodes (dom.js)
+//   const dom = reading(window);          // once: how to read the page's nodes (null when that can't be done safely)
 //   redrawn(records, known, dom)          // Map of old element -> new one, for the old ones in known() (a Set)
 //
 // The rule, for the children of one parent that is on the page, from these changes of the page (MutationRecords: all
@@ -23,18 +23,32 @@
 // that only looks alike elsewhere neither. In a new element that differs nothing is looked for, though parts of it may be
 // as they were: whoever sits there falls.
 //
-// This runs on other people's pages, so it never throws and never takes long. It reads nodes only through dom.js, it walks without recursion (a very deep page doesn't overflow the stack), and one look may touch MOST nodes: beyond
+// This runs on other people's pages, so it never throws and never takes long. It reads nodes only with the DOM's own
+// getters (a form with a field named "parentNode", or an element with a method of its own, can't give another answer),
+// it walks without recursion (a very deep page doesn't overflow the stack), and one look may touch MOST nodes: beyond
 // that (a list of 10,000 rows drawn anew is), or when anything at all goes wrong, nobody stands for anybody, as if the page had drawn something new.
 // Not looked for: an old element the page changed after taking it away (it is compared as it is at the look), and equal
 // parts inside a new element that differs.
 const MOST = 30000;           // nodes one look may touch: a list of 5,000 rows drawn anew took a look of up to 4 ms more (web/test/redraw-cost.mjs)
 
+// The DOM's own way to read a node, whatever the page hung on it.
+export function reading(win) {
+  try {
+    const getter = (proto, name) => { const get = Object.getOwnPropertyDescriptor(proto, name).get; return node => get.call(node); };
+    const N = win.Node.prototype, E = win.Element.prototype, host = getter(win.ShadowRoot.prototype, 'host');
+    return { type: getter(N, 'nodeType'), parent: getter(N, 'parentNode'), first: getter(N, 'firstChild'), next: getter(N, 'nextSibling'),
+      connected: getter(N, 'isConnected'), name: getter(N, 'nodeName'), value: getter(N, 'nodeValue'),
+      local: getter(E, 'localName'), space: getter(E, 'namespaceURI'), prefix: getter(E, 'prefix'), attributes: getter(E, 'attributes'), shadow: getter(E, 'shadowRoot'),
+      host: node => { try { return host(node); } catch { return null; } } };   // (null for a fragment that is no shadow root)
+  } catch { return null; }
+}
+
 export function redrawn(records, known, dom, most = MOST) {
-  try { return look(records, known, dom, most); } catch { return new Map(); }
+  try { return dom ? look(records, known, dom, most) : new Map(); } catch { return new Map(); }
 }
 
 function look(records, known, dom, most) {
-  const { nodeType: type, parentNode: parent, firstChild: first, nextSibling: next, isConnected: connected } = dom;
+  const { type, parent, first, next, connected } = dom;
   const pairs = new Map(), taken = new Set();
   let left = most;
   const touch = () => { if (--left < 0) throw new Error('too much'); };
@@ -68,7 +82,7 @@ function look(records, known, dom, most) {
     const through = [];
     for (;;) {                                                 // up to the top of what it went with, out of shadow roots too
       touch();
-      const up = parent(top), host = up ? null : dom.host(top);
+      const up = parent(top), host = up || type(top) !== 11 ? null : dom.host(top);
       if (host) through.push(host);
       if (!up && !host) break;
       top = up || host;
@@ -130,7 +144,7 @@ function look(records, known, dom, most) {
       while (x) {
         if (down) {
           if (!y || !same(x, y)) return false;
-          if (hosts.has(x)) { const s = dom.shadowRoot(x), t = dom.shadowRoot(y); if (!s || !t) return false; todo.push(s, t); }
+          if (hosts.has(x)) { const s = dom.shadow(x), t = dom.shadow(y); if (!s || !t) return false; todo.push(s, t); }
           if (wanted.has(x)) found.push(x, y);
           const inX = first(x), inY = first(y);
           if (inX) { x = inX; y = inY; continue; }
@@ -149,8 +163,8 @@ function look(records, known, dom, most) {
     touch();
     const kind = type(x);
     if (kind !== type(y)) return false;
-    if (kind !== 1) return dom.nodeName(x) === dom.nodeName(y) && dom.nodeValue(x) === dom.nodeValue(y);
-    if (dom.localName(x) !== dom.localName(y) || dom.namespaceURI(x) !== dom.namespaceURI(y) || dom.prefix(x) !== dom.prefix(y)) return false;
+    if (kind !== 1) return dom.name(x) === dom.name(y) && dom.value(x) === dom.value(y);
+    if (dom.local(x) !== dom.local(y) || dom.space(x) !== dom.space(y) || dom.prefix(x) !== dom.prefix(y)) return false;
     const mine = dom.attributes(x), theirs = dom.attributes(y);
     if (mine.length !== theirs.length) return false;
     for (let i = 0; i < mine.length; i++) {

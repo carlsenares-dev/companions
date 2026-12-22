@@ -2,7 +2,7 @@
   "id": "firefox",
   "name": "Foxi",
   "group": "Apps",
-  "about": "Firefox, brought to life: a small round world with a fox made of fire wrapped round it. The fox keeps it warm, rolls it along in a blaze and blocks tracking cookies. But it's still a fox: it chases its tail, goes after sparks, kicks the world over there and catches it, and lies round cold friends like a scarf.",
+  "about": "Firefox, brought to life: the fox curled around its purple globe. It rolls everywhere, goes far in a blaze of fire, pounces on pests, chases its tail, blocks tracking cookies with its shield and sleeps curled up under its tail.",
   "body": {
     "kind": "art",
     "art": [
@@ -102,42 +102,19 @@
           1,
           7
         ]
-      },
-      "world": {
-        "art": [
-          "..............",
-          "..............",
-          "..............",
-          "..............",
-          ".....VVVV.....",
-          "...VVVPPPPP...",
-          "...VVPPPPPP...",
-          "..VPPPPPPPPB..",
-          "..PPPPPPPPPB..",
-          "..PPPPVVPPBB..",
-          "..PPPVVVPBBD..",
-          "...BPPPPBBD...",
-          "...BBBBBDDD...",
-          "....DDDDDD...."
-        ],
-        "head": { "cols": [4, 9], "top": 4 }
       }
     }
   },
   "moves": {
     "walk": "roll",
     "travel": [
-      "fireroll",
-      "catchtheworld"
+      "fireroll"
     ],
     "attack": "firepounce",
     "sleep": "tailcurl",
     "idle": [
       "tailchase",
-      "trackers",
-      "nightside",
-      "foxaway",
-      "foxscarf"
+      "trackers"
     ]
   },
   "outfits": [
