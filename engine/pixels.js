@@ -42,27 +42,32 @@ export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
 // Pixels of one color that follow each other in a row are painted as one rectangle, since every
 // rectangle costs the same, however wide it is.
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
-  const X = Math.round(x), Y = Math.round(y), joins = seamless(ctx, X, Y, s);
-  let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`), row and color
-  const paint = () => { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); };
+  const X = Math.round(x), Y = Math.round(y);
+  const colored = (tag, c, r) => { const own = colorOf(tag, c, r, now, look); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
+  if (!seamless(ctx, X, Y, s)) {
+    for (const [c, r, tag] of px) { ctx.fillStyle = colored(tag, c, r); ctx.fillRect(X + c * s, Y + r * s, s, s); }
+    return;
+  }
+  let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`: none yet), row and color
+  const paint = () => { if (to > from) { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); } };
   for (const [c, r, tag] of px) {
-    const own = colorOf(tag, c, r, now, look), col = tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own;
-    if (joins && col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
+    const col = colored(tag, c, r);
+    if (col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
       if (c === to) to++; else from--;
       continue;
     }
-    if (color !== null) paint();
+    paint();
     from = c; to = c + 1; row = r; color = col;
   }
-  if (color !== null) paint();
+  paint();
 }
 
 // Whether the edges between pixels lie on whole pixels of the canvas. Elsewhere (turned, or halfway)
 // each edge is drawn soft, and two pixels side by side don't look like one twice as wide. A canvas
 // that can't tell (a stand-in for one) gets every pixel by itself.
 function seamless(ctx, X, Y, s) {
-  const m = ctx.getTransform?.();
-  return !!m && m.b === 0 && m.c === 0 && [m.a * s, m.d * s, m.a * X + m.e, m.d * Y + m.f].every(Number.isInteger);
+  const m = ctx.getTransform?.(), whole = Number.isInteger;
+  return !!m && m.b === 0 && m.c === 0 && whole(m.a * s) && whole(m.d * s) && whole(m.a * X + m.e) && whole(m.d * Y + m.f);
 }
 
 export function bounds(px) {
