@@ -1,0 +1,399 @@
+{
+  "id": "ratatoskr",
+  "name": "Ratatoskr",
+  "group": "Mythology",
+  "about": "Ratatoskr, the squirrel of Norse myth who runs up and down the world tree Yggdrasil, carrying rude words between the eagle at the top and the dragon Nidhogg at its roots. The silliest insults he makes up himself. He has one long tooth, a very big tail, and no idea why everybody ends up laughing.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..k.........k..",
+      "..kO.......Ok..",
+      "..OoO.....OoO..",
+      "..OpOOhhhOOpO..",
+      ".OOOOOOhOOOOOO.",
+      "OOOOOOOOOOOOOOO",
+      "OOOOOOOOOOOOOOO",
+      "OOWWOOOOOOOWWOO",
+      "OWWWWWNNNWWWWWO",
+      ".WWWmWWNWWmWWW.",
+      "..WWWmmXmmWWW..",
+      "..bbwwwXwwwbb..",
+      "..BBBWWWWWBBB..",
+      "..BBBWWWWWBBB..",
+      "..BBWWWWWWWBB..",
+      "..BBBWWWWWBBB..",
+      "...bBBWWWBBb..."
+    ],
+    "palette": {
+      "O": "#CB5426",
+      "o": "#9E3A18",
+      "h": "#E27A3D",
+      "B": "#CB5426",
+      "b": "#A23F1B",
+      "T": "#D9682F",
+      "t": "#943617",
+      "H": "#F4B06C",
+      "k": "#5A2413",
+      "p": "#F0A98C",
+      "W": "#FBE6C8",
+      "w": "#E3BF95",
+      "N": "#3A1A14",
+      "m": "#6B2420",
+      "r": "#E0615F",
+      "X": "#FFFFFF",
+      "d": "#7A2F18",
+      "V": "#F3E2B3",
+      "v": "#D2B67C",
+      "q": "#B3262E"
+    },
+    "main": "O",
+    "keep": ["N", "X", "V", "v", "q", "m", "r"],
+    "eyes": { "style": "bead", "at": [[3, 4], [10, 4]], "w": 2, "h": 3, "iris": "#23120F", "white": "#FFFFFF" },
+    "arms": {
+      "style": "block",
+      "row": 12,
+      "at": 2,
+      "width": 2,
+      "length": 4,
+      "sleeve": 3,
+      "art": ["BB", "BB", "Bb", "dd"],
+      "color": "#CB5426",
+      "hand": "#7A2F18",
+      "grip": "note"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [4, 9],
+      "width": 2,
+      "length": 1,
+      "art": ["dd"],
+      "color": "#7A2F18",
+      "foot": "#7A2F18"
+    },
+    "behind": [
+      [
+        10,
+        -2,
+        [
+          ".....HHHHH...",
+          "...HHTTTTTHH.",
+          "..HTTTTTTTTTH",
+          ".HTTTtttTTTTH",
+          ".HTTt...tTTTH",
+          ".HTTt....HHH.",
+          "HTTTt........",
+          "HTTTTt.......",
+          "HTTTTTt......",
+          ".HTTTTTt.....",
+          ".HTTTTTTt....",
+          "..HTTTTTTt...",
+          "..HTTTTTTt...",
+          "..HTTTTTTt...",
+          "..HTTTTTTt...",
+          ".HTTTTTTt....",
+          "HTTTTTTt.....",
+          "TTTTTTt......",
+          "TTTTtt......."
+        ]
+      ]
+    ],
+    "head": { "cols": [3, 11], "top": 3 },
+    "clothesRow": 12,
+    "mouths": [[7, 10]],
+    "nose": [7, 8],
+    "paws": [7, 13],
+    "variants": {
+      "shout": {
+        "art": [
+          "..k.........k..",
+          "..kO.......Ok..",
+          "..OoO.....OoO..",
+          "..OpOOhhhOOpO..",
+          ".OOOOOOhOOOOOO.",
+          "OOOOOOOOOOOOOOO",
+          "OOOOOOOOOOOOOOO",
+          "OOWWOOOOOOOWWOO",
+          "OWWWWWNNNWWWWWO",
+          ".WWWWWWNWWWWWW.",
+          "..WWWmmXmmWWW..",
+          "..bbwmrrrmwbb..",
+          "..BBBWWWWWBBB..",
+          "..BBBWWWWWBBB..",
+          "..BBWWWWWWWBB..",
+          "..BBBWWWWWBBB..",
+          "...bBBWWWBBb..."
+        ]
+      },
+      "curl": {
+        "art": [
+          "....................",
+          ".........HHHHHHH....",
+          "......HHHTTTTTTTHH..",
+          ".k...kTTTTTTTTTTTTH.",
+          ".kO.OkTTTTTTTTTTTTTH",
+          ".OoOoOTTTttttttTTTTH",
+          "OOOOOOOttBBBBBBttTTH",
+          "OOOOOOOOBBBBBBBBtTTH",
+          "ONNOONNOBBBBBBBBtTTH",
+          "WWWOOWWWBbbBBBBBtTTH",
+          "WWWNNWWWWBBbBBBtTTH.",
+          ".WWWXWWWddBBBBtTTH.."
+        ],
+        "eyes": [],
+        "behind": [],
+        "arms": false,
+        "legs": [],
+        "head": { "cols": [0, 7], "top": 5 }
+      },
+      "curl2": {
+        "art": [
+          ".........HHHHHHH....",
+          "......HHHTTTTTTTHH..",
+          ".....HTTTTTTTTTTTTH.",
+          ".k...kTTTTTTTTTTTTTH",
+          ".kO.OkTTTTTTTTTTTTTH",
+          ".OoOoOTTTttttttTTTTH",
+          "OOOOOOOttBBBBBBttTTH",
+          "OOOOOOOOBBBBBBBBtTTH",
+          "ONNOONNOBBBBBBBBtTTH",
+          "WWWOOWWWBbbBBBBBtTTH",
+          "WWWNNWWWWBBbBBBtTTH.",
+          ".WWWXWWWddBBBBtTTH.."
+        ],
+        "eyes": [],
+        "behind": [],
+        "arms": false,
+        "legs": [],
+        "head": { "cols": [0, 7], "top": 5 }
+      }
+    },
+    "side": {
+      "art": [
+        "...........k..k...",
+        "...........kO.kO..",
+        "..........OOoOOo..",
+        ".........OOOOOOOO.",
+        ".........OOOOOOOOO",
+        ".........OOOOOOOOO",
+        "..BBBB...OOOOOWWWN",
+        ".BBBBBBBBOOOOWWWWW",
+        "BBBBBBBBBBBOWWWmm.",
+        "BBBBBBBBBBBWWW.X..",
+        "bBBBBBBBBWWWW..X..",
+        ".bbBBBWWWWWW......"
+      ],
+      "eyes": [[14, 4]],
+      "eye": { "w": 1, "h": 3 },
+      "legs": [1, 3, 8, 10],
+      "armCol": 7,
+      "armRow": 8,
+      "head": { "cols": [10, 16], "top": 2 },
+      "back": { "col": 1, "rows": [7, 10] },
+      "mouths": [[16, 8]],
+      "nose": [17, 6],
+      "tail": {
+        "at": [2, 7],
+        "angle": 180,
+        "art": [
+          "..TTTt....",
+          "..TTTTt...",
+          ".HTTTTTt..",
+          "HTTTTTTt..",
+          "HTTTTTTt..",
+          "HTTTTTTt..",
+          "HTTTTTTt..",
+          "HTTTTTTt..",
+          ".HTTTTTTt.",
+          ".HTTTTTTTt",
+          "..HTTTTTTT",
+          "...HTTTTTH",
+          "....HHTTTH",
+          "......HHH."
+        ]
+      },
+      "variants": {
+        "up": {
+          "art": [
+            "......k..k...",
+            "......kO.kO..",
+            ".....OOoOOo..",
+            "....OOOOOOOO.",
+            "....OOOOOOOOO",
+            "....OOOOOOOOO",
+            "....OOOOOWWWN",
+            "....OOOOWWWWW",
+            "....OOOOWWmm.",
+            "...BBBBWWWX..",
+            "..BBBBBWWWX..",
+            "..BBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".bBBBBBBWW...",
+            "..bbBBBBW...."
+          ],
+          "eyes": [[9, 4]],
+          "legs": [3, 6],
+          "head": { "cols": [5, 11], "top": 2 },
+          "tail": { "at": [1.5, 11.5] }
+        },
+        "upshout": {
+          "art": [
+            "......k..k...",
+            "......kO.kO..",
+            ".....OOoOOo..",
+            "....OOOOOOOO.",
+            "....OOOOOOOOO",
+            "....OOOOOOOOO",
+            "....OOOOOWWWN",
+            "....OOOOWWWWW",
+            "....OOOOWmmX.",
+            "...BBBBWWmrr.",
+            "..BBBBBWWmmm.",
+            "..BBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".BBBBBBBWWW..",
+            ".bBBBBBBWW...",
+            "..bbBBBBW...."
+          ],
+          "eyes": [[9, 4]],
+          "legs": [3, 6],
+          "head": { "cols": [5, 11], "top": 2 },
+          "tail": { "at": [1.5, 11.5] }
+        },
+        "leap": {
+          "art": [
+            "............k.k.....",
+            "............kOkO....",
+            "...........OOOOOO...",
+            "..........OOOOOOOO..",
+            ".BBBBBBBBBOOOOOOOO..",
+            "BBBBBBBBBBOOOOWWWWN.",
+            "BBBBBBBBBBBOOWWWWW..",
+            "dbBBBBWWWWWWBBWmX...",
+            ".ddbb......bbddd...."
+          ],
+          "eyes": [[15, 3]],
+          "legs": [],
+          "arms": false,
+          "head": { "cols": [11, 17], "top": 2 },
+          "tail": { "at": [1.5, 6] }
+        }
+      }
+    }
+  },
+  "items": {
+    "note": {
+      "art": ["VV", "Vv", "qq", "Vv", "VV"],
+      "grip": [0, 2],
+      "front": true
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "scurry",
+    "travel": ["trunkrun"],
+    "hop": "trunkrun",
+    "no": ["lean"],
+    "attack": "grawlix",
+    "sleep": "undertail",
+    "idle": ["insultpost", "worldtree", "poisonpen"],
+    "pace": 1.2
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "O": "#F2F0EE",
+        "o": "#C9C4C2",
+        "h": "#FFFFFF",
+        "B": "#F2F0EE",
+        "b": "#C9C4C2",
+        "W": "#FFFFFF",
+        "w": "#DAD5D2",
+        "T": "#E4E0DE",
+        "t": "#A9A3A2",
+        "H": "#FFFFFF",
+        "k": "#8C8685",
+        "p": "#F2C4BC",
+        "d": "#A9A3A2",
+        "arms": "#F2F0EE",
+        "hands": "#A9A3A2",
+        "legs": "#A9A3A2",
+        "feet": "#A9A3A2"
+      }
+    },
+    "eagle": {
+      "label": "Team Eagle",
+      "colors": {
+        "O": "#FBF7EC",
+        "o": "#D9D0BC",
+        "h": "#FFFFFF",
+        "p": "#F4C7A0",
+        "k": "#C9BFA8",
+        "W": "#FFFFFF",
+        "w": "#DCD2BE",
+        "B": "#6E4A2E",
+        "b": "#4F331F",
+        "T": "#5E3D25",
+        "t": "#3C2514",
+        "H": "#FBF7EC",
+        "N": "#F0B32E",
+        "d": "#F0B32E",
+        "m": "#8C4A12",
+        "arms": "#6E4A2E",
+        "hands": "#F0B32E",
+        "legs": "#F0B32E",
+        "feet": "#F0B32E"
+      }
+    },
+    "dragon": {
+      "label": "Team Dragon",
+      "colors": {
+        "O": "#3F8F57",
+        "o": "#28663D",
+        "h": "#7CCB6A",
+        "p": "#C9E58A",
+        "k": "#E8C84A",
+        "W": "#D9EFA6",
+        "w": "#A9CC72",
+        "B": "#3F8F57",
+        "b": "#28663D",
+        "T": "#2F7A56",
+        "t": "#1C4E39",
+        "H": "#E8C84A",
+        "N": "#17352A",
+        "d": "#1F4A33",
+        "m": "#17352A",
+        "arms": "#3F8F57",
+        "hands": "#1F4A33",
+        "legs": "#1F4A33",
+        "feet": "#1F4A33"
+      }
+    },
+    "runestone": {
+      "label": "Runestone",
+      "colors": {
+        "O": "#8D9298",
+        "o": "#676C73",
+        "h": "#B2443A",
+        "p": "#B2443A",
+        "k": "#5B6067",
+        "W": "#C3C7CA",
+        "w": "#A2A7AC",
+        "B": "#8D9298",
+        "b": "#676C73",
+        "T": "#7C8188",
+        "t": "#9C3A32",
+        "H": "#B2443A",
+        "N": "#3B3F45",
+        "d": "#5B6067",
+        "m": "#4A2A28",
+        "arms": "#8D9298",
+        "hands": "#5B6067",
+        "legs": "#5B6067",
+        "feet": "#5B6067"
+      }
+    }
+  }
+}

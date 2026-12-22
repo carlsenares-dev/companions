@@ -145,12 +145,12 @@ export function fitsWearing(me, ledge, head) {
   me.outfit = { ...outfit, head };
   try { return fits(me, ledge); } finally { me.outfit = outfit; }
 }
-// The same for the top of the screen, on every surface alike: all of it, to its hat, is below the
+// The same for the top of the screen, on every surface alike: all of it, to its hat or its steam, is below the
 // world's ceiling, if the host gives one. (Hanging under something, its body is below that anyway.
 // The floor always counts: there is nothing further down to go to.)
 export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
   const top = ceiling(), g = top === null || ledge === FLOOR ? null : ledge.geom();
-  return !g || g.y - (ledge.kind === 'under' ? 0 : rowsOf(me) * s) >= top;
+  return !g || g.y - (ledge.kind === 'under' ? 0 : Math.max(rowsOf(me), drawnReach(me).up) * s) >= top;
 }
 
 // How far it reaches out to either side of its middle, in its pixels (arms, claws, wings, splayed
@@ -158,19 +158,22 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 // the whole body to stay between a surface's ends (`inside: true`: right after the last word of a
 // line of text), where the usual margin would let a wide one cover the word.
 export const reachOf = me => drawnReach(me).side;
-// That, and how far it reaches up from its feet, in every frame of its idle animation.
-const reaches = new WeakMap();
+// That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
+// skin adds (a toadstool on its back).
+const reaches = new WeakMap();                                 // design -> skin -> { side, up }
 function drawnReach(me) {
-  let reach = reaches.get(me.design);
+  const { look } = me, design = look.design || me.design;
+  if (!reaches.has(me.design)) reaches.set(me.design, new Map());
+  let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
     reach = { side: 0, up: 0 };
-    const cycle = me.design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+    const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
     for (const sit of [false, true]) for (const now of frames) {
-      const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, outfit: { body: 'none', head: 'none' } };
-      const b = bounds(buildCompanion(me.design, pose, now).px);
+      const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
+      const b = bounds(buildCompanion(design, pose, now).px);
       reach.side = Math.max(reach.side, -b.c0, b.c1 + 1); reach.up = Math.max(reach.up, -b.r0);
     }
-    reaches.set(me.design, reach);
+    reaches.get(me.design).set(look.key, reach);
   }
   return reach;
 }

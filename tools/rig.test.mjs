@@ -67,18 +67,57 @@ test('nor on screen, upright or turned: its size and place stay numbers', async 
   }
 });
 
+test('its eyes look where the pose says on the screen, also when the drawing is mirrored', () => {
+  const eyes = { style: 'pupil', at: [[1, 0]] }, art = ['BBBB', 'BBBB'], legs = { style: 'none', length: 0 };
+  // Its eye's two lower pixels as they show, from left to right.
+  const eye = (d, pose) => row(draw(d, pose, pose.view === 'side' ? 'side' : 'normal'), -1).filter(tag => tag !== '@B');
+  const turned = design({ art, eyes, legs, side: { art, eyes: [[1, 0]] } }), faces = design({ art, eyes, legs, faces: 'right' });
+  for (const [d, view] of [[turned, 'side'], [faces, 'front']]) for (const face of [1, -1]) {
+    assert.deepEqual(eye(d, { view, face, eyes: 'left' }), ['E', '#FFFFFF'], `${view}, facing ${face}`);
+    assert.deepEqual(eye(d, { view, face, eyes: 'right' }), ['#FFFFFF', 'E'], `${view}, facing ${face}`);
+  }
+});
+
+test('a number on it is never mirrored', () => {
+  const art = ['Babc', 'Bdef'], reads = ['abc', 'def'], legs = { style: 'none', length: 0 };
+  const shown = (d, face) => row(draw(d, { view: 'side', face }, 'side'), -1);
+  assert.deepEqual(shown(design({ art, legs, side: { art } }), -1), ['@f', '@e', '@d', '@B']);
+  assert.deepEqual(shown(design({ art, legs, side: { art }, reads }), -1), ['@d', '@e', '@f', '@B']);
+  assert.deepEqual(shown(design({ art, legs, side: { art }, reads }), 1), ['@B', '@d', '@e', '@f']);
+  // Letters its moves draw as others (a digit's pixels, lit or not) go by where they show.
+  const lit = design({ art, legs, side: { art }, reads });
+  assert.deepEqual(row(draw(lit, { view: 'side', face: -1, swap: { d: 'N' } }, 'side'), -1), ['@N', '@e', '@f', '@B']);
+});
+
+test('what is written on something it carries is never mirrored either', () => {
+  // A flag held upright, two letters on it.
+  const arms = { style: 'block', row: 0, width: 1, length: 2, sleeve: 1, color: 'B', hand: 'B', grip: 'flag', upright: true, wrist: -Math.PI / 2 };
+  const shown = (reads, face) => {
+    const d = { ...design({ arms, faces: 'right', legs: { style: 'none', length: 0 } }), items: { flag: { art: ['Pxyq'], grip: [0, 0], reads } } };
+    return draw(d, { view: 'front', face, armR: 'side' }).px.filter(q => /^@[Pxyq]$/.test(q[2])).sort((a, b) => a[0] - b[0]).map(q => q[2][1]).join('');
+  };
+  assert.equal(shown(undefined, 1), 'Pxyq');
+  assert.equal(shown(undefined, -1), 'qyxP');
+  assert.equal(shown([1, 0, 2, 1], 1), 'Pxyq');
+  assert.equal(shown([1, 0, 2, 1], -1), 'qxyP');
+});
+
 // A host leaves room for it by these two (a line of text above a heading, the last word of a line).
 test('every companion is drawn within the room it asks for, steam, strings and spread wings too', async () => {
   globalThis.document ??= { createElement: () => new BoundsCanvas() };
   globalThis.window ??= { devicePixelRatio: 1 };
   const { readFileSync } = await import('node:fs'), { bounds } = await import('../engine/pixels.js');
   const { makeCompanion, heightOf, reachOf } = await import('../engine/companion.js');
+  const { lookFor, skinsFor } = await import('../engine/skins.js');
   const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8')), wrong = [];
   for (const id of read('index.json')) {
     const me = makeCompanion(read(`${id}/design.json`), 1);
-    for (const sit of [false, true]) for (let now = 0; now < 3000; now += 70) {
-      const b = bounds(buildCompanion(me.design, { ...me.pose, ...me.shapes.normal, sit, view: 'front', face: 1, outfit: { body: 'none', head: 'none' } }, now).px);
-      if (-b.r0 > heightOf(me, 1) || Math.max(-b.c0, b.c1 + 1) > reachOf(me)) { wrong.push(`${id}, ${now} ms`); break; }
+    for (const skin of skinsFor(me.design)) {
+      const { extra, design: own } = me.look = lookFor(me.design, skin), design = own || me.design;
+      for (const sit of [false, true]) for (let now = 0; now < (design.body.cycle ? 3000 : 70); now += 70) {
+        const b = bounds(buildCompanion(design, { ...me.pose, ...me.shapes.normal, sit, extra, view: 'front', face: 1, outfit: { body: 'none', head: 'none' } }, now).px);
+        if (-b.r0 > heightOf(me, 1) || Math.max(-b.c0, b.c1 + 1) > reachOf(me)) { wrong.push(`${id}, ${skin}, ${now} ms`); break; }
+      }
     }
   }
   assert.deepEqual(wrong, []);

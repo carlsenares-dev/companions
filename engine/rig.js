@@ -57,18 +57,24 @@ const HAND = { side: [-2, 0], up: [-2, -2], down: [-2, 1], hold: [-3, 0], reach:
 const FLAME = ['#FFE38A', '#FF9B3D', '#E5482F'];
 const METAL = { hi: '#E3E8EE', mid: '#B5BDC6', dark: '#8A939D', low: '#6B737C', nozzle: '#4A5058', strap: '#4A3B30' };
 const WHITE = '#FFFFFF';
+const OTHER_WAY = { left: 'right', right: 'left' };
 
 export function buildCompanion(design, p, now) {
   if (p.pack === 'jetOld') return legacyJetpack(p, now);
   const side = p.view === 'side';
+  // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
+  // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
+  // the mirroring they look the other way.
+  const mirrored = (side || design.body.faces === 'right') && p.face < 0;
+  if (mirrored && OTHER_WAY[p.eyes]) p = { ...p, eyes: OTHER_WAY[p.eyes] };
   let bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
   const leg = p.leg ?? 1, art = design.body.kind === 'art';
-  let body = art ? artBody(design.body, p, bw, bh, side, now) : blockBody(p, bw, bh, side);
+  let body = art ? artBody(design.body, p, bw, bh, side, now, mirrored) : blockBody(p, bw, bh, side);
   // A drawing of a few pixels can lose them all in the rows and columns a smaller size (or a breath)
   // leaves out. For that moment it's drawn whole, so there is always something to see.
   if (art && !body.px.length) {
     const w = Math.max(4, body.size[0]), h = Math.max(2, body.size[1]);
-    const whole = artBody(design.body, { ...p, breath: false }, w, h, side, now);
+    const whole = artBody(design.body, { ...p, breath: false }, w, h, side, now, mirrored);
     if (whole.px.length) { body = whole; bw = w; bh = h; }
   }
   const L0 = -Math.floor(bw / 2), R0 = L0 + bw - 1;
@@ -118,7 +124,7 @@ export function buildCompanion(design, p, now) {
       const ownWrist = (both && which === 'L' ? body.arms.wristL : side ? body.arms.wristSide ?? body.arms.wrist : body.arms.wrist) || 0;
       const wrist = holds && p.grip ? p.wrist || 0 : (holds && p.wrist) || ownWrist;   // "wrist" in its arms: how it carries its own item
       const upright = !!body.arms.upright && !(holds && p.grip);
-      const item = limb && grip && gripLimb(limb, itemArt(design, grip), which, wrist, upright);
+      const item = limb && grip && gripLimb(limb, itemArt(design, grip, mirrored !== (which === 'L')), which, wrist, upright);
       if (item) limbs.push(item);
       if (limb) limbs.push(limb);
     }
@@ -187,9 +193,7 @@ export function buildCompanion(design, p, now) {
   const limbLayer = limb => { const cells = exactCells(limb); return cells ? { px: cells } : { limb }; };
   let layers = [{ px: under }, ...limbs.filter(l => l.layer !== 'front').map(limbLayer),
     { px: out }, ...limbs.filter(l => l.layer === 'front').map(limbLayer)];
-  // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
-  // ("faces": "right", a 3/4 view).
-  if ((side || design.body.faces === 'right') && p.face < 0) {
+  if (mirrored) {
     layers = layers.map(layer => (layer.px ? { px: mirror(layer.px) } : { limb: mirrorLimb(layer.limb) }));
     for (const k of Object.keys(hand)) hand[k] = [-1 - hand[k][0], hand[k][1]];   // R stays the front claw
   }
@@ -215,10 +219,13 @@ function blockBody(p, bw, bh, side) {
     armTag: '@body', legTag: '@body', darkTag: '@~body' };
 }
 
+// Each letter's opposite number in its row: the first for the last, and so on.
+const turnedRows = rows => Object.fromEntries(rows.flatMap(row => [...row].map((ch, i) => [ch, row[row.length - 1 - i]])));
+
 // A drawing (every companion but Clawd), resized to the shape by picking whole rows and columns.
 // Turned to the side it uses its side view ("side": { "art", "eyes", "legs" }) if it has one,
 // drawn facing right.
-function artBody(body, p, bw, bh, side, now) {
+function artBody(body, p, bw, bh, side, now, mirrored) {
   // A variant asked for by the pose (Foldi opening up), or the next frame of its idle animation
   // ("cycle": { "variants": ["", "flap"], "every": 120 }: wings flapping; p.pace
   // speeds it up or slows it down). A cycle can go on under some looks ("under": ["shoot"]):
@@ -258,6 +265,9 @@ function artBody(body, p, bw, bh, side, now) {
   // in its body: a jack-o'-lantern's candle): every `every` ms a frame picked at random draws some
   // of its letters as others, in every look (an empty frame: as drawn). pose.swap goes over it.
   const fl = body.flicker, flicker = fl && fl.frames[Math.floor(hash(Math.floor(now / fl.every), 7, 13) * fl.frames.length)];
+  // A number or a word on it ("reads" in its body: rows of its letters, left to right) is never
+  // mirrored: those letters change places before the whole drawing is mirrored (Unread's number).
+  const turned = mirrored && body.reads ? turnedRows(body.reads) : null;
   const px = [];
   for (let r = 0; r < bh; r++) {
     const row = src[Math.min(SH - 1, Math.floor((r + 0.5) * SH / bh))];
@@ -265,6 +275,7 @@ function artBody(body, p, bw, bh, side, now) {
       let ch = row[Math.min(SW - 1, Math.floor((c + 0.5) * SW / bw))];
       if (ch === '.' || ch === ' ') continue;
       if (hatOff?.letters.includes(ch)) continue;
+      if (turned?.[ch]) ch = turned[ch];
       if (blinkOff && ch === body.blink.letter) ch = body.blink.off;
       if (shut && shut[ch]) ch = shut[ch];
       if (flicker?.[ch]) ch = flicker[ch];
@@ -492,17 +503,21 @@ function gripLimb(arm, item, which, wrist, upright) {
 
 // An item by name: one of the design's own ("items": { "spear": { "art": rows of its palette
 // letters, pointing up, "grip": [col, row] where the hand holds it, "front" } }, so its skins
-// color it), or one from ITEMS. As { px, front }, worked out once per item.
+// color it), or one from ITEMS. As { px, front }, worked out once per item. `mirrored`: it will be
+// drawn mirrored (in its left hand, or facing left), so what's written on it ("reads": [col, row,
+// cols, rows] of its drawing) is turned round first and reads the right way (the λ on a flag).
 const itemCache = new WeakMap();
-export function itemArt(design, name) {
+export function itemArt(design, name, mirrored = false) {
   const own = design.items?.[name];
   if (!own) return ITEMS[name] ? { px: ITEMS[name] } : null;
   if (!itemCache.has(own)) {
     const [gc, gr] = own.grip || [0, 0];
-    const px = own.art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - gc, r - gr, '@' + ch]])));
-    itemCache.set(own, { px, front: !!own.front });
+    const cells = place => own.art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[place(c, r) - gc, r - gr, '@' + ch]])));
+    const [c0, r0, cols, rows] = own.reads || [0, 0, 0, 0];
+    const turned = (c, r) => (c >= c0 && c < c0 + cols && r >= r0 && r < r0 + rows ? 2 * c0 + cols - 1 - c : c);
+    itemCache.set(own, [false, true].map(turn => ({ px: cells(turn ? turned : c => c), front: !!own.front })));
   }
-  return itemCache.get(own);
+  return itemCache.get(own)[mirrored ? 1 : 0];
 }
 
 // Block legs hang from the hips. Walking in profile swings them back and forth with the stride

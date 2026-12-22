@@ -8,6 +8,9 @@ import { ability } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
 import { arrive } from '../engine/travel.js';
 import { airSpot } from '../engine/wander.js';
+import { sleep } from '../engine/acts.js';
+import { worriesOf } from '../engine/abilities/worries.js';
+import { lateHello } from '../engine/abilities/latereply.js';
 
 // The screen gets lower than Corner is, in the middle of a drift: no room up or down any more.
 test('Corner drifting on a screen that gets lower than it is switches off and on somewhere it fits', async () => {
@@ -74,3 +77,64 @@ async function napTwice(id, key, second) {
 }
 test('a frog napping where no pond fits doesn\'t sink into the one of its last nap', () => napTwice('frog', 'pond', world => world.place('frog', 'narrow', 440)));
 test('a bee napping up in the air doesn\'t hang upside down in the flower of her last nap', () => napTwice('bee', 'petalbed', (world, me) => arrive(me, airSpot(me, 900, 250))));
+
+// Made bigger in the middle of a heave, Lodger was past the place it was going to, and went on for ever.
+test('Lodger gets where it is going, whatever size it is made on the way', async () => {
+  for (const ms of [500, 700, 900, 1100, 1300]) {
+    const world = await live(['hermit-crab'], { size: 3, seed: 'heave' });
+    try {
+      await world.play(1500);
+      world.place('hermit-crab', 'floor', 400);
+      const me = world.me('hermit-crab'), ledge = me.anchor.ledge;
+      world.runtime.commands.run(me, g => ability('lug').walk(ledge, 449, g));
+      await world.play(ms);
+      world.runtime.setOptions({ size: 8 });
+      let far = 0;
+      const busy = await world.until(() => { far = Math.max(far, me.x); return me.idle; }, 20000);
+      assert.ok(busy < 9000 && far < 520, `resized ${ms} ms into it: busy for ${busy} ms, as far as ${Math.round(far)}`);
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+// What a sleeper changed about itself for the night is put back when it's picked up, too.
+test('picked up asleep, Unread and Lodger are awake all over', async () => {
+  for (const [id, asleep] of [['unread', me => worriesOf(me).sign === 'moon'], ['hermit-crab', me => me.pose.swap?.Y === 'n']]) {
+    const world = await live([id], { seed: id });
+    try {
+      await world.play(1500);
+      world.place(id, 'window', 700);
+      const me = world.me(id);
+      if (id === 'hermit-crab') me.pose.form = 'cottage';
+      world.runtime.commands.run(me, g => sleep(g, () => false));
+      await world.until(() => me.sleeping, 30000);
+      assert.ok(asleep(me), `${id} looks asleep`);
+      const drop = world.pickUp(id);
+      await world.play(600);
+      drop();
+      await world.play(3000);
+      assert.ok(!asleep(me), `${id} still looks asleep`);
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+// Switched off, Lag takes its late answer along.
+test('Lag, switched off and on again, has no old answer left to give', async () => {
+  const world = await live(['lag', 'bit'], { width: 1900, seed: 'late' });
+  try {
+    await world.play(1500);
+    world.place('lag', 'window', 700); world.place('bit', 'window', 860);
+    const [lag, bit] = [world.me('lag'), world.me('bit')];
+    world.runtime.commands.runPair(lag, bit, (gL, gB) => lateHello([gL, gB]));
+    await world.until(() => lag.idle && bit.idle, 60000);
+    world.runtime.setOnScreen('lag', false);
+    await world.play(1000);
+    world.runtime.setOnScreen('lag', true);
+    let said = 0;
+    world.runtime.on('frame', () => { if ([...props].some(p => p.owner === lag && p.kind === 'speech')) said++; });
+    await world.play(45000);
+    assert.equal(said, 0);
+    assert.deepEqual(world.errors, []);
+  } finally { await world.close(); }
+});

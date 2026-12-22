@@ -3,7 +3,7 @@
 // of sky windows (skywindows.js) or, going down, a parachute. (The first jetpack is kept for comparison.)
 
 import { clockNow } from './clock.js';
-import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted } from './core.js';
+import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
 import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, seatX, resetPose, handPoint, cast } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
@@ -33,6 +33,7 @@ function allowed(me, spot) {
 }
 
 export async function travelTo(spot, g, how) {
+  still(g);
   const me = g.me;
   if (spot) spot = allowed(me, spot);
   if (!spot || !spotPoint(me, spot)) return;

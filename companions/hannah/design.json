@@ -1,0 +1,526 @@
+{
+  "id": "hannah",
+  "name": "Hannah",
+  "group": "Mascots",
+  "about": "Hannah the Honeyguide, the young bird from bpftool's logo, yellow throat and all. She knows where the honey is and wants you to come along: she flits ahead, looks back, calls, and sits down on the nest, because someone else has to open it. She studies a map far too big for her, and leads pests straight into a puddle of honey.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....C.C.....",
+      "...CCCCCCC...",
+      "..CCCCCCCCC..",
+      ".CEEECCCEEEC.",
+      ".CEEECCCEEEK.",
+      ".KeeeBBBeeeK.",
+      ".cccKBBBKccc.",
+      ".KccYBbBYccK.",
+      ".KYYYYbYYYYK.",
+      "KKYYYYYYYYYKK",
+      "KYYYYYYYYYYYK",
+      "KWYYYYWYYYYWK",
+      ".WWYWWWYWWYW.",
+      "..WWWWWWWWW..",
+      "....WWWWW...."
+    ],
+    "palette": {
+      "K": "#1F1C26",
+      "C": "#1F1C26",
+      "c": "#1F1C26",
+      "k": "#3D3849",
+      "l": "#5D566C",
+      "Y": "#F8BF11",
+      "W": "#FFFFFF",
+      "E": "#FFFFFF",
+      "e": "#FFFFFF",
+      "B": "#6E6678",
+      "b": "#4B4555",
+      "R": "#D9473A",
+      "f": "#5A5266"
+    },
+    "main": "K",
+    "paint": [
+      "K",
+      "C",
+      "c",
+      "k",
+      "l"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          3,
+          4
+        ],
+        [
+          9,
+          4
+        ]
+      ],
+      "w": 1,
+      "h": 1,
+      "iris": "#1F1C26",
+      "white": "#1F1C26",
+      "closed": {
+        "E": "C",
+        "e": "l"
+      },
+      "wide": "wide"
+    },
+    "arms": {
+      "style": "block",
+      "row": 8,
+      "width": 3,
+      "length": 6,
+      "at": 1,
+      "art": [
+        "k..",
+        "kk.",
+        "kk.",
+        "kkk",
+        "kkk",
+        "k.k"
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        2,
+        8
+      ],
+      "width": 3,
+      "length": 2,
+      "art": [
+        ".f.",
+        "fff"
+      ],
+      "color": "#5A5266",
+      "foot": "#5A5266"
+    },
+    "head": {
+      "cols": [
+        2,
+        10
+      ],
+      "top": 1
+    },
+    "clothesRow": 8,
+    "mouths": [
+      [
+        6,
+        8
+      ]
+    ],
+    "variants": {
+      "call": {
+        "art": [
+          ".....C.C.....",
+          "...CCCCCCC...",
+          "..CCCCCCCCC..",
+          ".CEEECCCEEEC.",
+          ".CEEECCCEEEK.",
+          ".KeeeBBBeeeK.",
+          ".cccBBBBBccc.",
+          ".KccRRRRRccK.",
+          ".KYYYbRbYYYK.",
+          "KKYYYYbYYYYKK",
+          "KYYYYYYYYYYYK",
+          "KWYYYYWYYYYWK",
+          ".WWYWWWYWWYW.",
+          "..WWWWWWWWW..",
+          "....WWWWW...."
+        ]
+      },
+      "spread": {
+        "arms": false,
+        "behind": [
+          [
+            -6,
+            7,
+            [
+              "......kk",
+              "....lkkk",
+              "...lkkkk",
+              "..lkkkkk",
+              ".lkkkkkk",
+              ".kkkkkkk",
+              "kkkkkkkk",
+              "kkkkkkkk",
+              "k.kk.kkk",
+              "k.k..k.k",
+              "..k..k.."
+            ]
+          ],
+          [
+            11,
+            7,
+            [
+              "kk......",
+              "kkkl....",
+              "kkkkl...",
+              "kkkkkl..",
+              "kkkkkkl.",
+              "kkkkkkk.",
+              "kkkkkkkk",
+              "kkkkkkkk",
+              "kkk.kk.k",
+              "k.k..k.k",
+              "..k..k.."
+            ]
+          ]
+        ]
+      },
+      "raised": {
+        "arms": false,
+        "behind": [
+          [
+            -6,
+            0,
+            [
+              "k..k....",
+              "kk.kk.k.",
+              "kkkkkkk.",
+              ".kkkkkkk",
+              "kkkkkkkk",
+              ".kkkkkkk",
+              "..lkkkkk",
+              "...lkkkk",
+              "....llkk"
+            ]
+          ],
+          [
+            11,
+            0,
+            [
+              "....k..k",
+              ".k.kk.kk",
+              ".kkkkkkk",
+              "kkkkkkk.",
+              "kkkkkkkk",
+              "kkkkkkk.",
+              "kkkkkl..",
+              "kkkkl...",
+              "kkll...."
+            ]
+          ]
+        ]
+      },
+      "wide": {
+        "art": [
+          ".....C.C.....",
+          "...CCCCCCC...",
+          "..EEECCCEEE..",
+          ".CEEECCCEEEC.",
+          ".CEEECCCEEEK.",
+          ".KeeeBBBeeeK.",
+          ".cccKBBBKccc.",
+          ".KccYBbBYccK.",
+          ".KYYYYbYYYYK.",
+          "KKYYYYYYYYYKK",
+          "KYYYYYYYYYYYK",
+          "KWYYYYWYYYYWK",
+          ".WWYWWWYWWYW.",
+          "..WWWWWWWWW..",
+          "....WWWWW...."
+        ]
+      },
+      "crosseyed": {
+        "eyes": [
+          [
+            4,
+            4
+          ],
+          [
+            8,
+            4
+          ]
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".....CC.C.......",
+        "....CCCCCCC.....",
+        "...CCCCCCCCC....",
+        "..CCCCCCEEEC....",
+        "...CKCKCEEEC....",
+        "..KKKKKKeeeKBB..",
+        "...KKKKcccKBBBBB",
+        "..KKKKKcccYbbb..",
+        "...KKKKKYYYYY...",
+        "..KKKKKYYYYYYY..",
+        "..KKKKKYYYYYYY..",
+        ".KKKKKKWYYYYYW..",
+        "..KKKKWWWYWYWW..",
+        "...KKWWWWWWWW...",
+        "......WWWWW....."
+      ],
+      "eyes": [
+        [
+          9,
+          4
+        ]
+      ],
+      "legs": [
+        5,
+        8
+      ],
+      "armRow": 8,
+      "armCol": 3,
+      "head": {
+        "cols": [
+          4,
+          10
+        ],
+        "top": 1
+      },
+      "back": {
+        "col": 2,
+        "rows": [
+          7,
+          12
+        ]
+      },
+      "mouths": [
+        [
+          15,
+          6
+        ]
+      ],
+      "tail": {
+        "at": [
+          2.5,
+          11.5
+        ],
+        "angle": 130,
+        "art": [
+          "KKK",
+          "KKK",
+          "KWK",
+          "KWK",
+          "KWK",
+          "K.K"
+        ]
+      },
+      "variants": {
+        "call": {
+          "art": [
+            ".....CC.C.......",
+            "....CCCCCCC.....",
+            "...CCCCCCCCC....",
+            "..CCCCCCEEEC....",
+            "...CKCKCEEEC....",
+            "..KKKKKKeeeKBBBB",
+            "...KKKKcccKBBB.B",
+            "..KKKKKcccYRR...",
+            "...KKKKKYYYbbbb.",
+            "..KKKKKYYYYYYY..",
+            "..KKKKKYYYYYYY..",
+            ".KKKKKKWYYYYYW..",
+            "..KKKKWWWYWYWW..",
+            "...KKWWWWWWWW...",
+            "......WWWWW....."
+          ]
+        },
+        "wide": {
+          "art": [
+            ".....CC.C.......",
+            "....CCCCCCC.....",
+            "...CCCCCEEEC....",
+            "..CCCCCCEEEC....",
+            "...CKCKCEEEC....",
+            "..KKKKKKeeeKBB..",
+            "...KKKKcccKBBBBB",
+            "..KKKKKcccYbbb..",
+            "...KKKKKYYYYY...",
+            "..KKKKKYYYYYYY..",
+            "..KKKKKYYYYYYY..",
+            ".KKKKKKWYYYYYW..",
+            "..KKKKWWWYWYWW..",
+            "...KKWWWWWWWW...",
+            "......WWWWW....."
+          ]
+        },
+        "flyup": {
+          "behind": [
+            [
+              -5,
+              -3,
+              [
+                ".k..k.....",
+                ".kk.kk.k..",
+                "k.kkkkkkk.",
+                "kkkkkkkkkl",
+                ".kkkkkkkkl",
+                "k.kkkkkkkl",
+                ".kkkkkkkkl",
+                "...kkkkkkk",
+                ".....kkkkk",
+                ".......kkk"
+              ]
+            ]
+          ]
+        },
+        "fly": {
+          "behind": [
+            [
+              -6,
+              5,
+              [
+                "......lllll",
+                "...llllkkkk",
+                "..kkkkkkkkk",
+                "kkkkkkkkkkk",
+                ".kkkkkkkkk.",
+                "kk.kk.kkk..",
+                "..k..k....."
+              ]
+            ]
+          ]
+        },
+        "flydown": {
+          "behind": [
+            [
+              -3,
+              8,
+              [
+                ".....lll",
+                "...llkkk",
+                "..lkkkkk",
+                ".lkkkkkk",
+                ".kkkkkkk",
+                "kkkkkkk.",
+                "kkkkkk..",
+                "k.kk.k..",
+                "k.k....."
+              ]
+            ]
+          ]
+        },
+        "fold": {
+          "behind": []
+        },
+        "oneleg": {
+          "art": [
+            ".....CC.C.......",
+            "....CCCCCCC.....",
+            "...CCCCCCCCC....",
+            "..CCCCCCEEEC....",
+            "...CKCKCEEEC....",
+            "..KKKKKKeeeKBB..",
+            "...KKKKcccKBBBBB",
+            "..KKKKKcccYbbb..",
+            "...KKKKKYYYYY...",
+            "..KKKKKYYYYYYY..",
+            "..KKKKKYYYYYYY..",
+            ".KKKKKKWYYYYYW..",
+            "..KKKKWWWYWYWW..",
+            "....KWWWWWWW....",
+            ".......fff......"
+          ]
+        },
+        "tucked": {
+          "art": [
+            "................",
+            "................",
+            ".....CCCCC......",
+            "...CCCCCCCKK....",
+            "..CCeeeCCKKKK...",
+            "..CKKKcKKKKKKY..",
+            ".BBKKKKKKKKKYY..",
+            "..bkkkkKKKKYYYY.",
+            "..kkkkkkKKYYYYY.",
+            ".kkkkkkkkKYYYYY.",
+            ".kkkkkkkkWYYYYW.",
+            "..kkkkkkWWYWYWW.",
+            "...kkkkWWWWWWW..",
+            "....KKWWWWWWW...",
+            ".......fff......"
+          ],
+          "eyes": [],
+          "head": {
+            "cols": [
+              3,
+              10
+            ],
+            "top": 2
+          }
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "strut",
+    "travel": [
+      "flitahead"
+    ],
+    "no": [
+      "parachute"
+    ],
+    "attack": "wrongway",
+    "sleep": "onelegnap",
+    "idle": [
+      "leadtohoney",
+      "honeymap",
+      "beewatch"
+    ]
+  },
+  "skins": {
+    "grownup": {
+      "label": "All grown up",
+      "colors": {
+        "K": "#85735F",
+        "C": "#6E5E4E",
+        "c": "#FFFFFF",
+        "k": "#5C4E42",
+        "l": "#A3917B",
+        "Y": "#3A322C",
+        "W": "#F1EBDF",
+        "B": "#F0A3A3",
+        "b": "#D07F86",
+        "f": "#9A8A7C"
+      }
+    },
+    "penguin": {
+      "label": "Raised by penguins",
+      "colors": {
+        "K": "#12161F",
+        "C": "#12161F",
+        "c": "#12161F",
+        "k": "#262D3B",
+        "l": "#4A5468",
+        "Y": "#FFFFFF",
+        "B": "#F7A21B",
+        "b": "#D9820C",
+        "f": "#F7A21B"
+      }
+    },
+    "honeydip": {
+      "label": "Head first in honey",
+      "colors": {
+        "C": "#F9C846",
+        "c": "#E9A21A",
+        "Y": "#3D3849",
+        "W": "#5D566C"
+      }
+    },
+    "meadow": {
+      "label": "Meadow",
+      "colors": {
+        "K": "#106E7D",
+        "C": "#13889B",
+        "c": "#20C997",
+        "k": "#0C5562",
+        "l": "#20C997",
+        "Y": "#4AB563",
+        "W": "#D5EFDA",
+        "B": "#F8BF11",
+        "b": "#DE9E07",
+        "f": "#0C5562"
+      }
+    }
+  }
+}

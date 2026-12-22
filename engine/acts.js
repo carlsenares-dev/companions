@@ -264,7 +264,11 @@ export async function chairBreak(g) {
 // nightcap, pulled down over its eyes (where there's no room for that above its head, it sleeps
 // without one). It sleeps at least minMs, and until awake() says so.
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
-export async function sleep(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
+export async function sleep(g, awake, how) {
+  // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
+  try { await sleepOn(g, awake, how); } catch (e) { ability(sleepStyle(g.me.design))?.sleep?.cutShort?.(g.me); throw e; }
+}
+async function sleepOn(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
   // How it sleeps comes from its design (see catalog.js): in a bed or sitting with a nightcap, or
   // its own way (an ability, like the baby dragon on its hoard).

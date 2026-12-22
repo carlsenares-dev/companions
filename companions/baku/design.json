@@ -1,0 +1,271 @@
+{
+  "id": "baku",
+  "name": "Baku",
+  "group": "Mythology",
+  "about": "The Baku eats bad dreams. It was made from what was left when the other animals were finished: an elephant's trunk, a tiger's legs, an ox's tail. It tiptoes to a sleeping friend, sucks up the nightmare, and a good dream takes its place. It travels on a dream, and slurps up pests once they've nodded off.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......UUU.UUU......",
+      "....UUVVUUUVVUU....",
+      "...UVVUUVUVUUVVU...",
+      "...UVUCCCCCCCUVU...",
+      ".CCUUCCCCCCCCCUUCC.",
+      "CPPCCCCCCCCCCCCCPPC",
+      "CPPCCCCCCCCCCCCCPPC",
+      "CCPCCCCCCCCCCCCCPCC",
+      ".CCCPCCCCCCCCCPCCC.",
+      "..UUCCCdCCCdCCCUU..",
+      ".UVUUTTdCCCdTTUUVU.",
+      ".UVVUUTdCCCdTUUVVU.",
+      "..UUUccdCCCdcCdUU..",
+      "...ccccdCCCdcCdc...",
+      "...cccccdCCCCCdc...",
+      "....ccccddddddc...."
+    ],
+    "palette": {
+      "C": "#F4E8CF",
+      "c": "#D9C49C",
+      "d": "#B89C6C",
+      "U": "#3E4F92",
+      "V": "#7C93D6",
+      "T": "#F2B632",
+      "O": "#F08B3E",
+      "o": "#5A3326",
+      "W": "#FFF3DC",
+      "P": "#F0A08C",
+      "R": "#D2453E",
+      "r": "#9E2C2E",
+      "Y": "#F3C443",
+      "y": "#B07A24",
+      "w": "#FFF6E2",
+      "Q": "#F6D870",
+      "J": "#4FA88A",
+      "L": "#D6F2E4"
+    },
+    "main": "c",
+    "paint": ["C", "c", "d", "U", "V"],
+    "eyes": { "style": "bead", "at": [[5, 5], [12, 5]], "w": 2, "h": 3, "iris": "#2A1D1A", "white": "#FFFFFF", "color": "#2A1D1A" },
+    "arms": { "style": "none", "row": 10 },
+    "legs": {
+      "style": "block",
+      "cols": [4, 12],
+      "width": 3,
+      "length": 3,
+      "color": "#F08B3E",
+      "foot": "#FFF3DC",
+      "art": ["OoO", "OOo", "WOO"],
+      "sideArt": ["OoO", "OOo", "WOO"]
+    },
+    "head": { "cols": [5, 13], "top": 0 },
+    "clothesRow": 12,
+    "mouths": [[9, 13]],
+    "nose": [12, 13],
+    "side": {
+      "art": [
+        ".........UUU........",
+        ".......UUVVUUU......",
+        "......UVVUUCCCCC....",
+        ".....UVUUCCCCCCCC...",
+        "....UUUUCCCCCCCCC...",
+        "....UVUCCCCCCCCCC...",
+        "....UVCCPCCCCCCCCC..",
+        ".cccUUCPPCCCCPCCCCC.",
+        "cccccUCCPCCCTCCddCCC",
+        "ccccccUCCUUUTT...dCC",
+        "cccccccUVVVU..CC.dCC",
+        "ccccccccUUUcc.CCdCCC",
+        "ccccccccccccc.dCCCC.",
+        "ccccccccccccc..ddd..",
+        "cccccccccccc........",
+        ".ddcccccddd........."
+      ],
+      "eyes": [[12, 4]],
+      "legs": [1, 9],
+      "armRow": 10,
+      "armCol": 8,
+      "head": { "cols": [8, 15], "top": 0 },
+      "back": { "col": 1, "rows": [8, 13] },
+      "neck": { "head": [[4, 7, 9], [8, 12, 11], [13, 19, 15]], "pivot": [8, 10], "turn": 20, "drop": 0.5 },
+      "tail": { "at": [0.5, 8.5], "angle": 32, "art": ["c", "c", "c", "d"], "tip": { "angle": -14, "art": ["UU", "UV", "UU", ".U"] } },
+      "mouths": [[17, 12]],
+      "nose": [17, 12],
+      "variants": {
+        "inhale": {
+          "art": [
+            ".........UUU........",
+            ".......UUVVUUU......",
+            "......UVVUUCCCCC....",
+            ".....UVUUCCCCCCCC...",
+            "....UUUUCCCCCCCCC...",
+            "....UVUCCCCCCCCCC...",
+            "....UVCCPCCCCCCCCCdC",
+            ".cccUUCPPCCCCPCCCCdC",
+            "cccccUCCPCCCTCCCCCdC",
+            "ccccccUCCUUUTTdddddC",
+            "cccccccUVVVU........",
+            "ccccccccUUUcc.......",
+            "ccccccccccccc.......",
+            "ccccccccccccc.......",
+            "cccccccccccc........",
+            ".ddcccccddd........."
+          ]
+        },
+        "toot": {
+          "art": [
+            ".........UUU.....CC.",
+            ".......UUVVUUU..CCdC",
+            "......UVVUUCCCC.CCd.",
+            ".....UVUUCCCCCCCCCd.",
+            "....UUUUCCCCCCCCCCd.",
+            "....UVUCCCCCCCCCCd..",
+            "....UVCCPCCCCCCCd...",
+            ".cccUUCPPCCCCPCd....",
+            "cccccUCCPCCCTTd.....",
+            "ccccccUCCUUUTT......",
+            "cccccccUVVVU........",
+            "ccccccccUUUcc.......",
+            "ccccccccccccc.......",
+            "ccccccccccccc.......",
+            "cccccccccccc........",
+            ".ddcccccddd........."
+          ]
+        },
+        "doze": {
+          "art": [
+            ".......UUUU.........",
+            ".....UUVVUUUCC......",
+            "....UVVUUCCCCCCC....",
+            "...UUVUUCCCCCCCCC...",
+            ".ccUVUCCCCCCCCCCC...",
+            "cccUVCCPCCCCCCCCCC..",
+            "ccccUCPPCCCCPCCdCCC.",
+            "cccccUCPCCCTCCd.dCC.",
+            "ccccccUUUUUTT.CCdCC.",
+            "ddOoOcUVVUOoOOdCCCd."
+          ],
+          "eyes": [[13, 3]],
+          "head": { "cols": [7, 14], "top": 0 },
+          "legs": [],
+          "tail": { "at": [0.5, 7.5], "angle": 70 }
+        }
+      }
+    }
+  },
+  "items": {
+    "pillow": {
+      "art": [
+        "..RRRRRRRRRRRRRRRRRRRRRR..",
+        "Y.RYRRRRRRRRRRRRRRRRRRYR.Y",
+        "YYRRRYRRRRRRRRRRRRRRYRRRYY",
+        "Y.rrrrrrrrrrrrrrrrrrrrrr.Y"
+      ],
+      "grip": [13, 4]
+    },
+    "ship": {
+      "art": [
+        "...........y............",
+        "......yyyyyyyyyyy.......",
+        ".......wwwwwwwww........",
+        "......wwUUUUUwwww.......",
+        "......wwUwwwUwwww.......",
+        "......wwUwUUUwwww.......",
+        ".......wUwwwwwww....Y...",
+        "Y..........y.......YY...",
+        "YY..JLJ.QQQyQQ.PPP.YYY..",
+        "YYYYJJJQQYQQQQQPPPYYYYY.",
+        ".YYYYYYYYYYYYYYYYYYYYY..",
+        "..RyRRRyRRRyRRRyRRRyR...",
+        "...yyyyyyyyyyyyyyyyy...."
+      ],
+      "grip": [12, 13]
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "profile",
+    "pace": 0.85,
+    "travel": ["dreamride"],
+    "attack": "nightmarefeast",
+    "sleep": "treasureship",
+    "idle": ["dreameat", "spareparts"],
+    "no": ["lean"]
+  },
+  "evil": { "colors": { "V": "#8E1B2C" } },
+  "skins": {
+    "white": { "colors": { "C": "#FFFFFF", "c": "#E6E9ED", "d": "#AEB7C1", "U": "#8593A3", "V": "#BCC7D3" } },
+    "black": {
+      "colors": { "C": "#4B4B54", "c": "#33333B", "d": "#1B1B21", "U": "#0F0F14", "V": "#6A6A78" },
+      "eyes": { "iris": "#F3F0EA", "white": "#FFFFFF" }
+    },
+    "shrine": {
+      "label": "Shrine carving",
+      "colors": {
+        "C": "#F8F2E4",
+        "c": "#CF4A36",
+        "d": "#93301F",
+        "U": "#1F7A62",
+        "V": "#EDBB3E",
+        "T": "#FFFFFF",
+        "O": "#EDBB3E",
+        "o": "#1F5C4E",
+        "W": "#CF4A36",
+        "P": "#E98A6E"
+      }
+    },
+    "netsuke": {
+      "label": "Netsuke",
+      "colors": {
+        "C": "#F0DDB6",
+        "c": "#D9B983",
+        "d": "#A97F48",
+        "U": "#8A5F32",
+        "V": "#C2935A",
+        "T": "#FBF1D8",
+        "O": "#D9B983",
+        "o": "#7A5229",
+        "W": "#F0DDB6",
+        "P": "#CFA06A"
+      }
+    },
+    "ink": {
+      "label": "Ink painting",
+      "colors": {
+        "C": "#F1EEE6",
+        "c": "#C9C6BF",
+        "d": "#8D8A85",
+        "U": "#25262B",
+        "V": "#6A6C74",
+        "T": "#FFFFFF",
+        "O": "#DEDBD3",
+        "o": "#25262B",
+        "W": "#F1EEE6",
+        "P": "#C8C4BC",
+        "S": "#D2352B",
+        "X": "#F9DDD6"
+      },
+      "extra": { "side": [[1, 10, ["SSS", "SXS", "SSS"]]], "front": [] }
+    },
+    "starry": {
+      "label": "Starry night",
+      "colors": {
+        "C": "#5E74C4",
+        "c": "#2E3C82",
+        "d": "#1D2759",
+        "U": "#F2C64A",
+        "V": "#FFF1B4",
+        "T": "#FFFFFF",
+        "O": "#8C7BD0",
+        "o": "#2A2258",
+        "W": "#FFF1B4",
+        "P": "#E58FB0",
+        "X": "#FFF6CF",
+        "x": "#A9BCF2"
+      },
+      "extra": {
+        "side": [[2, 9, ["X"]], [5, 12, ["x"]], [1, 13, ["x"]], [8, 13, ["X"]], [10, 2, ["x"]], [15, 6, ["x"]]],
+        "front": [[4, 14, ["X"]], [14, 13, ["x"]], [8, 4, ["x"]], [10, 6, ["X"]]]
+      }
+    }
+  }
+}

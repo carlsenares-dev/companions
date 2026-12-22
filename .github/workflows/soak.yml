@@ -1,0 +1,45 @@
+# Long random runs, started by hand (Actions > Long random runs > Run workflow): trips by sky window, and moves cut
+# short at any moment (tools/soak/). They look for what stays behind; a finding makes the job red, and its log says how
+# to play it again. The same seed plays the same runs, so another one each time finds more.
+name: Long random runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: A whole number. Empty = the number of this run.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    name: ${{ matrix.name }}
+    # (Only where these machines are free, as in test.yml.)
+    if: toJSON(github.event.repository.private) == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Trips by sky window, script: sky.mjs }
+          # (--sample: a few cuts for each, so that everyone gets a turn.)
+          - { name: Moves cut short, script: interrupt.mjs, options: --sample 12 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Run
+        env:
+          SEED: ${{ inputs.seed || github.run_number }}
+        run: |
+          [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
+          echo "seed $SEED"
+          node tools/soak/${{ matrix.script }} --for 540 --seed "$SEED" ${{ matrix.options }}

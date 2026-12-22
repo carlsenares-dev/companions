@@ -68,6 +68,7 @@ async function desktop(t, companions, first) {
 }
 const standsOn = me => (me.anchor && !me.moving ? baseOf(me.anchor).id : null);
 const rows = me => me.shapes.normal.bh + me.shapes.normal.leg;
+const STEAMING = 20;             // how high the steam over the cup of coffee goes, its pixels
 /// Puts them on the front window's top at x, as if they had just come there.
 const seat = (me, x, rest = 'stand') => {
   const ledge = discoverLedges().find(l => l.id === 'win:0:top');
@@ -76,7 +77,7 @@ const seat = (me, x, rest = 'stand') => {
 const chooses = (me, times = 60) => new Set(Array.from({ length: times }, () => chooseSpot(me)).filter(Boolean).map(s => baseOf(s).id));
 
 test('nobody chooses a place where their body would reach above the ceiling', async t => {
-  const d = await desktop(t, ['bit', 'qubit', 'snowman', 'terminal'], FULL_SCREEN);
+  const d = await desktop(t, ['bit', 'qubit', 'snowman', 'terminal', 'coffee'], FULL_SCREEN);
   const chosen = () => new Set(d.cast.flatMap(me => [...chooses(me)]));
   await d.run(100);
   assert.deepEqual([...chosen()], ['floor'], 'right under the menu bar');
@@ -88,7 +89,7 @@ test('nobody chooses a place where their body would reach above the ceiling', as
   assert.deepEqual([...chosen()].sort(), ['floor', 'win:0:top']);
   // Just enough room for the shorter ones, a pixel at a time.
   for (const me of d.cast) {
-    const tall = rows(me) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
+    const tall = (me.design.id === 'coffee' ? STEAMING : rows(me)) * SIZE, takes = y => { d.show(world([0, y, SCREEN.width, 900])); return chooses(me).has('win:0:top'); };
     assert.equal(takes(MENU_BAR + tall), true, `${me.design.id}: its head right below the menu bar`);
     assert.equal(takes(MENU_BAR + tall - 1), false, `${me.design.id}: a pixel of it under the menu bar`);
   }

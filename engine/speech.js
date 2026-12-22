@@ -20,7 +20,7 @@
 // spoken('...'). Write the words out in the call: a text put together in code (`${name}?`) can't
 // be translated, so it takes {name} and vars instead.
 
-import { env, clamp, wait, animate } from './core.js';
+import { env, clamp, wait, animate, still } from './core.js';
 import { props } from './stage.js';
 import { drawText, textWidth, reach, canWrite } from './pixelfont.js';
 import { tr, fill, language, SPOKEN } from './i18n.js';
@@ -140,6 +140,7 @@ export function paintBubble(canvas, text, u = 2, dpr = 1) {
 
 // Pops a bubble up over its head and returns it, with close() to take it away again.
 export async function speak(g, text, opts) {
+  still(g);
   const bubble = bubbleOf(g.me, text, opts);
   props.add(bubble);
   await animate(140, g, t => { bubble.alpha = t; });

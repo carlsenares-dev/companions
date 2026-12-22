@@ -36,6 +36,10 @@ export const env = { ctx: null, W: 0, H: 0, S: 5, MIN_S: 3, MAX_S: 8, unit: 1 };
 export class Cancelled extends Error {}
 export function startRun(me) { me.gen = (me.gen || 0) + 1; return { me, n: me.gen }; }
 export const isCurrent = g => g.n === g.me.gen;
+// Stops a run here if its companion has something else to do by now, before anything of it is changed:
+// a script for two (runtime/index.js: runGroup) may have waited for the other one until now, and its
+// next wait for this one would only notice once the companion has lost its spot or has a bubble up.
+export function still(g) { if (!isCurrent(g)) throw new Cancelled(); }
 const nextFrame = () => new Promise(r => frame(r));
 // (waits and ranAt: how many of its waits are open, and when the last one ended. In a script for several
 // they tell whose part threw: whosePart in runtime/index.js.)

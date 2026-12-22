@@ -1,0 +1,317 @@
+{
+  "id": "cassette",
+  "name": "Mixtape",
+  "group": "Objects",
+  "about": "A mixtape somebody made for somebody, with reels for eyes. It plays its songs, side A for dancing, side B for swaying, and turns itself over at the end. It fast-forwards across the screen, and now and then it rewinds its last trip and does the whole way backwards. When it runs down, clunk, it sleeps in its case.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".ssssssssssssssssssss.",
+      "sSLLLLLLLLLLLLLLLLLLSD",
+      "sSLLILLLLLLLLLLLXLXLSD",
+      "sSLILILLLILLILLLXXXLSD",
+      "sSLIIILLILIILIILLXLLSD",
+      "sSLILILLLLLLLLLLLLLLSD",
+      "sSCCCCCCCCCCCCCCCCCCSD",
+      "sSCCC1234CCCC1234CCCSD",
+      "sSCC4WWWW1bB4WWWW1CCSD",
+      "sSCC3WWWW2bB3WWWW2CCSD",
+      "sSCC2WWWW3bB2WWWW3CCSD",
+      "sSCC1WWWW4bB1WWWW4CCSD",
+      "sSCCC4321CCCC4321CCCSD",
+      "sSCCCCCCCCCCCCCCCCCCSD",
+      ".DDDDSSSSSSSSSSSSDDDD.",
+      "....DDkDkDDDDkDkDD...."
+    ],
+    "palette": {
+      "S": "#4B4868",
+      "s": "#6F6B93",
+      "D": "#36334F",
+      "k": "#1D1B2B",
+      "L": "#FFF3D9",
+      "l": "#EAD9B6",
+      "C": "#F2694F",
+      "T": "#2FA79B",
+      "I": "#3A4FA3",
+      "X": "#E2475B",
+      "W": "#FFFFFF",
+      "b": "#8A5638",
+      "B": "#5E3726",
+      "1": "#A7A1C9",
+      "2": "#2B2940",
+      "3": "#2B2940",
+      "4": "#2B2940"
+    },
+    "main": "S",
+    "keep": [
+      "L",
+      "l",
+      "I",
+      "X",
+      "W",
+      "b",
+      "B",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "eyes": {
+      "style": "bead",
+      "w": 2,
+      "h": 2,
+      "at": [[6, 9], [14, 9]],
+      "color": "#1B1826",
+      "iris": "#1B1826",
+      "closed": {
+        "W": "l"
+      }
+    },
+    "arms": {
+      "row": 10,
+      "color": "#4B4868"
+    },
+    "legs": {
+      "cols": [6, 15],
+      "color": "#36334F"
+    },
+    "head": { "cols": [1, 20], "top": 0 },
+    "variants": {
+      "sideb": {
+        "art": [
+          ".ssssssssssssssssssss.",
+          "sSLLLLLLLLLLLLLLLLLLSD",
+          "sSLIILLLLLLLLLLLLXXLSD",
+          "sSLIIILLILLILLILLXLLSD",
+          "sSLILILLLIILIILLXXLLSD",
+          "sSLIIILLLLLLLLLLLLLLSD",
+          "sSTTTTTTTTTTTTTTTTTTSD",
+          "sSTTT1234TTTT1234TTTSD",
+          "sSTT4WWWW1bB4WWWW1TTSD",
+          "sSTT3WWWW2bB3WWWW2TTSD",
+          "sSTT2WWWW3bB2WWWW3TTSD",
+          "sSTT1WWWW4bB1WWWW4TTSD",
+          "sSTTT4321TTTT4321TTTSD",
+          "sSTTTTTTTTTTTTTTTTTTSD",
+          ".DDDDSSSSSSSSSSSSDDDD.",
+          "....DDkDkDDDDkDkDD...."
+        ],
+        "eyes": [[6, 9], [14, 9]],
+        "head": { "cols": [1, 20], "top": 0 }
+      },
+      "edge": {
+        "art": [
+          "........ssssss........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........sSkSDD........",
+          "........SSkSDD........"
+        ],
+        "eyes": [],
+        "arms": false,
+        "legs": [9, 12],
+        "head": { "cols": [8, 13], "top": 0 }
+      }
+    },
+    "side": {
+      "art": [
+        ".Dsssssssssssssss.",
+        "DDSLLLLLLLLLLLLLLD",
+        "DDSLLILLLLLLLXLXLD",
+        "DDSLILILLILLLXXXLD",
+        "DDSLIIILILIILLXLLD",
+        "DDSLILILLLLLLLLLLD",
+        "DDSCCCCCCCCCCCCCCD",
+        "DDSCC123CCCC123CCD",
+        "DDSC3WWW4bB3WWW4CD",
+        "DDSC2WWW1bB2WWW1CD",
+        "DDSC1WWW2bB1WWW2CD",
+        "DDSC4WWW3bB4WWW3CD",
+        "DDSCC321CCCC321CCD",
+        "DDSCCCCCCCCCCCCCCD",
+        ".DDDDSSSSSSSSSSDD.",
+        "....DDkDkDDkDkDD.."
+      ],
+      "eyes": [[6, 9], [13, 9]],
+      "legs": [6, 12],
+      "head": { "cols": [2, 16], "top": 0 },
+      "back": {
+        "col": 0,
+        "rows": [3, 12]
+      },
+      "variants": {
+        "sideb": {
+          "art": [
+            ".Dsssssssssssssss.",
+            "DDSLLLLLLLLLLLLLLD",
+            "DDSLIILLLLLLLLXXLD",
+            "DDSLIIILILLILLXLLD",
+            "DDSLILILLIILLXXLLD",
+            "DDSLIIILLLLLLLLLLD",
+            "DDSTTTTTTTTTTTTTTD",
+            "DDSTT123TTTT123TTD",
+            "DDST3WWW4bB3WWW4TD",
+            "DDST2WWW1bB2WWW1TD",
+            "DDST1WWW2bB1WWW2TD",
+            "DDST4WWW3bB4WWW3TD",
+            "DDSTT321TTTT321TTD",
+            "DDSTTTTTTTTTTTTTTD",
+            ".DDDDSSSSSSSSSSDD.",
+            "....DDkDkDDkDkDD.."
+          ],
+          "eyes": [[6, 9], [13, 9]],
+          "head": { "cols": [2, 16], "top": 0 }
+        },
+        "edge": {
+          "art": [
+            "......ssssss......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......sSkSDD......",
+            "......SSkSDD......"
+          ],
+          "eyes": [],
+          "arms": false,
+          "legs": [7, 10],
+          "head": { "cols": [6, 11], "top": 0 }
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "tapewalk",
+    "hop": "tapewalk",
+    "travel": [
+      "fastforward"
+    ],
+    "attack": "tapelasso",
+    "sleep": "tapecase",
+    "idle": [
+      "rewind",
+      "playtape",
+      "tapetangle"
+    ]
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "C": "#DCD5CC",
+        "T": "#C3BBB1"
+      }
+    },
+    "seethrough": {
+      "label": "See-through",
+      "opacity": {
+        "S": 0.62,
+        "s": 0.75,
+        "D": 0.7,
+        "C": 0.8,
+        "T": 0.8
+      },
+      "colors": {
+        "S": "#A9D9E6",
+        "s": "#DDF4F8",
+        "D": "#7DB8C9",
+        "k": "#3F7486",
+        "arms": "#7DB8C9",
+        "legs": "#7DB8C9",
+        "L": "#F6FCFB",
+        "l": "#CFE6E8",
+        "C": "#CDEBF1",
+        "T": "#CDEBF1",
+        "I": "#3B7C8C",
+        "X": "#F07A3C",
+        "1": "#FFD08A",
+        "2": "#F28C28",
+        "3": "#F28C28",
+        "4": "#F28C28"
+      }
+    },
+    "lovesongs": {
+      "label": "Love songs",
+      "colors": {
+        "S": "#E8638C",
+        "s": "#FFA3BE",
+        "D": "#B83F68",
+        "k": "#6E1F3E",
+        "arms": "#B83F68",
+        "legs": "#B83F68",
+        "L": "#FFF1F3",
+        "l": "#F6D3DB",
+        "C": "#FFB3C8",
+        "T": "#D7263D",
+        "I": "#A8324F",
+        "X": "#D7263D",
+        "2": "#7A2145",
+        "3": "#7A2145",
+        "4": "#7A2145",
+        "1": "#E8638C"
+      }
+    },
+    "neon": {
+      "label": "Neon nights",
+      "colors": {
+        "S": "#2A1F52",
+        "s": "#5B43B8",
+        "D": "#1A1238",
+        "k": "#08050F",
+        "arms": "#5B43B8",
+        "legs": "#5B43B8",
+        "L": "#17102F",
+        "l": "#6A4BD1",
+        "C": "#FF3FA4",
+        "T": "#12BFD0",
+        "I": "#27E8F2",
+        "X": "#FF3FA4",
+        "2": "#1A1238",
+        "3": "#1A1238",
+        "4": "#1A1238",
+        "1": "#F9F871",
+        "b": "#8A3FFC",
+        "B": "#5A22B8"
+      }
+    },
+    "roadtrip": {
+      "label": "Road trip",
+      "colors": {
+        "S": "#8C5A34",
+        "s": "#C08A55",
+        "D": "#643C20",
+        "k": "#331C0E",
+        "arms": "#643C20",
+        "legs": "#643C20",
+        "L": "#FBE8C2",
+        "l": "#EBCF9A",
+        "C": "#F0A52E",
+        "T": "#2F8F83",
+        "I": "#6B3E22",
+        "X": "#D9482B"
+      }
+    }
+  }
+}

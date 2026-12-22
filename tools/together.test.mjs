@@ -30,20 +30,21 @@ async function together(id, key, friends, ms, { surfaces = [LONG], at = [900, 64
   return { world, me, others };
 }
 
-// Two at a time: what one does ends when the other is picked up, wherever in it they are.
+// Two at a time: what one does ends when the other is picked up, wherever in it they are. (Last: where they start.)
 const PAIRS = [
   ['cat', 'headbunt', 'bit'], ['fox', 'tailtap', 'bit'], ['dog', 'fetchball', 'bit'], ['raccoon', 'honeyheist', 'bee'],
   ['frog', 'wrongsnack', 'bee'], ['jellyfish', 'bighug', 'bit'], ['ghost', 'spook', 'bit'], ['slime', 'lostfound', 'bit'],
   ['coffee', 'aroma', 'bit'], ['yoyo', 'walkthedog', 'bit'], ['elf', 'helpsanta', 'santa'], ['gingerbread', 'foxride', 'fox'],
   ['steam', 'steamachievement', 'bit'], ['dino', 'dinogame', 'bit'], ['koro', 'berrychase', 'bit'],
   ['unicorn', 'hornmagic', 'bit'], ['kasa-obake', 'licksurprise', 'bit'], ['chicken-hut', 'turnround', 'bit'],
+  ['jiangshi', 'holdbreath', 'bit'], ['lisp-alien', 'flagwave', 'bit', [900, 780]],
 ];
-for (const [id, key, friend] of PAIRS) {
+for (const [id, key, friend, at] of PAIRS) {
   test(`${id} (${key}): a friend picked up is let go of, and the game is over`, async () => {
     assert.ok(designs[id].moves.idle.includes(key), `${id} has no ${key}`);
     let taken = 0;
     for (const ms of [900, 2200, 4000, 6500, 9500]) {
-      const { world, me, others: [f] } = await together(id, key, [friend], ms);
+      const { world, me, others: [f] } = await together(id, key, [friend], ms, { at });
       try {
         if (!f || f.running !== me.running || !f.bbox || f.alpha < 1) continue;   // alone, over by now, or nothing to pick up
         world.pickUp(friend); taken++;

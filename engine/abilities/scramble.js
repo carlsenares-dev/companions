@@ -8,7 +8,7 @@ import { env, wait, animate, lerp, clamp, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse, handPoint } from '../companion.js';
 import { travelTo, walkOn, hopTo, baseOf, arrive, upInstead } from '../travel.js';
 import { surfaceBelow, showsAt, FLOOR } from '../world.js';
-import { can } from '../catalog.js';
+import { can, ownTravel } from '../catalog.js';
 import * as fx from '../particles.js';
 import climb, { wallUp } from './climb.js';
 import trashcan from './trashcan.js';
@@ -20,7 +20,7 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 async function otherwise(spot, g, from) {
   const me = g.me, end = spotPoint(me, spot);
   if (!end) return;
-  if (can(me, 'trashcan')) return trashcan.travel(spot, g, from);
+  if (ownTravel(me.design).includes('trashcan') && can(me, 'trashcan')) return trashcan.travel(spot, g, from);
   if (end.y < me.y - 12 * me.s) return upInstead(spot, g, from);
   await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
 }

@@ -1,0 +1,579 @@
+{
+  "id": "red-panda",
+  "name": "Maple",
+  "group": "Critters",
+  "about": "Maple, a rust-red red panda with a thick ringed tail, who is sure she looks terrifying. When something startles her, a leaf or her own tail, she stands up tall with both arms in the air, as red pandas do to look bigger. Nobody has ever been afraid. She rides bending bamboo, nibbles its leaves, and naps under her tail.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".ee.........ee.",
+      "eeee.......eeee",
+      "eDDRoooooooRDDe",
+      "eDRRoooooooRRDe",
+      ".RWWRRRRRRRWWR.",
+      "RRRRRRRRRRRRRRR",
+      "WRRRRRRRRRRRRRW",
+      "WWRRRRRWRRRRRWW",
+      "WWRRRRWWWRRRRWW",
+      "WWWRRWNNNWRRWWW",
+      "wWWRWmWNWmWRWWw",
+      ".wWWWWmmmWWWWw.",
+      "..RRkKKKKKkRR..",
+      "..RRKKKKKKKRR..",
+      "..rRKKKKKKKRr.."
+    ],
+    "palette": {
+      "R": "#B9482B",
+      "r": "#8F3322",
+      "o": "#D2673C",
+      "e": "#F7DFC0",
+      "W": "#FFF5E6",
+      "w": "#EFD9BF",
+      "D": "#6A2B22",
+      "K": "#3A2523",
+      "k": "#523530",
+      "N": "#1F1315",
+      "m": "#6B3A34",
+      "M": "#8E2F36",
+      "F": "#F28B8B",
+      "c": "#F7E6CC",
+      "P": "#F2A08E",
+      "E": "#2A1712",
+      "1": "#A93F26",
+      "2": "#A93F26",
+      "3": "#A93F26",
+      "4": "#A93F26",
+      "t": "#F0B27A"
+    },
+    "main": "R",
+    "paint": ["R", "r", "o", "D", "1", "2", "3", "4", "t"],
+    "eyes": { "style": "bead", "at": [[3, 6], [10, 6]], "w": 2, "h": 3, "iris": "#1B1013", "white": "#FFFFFF" },
+    "arms": {
+      "style": "block",
+      "row": 12,
+      "at": 2,
+      "width": 2,
+      "length": 5,
+      "sleeve": 4,
+      "color": "#3A2523",
+      "hand": "#523530"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [3, 9],
+      "width": 3,
+      "length": 2,
+      "color": "#3A2523",
+      "foot": "#523530",
+      "footRows": 1
+    },
+    "behind": [
+      [
+        12,
+        4,
+        [
+          "...tt..",
+          "..1111.",
+          ".111111",
+          ".tttttt",
+          ".222222",
+          ".222222",
+          ".ttttt.",
+          "333333.",
+          "33333..",
+          "tttt..."
+        ]
+      ]
+    ],
+    "head": { "cols": [3, 11], "top": 2 },
+    "clothesRow": 12,
+    "mouths": [[7, 10]],
+    "nose": [7, 9],
+    "paws": [7, 14],
+    "variants": {
+      "sit": {
+        "art": [
+          ".ee.........ee.",
+          "eeee.......eeee",
+          "eDDRoooooooRDDe",
+          "eDRRoooooooRRDe",
+          ".RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRR",
+          "WRRRRRRRRRRRRRW",
+          "WWRRRRRWRRRRRWW",
+          "WWRRRRWWWRRRRWW",
+          "WWWRRWNNNWRRWWW",
+          "wWWRWmWNWmWRWWw",
+          ".wWWWWmmmWWWWw.",
+          "..RRkKKKKKkRR..",
+          ".kkkRKKKKKRkkk.",
+          "kPPkkKKKKKkkPPk",
+          "kPPkkKKKKKkkPPk",
+          ".kkkrKKKKKrkkk."
+        ],
+        "legs": []
+      },
+      "chew": {
+        "art": [
+          ".ee.........ee.",
+          "eeee.......eeee",
+          "eDDRoooooooRDDe",
+          "eDRRoooooooRRDe",
+          ".RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRR",
+          "WRRRRRRRRRRRRRW",
+          "WWRRRRRWRRRRRWW",
+          "WWRRRRWWWRRRRWW",
+          "WWWRRWNNNWRRWWW",
+          "wWWRWWWNWWWRWWw",
+          ".wWWWWMMMWWWWw.",
+          "..RRkKKKKKkRR..",
+          ".kkkRKKKKKRkkk.",
+          "kPPkkKKKKKkkPPk",
+          "kPPkkKKKKKkkPPk",
+          ".kkkrKKKKKrkkk."
+        ],
+        "legs": []
+      },
+      "tall": {
+        "art": [
+          ".ee.........ee.",
+          "eeee.......eeee",
+          "eDDRoooooooRDDe",
+          "eDRRoooooooRRDe",
+          ".RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRR",
+          "WRRRRRRRRRRRRRW",
+          "WWRRRRRWRRRRRWW",
+          "WWRRRRWWWRRRRWW",
+          "WWWRRWNNNWRRWWW",
+          "wWWRWmWNWmWRWWw",
+          ".wWWWWmmmWWWWw.",
+          "..RRkKKKKKkRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..rRKKKKKKKRr.."
+        ]
+      },
+      "rawr": {
+        "art": [
+          ".ee.........ee.",
+          "eeee.......eeee",
+          "eDDRoooooooRDDe",
+          "eDRRoooooooRRDe",
+          ".RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRR",
+          "WRRRRRRRRRRRRRW",
+          "WWRRRRRWRRRRRWW",
+          "WWRRRWNNNWRRRWW",
+          "WWWRWMMMMMWRWWW",
+          "wWWRWMFFFMWRWWw",
+          ".wWWWWMMMWWWWw.",
+          "..RRkKKKKKkRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..RRKKKKKKKRR..",
+          "..rRKKKKKKKRr.."
+        ]
+      },
+      "curl": {
+        "art": [
+          "..........ee.........ee.",
+          "..oooooo.eeee.......eeee",
+          ".oRRRRRRReDDRoooooooRDDe",
+          "oRRRRRRRReDRRoooooooRRDe",
+          "RRRRRRRRR.RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRRRRRRRRRRR",
+          "RRRRRRRRRWRREERRRRREERRW",
+          "RRRRRRRRrWWRRRRRWRRRRRWW",
+          "11t222t333t444t111t222tt",
+          "11t222t333t444t111t222DD",
+          ".1t222t333t444t111t22DD."
+        ],
+        "eyes": [],
+        "behind": [],
+        "arms": false,
+        "legs": [],
+        "head": { "cols": [12, 20], "top": 2 }
+      },
+      "curlout": {
+        "art": [
+          "..........ee.........ee.",
+          "..oooooo.eeee.......eeee",
+          ".oRRRRRRReDDRoooooooRDDe",
+          "oRRRRRRRReDRRoooooooRRDe",
+          "RRRRRRRRR.RWWRRRRRRRWWR.",
+          "RRRRRRRRRRRRRRRRRRRRRRRR",
+          "RRRRRRRRRWRREERRRRREERRW",
+          "RRRRRRRRrWWRRRRWWWRRRRWW",
+          "RRRRRRRRrWWWRRWNNNWRRWWW",
+          "11t222t333tWRWmWWWmWRWWw",
+          ".1t222t333tDDWWmmmWWWWw."
+        ],
+        "eyes": [],
+        "behind": [],
+        "arms": false,
+        "legs": [],
+        "head": { "cols": [12, 20], "top": 2 }
+      },
+      "drape": {
+        "art": [
+          ".............ee.......",
+          "............eeDe......",
+          "...oooooo...eDDRooo...",
+          ".oRRRRRRRoRRRRRRRooR..",
+          ".RRRRRRRRRRRRRRRRWWRR.",
+          "1RRRRRRRRRRRRWWRREERR.",
+          "1RRRRRRRRRRRWWWWRRRWWN",
+          "tKKKKKKKKKKKwWWWWWWWmw",
+          "22KK.KKK.....KKK.KKK..",
+          "22KK.KKK.....KKK.KKK..",
+          "ttkk.kkk.....KKK.KKK..",
+          "33...........kkk.kkk..",
+          "33....................",
+          ".D...................."
+        ],
+        "eyes": [],
+        "behind": [],
+        "arms": false,
+        "legs": [],
+        "head": { "cols": [13, 20], "top": 2 }
+      }
+    },
+    "side": {
+      "art": [
+        "............ee.......",
+        "...........eeee......",
+        "...........eDDRoooo..",
+        "...ooooo..RRDDRooooR.",
+        "..oRRRRRRRRRRRRRRRRR.",
+        ".oRRRRRRRRRRRRRRWWRR.",
+        ".RRRRRRRRRRRWRRRRRRR.",
+        "RRRRRRRRRRRWWWRRRRRWW",
+        "RRRRRRRRRRRWWWRRRRWWN",
+        "RRRRRRRRRRRWWWWRRWWWm",
+        "rRRRRRRRRRKkWWWWRWWw.",
+        ".rKKKKKKKKKKkwwwwww..",
+        "..KKKKKKKKKKK........"
+      ],
+      "eyes": [[16, 7]],
+      "eye": { "w": 2, "h": 2 },
+      "legs": [2, 9],
+      "armCol": 10,
+      "armRow": 10,
+      "head": { "cols": [11, 19], "top": 2 },
+      "back": { "col": 2, "rows": [3, 11] },
+      "mouths": [[20, 9]],
+      "nose": [20, 8],
+      "tail": {
+        "at": [1.5, 6],
+        "angle": 104,
+        "art": [".111.", "11111", "ttttt", "22222", "22222", "ttttt", "33333", "33333", "ttttt", "44444", "44444", ".DDD."]
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "patter",
+    "travel": ["bamboobend"],
+    "no": ["lean"],
+    "attack": "bellyflop",
+    "sleep": "tailnap",
+    "idle": [
+      "standtall",
+      "leafnibble"
+    ]
+  },
+  "skins": {
+    "yunnan": {
+      "label": "Yunnan",
+      "colors": {
+        "R": "#9C2D1E",
+        "r": "#6F1D17",
+        "o": "#B94329",
+        "W": "#F8DDBF",
+        "w": "#E0B48E",
+        "e": "#F3D2A8",
+        "D": "#4E1714",
+        "K": "#1F1516",
+        "k": "#3A2524",
+        "1": "#74190F",
+        "2": "#74190F",
+        "3": "#74190F",
+        "4": "#74190F",
+        "t": "#FFD08A",
+        "arms": "#1F1516",
+        "hands": "#3A2524",
+        "legs": "#1F1516",
+        "feet": "#3A2524"
+      }
+    },
+    "candycane": {
+      "label": "Candy cane",
+      "colors": {
+        "R": "#F4EDEC",
+        "r": "#D9C4C6",
+        "o": "#FFFFFF",
+        "W": "#FFFFFF",
+        "w": "#EAD9DA",
+        "e": "#F9B9C0",
+        "D": "#D22F42",
+        "K": "#D22F42",
+        "k": "#A81F33",
+        "N": "#7A1C2B",
+        "m": "#C2475A",
+        "1": "#D22F42",
+        "2": "#D22F42",
+        "3": "#D22F42",
+        "4": "#D22F42",
+        "t": "#FFFFFF",
+        "P": "#FFD3D8",
+        "E": "#7A1C2B",
+        "arms": "#D22F42",
+        "hands": "#A81F33",
+        "legs": "#D22F42",
+        "feet": "#A81F33"
+      }
+    },
+    "northernlights": {
+      "label": "Northern lights",
+      "colors": {
+        "R": "#2C3566",
+        "r": "#1E2449",
+        "o": "#3D4A86",
+        "W": "#E9F1FF",
+        "w": "#BFCBE8",
+        "e": "#A9B8E6",
+        "D": "#1A1F42",
+        "K": "#151833",
+        "k": "#262B52",
+        "N": "#0D0F22",
+        "m": "#5B6596",
+        "1": "#3BE8A2",
+        "2": "#35C5E8",
+        "3": "#8A6BF0",
+        "4": "#F06BC8",
+        "t": "#232A56",
+        "P": "#8FE8CF",
+        "E": "#0D0F22",
+        "arms": "#151833",
+        "hands": "#262B52",
+        "legs": "#151833",
+        "feet": "#262B52"
+      }
+    },
+    "dinosaur": {
+      "label": "Dinosaur suit",
+      "colors": {
+        "G": "#4FAE5C",
+        "g": "#37854A",
+        "L": "#CDEB9A",
+        "Y": "#FFC94A",
+        "K": "#4FAE5C",
+        "k": "#37854A",
+        "P": "#CDEB9A",
+        "c": "#FFFFFF",
+        "arms": "#4FAE5C",
+        "hands": "#37854A",
+        "legs": "#4FAE5C",
+        "feet": "#37854A"
+      },
+      "body": {
+        "art": [
+          ".......Y.......",
+          "...GG.YYY.GG...",
+          "..GEGGGYGGGEG..",
+          ".GGGGGGGGGGGGG.",
+          "GGWGWGWGWGWGWGG",
+          "GRRRRRRRRRRRRRG",
+          "GRRRRRRRRRRRRRG",
+          "GWRRRRRWRRRRRWG",
+          "GWRRRRWWWRRRRWG",
+          "GWWRRWNNNWRRWWG",
+          "GWWRWmWNWmWRWWG",
+          ".GWWWWmmmWWWWG.",
+          "..GGLLLLLLLGG..",
+          "..GGLLLLLLLGG..",
+          "..gGLLLLLLLGg.."
+        ],
+        "variants": {
+          "sit": {
+            "art": [
+              ".......Y.......",
+              "...GG.YYY.GG...",
+              "..GEGGGYGGGEG..",
+              ".GGGGGGGGGGGGG.",
+              "GGWGWGWGWGWGWGG",
+              "GRRRRRRRRRRRRRG",
+              "GRRRRRRRRRRRRRG",
+              "GWRRRRRWRRRRRWG",
+              "GWRRRRWWWRRRRWG",
+              "GWWRRWNNNWRRWWG",
+              "GWWRWmWNWmWRWWG",
+              ".GWWWWmmmWWWWG.",
+              "..GGkLLLLLkGG..",
+              ".gggGLLLLLGggg.",
+              "gPPgkLLLLLkgPPg",
+              "gPPgkLLLLLkgPPg",
+              ".ggggLLLLLgggg."
+            ],
+            "legs": []
+          },
+          "chew": {
+            "art": [
+              ".......Y.......",
+              "...GG.YYY.GG...",
+              "..GEGGGYGGGEG..",
+              ".GGGGGGGGGGGGG.",
+              "GGWGWGWGWGWGWGG",
+              "GRRRRRRRRRRRRRG",
+              "GRRRRRRRRRRRRRG",
+              "GWRRRRRWRRRRRWG",
+              "GWRRRRWWWRRRRWG",
+              "GWWRRWNNNWRRWWG",
+              "GWWRWWWNWWWRWWG",
+              ".GWWWWMMMWWWWG.",
+              "..GGkLLLLLkGG..",
+              ".gggGLLLLLGggg.",
+              "gPPgkLLLLLkgPPg",
+              "gPPgkLLLLLkgPPg",
+              ".ggggLLLLLgggg."
+            ],
+            "legs": []
+          },
+          "tall": {
+            "art": [
+              ".......Y.......",
+              "...GG.YYY.GG...",
+              "..GEGGGYGGGEG..",
+              ".GGGGGGGGGGGGG.",
+              "GGWGWGWGWGWGWGG",
+              "GRRRRRRRRRRRRRG",
+              "GRRRRRRRRRRRRRG",
+              "GWRRRRRWRRRRRWG",
+              "GWRRRRWWWRRRRWG",
+              "GWWRRWNNNWRRWWG",
+              "GWWRWmWNWmWRWWG",
+              ".GWWWWmmmWWWWG.",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..gGLLLLLLLGg.."
+            ]
+          },
+          "rawr": {
+            "art": [
+              ".......Y.......",
+              "...GG.YYY.GG...",
+              "..GEGGGYGGGEG..",
+              ".GGGGGGGGGGGGG.",
+              "GGWGWGWGWGWGWGG",
+              "GRRRRRRRRRRRRRG",
+              "GRRRRRRRRRRRRRG",
+              "GWRRRRRWRRRRRWG",
+              "GWRRRWNNNWRRRWG",
+              "GWWRWMMMMMWRWWG",
+              "GWWRWMFFFMWRWWG",
+              ".GWWWWMMMWWWWG.",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..GGLLLLLLLGG..",
+              "..gGLLLLLLLGg.."
+            ]
+          },
+          "curl": {
+            "art": [
+              "....Y...........Y.......",
+              ".YGYYYG.Y...GG.YYY.GG...",
+              "GGGGGGGYY..GEGGGYGGGEG..",
+              "GGGGGGGGG.GGGGGGGGGGGGG.",
+              "GGGGGGGGGGGWGWGWGWGWGWGG",
+              "GGGGGGGGgGRRRRRRRRRRRRRG",
+              "GGGGGGGGgGRREERRRRREERRG",
+              "GGGGGGGGgGWRRRRRWRRRRRWG",
+              "11t222t333t444t111t222tt",
+              "11t222t333t444t111t222DD",
+              ".1t222t333t444t111t22DD."
+            ],
+            "eyes": [],
+            "behind": [],
+            "arms": false,
+            "legs": [],
+            "head": { "cols": [12, 20], "top": 1 }
+          },
+          "curlout": {
+            "art": [
+              "....Y...........Y.......",
+              ".YGYYYG.Y...GG.YYY.GG...",
+              "GGGGGGGYY..GEGGGYGGGEG..",
+              "GGGGGGGGG.GGGGGGGGGGGGG.",
+              "GGGGGGGGGGGWGWGWGWGWGWGG",
+              "GGGGGGGGgGRRRRRRRRRRRRRG",
+              "GGGGGGGGgGRREERRRRREERRG",
+              "GGGGGGGGgGWRRRRWWWRRRRWG",
+              "GGGGGGGGgGWWRRWNNNWRRWWG",
+              "11t222t333tWRWmWWWmWRWWw",
+              ".1t222t333tDDWWmmmWWWWw."
+            ],
+            "eyes": [],
+            "behind": [],
+            "arms": false,
+            "legs": [],
+            "head": { "cols": [12, 20], "top": 1 }
+          },
+          "drape": {
+            "art": [
+              ".............GG.Y.....",
+              "............GEGYYY....",
+              "...Y...Y....GGGGYGG...",
+              ".GYYYGYYYGGGGGGGGGGG..",
+              ".GGYGGGYGGGGGGWGWGWGW.",
+              "1GGGGGGGGGGGGWWRREERR.",
+              "1GGGGGGGGGGGGWWWRRRWWN",
+              "tLLLLLLLLLLLGWWWWWWWmw",
+              "22GG.GGG.....GGG.GGG..",
+              "22GG.GGG.....GGG.GGG..",
+              "ttgg.ggg.....GGG.GGG..",
+              "33...........ggg.ggg..",
+              "33....................",
+              ".D...................."
+            ],
+            "eyes": [],
+            "behind": [],
+            "arms": false,
+            "legs": [],
+            "head": { "cols": [13, 20], "top": 1 }
+          }
+        },
+        "side": {
+          "art": [
+            "............GG.Y.....",
+            "...........GEGYYY....",
+            "....Y...Y..GGGGYGGG..",
+            "...YYY.YYY.GGGGGGGGG.",
+            "..GGYGGGYGGGGGGGGGGG.",
+            ".GGGGGGGGGGGGGWGWGWG.",
+            ".GGGGGGGGGGGWRRRRRRR.",
+            "GGGGGGGGGGGGWWRRRRRWW",
+            "GGGGGGGGGGGGWWRRRRWWN",
+            "GGGGGGGGGGGGWWWRRWWWm",
+            "gGGGGGGGGGGGWWWWRWWw.",
+            ".gLLLLLLLLLLGwwwwww..",
+            "..LLLLLLLLLLG........"
+          ]
+        }
+      }
+    }
+  }
+}

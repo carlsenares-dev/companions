@@ -1,0 +1,246 @@
+{
+  "id": "loose-shadow",
+  "name": "Dusk",
+  "group": "Originals",
+  "about": "Dusk was the drop shadow of a window, and the window closed. Now it's looking for a new owner: it slips in behind friends and takes on their outline, half a beat late. It's long in the evening and tiny at noon, swallows pests silently and sleeps at someone's feet.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...ffffffffffffff...",
+      ".ffesssssssssssseff.",
+      ".feSSSSSSSSSSSSSSef.",
+      "feSSSSSSSSSSSSSSSSef",
+      "feSSSSSSSSSSSSSSSSef",
+      "feSSSSSSSSSSSSSSSSef",
+      "feSSddddddddddddSSef",
+      ".feeeeeeeeeeeeeeeef."
+    ],
+    "palette": {
+      "S": "#4F4A7C",
+      "s": "#635D96",
+      "e": "#8E86C4",
+      "f": "#A9A2DA",
+      "d": "#433E6C",
+      "q": "#57518A",
+      "w": "#EFEAFF"
+    },
+    "main": "S",
+    "keep": ["w"],
+    "opacity": { "e": 0.55, "f": 0.28, "s": 0.85, "S": 0.94, "d": 0.94, "q": 0.72 },
+    "eyes": {
+      "style": "bead",
+      "at": [[6, 3], [12, 3]],
+      "color": "#EFEAFF",
+      "iris": "#EFEAFF",
+      "white": "#FFFFFF",
+      "closed": { "w": "q" }
+    },
+    "arms": { "style": "none", "row": 4 },
+    "legs": { "style": "none", "length": 0 },
+    "head": { "cols": [2, 17], "top": 0 },
+    "variants": {
+      "flat": {
+        "art": [
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "....................",
+          "..fffeeeeeeeeeefff..",
+          ".feqqqwwqqqqwwqqqef.",
+          "feqqqqqqqqqqqqqqqqef"
+        ],
+        "eyes": []
+      }
+    },
+    "side": {
+      "art": [
+        ".......ffffffffff...",
+        "....ffeesssssssseff.",
+        "..ffessSSSSSSSSSSef.",
+        ".feesSSSSSSSSSSSSSef",
+        ".fessSSSSSSSSSSSSSef",
+        "feessSSSSSSSSSSSSSef",
+        "fessddddddddddddSSef",
+        ".feeeeeeeeeeeeeeeef."
+      ],
+      "eyes": [[10, 3], [15, 3]],
+      "head": { "cols": [6, 17], "top": 0 },
+      "variants": {
+        "flat": {
+          "art": [
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "...fffeeeeeeeeefff..",
+            ".feqqqqqqwwqqqwwqqef",
+            "feqqqqqqqqqqqqqqqqef"
+          ],
+          "eyes": []
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "slink",
+    "hop": "slink",
+    "travel": ["longshadow"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "attack": "hushgulp",
+    "sleep": "underfoot",
+    "idle": ["mimic", "findowner", "sundial"]
+  },
+  "evil": {
+    "eyes": { "white": "#FFB8B8", "iris": "#FF3B3B" },
+    "colors": { "w": "#FF3B3B" }
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "w": "#2B2542",
+        "S": "#F6F3ED",
+        "s": "#FFFFFF",
+        "d": "#DDD7CC",
+        "q": "#EDE8DF",
+        "e": "#D9D2C5",
+        "f": "#CFC7B8"
+      },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "yellow": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "rainbow": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "sparkle": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "gold": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "diamond": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "aurora": {
+      "colors": { "w": "#2B2542" },
+      "eyes": { "iris": "#2B2542", "white": "#FFFFFF" }
+    },
+    "glass": {
+      "label": "Stained glass",
+      "body": {
+        "art": [
+          "...ffffffffffffff...",
+          ".ffeK666K22K111Keff.",
+          ".fe1KKKKK22KKKKK4ef.",
+          "fe11K333K22K555K44ef",
+          "feKKK333KKKK555KKKef",
+          "fe44K333K66K555K22ef",
+          "fe44K333K66K555K22ef",
+          ".feeeeeeeeeeeeeeeef."
+        ],
+        "side": {
+          "art": [
+            ".......ffffffffff...",
+            "....ffeeK222K2K6eff.",
+            "..ffeK66KKKKK2KKKef.",
+            ".fee1K66K333K2K555ef",
+            ".feKKKKKK333K2K555ef",
+            "fee44444K333K2K555ef",
+            "fe444444K333K2K555ef",
+            ".feeeeeeeeeeeeeeeef."
+          ]
+        }
+      },
+      "colors": {
+        "1": "#E2574C",
+        "2": "#F2B632",
+        "3": "#3E8FD0",
+        "4": "#4FAE6A",
+        "5": "#8A5CC2",
+        "6": "#2FA7A0",
+        "K": "#2C2A3A",
+        "S": "#5A4F86",
+        "s": "#7A5F98",
+        "d": "#3C3558",
+        "q": "#6A5596",
+        "e": "#C79AD0",
+        "f": "#E3B9C8"
+      }
+    },
+    "eclipse": {
+      "label": "Eclipse",
+      "colors": {
+        "S": "#17142A",
+        "s": "#2A1E33",
+        "d": "#100E1E",
+        "q": "#201A33",
+        "e": "#FF9A3D",
+        "f": "#FFC765",
+        "w": "#FFE3A6"
+      },
+      "opacity": { "e": 0.9, "f": 0.5, "q": 0.85 },
+      "eyes": { "iris": "#FFE3A6", "white": "#FFFFFF" }
+    },
+    "sunbeam": {
+      "label": "Sunbeam",
+      "colors": {
+        "S": "#FFD35C",
+        "s": "#FFE08A",
+        "d": "#F4BC41",
+        "q": "#FFD35C",
+        "e": "#FFDF85",
+        "f": "#FFE9AE",
+        "w": "#7A4E14"
+      },
+      "opacity": { "e": 0.7, "f": 0.5, "q": 0.85 },
+      "eyes": { "iris": "#7A4E14", "white": "#FFF6D8" }
+    },
+    "tree": {
+      "label": "Under a tree",
+      "body": {
+        "art": [
+          "...ffffffffffffff...",
+          ".ffeLLsssssssssseff.",
+          ".feSLSSSSSSSSSSLLef.",
+          "feSSSSSSSSSSSSSSLSef",
+          "feSSSSSSSSSSSSSSSSef",
+          "feSLSSSSSSLSSSSSSSef",
+          "feSLdddddLLddddLSSef",
+          ".feeeeeeeeeeeeeeeef."
+        ],
+        "side": {
+          "art": [
+            ".......ffffffffff...",
+            "....ffeesLLssssseff.",
+            "..ffessSSSSSSSSSSef.",
+            ".feesSLLSSSSSSSSSSef",
+            ".fessSSLSSSSSSSSSSef",
+            "feesLSSSSSSSSLSSSSef",
+            "fessLddddddddLddSSef",
+            ".feeeeeeeeeeeeeeeef."
+          ]
+        }
+      },
+      "colors": {
+        "S": "#3F6E55",
+        "s": "#4F8263",
+        "d": "#335C47",
+        "q": "#4A7A5E",
+        "e": "#7FB08C",
+        "f": "#A3CBA6",
+        "L": "#A9CC7E",
+        "w": "#F6FBE4"
+      },
+      "eyes": { "iris": "#F6FBE4", "white": "#FFFFFF" }
+    }
+  }
+}
