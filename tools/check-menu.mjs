@@ -21,18 +21,20 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
-const run = promisify(execFile), LIMIT = { timeout: 180000 };
+const run = promisify(execFile), LIMIT = 180000;
 const here = resolve(fileURLToPath(import.meta.url), '../..');
 const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' } }, allowPositionals: true });
 const root = values.root ? resolve(values.root) : here;
 // `checks`: how many each one makes. Fewer mean that a loop found nothing to look at or a part ended
-// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says.
+// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says. `long`: it keeps a
+// processor busy for minutes, so it comes after the others, which would wait too long for theirs, and may take
+// this many ms.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
   nav: { file: '/tools/webkit/menu-nav.js', checks: 80 },
   steps: { file: '/tools/webkit/menu-steps.js', checks: 13 },
   made: { file: '/tools/webkit/menu-made.js', checks: 61, page: PREVIEW },
-  texts: { file: '/tools/webkit/menu-texts.js', checks: 28, page: SETTINGS },
+  texts: { file: '/tools/webkit/menu-texts.js', checks: 28, page: SETTINGS, long: 900000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
 const unknown = chosen.filter(name => !Object.hasOwn(SCRIPTS, name));
@@ -99,13 +101,14 @@ if (values.pictures) {
 const work = await mkdtemp(join(tmpdir(), 'check-menu-'));
 let viewer = null;   // the WebKit view, built once for all scripts
 const ENGINES = {
-  WebKit: process.platform === 'darwin' && (async (script, page) => {
-    viewer ??= run('swiftc', [join(here, 'tools/webkit/page.swift'), '-o', join(work, 'page')], LIMIT);
+  WebKit: process.platform === 'darwin' && (async (script, page, timeout) => {
+    viewer ??= run('swiftc', [join(here, 'tools/webkit/page.swift'), '-o', join(work, 'page')], { timeout: LIMIT });
     await viewer;
-    return (await run(join(work, 'page'), [page, join(here, script)], LIMIT)).stdout;
+    return (await run(join(work, 'page'), [page, join(here, script)], { timeout })
+      .catch(error => { throw error.killed ? new Error('no result from the page in time') : error; })).stdout;
   }),
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
-  Chrome: CHROME && (async (script, page) => {
+  Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
     const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
@@ -114,24 +117,27 @@ const ENGINES = {
     let timer;
     try {
       return await Promise.race([result,
-        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), LIMIT.timeout); })]);
+        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]);
     } finally { clearTimeout(timer); child.kill(); await closed; }
   }),
 };
 const engines = Object.keys(ENGINES).filter(engine => !values.engine || engine.toLowerCase() === values.engine.toLowerCase());
 if (!engines.length) { console.error(`No engine called ${values.engine}: ${Object.keys(ENGINES).join(', ')}.`); process.exit(2); }
 async function check(engine, name) {
-  if (!ENGINES[engine]) return { title: engine, lines: ['skipped: not on this computer'] };
   const title = `${engine}: ${name}`;
   try {
-    const { file, checks, page = PAGE } = SCRIPTS[name], results = JSON.parse(await ENGINES[engine](file, origin + page));
+    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], results = JSON.parse(await ENGINES[engine](file, origin + page, long));
     if (results.length !== checks) results.push({ what: 'all of its checks ran', saw: `${results.length} of ${checks} (check-menu.mjs has the number)`, ok: false });
     return { title, ran: true, ok: results.every(r => r.ok), lines: results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`) };
   } catch (error) {
     return { title, ran: true, ok: false, lines: [`FAIL ${error.stderr || error.message}`] };
   }
 }
-const checks = await Promise.all(engines.flatMap(engine => (ENGINES[engine] ? chosen : chosen.slice(0, 1)).map(name => check(engine, name))));
+const checks = [];
+for (const names of [chosen.filter(name => !SCRIPTS[name].long), chosen.filter(name => SCRIPTS[name].long)]) {
+  checks.push(...await Promise.all(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => check(engine, name)))));
+}
+for (const engine of engines) if (!ENGINES[engine]) checks.push({ title: engine, lines: ['skipped: not on this computer'] });
 server.close();
 await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 for (const { title, lines } of checks) console.log(`${title}\n  ${lines.join('\n  ')}`);
