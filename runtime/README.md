@@ -710,7 +710,8 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
 websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `made`, on the preview, when a skin's
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
+than it changed, counted and not timed (`menu-work.js`), `made`, on the preview, when a skin's
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), and `texts`,
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one it goes through the menu's pages and what they can say,

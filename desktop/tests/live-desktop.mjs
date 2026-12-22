@@ -8,6 +8,7 @@ import { Log } from './live/log.mjs';
 const W = 1200, H = 800, TALL = 39;
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
   ways: ['bit', 'robot'].flatMap(id => ['jetpack', 'hook', 'wormhole', 'parachute'].map(key => ({ id, key }))) };
+const OWN = { x: 300, y: 200, width: 500, height: 400 };   // the settings window
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 
@@ -28,23 +29,29 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
 
   // ---------- windows ----------
   const open = new Map();   // key -> frame
+  let stack = [], wholeScreen = null;   // every window's key, the front one last; the full-screen one's
+  const front = key => { stack = [...stack.filter(k => k !== key), key]; };
+  // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are.
+  const onScreen = key => system !== 'macOS' || !wholeScreen || (stack.at(-1) === wholeScreen) === (key === wholeScreen);
   let app = null, next = 30;
   const changed = () => at(20, () => app?.changed());
-  if (is('another window')) open.set('win:7', { x: 700, y: 200, width: 400, height: 300 });
+  if (is('another window')) { open.set('win:7', { x: 700, y: 200, width: 400, height: 300 }); front('win:7'); }
   const held = new Set();
   const windows = {
-    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); changed(); return w; },
+    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); changed(); return w; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
-    async close(w) { if (held.delete(w)) { open.delete(w.key); changed(); } },
+    async close(w) { if (held.delete(w)) { open.delete(w.key); if (wholeScreen === w.key) wholeScreen = null; changed(); } },
     async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
     async fullScreen(w) {
       if (is('full screen refused')) return { frame: w.frame, full: false, why: 'made up' };
-      if (w.before) { w.frame = w.before; w.before = null; app.full(false); } else {
+      if (w.before) { w.frame = w.before; w.before = null; wholeScreen = null; app.full(false); } else {
+        wholeScreen = w.key;
         w.before = w.frame;
         w.frame = system === 'macOS' ? { x: 0, y: 33, width: W, height: H - 33 } : { x: 0, y: 0, width: W, height: H };
         at(300, () => app.full(true));
       }
       open.set(w.key, w.frame);
+      front(w.key);
       changed();
       return { frame: w.frame, full: Boolean(w.before) };
     },
@@ -69,6 +76,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, tickets = 0, silent = false, asks = 0;
+    let minimized = false, refuses = false;
+    the.refuseCompanions = on => { refuses = on; };
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
@@ -102,8 +111,9 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     }
     the.changed = () => {
       const all = [...open].map(([key, f]) => ({ key, f }));
-      if ((own || ghost) && !is('settings left out')) all.push({ key: own || ghost, f: { x: 300, y: 200, width: 500, height: 400 } });
-      world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height })),
+      if (((own && !minimized) || ghost) && !is('settings left out')) all.push({ key: own || ghost, f: OWN });
+      all.splice(0, all.length, ...all.filter(({ key }) => onScreen(key)));
+      world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height, z: stack.indexOf(key) + 1 })),
         surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
       say({ kind: 'world', world });
       for (const c of cast) {
@@ -111,6 +121,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         if (s) { if (!is('left behind')) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
+      if (inView() && !is('never drawn again')) for (const fn of pictures.splice(0)) at(16, fn);
     };
     the.full = on => {
       if (on === full) return;
@@ -138,8 +149,19 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       if (is('says no and stays') || (is('no room on the floor') && to === FLOOR && key !== 'far')) return at(100, () => over(false, 'room'));
       trip(c, to, { up: air || to !== FLOOR ? 60 : 0, then: played });
     }
+    // The settings window while nobody can see it: the system draws it no more, and its next picture waits.
+    const pictures = [];
+    const covers = f => f.x <= OWN.x && f.y <= OWN.y && f.x + f.width >= OWN.x + OWN.width && f.y + f.height >= OWN.y + OWN.height;
+    const inView = () => Boolean(own) && !minimized && onScreen(own) && ![...open].some(([key, f]) => stack.indexOf(key) > stack.indexOf(own) && covers(f));
+    const drawn = () => inView() || is('the system goes on drawing it');
+    function comeForward() {
+      minimized = false;
+      front(own);
+      if (system === 'macOS') the.full(false);   // (its Space is the one on the screen now)
+      the.changed();
+    }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { id: 'bit', typed: null, undo: null, says: [] };
+    const shown = { id: 'bit', typed: null, undo: null, says: [], kept: false };
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
@@ -179,19 +201,43 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         }
       },
       type({ text }) { shown.typed = text; },
-      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says }),
+      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says, hidden: !drawn() }),
     };
+    function closeSettings() {
+      if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
+        shown.kept = true;
+        if (!is('does not say what is not saved')) shown.says = [...shown.says, `Nova: ${STRINGS['made.no.write-failed']} ${STRINGS['closing.again']}`];
+        if (!is('stays away though it has something to say')) comeForward();
+        return;
+      }
+      if (shown.typed && !refuses) {
+        const lost = is('a typed name is lost') || (!drawn() && is('a name typed before nobody saw it is lost'));
+        const late = is('a typed name comes late') || (!drawn() && is('a name typed before nobody saw it comes late'));
+        if (!lost) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, late ? 2700 : 60);
+      }
+      Object.assign(shown, { typed: null, kept: false });
+      if (is('settings stay open')) return;
+      if (is('settings stay in the world')) ghost = own;
+      own = null;
+      minimized = false;
+      say({ kind: 'panel', closed: true });
+      the.changed();
+    }
     the.command = (...list) => list.forEach(what => at(60, () => {
       if (the.exit) return;
       if (hands[what.do]) {
-        let answer;
-        try { answer = { done: true, ...hands[what.do](what) }; } catch (e) { answer = { done: false, why: e.message }; }
-        say({ kind: 'settings_did', overlay: 'settings', does: what.do, ...answer });
+        const act = () => {
+          let answer;
+          try { answer = { done: true, ...hands[what.do](what) }; } catch (e) { answer = { done: false, why: e.message }; }
+          say({ kind: 'settings_did', overlay: 'settings', does: what.do, ...(what.drawn && { drawn: true }), ...answer });
+        };
+        if (!what.drawn) act(); else if (drawn()) at(16, act); else pictures.push(act);
       }
+      if (what.do === 'minimizeSettings' && !is('is never minimized')) { minimized = true; the.changed(); }
       if (what.do === 'pause') {
         paused = halted = !(halted && !is('stays paused'));
         say({ kind: 'paused', paused });
-        if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause')) shown.says = paused ? [STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows']] : [];
+        if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause') && !(is('misses what changes while nobody sees it') && !drawn())) shown.says = paused ? [STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows']] : [];
         where();
       }
       const c = cast.find(x => x.id === what.id);
@@ -201,18 +247,16 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
       }
       if (what.do === 'showMe') show(what);
-      if (what.do === 'openSettings') {
+      if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
+      else if (what.do === 'openSettings') {
         own = 'win:5e7';
+        front(own);
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
         the.changed();
         at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
       }
-      if (what.do === 'closeSettings' && shown.typed) {
-        if (!is('a typed name is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, is('a typed name comes late') ? 2700 : 60);
-        shown.typed = null;
-      }
-      if (what.do === 'closeSettings') { if (!is('settings stay open')) { if (is('settings stay in the world')) ghost = own; own = null; say({ kind: 'panel', closed: true }); the.changed(); } }
+      if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit') {
         if (shown.typed && !is('a name typed at Quit is lost')) disk.made.set(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
         for (const save of the.last ?? []) save();

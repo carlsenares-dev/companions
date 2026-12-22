@@ -103,6 +103,14 @@ pub fn show_behind(window: &WebviewWindow) {
     }
 }
 
+/// Brings an ordinary window of ours in front of every app's, also while ours isn't the active one (then without
+/// the keyboard). Main thread only.
+pub fn show_in_front(window: &WebviewWindow) {
+    if let Some(ns) = ns_window(window) {
+        ns.orderFrontRegardless();
+    }
+}
+
 /// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {

@@ -135,7 +135,8 @@ Known limits of what is kept:
      that 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
-     open, says above the menu what isn't saved, and can be used again.
+     open, comes to the front (it may be minimized or covered), says above the menu what isn't saved, and can
+     be used again.
   4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
      answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
      can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
@@ -815,12 +816,14 @@ Environment variables, all off by default:
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
   the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
-  and `openSettings`, `closeSettings` and `quit` do what they say.
+  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
-  `{"do":"look"}` tells its title and its notices. Its page does these (`app/by-hand.js`) with the
+  `{"do":"look"}` tells its title, its notices and whether the system tells the page that nobody can see
+  it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
+  window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
   not switched off, and logs what came of it (`{"kind":"settings_did"}`).
   Each command is logged (`{"kind":"command"}`, with the error if there was one). Lines added
@@ -883,6 +886,13 @@ window knows both; a deleted one is gone, comes back with Undo, and deleted agai
 next start; and a change made just before Quit is saved. The drop is a drop event with a real `File` in
 it, given to the page. Whether the web view hands the page a file dragged from the system has to be
 tried by hand.
+
+The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
+is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
+then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
+saved then has to be said in front. Each check says whether the system had stopped drawing the window, and is
+not tested when the window never got out of sight.
 
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle

@@ -10,7 +10,7 @@
 import { STRINGS } from '../../../ui/strings.js';
 import { absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
 
-export const PARTS = ['start', 'made', 'windows', 'screen', 'travel', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'windows', 'screen', 'travel', 'life', 'rest'];
 export class NotTested extends Error {}
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
@@ -231,22 +231,38 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
     if (files().length) throw new Error(`${what}: the folder still has ${files().map(f => f.id).join(', ')}`);
   };
   const saysPaused = async () => (await byHand({ do: 'look' })).notices.includes(PAUSED);
+  // Drops the skin on the open settings window, and waits until its companion is kept and its page is open there.
+  async function dropSkin() {
+    const from = app.log.read();
+    await byHand({ do: 'drop', file: skin.file });
+    const saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved', from);
+    await until('it is saved', () => (saved() ? null : 'the app saved no companion'), 20000);
+    mine = saved().entry.id;
+    const problem = notKept(skin);
+    if (problem) throw new Error(problem);
+    for (const end = now() + 10000; ; await sleep(250)) {
+      const { title } = await byHand({ do: 'look' });
+      if (title === skin.name) break;
+      if (now() > end) throw new Error(`the settings window shows ${title}, not ${skin.name}`);
+    }
+  }
+  // The settings window closes (asked in the log after `from`), and the name typed there is kept, `as` says how. Returns
+  // how many ms after the last command `since` that was.
+  async function closesAndKeeps(as, from, since) {
+    await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+    const ms = () => savedAfter(app.log.since(from), since, mine);
+    await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
+    const problem = notKept(as);
+    if (problem) throw new Error(problem);
+    return ms();
+  }
+  // (The app waits three seconds for the page: CLOSE_WAIT in panel.rs. Close to that, a slower computer loses the name.)
+  function inTime(ms) { if (ms > 2500) throw new Error(`it took ${ms} ms`); }
 
   await run('made', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) }, start: 1 }, async () => {
     if (!await check('a skin file dropped on the settings window becomes a companion, saved and on its page there', async () => {
       await openSettings();
-      const from = app.log.read();
-      await byHand({ do: 'drop', file: skin.file });
-      const saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved', from);
-      await until('it is saved', () => (saved() ? null : 'the app saved no companion'), 20000);
-      mine = saved().entry.id;
-      const problem = notKept(skin);
-      if (problem) throw new Error(problem);
-      for (const end = now() + 10000; ; await sleep(250)) {
-        const { title } = await byHand({ do: 'look' });
-        if (title === skin.name) break;
-        if (now() > end) throw new Error(`the settings window shows ${title}, not ${skin.name}`);
-      }
+      await dropSkin();
       return `${skin.name} (${mine})`;
     })) return;
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
@@ -262,19 +278,14 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
       await byHand({ do: 'type', into: 'made:name', text: skin.name });
       const from = app.log.read();
       app.command({ do: 'type', into: 'made:name', text: renamed.name }, { do: 'closeSettings' });
-      await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
       const typed = () => app.log.find(e => e.kind === 'settings_did' && e.does === 'type', from)?.entry;
       await until('the name is typed', () => (typed() ? null : "the window's page did not answer"), 5000);
       if (!typed().done) throw new Error(`the name was not typed: ${typed().why}`);
-      const ms = () => savedAfter(app.log.since(from), 'type', mine);
-      await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
-      const problem = notKept(renamed);
-      if (problem) throw new Error(problem);
+      const ms = await closesAndKeeps(renamed, from, 'type');
       named = renamed;
-      // (The app waits three seconds for the page: CLOSE_WAIT in panel.rs. Close to that, a slower computer loses the name.)
-      if (ms() > 2500) throw new Error(`it took ${ms()} ms`);
+      inTime(ms);
       await until('the companion on the screen', () => notAsMade(here(mine), renamed), 10000);
-      return `${ms()} ms`;
+      return `${ms} ms`;
     });
     await check('a name that is still being typed when the app quits is saved', async () => {
       await openSettings();
@@ -362,6 +373,144 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
       if (sizeIn() !== size) throw new Error(`the file has the size ${sizeIn()}, not ${size}`);
       return before ? 'it was in the file before Quit already' : `Quit ${Math.round(app.log.last('quit').t - told().t)} ms after the change, which was not in the file yet`;
     });
+  });
+
+  // ---------- the settings window while nobody can see it ----------
+  // Another window lies over all of it, it is minimized, or another app is full screen (on macOS on a Space of its
+  // own). The system may stop drawing it then: its page gets no frames and slower timers, as long as that lasts. What
+  // it promises has to hold all the same: it hears of what changes elsewhere and shows it in its first picture, the
+  // tray brings it to the front, and closing it loses nothing that was typed.
+  await run('unseen', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) } }, async () => {
+    let own = null, over = null;             // the settings window (its key), the test's window in front of it
+    if (!await check('a companion somebody made is open in the settings window', async () => {
+      own = await openSettings();
+      await dropSkin();
+      await isThere('it was dropped', skin);
+      await until('the settings window is on the screen', () => (inWorld(own) ? null : "it is not in the app's world"), 5000);
+    })) return ['bit'];
+
+    const inFront = () => { const s = inWorld(own), o = over && inWorld(over.key); return !s ? 'it is not on the screen' : o && o.z > s.z ? "the test's window is in front of it" : null; };
+    const covered = () => {
+      const s = inWorld(own), o = inWorld(over.key);
+      return s && o && o.z > s.z && o.l <= s.l && o.t <= s.t && o.r >= s.r && o.b >= s.b ? null : `it isn't over all of it: ${JSON.stringify({ settings: s, window: o })}`;
+    };
+    // (Whether it comes about is up to the system, so it's no failure of the app.)
+    const comesAbout = (what, problem) => until(what, problem, 10000).catch(e => { throw new NotTested(e.message); });
+    // Each returns once nobody can see the settings window any more.
+    const AWAY = {
+      async 'covered by another window'() {
+        const { bounds, unit } = page(), { l, t, r, b } = inWorld(own), out = 40;   // (more than a window's round corners)
+        const x = Math.max(work.x, u(bounds.left + l * unit - out)), y = Math.max(work.y, u(bounds.top + t * unit - out));
+        over = await windows.open({ x, y, width: Math.min(work.x + work.width, u(bounds.left + r * unit + out)) - x, height: Math.min(work.y + work.height, u(bounds.top + b * unit + out)) - y });
+        await comesAbout("the test's window comes over it", covered);
+      },
+      async minimized() {
+        over = await windows.open(MIDDLE);
+        app.command({ do: 'minimizeSettings' });
+        await comesAbout('it is minimized', () => (inWorld(over.key) && !inWorld(own) ? null : 'it is still on the screen'));
+      },
+      async 'behind a full-screen window'() {
+        over = await windows.open(MIDDLE);
+        await until("the app's world has the test's window", () => (inWorld(over.key) ? null : `${over.key} is not in it`), 5000);
+        const from = app.log.read(), answer = await windows.fullScreen(over);
+        over.full = answer.full;
+        if (!answer.full) throw new NotTested(`the test's window did not go full screen: ${answer.why ?? 'the system refused'}`);
+        await until('a window went full screen', () => (app.log.find(e => e.kind === 'fullscreen' && e.overlay === label() && e.on, from) ? null : 'the app has not noticed'), 10000);
+      },
+    };
+    // Whether the system tells its page that nobody can see it. (It may take a moment to notice. One that goes on
+    // drawing it is no failure, but then the check has seen less: so it says which it was.)
+    async function drawing() {
+      for (const end = now() + 5000; now() < end; await sleep(250)) if ((await byHand({ do: 'look' })).hidden) return 'the system had stopped drawing it';
+      return 'the system went on drawing it';
+    }
+    // What the page says when it draws its next picture: it is asked now, and answers as soon as it is drawn again.
+    async function nextPicture() {
+      const { from } = await ask('the settings window: look', { do: 'look', drawn: true }, at => app.log.find(e => e.kind === 'command' && !e.error && JSON.parse(e.line).drawn, at), 5000);
+      const drawn = () => app.log.find(e => e.kind === 'settings_did' && e.drawn, from)?.entry;
+      return async () => { await until('it can be seen again', () => (drawn() ? null : 'its page has drawn nothing'), 10000); return drawn().notices; };
+    }
+    const switchPause = on => ask(on ? 'Pause' : 'Resume', { do: 'pause' }, from => app.log.find(e => e.kind === 'paused' && e.paused === on, from), 5000);
+    // Opened from the tray while it is open already.
+    async function comesToTheFront() {
+      app.command({ do: 'openSettings' });
+      await until('it is opened from the tray', inFront, 10000);
+    }
+    const typeName = async name => {
+      await byHand({ do: 'press', on: `roster:${mine}` });
+      await byHand({ do: 'type', into: 'made:name', text: name });
+    };
+    const closes = () => { const from = app.log.read(); app.command({ do: 'closeSettings' }); return from; };
+    const isOpen = () => !app.log.last('panel', e => e.window || e.closed)?.closed;
+    // Each begins with the settings window open, none of the test's windows, and nobody paused. (These take their
+    // picture before they clear up. A window that something went wrong with makes way for a new one.)
+    const unseen = (name, fn) => check(name, async () => {
+      app.log.read();
+      if (!isOpen()) own = await openSettings();
+      try { return await fn(); } catch (e) {
+        if (!(e instanceof NotTested)) picture(part, name);
+        if (isOpen()) closes();
+        await until('it closes', () => (isOpen() ? 'it is still open' : null), 10000).catch(() => {});
+        throw e;
+      } finally {
+        if (over?.full) await windows.fullScreen(over).catch(e => note(`the test's window did not leave full screen: ${e.message}`));
+        await windows.closeAll();
+        over = null;
+        app.log.read();
+        if (app.log.last('paused')?.paused) await switchPause(false);
+      }
+    });
+
+    await unseen('a Pause while another window covers the settings window is said in the first picture of it when that window goes', async () => {
+      await AWAY['covered by another window']();
+      const how = await drawing();
+      await switchPause(true);
+      const says = await nextPicture();
+      await windows.close(over);
+      if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
+      return how;
+    });
+    const NAMES = ['Ada', 'Mila', 'Juno'];
+    for (const [where, goesAway] of Object.entries(AWAY)) {
+      await unseen(`opened from the tray while it is ${where}, the settings window comes to the front, and its first picture says what changed`, async () => {
+        await goesAway();
+        const how = await drawing();
+        await switchPause(true);
+        const says = await nextPicture();
+        await comesToTheFront();
+        if (!(await says()).includes(PAUSED)) throw new Error('the first picture of it does not say that everyone is paused');
+        return how;
+      });
+      await unseen(`a name typed in the settings window is saved in time when it closes while it is ${where}`, async () => {
+        const as = { ...skin, name: NAMES.shift() };
+        await typeName(as.name);
+        await goesAway();
+        const how = await drawing();
+        if (!notKept(as)) throw new NotTested('it was saved before the window closed already');
+        const ms = await closesAndKeeps(as, closes(), 'closeSettings');
+        inTime(ms);
+        return `${ms} ms, ${how}`;
+      });
+    }
+    await unseen('what a minimized settings window can not save when it closes is said in front, and nothing is lost', async () => {
+      const as = { ...skin, name: 'Nils' };
+      await typeName(as.name);
+      await AWAY.minimized();
+      const how = await drawing();
+      app.refuseCompanions(true);
+      try {
+        const says = await nextPicture();
+        closes();
+        await until('it stays open', inFront, 10000);
+        const notices = await says();
+        // (Its first picture can come before the page knows that the app has heard its answer.)
+        const why = async () => [...notices, ...(await byHand({ do: 'look' })).notices].some(text => text.includes(STRINGS['closing.again']));
+        for (const end = now() + 5000; !await why(); await sleep(250)) if (now() > end) throw new Error('it does not say what is not saved');
+      } finally { app.refuseCompanions(false); }
+      await closesAndKeeps(as, closes(), 'closeSettings');
+      return how;
+    });
+    return ['bit', mine];
   });
 
   // ---------- ordinary windows, and the app's own ----------

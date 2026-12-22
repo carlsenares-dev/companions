@@ -186,6 +186,68 @@ test('a change that Quit loses fails, and so does an app that ends badly', async
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
 });
 
+// ---------- the settings window while nobody can see it ----------
+const unseen = (wrong, system) => run([].concat(wrong), { only: ['unseen'], system });
+const TRAY = 'opened from the tray while it is', NAME = 'saved in time when it closes while it is', OVER = 'when that window goes', REFUSED = 'can not save when it closes';
+test('a window nobody can see: each check says whether the system went on drawing it, and either way is fine', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const stops = await unseen([], system), goesOn = await unseen('the system goes on drawing it', system);
+    for (const [r, how] of [[stops, /the system had stopped drawing it$/], [goesOn, /the system went on drawing it$/]]) {
+      assert.deepEqual([names(r.failed), names(r.open), r.pictures, r.notes], [[], [], [], []]);
+      const own = r.results.filter(x => [TRAY, NAME, OVER, REFUSED].some(part => x.name.includes(part)));
+      assert.equal(own.length, 8);
+      for (const { detail } of own) assert.match(detail, how);
+    }
+  }
+});
+
+test('a change the window misses while nobody sees it fails, and so does a page that is never drawn again', async () => {
+  const missed = await unseen('misses what changes while nobody sees it');
+  only(missed.failed, OVER, TRAY, TRAY, TRAY);
+  assert.match(missed.failed[0].detail, /does not say that everyone is paused/);
+  const dark = await unseen('never drawn again');
+  only(dark.failed, OVER, TRAY, TRAY, TRAY, REFUSED);
+  assert.match(dark.failed[0].detail, /its page has drawn nothing/);
+});
+
+test('a window the tray does not bring to the front fails', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const { failed } = await unseen('stays behind when opened from the tray', system);
+    only(failed, `${TRAY} covered`, `${TRAY} minimized`, `${TRAY} behind a full-screen`);
+    assert.match(failed[0].detail, /the test's window is in front of it/);
+    assert.match(failed[1].detail, /it is not on the screen/);
+  }
+});
+
+test('a typed name that is lost or late when a window nobody sees closes fails', async () => {
+  const lost = await unseen('a name typed before nobody saw it is lost');
+  only(lost.failed, NAME, NAME, NAME);
+  assert.match(lost.failed[0].detail, /nothing was saved/);
+  const late = await unseen('a name typed before nobody saw it comes late');
+  only(late.failed, NAME, NAME, NAME);
+  assert.match(late.failed[0].detail, /it took 2[78]\d\d ms/);
+});
+
+test('a window that closes with something unsaved, or keeps it to itself, fails', async () => {
+  for (const [wrong, why] of [['stays away though it has something to say', /it is not on the screen/], ['closes though it can not save', /it is not on the screen/], ['does not say what is not saved', /it does not say what is not saved/]]) {
+    const { failed } = await unseen(wrong);
+    only(failed, REFUSED);
+    assert.match(failed[0].detail, why, wrong);
+  }
+});
+
+test('a window that was never out of sight is not tested', async () => {
+  const minimized = await unseen('is never minimized');
+  only(minimized.open, `${TRAY} minimized`, `${NAME} minimized`, REFUSED);
+  only(minimized.failed);
+  const beside = await unseen('a new window opens behind');
+  only(beside.open, OVER, `${TRAY} covered`, `${NAME} covered`);
+  only(beside.failed);
+  const refused = await unseen('full screen refused');
+  only(refused.open, `${TRAY} behind a full-screen`, `${NAME} behind a full-screen`);
+  only(refused.failed);
+});
+
 // ---------- Show me ----------
 test('Show me: nothing happening, a trip it denies and an answer to another one all fail', async () => {
   const nothing = await run(['nothing happens'], { only: ['travel'] });

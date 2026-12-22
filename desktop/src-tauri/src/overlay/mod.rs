@@ -109,6 +109,12 @@ pub fn show_behind(window: &WebviewWindow) {
     platform::show_behind(window);
 }
 
+/// Brings a window in front of every app's, also while this app isn't the active one. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn show_in_front(window: &WebviewWindow) {
+    platform::show_in_front(window);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
