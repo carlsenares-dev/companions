@@ -141,8 +141,10 @@ const general = path => path.join('.').replace(/(closed|gaze\.\w+)\.[^.]+$/, '$1
 
 test('every field in turn: missing, of another type, too long, too short, out of range, or with one more beside it', () => {
   // One with everything a design can have: clothes, eyes that look to a side and have a stretched drawing, two
-  // different sides, things around its head. And one that is one color all over, with eyes.
-  const everything = ({ body: b }) => b.paint && b.eyes.gaze && b.sized['7x14'] && b.behind && b.side.behind && b.side.left?.behind;
+  // different sides (in the same colors, so that one can go), things around its head. And one that is one color
+  // all over, with eyes.
+  const sameColors = design => !!checkPlayer(changed(design, ['body', 'side', 'left'], () => undefined));
+  const everything = design => { const b = design.body; return b.paint && b.eyes.gaze && b.sized['7x14'] && b.behind && b.side.behind && b.side.left?.behind && sameColors(design); };
   const designs = { everything: firstByChance(everything), soot: player('soot', { eyes: { c: 1, r: 4, w: 2, h: 1 } }) }, passed = new Set();
   assert.ok(designs.soot.body.keep);
   let tried = 0;
@@ -196,12 +198,15 @@ test('what no import writes is refused, also when each field by itself is right'
     'eyes of the engine': b => { b.eyes = { style: 'pupil', at: [[1, 4], [5, 4]] }; }, 'an eye in the other half': b => { b.eyes.at = [[4, 4], [3, 4]]; }, 'eyes that aren\'t mirrored': b => { b.eyes.at = [[1, 4], [5, 4]]; }, 'eyes on the body': b => { b.eyes.at = [[1, 9], [6, 9]]; },
     'eyes that look but never shut': b => { delete b.eyes.closed; }, 'something else that moves with the eyes': b => { b.eyes.gaze = { left: { [b.art[0][0]]: b.art[1][1] }, right: {} }; },
     'a cape': b => { b.behind = [[-2, 6, ['xx', 'xx']]]; }, 'a tall hat': b => { b.behind = [[0, -2, [b.art[0], b.art[0]]]]; }, 'the same place twice': b => { b.behind = [b.behind[0], b.behind[0]]; }, 'places in another order': b => { b.behind.reverse(); }, 'a place with nothing in it': b => { b.behind[0][2] = ['........']; }, 'nothing around the head, as a list': b => { b.behind = []; },
+    'a row of the body among those of the head, landing': b => { const { art } = b.sized['9x12']; art[2] = art[10]; }, 'the head\'s rows in another order, lying': b => { b.sized['9x11'].art.splice(0, 7, ...b.sized['9x11'].art.slice(0, 7).reverse()); }, 'a pixel of its own, landing': b => { const { art } = b.sized['9x12']; swapIn(art, 1, 1, [...b.art.slice(0, 8).join('')].find(ch => ch !== art[1][1])); },
     'another size': b => { b.sized['10x10'] = { art: Array(10).fill(letter(b).repeat(10)) }; }, 'only one size': b => { delete b.sized['9x11']; },
-    'the plan\'s letters painted': b => { b.paint.unshift('\u0240'); }, 'painted twice': b => { b.paint.unshift(b.paint[0]); }, 'painted and left': b => { b.keep = [letter(b)]; }, 'arms and legs not painted': b => { b.paint = b.paint.slice(0, -2); },
+    'the plan\'s letters painted': b => { b.paint.unshift('\u0240'); }, 'one letter on the body and the legs': b => { for (const rows of [...b.legs.art, b.legs.sideArt]) swapIn(rows, 0, 0, b.main); }, 'a letter of the body on the head': b => swapIn(b.art, 0, 0, b.main), 'a letter of the head on an arm': b => swapIn(b.arms.art, 0, 0, b.art[0][0]),
+    'a letter of the legs around the head': b => { const at = b.behind[0][2]; swapIn(at, 0, at[0].search(/[^.]/), b.legs.art[0][0][0]); }, 'eyes that shut in a color of the body': b => { b.eyes.closed[Object.keys(b.eyes.closed)[0]] = b.main; }, 'legs in the picture for lying': b => swapIn(b.sized['9x11'].art, 7, 5, b.legs.art[0][0][0]),
+    'painted twice': b => { b.paint.unshift(b.paint[0]); }, 'painted and left': b => { b.keep = [letter(b)]; }, 'arms and legs not painted': b => { b.paint = b.paint.slice(0, -2); },
   };
   for (const [what, change] of Object.entries(wrong)) refused(what, change);
   // Letters: the plan's own, plain ones, the two signs between the accented ones, and one further than the import goes.
-  for (const ch of ['\u0240', '\u024F', 'A', '0', '@', '\u00D7', '\u00F7', '\u014C', '__proto__', 'constructor']) {
+  for (const ch of ['\u0240', '\u024F', 'A', '0', '@', '\u00D7', '\u00F7', '\u01DC', '__proto__', 'constructor']) {
     refused(`the letter ${ch}`, (b, d) => { const old = b.main, next = JSON.parse(JSON.stringify(d).replaceAll(old, ch.length === 1 ? ch : old)); if (ch.length > 1) next.body.palette = beside(next.body.palette, ch); return next; });
   }
   // One color more than the import keeps.
@@ -214,7 +219,8 @@ test('what no import writes is refused, also when each field by itself is right'
     return d;
   });
   // Eyes that shut: at least a pixel for each, and no more than two eyes have from all sides. Only these can look to a side.
-  const plain = firstByChance(({ body }) => !body.eyes.closed && Object.keys(body.palette).length > 40), some = Object.keys(plain.body.palette);
+  const onHead = ({ body }) => [...new Set(body.art.slice(0, 8).join('') + body.side.art.slice(0, 8).join(''))];
+  const plain = firstByChance(design => !design.body.eyes.closed && onHead(design).length > 40), some = onHead(plain);
   const shutting = n => { const d = copy(plain); d.body.eyes.closed = Object.fromEntries(some.slice(0, n).map(ch => [ch, some[0]])); return d; };
   for (const n of [2, 40]) assert.ok(checkPlayer(shutting(n)), `${n} that shut`);
   for (const n of [0, 1, 41]) refused(`${n} that shut`, () => shutting(n));

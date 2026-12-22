@@ -3,19 +3,35 @@
 // that very one back when nothing changed.
 //
 // place: [x, y] in squares from the drawing's top left corner, with fractions, also outside it. square: [column, row].
-// After every change what is found by itself (legs, arms ...) is looked for once more (maker/guess.js).
+// After every change what is found by itself (legs, arms ...) is looked for once more (maker/guess.js), and a frame in which
+// nothing is left goes, whoever put it there: a part of the same change, so one Undo has both back.
 //
 // Mirroring colors two halves at once: column c and column width - 1 - c.
 //   an even width (6):  0-5  1-4  2-3      the middle is the line between two columns
 //   an odd width (5):   0-4  1-3  2        the middle column is its own mirror, and is colored once
 import { foundAgain } from '../guess.js';
-import { changeColor, flip, LARGEST, move, paint, resize, shift, SMALLEST, viewOf } from '../source.js';
+import { changeColor, flip, LARGEST, move, paint, PARTS, resize, shift, SMALLEST, viewOf } from '../source.js';
 
 export const TIPS = [1, 2, 3];                                 // how many squares wide a pencil is
 export const EDGES = ['left', 'top', 'right', 'bottom'];
 
 const sizeOf = art => [art[0].length, art.length];
-const again = (before, next, view) => (next === before ? before : foundAgain(next, view, before));
+const again = (before, next, view) => (next === before ? before : foundAgain(withoutEmptied(next, view, before), view, before));
+export const isBlank = (art, [c0, r0, c1, r1]) => art.slice(r0, r1 + 1).every(row => !/[^.]/.test(row.slice(c0, c1 + 1)));
+// Without the frames that had something in them before and have nothing now. (One that was put where nothing is yet waits
+// there for its squares.)
+function withoutEmptied(source, view, before) {
+  const drawn = viewOf(source, view), was = viewOf(before, view), next = { ...drawn };
+  if (drawn.art === was.art) return source;
+  const isEmptied = (box, had) => isBlank(drawn.art, box) && !(had && isBlank(was.art, had));     // had: the same one before
+  for (const part of PARTS) {
+    const { boxes = [], turn } = drawn[part], had = was[part].boxes?.length === boxes.length ? was[part].boxes : [], stays = boxes.map((box, i) => !isEmptied(box, had[i])), kept = (_, i) => stays[i];
+    if (stays.every(Boolean)) continue;
+    next[part] = drawn[part].how === 'painted' && !stays.some(Boolean) ? { how: 'none' } : { ...drawn[part], boxes: boxes.filter(kept), ...(turn && { turn: turn.filter(kept) }) };
+  }
+  if (drawn.mouth && isEmptied(drawn.mouth, was.mouth)) delete next.mouth;
+  return [...PARTS, 'mouth'].some(part => next[part] !== drawn[part]) ? { ...source, [view]: next } : source;
+}
 export const mirrorColumn = (c, width) => width - 1 - c;
 
 // ---------- pencil and eraser ----------

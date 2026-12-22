@@ -26,7 +26,6 @@
 //     cancel()                      ... taken back: the system broke it off
 //     leave()                       ... ended by something else: another finger, also one on the grid, its capture was
 //                                   lost, or the grid has another size or place than when it was last told about
-//     pressed()                     a pointer is held on it from now on, also a finger nothing has come of yet
 //     free()                        no pointer is held any more, whatever came of it
 //     pick(square)                  a right click or a long press: the color there, and nothing is drawn
 //     press(square)                 Space or Enter on the square the keyboard is on
@@ -287,7 +286,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     press = { id: e.pointerId, first: p, from: [e.clientX, e.clientY], last: [e.clientX, e.clientY], box: paper.getBoundingClientRect(), began: false, timer: null, grip: gripAt(p, e.pointerType), only: false, over: squareOf(p) };
     press.only = taps && !press.grip;                          // (a click that is only asked where it was)
     try { paper.setPointerCapture(e.pointerId); } catch { /* one that a test made up can't be held */ }
-    tell('pressed');
     under = finger ? null : p;
     hover();
     if (press.only) return;

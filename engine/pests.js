@@ -21,7 +21,7 @@ import { env, rand, lerp, hash, wait, animate, weighted } from './core.js';
 import { blit, mirror, sprite } from './pixels.js';
 import { mixHex, blendHex, hslToHex } from './color.js';
 import { props } from './stage.js';
-import { baseOf } from './companion.js';
+import { baseOf } from './travel.js';
 import * as fx from './particles.js';
 
 const DUST = ['#E9E2D8', '#CFC6BA'];

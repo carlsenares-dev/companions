@@ -1,6 +1,7 @@
 // Our own chooser for a color, the same in every browser: how strong and how light on a field, the hue on a bar under
 // it, its code, and the last ones used. It takes the panel's place, so it never covers the drawing or the preview.
-//   const chooser = openChooser(parent, { t, title, sub, color, last, on: { input(color), done(), cancel() } })
+//   const chooser = openChooser(parent, { t, title, sub, color, last, on: { input(color, picked), done(), cancel() } })
+//     picked: false when nobody has picked one (the system broke the first drag off): it's the color it began with
 //   chooser.close()
 import { fromHsv, readHex, toHsv } from './colors.js';
 import { colorName, h, icon } from './kit.js';
@@ -8,13 +9,16 @@ import { colorName, h, icon } from './kit.js';
 const clamp = v => Math.min(1, Math.max(0, v));
 
 export function openChooser(parent, { t, title, sub, color, last, on }) {
-  let hsv = toHsv(color), told = color;                        // told: the color as it was last given
-  const tell = hex => { told = hex; on.input(hex); };
+  let hsv = toHsv(color), told = color, picked = false;        // told: the color as it was last given
+  let entered = false;                                         // whether the click that comes now is the one that went into the code
+  const tell = (hex, was = true) => { told = hex; picked = was; on.input(hex, was); };
   const dot = h('i', { class: 'ed-dot' }), knob = h('i', { class: 'ed-dot' });
   const field = h('div', { class: 'ed-shades', role: 'slider', tabindex: '0', 'aria-label': t('shade'), 'data-focus': 'shades' }, dot);
   const bar = h('div', { class: 'ed-hues', role: 'slider', tabindex: '0', 'aria-label': t('hue'), 'aria-valuemin': '0', 'aria-valuemax': '359', 'data-focus': 'hues' }, knob);
   const code = h('input', { type: 'text', class: 'name-field ed-code', 'aria-label': t('hex'), maxlength: '7', autocomplete: 'off', spellcheck: 'false', dir: 'ltr', 'data-focus': 'code',
-    oninput: () => { const got = readHex(code.value); if (got) set(toHsv(got), false); }, onblur: () => { code.value = fromHsv(hsv); } });
+    oninput: () => { const got = readHex(code.value); if (got) set(toHsv(got), false); }, onblur: () => { code.value = fromHsv(hsv); },
+    // The first click takes all of it, so that another code can be typed: it's full, and nothing goes in beside the caret.
+    onfocus: () => { entered = true; }, onclick: () => { if (entered && code.selectionStart === code.selectionEnd) code.select(); entered = false; } });
   const now = h('i', { class: 'ed-now' });
   const used = last.length ? h('div', { class: 'ed-last', role: 'group', 'aria-label': t('lastUsed') }, last.map(one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one),
     onclick: () => set(toHsv(one)) }, h('i', { style: { backgroundColor: one } })))) : null;
@@ -44,11 +48,11 @@ export function openChooser(parent, { t, title, sub, color, last, on }) {
       if (held !== null || e.button > 0) return;
       held = e.pointerId; target.focus({ preventScroll: true }); e.preventDefault();
       try { target.setPointerCapture(held); } catch { /* not a real pointer */ }
-      before = { hsv, told };
+      before = { hsv, told, picked };
       at(e);
     });
     target.addEventListener('pointermove', e => { if (e.pointerId === held) at(e); });
-    target.addEventListener('pointercancel', e => { if (e.pointerId === held) { held = null; hsv = before.hsv; paint(); tell(before.told); } });
+    target.addEventListener('pointercancel', e => { if (e.pointerId === held) { held = null; hsv = before.hsv; paint(); tell(before.told, before.picked); } });
     for (const type of ['pointerup', 'lostpointercapture']) target.addEventListener(type, e => { if (e.pointerId === held) held = null; });
   }
   dragged(field, (x, y) => set([hsv[0], x, 1 - y]));

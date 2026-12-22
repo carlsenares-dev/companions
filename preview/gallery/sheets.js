@@ -10,7 +10,9 @@ import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
 import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
-import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
+import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
+import { choose } from '../../engine/paint.js';
+import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
 import { cast, makeCompanion, drawCompanion, morph, spotPoint, snapShape, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
@@ -22,8 +24,9 @@ import { travelTo, arrive, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
-import { loadDesigns as load } from '../../engine/designs.js';
-import { playNow, withPlays } from '../../engine/plays.js';
+import { loadDesigns } from '../../engine/designs.js';
+import { applyPlan } from '../../engine/plans.js';
+import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
@@ -171,11 +174,6 @@ const desk = createPreviewWorld(document.createElement('div'), { viewport: () =>
 let shelf = null;
 initWorld({ ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER });
 
-// Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
-async function loadDesigns(ids) {
-  return Object.fromEntries(Object.entries(await load(ids)).map(([id, design]) => [id, withPlays(design)]));
-}
-
 // ---------- the look of a sheet ----------
 const INK = '#2B2420', MUTED = '#7A6E64', PAPER = '#F3EFE8', CELLS = ['#F8F5F0', '#ECE6DD'];
 const GROUND = '#B9AFA2', WALL = '#8A8178', BLOCK = '#E2DBD0', BLOCK_TOP = '#C2B8AA';
@@ -246,7 +244,7 @@ function drawStill(design, S, o, x, y) {
   c.shape = { ...c.shapes[o.shape || (c.view === 'side' ? 'side' : 'normal')], ...o.size };   // size: a look drawn at its own size
   Object.assign(c.pose, o.pose || {});
   if (o.outfit) c.outfit = { body: 'none', head: 'none', ...o.outfit };
-  if (o.skin) c.look = lookFor(design, o.skin);
+  if (o.skin) c.look = lookFor(design, o.skin, o.paint);
   c.rot = o.rot || 0; c.rotAround = o.rotAround || 'feet';
   c.chute = o.chute || 0;
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
@@ -391,6 +389,31 @@ function skinsSheet(design) {
   return sheet;
 }
 
+// What a person can choose to take a skin's color (ui/recolor.js), on a test skin: a click on a color of its hair or
+// its jacket.
+const HAIR = '#B4441F', JACKET = '#4E9B47';
+function whatColorsSheet() {
+  const S = 6, design = testDesign('gardener'), { names } = choicesOf(design), { groups } = colorGroups(design);
+  const click = (hex, on, paint = {}) => choose(names, paint, usualIn(design), new Set(groups.find(g => g.colors.includes(hex)).letters.map(letter => names.get(letter))), on);
+  const ways = [['As it is\nmade', {}], ['Its hair,\ntoo', click(HAIR, true)], ['Only its\nhair', click(HAIR, true, Object.fromEntries([...names.values()].map(name => [name, false])))], ['Not its\njacket', click(JACKET, false)]], skins = ['red', 'gold'];
+  const sheet = makeSheet({
+    file: 'what-colors.png', group: 'Skins and props', title: 'What takes the color',
+    about: 'On a companion\'s page a click on its hair, its jacket or its shoes says whether that takes the picked color or stays as it is. The same choice counts for every shared skin. Shown on a test skin.',
+    rows: skins.length, cols: ways.length * 2, cellW: 18 * S, cellH: 25 * S, rowLabels: skins.map(key => lookFor(design, key).label),
+  });
+  env.S = S;
+  skins.forEach((skin, r) => ways.forEach(([label, paint], i) => ['front', 'side'].forEach((view, k) => {
+    const cell = sheet.open(r, i * 2 + k);
+    inCell(sheet.ctx, cell, ctx => {
+      const y = cell.h - 3 * S;
+      ctx.fillStyle = GROUND; ctx.fillRect(6, y, cell.w - 12, 2);
+      drawStill(design, S, { skin, paint, view }, Math.round(cell.w / 2), y);
+    });
+    if (!k) caption(sheet.ctx, cell, label);
+  })));
+  return sheet;
+}
+
 // Everyone standing, by group, at the same scale.
 function lineupSheet(designs) {
   const list = Object.values(designs), S = 3, cols = 8;
@@ -452,6 +475,28 @@ function propsSheet() {
     ['thought bubble', (x, y) => b(thinkPixels(at, -2), x, y)],
   ];
   return stillSheet({ file: 'props.png', group: 'Skins and props', title: 'Props', about: 'Everything the companions pull out or put into the world.', S, cols: 6, w: 34, h: 30, items });
+}
+
+// Two figures as somebody colors them in the pixel editor: a thin arm beside a claw that is longer, wider and starts higher, and
+// one with a single arm. Each arm turns at its own shoulder, and from the side each is seen when its own side is.
+const ARMED = [
+  ['two arms', { P: '#8f6fd6', K: '#1b2a40', C: '#f2a33a', D: '#c9741d' }, [
+    '.....PPPPPPPP......', '....PPPPPPPPPP.....', '....PPPPPPPPPPCCCC.', '....PPKPPPPKPPCCCC.', '....PPKPPPPKPPCCCC.', '...CPPPPPPPPPPCCCC.', '...CPPPPPPPPPPCCCC.', '...DPPPPPPPPPPDDDD.', '....PPPPPPPPPPD..D.', '.....PP....PP......', '.....PP....PP......',
+  ], { eyes: [[6, 3, 6, 4], [11, 3, 11, 4]], legs: [[5, 9, 6, 10], [11, 9, 12, 10]], arms: [[3, 5, 3, 7], [14, 2, 17, 8]] }],
+  ['one arm', { P: '#2f9e8f', K: '#1b2a40', C: '#f6d365' }, [
+    '....PPPPPPPP....', '...PPPPPPPPPP...', '...PPPPPPPPPP...', '...PPKPPPPKPP...', '...PPKPPPPKPP...', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPP...', '....PP....PP....', '....PP....PP....',
+  ], { eyes: [[5, 3, 5, 4], [10, 3, 10, 4]], legs: [[4, 9, 5, 10], [10, 9, 11, 10]], arms: [[13, 5, 14, 7]] }],
+];
+function armsSheet() {
+  const S = 5, painted = boxes => ({ how: 'painted', boxes }), poses = [
+    ['standing', {}], ['turned right', { view: 'side', face: 1 }], ['turned left', { view: 'side', face: -1 }], ['arms up', { pose: { armL: 'up', armR: 'up' } }], ['arms out', { pose: { armL: 'reach', armR: 'reach' } }], ['walking', { view: 'side', face: 1, pose: { legs: 'walkB' } }],
+  ];
+  const items = ARMED.flatMap(([name, colors, art, { eyes, legs, arms }]) => {
+    const { design } = build({ plan: 'free', by: 1, kind: 'legs', colors, picks: {}, side: { from: 'front' }, front: { art, eyes: painted(eyes), legs: painted(legs), arms: painted(arms), hanging: { how: 'none' } } });
+    const one = applyPlan({ id: 'made', name, ...design });
+    return poses.map(([pose, o]) => [`${name}, ${pose}`, (x, y) => drawStill(one, S, o, x, y)]);
+  });
+  return stillSheet({ file: 'arms.png', group: 'Skins and props', title: 'Each arm its own', about: 'Two figures colored in the pixel editor: a thin arm beside a claw, and one with a single arm. From the side each arm is seen when its own side is.', S, cols: poses.length, w: 32, h: 28, items });
 }
 
 // Every pest up close, a row each, over 1.4 seconds: each bug and each glitch color scheme. The bugs walk in the middle frames; the last frame is a hit.
@@ -741,7 +786,7 @@ const STRIPS = [
     } },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
-    hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
+    hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: true }) },
   { ...ACT, id: 'bug', own: true, title: 'Bug', about: 'A bug crawls out from behind the edge: it fights it its own way.', w: 56, start: ['floor', 16],
     run: g => acts.pestFight(g, g.me.anchor, 'bug') },
   // A few companions with different attacks, each meeting a glitch.
@@ -1925,7 +1970,7 @@ async function movesSheet(design) {
 // node tools/gallery.mjs --only duck,snail --out <folder> draws, for each one: a close-up, its pose
 // sheet, its skins, a walk and a nap, and how big it is next to Clawd and Chromie. Nothing in
 // gallery/ changes, and companions don't need to be in index.json yet. An animation strip's id
-// (--only duel) draws that strip, and everyone, parachutes, props or pests that sheet.
+// (--only duel) draws that strip, and everyone, what-colors, parachutes, props, arms or pests that sheet.
 
 function portraitSheet(design) {
   const W = design.body.art?.[0].length ?? 12, H = design.body.art?.length ?? 6;
@@ -1961,7 +2006,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, parachutes: parachutesSheet, props: propsSheet, pests: pestsSheet };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -1996,8 +2041,10 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
+  await add(() => whatColorsSheet());
   await add(() => parachutesSheet(designs));
   await add(() => propsSheet());
+  await add(() => armsSheet());
   await add(() => pestsSheet());
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = only(REFERENCE);

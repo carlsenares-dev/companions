@@ -26,7 +26,7 @@ test('it lists what the app had, and asks the app for each change', async () => 
     [() => host.save(B, 'two', 0), 'made_save', { id: B, text: 'two', on: 0 }, { id: B, rev: 4 }, change(B, 4, 'two')],   // (the app doesn't send the text back)
     [() => host.remove(A, 2), 'made_delete', { id: A, on: 2 }, change(A, 5, null), change(A, 5, null)],
     [() => host.restore(A, 5), 'made_restore', { id: A, on: 5 }, change(A, 6, 'one'), change(A, 6, 'one')],
-    [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, undefined],
+    [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, true],
   ]) {
     const answered = ask();
     await turn();
@@ -95,6 +95,16 @@ test('who is on screen is what the app said with the highest number, in whatever
   assert.deepEqual(screens, []);
 });
 
+test('the answer says whether it is on screen by the newest list, not by the one it came with', async () => {
+  for (const [on, listed, later, result] of [[true, [A], ['bit'], false], [true, [A], [A, 'bit'], true], [false, [], [A], true]]) {
+    const { host, asked, cast } = setUp(), answer = host.setOnScreen(A, on);
+    await turn();
+    cast(6, later);                                          // somebody else's change, heard before the answer
+    asked[0].ok({ rev: 4, companions: listed });
+    assert.equal(await answer, result);
+  }
+});
+
 test('in a run that saves nothing, that is no failure of each request', async () => {
   const { host, asked, screens } = setUp({ savesList: false });
   const answer = host.setOnScreen(A, true);
@@ -110,4 +120,48 @@ test('in a run that saves nothing, that is no failure of each request', async ()
   await turn();
   asked[2].fail('not-found');
   await other;
+});
+
+// ---------- drafts ----------
+test('drafts are asked for and told of in the same way, with numbers of their own', async () => {
+  const drafts = { rev: 2, files: [change(A, 2, 'a drawing')] }, draftProblems = [{ id: B, problem: 'newer', file: `${B}.json` }];
+  const { host, asked, heard } = setUp({ drafts, draftProblems }), told = [];
+  host.drafts.subscribe(one => told.push(one));
+  assert.deepEqual(await host.drafts.list(), { ...drafts, problems: draftProblems });
+  for (const [ask, command, args, answer, result] of [
+    [() => host.drafts.save(A, 'two', 2), 'draft_save', { id: A, text: 'two', on: 2 }, { id: A, rev: 3 }, change(A, 3, 'two')],
+    [() => host.drafts.remove(A, 3), 'draft_delete', { id: A, on: 3 }, change(A, 4, null), change(A, 4, null)],
+    [() => host.drafts.restore(A), 'draft_restore', { id: A }, change(A, 5, 'two'), change(A, 5, 'two')],
+    [() => host.drafts.remove(A), 'draft_delete', { id: A, on: null }, change(A, 6, null), change(A, 6, null)],
+  ]) {
+    const answered = ask();
+    await turn();
+    assert.deepEqual([asked.at(-1).command, asked.at(-1).args], [command, args]);
+    asked.at(-1).ok(answer);
+    assert.deepEqual(await answered, result);
+  }
+  host.hear({ type: 'draftSaved', id: A, rev: 7, text: 'three' });
+  host.hear({ type: 'draftRemoved', id: A, rev: 8 });
+  host.hear({ type: 'madeSaved', id: A, rev: 4, text: 'a companion' });
+  assert.deepEqual([told, heard], [[change(A, 7, 'three'), change(A, 8, null)], [change(A, 4, 'a companion')]]);
+  assert.deepEqual(await setUp().host.drafts.list(), { rev: 0, files: [], problems: [] }, 'an app without any has none');
+});
+
+test('a companion waits for no draft and no draft for a companion, and the closing window for both', async () => {
+  const { host, asked } = setUp();
+  const all = [host.drafts.save(A, 'one', 0), host.drafts.remove(A), host.save(A, 'two', 2), host.remove(A)];
+  await turn();
+  assert.deepEqual(asked.map(a => a.command), ['draft_save', 'made_save'], 'one of each at a time');
+  let done = false;
+  const settled = host.settled().then(() => { done = true; });
+  asked[1].ok({ id: A, rev: 4 });
+  await turn();
+  asked[2].ok(change(A, 5, null));
+  await turn();
+  assert.deepEqual([asked.map(a => a.command), done], [['draft_save', 'made_save', 'made_delete'], false]);
+  asked[0].fail('write-failed');
+  await turn();
+  asked[3].ok(change(A, 1, null));
+  await settled;
+  assert.deepEqual((await Promise.allSettled(all)).map(r => r.status), ['rejected', 'fulfilled', 'fulfilled', 'fulfilled']);
 });

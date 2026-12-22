@@ -3,6 +3,7 @@
 //   node tools/lib/painted-companions.mjs [-v]     how often each guess is right (-v: also where it's wrong)
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { eachArm } from '../../engine/arms.js';
 import { armsIn, eyeAt, headOf, legsIn } from '../../maker/guess.js';
 
 const read = file => JSON.parse(readFileSync(new URL(`../../companions/${file}`, import.meta.url)));
@@ -35,16 +36,15 @@ export function paintedCompanions() {
       }
       if (box.length) found.legs.push(box);
     });
-    if (arms && arms.style !== 'none' && !arms.rest && !arms.artR && !arms.grip) {
-      const at = arms.at || 0, block = arms.style === 'block', w = block ? arms.width || 2 : 2, long = block ? arms.length || 4 : 1;
-      for (const [left, c0] of [[true, SIDE + at - w], [false, SIDE + W - at]]) {
-        let shows = false;
-        for (let k = 0; k < long; k++) for (let j = 0; j < w; j++) {
-          const ch = !block ? ARM : arms.art ? arms.art[Math.min(k, arms.art.length - 1)]?.[left ? w - 1 - j : j] : k < (arms.sleeve ?? 2) ? ARM : HAND;
-          if (ch && ch !== '.' && cells[arms.row + k]?.[c0 + j] === '.') { cells[arms.row + k][c0 + j] = ch; shows = true; }
-        }
-        if (shows) found.arms.push([c0, arms.row, c0 + w - 1, arms.row + long - 1]);
+    if (arms && arms.style !== 'none' && !arms.rest && !arms.grip) for (const { which, row, at = 0, width, length: n, sleeve, rows } of eachArm(arms)) {
+      const block = arms.style === 'block', w = block ? width : 2, long = block ? n : 1, left = which === 'L', c0 = left ? SIDE + at - w : SIDE + W - at, box = [];
+      for (let k = 0; k < long; k++) for (let j = 0; j < w; j++) {
+        const ch = !block ? ARM : rows ? rows[Math.min(k, rows.length - 1)]?.[left ? w - 1 - j : j] : k < sleeve ? ARM : HAND, c = c0 + j, r = row + k;
+        if (!ch || ch === '.' || cells[r]?.[c] !== '.') continue;
+        cells[r][c] = ch;
+        box[0] = Math.min(box[0] ?? c, c); box[1] ??= r; box[2] = Math.max(box[2] ?? c, c); box[3] = r;
       }
+      if (box.length) found.arms.push(box);
     }
     for (const boxes of Object.values(found)) boxes.sort(byColumn);
     return { id, art: cells.map(row => row.join('')), ...found, head: body.head ? { cols: body.head.cols, top: body.head.top || 0 } : null, body: art, eyesAt: (eyes.at || []).map(([c, r]) => [c, r, c, r]) };

@@ -194,6 +194,33 @@ for (const [what, { first = () => {}, begin, steps = 1, leaves }] of Object.entr
   });
 }
 
+// (The editor lets the preview hop once for the newest drawing when it is the one that was pressed for.)
+test('a press on Squishy is what the preview hops for: the last of them, and no Undo, Redo or stroke', () => {
+  const { work } = somebody(), hops = () => work.plays()?.key === 'hop' && work.plays().about === work.now();
+  assert.equal(work.plays(), null);
+  work.firm(false);
+  assert.equal(work.plays(), null, 'it was squishy already');
+  work.firm(true);
+  const first = work.now();
+  assert.ok(hops() && first.source.firm);
+  work.firm(false); work.firm(true);
+  assert.ok(hops() && work.now() !== first, 'quick ones: the last');
+  work.undo();
+  assert.deepEqual([work.plays(), work.now().source.firm], [null, undefined]);
+  work.redo();
+  assert.deepEqual([work.plays(), work.now().source.firm], [null, true]);
+  work.firm(false);
+  assert.ok(hops());
+  press(work, at(0, 7)); work.up();
+  assert.equal(hops(), false, 'a stroke after it');
+  work.undo();
+  assert.equal(hops(), false, 'and that undone');
+  press(work, at(0, 7), at(1, 7)); work.firm(true);
+  assert.ok(hops(), 'in the middle of a stroke, which is kept');
+  work.close(); const last = work.now(); work.firm(false);
+  assert.equal(work.now(), last, 'closed, nothing comes of it');
+});
+
 test('taking back also calls off a finger that has opened nothing yet', () => {
   let held = true;
   const work = createWork({ source: START }, { release: () => { const was = held; held = false; return was; } }), before = work.now();

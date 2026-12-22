@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
 import * as madeFile from '../engine/made-file.js';
 import { build } from '../maker/plans/player.js';
 import { normalize, readSkin } from '../maker/skin/index.js';

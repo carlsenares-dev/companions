@@ -5,11 +5,11 @@
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 123: 74 right, 35 near, 14 wrong. Sure 113 times, 106 of them right or near
-//   legs                of 90: 85 right, 5 wrong. Always sure. (Of 44 without legs 9 have something that looks like
+//   eyes from one tap   of 112: 67 right, 32 near, 13 wrong. Sure 102 times, 96 of them right or near
+//   legs                of 81: 75 right, 6 wrong. Always sure. (Of 41 without legs 10 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
-//   arms                of 42: 16 right, 7 near, 1 wrong, 18 not found. Of 92 without arms at their sides 3 get some
-//   where a hat sits    of 123: 53 right, 51 near, 19 wrong (its middle and its row). Sure 69 times, 62 right or near
+//   arms                of 43: 16 right, 7 near, 1 wrong, 19 not found. Of 79 without arms at their sides 3 get some
+//   where a hat sits    of 111: 50 right, 46 near, 15 wrong (its middle and its row). Sure 60 times, 55 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';
@@ -130,7 +130,9 @@ export function hangingIn(art) {
 }
 
 // ---------- arms ----------
-// What sticks out on both sides at the same height, and only that: { boxes, sure }, no boxes when it isn't clear.
+// What sticks out on both sides, and only that: { boxes, sure }, no boxes when it isn't clear. First what is as high and as large
+// on both; without such a pair the one thing there is on each side, whatever it looks like. (On one side alone it's a tail, a pack or
+// a nose as often as an arm.)
 export function armsIn(art) {
   const none = { boxes: [], sure: false }, w = art[0].length, h = art.length, ends = art.map(row => { const all = runs(row); return all.length ? [all[0][0], all.at(-1)[1]] : null; });
   // On one side, `at(r)` how far in row r begins: the rows from r0 to r1 go at least two squares further out than the
@@ -148,9 +150,9 @@ export function armsIn(art) {
     return found.filter(q => q.to - q.from + 1 <= Math.max(3, w / 4) && q.r1 - q.r0 + 1 <= Math.max(1, h / 2));
   };
   const left = sticking(r => ends[r]?.[0] ?? NaN), right = sticking(r => (ends[r] ? w - 1 - ends[r][1] : NaN));
-  const pairs = left.flatMap(a => right.filter(b => a.r0 === b.r0 && a.r1 === b.r1 && a.to - a.from === b.to - b.from).map(b => [a, b]));
   // (A round body has some too, with its arms on them: the innermost.)
-  const inner = pairs.filter(([a]) => !pairs.some(([b]) => b !== a && b.r0 >= a.r0 && b.r1 <= a.r1));
+  const innermost = all => all.filter(a => !all.some(b => b !== a && b.r0 >= a.r0 && b.r1 <= a.r1)), pairs = left.flatMap(a => right.filter(b => a.r0 === b.r0 && a.r1 === b.r1 && a.to - a.from === b.to - b.from).map(b => ({ ...a, two: [a, b] })));
+  const inner = pairs.length ? innermost(pairs).map(q => q.two) : innermost(left).flatMap(a => innermost(right).map(b => [a, b]));
   if (inner.length !== 1) return none;
   const [[a, b]] = inner;
   return { boxes: [[a.from, a.r0, a.to, a.r1], [w - 1 - b.to, b.r0, w - 1 - b.from, b.r1]], sure: true };

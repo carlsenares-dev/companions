@@ -167,6 +167,21 @@ test('put on screen by a host that can not save it: the answer says that it is t
   assert.deepEqual(await made.setOnScreen(id, true), { id, onScreen: true });
 });
 
+test('one that somebody else took off, or put on, before the answer came stays like that here', async () => {
+  const id = await add(), own = host.setOnScreen;
+  for (const on of [true, false]) {
+    live.runtime.setOnScreen(id, !on);
+    host.setOnScreen = async (one, asked) => { await own(one, asked); live.runtime.setOnScreen(one, !asked); return !asked; };
+    assert.deepEqual(await made.setOnScreen(id, on), { id, onScreen: !on });
+    assert.equal(isOn(id), !on);
+  }
+  const { rev } = await made.remove(id);
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: false }, 'also when it was brought back');
+  // One that only an error took off here comes back when a person switches it on.
+  host.setOnScreen = async () => true;
+  assert.deepEqual([await made.setOnScreen(id, true), isOn(id)], [{ id, onScreen: true }, true]);
+});
+
 test('two files at once are two companions', async () => {
   const [a, b] = await Promise.all([made.addSkin(pngs.gardener, 'skin.png'), made.addSkin(pngs.gardener, 'skin.png')]);
   assert.notEqual(a.id, b.id);
@@ -360,9 +375,19 @@ test('one that was drawn comes on screen, keeps its drawing when it gets a name,
   refused(await made.change(id, { eyes: 'none' }), 'failed');
   refused(await made.useFile(id, pngs.keeper), 'failed');
   assert.equal((await files())[id], text);
-  const gone = await made.remove(id);
-  assert.deepEqual([gone.id, (await made.restore(id, gone.rev)).id], [id, id]);
+  assert.equal((await made.restore(id, (await made.remove(id)).rev)).id, id);
   assert.deepEqual((await kept(id)).source, source);
+});
+
+test('an error in one who hears of a picture that was looked at keeps nobody else from hearing of it', async t => {
+  const { design, source } = await openSkin(pngs.keeper), id = newMadeId(), heard = [], said = t.mock.method(console, 'error', () => {});
+  await keep(id, writeMade({ design: { ...design, id, name: 'Kim' }, source }));
+  assert.ok(await live.until(() => live.all[id]));
+  made.on(() => { throw new Error('a page that breaks'); });
+  made.on(which => heard.push(which));
+  made.get(id);
+  assert.ok(await live.until(() => said.mock.callCount()));
+  assert.deepEqual([heard, said.mock.calls.map(call => call.arguments[0].message)], [[id], ['a page that breaks']]);
 });
 
 test('what its picture says is found again after a start', async () => {

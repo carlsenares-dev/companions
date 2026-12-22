@@ -6,10 +6,14 @@
 //   nav      menu-nav.js: finding, choosing and undoing things in the menu
 //   steps    menu-steps.js: what those two do in the menu (steps.js) fails when it had no effect
 //   work     menu-work.js: a click makes and draws only what it changed (counted, not timed)
+//   colors   menu-colors.js: choosing which parts of a companion take the picked color
 //   made     menu-made.js, on the preview: a player skin's file becomes a companion, which is changed, deleted and
 //            brought back
-//   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it
-//   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [made] [texts] [--engine webkit|chrome]
+//   drawing  menu-drawing.js, on the preview: a companion is colored, left, gone on with, used and changed, the list
+//            always shows the unfinished ones as they are, and Bit and Clawd are made from an empty grid
+//   texts    menu-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
+//            where a companion is colored
+//   node tools/check-menu.mjs [scroll] [nav] [steps] [work] [colors] [made] [drawing] [texts] [--engine webkit|chrome]
 //     [--root <another checkout, whose menu is checked instead>]
 //   node tools/check-menu.mjs --pictures <folder>
 //     only saves "Make your own" in every language, at the settings window's smallest width (Chrome)
@@ -27,15 +31,17 @@ const here = resolve(fileURLToPath(import.meta.url), '../..');
 const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' } }, allowPositionals: true });
 const root = values.root ? resolve(values.root) : here;
 // `checks`: how many each one makes. Fewer mean that a loop found nothing to look at or a part ended
-// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says. `long`: it keeps a
-// processor busy for minutes, so it comes after the others, which would wait too long for theirs, and may take
-// this many ms.
+// early, which wouldn't fail by itself. `page`: where it runs, menu.html unless it says; the preview in
+// English, whatever this computer speaks. `long`: it keeps a processor busy for minutes, so it comes after the
+// others, which would wait too long for theirs, and may take this many ms.
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
-  nav: { file: '/tools/webkit/menu-nav.js', checks: 80 },
+  nav: { file: '/tools/webkit/menu-nav.js', checks: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
-  work: { file: '/tools/webkit/menu-work.js', checks: 16 },
-  made: { file: '/tools/webkit/menu-made.js', checks: 61, page: PREVIEW },
+  work: { file: '/tools/webkit/menu-work.js', checks: 18 },
+  colors: { file: '/tools/webkit/menu-colors.js', checks: 43 },
+  made: { file: '/tools/webkit/menu-made.js', checks: 61, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 63, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
@@ -114,7 +120,7 @@ const ENGINES = {
     const result = new Promise(done => fromChrome.set(script, done));
     const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
-      `${page}?run=${script}`], { stdio: 'ignore' });
+      `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));
     let timer;
     try {

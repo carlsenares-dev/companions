@@ -51,6 +51,8 @@ export function armOf(arms, which) {
 }
 // The arms it has from the front.
 export const eachArm = arms => ['L', 'R'].map(which => armOf(arms, which)).filter(arm => !arm.missing);
+// What is drawn of them there, for counting colors: a list of drawings. (Of two that are alike the one drawing once.)
+export const armDrawings = arms => (differ(arms) ? eachArm(arms).map(arm => arm.rows) : [arms?.art, arms?.artR]).filter(Boolean);
 // The painted one for the side view, or null.
 export function sideArm(arms) {
   const arm = arms.style === 'block' && arms.sideArt ? armOf(arms, 'side') : null;

@@ -10,7 +10,6 @@ import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR } from './world.js';
-import { playsOf, shapeIn } from './play-pictures.js';
 
 export const cast = [];
 
@@ -166,15 +165,14 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 // word.
 export const reachOf = me => drawnReach(me).side;
 // That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
-// skin adds (a toadstool on its back), and in the pictures of its own animations (plays.js). wide: how far
-// out those go where that is further than anything else of it, else 0.
-const reaches = new WeakMap();                                 // design -> skin -> { side, up, wide, round, span, plays: play -> { left, right, up } }
+// skin adds (a toadstool on its back).
+const reaches = new WeakMap();                                 // design -> skin -> { side, up, round, span }
 function drawnReach(me) {
   const { look } = me, design = look.design || me.design;
   if (!reaches.has(me.design)) reaches.set(me.design, new Map());
   let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
-    reach = { side: 0, up: 0, wide: 0, round: false, span: null, plays: new Map() };
+    reach = { side: 0, up: 0, round: false, span: null };
     try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.get(me.design).set(look.key, reach);
   }
@@ -191,18 +189,6 @@ function measureReach(me, design, reach) {
     reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
     if (!sit) reach.span = reach.span ? [Math.min(reach.span[0], b.c0), Math.max(reach.span[1], b.c1 + 1)] : [b.c0, b.c1 + 1];
   }
-  for (const play of playsOf(me)) {
-    const edges = { left: 0, right: 0, up: 0 };
-    play.steps.forEach(([variant], i) => {
-      if (play.steps.findIndex(([look]) => look === variant) < i) return;
-      const b = bounds(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px);
-      Object.assign(edges, { left: Math.max(edges.left, -b.c0), right: Math.max(edges.right, b.c1 + 1), up: Math.max(edges.up, -b.r0) });
-    });
-    const side = Math.max(edges.left, edges.right);
-    if (side > reach.side) reach.wide = reach.side = side;
-    reach.up = Math.max(reach.up, edges.up);
-    reach.plays.set(play, edges);
-  }
   // (What fills a corner of its box is no ball, and most do.)
   const art = design.body.art, corner = !art || (art[0]?.[0] ?? '.') !== '.' || (art[0]?.at(-1) ?? '.') !== '.';
   if (corner) return;
@@ -211,13 +197,10 @@ function measureReach(me, design, reach) {
   while (i < 16 && Math.abs(lowestOf(ball, body, i * Math.PI / 8) - (ball.bottom + 1)) <= 1) i++;
   reach.round = i === 16;
 }
-// How far out one of its own animations goes in the skin it wears, what that adds included.
-export const edgesIn = (me, play) => drawnReach(me).plays.get(play);
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
-// The margin it keeps from the ends of any surface (its geometry g). One with a picture that is wider than itself keeps as
-// much as that takes, or it would hang out over the end while the picture shows.
-export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max(9, drawnReach(me).wide) * s);
+// The margin it keeps from the ends of any surface (its geometry g).
+export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
 // Where its middle may go on a surface between lo and hi (the margins from its ends kept): where all of its
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
@@ -237,27 +220,6 @@ export function seatX(me, g, s) {
 // a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that
 // another refuses, a companion chooses it again and again.
 export const takesPlace = o => o.alpha > 0 || o.moving;
-// The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
-export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
-// It's at a spot now, and stays there.
-export function arrive(me, spot) {
-  if (spot.back) { spot = { ...spot }; delete spot.back; }
-  me.moving = false; me.dest = null; me.anchor = spot;
-  me.s = spotScale(me, spot);
-  const pt = spotPoint(me, spot);
-  if (pt) { me.x = pt.x; me.y = pt.y; }
-  me.jump = 0; me.bob = 0;
-  applyRest(me, spot);
-}
-// Gets up where it is: sitting, lounging or leaning becomes standing on the same surface.
-export function standHere(me) {
-  const a = me.anchor;
-  if (!a || a.rest === 'stand') return;
-  const geo = a.ledge.geom();
-  if (!geo) return;
-  arrive(me, { ledge: a.ledge, base: a.base, dx: clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
-}
-
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
 // it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
 export function landsOn(me, ledge) {
@@ -330,6 +292,10 @@ export function pointIn(me, cell, art) {
   return { x: me.x + c * me.s, y: me.y - me.jump + me.bob + hoverBob(me, now) + r * me.s };
 }
 
+// The height on screen the whole drawing turns about (rot), with its (0, 0) at y: its top, its feet, or its middle,
+// which is the point that stays where it is when something in it stays level.
+const turnsAt = (me, rig, y) => (me.rotAround === 'top' ? y + rig.top * me.s : me.rotAround === 'center' ? y + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * me.s : y);
+
 // Where its hand is on screen, at the hand pixel's middle, as last drawn: it follows jumps and
 // bobs and the turn of the whole drawing (rot, as drawTurned does it). For something held that's
 // drawn on its own (the grappling hook's gun).
@@ -397,7 +363,7 @@ export function drawCompanion(me, now) {
     const { color, pattern } = me.parachute;
     const ch = chutePixels(me.chute, rig.hatTop, rig.hand.L, rig.hand.R, pattern);
     blit(ch.strings, X, Y, s, now, null);
-    blit(ch.canopy, X, Y, s, now, color === 'match' ? look : lookFor(me.design, color));
+    blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];
@@ -429,11 +395,10 @@ function roundOf(me, look) {
   return Math.max(500, me.sleeping ? 4000 : 0, 2 * ((bob?.[1] ?? 0) + (cycle ? cycle.every * cycle.variants.length : 0)));
 }
 
-// Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround): its
-// top, its feet, or its middle, which is the point that stays where it is when something in it stays level.
+// Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround).
 function putAt(me, rig, X, Y) {
-  const y = Math.round(Y), s = me.s;
-  return { x: Math.round(X), y, pivot: me.rotAround === 'top' ? y + rig.top * s : me.rotAround === 'center' ? y + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : y };
+  const y = Math.round(Y);
+  return { x: Math.round(X), y, pivot: turnsAt(me, rig, y) };
 }
 
 // Turned more than a quarter turn (hanging upside down), its box is where the turned drawing is

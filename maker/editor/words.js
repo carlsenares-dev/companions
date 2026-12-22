@@ -16,7 +16,7 @@ export function known(source, view, part) {
 // The build step's notes about each, and those that only the side shows. (A note about moves isn't said.)
 const NOTES = {
   eyes: ['eyes-cut', 'eyes-open', 'eyes-bare', 'eyes-still'],
-  arms: ['arms-far', 'arms-out', 'arms-hang', 'arms-height'],
+  arms: ['arms-far', 'arms-out', 'arms-height'],
   legs: ['no-legs', 'legs-cut', 'legs-short', 'legs-part'],
   hanging: ['hanging-in'],
 }, ASIDE = { eyes: ['side-bare'], arms: ['side-only', 'side-arms'], legs: ['side-legs'] };

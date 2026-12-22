@@ -84,6 +84,14 @@ fn drop_held(shared: &Shared, st: &mut State) {
     shared.log(json!({ "kind": "transfer", "how": "drop", "id": d.id, "overlay": o.label, "x": x, "y": y }));
 }
 
+/// The pages of these overlays are gone or start anew: a companion held through one of them is let go,
+/// also on the page of another monitor that shows it by now.
+pub(super) fn let_go(shared: &Shared, st: &mut State, gone: &[String]) {
+    if st.drag.as_ref().is_some_and(|d| gone.iter().any(|label| d.involves(label))) {
+        drop_held(shared, st);
+    }
+}
+
 /// The cursor moved (or a button changed) while a companion may be held: hand it to the overlay
 /// under the cursor when that is another one, drop it on release.
 pub(super) fn follow(shared: &Shared, st: &mut State, p: super::Pointer, release: bool) {

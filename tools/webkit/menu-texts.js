@@ -6,7 +6,9 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, speak, onScreen, openPage } = window.steps;
 const { LANGUAGES, addTexts } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
+const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf } = await import('/engine/skins.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
+const { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const SMALLEST = [760, 520], USUAL = [1040, 744];               // desktop/src-tauri/src/panel.rs
 // Each differs from the one before in one thing, and so does the way back.
 const WAYS = [[SMALLEST, true], [SMALLEST, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
@@ -34,13 +36,13 @@ function keysIn(texts) {
 // The longest names a person can give (engine/made-file.js: 24 characters), each one word of wide letters.
 const LONGEST = { ru: 'Щ'.repeat(24), ja: 'ウルトラスーパーハイパーデラックスロボットマスタ' }, longest = () => LONGEST[code] ?? 'W'.repeat(24);
 // The same in every language: names, also of files.
-const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Notes', 'Firefox', 'Discord']), isName = text => NAMES.has(text) || /^\S+\.(png|json)$/.test(text);
+const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord']), isName = text => NAMES.has(text) || /^\S+\.(png|json)$/.test(text);
 const KEYS = new Set(ENGLISH.flatMap(([key]) => [key, key.replace(/^menu\./, '')]).filter(key => key.includes('.')));
 
 // ---------- looking at what is there ----------
-const SIDEWAYS = '.strip, .index-in';                          // rows that scroll sideways on purpose
+const SIDEWAYS = '.strip, .index-in, .ed-colors';                          // rows that scroll sideways on purpose
 const TITLES = '.hero.app h1, h2, .group h3 > span, .drop-title, .pop-title, .ctitle, .appentry b, .appentry small, .brand > span, .kicker, .where summary span, .eyes-open span, .access-title > span, .drop-here b';
-const TABS = '[role="radio"], .index button, .bulk button, .undo, .show, .chute';
+const TABS = '[role="radio"]:not(.ed-kind), .index button, .bulk button, .undo, .show, .chute';
 const CONTROLS = 'button, input, summary';
 const short = text => (text.length > 60 ? `${text.slice(0, 60)}…` : text);
 const round = Math.round, name = node => (node.className ? `.${String(node.className).trim().split(/\s+/)[0]}` : node.localName);
@@ -54,7 +56,7 @@ function look(root) {
   const add = (kind, text, says) => wrong.push({ kind, text, says });
 
   const things = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    node => (node.nodeType === 1 && (node.matches('.said, [hidden], svg, canvas') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+    node => (node.nodeType === 1 && (node.matches('.said, .ed-said, [hidden], svg, canvas') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
   for (let node = walker.currentNode; node; node = walker.nextNode()) {
     const parent = node.nodeType === 1 ? node : node.parentElement;
     if (style(parent).visibility === 'hidden') continue;
@@ -81,7 +83,7 @@ function look(root) {
     for (let at = isText ? parent : parent.parentElement; at && (across || down); at = at === root ? null : at.parentElement) {
       const s = style(at), r = box(at), scrolls = value => ['auto', 'scroll'].includes(value);
       // (An inline element has no box of its own around its text.)
-      if (s.display === 'inline') continue;
+      if (s.display === 'inline' || at.matches('.ed-mark')) continue;   // (nor does a frame on the grid, whose name is on it)
       const overX = across ? Math.max(all.right - r.right, r.left - all.left) : 0, overY = down ? Math.max(all.bottom - r.bottom, r.top - all.top) : 0;
       if (across && scrolls(s.overflowX) && at.matches(SIDEWAYS)) across = false;
       if (down && scrolls(s.overflowY)) down = false;
@@ -132,7 +134,8 @@ function look(root) {
     for (const { node: at, seen, isText } of things) if (isText && node.contains(at)) for (const r of seen) if (!rows.some(row => r.top < row.bottom && r.bottom > row.top)) rows.push(r);
     return rows.length;
   };
-  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe)', 2], ['.foe', 4]]) for (const node of root.querySelectorAll(which)) {
+  // (An unfinished one says so under its name, and has no picture when it's from a newer version.)
+  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button)', 2], ['.foe', 4], ['.unready:not(.locked) button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
     const lines = node.getClientRects().length ? linesOf(node) : 0;
     if (lines > most) add('lines', plain(node.textContent), `takes ${lines} lines, not ${most}`);
   }
@@ -146,7 +149,7 @@ function look(root) {
 // Every text a person reads, sees when pointing at something, or hears there.
 function textsIn(root) {
   const said = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    node => (node.nodeType === 1 && (node.matches('.said') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+    node => (node.nodeType === 1 && (node.matches('.said, .ed-said') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
   for (let node = walker.currentNode; node; node = walker.nextNode()) {
     if (node.nodeType === 1) said.push(...['title', 'aria-label', 'placeholder'].map(key => node.getAttribute(key) ?? '')); else said.push(node.data);
   }
@@ -180,7 +183,7 @@ async function visit(where, root = () => one('.companion-settings')) {
     const [width, height] = WAYS[i].size;
     if (one('.companion-settings').offsetWidth !== width) await size(width, height);
     if (barsNow !== WAYS[i].bars) await bars(barsNow = WAYS[i].bars);
-    for (const pane of all('.main, .list')) pane.scrollTop = 0;
+    for (const pane of all('.main, .list, .ed-about, .ed-colors')) pane.scrollTo(0, 0);
     for (const problem of [...look(root()), ...strangers(root())]) {
       const line = inWords(problem);
       if (!found[i].has(line)) found[i].set(line, where);
@@ -209,6 +212,41 @@ async function beforeAccess() {
   panel.openApp('places');
   await until(() => focusOn('lang:de') && one('.access-row'), 'App settings');
   await visit('App settings, before the Mac was asked', page);
+}
+// What takes the picked color (ui/recolor.js), with everything it can say.
+async function colors(nova) {
+  const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor');
+  const says = () => one('.recolor-says').textContent, said = new Set();
+  // Steps to every one of them, and looks at the row wherever it says something new.
+  async function all(id, where) {
+    press('Home');
+    for (const _ of colorGroups(companions[id].design).groups) {
+      if (!said.has(says())) { said.add(says()); await visit(`${where}: ${says()}`, row); }
+      press('ArrowRight');
+    }
+  }
+  await openPage(nova);
+  await pressed('recolor', () => one('.recolor .hint'));
+  await visit('what takes the color, before one is picked', page);
+  runtime.setCompanion(nova, { skin: 'gold' });
+  await until(() => one('.recolor-pick'), 'its pictures');
+  await all(nova, 'what takes the color');
+  // In each part one color of a group on, the other off.
+  const { design } = companions[nova], { names, keep } = choicesOf(design);
+  runtime.setCompanion(nova, { paint: Object.fromEntries(colorGroups(design).groups.flatMap(g => g.letters.map((letter, i) => [names.get(letter), i % 2 ? !keep.has(g.letters[0]) : keep.has(g.letters[0])]))) });
+  await until(() => focusOn('recolor:back'), 'its choice');
+  await all(nova, 'some of it changed');
+  await visit('some of it changed', page);
+  await pressed('recolor:back', () => focusOn('undo'));
+  await visit('as it was, with an Undo', row);
+  runtime.setCompanion(nova, { skin: 'original', paint: {} });
+  // One of ours has no names for its parts, and one that its design colors in part.
+  const inPart = Object.keys(companions).find(id => { const { design } = companions[id], { keep } = choicesOf(design); return !design.plan && colorGroups(design).groups.some(g => new Set(g.letters.map(letter => keep.has(letter))).size === 2); });
+  runtime.setCompanion(inPart, { skin: 'red' });
+  await openPage(inPart);
+  await pressed('recolor', () => one('.recolor-pick'));
+  await all(inPart, 'one of ours');
+  runtime.setCompanion(inPart, { skin: 'original' });
 }
 async function tour([nova, zuzu]) {
   for (const id of [nova, zuzu]) await made.change(id, { name: longest() });
@@ -352,6 +390,8 @@ async function tour([nova, zuzu]) {
   await onScreen(['bit']);
   await onScreen(['bit', nova]);
   await until(() => !one('.hero .note'), 'Nova being back');
+  await colors(nova);
+  await openPage(nova);
   made.get = id => ({ ...get(id), locked: true });
   panel.refresh();
   await until(() => !focusOn('made:name'), 'a page that can’t be changed');
@@ -411,6 +451,118 @@ async function tour([nova, zuzu]) {
   } finally { clearInterval(drag); }
   await until(() => one('.drop-here').hidden, 'the sign going away');
   await press(focusOn('filter:all'), () => all('.pick').length > 9);
+  if (own.some(([key]) => key === 'menu.made.colorStart')) await coloring();
+}
+
+// Coloring one, in each language that has the texts for it. (The others name them as still English, on "Make your own".)
+const area = (c0, r0, c1, r1) => Array.from({ length: (c1 - c0 + 1) * (r1 - r0 + 1) }, (_, i) => [c0 + i % (c1 - c0 + 1), r0 + Math.floor(i / (c1 - c0 + 1))]);
+async function stroke(...squares) {
+  const paper = one('.ed-paper'), { left, top } = paper.getBoundingClientRect(), sq = parseFloat(paper.style.getPropertyValue('--sq'));
+  const send = (type, [c, r]) => paper.dispatchEvent(new PointerEvent(type, { clientX: left + (c + 0.5) * sq, clientY: top + (r + 0.5) * sq, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));
+  send('pointerdown', squares[0]);
+  for (const square of squares.slice(1)) send('pointermove', square);
+  send('pointerup', squares.at(-1));
+  await frames();
+}
+async function coloring() {
+  const { drafts } = window.__companions, { open, discard, problems } = drafts, refusing = text => async () => ({ refused: { code: 'failed', text } });
+  const luma = newMadeId(), unnamed = newMadeId(), newer = newMadeId(), locked = JSON.stringify({ format: 'companion-draft', version: 99 });
+  const colored = kind => paint(paint(emptySource(kind, 16, 16), 'front', area(4, 4, 11, 11), '#3db4f5'), 'front', [[6, 6], [6, 7], [9, 6], [9, 7]], '#1b2a40');
+
+  // unfinished ones: on "Make your own" and in the list
+  await drafts.keep(luma, colored('noLegs'), 'Luma');
+  await drafts.keep(unnamed, paint(emptySource('legs', 16, 16), 'front', area(4, 4, 11, 11), '#e5484d'));
+  app.drafts(newer, locked);
+  drafts.problems = () => [{ problem: 'damaged' }];
+  await pressed('makeentry', () => all('.draft').length === 3, 'the unfinished ones');
+  drafts.discard = refusing(t('made.draft.no.write-failed'));
+  await pressed(`discard:${unnamed}`, () => all('.draft small').length === 2, 'why it can’t be discarded');
+  drafts.discard = discard;
+  await pressed(`discard:${luma}`, () => focusOn(`undo:draft:${luma}`), 'the Undo');
+  await visit('“Make your own” with unfinished ones, one just discarded', page);
+  await drafts.undoDiscard(luma);
+  await until(() => focusOn(`continue:${luma}`), 'its coming back');
+  await visit('“Make your own” with unfinished ones, and the list with them');
+  await press(focusOn('list:grid'), () => one('.tile-pick') !== null);
+  await visit('unfinished ones in pictures', side);
+  await press(focusOn('list:list'), () => !one('.tile-pick'));
+  drafts.problems = problems;
+
+  // what is said above the menu about one of them
+  for (const key of Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key))) {
+    drafts.open = refusing(t(key));
+    await pressed(`roster:${unnamed}`, () => one('.notice'), 'the message');
+    await visit(`about an unfinished one: ${key}`, () => one('.notices'));
+    await pressed('notice:0', () => !one('.notice'), 'the end of the message');
+  }
+  drafts.open = open;
+
+  // the page of one that was colored
+  const source = colored('noLegs');
+  await drafts.use(luma, { design: build(source, { name: 'Luma' }).design, source, name: 'Luma' });
+  await openPage(luma);
+  await until(() => focusOn('made:edit'), 'Edit');
+  await visit('one that was colored', page);
+  await drafts.keep(luma, paint(source, 'front', [[5, 10]], '#e5484d'), 'Luma');
+  drafts.discard = refusing(t('made.draft.no.write-failed'));
+  await until(() => focusOn(`discard:${luma}`), 'its unfinished changes');
+  const note = one('.hero .note').textContent;
+  await pressed(`discard:${luma}`, () => one('.hero .note').textContent !== note, 'why they can’t be discarded');
+  await visit('one with unfinished changes', page);
+  drafts.discard = discard;
+  await pressed(`discard:${luma}`, () => focusOn(`undo:draft:${luma}`), 'the Undo');
+  await visit('one whose changes were discarded', page);
+  app.drafts(luma, locked);
+  await until(() => one('.hero .note')?.textContent.includes(t('made.draft.no.locked')), 'changes from a newer version');
+  await visit('one whose changes are from a newer version', page);
+  app.drafts(luma, null);
+
+  // the editor: what it will be, an empty grid with each of the tools, then what is known of one
+  const has = key => () => focusOn(key) !== null;
+  await pressed('makeentry', has('made:color'));
+  await pressed('made:color', has('start:legs'));
+  for (const kind of ['legs', 'noLegs', 'floats']) {
+    await pressed(`start:${kind}`, () => all('.ed-shape[data-shape]').length && all('.ed-shape[data-shape]').every(shape => shape.dataset.kind === kind), 'its shapes');
+    await visit(`coloring, what it will be: ${kind}`);
+  }
+  await pressed('start:legs', () => focusOn('start:legs').classList.contains('on'));
+  await pressed('start:empty', () => one('.ed-paper'), 'the grid');
+  for (const tool of ['pencil', 'fill', 'picker', 'select', 'size']) {
+    await pressed(`tool:${tool}`, () => focusOn(`tool:${tool}`).getAttribute('aria-pressed') === 'true');
+    await visit(`coloring, an empty grid: ${tool}`);
+  }
+  await pressed('back', () => !one('.companion-maker'));
+  await pressed(`roster:${unnamed}`, () => one('.ed-paper') && focusOn('known:eyes') && focusOn('blink:click'), 'the editor');
+  await visit('coloring one without eyes');
+  await pressed('blink:none', () => !focusOn('blink:none'));
+  for (const [part, kind] of [['eyes', 'round'], ['arms', 'block'], ['legs', 'block2']]) {
+    await pressed(`known:${part}`, () => focusOn(`ready:${part}:${kind}`), `the row ${part}`);
+    await visit(`coloring, its ${part}`);
+    await pressed(`ready:${part}:${kind}`, () => focusOn(`tint:${part}`), 'ready ones');
+    await visit(`coloring, ready ${part}`);
+  }
+  await pressed('tint:legs', has('chooser:cancel'));
+  await visit('coloring, the color of its legs');
+  await pressed('chooser:cancel', () => !focusOn('chooser:cancel'));
+  await pressed('view:side', has('side:drawn'));
+  await visit('coloring, its side');
+  await pressed('side:drawn', () => focusOn('side:drawn').classList.contains('on'));
+  await stroke([1, 1], [2, 1]);
+  await pressed('side:front', has('side:keep'));
+  await visit('coloring, before its side goes');
+  await pressed('side:keep', () => !focusOn('side:keep'));
+  app.fail.draft_save = 'write-failed';
+  await stroke([1, 3], [2, 3]);
+  await until(() => one('.ed-bad') && one('.notice'), '“Not kept”');
+  await visit('coloring, not kept');
+  delete app.fail.draft_save;
+  await pressed('back', () => !one('.companion-maker'));
+  await until(() => !one('.notice'), 'the next try');
+
+  await drafts.discard(unnamed);
+  app.drafts(newer, null);
+  await made.remove(luma);
+  await until(() => !companions[luma] && !one('.unready'), 'all of them going');
 }
 
 // ---------- whether it notices ----------
@@ -468,7 +620,8 @@ try {
 } catch (error) { check('the menu', error?.stack || error, false); }
 check('no errors in the page', app.errors.join('; ') || 'none', !app.errors.length);
 // Of these all have to be there, so that a new one is shown above too. (Only heard: what the last change did.)
-const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin'], texts = [...looked];
-const missed = Object.keys(STRINGS).filter(key => /^(made\.|stopped|closing\.|access\.|paused)/.test(key) && !HEARD.includes(key) && !texts.some(text => formOf(plain(STRINGS[key]), '').test(text)));
+// (Or only where nobody can color one, which the app's menu always offers.)
+const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], texts = [...looked];
+const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE].includes(key) && !texts.some(text => formOf(plain(STRINGS[key]), '').test(text)));
 check('all of them were looked at', missed.join(', ') || 'yes', !missed.length);
 return JSON.stringify(results);

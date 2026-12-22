@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{apply, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State};
+use super::{apply, platform, start_tracker, transfer, Halves, HostEvent, Overlay, Overlays, Shared, State};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
 use crate::system::{self, Monitor, Snapshot, World};
@@ -171,9 +171,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         st.overlays = overlays;
         st.monitors = wanted;
-        if st.drag.as_ref().is_some_and(|d| close.iter().any(|l| d.involves(l))) {
-            st.drag = None;
-        }
+        transfer::let_go(shared, &mut st, &close);
         let State { cast, overlays, monitors, .. } = &mut *st;
         let moved = cast.rehome(monitors);
         for id in &moved {

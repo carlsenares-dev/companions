@@ -7,7 +7,7 @@ import { button, h, icon, redraw } from './kit.js';
 import { READY } from './marks.js';
 
 // on: { kind(kind), firm(on), faces(on), side(from), yes(), no(), and for the rows known(part), aim(what), ready(kind), tint(),
-//       none(), find() }
+//       none(), find(), mirror() }
 export function createPanel(parent, { t, on }) {
   const el = h('section', { class: 'card ed-about', 'aria-label': t('about') });
   parent.append(el);
@@ -16,8 +16,9 @@ export function createPanel(parent, { t, on }) {
     h('button', { type: 'button', class: 'btn', 'data-focus': 'side:go', onclick: on.yes }, t('sideGo')),
     h('button', { type: 'button', class: 'btn', 'data-focus': 'side:keep', onclick: on.no }, t('sideKeep'))));
 
-  // A row: { part, has, note, open, aim, finds, kind, color }
-  function row({ part, has, note, open, aim, finds, kind, color, none }) {
+  // A row: { part, has, note, open, aim, finds, kind, color, none, both }. both: whether both sides are done at once, in rows where
+  // that can be said (the same as the Mirror button: work.js has the one state).
+  function row({ part, has, note, open, aim, finds, kind, color, none, both }) {
     const press = (name, text, does, pressed) => button({ label: text, text, focus: `known:${part}:${name}`, on: pressed, press: does });
     const does = open && h('div', { class: 'ed-known-does' },
       h('div', { class: 'ed-known-ways' },
@@ -27,7 +28,8 @@ export function createPanel(parent, { t, on }) {
         press('none', t('noneOf'), () => on.none(), none)),
       READY[part] && h('div', { class: 'ed-ready', role: 'group', 'aria-label': t('addThem') }, h('span', { class: 'ed-label' }, t('addThem')),
         Object.keys(READY[part]).map(one => button({ name: `${part}-${one}`, label: t(`ready.${part}.${one}`), cls: 'ed-small ed-kindof', focus: `ready:${part}:${one}`, on: kind === one, press: () => on.ready(one) })),
-        color && h('button', { type: 'button', class: 'ed-color ed-tint', 'data-focus': `tint:${part}`, 'aria-label': t(`tint.${part}`), title: t(`tint.${part}`), onclick: () => on.tint() }, tinted(color))));
+        color && h('button', { type: 'button', class: 'ed-color ed-tint', 'data-focus': `tint:${part}`, 'aria-label': t(`tint.${part}`), title: t(`tint.${part}`), onclick: () => on.tint() }, tinted(color))),
+      typeof both === 'boolean' && h('div', { class: 'ed-switch ed-both' }, labeledSwitch({ on: both, text: h('span', {}, t('mirror'), !both && kind && h('small', {}, t(`shared.${part}`))), onToggle: () => on.mirror(), focus: `both:${part}` })));
     return h('div', { class: `ed-known${open ? ' open' : ''}`, 'data-part': part },
       h('button', { type: 'button', class: 'ed-known-head', 'aria-expanded': String(open), 'data-focus': `known:${part}`, onclick: () => on.known(part) },
         h('span', {}, t(`row.${part}`)), h('small', {}, t(has.key, { n: has.n })), icon('down')),
@@ -47,7 +49,7 @@ export function createPanel(parent, { t, on }) {
     redraw(el,
       seg({ label: t('what'), focus: 'kind', value: source.kind, options: KINDS.map(kind => [kind, t(kind)]), onPick: on.kind }),
       rows(),
-      switched('firm', !!source.firm, t('firm'), t('firmSub'), on.firm),
+      switched('squishy', !source.firm, t('squishy'), t('squishySub'), squishy => on.firm(!squishy)),   // (kept is the opposite)
       switched('faces', source.faces === 'right', t('faces'), t('facesSub'), on.faces),
       asks && question());
   }

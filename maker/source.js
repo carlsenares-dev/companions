@@ -16,6 +16,8 @@
 
 import { boxOf, cleanPart, cleanSource, headOf, mayPick, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST, same } from '../engine/made-source.js';
 
+import { alone } from './arms.js';
+
 export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST };
 
 const EMPTY = '.', NONE = Object.freeze({ how: 'none' });
@@ -152,7 +154,12 @@ function movedPart(part, value, box, dx, dy, w, h, before) {
     const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => ((c >= 0 && c < w) || value.cols[i] < 0 || value.cols[i] >= before ? i : -1)).filter(i => i >= 0);
     return kept.length === cols.length ? { ...value, cols } : kept.length ? withLegs({ ...value, cols }, kept) : NONE;
   }
-  if (part === 'arms') return value.row >= 0 && value.row + dy < 0 ? NONE : { ...value, row: value.row + dy };
+  if (part === 'arms') {
+    // (Each by itself: one that goes over the top edge is gone, and the other one stays.)
+    const { row, only, right } = value, goes = r => r >= 0 && r + dy < 0, [left, other] = [only !== 'right' && !goes(row), only === 'right' ? !goes(row) : !only && !goes(right?.row ?? row)];
+    const next = { ...value, row: row + dy, ...(right?.row !== undefined && { right: { ...right, row: right.row + dy } }) };
+    return left && other ? next : !left && !other ? NONE : only ? next : alone(next, left ? 'left' : 'right');
+  }
   const parts = value.parts.flatMap(({ at: [c, r], art }) => {
     const x = c + dx, y = r + dy, rows = art.slice(Math.max(0, -y)).map(row => row.slice(Math.max(0, -x), Math.max(0, w - x)));
     return rows.some(row => /[^.]/.test(row)) ? [{ at: [Math.max(0, x), Math.max(0, y)], art: rows }] : [];

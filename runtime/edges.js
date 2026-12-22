@@ -5,7 +5,7 @@
 // the side, from above it falls and opens its parachute, from below it jumps up onto the floor.
 import { env, clamp, rand } from '../engine/core.js';
 import { FLOOR, floorY } from '../engine/world.js';
-import { travelTo, walkOn, fallDown, hopTo, arrive, ownTrip, WAYS, generalWay } from '../engine/travel.js';
+import { travelTo, walkOn, fallDown, hopTo, arrive, WAYS, generalWay } from '../engine/travel.js';
 import { can, walkStyle, ownTravel } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 
@@ -35,7 +35,7 @@ async function along(g, x) {
   const me = g.me;
   if (walkStyle(me.design) !== 'none') return walkOn(FLOOR, x, g, { stayTurned: true });
   const own = ownWay(me);
-  if (own) await ownTrip(own, past(x, floorY()), g);
+  if (own) await ability(own).travel(past(x, floorY()), g);
   else me.x = x;
   return true;
 }
@@ -54,7 +54,7 @@ export async function leaveOver(g, side) {
     const up = generalWay(me, 'up', way => can(me, way) && way === 'jetpack');
     const own = ownWay(me, a => !a.down);
     if (up) await WAYS[up](spot, g);
-    else if (own) await ownTrip(own, spot, g);
+    else if (own) await ability(own).travel(spot, g);
     else await hopTo(() => ({ x: spot.ledge.geom().x1 + 1, y: spot.ledge.geom().y }), g);
   } else {
     if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, me.x), g);

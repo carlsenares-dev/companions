@@ -21,11 +21,8 @@
 // field that isn't here fails there.
 
 import { MADE_MOVES, MADE_DEFAULTS } from './made-moves.js';
-import { isPicture, roundMs } from './play-pictures.js';
-import { cleanName, isMadeId } from './made-file.js';
+import { cleanName } from './made-file.js';
 import { armOf, armsKind, eachArm, fitsArm } from './arms.js';
-import { SEEN } from './clickable.js';
-import { lookFor } from './skins.js';
 
 export class DesignError extends Error {
   constructor(code, message) { super(message); this.name = 'DesignError'; this.code = code; }
@@ -37,7 +34,6 @@ export const LIMITS = {
   drawings: 128, cells: 100000,   // in the whole design, its skins' too (ours can have more)
   side: 48,                       // a drawing's width and height
   looks: 48, skins: 24, letters: 256, items: 8,
-  plays: 16, pictures: 24,        // animations of its own, and the pictures of one; those are looks too, and count as such
   // What is drawn of it in one frame, in any look, side and skin: its body, what hangs behind it, what a skin
   // adds, limbs, eyes and what it holds. Bit has 200.
   squares: 6000,
@@ -84,7 +80,6 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 // A name the design gives something (a look, a skin, an item). Tested before it's written anywhere:
 // "__proto__" isn't one, nor is a name every object has.
 const isKey = value => typeof value === 'string' && /^[A-Za-z][A-Za-z0-9-]{0,23}$/.test(value) && !(value in Object.prototype);
-const isLook = value => isKey(value) && !isPicture(value);                    // (a picture comes only with its play: cleanPlays)
 const isSkinKey = value => isKey(value) && value !== 'match';                 // ("match": the parachute's word for the skin worn)
 const isSize = value => /^[1-9]\d?x[1-9]\d?$/.test(value);
 const isColor = value => typeof value === 'string' && /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
@@ -210,15 +205,11 @@ const object = (table, { drawn = false, then } = {}) => {
 // Rows of letters, "." for nothing: what a list has of that, read once: { rows (a copy), w, h, squares (how many
 // aren't empty), count (letter -> how often) }, or null if it isn't a drawing.
 const tally = new Uint16Array(LETTERS.length);
-function spend(cells, c) {
-  if (c.free || !c.made) return;                                                 // (free: see cleanPlays)
-  if (++c.drawings > LIMITS.drawings || (c.cells += cells) > LIMITS.cells) throw new DesignError('big', 'Too many drawings, or too much in them');
-}
 function readDrawing(rows, c) {
   if (!Array.isArray(rows) || !rows.length || rows.length > LIMITS.side || typeof rows[0] !== 'string') return null;
   const h = rows.length, w = rows[0].length, copy = [], used = [];
   if (!w || w > LIMITS.side) return null;
-  spend(w * h, c);
+  if (c.made && (++c.drawings > LIMITS.drawings || (c.cells += w * h) > LIMITS.cells)) throw new DesignError('big', 'Too many drawings, or too much in them');
   let squares = 0, good = true;
   for (let r = 0; r < h && good; r++) {
     const line = rows[r];
@@ -262,9 +253,8 @@ function isLetterKey(key, c) { return letter(key, c) !== WRONG; }
 
 // (A made companion's head always says how high its top is, since moves compute with it: the drawing's, where a hat sits
 // without it.)
-const headWith = top => object({ cols: need((value, c) => { const got = row(COL, COL)(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }), top },
+const HEAD = object({ cols: need((value, c) => { const got = row(COL, COL)(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }), top: ROW },
   { then: (head, c) => { if (c.made) head.top ??= 0; } });
-const HEAD = headWith(ROW);
 const NECK = object({ head: need(list(row(COL, COL, ROW), 4, 1)), pivot: need(POINT), turn: need(number(-90, 90)), drop: need(number(0, 16, { ours: [-4, 16] })) });
 const SPLAY = object({ hip: need(ROW), reach: need(list((value, c) => (value === 0 ? WRONG : whole(-16, 16)(value, c)), 12, 1)) });
 
@@ -276,9 +266,9 @@ const points = (...marks) => Object.fromEntries(marks.map(key => [key, named.has
 // A look: another drawing of it, or only another place for something.
 const LOOK = {
   art: core(ART), eyes: EYE_PLACES, arms: only(false), legs: LEG_PLACES, head: HEAD, hat: object({ head: need(HEAD) }), behind: PATCHES(4), neck: NECK,
-  hanging: only(false), piece: ours(only(true)), ...points('beak', 'chimney', 'mouth', 'mouths', 'nose', 'paws', 'tip', 'tips'),
+  piece: ours(only(true)), ...points('beak', 'chimney', 'mouth', 'mouths', 'nose', 'paws', 'tip', 'tips'),
 };
-const looks = look => map(isLook, object(look, { drawn: true }), LIMITS.looks);
+const looks = look => map(isKey, object(look, { drawn: true }), LIMITS.looks);
 const SIZED = map(isSize, object({ art: need(ART), eyes: EYE_PLACES }, { drawn: true }), 16);
 const TAIL_ART = drawing(16, 32);
 const SIDE_LOOK = { ...LOOK,
@@ -524,8 +514,8 @@ function countSquares(body, { base, shapes = {}, extra = {}, items = {}, weapon 
   const wide = Math.max(eyes?.w ?? 2, side?.eye?.w ?? 0), high = Math.max(eyes?.h ?? 3, side?.eye?.h ?? 0);
   // (The arms from the front, or the one painted for the side; one held out toward you is as long as it's wide.)
   const inArms = all => all.reduce((sum, { width, length }) => sum + width * Math.max(width, length), 0);
-  const open = seen * wide * (high + 1), limbs = (arms && arms.style !== 'none' ? Math.max(inArms(eachArm(arms)), inArms([armOf(arms, 'side')])) + (arms.style === 'block' ? Math.max(held(arms.grip), held(weapon)) + held(arms.gripL) : 0) : 0)
-    + (legs && legs.style !== 'none' ? places * (legs.width ?? 2) * Math.max(2, legs.length ?? 2, ...reach) : 0) + open + (hands ? hands.hour + hands.minute + 3 : 0);
+  const limbs = (arms && arms.style !== 'none' ? Math.max(inArms(eachArm(arms)), inArms([armOf(arms, 'side')])) + (arms.style === 'block' ? Math.max(held(arms.grip), held(weapon)) + held(arms.gripL) : 0) : 0)
+    + (legs && legs.style !== 'none' ? places * (legs.width ?? 2) * Math.max(2, legs.length ?? 2, ...reach) : 0) + seen * wide * (high + 1) + (hands ? hands.hour + hands.minute + 3 : 0);
   const { tail } = side || {}, tails = Math.max(0, ...[tail, ...profiles.map(q => q.tail)].map(q => (q ? (q.art ? size(q.art) : tail?.art ? size(tail.art) : 0) + (q.tip?.art ? size(q.tip.art) : tail?.tip ? size(tail.tip.art) : 0) : 0)));
   const area = Math.max(size(base.art), base.side?.art ? size(base.side.art) : 0, ...Object.values(shapes).map(([w, h]) => w * h));
   const front = (look, drawn = stretched(look?.art || body.art, area)) => drawn + patches(look?.behind ?? body.behind) + patches(extra.front) + hung() + limbs;
@@ -537,84 +527,7 @@ function countSquares(body, { base, shapes = {}, extra = {}, items = {}, weapon 
     ...views.flatMap(view => [turned(view), ...Object.values(view.variants || {}).map(look => turned(view, look)), ...sizes(view, drawn => turned(view, null, drawn))])];
   const steps = body.cycle?.variants || [''], more = STEP + (body.fit ? STEP_FIT * steps.length : 0);
   const turnOf = (view, draw) => steps.reduce((sum, name) => sum + more + draw(name && view.variants && Object.hasOwn(view.variants, name) ? view.variants[name] : null), 0);
-  // One picture of a play: nothing of it but its eyes is drawn beside it. A way through the air resizes it like any look.
-  const picture = (look, view) => stretched(look.art, area) + patches(extra[view]) + open;
-  return { most: Math.max(...frames), turn: Math.max(turnOf(body, front), ...views.map(view => turnOf(view, look => turned(view, look)))), picture };
-}
-
-// ---------- animations of its own ----------
-// "plays" (play-pictures.js): each comes whole or not at all. Its pictures lie among the looks, named "<its id>-<number>".
-const NOTHING = value => (Array.isArray(value) && !value.length ? [] : WRONG), MS = whole(80, 5000);
-// The whole figure is in the picture: no limbs, tail or hanging parts beside it.
-const PICTURE = { art: need(ART), arms: need(only(false)), legs: need(NOTHING), hanging: need(only(false)), eyes: core(EYE_PLACES), head: core(headWith(core(ROW))) };
-const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PICTURE, tail: need(only(false)) }, { drawn: true }) };
-const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
-const PLAY = object({
-  id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(['walk', 'fly', 'sleep', 'attack', 'idle'])), view: need(oneOf(['front', 'side'])),
-  back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
-  steps: need(list(row(value => (typeof value === 'string' && isPicture(value) ? value : WRONG), MS), LIMITS.pictures, 1)),
-}, { then: fitPlay });
-function fitPlay(play, c) {
-  const { id, as, steps } = play, numbers = steps.map(([look]) => (look.startsWith(`${id}-`) ? look.slice(id.length + 1) : ''));
-  play.label ??= 'Unnamed';
-  if (!play.back) delete play.back;                                             // (false says what leaving it out says)
-  if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
-  for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
-  if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
-  if ((as === 'idle' && play.times * roundMs(play) > 20000) || (as === 'attack' && (play.hit >= steps.length || roundMs(play) > 10000))) return WRONG;
-}
-
-// Its body without the pictures: [the body, { front, side } with the pictures by name]. They are read once it's known
-// what body they are for, and only those that a play names.
-function takePictures(figure) {
-  const pictures = { front: {}, side: {} };
-  const without = (view, taken) => {
-    if (!isObject(view) || !isObject(view.variants) || !Object.keys(view.variants).some(isPicture)) return view;
-    const { variants, ...rest } = view, left = Object.entries(variants).filter(([key, look]) => { if (isPicture(key)) taken[key] = look; return !isPicture(key); });
-    return left.length ? { ...rest, variants: Object.fromEntries(left) } : rest;
-  };
-  const front = without(figure, pictures.front), side = isObject(front) ? without(front.side, pictures.side) : undefined;
-  return [side === undefined || side === front.side ? front : { ...front, side }, pictures];
-}
-
-// Those that fit the body, each with its pictures: [{ play, looks }]. Reading them is free (sixteen of them are never
-// much to read): only the pictures that stay in the end count as drawings of the design (cleanDesign).
-function cleanPlays(input, pictures, body, c) {
-  if (!Array.isArray(input)) { c.note('wrong', 'plays'); return []; }
-  const out = [], had = new Set(), gone = new Set(), floats = kindOf(body) === 'floats', count = { front: Object.keys(body.variants || {}).length, side: Object.keys(body.side?.variants || {}).length };
-  // Of too many the first ones stay.
-  if (input.length > LIMITS.plays) { c.note('limit', 'plays'); for (const value of input.slice(LIMITS.plays)) if (isObject(value)) gone.add(value.id); }
-  const read = value => {
-    const play = PLAY(value, c);
-    if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
-    const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
-    if (!main) return WRONG;
-    for (const [look] of play.steps) {
-      if (Object.hasOwn(looks, look)) continue;
-      const got = Object.hasOwn(pictures[play.view], look) ? PICTURES[play.view](pictures[play.view][look], c) : WRONG;
-      if (got === WRONG) return WRONG;
-      looks[look] = got;
-    }
-    // All of one size, with its middle where the main drawing has it. In the air it has that one's size.
-    const [first, ...others] = Object.values(looks).map(look => look.art), w = first[0].length, h = first.length;
-    if (others.some(art => art[0].length !== w || art.length !== h) || w % 2 !== main[0].length % 2 || (play.as === 'fly' && (w !== main[0].length || h !== main.length))) return WRONG;
-    return { play, looks };
-  };
-  c.free = true;
-  c.within('plays', () => {
-    for (const value of input.slice(0, LIMITS.plays)) {
-      const start = c.notes.length, got = c.within('*', read, value), leave = code => { c.notes.length = start; c.note(code, '*'); if (isObject(value)) gone.add(value.id); };
-      if (got === WRONG) { leave('wrong'); continue; }
-      const { play: { id, as, view }, looks } = got, more = Object.keys(looks).length;
-      if (out.filter(({ play }) => play.as === as).length >= (as === 'idle' ? 12 : 1) || count[view] + more > LIMITS.looks) { leave('limit'); continue; }
-      had.add(id); count[view] += more; out.push(got);
-    }
-  });
-  c.free = false;
-  // Pictures that no play shows. (Those of one that's gone went with it.)
-  const all = Object.assign({}, ...out.map(({ looks }) => looks));
-  for (const view of ['front', 'side']) for (const key of Object.keys(pictures[view])) if (!Object.hasOwn(all, key) && !gone.has(key.slice(0, 15))) c.within('body', () => c.note('wrong', view === 'side' ? 'side.variants.*' : 'variants.*'));
-  return out;
+  return { most: Math.max(...frames), turn: Math.max(turnOf(body, front), ...views.map(view => turnOf(view, look => turned(view, look)))) };
 }
 
 // ---------- one design ----------
@@ -628,7 +541,7 @@ function begin(made) {
     colors: new Map(),                 // letter, or a limb's name -> its color, where one has a color
     items: new Map(), can: new Set(),  // its things by their names, and the names of its own moves
     shapes: { w: 0, h: 0 },            // the largest it asks to be in its "shapes"
-    body: null, views: null, drawings: 0, cells: 0, free: false,
+    body: null, views: null, drawings: 0, cells: 0,
     note(code, key) {
       c.changed++;
       if (c.notes.length < LIMITS.notes) c.notes.push({ code, path: [...path, key].join('.') });
@@ -665,31 +578,14 @@ function colorsOf(body) {
 }
 const keysOf = value => (isObject(value) && Object.keys(value).length <= LIMITS.items ? Object.keys(value).filter(isKey) : []);
 
-// Whether there is anything to see: four squares of the drawing that can be clicked, too (clickable.js), in a look of it
-// (lookFor in skins.js: nothing here works out a color by itself).
-// as: what a letter can be drawn as (drawnAs), where that counts. A square is seen if it is in all of these.
-function shows(art, look, c, as = letter => [letter]) {
-  const visible = ch => look.faintest('@' + ch) >= SEEN;
+// Whether there is anything to see: four squares of the drawing that aren't (nearly) see-through.
+function shows(art, colorOf, opacity, c) {
   let seen = 0;
-  for (const [ch, n] of c.drawing(art).count) { const all = as(ch); if (all.length && all.every(visible)) seen += n; }
+  for (const [ch, n] of c.drawing(art).count) {
+    const hex = colorOf(ch), seenAs = (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255) * (opacity && Object.hasOwn(opacity, ch) ? opacity[ch] : 1);
+    if (seenAs >= 40) seen += n;
+  }
   return seen >= 4;
-}
-// What a body makes of the letters of its drawings, by itself: letter -> all it can be drawn as, itself too. Whatever
-// swaps letters in artBody (rig.js) has its line here, in the order it does it there: of the swaps in one line one counts
-// at a time, or none. The letters of a hat that comes off ("hat") can be drawn as nothing at all.
-function drawnAs({ hat, reads, blink, eyes, flicker }) {
-  const swaps = [
-    (reads || []).map(row => Object.fromEntries([...row].map((ch, i) => [ch, row[row.length - 1 - i]]))),
-    blink ? [{ [blink.letter]: blink.off }] : [],
-    [eyes?.closed, eyes?.gaze?.left, eyes?.gaze?.right].filter(Boolean),
-    flicker?.frames || [],
-  ];
-  return letter => {
-    if (hat?.letters.includes(letter)) return [];
-    const all = new Set([letter]);
-    for (const line of swaps) for (const ch of [...all]) for (const swap of line) if (Object.hasOwn(swap, ch)) all.add(swap[ch]);
-    return [...all];
-  };
 }
 
 // Cleans a body until nothing more has to go: what was left out can have been part of something else (an arm
@@ -722,8 +618,8 @@ function cleanBody(input, c) {
   const body = settle(start, c);
   if (body === WRONG) throw new DesignError('drawing', 'Its body can\'t be read');
   if (!made) return body;
+  if (!shows(body.art, ch => c.colors.get(ch), body.opacity, c)) throw new DesignError('drawing', 'There is nothing to see of it');
   body.eyes ??= { style: 'none', at: [] };
-  if (!shows(body.art, lookFor({ body }), c)) throw new DesignError('drawing', 'There is nothing to see of it');
   return body;
 }
 
@@ -766,8 +662,7 @@ function ownPart(own, body, rule = BODY) {
   return out;
 }
 
-// One skin over the finished body and moves: { skin, turn, draws } or WRONG. `rest`: the squares left for idle animations.
-// draws(play): whether that one can be played in it (see drawn), or never is, since the skin has looks of its own.
+// One skin over the finished body and moves: { skin, turn } or WRONG. `rest`: the squares left for idle animations.
 function cleanSkin(input, key, { body: base, items, moves, shapes }, rest, c) {
   if (!isObject(input)) return WRONG;
   const { colors: own, items: things, body: outfit, ...others } = input, skin = {}, shared = NAMES.shared.includes(key);
@@ -808,28 +703,18 @@ function cleanSkin(input, key, { body: base, items, moves, shapes }, rest, c) {
   }
   if (!c.made) return { skin, turn: 0 };
 
-  const look = lookFor({ body: base, items, skins: { [key]: skin } }, key);
-  if (!shows(body.art, look, c)) return WRONG;
+  const known = ch => skin.colors?.[ch] ?? (shared && key !== 'original' ? '#000000' : c.colors.get(ch));
+  if (!shows(body.art, known, skin.opacity || base.opacity, c)) return WRONG;
   if ([moves.walk, moves.hop, moves.sleep, moves.attack, moves.pointer, ...(moves.travel || []), ...(moves.idle || [])].some(id => id && !hasNeeds(id, body))) return WRONG;
-  const { most, turn, picture } = countSquares(body, { base, shapes, extra: skin.extra, items: { ...items, ...skin.items }, weapon: moves.weapon }, c);
-  if (most > LIMITS.squares || turn > rest) return null;
-  const has = drawn(picture, look, body, c);
-  return { skin, turn, draws: one => !!(one.play.view === 'side' ? skin.body?.side : skin.body)?.variants || has(one) };
-}
-// Whether there is something to see in each picture of a play all the while it shows (a nap has its eyes shut), and not
-// too much to draw at once.
-function drawn(picture, look, body, c) {
-  const as = drawnAs(body);
-  return ({ play, looks }) => Object.values(looks).every(one => shows(one.art, look, c, as) && picture(one, play.view) <= LIMITS.squares);
+  const { most, turn } = countSquares(body, { base, shapes, extra: skin.extra, items: { ...items, ...skin.items }, weapon: moves.weapon }, c);
+  return most > LIMITS.squares || turn > rest ? null : { skin, turn };
 }
 
 // ---------- all of it ----------
 export function cleanDesign(input, { made = true } = {}) {
   if (!isObject(input)) throw new DesignError('damaged', 'That isn\'t a design');
   if (made && Object.hasOwn(input, 'plan')) throw new DesignError('plan', 'A body with a plan has a check of its own');   // (checkPlayer in made-file.js)
-  const c = begin(made), out = {}, { body: whole, items: things, moves: wanted, skins: worn, plays: own, ...others } = input;
-  const [figure, pictures] = made ? takePictures(whole) : [whole];
-  if (!made && Object.hasOwn(input, 'plays')) c.note('dropped', 'plays');         // (none of ours has them in its file)
+  const c = begin(made), out = {}, { body: figure, items: things, moves: wanted, skins: worn, ...others } = input;
   const field = (id, rule) => { if (!Object.hasOwn(input, id)) return; const got = c.within(id, rule, input[id]); if (got === WRONG) c.note('wrong', id); else out[id] = got; };
 
   for (const key of made && isObject(input.shapes) ? ['normal', 'side', 'sideLie', ...SHAPES.front, ...SHAPES.side] : []) {
@@ -856,15 +741,12 @@ export function cleanDesign(input, { made = true } = {}) {
   Object.assign(out, rest);
 
   // What is drawn of it, and what's left of that for its skins.
-  let left = LIMITS.turns, plays = [];
-  const seen = [];                                                             // (how a play is seen: in itself, and in each skin)
+  let left = LIMITS.turns;
   if (made) {
-    const { most, turn, picture } = countSquares(body, { base: body, shapes: out.shapes, items: out.items, weapon: out.moves.weapon }, c);
+    const { most, turn } = countSquares(body, { base: body, shapes: out.shapes, items: out.items, weapon: out.moves.weapon }, c);
     if (most > LIMITS.squares) throw new DesignError('big', 'There is too much to draw at once');
     const shared = turn * NAMES.shared.length;
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
-    plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
-    seen.push(drawn(picture, lookFor({ body }), body, c));
   }
 
   if (Object.hasOwn(input, 'skins')) {
@@ -875,15 +757,9 @@ export function cleanDesign(input, { made = true } = {}) {
         const start = c.notes.length, got = isSkinKey(key) ? c.within('*', value => cleanSkin(value, key, out, left, c), worn[key]) : WRONG;
         if (got === WRONG || !got) { c.notes.length = start; c.note(got ? 'wrong' : 'limit', '*'); continue; }
         skins[key] = got.skin; left -= got.turn;
-        if (got.draws) seen.push(got.draws);
       }
     });
     if (Object.keys(skins).length || keys?.length === 0) out.skins = skins;
   }
-
-  c.within('plays', () => { plays = plays.filter(one => seen.every(draws => draws(one)) || c.note('wrong', '*')); });
-  for (const { looks } of plays) for (const { art } of Object.values(looks)) spend(art.length * art[0].length, c);
-  if (plays.length || (made && Array.isArray(own) && !own.length)) out.plays = plays.map(({ play }) => play);
-  for (const { play: { view }, looks } of plays) { const at = view === 'side' ? body.side : body; at.variants = { ...at.variants, ...looks }; }
   return { design: out, notes: c.notes };
 }

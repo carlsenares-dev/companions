@@ -11,6 +11,7 @@ const rules = String.raw`
 & .btn[aria-disabled], & .ed-small:disabled { cursor: default; }
 & .btn[aria-disabled] { background: none; color: var(--dim); border-color: var(--line); font-weight: 500; }
 & .btn.primary[aria-disabled] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
+& .btn.primary[aria-busy] { background: var(--acc); color: var(--acc-ink); opacity: .6; }
 & .btn.primary:not([aria-disabled]):hover { filter: brightness(1.06); }
 & .ed-grow { flex: 1; }
 & .ed-label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
@@ -132,7 +133,6 @@ const rules = String.raw`
 & .ed-stage-place { position: relative; height: var(--stage-high); }
 & .ed-stage { position: absolute; inset: 0; }
 & .ed-stage.ed-away { visibility: hidden; }
-&.ed-held .ed-stage { pointer-events: none; }   /* (a page of its own: another finger on it wouldn't be heard of here) */
 & .ed-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); background: radial-gradient(120px 30px at 50% 84%, var(--floor), transparent 70%), var(--stage); }
 & .ed-cover span { max-width: 24ch; }
 & .ed-plays { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--line); }
@@ -176,6 +176,7 @@ const rules = String.raw`
 & .ed-ready .ed-label { margin-inline-end: 6px; }
 & .ed-kindof svg { width: 20px; height: 20px; }
 & .ed-tint { margin-inline-start: auto; }
+& .ed-both { padding-bottom: 4px; }
 & .ed-switch .labeled { display: flex; min-height: var(--ctl); color: var(--ink); }
 & .ed-switch .labeled-text { line-height: 1.3; }
 & .ed-switch small { display: block; font-size: 12px; color: var(--muted); }
@@ -268,6 +269,7 @@ const rules = String.raw`
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
   & .ed-back span:not(.ic) { display: none; }
+  & .ed-state.ed-bad { flex: none; }   /* (the name makes room for it) */
   & .ed-state:not(.ed-bad) .ed-state-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   & .ed-body { --stage-high: 112px; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 24px; overflow: auto; }
   & .ed-body > * { flex: none; }

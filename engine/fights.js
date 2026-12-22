@@ -56,8 +56,7 @@ import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
 import { inTurn } from './arms.js';
-import { playNow } from './plays.js';
-import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
+import { attackWith, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
 
 // ---------- the look of it ----------
 // The anger mark that pops up when it picks a fight, and a question mark when its fight is called off.
@@ -106,9 +105,8 @@ const SHOT = 160;              // ... and how far it can shoot
 const LONGEST = 20000;         // ms of fighting before it's decided on hits left
 
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
-// ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
-// for it (plays.js). One whose own attack is made of several moves keeps those in a duel.
-export const rangeOf = me => ((movesOf(me) || !playNow(me, 'attack')) && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
+// ability: arrows, fireballs, beams, skulls, a tongue...), else up close.
+export const rangeOf = me => (ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
 
 const half = me => (me.shape.bw / 2) * me.s;
 const height = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -497,7 +495,7 @@ async function strike(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), toward = Math.sign(foe.x - me.x) || 1, gap = gapBetween(me, foe);
   g.tempo = f.tempo;
   if (rangeOf(me) === 'near' && gap > (STRIKE_GAP + 1) * env.S && gap <= REACH * env.S) await nudge(g, toward * (gap - STRIKE_GAP * env.S), 1, 200, D);
-  const m = pickMove(D, me, foe), S = standIn(D, me, foe), attack = m ? null : attackOf(me);   // (what S was made for: its skin can change before the blow)
+  const m = pickMove(D, me, foe), S = standIn(D, me, foe);
   if (m) Object.assign(S, { reach: m.reach, power: m.power });
   f.attack = S;
   try {
@@ -505,7 +503,7 @@ async function strike(D, g) {
     pulse(me, 'squash');
     fx.star(me.x + toward * half(me), me.y - height(me) * 0.6, 300);
     await wait(rand(120, 220), g);
-    await (m ? m.move.attack(g, S) : attack(g, S));
+    await (m ? m.move.attack(g, S) : attackWith(attackStyle(me.design))(g, S));
   } finally {
     S.done = true;
     f.attack = null;

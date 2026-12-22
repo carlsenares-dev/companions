@@ -288,10 +288,9 @@ const RULES = {
     const wide = BLOB.map(row => `...${row}...`), arms = (squares, boxes) => { const got = made(drawing(put(wide, ...squares), { arms: marked(...boxes) })); return { ...got.design.body.arms, notes: got.notes }; };
     assert.deepEqual(arms([[1, 3, 'AA'], [13, 3, 'AA']], [[1, 3, 2, 3], [13, 3, 14, 3]]), { row: 3, color: '#808080', notes: [] });
     assert.deepEqual(arms([[1, 2, 'AB'], [1, 3, 'AA'], [13, 2, 'BA'], [13, 3, 'AA']], [[1, 2, 2, 3], [13, 2, 14, 3]]), { style: 'block', row: 2, width: 2, length: 2, art: ['BA', 'AA'], notes: [] });
-    assert.deepEqual(arms([[0, 2, 'KAA'], [13, 2, 'AAK']], [[0, 2, 2, 2], [13, 2, 15, 2]]), { style: 'block', row: 2, width: 1, length: 3, art: ['A', 'A', 'K'], notes: ['arms-hang'] });
-    const alone = arms([[13, 2, 'A'], [13, 3, 'A']], [[13, 2, 13, 3]]);
-    assert.deepEqual([alone.art, alone.artR], [['.', '.'], ['A', 'A']]);
-    assert.deepEqual([arms([[2, 1, 'A'], [13, 3, 'A']], [[2, 1, 2, 1], [13, 3, 13, 3]])].map(a => [a.row, a.notes]), [[2, ['arms-height']]]);
+    assert.deepEqual(arms([[0, 2, 'KAA'], [13, 2, 'AAK']], [[0, 2, 2, 2], [13, 2, 15, 2]]), { style: 'block', row: 2, width: 1, length: 3, rest: 'hold', art: ['A', 'A', 'K'], notes: [] });
+    assert.deepEqual(arms([[13, 2, 'A'], [13, 3, 'A']], [[13, 2, 13, 3]]), { style: 'block', row: 2, width: 1, length: 2, art: ['A', 'A'], only: 'right', notes: [] });
+    assert.deepEqual(arms([[2, 1, 'A'], [13, 3, 'A']], [[2, 1, 2, 1], [13, 3, 13, 3]]), { style: 'block', row: 1, width: 1, length: 1, art: ['A'], right: { row: 3 }, notes: [] });
   },
   'an arm turns at the dot': () => {
     const rows = put(BLOB.map(row => `..${row}..`), [0, 2, 'AA'], [0, 3, 'AA'], [0, 4, 'AA'], [12, 2, 'AA'], [12, 3, 'AA'], [12, 4, 'AA']), boxes = [[0, 2, 1, 4], [12, 2, 13, 4]];
@@ -637,7 +636,7 @@ test('an eye that is found is never larger than one can be, and looking for them
 });
 test('on our own companions the guesses are as often right as maker/guess.js says', t => {
   const got = measureGuesses(), right = Object.fromEntries(Object.entries(got).map(([what, { exact, near, wrong, none }]) => [what, [exact, near, wrong.length - none, none]]));
-  assert.deepEqual(right, { eyes: [74, 35, 14, 0], legs: [85, 0, 5, 0], noLegs: [35, 0, 9, 0], arms: [16, 7, 1, 18], noArms: [89, 0, 3, 0], head: [53, 51, 19, 0] },
+  assert.deepEqual(right, { eyes: [67, 32, 13, 0], legs: [75, 0, 6, 0], noLegs: [31, 0, 10, 0], arms: [16, 7, 1, 19], noArms: [76, 0, 3, 0], head: [50, 46, 15, 0] },
     'exact, within one square, wrong, not found: a new companion or a better guess changes them, here and in the head of maker/guess.js');
   t.diagnostic(JSON.stringify(right));
 });

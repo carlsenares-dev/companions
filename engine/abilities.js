@@ -30,11 +30,10 @@ export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
 const WALKS = new Set(['walk', 'profile', 'hop', 'fly', 'roll', 'none']);   // the engine's own walk styles
 const loaded = new Map();
 
-// The abilities a design names that aren't built into the engine. (A name with a dot is an animation of its own, registered
-// from its design: withPlays in plays.js. There is no file for it.)
+// The abilities a design names that aren't built into the engine.
 export function abilityNames(design) {
   const m = design.moves || {};
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name));
 }
 
 export async function loadAbilities(designs) {

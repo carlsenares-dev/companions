@@ -3,9 +3,11 @@
 // with none the check fails. Nothing shows on the screen. The parts are in tools/webkit/editor.js:
 //   mouse, finger, keyboard   from the first question to a companion that moves, and what each hand does
 //   eyes, marks, ready   clicking its eyes, frames around its arms and legs, adding some, and where its hat sits
+//   sides    "Both sides at once": the switch, the button and the key are one, and off, each arm goes alone
 //   figures  the five drawings of tools/maker/, made from an empty grid
 //   shapes   starting from one of them (maker/shapes.json)
 //   strokes, undo, tools, colors, side, words   what somebody does with it, and what it says
+//   squishy  the switch: the companion beside it hops, flatter and taller only while it's on, for each kind of body
 //   meanwhile   everything that can happen in the middle of a stroke     late   checks that answer late
 //   held     a real mouse, and in Chrome real fingers: what only the browser itself can do
 //   sizes    every size of the window, light and dark: nothing cut off, nothing covered
@@ -22,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'ready', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'colors', 'side', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'colors', 'side', 'squishy', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
@@ -45,8 +47,10 @@ function talkTo(child) {
 // What the page asks for with a mouse or fingers: { type, x, y } or { type, fingers: [[x, y], ...] }. To end, no finger
 // means all of them, and [x, y, which] only that one (1: the second).
 let use = null;
-async function hand({ type, x, y, fingers }) {
-  if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
+// { key }: a key of the keyboard, pressed and let go.
+async function hand({ type, x, y, fingers, key, code }) {
+  if (key) for (const way of ['rawKeyDown', 'keyUp']) await use('Input.dispatchKeyEvent', { type: way, key, code: key, windowsVirtualKeyCode: code });
+  else if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
   else await use('Input.dispatchMouseEvent', { type: { down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' }[type], x, y, button: 'left', buttons: type === 'up' ? 0 : 1, clickCount: 1 });
 }
 let handIn;

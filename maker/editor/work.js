@@ -39,13 +39,16 @@ const isFar = by => by.some(v => v !== 0);
 export function createWork({ source, name = '' }, { kept = () => {}, changed = () => {}, release = () => {} } = {}) {
   const history = createHistory({ source, name }), now = () => history.now();
   let view = 'front', tool = 'pencil', tip = 1, color = colorsIn(source)[0]?.[1].toLowerCase() ?? STARTER[10];
-  const mirror = { front: !source.faces, side: false };        // (seen from the side nothing has two halves alike)
+  // Whether both sides are done at once. (Seen from the side nothing has two halves alike.) One state: the button, its key and the
+  // switch beside the eyes, arms and legs all go through DOES.mirror, and everything that has another half asks here.
+  const mirror = { front: !source.faces, side: false };
   let turned = new WeakMap();                                  // a step that turned the front's mirror by itself -> { from, to }
   let mixed = [], last = [];                                   // colors somebody mixed that aren't drawn yet, and the last ones used
   let selection = null;                                        // the box that is selected, while nothing about it is open
   let open = null, closed = false;                             // open: { kind, ... }, see ENDS
   let about = null, aim = null, mark = null, hat = false;      // (see above); the id of the mark that is taken; whether the hat's line shows
   let eyed = null;                                             // the step that gave it its eyes, for the preview to blink once
+  let plays = null;                                            // { key, about }: the move somebody is to see of the step they just made, once; none after an Undo or a Redo
   // Said until something else is done. question: { about: 'edge', edge, n, lost, cut }, { about: 'side' } or { about: 'eye',
   // boxes }, with what `yes` does. message: { at: 'top' | 'colors' | 'locked' | 'marks', key, vars }.
   let question = null, asked = null, message = null;
@@ -78,10 +81,11 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     // A press beside a selection only gives it up; without one it selects the square it was on.
     frame({ box, corner, had }) { selection = box ?? (had ? null : boxBetween(corner, corner, size())); },
     float({ box, by }) { selection = boxMoved(box, by, size()); keep(moved(now().source, view, box, by)); },
-    color({ letter, was, to, of }) {
-      if (to === was) return;
+    color(one) {
+      const { letter, to, of, which } = one;
+      if (!isAnother(one)) return;
       uses(to);
-      if (of) { keep(tinted(now().source, view, of, to)); return; }
+      if (of) { keep(tinted(now().source, view, of, to, which)); return; }
       if (letter) { keep(recolored(now().source, letter, to)); return; }
       mixed = [to, ...mixed.filter(one => one !== to)].slice(0, LAST);
       if (!PAINTS.includes(tool)) take('pencil');
@@ -129,9 +133,11 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     changed();
     return true;
   }
-  // The window went to the back or got another size, or another finger touched something. (A chooser in which nothing is
-  // changed yet stays: somebody may be fetching the code of a color from another window.)
-  function leave() { release(); if (open?.kind !== 'color' || open.to !== open.was) end(); }
+  // For whoever wants all there is. (A chooser in which nothing is changed yet stays: there is nothing in it, and somebody
+  // may be fetching the code of a color from another window.)
+  function settle() { if (open?.kind !== 'color' || isAnother(open)) end(); }
+  // The window went to the back or got another size, or another finger touched something.
+  function leave() { release(); settle(); }
 
   function close() { release(); finish(); closed = true; }
 
@@ -200,8 +206,12 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   }
 
   // ---------- marks ----------
+  // Whether a mark's other half goes along. Ready arms are the same two in both views, so from the side it's what holds in front.
+  const inPairs = id => (partOf(id) === 'arms' && drawn()?.arms.how === 'added' ? mirror.front : mirror[view]);
+  // Which of the ready arms a color is for: the one that is taken hold of, or from the side the one that is seen; null: both.
+  const armTinted = () => (about !== 'arms' || mirror.front ? null : mark?.startsWith('arms:') ? Number(mark.split(':')[1]) : view === 'side' ? 0 : null);
   function drag(from, by) {
-    const next = (open.way ? markSized(from, view, open.id, open.way, by, mirror[view]) : markMoved(from, view, open.id, by, mirror[view]));
+    const pair = inPairs(open.id), next = open.way ? markSized(from, view, open.id, open.way, by, pair) : markMoved(from, view, open.id, by, pair);
     if (next === open.next) return;
     const was = canUndo();
     open.next = next;
@@ -212,8 +222,10 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   function eye(square, last = square) {
     if (aim !== 'eye' || !drawn()) return;
     const { art } = drawn(), found = couldBeEye(art, square) ? eyeAt(art, square) : null, got = found && isInside(middle(last), found.box) ? found : null;
-    if (!got) message = { at: 'marks', key: 'noEye' }; else if (got.sure) taken(got);
-    else question = { about: 'eye', boxes: [got.box, got.twin].filter(Boolean), does: () => taken(got) };
+    // (One side alone: only the one that was clicked.)
+    const eyes = got && view === 'front' && !mirror.front ? { ...got, twin: null } : got;
+    if (!eyes) message = { at: 'marks', key: 'noEye' }; else if (eyes.sure) taken(eyes);
+    else question = { about: 'eye', boxes: [eyes.box, eyes.twin].filter(Boolean), does: () => taken(eyes) };
   }
   const marks = () => { const of = (trial() ?? now()).source; return [...(about ? marksOf(of, view, about) : []), ...(hat && drawn() ? marksOf(of, view, 'head') : [])]; };
 
@@ -268,18 +280,22 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   }
 
   // ---------- a color that is being changed, a name that is being typed ----------
-  function mix(to) { if (open?.kind !== 'color' || open.to === to) return; const was = canUndo(); open.to = to; open.trial = null; if (!open.of) color = to; changed(was === canUndo() ? 'color' : undefined); }
+  // Whether the color that is open changes something: it's another one, or it was picked for two arms of which only one has it.
+  const isAnother = ({ to, was, two, picked }) => to !== was || !!(two && picked);
+  // picked: false when a chooser only goes back to where it began.
+  function mix(to, picked = true) { if (open?.kind !== 'color' || (open.to === to && !!open.picked === picked)) return; const was = canUndo(); open.to = to; open.picked = picked; open.trial = null; if (!open.of) color = to; changed(was === canUndo() ? 'color' : undefined); }
   // The drawing with the color or the mark that is being changed, worked out from the newest step; null when nothing is different.
   function trial() {
     if (open?.kind === 'mark') return open.next === now().source ? null : open.trial?.source === open.next ? open.trial : (open.trial = { source: open.next, name: now().name });
-    if (open?.kind !== 'color' || !(open.letter || open.of) || open.to === open.was) return null;
-    return (open.trial ??= { source: open.of ? tinted(now().source, view, open.of, open.to) : recolored(now().source, open.letter, open.to), name: now().name });
+    if (open?.kind !== 'color' || !(open.letter || open.of) || !isAnother(open)) return null;
+    return (open.trial ??= { source: open.of ? tinted(now().source, view, open.of, open.to, open.which) : recolored(now().source, open.letter, open.to), name: now().name });
   }
   function typing(text) { if (open?.kind !== 'name') act(() => { open = { kind: 'name', to: text }; }); else open.to = text; }
 
   // ---------- everything else ----------
   function jump(to) {
     const was = now().source;
+    plays = null;
     to();
     const next = now().source;
     selection = null;
@@ -330,7 +346,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
       if (lost || gone) question = { about: 'edge', edge, n, lost, cut: gone, does }; else does();
     },
     kind(next) { leaveMarks(); const changedTo = setKind(now().source, next); keep(['front', 'side'].reduce((of, one) => foundAgain(of, one), changedTo)); },
-    firm(on) { keep(setFirm(now().source, on)); },
+    firm(on) { const was = now(); keep(setFirm(was.source, on)); if (now() !== was) plays = { key: 'hop', about: now() }; },
     faces(on) { aim = mark = null; const does = () => { selection = null; if (on) view = 'front'; turn(!on, setFacing(now().source, on)); }; if (on) withoutSide(does); else does(); },
     side(from) {
       aim = mark = null;
@@ -356,10 +372,10 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     hold(id) { if (id === null || marks().some(one => one.id === id)) mark = id; },
     ready(kind) { if (!drawn() || !about) return; aim = mark = null; const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; keepMarks(added(now().source, view, about, kind), about); if (stays) message = { at: 'marks', key: `stay.${otherName()}.${about}` }; },
     // The color of the ready ones.
-    tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const was = colorOf(value); open = { kind: 'color', letter: null, of: about, was, to: was, before: color, trial: null }; },
+    tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const which = armTinted(), was = colorOf(value, which ?? 0); open = { kind: 'color', letter: null, of: about, which, two: which === null && was !== colorOf(value, 1), was, to: was, before: color, trial: null }; },
     none(part = about) { if (!drawn() || !part) return; aim = mark = null; keep(without(now().source, view, part)); },
     find() { if (!drawn() || !about) return; mark = null; if (about === 'eyes') aim = 'eye'; else { aim = null; keep(lookedFor(now().source, view, about)); } },
-    away(id = mark) { if (!id || !drawn()) return; keep(markGone(now().source, view, id, mirror[view])); mark = null; },
+    away(id = mark) { if (!id || !drawn()) return; keep(markGone(now().source, view, id, inPairs(id))); mark = null; },
     hat(on) { hat = !!on; if (mark === 'head') mark = null; },
   };
   const otherName = () => (view === 'front' ? 'side' : 'front'), otherView = () => viewOf(now().source, otherName());
@@ -367,7 +383,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   return {
     ...Object.fromEntries(Object.entries(DOES).map(([one, does]) => [one, (...args) => act(() => does(...args))])),
     actions: Object.keys(DOES),
-    down, move: goOn, up, nudge, confirm, reach, empty, mix, typing, end, takeBack, leave, close,
+    down, move: goOn, up, nudge, confirm, reach, empty, mix, typing, end, settle, takeBack, leave, close,
     now, can: () => ({ undo: canUndo(), redo: history.can().redo }), drawn, size, selected, trial, madeSide,
     open: kind => (open?.kind === kind ? open : null),
     isOpen: () => !!open,
@@ -380,8 +396,10 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
       const own = colorsIn((trial() ?? now()).source), has = new Set(own.map(([, one]) => one.toLowerCase()));
       return { own, mixed: mixed.filter(one => !has.has(one)), last, chosen: color };
     },
-    // The marks there are to take hold of, [] when nothing is open: see marksOf. eyed: see above.
-    marks, eyed: () => eyed,
+    // The marks there are to take hold of, [] when nothing is open: see marksOf. eyed, plays: see above.
+    marks, eyed: () => eyed, plays: () => plays,
+    // The color of the ready ones that are open, or null: of the arm that would get another one.
+    tinting: () => { const value = drawn()?.[about]; return value?.how === 'added' ? colorOf(value, armTinted() ?? 0) : null; },
     state: () => ({ view, tool, tip, color, mirror: mirror[view], about, aim, mark: mark && marks().some(one => one.id === mark) ? mark : null, hat, question, message }),
   };
 }

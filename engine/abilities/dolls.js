@@ -26,6 +26,7 @@ const DOLLS = [
 ];
 export const PIP = 3;
 export const tallOf = i => DOLLS[i].up + DOLLS[i].low;
+export const wideOf = i => DOLLS[i].w;
 // In a row by size: where each stands, its pixels from the middle of the big one. ROW: how far that goes.
 export const SPOT = [0, 15, 27, 36], ROW = 32;
 const HIGH = [0, 13, 11, 13];             // how high each jumps when it gets out (its pixels)

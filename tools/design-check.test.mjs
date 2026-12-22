@@ -8,10 +8,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { cleanDesign, DesignError, LIMITS, NAMES, NEEDS, COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS } from '../engine/design-check.js';
 import { MADE_MOVES, MADE_DEFAULTS } from '../engine/made-moves.js';
 import { ACTIONS } from '../engine/catalog.js';
-import { clickable } from '../engine/clickable.js';
 import { OUTFITS } from '../engine/outfits.js';
-import { lookFor } from '../engine/skins.js';
-import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, WALK, art, change, frozen, get, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
+import { CAREFUL, FAR_OUT, FULL, HARMFUL, LEGS, art, change, frozen, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
 
 const companions = new URL('../companions/', import.meta.url);
 const ours = readdirSync(companions, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => JSON.parse(readFileSync(new URL(`${d.name}/design.json`, companions), 'utf8')));
@@ -34,20 +32,10 @@ test('every design of ours comes out as it is, without a note', () => {
 test('one of ours, cleaned as if somebody had made it, is clean', () => {
   for (const design of ours) {
     let once;
-    try { once = clean(design).design; } catch (e) { assert.ok(e instanceof DesignError, `${design.id}: ${e.stack}`); continue; }   // (Clawd has no drawing, two use letters only ours have, one has too many drawings)
+    try { once = clean(design).design; } catch (e) { assert.ok(e instanceof DesignError, `${design.id}: ${e.stack}`); continue; }   // (Clawd has no drawing, one uses Greek letters)
     const { design: twice, notes } = clean(once);
     assert.deepEqual([twice, notes], [once, []], design.id);
   }
-});
-
-test('what only our own designs can have: signs as letters, a part that stays level, more drawings than a file may hold', () => {
-  const design = plain(), look = design.body.art, letter = look.join('').match(/[^.]/)[0], signs = look.map(row => row.replaceAll(letter, '['));
-  refuses({ ...design, body: { ...design.body, art: signs, palette: { ...design.body.palette, '[': '#112233' } } }, 'drawing');
-  const level = { at: [1, 1], turns: [letter] }, one = { ...design, body: { ...design.body, level } };
-  assert.deepEqual([clean(one).design.body.level, cleanDesign(one, { made: false }).design.body.level], [undefined, level]);
-  const many = { ...design, skins: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`s${i}`, { label: 'S', body: { variants: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`l${k}`, { art: look.map(row => row) }])) } }])) };
-  refuses(many, 'big');
-  assert.deepEqual(cleanDesign(many, { made: false }).notes, []);
 });
 
 test('nothing that comes out belongs to what went in', () => {
@@ -245,7 +233,6 @@ for (const key of ['body.variants', 'body.sized']) kinds(key, [5, [], null]);
 kinds('body.variants.duck.art', [...DRAWINGS, BLANK], { gone: 'body.variants.duck' }); right.push(['body.variants.duck.art', art(48, 48)]);
 kinds('body.side.variants.duck.art', [...DRAWINGS, BLANK], { gone: 'body.side.variants.duck' });
 for (const look of ['body.variants.flap', 'body.side.variants.flap', 'body.side.left.variants.flap']) {
-  kinds(`${look}.hanging`, [true, null, 0, {}, { parts: [] }]);
   kinds(`${look}.art`, DRAWINGS, { gone: look.includes('left') ? 'body.side.left.variants' : look }); kinds(`${look}.arms`, [true, null, 0]); kinds(`${look}.eyes`, [5, [[1]], [[10, 1]], Array(9).fill([1, 1]), null]); right.push([`${look}.eyes`, []]);
 }
 for (const sized of ['body.sized', 'body.side.sized', 'body.side.left.sized']) {
@@ -313,236 +300,6 @@ test('every field has its line in that list', () => {
   const same = path => path.replace(/^skins\.\w+\.body\./, 'body.').replace(/^skins\.robin\.items\./, 'items.').replace(/side\.left\.(variants|sized)/, 'side.$1').replace(/side\.variants\.flap\.(?!tail)/, 'variants.flap.').replace(/items\.\w+/, 'items.shield');
   const missing = all(FULL).filter(path => !checked(path) && !checked(same(path)) && !/^(name|shapes|body|body\.(art|kind|palette)|moves\.(walk|sleep|attack))$|^shapes\.|palette\.|variants\.\w+$|colors(\.\w)?$|opacity|tones|side\.hat|hat$|closed\.|gaze\.|frames|\d+x\d+$|does\.|^skins\.\w+$|\.label$/.test(path));
   assert.deepEqual(missing, []);
-});
-
-// ---------- animations of its own ----------
-// Whatever is wrong with one, or with one of its pictures: all of it goes, with a note, and nothing else.
-const withoutPlay = id => { const left = looks => Object.fromEntries(Object.entries(looks).filter(([key]) => !key.startsWith(id))); return harm({ plays: PLAYED.plays.filter(play => play.id !== id), 'body.variants': left(PLAYED.body.variants), 'body.side.variants': left(PLAYED.body.side.variants) }, PLAYED); };
-const wrongPlay = (id, path, value) => {
-  const say = `${path} = ${JSON.stringify(value)?.slice(0, 80)}`, { design, notes } = clean(change(PLAYED, path, value));
-  assert.deepEqual(design, withoutPlay(id), say);
-  assert.ok(paths(notes).includes('wrong plays.*') && notes.every(n => /^(plays|body\.(side\.)?variants)\.\*$/.test(n.path)), `${say}: ${paths(notes)}`);
-};
-const rightPlay = (path, value) => { const design = change(PLAYED, path, value), out = clean(design); assert.deepEqual([paths(out.notes), out.design], [[], design], `${path} = ${JSON.stringify(value).slice(0, 80)}`); };
-const BAD_NUMBERS = ['5', null, [5], {}, true, JSON.parse('1e999'), JSON.parse('-1e999'), 1e9, -1];
-
-test('animations of its own come out whole', () => {
-  const { design, notes } = clean(PLAYED);
-  assert.deepEqual([notes, design], [[], PLAYED]);
-  assert.deepEqual(clean({ ...plain(), plays: [] }).design.plays, []);
-  assert.equal(clean(plain()).design.plays, undefined);
-  assert.deepEqual(paths(cleanDesign({ ...ours[0], plays: [] }, { made: false }).notes), ['dropped plays'], 'none of ours has any in its file');
-});
-
-test('each field of an animation: wrong, out of its range or missing, and it is left out whole', () => {
-  PLAYED.plays.forEach(({ id, as, view, steps }, i) => {
-    const at = `plays.${i}`, [first] = steps, more = look => [...steps, [look, 100]];
-    for (const v of [5, null, [], {}, 'play']) wrongPlay(id, at, v);
-    for (const v of [...PATTERNS, 'my-', 'my-7hq2m0c4ztp', 'my-7HQ2M0C4ZTPE', 'my-7hq2m0c4ztpee', undefined]) wrongPlay(id, `${at}.id`, v);
-    for (const v of [...PATTERNS, 'hop', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);
-    for (const v of [...PATTERNS, 'back', 'left', view === 'side' ? 'front' : 'side', undefined]) wrongPlay(id, `${at}.view`, v);
-    for (const v of [0, 1, 'yes', null, [true]]) wrongPlay(id, `${at}.back`, v);
-    assert.deepEqual(clean(change(PLAYED, `${at}.back`, false)), clean(change(PLAYED, `${at}.back`, undefined)), 'only forwards, as without it');
-    for (const v of [5, null, [], {}, 'x', [first, null], [first, first[0]], [first, [...first, 1]], [first, [first[0]]], more('duck'), more('flap'), more(''), more(null), more('my-nothere00001-0'), more('__proto__'), more('constructor'),
-      more(`${id}-7`), more(`${id}-00`), more(`${id}-24`), more(`${id}-`), more(`${id}-x`), more(`${id}-0 `), Array(25).fill([first[0], 80]), undefined]) wrongPlay(id, `${at}.steps`, v);
-    for (const v of [79, 5001, 100.5, ...BAD_NUMBERS]) wrongPlay(id, `${at}.steps.1.1`, v);
-    rightPlay(`${at}.steps.1.1`, 80); rightPlay(`${at}.steps`, Array.from({ length: 24 }, (_, n) => [steps[n % 2][0], 80]));
-    for (const v of [5, null, '', ' \u202E ', undefined]) assert.deepEqual(clean(change(PLAYED, `${at}.label`, v)).design, change(PLAYED, `${at}.label`, 'Unnamed'), `label ${v}`);
-    for (const look of new Set(steps.map(([name]) => name))) {
-      const all = view === 'side' ? 'body.side.variants' : 'body.variants', pic = `${all}.${look}`, { art: rows } = get(PLAYED, all)[look], w = rows[0].length, h = rows.length;
-      for (const v of [5, null, [], {}, undefined]) wrongPlay(id, pic, v);
-      // (Nothing to see in it, or of another size than the others.)
-      for (const v of [...DRAWINGS, art(w, h, '.'), [...art(w, h - 1, '.'), `KKK${'.'.repeat(w - 3)}`], art(w, h + 1), art(w + 2, h), undefined]) wrongPlay(id, `${pic}.art`, v);
-      for (const v of [true, null, 0, undefined]) { wrongPlay(id, `${pic}.arms`, v); wrongPlay(id, `${pic}.hanging`, v); if (view === 'side') wrongPlay(id, `${pic}.tail`, v); }
-      for (const v of [[1], null, {}, 'x', false, undefined]) wrongPlay(id, `${pic}.legs`, v);
-      for (const v of [5, null, {}, [[1]], [[-1, 0]], [[w, 0]], [[0, h]], Array(9).fill([1, 1])]) wrongPlay(id, `${pic}.eyes`, v);
-      for (const v of [5, null, [], {}, { cols: [3, 2] }, { cols: [1, 99] }, { cols: [1, 2], top: 99 }]) wrongPlay(id, `${pic}.head`, v);
-      rightPlay(`${pic}.eyes`, []); rightPlay(`${pic}.eyes`, [[0, 0], [w - 1, h - 1]]);
-      // What no picture has goes by itself.
-      for (const [field, v] of [['behind', [[0, 0, ['K']]]], ['neck', {}], ['hat', { head: { cols: [1, 2] } }], ['beak', [1, 1]], ['nothere', 5], ...(view === 'side' ? [] : [['tail', false]])]) {
-        const out = clean(change(PLAYED, `${pic}.${field}`, v));
-        assert.deepEqual([out.design, paths(out.notes)], [PLAYED, ['unknown plays.*.*']], `${pic}.${field}`);
-      }
-    }
-  });
-  for (const v of [1.9, 96.1, ...BAD_NUMBERS, undefined]) wrongPlay(WALK, 'plays.0.stride', v);
-  for (const v of [0, 21, 1.5, ...BAD_NUMBERS, undefined]) wrongPlay(DANCE, 'plays.1.times', v);
-  for (const v of [2, 0.5, 23, 24, ...BAD_NUMBERS, undefined]) wrongPlay(BITE, 'plays.2.hit', v);
-  for (const [path, v] of [['plays.0.stride', 2], ['plays.0.stride', 96], ['plays.1.times', 1], ['plays.1.times', 20], ['plays.2.hit', 0]]) rightPlay(path, v);
-  wrongPlay(WALK, 'plays.0.steps', PLAYED.plays[0].steps.slice(0, 1));
-  // A number that only another kind has, and a field nobody knows (in which skins one of ours rests is never in a file).
-  for (const [field, v, note] of [['stride', 4, 'dropped plays.*.stride'], ['hit', 1, 'dropped plays.*.hit'], ['notIn', ['original'], 'unknown plays.*.*'], ['nothere', 1, 'unknown plays.*.*']]) {
-    const out = clean(change(PLAYED, `plays.1.${field}`, v));
-    assert.deepEqual([out.design, paths(out.notes)], [PLAYED, [note]]);
-  }
-});
-
-test('how long an animation takes, there and back', () => {
-  const steps = ms => PLAYED.plays[1].steps.map(([look]) => [look, ms]);
-  // Three pictures there and back are four, five times: 20 seconds at most.
-  rightPlay('plays.1', { ...PLAYED.plays[1], times: 5, steps: steps(1000) });
-  wrongPlay(DANCE, 'plays.1', { ...PLAYED.plays[1], times: 5, steps: steps(1001) });
-  const { back, ...once } = PLAYED.plays[1];
-  rightPlay('plays.1', { ...once, times: 5, steps: steps(1333) });
-  // An attack takes 10 seconds at most.
-  const bite = ms => ({ ...PLAYED.plays[2], back: true, steps: [0, 1, 0].map(n => [`${BITE}-${n}`, ms]) });
-  rightPlay('plays.2', bite(2500)); wrongPlay(BITE, 'plays.2', bite(2501));
-});
-
-// A design with one animation of `n` pictures of w x h, and what else is said about it.
-const playing = (as, view, [w, h], { more = {}, n = 2, id = 'my-000000000001', play = {}, letter = 'K', ...rest } = {}) => {
-  const looks = Object.fromEntries(Array.from({ length: n }, (_, i) => [`${id}-${i}`, { art: art(w, h, letter), arms: false, legs: [], hanging: false, ...(view === 'side' && { tail: false }) }]));
-  const base = JSON.parse(JSON.stringify(plain({ more: { side: { art: art(8, 10) }, ...more }, ...rest })));
-  if (view === 'side') base.body.side = { ...base.body.side, variants: { ...base.body.side?.variants, ...looks } }; else base.body.variants = { ...base.body.variants, ...looks };
-  return { ...base, plays: [{ id, label: 'One', as, view, ...{ walk: { stride: 3 }, idle: { times: 1 }, attack: { hit: 0 } }[as], steps: Object.keys(looks).map(look => [look, 100]), ...play }] };
-};
-const HOVERS = { legs: { style: 'none', length: 3 } };
-
-test('an animation fits the body: its kind, its side view, and where its middle is', () => {
-  const plays = design => { const out = clean(design); assert.equal(!!out.design.plays?.length, !out.notes.length); assert.equal(JSON.stringify(out.design).includes('my-'), !!out.design.plays?.length, 'none of its pictures stays without it'); return out.design.plays?.length ?? 0; };
-  for (const [as, view, size, more, fits] of [
-    ['walk', 'front', [10, 10], {}, 1], ['walk', 'front', [10, 10], HOVERS, 0], ['walk', 'front', [10, 10], { legs: undefined }, 1], ['fly', 'front', [10, 10], {}, 0],
-    // As wide in odd or even as the main drawing of its view, up to 48 x 48.
-    ['sleep', 'front', [11, 10], {}, 0], ['sleep', 'front', [48, 48], {}, 1], ['sleep', 'front', [50, 10], {}, 0], ['sleep', 'front', [10, 49], {}, 0], ['sleep', 'side', [12, 3], {}, 1], ['sleep', 'side', [12, 3], { side: { art: art(9, 10) } }, 0], ['sleep', 'side', [13, 3], { side: { art: art(9, 10) } }, 1],
-    // Up in the air exactly as large.
-    ['fly', 'front', [10, 10], HOVERS, 1], ['fly', 'front', [12, 10], HOVERS, 0], ['fly', 'front', [10, 11], HOVERS, 0], ['fly', 'side', [8, 10], HOVERS, 1], ['fly', 'side', [10, 10], HOVERS, 0],
-    // Without a side view there's nothing it could stand for.
-    ['sleep', 'side', [10, 10], { side: undefined }, 0],
-  ]) assert.equal(plays(playing(as, view, size, { more })), fits, `${as}, ${view}, ${size}, ${JSON.stringify(more).slice(0, 60)}`);
-});
-
-test('how many: one of each kind, twelve for now and then, one with an id, as many looks as before', () => {
-  const join = designs => designs.reduce((all, one) => ({ ...all, plays: [...all.plays, ...one.plays], body: { ...all.body, variants: { ...all.body.variants, ...one.body.variants } } }));
-  const many = (as, n, from = 0, pictures = 2) => Array.from({ length: n }, (_, i) => playing(as, 'front', [10, 10], { id: `my-${String(from + i).padStart(12, '0')}`, n: pictures }));
-  const kept = design => { const { design: out, notes } = clean(design); const looks = Object.keys(out.body.variants || {}).filter(key => key.startsWith('my-')); assert.deepEqual(new Set(looks), new Set((out.plays || []).flatMap(p => p.steps.map(([look]) => look)))); return [out.plays?.length ?? 0, paths(notes)]; };
-  assert.deepEqual(kept(join([...many('sleep', 2), ...many('walk', 2, 2)])), [2, ['limit plays.*', 'limit plays.*']]);
-  assert.deepEqual(kept(join([...many('idle', 12), ...many('sleep', 1, 12), ...many('attack', 1, 13)])), [14, []]);
-  assert.deepEqual(kept(join(many('idle', 13))), [12, ['limit plays.*']]);
-  assert.deepEqual(kept(join([...many('idle', 14), ...many('sleep', 2, 14), ...many('walk', 1, 16)])), [13, ['limit plays', ...Array(3).fill('limit plays.*')]], 'of more than sixteen the first ones');
-  assert.deepEqual(kept(join(many('idle', 5, 0, 12))), [4, ['limit plays.*']], '48 looks');
-  const one = playing('idle', 'front', [10, 10]);
-  assert.deepEqual(kept({ ...one, plays: [one.plays[0], { ...one.plays[0], label: 'Two' }] }), [1, ['wrong plays.*']]);
-  assert.deepEqual(clean({ ...one, plays: [one.plays[0], { ...one.plays[0], label: 'Two' }] }).design.plays[0].label, 'One');
-  // Not a list at all: the design stays, without any of them.
-  for (const plays of [5, null, {}, 'x']) assert.deepEqual(kept({ ...one, plays }), [0, ['wrong plays']]);
-});
-
-test('a look with the name of a picture that no animation has goes, wherever it is', () => {
-  const lost = 'my-lost00000001-0', look = { art: art(10, 10), arms: false, legs: [], hanging: false };
-  for (const path of [`body.variants.${lost}`, `body.side.variants.${lost}`, `body.side.left.variants.${lost}`]) {
-    const { design, notes } = clean(change(PLAYED, path, look));
-    assert.deepEqual([design, paths(notes)], [PLAYED, [`wrong ${path.replace(lost, '*')}`]]);
-  }
-  // Nor can a skin have one, or an idle animation show it.
-  const worn = clean(change(PLAYED, 'skins.robin.body.variants', { [`${DANCE}-0`]: look, flap: { arms: false } }));
-  assert.deepEqual([Object.keys(worn.design.skins.robin.body.variants), paths(worn.notes)], [['flap'], ['wrong skins.*.body.variants.*']]);
-  assert.equal(clean(change(PLAYED, 'body.cycle.variants', [`${DANCE}-0`])).design.body.cycle, undefined);
-  assert.equal(clean(change(PLAYED, 'body.eyes.wide', `${DANCE}-0`)).design.body.eyes.wide, undefined);
-});
-
-test('an animation that is left out costs the others nothing', () => {
-  // Two of 24 pictures of 48 x 48 are more than a design may have, one isn't.
-  const one = (id, more = {}) => playing('idle', 'front', [48, 48], { id, n: 24, play: { steps: Array.from({ length: 24 }, (_, i) => [`${id}-${i}`, 80]) }, ...more });
-  const A = 'my-00000000000a', B = 'my-00000000000b', both = (a, b) => ({ ...a, plays: [...a.plays, ...b.plays], body: { ...a.body, variants: { ...a.body.variants, ...b.body.variants } } });
-  const good = one(B), kept = design => clean(design).design.plays?.map(({ id }) => id);
-  assert.deepEqual(kept(good), [B]);
-  assert.throws(() => clean(both(one(A), good)), { code: 'big' });
-  // Left out as it's read, at its last picture.
-  const bad = one(A);
-  bad.body.variants[`${A}-23`].head = { cols: [2, 1], top: 0 };
-  assert.deepEqual([kept(both(bad, good)), kept(both(good, bad))], [[B], [B]]);
-  // Left out at the end, since a skin hides it.
-  const hidden = one(A, { letter: 'q', more: { palette: { K: '#3E8E5A', q: '#445566' } } });
-  assert.deepEqual(kept({ ...both(hidden, good), skins: { faint: { label: 'Faint', colors: { q: '#11223308' } } } }), [B]);
-});
-
-// q and r are painted, and t can't be seen.
-const HIDES = { K: '#3E8E5A', q: '#445566', r: '#665544', t: '#44556600' }, NONE_DRAWN = { style: 'none', at: [] };
-const hiding = {
-  'eyes shut': { eyes: { ...NONE_DRAWN, closed: { q: 't', r: 't' } } },
-  'eyes to the left': { eyes: { ...NONE_DRAWN, gaze: { left: { q: 't', r: 't' } } } },
-  'eyes to the right': { eyes: { ...NONE_DRAWN, gaze: { right: { q: 't', r: 't' } } } },
-  'a blink while it looks aside': { eyes: { ...NONE_DRAWN, closed: { q: 't' }, gaze: { left: { r: 't' } } } },
-  'a light that blinks': { blink: { letter: 'q', off: 't', period: 10000 }, eyes: { ...NONE_DRAWN, closed: { r: 't' } } },
-  'a light that flickers': { flicker: { every: 100, frames: [{ q: 'K' }, { q: 't', r: 't' }] } },
-  'one change after another': { blink: { letter: 'q', off: 'K', period: 10000 }, eyes: { ...NONE_DRAWN, closed: { K: 'r' } }, flicker: { every: 100, frames: [{ r: 't' }] } },
-  'a hat that comes off': { hat: { letters: 'qr', head: { cols: [1, 3], top: 0 } } },
-  'letters that change places when it is mirrored': { reads: ['qt'], eyes: { ...NONE_DRAWN, closed: { r: 't' } } },
-};
-for (const [how, more] of Object.entries(hiding)) test(`a picture that can vanish isn't kept: ${how}`, () => {
-  const kept = (rows, body, skins) => {
-    const design = playing('attack', 'side', [10, 10], { more: { palette: HIDES, eyes: NONE_DRAWN, ...body }, skins });
-    for (const [look] of design.plays[0].steps) design.body.side.variants[look].art = rows;
-    return clean(design).design.plays?.length ?? 0;
-  };
-  const vanishes = [...art(10, 5, 'q'), ...art(10, 5, 'r')], stays = [...vanishes.slice(1), 'qqqKKKKqqq'], worn = { shy: { label: 'Shy', body: more } };
-  // (Where K itself becomes r on the way, nothing stays.)
-  const steady = how === 'one change after another' ? 0 : 1;
-  assert.deepEqual([kept(vanishes, {}), kept(vanishes, more), kept(stays, more)], [1, 0, steady]);
-  assert.deepEqual([kept(vanishes, {}, worn), kept(stays, {}, worn)], [0, steady], 'in a skin');
-});
-
-// All of the picture is q, and what `more` and `skins` add decides how opaque that is drawn.
-const keeps = (more, skins) => {
-  const design = playing('attack', 'side', [10, 10], { letter: 'q', more: { palette: HIDES, eyes: NONE_DRAWN, ...more }, skins });
-  return (clean(design).design.plays?.length ?? 0) === 1;
-};
-const fades = { label: 'Fades', body: { blink: { letter: 'q', off: 't', period: 10000 } } };
-
-test('a see-through letter that a shared skin leaves as it is hides a picture there, one that it colors does not', () => {
-  assert.equal(keeps({}, { red: fades }), true, 'red paints it');
-  assert.equal(keeps({ keep: ['t'] }, { red: fades }), false, 'every skin keeps it');
-  assert.equal(keeps({ paint: ['K', 'q'] }, { red: fades }), false, 'it is not among what is painted');
-});
-
-test('a picture shows if it is opaque enough to be clicked', () => {
-  const place = { x: 0, y: 0, lift: 0, s: 4, rot: 0, pivot: 0, floor: Infinity, reach: Infinity, hold: 0 }, shown = [0.1, 0.2, 0.24, 0.25, 0.26, 0.8, 1];
-  const clicked = q => clickable([[0, 0, '@q']], lookFor(plain({ more: { palette: HIDES, opacity: { q } } })), 0, place).parts.length > 0;
-  assert.deepEqual(shown.map(q => keeps({ opacity: { q } })), shown.map(clicked));
-  assert.deepEqual(shown.map(clicked), [false, false, false, true, true, true, true]);
-  assert.deepEqual([keeps({}, { mist: { label: 'Mist', opacity: { q: 0.2 } } }), keeps({ opacity: { q: 0.2 } }, { solid: { label: 'Solid', opacity: {} } })], [false, false], 'in the design and in each skin');
-});
-
-test('how opaque a letter is said to be counts in place of what its own color says', () => {
-  assert.equal(keeps({ blink: fades.body.blink }), false);
-  assert.equal(keeps({ blink: fades.body.blink, opacity: { t: 0.8 } }), true);
-});
-
-test('one of ours keeps its own drawing as a picture, whatever its eyes and lights do', () => {
-  let some = 0;
-  for (const { plan, ...design } of ours) {
-    if (!design.body.art) continue;
-    const look = 'my-000000000001-0', body = { ...design.body, variants: { ...design.body.variants, [look]: { art: design.body.art, arms: false, legs: [], hanging: false } } };
-    let got;
-    try { got = clean({ ...design, body, plays: [{ id: look.slice(0, -2), label: 'One', as: 'sleep', view: 'front', steps: [[look, 100]] }] }).design; } catch (e) { assert.ok(['drawing', 'big'].includes(e.code), `${design.id}: ${e.stack}`); continue; }
-    assert.equal(got.plays?.length, 1, design.id);
-    some++;
-  }
-  assert.ok(some > 100, `${some} of them`);
-});
-
-test('an animation can be seen in every skin, and isn\'t too much to draw in any', () => {
-  const skins = { faint: { label: 'Faint', colors: { q: '#11223308' } }, fine: { label: 'Fine', colors: { q: '#112233' } } }, more = { palette: { K: '#3E8E5A', q: '#445566' } };
-  const design = playing('idle', 'front', [10, 10], { letter: 'q', more, skins });
-  assert.deepEqual([clean(design).design.plays, paths(clean(design).notes)], [undefined, ['wrong plays.*']]);
-  assert.deepEqual(Object.keys(clean(design).design.skins), ['faint', 'fine'], 'the skin stays');
-  assert.equal(clean({ ...design, skins: { fine: skins.fine } }).design.plays.length, 1);
-  assert.equal(clean(playing('idle', 'front', [10, 10], { letter: 'q', more: { ...more, opacity: { q: 0.1 } } })).design.plays, undefined);
-  // A skin with looks of its own doesn't have the pictures: it rests there.
-  assert.equal(clean({ ...design, skins: { faint: { ...skins.faint, body: { variants: { flap: { arms: false } } } } } }).design.plays.length, 1);
-  // Its squares count with what the skin adds.
-  const lots = { label: 'Lots', extra: { front: Array(2).fill([0, 0, art(48, 48)]) } }, big = playing('idle', 'front', [48, 48], { skins: { lots } });
-  assert.deepEqual([clean(big).design.plays, clean(big).design.skins], [undefined, { lots }]);
-  assert.equal(clean({ ...big, skins: { lots: { ...lots, extra: { front: lots.extra.front.slice(1) } } } }).design.plays.length, 1);
-});
-
-test('what comes out with animations comes out the same again', () => {
-  for (const path of ['plays.0.id', 'plays.1.steps', 'body.palette.w', 'body.legs', 'body.side', 'body.variants', 'skins.robin.colors', 'plays.1.label', 'body.side.art']) for (const v of [undefined, null, 5]) {
-    let once;
-    try { once = clean(change(PLAYED, path, v)).design; } catch (e) { assert.ok(e instanceof DesignError); continue; }
-    const twice = clean(once);
-    assert.deepEqual([twice.design, paths(twice.notes)], [once, []], `${path} = ${v}`);
-  }
 });
 
 // ---------- how far out it's drawn ----------

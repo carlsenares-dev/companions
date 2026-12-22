@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { anySource, atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import * as M from '../maker/editor/marks.js';
+import { emptied, moved, painted } from '../maker/editor/tools.js';
+import { createWork } from '../maker/editor/work.js';
 import { eyeAt } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, setPart, viewOf } from '../maker/source.js';
@@ -70,6 +72,40 @@ test('the line its hat sits on is where the hat is, until somebody moves it', ()
   assert.equal(M.markGone(lower, 'front', 'head').front.head, undefined);
 });
 
+test('a frame goes with the last square in it, for every kind of part, and one Undo has both back', () => {
+  const art = ['............', '..BBBBBBBB..', '.LBKBBBBKBR.', '.LBBBBBBBBR.', '..BBPPPPBB..', '..BBBBBBBB..', '..F......F..', '............'];
+  const boxes = { eyes: [[3, 2, 3, 2], [8, 2, 8, 2]], arms: [[1, 2, 1, 3], [10, 2, 10, 3]], legs: [[2, 6, 2, 6], [9, 6, 9, 6]], hanging: [[2, 6, 2, 6], [9, 6, 9, 6]] };
+  for (const how of ['painted', 'auto']) for (const [part, [first, second]] of Object.entries(boxes)) {
+    // (Arms, legs and what dangles are looked for again when they were found; eyes stay where they are.)
+    if (how === 'auto' && part !== 'eyes') continue;
+    const { [part === 'legs' ? 'hanging' : 'legs']: _, ...marks } = boxes, parts = Object.fromEntries(Object.entries(marks).map(([one, all]) => [one, marked(...all)]));
+    parts[part] = { how, boxes: [first, second], ...(part === 'arms' && { turn: [null, [21, 4]] }) };
+    const source = freeze(drawing(art, { kind: part === 'hanging' ? 'floats' : 'legs', ...parts }));
+    const steps = [], work = createWork({ source }, { kept: about => steps.push(about) });
+    if (work.state().mirror) work.mirror();
+    work.tool('eraser');
+    work.down([first[0] + 0.5, first[1] + 0.5]); if (first[3] > first[1]) work.move([[first[0] + 0.5, first[3] + 0.5]]); work.up();
+    const got = work.now().source.front;
+    assert.deepEqual([got[part].how, got[part].boxes, steps.length], [how, [second], 1], `${part}, ${how}`);
+    if (part === 'arms') assert.deepEqual(got.arms.turn, [[21, 4]], 'the other one keeps its joint');
+    for (const other of Object.keys(boxes)) if (other !== part) assert.deepEqual(got[other], source.front[other], `${part} goes, ${other} stays`);
+    work.undo();
+    assert.equal(work.now().source, source, 'one Undo');
+    const none = emptied(emptied(source, 'front', first), 'front', second);
+    assert.deepEqual(none.front[part], how === 'auto' ? auto() : NONE, `${part}: without any there are none`);
+  }
+  const mouth = of({ mouth: [4, 4, 7, 4] });
+  assert.equal(emptied(mouth, 'front', [4, 4, 7, 4]).front.mouth, undefined);
+  assert.deepEqual(emptied(mouth, 'front', [4, 4, 6, 4]).front.mouth, [4, 4, 7, 4], 'as long as a square is left it stays');
+});
+test('a frame that was put where nothing is waits there for its squares', () => {
+  const source = M.markMoved(of({ eyes: EYES }), 'front', 'eyes:0', [-3, 0], false);
+  assert.equal(M.marksOf(source, 'front', 'eyes')[0].blank, true);
+  const after = painted(source, 'front', [[5, 7]], '#e5484d');
+  assert.deepEqual(boxesOf(after, 'eyes'), [[0, 2, 0, 2], [8, 2, 8, 2]]);
+  assert.deepEqual(boxesOf(moved(after, 'front', [8, 2, 8, 2], [0, 1]), 'eyes'), [[0, 2, 0, 2], [8, 3, 8, 3]], 'a square that is moved takes its frame along');
+});
+
 test('the eye somebody clicks, found again when it is colored anew if there was no doubt', () => {
   const source = of({ eyes: auto() }), eye = eyeAt(source.front.art, [3, 2]);
   assert.ok(eye.sure && eye.twin);
@@ -126,11 +162,13 @@ test('another kind of ready eyes stays where they were, and as far in as it has 
     });
   }
 });
-test('ready ones are taken away one by one, but arms are always two', () => {
+test('ready ones are taken away one by one, arms too', () => {
   const legs = M.added(of(), 'front', 'legs', 'thin4'), arms = M.added(both(), 'front', 'arms', 'block');
   assert.equal(M.markGone(legs, 'front', 'legs:1', false).front.legs.cols.length, 3);
   assert.equal(M.markGone(legs, 'front', 'legs:1', true).front.legs.cols.length, 2);
-  for (const mirror of [true, false]) { const next = M.markGone(arms, 'front', 'arms:1', mirror); assert.deepEqual([next.front.arms, next.side.arms], [NONE, NONE]); }
+  const none = M.markGone(arms, 'front', 'arms:1', true), one = M.markGone(arms, 'front', 'arms:1', false), last = M.markGone(one, 'front', 'arms:0', false);
+  assert.deepEqual([none, last].map(next => [next.front.arms, next.side.arms]), Array(2).fill([NONE, NONE]));
+  assert.deepEqual([one.front.arms, one.side.arms], [{ ...arms.front.arms, only: 'left' }, { ...arms.side.arms, only: 'left' }]);
 });
 test('a color of their own, in both views', () => {
   for (const [part, kind] of KINDS) { const next = M.tinted(M.added(both(), 'side', part, kind), 'side', part, '#e5484d'); assert.deepEqual([M.colorOf(next.front[part]), M.colorOf(next.side[part])], ['#e5484d', '#e5484d']); }

@@ -117,7 +117,7 @@ export function atRest(design, view = 'front') {
 function pictureOf(design, view) {
   const { body, shapes } = design, art = view === 'side' ? body.side.art : body.art, shape = shapes?.[view === 'side' ? 'side' : 'normal'];
   const drawn = buildCompanion(design, { view, face: 1, bw: art[0].length, bh: art.length, leg: shape?.[2] ?? body.legs.length ?? 1, eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', pace: 0, outfit: { head: 'none', body: 'none' } }, 0);
-  const named = { E: body.eyes.color, '@arms': body.arms?.color, '@legs': body.legs.color, '@hands': body.arms?.hand };
+  const { arms } = body, named = { E: body.eyes.color, '@arms': arms?.color, '@legs': body.legs.color, '@hands': arms?.hand, '@armsR': arms?.right?.color ?? arms?.color, '@handsR': arms?.right?.hand ?? arms?.hand };
   const look = lookFor(design), color = tag => (tag[0] === '#' ? tag : named[tag] ?? body.palette[tag.slice(1)] ?? (/^@~?(.|main)$/.test(tag) ? look.color(tag, 0, 0, 0) : `no color for ${tag}`)).toLowerCase();
   return drawn.px.map(([c, r, tag]) => [`${c},${r}`, color(tag)]);
 }

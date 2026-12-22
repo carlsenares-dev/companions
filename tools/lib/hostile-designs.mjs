@@ -21,7 +21,7 @@ export const plain = ({ letter = 'K', more = {}, ...rest } = {}) => ({ name: 'Pl
   body: { kind: 'art', art: art(10, 10, letter), palette: { [letter]: '#3E8E5A' }, eyes: { style: 'none', at: [] }, legs: { cols: [2, 7], color: '#3E8E5A' }, ...more } });
 
 const HEAD = { cols: [1, 8], top: 1 }, NECK = { head: [[5, 9, 4]], pivot: [5.5, 4], turn: 28, drop: 1 }, PATCH = [[-3, 2, ['K.', 'wK']]];
-const LOOK = { art: art(10, 10, 'w'), eyes: [[2, 3]], arms: false, legs: [2, 6], head: HEAD, hat: { head: HEAD }, behind: PATCH, neck: NECK, hanging: false };
+const LOOK = { art: art(10, 10, 'w'), eyes: [[2, 3]], arms: false, legs: [2, 6], head: HEAD, hat: { head: HEAD }, behind: PATCH, neck: NECK };
 const SIDE_LOOK = { ...LOOK, tail: { at: [0.5, 5], art: ['KK', 'KK'], angle: 45, tip: { art: ['w'], angle: 20 } } };
 
 // What goes in it with its legs: a look and a side view only say where they are.
@@ -67,19 +67,6 @@ export const FULL = JSON.parse(JSON.stringify({
   },
 }));                                      // (each part its own, so changing one changes no other)
 
-// The same with animations of its own (plays.js), and the looks that are their pictures.
-export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001';
-const picture = (w, h, more) => ({ art: art(w, h), arms: false, legs: [], hanging: false, ...more });
-const PLAYS = [
-  { id: WALK, label: 'Long steps', as: 'walk', view: 'side', stride: 4.5, steps: [[`${WALK}-0`, 80], [`${WALK}-1`, 5000]] },
-  { id: DANCE, label: 'Wing dance', as: 'idle', view: 'front', back: true, times: 3, steps: [[`${DANCE}-0`, 130], [`${DANCE}-1`, 200], [`${DANCE}-0`, 130]] },
-  { id: BITE, label: 'Bite', as: 'attack', view: 'side', hit: 1, steps: [[`${BITE}-0`, 100], [`${BITE}-1`, 100]] },
-];
-const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }) };
-const SIDE_PICTURES = Object.fromEntries([[WALK, 10], [BITE, 20]].flatMap(([id, w]) => [0, 1].map(i => [`${id}-${i}`, picture(w, 10, { tail: false })])));
-
-export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants', { ...FULL.body.variants, ...FRONT_PICTURES }), 'body.side.variants', { ...FULL.body.side.variants, ...SIDE_PICTURES });
-
 // What the check of a design has to stand up to: each a change to Robin that did harm before there was one, or
 // would. [what, { path: value }, what it comes to: the error's code, or which parts are
 // gone, what is there instead ({ path: value }), or null (it does nothing)].
@@ -89,7 +76,7 @@ export const HARMFUL = [
   ['no rows', { 'body.art': [] }, 'drawing'], ['a drawing that is a text', { 'body.art': 'KKKK' }, 'drawing'], ['no body', { body: undefined }, 'drawing'],
   ['rows of different length', { 'body.art': ['KKKK', 'KK', 'KKKK'] }, 'drawing'], ['a drawing of dots', { 'body.art': ['....', '....'] }, 'drawing'], ['too wide', { 'body.art': art(49, 4) }, 'drawing'],
   ['a color that is a number', { 'body.palette.K': 5 }, 'color'], ['a color by name', { 'body.palette.K': 'red' }, 'color'], ['a letter without a color', { 'body.palette.K': undefined }, 'color'],
-  ['nothing to see', { 'body.opacity': undefined, 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.opacity': undefined, 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
+  ['nothing to see', { 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
   ['a player skin\'s plan', { plan: 'player' }, 'plan'], ['too many drawings', { 'body.variants': Object.fromEntries(Array.from({ length: 48 }, (_, i) => [`look${i}`, { art: art(48, 48) }])) }, 'big'],
   // The start, and a frame of everybody's.
   ['an outfit nobody has', { outfits: ['x'] }, ['outfits']], ['a move nobody has', { 'moves.attack': 'nothere' }, []], ['a file outside of the moves', { 'moves.travel': ['../../runtime/clock'] }, ['moves.travel']],

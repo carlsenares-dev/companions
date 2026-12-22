@@ -21,7 +21,7 @@ const { makeCompanion, drawCompanion, resetPose, setShape, snapShape } = await i
 const { clickBoxes, takesClick } = await import('../engine/clickable.js');
 const { lookFor } = await import('../engine/skins.js');
 
-const CLICKS = process.env.CLICKS || '', ALL = CLICKS === 'all' || CLICKS > 0, CHANCE = Number(CLICKS) || 25, START = Number(process.env.CLICKS_START) || 0;
+const CLICKS = process.env.CLICKS || '', ALL = CLICKS === 'all' || CLICKS > 0, CHANCE = Number(CLICKS) || 40, START = Number(process.env.CLICKS_START) || 0;
 const everyone = readdirSync(new URL('../companions', import.meta.url)).filter(id => existsSync(new URL(`../companions/${id}/design.json`, import.meta.url))).sort();
 const some = [...everyone.filter((_, i) => i % 12 === 0), 'ghost', 'bee', 'cupid', 'camelia', 'medusa', 'spark'];
 const asked = everyone.filter(id => CLICKS.split(',').includes(id)), cast = ALL ? everyone : asked.length ? asked : [...new Set(some)];
@@ -36,7 +36,7 @@ const drawn = (art, more = {}, palette = NOTHING) => ({ name: 'Made', body: { ki
 const hollow = letter => ({ art: Array(12).fill(letter.repeat(12)), behind: [[-16, 0, [letter]], [27, 0, [letter]], [0, -16, [letter]], [0, 27, [letter]]] });
 const BAD = [
   ['a see-through body with a square in each corner', drawn(rows(48, 48, { '0,0': 'K', '47,0': 'K', '0,47': 'K', '47,47': 'K' }))],
-  ['the same in a look of it, and the corners can hardly be seen', drawn(art(48, 48), { variants: { a: { art: rows(48, 48, { '0,0': 'f', '47,0': 'f', '0,47': 'f', '47,47': 'f' }) } }, cycle: { variants: ['a'], every: 5000 } })],
+  ['the same, and the corners can hardly be seen', drawn(rows(48, 48, { '0,0': 'f', '47,0': 'f', '0,47': 'f', '47,47': 'f' }))],
   ['a see-through look with squares far out', drawn(art(48, 48), { variants: { a: hollow('z') }, cycle: { variants: ['a'], every: 5000 } })],
   ['a look of one square, with things behind the body', plain({ more: { art: art(48, 48), variants: { a: { art: ['K'] } }, cycle: { variants: ['a'], every: 5000 }, behind: [[-16, -16, ['K']], [63, 63, ['K']]] } })],
 ];

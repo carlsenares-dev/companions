@@ -9,6 +9,9 @@
 //   else answer.refused.text           // { code, text }: what is wrong and what to do now
 //                                      // (bytes null: the file couldn't be read)
 //
+// One that somebody colored comes here through maker/drafts.js, which keeps the drawing until it's used: addDrawn and
+// changeDrawn are for that.
+//
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
@@ -58,14 +61,16 @@ export function createMade({ runtime, host }) {
   function belongsOnScreen(id) {
     try { return isOnScreen(id) || !!JSON.parse(runtime.getPreference('onScreen', 'null'))?.includes(id); } catch { return false; }
   }
+  // Resolves to whether it's on screen then: as asked, unless the host answers that somebody else has changed it since.
   // Rejects when it isn't kept, or when the runtime doesn't do it (one that stopped too often stays off).
   async function putOnScreen(id, on) {
-    await host.setOnScreen(id, on);
-    if (isOnScreen(id) !== on) await runtime.setOnScreen(id, on);
-    if (isOnScreen(id) !== on) throw Object.assign(new Error(`${id} isn't ${on ? 'on' : 'off'} the screen`), { code: 'not-shown' });
+    const answer = await host.setOnScreen(id, on), now = typeof answer === 'boolean' ? answer : on;
+    if (isOnScreen(id) !== now) await runtime.setOnScreen(id, now);   // (an error may have taken it off: a person's choice brings it back)
+    if (isOnScreen(id) !== now) throw Object.assign(new Error(`${id} isn't ${now ? 'on' : 'off'} the screen`), { code: 'not-shown' });
+    return now;
   }
   // Resolves to what is so then, { onScreen, unsaved }: a host that can't save it may have put it there all the same.
-  const tryOnScreen = id => putOnScreen(id, true).then(() => ({ onScreen: true }), error => {
+  const tryOnScreen = id => putOnScreen(id, true).then(onScreen => ({ onScreen }), error => {
     console.error(error);
     return isOnScreen(id) ? { onScreen: true, unsaved: true } : { onScreen: false };
   });
@@ -81,14 +86,22 @@ export function createMade({ runtime, host }) {
   async function addSkin(bytes, fileName, { confirmed = false } = {}) {
     await files.ready;
     if (!bytes) return refuse('unreadable');
-    const id = newMadeId();
     try {
       const opened = await openSkin(bytes, { confirmed });
       if (opened.unsure) return opened;
       if (opened.refused) return refuse(opened.refused.code);
+      return await add(newMadeId(), nameFromFile(fileName) || freeName(t('made.mySkin')), opened);
+    } catch (error) {
+      console.error(error);
+      return refuse('failed');
+    }
+  }
+  // A new one, { design, source, notes }: kept, and put on screen.
+  async function add(id, name, opened) {
+    try {
       if (new Set([...files.all(), ...coming.keys()]).size >= MOST_MADE) return refuse('too-many');
-      coming.set(id, nameFromFile(fileName) || freeName());
-      const { text, design } = textOf(id, coming.get(id), opened);
+      coming.set(id, name);
+      const { text, design } = textOf(id, name, opened);
       if (!await files.put(id, design).catch(error => { console.error(error); return false; })) return refuse('not-shown');
       seen.set(id, { text, notes: opened.notes });
       try { await files.save(id, text, 0); } catch (error) {
@@ -99,21 +112,19 @@ export function createMade({ runtime, host }) {
       if (!files.kept(id)) return refuse('gone');              // deleted elsewhere already
       if (!files.shown(id)) return refuse('not-shown');
       return { id, ...await tryOnScreen(id) };
-    } catch (error) {
-      console.error(error);
-      return refuse('failed');
     } finally { coming.delete(id); }
   }
   // "My skin", then "My skin 2" …
-  function freeName() {
-    const taken = new Set([...files.all().map(id => files.kept(id).design.name), ...coming.values()]), name = t('made.mySkin');
+  function freeName(name) {
+    const taken = new Set([...files.all().map(id => files.kept(id).design.name), ...coming.values()]);
     if (!taken.has(name)) return name;
     let n = 2;
     while (taken.has(`${name} ${n}`)) n++;
     return `${name} ${n}`;
   }
 
-  // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, notes }, or an answer.
+  // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, notes }, or an answer. With
+  // sure: true the host confirms it also when nothing is new.
   // Kept first, then shown. When it can't be shown, the file it had is kept again, unless somebody has changed it
   // since. One that an error took off the screen gets another try.
   function again(id, remake) {
@@ -126,7 +137,7 @@ export function createMade({ runtime, host }) {
         if (!next.design) return next;
         const { text } = textOf(id, next.name, next), saw = seen.get(id);
         seen.set(id, { text, notes: next.notes ?? saw?.notes ?? null });
-        if (text === was.text && !was.problem) return { id };   // (a damaged file is written again: runtime/made.js)
+        if (text === was.text && !was.problem && !next.sure) return { id };   // (a damaged file is written again: runtime/made.js)
         let failed = false, rev;
         const off = runtime.on('change', change => { if (change.type === 'failed' && change.id === id && files.kept(id)?.text === text) failed = true; });
         try { rev = await files.save(id, text, was.rev); } catch (error) {
@@ -170,6 +181,20 @@ export function createMade({ runtime, host }) {
     });
   }
 
+  // ---------- drawings (engine/made-source.js, with the design maker/plans/free.js built of it) ----------
+  // As a new companion with this id. Refused with "changed" when there is one with it by now.
+  const addDrawn = (id, { design, source, name = null }) => inTurn(id, () => (files.kept(id) ? refuse('changed')
+    : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source, notes: null })));
+  // For one that is a drawing already, if what is kept `fits` (it gets that source); else refused with "changed".
+  // name null: the one it has.
+  const changeDrawn = (id, { design, source, name = null }, fits) => again(id, now => (isDrawn(now.design) && now.source && fits(now.source)
+    ? { name: cleanName(name ?? '') || now.design.name, design, source, sure: true } : refuse('changed')));
+  // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
+  function drawing(id) {
+    const now = files.kept(id);
+    return now && { name: now.design.name, source: isDrawn(now.design) ? now.source : null, locked: now.locked };
+  }
+
   // (When it's refused, what is kept says how it is: somebody else may have done it already.) rev: the number of the
   // deletion, for its Undo.
   function remove(id) {
@@ -208,11 +233,10 @@ export function createMade({ runtime, host }) {
   }
   function setOnScreen(id, on) {
     return inTurn(id, async () => {
-      try { await putOnScreen(id, on); } catch (error) {
+      try { return { id, onScreen: await putOnScreen(id, on) }; } catch (error) {
         console.error(error);
         return refuse(on && isOnScreen(id) ? 'on-not-saved' : 'not-on-screen');
       }
-      return { id, onScreen: on };
     });
   }
 
@@ -229,7 +253,7 @@ export function createMade({ runtime, host }) {
       seen.set(id, looked);
       openSkin(skinBytes(now.source), { eyes, arms, confirmed: true }).then(({ notes = null }) => {
         looked.notes = notes;
-        if (notes && seen.get(id) === looked) for (const fn of [...listeners]) fn(id);
+        if (notes && seen.get(id) === looked) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
       }, error => console.error(error));
     }
     return { source: now.source, notes: now.source ? seen.get(id).notes : null, locked: now.locked };
@@ -237,6 +261,7 @@ export function createMade({ runtime, host }) {
 
   return {
     ready: files.ready, addSkin, change, useFile, remove, restore, setOnScreen, get,
+    addDrawn, changeDrawn, drawing,
     isMade: id => files.kept(id) !== null,
     problems: files.problems,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
