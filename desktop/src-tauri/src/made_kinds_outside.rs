@@ -739,7 +739,6 @@ fn sequence(seed: u64) {
                     drop(made.take());
                     let opened = model.start(&folder);
                     overlays = Overlays::new(overlay::Config::from_env());
-                    let known = opened.known(None);
                     let saved = settings.get(cast::SAVED_KEY).unwrap();
                     let requested: Vec<Option<String>> = serde_json::from_str(&saved).unwrap();
                     model.screen = requested
@@ -751,7 +750,7 @@ fn sequence(seed: u64) {
                             })
                         })
                         .collect();
-                    let restored = cast::restore(Some(&saved), known.as_deref());
+                    let restored = cast::restore(Some(&saved), |id| companions.has(&opened, id));
                     for id in restored.into_iter().filter(|id| id.starts_with("my-")) {
                         overlays.set_on_screen(&id, true, |_| {});
                     }
@@ -1478,8 +1477,10 @@ fn startup_filters_a_saved_cast_even_without_the_builtin_list() {
     ids.push(id(cases.len()));
     let saved = cast::saved(&ids);
     let made = folder.open();
-    let known = made.known(None);
-    assert_eq!(cast::restore(Some(&saved), known.as_deref()), [id(0)]);
+    assert_eq!(
+        cast::restore(Some(&saved), |id| Companions(None).has(&made, id)),
+        [id(0)]
+    );
 }
 
 #[test]
