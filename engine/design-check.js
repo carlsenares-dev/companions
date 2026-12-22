@@ -61,7 +61,7 @@ export const NAMES = {
   hats: ['none', 'tophat', 'crown', 'party', 'nightcap', 'fedora'],                        // outfits.js
   items: ['drink', 'file', 'swordUp', 'swordDiag', 'swordForward', 'berries', 'disc'],     // props.js
   arms: ['side', 'down', 'hold', 'reach', 'up', 'head', 'crossed', 'forward'],             // rig.js
-  actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer', 'weather',   // catalog.js
+  actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer',   // catalog.js
     'nap', 'bed', 'party.host', 'party.join', 'basketball.throw', 'basketball.catch', 'fight.duel', 'fight.evil',
     'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse'],
 };

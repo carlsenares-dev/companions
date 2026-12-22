@@ -42,7 +42,6 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   const list = actionsFor(design);
   const others = new Set(everyone.filter(o => o !== me).flatMap(o => [...ownTravel(o.design), ...ownIdle(o.design)]));
   for (const a of [...list.filter(a => a.own), ...list.filter(a => !a.own)]) {
-    if (a.id === 'weather' && !keysOf(a.id).length) continue;   // (a host without weather, like the website)
     const row = { id: a.id, action: a, label: actionName(a), only: a.own && !others.has(a.id), sub: '', keys: keysOf(a.id) };
     if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
     if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …

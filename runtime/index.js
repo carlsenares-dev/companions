@@ -394,7 +394,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Show me (showme.js): what it needs of the runtime. A visitor comes on screen like a newcomer
     // but isn't a member: the menu's On screen, the saved list and the host's list stay as they were.
     const showMe = createShowMe({
-      all, cast, companion, ready, fights, weather: loadWeather && weather.code, joins, free, emit, barred,
+      all, cast, companion, ready, fights, joins, free, emit, barred,
       order: () => listed.map(c => c.id).filter(id => !barred(id)),
       known: id => known.has(id),
       started: () => started && !destroyed,
@@ -415,17 +415,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joinsParty = me => can(me, 'party.join') && own(me) && !showMe.of(me);
     function startParty(host) {
       run(host, async g => {
-        host.hosting = true;                                   // from here on, long before there is music, it is busy with it
-        try {
-          await acts.comeOut(g);
-          await together.party(g, P => {
-            for (const me of cast) {
-              if (me === host || !joinsParty(me)) continue;
-              if (me.sleeping) me.wakeRequest = true;
-              else if (free(me)) joinParty(me, P);
-            }
-          });
-        } finally { host.hosting = false; }
+        await acts.comeOut(g);
+        await together.party(g, P => {
+          for (const me of cast) {
+            if (me === host || !joinsParty(me)) continue;
+            if (me.sleeping) me.wakeRequest = true;
+            else if (free(me)) joinParty(me, P);
+          }
+        });
       });
     }
 

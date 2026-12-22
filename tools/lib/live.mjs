@@ -60,12 +60,11 @@ registerDesigns(designs);                  // (an ability that draws another com
 // One window's top edge in the middle of the screen, over the floor.
 export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 
-// These companions on a screen, not living a life of their own (alive: false) unless asked to. `weather`: what a host brings for it.
-// `start`: what the clock begins with (later than the last world's end, where a move keeps the time of the whole page's last one).
-export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, start = 100000, options = {} } = {}) {
+// These companions on a screen, not living a life of their own (alive: false) unless asked to.
+export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', options = {} } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const errors = [], failed = e => { errors.push(e); };
-  let now = start, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
+  let now = 100000, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
   Math.random = randomFrom(seedOf(String(seed)));
   console.error = (...what) => { errors.push(what.find(w => w instanceof Error) || new Error(what.join(' '))); };
   process.on('unhandledRejection', failed);
@@ -103,8 +102,6 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       send({ type: 'move', pointerId: 1, x: at.x + 20, y: at.y - 60 });
       return () => { send({ type: 'up', pointerId: 1 }); };
     },
-    // The person does something somewhere: nobody naps for a while.
-    touch() { send({ type: 'activity' }); },
     async close() {
       const gone = runtime?.destroy();
       let done = !gone;
@@ -128,7 +125,6 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders }) },
       input: { subscribe(fn) { send = fn; return () => { send = () => {}; }; } },
       clock: { now: () => now, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
-      ...(weather && { weather }),
       options: { size, alive, companions: companionsHere, language: 'en', ...options },
     });
     world.runtime = runtime;

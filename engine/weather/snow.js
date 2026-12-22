@@ -44,9 +44,16 @@ export const SNOW_WEATHER = {
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
   lumps: { most: 24, wide: 3, gravity: 300, leaves: 0.5, spread: [0.04, 0.07, 0.11, 0.16, 0.24, 0.16, 0.11, 0.07, 0.04] },
 
+  // Where feet come down the snow is pressed to `deep` units; snowed in up to `filled` it is no print any more. Somebody with feet leaves one every
+  // `stride` pixels of its own, about where they come down as it walks, but with `apart` units or more between two and each `wide` units
+  // or more, so that a small one's are prints, too; snow no wider than that between two is trodden down with them. Whoever slides along on its body leaves a groove; one that rolls stands on `ball` of its width.
+  // In one step nobody walks further than `leap` of its own pixels (further, it was put there).
+  prints: { deep: 1, filled: 3, stride: 7, apart: 3, wide: 2, ball: 0.3, leap: 40 },
+
   // How a heap is drawn: each column evened out over `even` more on either side, with lumps of its own up to `lumps` units high or deep and
-  // about `wide` columns across, and at most `more` units above what really lies there.
-  mounds: { even: 4, lumps: 0.6, wide: 7, more: 0.75 },
+  // about `wide` columns across, and at most `more` units above what really lies there. The snow around a print slides in: it gets deeper by `slope`
+  // units a column from its edge on. A heap that was touched is drawn again after `pause` at the earliest, however many walk on it.
+  mounds: { even: 4, lumps: 0.6, wide: 7, more: 0.75, slope: 2, pause: 250 },
 
   // Every `every` one grain of a heap may catch the light, with this `chance`.
   glints: { every: 900, chance: 0.5 },
@@ -75,12 +82,7 @@ export const SNOW_WEATHER = {
   // `within` after the first flake that can be seen, until `until` after it.
   noticing: { there: 5 * MINUTE, within: 20 * SECOND, until: 60 * SECOND },
 
-  // What companions do in the snow they stand in (at least `deep` units): so likely next, of about 100 for all the rest, while it falls and while
-  // it lies, until `after` the last of it fell. Each lets it be for a while of `again` after it did. A snowball fight begins once it has snowed for
-  // `first`, at most `fights` times in one snowfall.
-  playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
-
-  // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a glint. Flakes: what
+  // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a print, a glint. Flakes: what
   // shows them on a light wallpaper, the middle of a cross, a sparkle.
-  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
+  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#A9BEDD', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
 };
