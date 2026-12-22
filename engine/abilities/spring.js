@@ -48,7 +48,7 @@ export async function springOnto(g, mite) {
     if (isCurrent(g)) { me.moving = false; me.jump = 0; me.shape = { ...normal }; }
   }
   const q = base?.geom();
-  if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it landed
+  if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it landed
   await wait(200, g);
 }
 

@@ -1,0 +1,116 @@
+// The small world of the live preview (stage.js): a floor and two shelves with a gap between them, all measured from
+// the frame, and how big a companion is drawn in it: the largest whole number of pixels at which it fits
+// everywhere it goes, with its hat, a jump and the nightcap it may put on. One too tall for the
+// shelves has only the floor, and one too tall for that at the smallest size is a still picture.
+//
+// Sizes and heights here are in the companion's own pixels ("rows") unless they say otherwise; places in the
+// world are in the canvas's pixels.
+import { clamp, env } from '../engine/core.js';
+import { makeCompanion, drawCompanion } from '../engine/companion.js';
+import { settingsOf } from '../engine/settings.js';
+import { can, ownTravel, sleepStyle, walkStyle } from '../engine/catalog.js';
+import { ability, BUILT_IN } from '../engine/abilities.js';
+
+const EDGE = 9;                  // what the engine keeps from the ends of a surface (marginOn in engine/companion.js)
+const JUMP = 3;                  // a hop on the spot, and a stretch
+const LEANS = 3;                 // how much further than standing it reaches to the side as it walks
+const SHELF = [6, 11];           // how high above the floor the higher shelf is (from the floor a hop reaches 13)
+const STEP = 2;                  // how much lower the other one is
+const WALK = 5;                  // what there is at least to walk along on a shelf, and on a floor without shelves
+const GAP = 8;                   // between the shelves, at least
+const LONGEST = 0.4;             // of the frame's width: a shelf at most
+
+// How far above both ends of a trip a way to travel goes, above the companion's own height: the general ways, and
+// the shared ones a drawing can have as its own. A way that isn't here counts as OTHER. The
+// parachute, the wormhole and the sky windows look for their room themselves (runtime/showme.js). A duel
+// and a party jump that high too.
+const RISE = { jetpack: 11, hook: 8, fly: 12, swim: 13, waft: 8, driftdown: 8, teleport: 0, burrow: 8, leap: 18, bounce: 18, flipdown: 22,
+  'fight.duel': 17, 'party.host': 7, 'party.join': 7 };
+const OTHER = 12;
+// The same for a small jump, by the way it hops ("hop" in its moves).
+const HOP = { leap: 7 };
+const HOP_OTHER = 6;
+const FINDS_ROOM = new Set(['parachute', 'wormhole', 'skywindows']);
+
+// ---------- the companion ----------
+// How much room its drawing takes, front and side, standing and sitting, with everything on it: `up` rows
+// above its feet, `side` columns to either side of its middle, `rows` in all with a jump or, asleep, the
+// nightcap. `rise`: what it needs above that to get onto a shelf, in the way it gets about.
+export function measure(me) {
+  const { design } = me, outfit = settingsOf(me).outfit, c = makeCompanion(design, 1);
+  Object.assign(c, { look: me.look, x: 0, y: 0 });
+  const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+  const pictures = document.createElement('canvas').getContext('2d'), before = env.ctx;
+  const box = (view, sit, head) => {
+    Object.assign(c, { view, face: 1, outfit: { ...outfit, head }, shape: { ...c.shapes[view === 'side' ? 'side' : 'normal'] } });
+    c.pose.sit = sit;
+    const boxes = frames.map(now => { drawCompanion(c, now); return c.bbox; });
+    return { up: Math.max(...boxes.map(b => -b.t)), side: Math.max(...boxes.map(b => Math.max(-b.l, b.r))) };
+  };
+  env.ctx = pictures;
+  try {
+    const awake = ['front', 'side'].flatMap(view => [false, true].map(sit => box(view, sit, outfit.head)));
+    const up = Math.max(...awake.map(b => b.up)), side = Math.max(...awake.map(b => b.side));
+    const asleep = BUILT_IN.has(sleepStyle(design)) ? box('front', true, 'nightcap').up : 0;
+    return { up, side, rows: Math.max(up + JUMP, asleep), rise: riseOf(me) };
+  } finally { env.ctx = before; }
+}
+// One that floats or flies takes its own way for every trip (travelTo in engine/travel.js); the others hop.
+function riseOf(me) {
+  const { design } = me, own = ownTravel(design).find(way => can(me, way) && ability(way)?.travel);
+  if (own && ['none', 'fly'].includes(walkStyle(design))) return RISE[own] ?? OTHER;
+  return HOP[design.moves?.hop] ?? HOP_OTHER;
+}
+// The rows above its head that a Show me needs where it is highest.
+const rowsFor = (me, key) => (FINDS_ROOM.has(key) ? 0 : RISE[key] ?? (ownTravel(me.design).includes(key) ? OTHER : 0));
+export const roomFor = (fit, me, key) => !fit.still && rowsFor(me, key) <= fit.above;
+
+// ---------- the sizes there are ----------
+// The runtime's size goes from 3 to 8, times the host's pixelScale, rounded. With this pixelScale that is every
+// whole number of canvas pixels from a small `min` on. `unit`: canvas pixels to a CSS pixel.
+export function sizesFor(unit) {
+  const min = Math.max(2, Math.ceil(1.5 * unit)), pixelScale = (min + 0.49) / env.MIN_S;
+  return { min, max: Math.round(env.MAX_S * pixelScale), pixelScale, option: size => clamp(size / pixelScale, env.MIN_S, env.MAX_S) };
+}
+
+// ---------- the frame ----------
+// Where everything goes in a frame of width x height canvas pixels, for a companion as measured:
+// { size, still, floor: { x1, x2, y }, shelves: [{ id, x1, x2, y }], above }. above: the rows left over
+// its head where it stands highest.
+export function fitStage({ width, height, unit = 1 }, body, { min, max }) {
+  const y = height - Math.round(clamp(height * 0.06, 8 * unit, 14 * unit)), margin = Math.max(EDGE, body.side + LEANS);
+  const floorAt = size => ({ x1: (margin - EDGE) * size, x2: width - (margin - EDGE) * size, y });
+  for (let size = max; size >= min; size--) {
+    const free = Math.floor(y / size) - body.up, need = Math.max(body.rise, body.rows - body.up);
+    const long = Math.min(Math.floor((width - GAP * size) / 2), Math.max(Math.round(width * LONGEST), (2 * margin + WALK) * size));
+    if (free - need < SHELF[0] || long < (2 * margin + WALK) * size) continue;
+    // As high as leaves room for the general ways to travel, if there is any.
+    const high = clamp(free - Math.max(need, RISE.jetpack), ...SHELF);
+    return { size, still: false, floor: floorAt(size), above: free - high,
+      shelves: [{ id: 'shelf:left', x1: 0, x2: long, y: y - (high - STEP) * size }, { id: 'shelf:right', x1: width - long, x2: width, y: y - high * size }] };
+  }
+  for (let size = max; size >= min; size--) {
+    if (body.rows * size > y || (2 * margin + WALK) * size > width) continue;
+    return { size, still: false, floor: floorAt(size), above: Math.floor(y / size) - body.up, shelves: [] };
+  }
+  return { size: 1, still: true, floor: { x1: 0, x2: width, y }, above: 0, shelves: [] };
+}
+
+// ---------- the world, for the runtime ----------
+// Its body stays inside the frame on every surface (`inside`), and it takes none where its hat would
+// be cut off (`ceiling`). offer(ids): only these shelves are there to go to, until the next offer (none:
+// all of them). A move that takes it somewhere else on the floor would choose a shelf otherwise.
+export function createStageWorld() {
+  let now = { viewport: { width: 1, height: 1, dpr: 1 }, surfaces: [], occluders: [] }, all = [];
+  const listeners = new Set();
+  const change = to => { now = { ...now, ...to }; for (const listener of [...listeners]) listener(); };
+  return {
+    snapshot: () => now,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    set({ width, height, dpr }, { floor, shelves }) {
+      all = shelves.map(shelf => ({ ...shelf, kind: 'edge', weight: 2, inside: true }));
+      change({ viewport: { width, height, dpr }, floor, ceiling: 0, surfaces: all });
+    },
+    offer(ids = null) { change({ surfaces: ids ? all.filter(shelf => ids.includes(shelf.id)) : all }); },
+  };
+}

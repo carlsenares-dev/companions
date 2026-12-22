@@ -84,7 +84,8 @@ await part('a skin is dropped on the page', async () => {
   let far = 0;
   await press(focusOn('show:walk:near'), () => focusOn('show:walk:near').classList.contains('busy'));
   await until(() => (far = Math.max(far, Math.abs(me.x - from))) > 20, 'a walk', 20000);
-  check('it walks', `${Math.round(far)} pixels`, me.bbox && me.alpha > 0.5);
+  await until(() => !me.moving && me.bbox && me.alpha > 0.5, 'its arrival', 20000);   // (on some ways it can't be seen for a moment)
+  check('it walks', `${Math.round(far)} pixels`, true);
   one('.main').scrollTop = 0;
 });
 
@@ -321,9 +322,12 @@ await part('two deletes', async () => {
   await press(focusOn('made:delete'), () => undoOf(nova));
   const rows = all('.deleted').map(row => row.firstElementChild.textContent);
   check('each has its own Undo, in its place', rows.join(', '), rows.join() === 'Nova was deleted,Kim was deleted' && one('.deleted').closest('.group') === one('.list .group'));
-  await press(undoOf(kim), () => title() === 'Kim');
+  // (Coming back takes as long as it takes: its picture is read again.)
+  undoOf(kim).click();
+  await until(() => title() === 'Kim', 'Kim to come back');
   const left = all('.deleted').map(row => row.firstElementChild.textContent).join();
-  await press(undoOf(nova), () => title() === 'Nova');
+  undoOf(nova).click();
+  await until(() => title() === 'Nova', 'Nova to come back');
   check('and they come back one by one', `${left}; then ${mine().length} here`, left === 'Nova was deleted' && !one('.deleted') && isOn(nova) && isOn(kim));
   await made.remove(kim);
   await frames();

@@ -159,7 +159,7 @@ async function board(g, c) {
 // Through the air in one long arc to just over the spot, pitching with the climb.
 async function cruise(g, c, spot) {
   const S = g.me, s = S.s, charge = !!g.duel;
-  let end = spotPoint(S, spot);
+  let end = spotPoint(S, spot) || { x: c.x, y: c.y };         // (a wall can go while he gets in)
   const goal = () => { end = spotPoint(S, spot) || end; return { x: end.x, y: end.y - HOVER * s }; };
   const from = { x: c.x, y: c.y }, D = Math.abs(goal().x - from.x);
   const peak = Math.max(30 * s, Math.min(from.y, goal().y) - (charge ? 12 * s : clamp(D * 0.3 + 12 * s, 24 * s, 56 * s)));
@@ -183,8 +183,9 @@ export default {
   label: 'Flies in his sleigh',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
-    if (!spotPoint(me, spot)) return;
-    const dir = Math.sign(spotPoint(me, spot).x - me.x) || (me.x > env.W / 2 ? -1 : 1);
+    const to = spotPoint(me, spot);
+    if (!to) return;
+    const dir = Math.sign(to.x - me.x) || (me.x > env.W / 2 ? -1 : 1);
     // He raises a hand, and high in the sky there's a twinkle and a jingle.
     setShape(me, 'normal', 'front');
     Object.assign(p, { eyes: 'up', armR: 'up' });

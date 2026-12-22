@@ -18,7 +18,7 @@ import { gatherings } from '../activity.js';
 import { calmDown } from '../fights.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface } from './company.js';
+import { free, beside, sameSurface, asOne } from './company.js';
 import { heartProp, heartBurst, floatHeart } from './hearts.js';
 import { lower, putAway } from './archery.js';
 import { shootLove } from './lovearrow.js';
@@ -168,7 +168,7 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.matchedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const pair = due && pairOf(me, cast.filter(o => free(me, o)));
-    if (pair && hooks.playWith?.(me, pair, ([gC, gA, gB]) => match(gC, gA, gB))) { me.matchedAt = now; return; }   // together from here
+    if (pair && hooks.playWith?.(me, pair, asOne(([gC, gA, gB]) => match(gC, gA, gB)))) { me.matchedAt = now; return; }   // together from here
     await skyShot(g);
   },
 };

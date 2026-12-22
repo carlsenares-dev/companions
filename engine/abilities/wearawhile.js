@@ -37,7 +37,7 @@ export function wearAWhile(me, friend, px, ms, look = null) {
   me.gaveAt = clockNow();
   const until = clockNow() + ms, cols = px.map(q => q[0]), middle = (Math.min(...cols) + Math.max(...cols) + 1) / 2;
   // (Nobody's own: a companion's things go with its next action, and this stays on through them all.)
-  const thing = { kind: 'worn', owner: null, drawFront(now) {
+  const thing = { kind: 'worn', owner: null, until, drawFront(now) {
     if (now > until || !cast.includes(friend)) { props.delete(thing); return; }
     if (friend.alpha <= 0 || !friend.rig || friend.sleeping || friend.outfit.head !== 'none' || Math.abs(friend.rot) > 0.01) return;
     const top = crownOf(friend), ctx = env.ctx;

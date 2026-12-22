@@ -17,7 +17,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface } from './company.js';
+import { free, beside, sameSurface, asOne } from './company.js';
 import { headTop } from './ontop.js';
 import { ack, lightUp, overHead } from './packetparts.js';
 
@@ -102,7 +102,7 @@ export default {
     const due = !me.idle || clockNow() - (me.deliveredAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
     const pair = friends.length >= 2 && chance(0.75) ? friends.slice(0, 2) : friends.slice(0, 1);
-    if (pair.length && hooks.playWith?.(me, pair, ([gP, ...gs]) => (gs.length === 2 ? deliver(gP, gs[0], gs[1]) : deliver(gP, null, gs[0])))) {
+    if (pair.length && hooks.playWith?.(me, pair, asOne(([gP, ...gs]) => (gs.length === 2 ? deliver(gP, gs[0], gs[1]) : deliver(gP, null, gs[0]))))) {
       me.deliveredAt = clockNow();
       return;
     }

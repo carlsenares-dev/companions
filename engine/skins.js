@@ -102,7 +102,9 @@ function paletteOf(design) {
   if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set() };
   const limbs = { arms: body.arms?.color, hands: body.arms?.hand, legs: body.legs?.color, feet: body.legs?.foot };
   const colors = { ...body.palette, ...Object.fromEntries(Object.entries(limbs).filter(([, c]) => c)) };
-  const main = body.main || [...letterCounts(body.art)].sort((a, b) => b[1] - a[1])[0][0];
+  // (Everything erased, in an editor: its first color counts as the main one, or a gray.)
+  const main = body.main || [...letterCounts(body.art)].sort((a, b) => b[1] - a[1])[0]?.[0] || Object.keys(colors)[0] || 'main';
+  colors[main] ??= '#808080';
   const keep = new Set(body.keep || []);
   if (body.paint) for (const k of Object.keys(colors)) if (!body.paint.includes(k)) keep.add(k);
   return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: body.tones || {}, keep };

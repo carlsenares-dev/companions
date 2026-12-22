@@ -99,6 +99,7 @@ export async function pogoTo(g, to, { toScale = g.me.s, grounded = true } = {}) 
   const me = g.me, p = me.pose, s = me.s;
   let end = to();
   if (!end) return;
+  const there = () => (end = to() || end);              // (its window may close on the way: on to where it was)
   const dir = Math.abs(end.x - me.x) > s ? Math.sign(end.x - me.x) : me.x > env.W / 2 ? -1 : 1;
   turnTo(me, dir);
   Object.assign(p, { armL: 'none', armR: 'hold', legs: 'stand', eyes: dir > 0 ? 'right' : 'left' });
@@ -122,10 +123,9 @@ export async function pogoTo(g, to, { toScale = g.me.s, grounded = true } = {}) 
     }
     // The big one, over to the spot.
     const far = Math.hypot(end.x - me.x, end.y - me.y) / s;
-    await bounce(g, c, to, grounded ? clamp(10 + far * 0.12, 12, 36) : 2, { toScale, squash: grounded ? 140 : 0 });
+    await bounce(g, c, there, grounded ? clamp(10 + far * 0.12, 12, 36) : 2, { toScale, squash: grounded ? 140 : 0 });
     // Once more, a little one, and off it hops.
-    end = to() || end;
-    await bounce(g, c, () => to() || end, 3);
+    await bounce(g, c, there, 3);
     p.armR = 'side';
     const h0 = me.jump / me.s;
     await animate(300, g, t => { me.jump = (h0 * (1 - t) + 4 * Math.sin(Math.PI * t)) * me.s; c.alpha = 1 - t; });

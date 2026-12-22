@@ -31,7 +31,7 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), skin = await writeSkin(folder);
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   const settings = await app.openSettings();
-  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: 'Bit', notices: [] });
+  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: 'Bit', notices: [], hidden: false });
 
   const dropped = await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
   assert.deepEqual([dropped.done, dropped.on], [true, 'Nova.png'], dropped.why);
@@ -70,5 +70,28 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   await line(app, there({ ...skin, name: 'Ada' }), app.logged.length);
   assert.ok(app.kept.files.has(id));
   assert.deepEqual(app.errors, []);
+  await app.close();
+});
+
+// A window nobody can see: the browser draws nothing in it and tells its page so, as the system does with a covered or
+// a minimized one. (The headless Chrome minimizes its window too.)
+test('what changes while nobody can see the window is in the first picture its page draws afterwards', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  const { page } = await app.openSettings(), { windowId } = await page.send('Browser.getWindowForTarget');
+  const put = windowState => page.send('Browser.setWindowBounds', { windowId, bounds: { windowState } }), drawn = () => app.logged.filter(e => e.drawn);
+  await byHand(app, { does: 'look', drawn: true });
+  assert.equal(drawn().length, 1, 'a window that can be seen is drawn');
+  await put('minimized');
+  for (const end = Date.now() + 12000; !(await byHand(app, { does: 'look' })).hidden; await sleep(50)) assert.ok(Date.now() < end, 'the page is not hidden');
+
+  app.windows.settings.send({ type: 'byHand', does: 'look', drawn: true });
+  app.windows.settings.send({ type: 'paused', on: true });
+  const said = [STRINGS.pausedMac, STRINGS.pausedWindows], { notices } = await byHand(app, { does: 'look' });
+  assert.ok(said.includes(notices[0]), 'it is in the page at once');
+  await sleep(300);
+  assert.equal(drawn().length, 1, 'nothing is drawn, so nothing is said about it');
+  await put('normal');
+  const first = await line(app, e => e.drawn, app.logged.indexOf(drawn()[0]) + 1);
+  assert.deepEqual([first.done, first.hidden, first.notices], [true, false, notices]);
   await app.close();
 });

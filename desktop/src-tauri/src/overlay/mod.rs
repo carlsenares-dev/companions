@@ -109,6 +109,12 @@ pub fn show_behind(window: &WebviewWindow) {
     platform::show_behind(window);
 }
 
+/// Brings a window in front of every app's, also while this app isn't the active one. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn show_in_front(window: &WebviewWindow) {
+    platform::show_in_front(window);
+}
+
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
 /// between monitors can be tried with one screen.
 #[derive(Clone, Debug)]
@@ -311,7 +317,7 @@ impl Config {
                 Some(path) => match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                     Ok(file) => Box::new(file),
                     Err(e) => {
-                        eprintln!("companions: cannot open debug log {path}: {e}; logging to stdout");
+                        crate::complain(std::io::stderr(), format_args!("cannot open debug log {path}: {e}; logging to stdout"));
                         Box::new(std::io::stdout())
                     }
                 },
@@ -932,6 +938,14 @@ impl Overlays {
     /// settings window opens behind all others, and no question of ours or the system's is asked.
     pub fn stays_behind(&self) -> bool {
         self.shared.config.behind
+    }
+
+    /// Brings an ordinary window of ours in front of the other apps', minimized or not, without the keyboard:
+    /// whoever types goes on where they are, also in that window. Someone in a full-screen app isn't pulled out
+    /// of it: the window is right behind that then (macOS: in front on its own Space). Main thread only.
+    pub fn raise_quietly(&self, window: &WebviewWindow) {
+        let behind = self.shared.lock().snapshot.as_ref().and_then(|s| s.full_screen_in_use());
+        platform::raise_quietly(window, behind);
     }
 
     /// Quitting: the cursor tracker and the once-a-second tick stop.

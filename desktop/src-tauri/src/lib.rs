@@ -17,10 +17,15 @@ mod overlay;
 mod panel;
 mod places;
 mod settings;
+mod starts;
 mod system;
 mod test_commands;
+mod texts;
 mod tray;
 mod updater;
+mod updates;
+#[cfg(test)]
+mod updates_outside;
 
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
@@ -87,9 +92,9 @@ pub(crate) fn is_companion(app: &AppHandle, id: &str) -> bool {
     Parts::of(app).is_companion(id)
 }
 
-/// A problem, for whoever started the app from a terminal. Where there is nothing to write to it is
-/// in the debug log only (`eprintln!` would panic, and that ends the app).
-fn complain(mut to: impl std::io::Write, entry: &Value) {
+/// A problem, for whoever started the app from a terminal (`to`: stderr). Where there is nothing to write
+/// to it is in the debug log only (`eprintln!` would panic, and that ends the app).
+pub(crate) fn complain(mut to: impl std::io::Write, entry: impl std::fmt::Display) {
     let _ = writeln!(to, "companions: {entry}");
 }
 
@@ -116,7 +121,7 @@ pub fn run() {
     let builder = tauri::Builder::default();
     // macOS: starting never takes the keyboard from the app you are in.
     #[cfg(target_os = "macos")]
-    let builder = builder.activate_ignoring_other_apps(false).menu(macos::app_menu);
+    let builder = builder.activate_ignoring_other_apps(false).menu(macos::menu::create);
     let app = builder
         // First, so a second launch exits before anything else starts: it opens the settings
         // window of the running app instead.
@@ -159,6 +164,12 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle();
+            let dir = config_dir(handle);
+            // Before everything that can fail: a version that didn't start properly lately looks for an
+            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
+            if updater::repair(handle, &updates, &dir) {
+                return Ok(());
+            }
             let overlays = handle.state::<Overlays>();
             let log = overlays.logger();
             let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
@@ -167,7 +178,6 @@ pub fn run() {
                 }
                 log(entry);
             });
-            let dir = config_dir(handle);
             let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
             // The made companions are known before who is on screen is restored.
             let made = Made::open(&dir, report);
@@ -189,7 +199,7 @@ pub fn run() {
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
-            if !overlays.stays_behind() && macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &*overlays.logger()) {
+            if !overlays.stays_behind() && macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &dir, &*overlays.logger()) {
                 handle.exit(0);
                 return Ok(());
             }
@@ -203,9 +213,12 @@ pub fn run() {
             app.manage(autostart::Autostart::new(handle));
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
-            updater::start(handle, updates);
             tray::create(handle)?;
+            updater::start(handle, updates);
             test_commands::start(handle);
+            // macOS: the copy it was moved from goes only now that this one runs.
+            #[cfg(target_os = "macos")]
+            macos::moving::arrived(handle, &dir);
             Ok(())
         })
         .build(context)
@@ -216,15 +229,18 @@ pub fn run() {
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         // Quit, and Windows ending the session (tao turns WM_ENDSESSION into this).
         RunEvent::Exit => {
+            updater::started_well(app);
             // macOS: logging out, or another app that asks this one to quit, ends it through AppKit
             // (`terminate:`), which arrives only here. Like Quit Companions, that installs a waiting
             // update and the app stays closed (after Quit Companions nothing waits any more). The
             // settings page isn't asked any more: it could only answer after this.
-            // Saved first: unpacking an update can take longer than the end of a session waits.
+            // Saved first: asking whether the update is still offered and unpacking it can take longer than
+            // the end of a session waits.
             #[cfg(target_os = "macos")]
             {
                 save_all(app);
-                updater::install(app, updater::When::Quit);
+                updater::ask_for_quit(app);
+                updater::install_at_quit(app);
             }
             shut_down(app)
         }
@@ -331,9 +347,9 @@ mod tests {
                 Err(std::io::ErrorKind::BrokenPipe.into())
             }
         }
-        complain(Closed, &json!({ "problem": "damaged" }));
+        complain(Closed, json!({ "problem": "damaged" }));
         let mut written = Vec::new();
-        complain(&mut written, &json!({ "problem": "damaged" }));
+        complain(&mut written, json!({ "problem": "damaged" }));
         assert_eq!(written, b"companions: {\"problem\":\"damaged\"}\n");
     }
 }

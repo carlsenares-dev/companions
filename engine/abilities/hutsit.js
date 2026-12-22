@@ -41,7 +41,7 @@ export default {
       p.legs = 'stand';
       me.x = to.x; me.y = to.y;
       const q = me.anchor?.ledge.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
       me.moving = false;
       // Whump.
       mite.hit = 1;

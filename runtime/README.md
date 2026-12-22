@@ -248,6 +248,28 @@ Known limits of the preview, when it is open in two tabs:
 `node --test tools/made-orders.test.mjs` feeds it every order and every repeat of list, event and answer, and
 `tools/made-contract-outside.test.mjs` plays random ones with several pages on each host (`MADE_RUNS=1000` for more).
 
+### When one leaves the others
+
+Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can each be called away at any
+moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
+
+- Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
+  own life from where it is; up in the air or on its friend's head, it comes down first.
+- More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
+  only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
+  all of them, like the sheep lining up). One that's taken off the screen ends it for all.
+- With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
+- Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
+
+`node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
+
+### When its ground goes away
+
+A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
+it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
+its way, in a wormhole or behind sky windows, comes out first. A wall to lean on may be gone for a moment (a window being
+resized): only the surface below it counts on the way there. `node --test tools/closed-window.test.mjs` checks it.
+
 ### When one fails
 
 An error in one companion never stops the others. Wherever it comes from, that one goes off the
@@ -688,8 +710,15 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
 websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), and `made`, on the preview, when a skin's
-file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`). Name one to
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
+than it changed, counted and not timed (`menu-work.js`), `made`, on the preview, when a skin's
+file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), and `texts`,
+in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
+languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
+a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
+lies over something, breaks, or isn't translated (`menu-texts.js`). The page draws those scroll bars itself, so the
+answer doesn't depend on the computer.
+`--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had
 no effect, so nothing passes because nothing happened; the script `steps` checks that

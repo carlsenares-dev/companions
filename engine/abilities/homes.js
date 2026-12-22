@@ -25,8 +25,11 @@ export const moveInto = (me, home) => { me.pose.form = home === SHELL ? null : h
 // The name of a look of the home it's in: 'in' (shut), 'peek', 'empty'.
 export const partOf = (home, part) => (home === SHELL ? part : `${home}-${part}`);
 
-// Letters of its drawing drawn as others for now, on top of the ones already swapped (pose.swap).
-export const swap = (me, letters) => { me.pose.swap = { ...me.pose.swap, ...letters }; };
+// Letters of its drawing drawn as others for now, on top of the ones already swapped (pose.swap); one as itself is as drawn again.
+export const swap = (me, letters) => {
+  const now = Object.entries({ ...me.pose.swap, ...letters }).filter(([k, as]) => k !== as);
+  me.pose.swap = now.length ? Object.fromEntries(now) : null;
+};
 
 // The dice throws a new number every time its lodger has been inside. Its spots are the letters 1 to
 // 7 (left and right at the top, in the middle and at the bottom, and the one in the center).

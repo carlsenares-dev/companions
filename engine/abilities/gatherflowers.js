@@ -23,6 +23,7 @@ import * as fx from '../particles.js';
 import { EMPTY, shove } from './weapons.js';
 import { FRUIT } from './pomegranate.js';
 import { ring, petals, petalsOf, flowerPx, blitRaw } from './blossoms.js';
+import { sameSurface } from './company.js';
 
 const GAP = 17;                  // between her and Hades, side by side (her pixels)
 const AGAIN = 120000;            // on her own, at most one visit in this long (ms)
@@ -45,7 +46,7 @@ export async function comeBeside(gM, gS, gap, prefer = 0) {
   hooks.makeRoom?.([M, S, { x: S.x + side * gap * s, y: S.y }], 14 * s);
   S.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(at(base, S.x + side * gap * s), gM);
-  if (!M.anchor || baseOf(M.anchor).id !== base.id) return 0;
+  if (!sameSurface(M, S) || baseOf(S.anchor).id !== base.id) return 0;   // (either may have lost its place meanwhile)
   setShape(M, 'normal', 'front'); setShape(S, 'normal', 'front');
   M.pose.eyes = side > 0 ? 'left' : 'right';
   return side;

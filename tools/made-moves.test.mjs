@@ -81,7 +81,7 @@ const run = { lacks: new Set(), asked: new Set(), drawing: false, film: null }; 
 const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing) run.lacks.add(what); };
 const BODY = { neck: 'marks', tail: 'marks', horn: 'marks', stem: 'marks', hat: 'marks' };
 // What any drawing may have or not and every move copes with: not one move's business.
-const PLAIN = new Set(['art', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);
+const PLAIN = new Set(['art', 'fit', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);
 
 // The design, telling what is asked of it: its looks, its points and parts, its letters and items.
 // Any other field of a drawing a move reads and it doesn't have is one its entry can't even name.

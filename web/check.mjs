@@ -54,6 +54,7 @@ const server = await serve({ csp: CSP,
   } });
 const BASE = server.base;
 const { cdp, close: closeBrowser } = await launchBrowser();
+setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 20 * 60000).unref();
 
 // Runs in every test page before its own scripts (DevTools scripts aren't bound by the page's CSP):
 // records CSP violations, animation frames, pending timers, listeners on the page's global objects
@@ -870,13 +871,14 @@ try {
     await page.waitFor('return Companions.regions().length === 1;', 5000);   // back in view once the page is quiet (Still)
     const [me] = await settled(page);
     const from = center(me);
-    await swipe(page, from, { x: from.x + (from.x < 195 ? 120 : -120), y: from.y - 260 });   // let go elsewhere: the nearest spot
+    const to = { x: from.x + (from.x < 195 ? 120 : -120), y: from.y + (from.y < 422 ? 260 : -260) };   // (away from the end it is near: past that, its own spot is the nearest)
+    await swipe(page, from, to);                             // let go elsewhere: the nearest spot
     await sleep(300);
     const held = await page.eval('return scrollY;');
     await page.waitFor('return Companions.regions().length === 1;', 5000);
     const [moved] = await settled(page);
     check(scrolled > 50 && held === scrolled, 'phone: touching a companion holds it instead of scrolling the page', `scroll ${scrolled} then ${held}`);
-    check(moved && JSON.stringify(moved) !== JSON.stringify(me), 'phone: a touch drag moves the companion', `${JSON.stringify(me)} to ${JSON.stringify(moved)}, let go at ${Math.round(from.x + (from.x < 195 ? 120 : -120))},${Math.round(from.y - 260)}`);
+    check(moved && JSON.stringify(moved) !== JSON.stringify(me), 'phone: a touch drag moves the companion', `${JSON.stringify(me)} to ${JSON.stringify(moved)}, let go at ${Math.round(to.x)},${Math.round(to.y)}`);
     check(await page.eval('return window.__companionClicks.length === 0;'), 'click: a touch drag does not fire click');
     await tap(page, center(moved));
     check(await page.eval("return JSON.stringify(window.__companionClicks) === JSON.stringify([{ id: 'clawd' }]);"), 'click: tapping a companion fires once with its id');

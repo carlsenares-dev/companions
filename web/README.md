@@ -430,6 +430,7 @@ viewport.
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
 | `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
 | `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
+| `parts.mjs` | What goes into each companion's file and each language's, for the build. |
 | `check.mjs` | The embed's check in headless Chrome. |
 | `check-world.mjs` | The page world's check on the fixture pages. |
 | `test/` | The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
@@ -448,7 +449,8 @@ node web/build.mjs --out <file>          # the script somewhere else (companions
 The script is a classic script (one tag, `window.Companions` right away) with the engine, the
 runtime, the sheet, the page world and the list of every companion: ids, names and groups, what a
 page's menu needs before any design is here (descriptions are in the designs). Each companion's
-file is an ES module with its design and the abilities it uses, and the designs its abilities draw
+file is an ES module with its design and the abilities it uses, how far its idle animations reach (its
+lines of `engine/idle-reach-data.js`: the script's own table is empty), and the designs its abilities draw
 (Hades brings Cerberus); what several of them use is in shared files, and the engine they import is
 the script's own (one engine, one state). Each language's texts (`i18n/<code>.json`, those written so
 far) are a file of their own too, loaded only when that language is in use. The build empties `companions/` first, but only a folder
@@ -458,6 +460,11 @@ it made itself (it leaves a `.companions-build` file in it).
 (`tools/licenses.mjs`; `node --test tools/licenses.test.mjs` checks it and that the build writes it).
 The script's first line names it. The bundle holds only this repository's code: esbuild is a build
 tool, and nothing of another package goes in.
+
+The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: only companions
+people make in the app use these fields. The build puts empty functions in its place, and stops when a companion it packs
+has one of them. When the website can show companions people made, that module has to come with them (`WITHOUT_CARE` in
+`build.mjs`).
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip

@@ -64,24 +64,26 @@ export function createRoster(ctx) {
     return its.get(key);
   }
 
-  function entry(me) {
-    const { on } = ctx.onScreen(me), name = companionName(me.design);
-    const chosen = ctx.state.view === 'companion' && ctx.state.chosen === me;
-    const toggle = { on, label: on ? t('takeOff', { name }) : t('putOn', { name }), focus: `onscreen:${me.design.id}`, onToggle: () => ctx.toggleOnScreen(me) };
-    const still = keepsStill(me) ? h('span', { class: 'stillmark', title: t('stillMark') }, icon('still')) : null;
+  // What an entry shows, and an entry made of nothing else (which one is chosen is marked afterwards: mark).
+  function entryOf(me) {
+    const { on } = ctx.onScreen(me), name = companionName(me.design), compact = ctx.look.density === 'compact';
+    const size = ctx.look.list === 'grid' ? compact ? { w: 34, h: 30 } : { w: 44, h: 40 } : LIST_BOX[ctx.look.density] || LIST_BOX.comfortable;
+    return { me, on, name, label: on ? t('takeOff', { name }) : t('putOn', { name }), still: keepsStill(me) ? t('stillMark') : null, picture: thumb(me, size) };
+  }
+  function entry({ me, on, name, label, still, picture }, grid) {
+    const toggle = { on, label, focus: `onscreen:${me.design.id}`, onToggle: () => ctx.toggleOnScreen(me) };
+    const sign = still === null ? null : h('span', { class: 'stillmark', title: still }, icon('still'));
     const pick = () => ctx.pick(me);
-    if (ctx.look.list === 'grid') {
-      const size = ctx.look.density === 'compact' ? { w: 34, h: 30 } : { w: 44, h: 40 };
-      return h('div', { class: 'tile' + (chosen ? ' chosen' : '') + (on ? ' live' : '') },
-        h('button', { type: 'button', class: 'tile-pick', title: name, 'aria-current': chosen ? 'page' : null, 'data-focus': `roster:${me.design.id}`, onclick: pick },
-          h('span', { class: 'tile-pic' }, thumb(me, size)), h('span', { class: 'tile-name' }, name), still),
+    if (grid) {
+      return h('div', { class: 'tile' + (on ? ' live' : '') },
+        h('button', { type: 'button', class: 'tile-pick', title: name, 'data-focus': `roster:${me.design.id}`, onclick: pick },
+          h('span', { class: 'tile-pic' }, picture), h('span', { class: 'tile-name' }, name), sign),
         h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), class: 'tile-on' + (on ? ' on' : ''), 'aria-label': toggle.label, title: toggle.label,
           tabindex: '-1', 'data-focus': toggle.focus, onclick: e => { e.stopPropagation(); toggle.onToggle(); } }, icon(on ? 'check' : 'plus')));
     }
-    const size = LIST_BOX[ctx.look.density] || LIST_BOX.comfortable;
-    return h('div', { class: 'row' + (chosen ? ' chosen' : '') + (on ? ' live' : '') },
-      h('button', { type: 'button', class: 'pick', title: name, 'aria-current': chosen ? 'page' : null, 'data-focus': `roster:${me.design.id}`, onclick: pick },
-        h('span', { class: 'thumb' }, thumb(me, size)), h('span', { class: 'name' }, name), still),
+    return h('div', { class: 'row' + (on ? ' live' : '') },
+      h('button', { type: 'button', class: 'pick', title: name, 'data-focus': `roster:${me.design.id}`, onclick: pick },
+        h('span', { class: 'thumb' }, picture), h('span', { class: 'name' }, name), sign),
       switchButton({ ...toggle, title: toggle.label, small: true, tabindex: '-1' }));
   }
 
@@ -103,6 +105,8 @@ export function createRoster(ctx) {
     everyone.replaceChildren(h('div', { class: 'ctitle' }, t('everyone')), ...ctx.everyone());
     find.placeholder = t('find');
     find.setAttribute('aria-label', t('find'));
+    everyone.setAttribute('aria-label', t('everyone'));
+    el.setAttribute('aria-label', t('companions'));
     count.textContent = String(named.length + described.length);
     tools.replaceChildren(
       seg({ options: [['on', `${t('onScreenFilter')} · ${cast.length}`], ['all', `${t('all')} · ${ctx.companions.length}`]], value: ctx.look.filter,
@@ -116,28 +120,57 @@ export function createRoster(ctx) {
     const gone = [...ctx.deletedRows()];
     const goneBefore = me => {               // the deleted ones that stood before it (null: the rest)
       const at = me ? gone.findIndex(one => !one.before(me)) : -1;
-      return gone.splice(0, at < 0 ? gone.length : at).map(deletedEntry);
+      return gone.splice(0, at < 0 ? gone.length : at);
     };
     const groups = [...new Set([...(gone.length ? ['Yours'] : []), ...ctx.companions.map(me => groupOf(me.design))])];
-    const section = (title, extra, members) => h('section', { class: 'group', 'aria-label': title }, h('h3', {}, h('span', {}, title), extra),
-      h('div', { class: ctx.look.list === 'grid' ? 'tiles' : 'rows' }, members));
-    list.className = 'list' + (ctx.look.list === 'grid' ? ' grid' : '');
-    list.replaceChildren(...groups.map(group => {
+    const sections = groups.map(group => {
       const members = named.filter(me => groupOf(me.design) === group)
-        .flatMap(me => [...group === 'Yours' ? goneBefore(me) : [], entry(me)]);
+        .flatMap(me => [...group === 'Yours' ? goneBefore(me) : [], entryOf(me)]);
       if (group === 'Yours') members.push(...goneBefore(null));
-      if (!members.length) return null;
       const everyoneIn = ctx.companions.filter(me => groupOf(me.design) === group), live = everyoneIn.filter(me => cast.includes(me)).length;
-      return section(groupName(group), everyoneIn.length === 0 ? null : h('span', { class: 'count' + (live ? ' live' : ''), title: t('groupCountTitle', { n: live, m: everyoneIn.length }) },
-        t('groupCount', { n: live, m: everyoneIn.length })), members);
-    }).filter(Boolean), described.length ? section(t('foundInAbout'), null, described.map(entry)) : '',
-    named.length + described.length ? '' : nobody(onlyOn, query));
-    const picks = [...list.querySelectorAll('.pick, .tile-pick')];
-    const stop = picks.find(b => b.getAttribute('aria-current') === 'page') || picks[0];
-    for (const b of picks) b.tabIndex = b === stop ? 0 : -1;
+      return { key: `group:${group}`, title: groupName(group), live, count: everyoneIn.length === 0 ? null : t('groupCount', { n: live, m: everyoneIn.length }),
+        countTitle: t('groupCountTitle', { n: live, m: everyoneIn.length }), members };
+    });
+    sections.push({ key: 'found', title: t('foundInAbout'), live: 0, count: null, countTitle: null, members: described.map(entryOf) });
+    list.className = 'list' + (ctx.look.list === 'grid' ? ' grid' : '');
+    draw(sections.filter(({ members }) => members.length), named.length + described.length ? null : nobody(onlyOn, query));
+    mark();
+  }
+
+  // Puts the sections into the list. One that shows the same as before stays the element it is: with a hundred
+  // companions, making all of them anew was half the work of every change. So whatever a section shows
+  // has to be among its facts. (The row of a deleted one has a new button every time, and is made anew.)
+  let drawn = new Map();                     // a section's key -> { facts, node }
+  function draw(sections, nobodyThere) {
+    const grid = ctx.look.list === 'grid', before = drawn;
+    drawn = new Map(sections.map(({ members, ...head }) => {
+      const facts = [grid, ...Object.values(head), ...members.flatMap(Object.values)], old = before.get(head.key);
+      const same = old?.facts.length === facts.length && facts.every((fact, i) => fact === old.facts[i]);
+      return [head.key, same ? old : { facts, node: section(head, members, grid) }];
+    }));
+    const nodes = [...drawn.values()].map(({ node }) => node);
+    if (nobodyThere) nodes.push(nobodyThere);
+    nodes.forEach((node, i) => {
+      const there = list.childNodes[i];
+      if (!there) list.append(node); else if (there !== node) there.replaceWith(node);
+    });
+    while (list.childNodes.length > nodes.length) list.lastChild.remove();
+  }
+  const section = ({ title, live, count, countTitle }, members, grid) => h('section', { class: 'group', 'aria-label': title },
+    h('h3', {}, h('span', {}, title), count === null ? null : h('span', { class: 'count' + (live ? ' live' : ''), title: countTitle }, count)),
+    h('div', { class: grid ? 'tiles' : 'rows' }, members.map(one => (one.me ? entry(one, grid) : deletedEntry(one)))));
+
+  // Marks the entry of the page that is open. It is where the Tab key lands, or the first one is.
+  function mark() {
+    const picks = [...list.querySelectorAll('.pick, .tile-pick')], chosen = ctx.state.view === 'companion' ? pickOf(ctx.state.chosen) : null;
+    for (const b of picks) {
+      b.parentNode.classList.toggle('chosen', b === chosen);
+      if (b === chosen) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      b.tabIndex = b === (chosen ?? picks[0]) ? 0 : -1;
+    }
   }
   // (panel.js keeps the list's scroll position across redraws.)
-  const pickOf = me => list.querySelector(`[data-focus="roster:${me.design.id}"]`);
+  const pickOf = me => list.querySelector(`[data-focus="${CSS.escape(`roster:${me.design.id}`)}"]`);
   // The entry of the page that is open, or where the Tab key lands when the list doesn't have it now (On screen, and
   // it was taken off there; a search that doesn't find it).
   function landing() {

@@ -57,6 +57,8 @@ export async function openHelper(tmp) {
     },
     async place(window, frame) { window.frame = (await ask({ do: 'place', id: window.id, ...frame })).frame; return window; },
     async fullScreen(window) { const w = await ask({ do: 'fullScreen', id: window.id }); window.frame = w.frame; return w; },
+    // Whether what is typed goes to that window now.
+    async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
     async close(window) { if (held.delete(window)) await ask({ do: 'close', id: window.id }); },
     async closeAll() { for (const w of [...held]) await this.close(w).catch(() => {}); held.clear(); },
     async quit() { if (!gone) await ask({ do: 'quit' }).catch(() => {}); child.kill(); },

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::identity::Identity;
 use crate::overlay::Overlays;
@@ -44,6 +44,7 @@ enum Command {
     /// The settings window opens, as from the tray.
     OpenSettings,
     CloseSettings,
+    MinimizeSettings,
     /// The file `file` is dropped on the open settings window. Its page gets a drop as from the system,
     /// with the file in it; whether the web view hands one over from the system isn't in this.
     Drop { file: PathBuf },
@@ -51,10 +52,20 @@ enum Command {
     /// `made:delete`, `roster:bit`).
     Press { on: String },
     /// `text` is typed into the field `into` of the open settings window, in place of what is there. The
-    /// field isn't left, so nothing says yet that the person is done.
-    Type { into: String, text: String },
-    /// What the open settings window says: the title of its page and its notices.
-    Look,
+    /// field isn't left, so nothing says yet that the person is done. Its page is busy for `busy` ms after that.
+    Type {
+        into: String,
+        text: String,
+        #[serde(default)]
+        busy: u32,
+    },
+    /// What the open settings window says: the title of its page and its notices, and whether the system tells the
+    /// page that nobody can see it. `drawn`: not now, but when the page draws its next picture, which it doesn't
+    /// while the system doesn't draw the window.
+    Look {
+        #[serde(default)]
+        drawn: bool,
+    },
     /// The tray's Pause, or Resume while everyone is paused.
     Pause,
     /// Quit Companions, as from the tray.
@@ -105,11 +116,12 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
             panel::open(app);
             Ok(())
         }
-        Command::CloseSettings => app.get_webview_window(panel::LABEL).ok_or("the settings window is not open")?.close().map_err(|e| e.to_string()),
+        Command::CloseSettings => settings_window(app)?.close().map_err(|e| e.to_string()),
+        Command::MinimizeSettings => settings_window(app)?.minimize().map_err(|e| e.to_string()),
         Command::Drop { file } => panel::by_hand(app, dropped(&file)?),
         Command::Press { on } => panel::by_hand(app, Hand::Press { on }),
-        Command::Type { into, text } => panel::by_hand(app, Hand::Type { into, text }),
-        Command::Look => panel::by_hand(app, Hand::Look),
+        Command::Type { into, text, busy } => panel::by_hand(app, Hand::Type { into, text, busy }),
+        Command::Look { drawn } => panel::by_hand(app, Hand::Look { drawn }),
         Command::Pause => {
             crate::tray::switch_pause(app);
             Ok(())
@@ -119,6 +131,10 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+fn settings_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+    app.get_webview_window(panel::LABEL).ok_or_else(|| "the settings window is not open".into())
 }
 
 /// A file as the page gets it: its name and what is in it.
@@ -194,8 +210,12 @@ mod tests {
         assert_eq!(parse(r#"{"do":"openSettings"}"#).unwrap(), Command::OpenSettings);
         assert_eq!(parse(r#"{"do":"drop","file":"skins/Nova.png"}"#).unwrap(), Command::Drop { file: "skins/Nova.png".into() });
         assert_eq!(parse(r#"{"do":"press","on":"made:delete"}"#).unwrap(), Command::Press { on: "made:delete".into() });
-        assert_eq!(parse(r#"{"do":"type","into":"made:name","text":"Ada"}"#).unwrap(), Command::Type { into: "made:name".into(), text: "Ada".into() });
-        assert_eq!(parse(r#"{"do":"look"}"#).unwrap(), Command::Look);
+        assert_eq!(parse(r#"{"do":"type","into":"made:name","text":"Ada"}"#).unwrap(), Command::Type { into: "made:name".into(), text: "Ada".into(), busy: 0 });
+        let slow = parse(r#"{"do":"type","into":"made:name","text":"Ada","busy":1500}"#).unwrap();
+        assert_eq!(slow, Command::Type { into: "made:name".into(), text: "Ada".into(), busy: 1500 });
+        assert_eq!(parse(r#"{"do":"look"}"#).unwrap(), Command::Look { drawn: false });
+        assert_eq!(parse(r#"{"do":"look","drawn":true}"#).unwrap(), Command::Look { drawn: true });
+        assert_eq!(parse(r#"{"do":"minimizeSettings"}"#).unwrap(), Command::MinimizeSettings);
         assert_eq!(parse(r#"{"do":"pause"}"#).unwrap(), Command::Pause);
         assert_eq!(parse(r#"{"do":"quit"}"#).unwrap(), Command::Quit);
         assert!(parse(r#"{"do":"go","id":"bit"}"#).is_err(), "a part is missing");

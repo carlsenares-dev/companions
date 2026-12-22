@@ -61,7 +61,7 @@ registerDesigns(designs);                  // (an ability that draws another com
 export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 
 // These companions on a screen, not living a life of their own (alive: false) unless asked to.
-export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], width = 1600, height = 900, size = 4, alive = false, seed = 'live', options = {} } = {}) {
+export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', options = {} } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const errors = [], failed = e => { errors.push(e); };
   let now = 100000, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
@@ -72,7 +72,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
   globalThis.setTimeout = (fn, ms = 0, ...args) => { timers.set(++serial, { at: now + ms, fn: () => fn(...args) }); return serial; };
   globalThis.clearTimeout = id => { timers.delete(id); };
 
-  const screen = { surfaces: surfaces.map(s => ({ ...s })), occluders, width, height };
+  const screen = { surfaces: surfaces.map(s => ({ ...s })), occluders, floor, home, width, height };
   let runtime = null;
   const world = {
     errors, screen,
@@ -122,7 +122,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
   try {
     runtime = await createRuntime({
       canvas: new Canvas(), designs: Object.fromEntries(companionsHere.map(id => [id, designs[id]])),
-      world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20 }, occluders: screen.occluders }) },
+      world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders }) },
       input: { subscribe(fn) { send = fn; return () => { send = () => {}; }; } },
       clock: { now: () => now, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
       options: { size, alive, companions: companionsHere, language: 'en', ...options },

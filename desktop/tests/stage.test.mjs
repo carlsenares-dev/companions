@@ -33,12 +33,13 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
 });
 
-test('the settings window gets what makes a companion from a skin', t => {
+test('the settings window gets what makes a companion from a skin, and the live preview', t => {
   const out = temp(t);
   execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
   const files = readdirSync(join(out, 'maker'), { recursive: true, withFileTypes: true }).filter(f => f.isFile())
     .map(f => relative(join(out, 'maker'), join(f.parentPath, f.name)).replaceAll('\\', '/'));
-  assert.deepEqual(files.sort(), ['companions.js', 'plans/player.js', 'shades.js', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js']);
+  assert.deepEqual(files.sort(), ['companions.js', 'plans/player.js', 'shades.js', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+    'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js']);
 });
 
 test('the bundle ships it, from a build with the crates', () => {

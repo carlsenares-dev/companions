@@ -2,12 +2,12 @@
 // Every companion on screen is one of these; `cast` lists them all.
 
 import { clockNow } from './clock.js';
-import { env } from './core.js';
-import { buildCompanion, shapesOf } from './rig.js';
+import { env, clamp } from './core.js';
+import { buildCompanion, shapesOf, squareAt } from './rig.js';
 import { blit, bounds } from './pixels.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
-import { hatHeight, clothesOf, wornNow } from './outfits.js';
+import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR } from './world.js';
 
 export const cast = [];
@@ -156,9 +156,10 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 }
 
 // How far it reaches out to either side of its middle, in its pixels (arms, claws, wings, splayed
-// legs), standing or sitting, seen from the front; worked out once per design. A host can ask for
-// the whole body to stay between a surface's ends (`inside: true`: right after the last word of a
-// line of text), where the usual margin would let a wide one cover the word.
+// legs, what hangs from it at its widest turn), standing or sitting, seen from the front; worked out
+// once per design. A host can ask for the whole body to stay between a surface's ends (`inside: true`:
+// right after the last word of a line of text), where the usual margin would let a wide one cover the
+// word.
 export const reachOf = me => drawnReach(me).side;
 // That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
 // skin adds (a toadstool on its back).
@@ -169,20 +170,33 @@ function drawnReach(me) {
   let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
     reach = { side: 0, up: 0 };
-    const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-    for (const sit of [false, true]) for (const now of frames) {
-      const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
-      const b = bounds(buildCompanion(design, pose, now).px);
-      reach.side = Math.max(reach.side, -b.c0, b.c1 + 1); reach.up = Math.max(reach.up, -b.r0);
-    }
+    try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.get(me.design).set(look.key, reach);
   }
   return reach;
+}
+function measureReach(me, design, reach) {
+  const { look } = me;
+  const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+  for (const sit of [false, true]) for (const now of frames) {
+    const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
+    const { px, swings = [] } = buildCompanion(design, pose, now), b = bounds(px);
+    reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
+    reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
+  }
 }
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
 // The margin it keeps from the ends of any surface (its geometry g).
 export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
+// Where its middle may go on a surface between lo and hi (the margins from its ends kept): where all of its
+// body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
+// a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
+// there may be no other.)
+export function onScreen(me, s, lo, hi) {
+  const half = reachOf(me) * s, a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
+  return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
+}
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
 export function seatX(me, g, s) {
@@ -190,6 +204,10 @@ export function seatX(me, g, s) {
   const half = marginOn(me, g, s);
   return g.at === 'x2' ? g.x2 - half : g.x1 + half;
 }
+// Whether its place, and the one it is going to, are taken for the others: it is on screen, or on its way unseen (in
+// a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that
+// another refuses, a companion chooses it again and again.
+export const takesPlace = o => o.alpha > 0 || o.moving;
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
 // it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
 export function landsOn(me, ledge) {
@@ -228,13 +246,16 @@ export function tripLength(me, spot) {
 // Where a pixel of its drawing ([col, row] in the art it's drawn with now, front or side view)
 // is on screen, at the pixel's middle: it follows the shape, sitting or hovering, jumps and bobs,
 // and the mirroring when it faces left. For abilities that shoot or breathe from its mouth.
-export function pointOf(me, [col, row]) {
-  const body = me.design.body, side = me.view === 'side' && !!body.side, art = side ? body.side.art : body.art;
-  const sh = me.shape, W = art[0].length, H = art.length;
-  const bottom = me.pose.sit ? -1 : -(sh.leg + 1), top = bottom - sh.bh + 1;
-  const c = -Math.floor(sh.bw / 2) + (col + 0.5) * sh.bw / W;
-  const flip = me.face < 0 && (side || body.faces === 'right');
-  return { x: me.x + (flip ? -c : c) * me.s, y: me.y - me.jump + me.bob + hoverBob(me, clockNow()) + (top + (row + 0.5) * sh.bh / H) * me.s };
+export function pointOf(me, cell) {
+  const body = me.design.body;
+  return pointIn(me, cell, (me.view === 'side' && body.side?.art) || body.art);   // (a side view can be without a drawing: Dino's front is one)
+}
+// The same for a pixel of `art`, one of its drawings, or of the look it has on (without `art`, for a
+// design that's resized with care).
+export function pointIn(me, cell, art) {
+  const now = clockNow(), look = me.look || {}, pose = drawnPose(me, look, { ...me.outfit, head: hatOn(me, look.wear) });
+  const [c, r] = squareAt(look.design || me.design, pose, idleHeld ? 0 : now, cell, art && [art[0].length, art.length]);
+  return { x: me.x + c * me.s, y: me.y - me.jump + me.bob + hoverBob(me, now) + r * me.s };
 }
 
 // Where its hand is on screen, at the hand pixel's middle, as last drawn: it follows jumps and
@@ -251,7 +272,8 @@ export function handPoint(me, arm) {
 }
 
 // A host can hold what a drawing does by itself still (reduced motion, or a visitor's "Still"):
-// legs swinging as it sits, a light that blinks, a floater's bob. They're drawn as at one moment.
+// legs swinging as it sits, a light that blinks, a floater's bob. They're drawn as at one moment
+// (what hangs from it hangs straight down).
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
 export const idleIsHeld = () => idleHeld;
@@ -271,6 +293,13 @@ export function aboveHead(me) {
   return { x: pointOf(me, [(head.cols[0] + head.cols[1]) / 2, head.top]).x, y: me.bbox.t };
 }
 
+// Its pose as the rig draws it, in a look and with an outfit on: where it looks, its shape and all it has on.
+function drawnPose(me, look, outfit) {
+  const eyes = me.pose.eyes === 'center' && me.gaze ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
+  const glasses = me.pose.glasses || (!!look.wear?.glasses && me.pose.eyes !== 'sleep');   // (its skin's sunglasses, while awake)
+  return { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape, ...(idleHeld && { pace: 0 }) };
+}
+
 // ---------- drawing ----------
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 
@@ -278,12 +307,9 @@ export function drawCompanion(me, now) {
   me.bbox = null;
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = me.evil ? evilLook(me.design, me.look) : me.look;   // evil: glowing eyes (fights.js)
-  const eyes = me.pose.eyes === 'center' && me.gaze ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
-  // What the skin wears: its hat when no other hat is on, its sunglasses while awake.
-  const wear = look.wear;
-  const outfit = wornNow(me, wear, now);
-  const glasses = me.pose.glasses || (!!wear?.glasses && me.pose.eyes !== 'sleep');
-  const rig = buildCompanion(look.design || me.design, { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape }, idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+  // What it has on: its own outfit, and its skin's hat when no other hat is on.
+  const outfit = wornNow(me, look.wear, now);
+  const rig = buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
   // Dug into the ground it's drawn lower and cut off at the surface.
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
   const X = me.x, Y = me.y - me.jump + me.bob + hoverBob(me, now) + sunk;
@@ -307,7 +333,7 @@ export function drawCompanion(me, now) {
   if (me.think) blit(thinkPixels(now, rig.hatTop), X, Y, s, now, look);
   ctx.globalAlpha = 1;
   if (sunk) ctx.restore();
-  const b = bounds(rig.px);
+  const b = rig.px.length ? bounds(rig.px) : { c0: 0, c1: -1, r0: 0, r1: -1 };   // (nothing to see, everything erased in an editor: an empty box at its feet)
   me.bbox = { l: X + b.c0 * s, r: X + (b.c1 + 1) * s, t: Y + b.r0 * s, b: Y + (b.r1 + 1) * s };
   if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me, rig, X, Y);
   me.rig = rig;
@@ -354,7 +380,9 @@ function drawLimb(ctx, limb, x, y, s, now, look, tint) {
 // Draw the pixels upright into a spare canvas, then place that turned: the body's edges stay
 // straight lines instead of breaking into steps.
 function drawTurned(layers, X, Y, s, now, look, me, rig) {
-  const b = bounds(layers.flatMap(l => l.px || []).concat(rig.px)), pad = 1, dpr = window.devicePixelRatio || 1;
+  const px = layers.flatMap(l => l.px || []).concat(rig.px);
+  if (!px.length) return;                                                      // (nothing to turn)
+  const b = bounds(px), pad = 1, dpr = window.devicePixelRatio || 1;
   const w = (b.c1 - b.c0 + 1 + 2 * pad) * s, h = (b.r1 - b.r0 + 1 + 2 * pad) * s;
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
