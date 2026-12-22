@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, seatX, resetPose, handPoint, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, cast } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
@@ -259,7 +259,7 @@ async function followRoute(route, spot, g) {
 // it that keeps its margin from the ends (the middle of a floor too short for that); a seat's one place.
 export function spotUnder(me, { ledge, g }, rest = 'stand') {
   const s = spotScale(me, { ledge }), half = Math.min(marginOn(me, g, s), (g.x2 - g.x1) / 2);
-  return { ledge, dx: (seatX(me, g, s) ?? clamp(me.x, g.x1 + half, g.x2 - half)) - g.x1, rest };
+  return { ledge, dx: (seatX(me, g, s) ?? clamp(me.x, ...onScreen(me, s, g.x1 + half, g.x2 - half))) - g.x1, rest };
 }
 
 // `dropped`: the person let go of it. What they aimed at is what is nearest to its feet: a surface

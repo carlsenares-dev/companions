@@ -432,7 +432,13 @@ impl Files {
 
 fn load(dir: &Path, log: &Log) -> Files {
     let mut files = Files::default();
-    let ids = match patiently(|| ids_in(dir), |ids| ids.is_err()) {
+    // (Once it couldn't be read, "nobody there" isn't believed at once either: the folder may just be coming back.)
+    let mut barred = false;
+    let not_yet = |ids: &io::Result<Vec<Id>>| {
+        barred |= ids.is_err();
+        ids.as_ref().map_or(true, |ids| barred && ids.is_empty())
+    };
+    let ids = match patiently(|| ids_in(dir), not_yet) {
         Ok(ids) => ids,
         Err(e) => {
             log(json!({ "kind": "made", "problem": "the folder can't be read", "error": e.to_string() }));
@@ -1458,6 +1464,7 @@ mod tests {
         let free = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(100));
             fs::remove_file(&place).unwrap();
+            std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
             fs::rename(&ready, &place).unwrap();
         });
         let made = config.open();

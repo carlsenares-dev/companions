@@ -258,6 +258,8 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
     await check('a new name is saved within a second when the settings window closes while it is typed', async () => {
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
+      // (Its page can take a second to come up on a slow machine, and nobody types before it's there. The name it has.)
+      await byHand({ do: 'type', into: 'made:name', text: skin.name });
       const from = app.log.read();
       app.command({ do: 'type', into: 'made:name', text: renamed.name }, { do: 'closeSettings' });
       await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);

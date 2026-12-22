@@ -306,7 +306,7 @@ class Page {
     this.host = host;
     this.schedule = schedule;
     this.off = host.subscribe(change => {
-      const send = () => this.call('event', change);
+      const send = () => { this.hears(change); return this.call('event', change); };
       if (host.delivered) void send();
       else schedule.event(`page ${this.index} hears ${change.rev} ${change.text === null ? 'delete' : 'file'}`, send);
     });
@@ -325,23 +325,28 @@ class Page {
         record.error = error;
         answer = { error };
       }
+      const arrives = () => page.hears(answer.value ?? answer.error?.now);
       if (host.wireScheduled || (!action && !(postponeList && name === 'list'))) {
+        arrives();
         if (answer.error !== undefined) throw answer.error;
         return answer.value;
       }
       action?.advance();
       return schedule.answer(`answer ${label}${record.error ? ` ${record.error.code}` : ''}`,
-        answer, () => action?.next());
+        answer, () => { arrives(); return action?.next(); });
     };
     await this.call('open', { observer, desktop: Boolean(host.wireScheduled) });
     if (!postponeList) await this.call('ready');
   }
+  // What the page is told of a companion while a person waits for an answer: by events, answers and refusals.
+  hears(change) { if (change?.id) this.action?.heard.push(change); }
   async begin(input) {
     assert.equal(this.action, null, 'one action at a time in each page');
     this.schedule.note(`page ${this.index} ${input.kind} ${input.slot ?? ''}${input.on === undefined ? '' : ` ${input.on}`}`);
     const action = {
       input,
       calls: [],
+      heard: [],
       next() { return new Promise(resolve => { this.advance = resolve; }); },
     };
     this.action = action;
@@ -472,7 +477,7 @@ function matchesIntent(input, change) {
 }
 
 function checkAction(action, files, prior) {
-  const { input, calls, result, thrown, before, skipped } = action;
+  const { input, calls, heard, result, thrown, before, skipped } = action;
   if (skipped || input.kind === 'screen') return;
   assert.ifError(thrown);
   assert.ok(result && typeof result === 'object', `${input.kind} answered the person`);
@@ -489,9 +494,9 @@ function checkAction(action, files, prior) {
     assert.ok(matchesIntent(input, commit.value), `${input.kind} committed the requested edit`);
     return;
   }
-  // A refusal says what is kept. When that is what the person wanted, somebody else did the same before: it's done.
-  const last = calls.findLast(call => call.name === kind);
-  if (last?.error?.now && matchesIntent(input, last.error.now)) return;
+  // Refused, but somebody else did what this person wanted, and the page heard of it before it answered: it's done.
+  if (calls.some(call => call.name === kind && call.error)
+    && heard.some(change => change.id === result.id && matchesIntent(input, change))) return;
   // Reapplying an edit that is already kept may require no additional write. Undo
   // while the page still sees a live companion can likewise be a no-op, but for putting it on screen again.
   const wrote = calls.some(call => ['save', 'remove', 'restore'].includes(call.name));
@@ -840,11 +845,13 @@ if (workerData === 'made-page') {
       test('the second of two deletes is done too, and its Undo ends well: two tabs', { timeout: 20_000 }, t => duplicateDelete(t, 'kept'));
       test('external storage damage is named, and the next change repairs it', { timeout: 20_000 }, t => externalStorage(t, true));
       test('clear reaches existing tabs and new revisions still win', { timeout: 20_000 }, t => externalStorage(t, false));
+      test('an Undo that another tab was faster with is done too', { timeout: 20_000 }, t => scenario('kept', 1582, t));
     }
     if (!hostFilter || hostFilter === 'desktop') {
       test('an old desktop save answer cannot replace a newer file event', { timeout: 20_000 }, t => crossedSave(t, 'desktop'));
       test('a desktop window follows cast when the file event comes later', { timeout: 20_000 }, desktopCastBeforeFile);
       test('a new desktop process starts a fresh revision order', { timeout: 20_000 }, desktopRestart);
+      test('an edit that another window was faster with is done too', { timeout: 20_000 }, t => scenario('desktop', 4898, t));
     }
   }
   for (const kind of ['model', 'kept', 'desktop']) {
