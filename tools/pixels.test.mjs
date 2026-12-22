@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { designs, ids } from './lib/live.mjs';
 import { blit } from '../engine/pixels.js';
 import { buildCompanion } from '../engine/rig.js';
-import { shapesOf } from '../engine/rig.js';
+import { shapesOf } from '../engine/companion.js';
 import { lookFor } from '../engine/skins.js';
 
 const STRAIGHT = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
