@@ -217,9 +217,10 @@ export async function startUp(g) {
   } finally {
     props.delete(screen);
     if (feet) props.delete(feet);
+    p.swap = null;                                     // (resetPose leaves it, also when something else has begun)
     if (isCurrent(g)) {
       Object.assign(me, { rot: 0, jump: 0, bob: 0, rotAround: 'feet' });
-      Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', variant: null, swap: null });
+      Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand', variant: null });
       setShape(me, 'normal', 'front');
     }
   }

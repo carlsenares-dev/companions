@@ -40,6 +40,19 @@ test('it checks everything, falls over for its feet, and is up again', async () 
   });
 });
 
+test('picked up while it looks at its feet, it has them on again', async () => {
+  await inWorld(['tux'], { seed: 'feet' }, async world => {
+    const me = world.me('tux');
+    world.runtime.commands.run(me, g => ability('startsup').idle(g));
+    await world.until(() => prop('tuxfeet'), 20000);
+    assert.ok(me.pose.swap);
+    const drop = world.pickUp('tux');
+    await world.play(500);
+    drop();
+    assert.deepEqual(kinds(), []); assert.equal(me.pose.swap, null);
+  });
+});
+
 test('the floe takes it up, down and along, always less of it, and it falls when its goal is gone', async () => {
   await inWorld(['tux'], { surfaces: [SHORT, HIGH], seed: 'floe' }, async world => {
     const me = world.me('tux'), at = (id, x) => { world.place('tux', id, x); return { ledge: me.anchor.ledge, dx: me.anchor.dx, rest: 'stand' }; };
