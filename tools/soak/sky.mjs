@@ -33,6 +33,7 @@ const designs = Object.fromEntries(await Promise.all(ids.map(async id => [id, aw
 await loadAbilities(designs);
 
 const SLOWEST = 6500;                    // ms a trip may take (Anansi, the widest, needs 6300 across a big screen)
+const FAINT = 0.05;                      // (fainter than that, it's as good as gone)
 const SEEN = 0.1;                        // so much of it can always be seen,
 const BLINK = 10;                        // but for a single frame among so many
 const REST = { legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', blink: false };
@@ -157,7 +158,7 @@ export async function tryOne(trip, count = tally(), go = travelTo) {
         if (open.length) byWindow.add(me);
         if (open.length > 4) bad('more than four windows at once');
         if (![me.x, me.y, me.rot, me.s, me.alpha].every(Number.isFinite)) bad('not a number');
-        const gone = me.alpha === 0 && showing(me, open, now, W, H) < SEEN;
+        const gone = me.alpha < FAINT && showing(me, open, now, W, H) < SEEN;
         unseen.set(me, [...(unseen.get(me) || []), gone].slice(-BLINK));
         if (unseen.get(me).filter(Boolean).length > 1) bad('nobody can see it', `(${me.design.id})`);
       }

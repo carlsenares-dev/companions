@@ -90,7 +90,7 @@ Only native code reads and writes there, and it doesn't look into a design: the 
 Known limits of what is kept:
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
-- While the settings window closes (less than a second), nothing in it can be changed, and a file dropped
+- While the settings window closes (less than a second, on a slow computer up to three), nothing in it can be changed, and a file dropped
   on it then is not taken.
 - Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
   logging out of macOS and installing an update from the tray don't ask the page.
@@ -129,7 +129,7 @@ Known limits of what is kept:
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
-  1. The app sends `closing { ticket }` and waits for a second.
+  1. The app sends `closing { ticket }` and waits for three seconds at most.
   2. The page takes over what is typed or picked but not sent yet (a name in its field), takes no more
      changes, and waits for every request on its way: settings, companions, files still opening. It gives
      that 0.7 seconds.
@@ -137,7 +137,7 @@ Known limits of what is kept:
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again.
   4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
-     answer within the second; native code keeps that limit. Only if everything was saved in between, it
+     answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
      can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
      in its field, nothing on its way), and then sends `settings_sent` with that ticket and `stay: false`.
 
@@ -146,7 +146,7 @@ Known limits of what is kept:
 
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
   then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
-  for the settings. All of this together takes 2 seconds at most, counted from when Quit was asked for
+  for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. An update that is waiting
   is installed after that and takes its own time.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
@@ -818,7 +818,8 @@ Environment variables, all off by default:
   and `openSettings`, `closeSettings` and `quit` do what they say.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
-  `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it, and
+  `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
+  (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
   `{"do":"look"}` tells its title and its notices. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
   not switched off, and logs what came of it (`{"kind":"settings_did"}`).

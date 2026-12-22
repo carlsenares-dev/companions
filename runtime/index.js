@@ -251,11 +251,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
       if (!me.idle && stopping.get(me) === me.gen) return;
-      const pt = me.anchor && spotPoint(me, me.anchor);
-      const below = surfaceBelow(me.x, me.y - 1), up = !me.anchor && !me.atHome && !me.riding && below.g.y - me.y > 2;
+      const pt = me.anchor && spotPoint(me, me.anchor), mounted = me.anchor?.ledge?.kind === 'top';   // (on somebody: ontop.js)
+      const feet = me.y - me.jump, below = surfaceBelow(me.x, feet - 1, undefined, undefined, l => landsOn(me, l));
+      const up = !me.atHome && !me.riding && (mounted || !me.anchor && below.g.y - feet > 2);
       const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me, async () => {}); return; }
-      const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
+      const ledges = [below.ledge, !mounted && (me.dest || me.anchor) ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
       stopping.set(me, me.gen);

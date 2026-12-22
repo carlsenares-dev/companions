@@ -254,9 +254,10 @@ Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can 
 moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
 
 - Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
-  own life from where it is; up in the air (on its friend's head), it comes down first.
+  own life from where it is; up in the air or on its friend's head, it comes down first.
 - More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
-  only its own part ends, and the others go on, unless the script needs every one of them (`asOne`).
+  only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
+  all of them, like the sheep lining up). One that's taken off the screen ends it for all.
 - With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
 - Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
 

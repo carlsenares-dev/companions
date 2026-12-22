@@ -75,7 +75,7 @@ test('a cut after the move is over, or one that doesn\'t happen, tested nothing'
   const late = await trial(E, mover, key, { kind: 'clicked', when: 1, length: 5000, company, seed: 1 });
   assert.deepEqual([late.tested, late.note, late.errors], [false, 'over already', []]);
   const alone = await trial(E, mover, key, { kind: 'partner', when: 1, length: 200, company: [], seed: 1 });
-  assert.deepEqual([alone.tested, alone.note, alone.errors], [false, 'nobody else there', []]);
+  assert.deepEqual([alone.tested, alone.note, alone.errors], [false, 'nobody else in it then', []]);
   const cut = await trial(E, mover, key, { kind: 'picked', when: 1, length: 200, company, seed: 1 });
   assert.deepEqual([cut.tested, cut.note, cut.errors], [true, null, []]);
 }));
@@ -125,6 +125,31 @@ test('something that says how long it stays has that long, and is a finding if i
   await broken(async g => { props.add({ kind: 'crumb', owner: null, draw() {} }); await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: crumb/); });
   props.clear();
 });
+
+test('each thing has its own time, also beside one that stays longer, and so has what it leaves in its place', async () => {
+  const both = async g => { await putDown('berry', 20000, 42000)(g); await putDown('egg', 60000, 60000)(g); };
+  await broken(both, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: berry/); assert.doesNotMatch(found(lines), /egg/); });
+  // (An egg, and the chick that comes out of it, which goes when it said it would.)
+  const hatches = async g => {
+    const egg = { kind: 'egg', owner: null, until: clockNow() + 20000, draw(now) {
+      if (now <= egg.until) return;
+      props.delete(egg);
+      const chick = { kind: 'chick', owner: null, until: now + 30000, draw(t) { if (t > chick.until) props.delete(chick); } };
+      props.add(chick);
+    } };
+    props.add(egg);
+    await wait(300, g);
+  };
+  await broken(hatches, async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  props.clear();
+});
+
+test('one that only stands by takes no part: what happens to it tested nothing', () => broken(async g => { await wait(3000, g); }, async () => {
+  for (const kind of ['friendclicked', 'friend', 'friendwin', 'partner']) {
+    const got = await trial(E, mover, key, { kind, when: 1, length: 1000, company, seed: 1 });
+    assert.deepEqual([got.tested, got.note, got.helpers], [false, 'nobody else in it then', []], kind);
+  }
+}));
 
 test('a coat of paint has the time it lasts, a look that just stays on is a finding', async () => {
   const { coat } = await import('../engine/abilities/paintover.js');

@@ -17,6 +17,7 @@
 // Each move is first played whole (does it end, does it leave anything?), then cut short:
 //   picked     it's picked up by the pointer, carried a bit and let go
 //   window     the window it's on goes away
+//   startwindow  the window it was on when the move began goes away, also when it's on its way elsewhere
 //   removed    it's taken off screen
 //   partner    a friend that takes part is taken off screen
 //   friend     a friend that takes part is picked up
@@ -49,7 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { readOptions, refuse } from './options.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
-const KINDS = ['picked', 'window', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
+const KINDS = ['picked', 'window', 'startwindow', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
 const FRAME = 25;                        // ms a frame
 const LONGEST = 150000;                  // ms after which a move counts as never ending
 const REST = 9000, SAMPLES = 6;          // ms everyone rests before the first look, and looks 700 ms apart
@@ -143,6 +144,8 @@ const KEPT = {
   unread: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,           // its number, on the 35 cells of its belly
   slime: /^pose\.swap: \S+ -> \{(.,){34}.\}$/,            // what's in its tummy, 35 cells too
   robot: /^pose\.swap: \S+ -> \{([1-4Vv](,[1-4Vv])*)?\}$/,  // its battery (none while it's full) and its wheel
+  'hermit-crab': /^pose\.swap: \S+ -> \{[1-7](,[1-7])*\}$/,  // the number its dice shows, when it lives in one
+  clock: /^alarmDue: 0 -> true$/,                         // an alarm it was woken before: its next nap forgets it
 };
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
@@ -169,6 +172,7 @@ function lookAt(E, me) {
 function place(E, me) {
   if (me.atHome) return null;
   if (!me.anchor) return 'has no spot';
+  if (me.anchor.ledge?.kind === 'top') return 'still sits on somebody';     // (only during a meeting: ontop.js)
   const pt = E.companion.spotPoint(me, me.anchor);
   if (!pt) return 'its spot is gone';
   return Math.hypot(pt.x - me.x, pt.y - me.y) > 2 ? `is ${Math.round(me.x - pt.x)},${Math.round(me.y - pt.y)} from its spot` : null;
@@ -180,17 +184,33 @@ async function leftBehind(E, S, before) {
   const { cast } = S.rt.inspect;
   await run(REST);
   await run(60000, () => cast.every(o => o.idle));
-  let last = 0;                          // when the last of these things has to be gone
+  const due = new Map(), found = new Set();      // thing -> when it has to be gone
   const stays = thing => {
     const end = Number.isFinite(thing?.until) ? thing.until + AFTER : 0;
-    last = Math.max(last, end);
+    if (end > pretend.t) due.set(thing, end);
     return end > pretend.t;
   };
-  const found = await differences(E, S, before, stays);
-  if (!last) return found;
-  while (pretend.t < last) await step(4 * FRAME);
-  return [...new Set([...found, ...await differences(E, S, before, () => false)])];
+  const overdue = thing => {                   // (what differences() says of it)
+    if (Number.isFinite(thing.until) && thing.until + AFTER > pretend.t) return;                  // (it got more time)
+    if (S.rt.inspect.props.has(thing)) found.add(left(thing));
+    for (const o of cast) if (o.look?.coat === thing) found.add(`${o.design.id}: another look`);
+  };
+  // (One can leave another in its place, a chick out of its egg, which has its own time. A few times, not for ever.)
+  for (let round = 1; ; round++) {
+    due.clear();
+    for (const f of await differences(E, S, before, round < 4 ? stays : () => false)) found.add(f);
+    if (!due.size) return [...found];
+    while (due.size) {
+      await step(4 * FRAME);
+      for (const [thing, end] of due) if (pretend.t >= end) {
+        due.delete(thing);
+        overdue(thing);
+      }
+    }
+  }
 }
+
+const left = p => `a prop stays: ${p.kind || 'unnamed'}${p.owner?.design ? ` of ${p.owner.design.id}` : ''}`;
 
 // What differs from `before` in every one of some looks over a few seconds (so a glance or a blink doesn't count),
 // without what `stays` for now.
@@ -198,7 +218,7 @@ async function differences(E, S, before, stays) {
   const { rt } = S, found = new Map();
   for (let k = 0; k < SAMPLES; k++) {
     const now = new Set();
-    for (const p of rt.inspect.props) if (!before.props.has(p) && !stays(p)) now.add(`a prop stays: ${p.kind || 'unnamed'}${p.owner?.design ? ` of ${p.owner.design.id}` : ''}`);
+    for (const p of rt.inspect.props) if (!before.props.has(p) && !stays(p)) now.add(left(p));
     if (E.fx.count() && !before.effects) now.add(`${E.fx.count() > 6 ? 'many' : 'some'} effects`);
     for (const me of rt.inspect.cast) {
       const id = me.design.id, was = before.who.get(me), is = lookAt(E, me);
@@ -243,7 +263,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     await run(4000, settled);
     if (key === 'pointer') S.input({ type: 'move', x: me.x + 160, y: me.y - 60, pointerId: 9, pointerType: 'mouse', pressed: false });
     const before = { props: new Set(rt.inspect.props), who: new Map(cast.map(o => [o, lookAt(E, o)])), rest: new Map(cast.map(o => [o, o.anchor?.rest])), effects };
-    const t0 = pretend.t;
+    const t0 = pretend.t, began = spotId(me);
     let over = null;                     // how the Show me went, once it is over: { played, reason }
     const shown = rt.showMe.play(id, key).then(how => { over = how; });
     const unplayed = () => (over.reason === 'failed' ? 'it failed' : `can't be shown: ${over.reason}`);
@@ -255,7 +275,8 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
       else if (!over.played) { tested = false; note = unplayed(); }
     } else {
       await run(Math.max(FRAME, when * length), () => { busy(); return over; });
-      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0] || cast.find(o => o !== me);
+      const friend = () => [...helpers].filter(o => cast.includes(o)).sort((a, b) => a.idle - b.idle)[0];
+      const alone = () => { tested = false; note = 'nobody else in it then'; };
       const grab = async o => {
         const b = o?.bbox, x = b ? (b.l + b.r) / 2 : 0, y = b ? (b.t + b.b) / 2 : 0;
         let held = false;
@@ -266,8 +287,8 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
         if (!held) { tested = false; note = "couldn't be picked up then"; return; }      // (not in sight, or behind someone else)
         if (cast.includes(o) && o.dest === null && !o.anchor && !o.held && !o.moving) note = 'odd';
       };
-      const lose = o => {
-        const spot = o && spotId(o), w = S.windows().find(q => spot?.startsWith(q.id + ':'));
+      const lose = (o, spot = o && spotId(o)) => {
+        const w = S.windows().find(q => spot?.startsWith(q.id + ':'));
         if (w) S.removeWindow(w.id); else { tested = false; note = 'on the floor then, or in the air'; }
       };
       // (Free again, it's over, and the Show me says so with the next frame. An evil one is free before it hunts.)
@@ -275,12 +296,13 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
       else switch (kind) {
         case 'picked': await grab(me); break;
         case 'window': lose(me); break;
+        case 'startwindow': lose(me, began); break;
         case 'removed': rt.setOnScreen(id, false); break;
-        case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else { tested = false; note = 'nobody else there'; } break; }
-        case 'friend': await grab(friend()); break;
-        case 'friendwin': lose(friend()); break;
+        case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }
+        case 'friend': { const o = friend(); if (o) await grab(o); else alone(); break; }
+        case 'friendwin': { const o = friend(); if (o) lose(o); else alone(); break; }
         case 'clicked': rt.commands.run(me, async () => {}); break;
-        case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else { tested = false; note = 'nobody else there'; } break; }
+        case 'friendclicked': { const o = friend(); if (o) rt.commands.run(o, async () => {}); else alone(); break; }
         default: throw new Error('Unknown kind: ' + kind);
       }
     }

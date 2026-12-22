@@ -56,6 +56,9 @@ test('one that can\'t be seen for a moment is a finding, for a single frame it i
   const trip = { ...SCREEN, trips: [{ id: 'duck', from: ['low', 400], to: ['high', 1100], stopAt: null }] };
   assert.deepEqual(await tryOne(trip, tally(), hidden(1)), []);
   assert.match((await tryOne(trip, tally(), hidden(3))).join('\n'), /nobody can see it \(duck\)/);
+  // (Nor so faint that it's as good as gone.)
+  const faint = async (to, g, how) => { g.me.alpha = 0.01; for (let k = 0; k < 8; k++) await tick(g); g.me.alpha = 1; return travelTo(to, g, how); };
+  assert.match((await tryOne(trip, tally(), faint)).join('\n'), /nobody can see it \(duck\)/);
   // (Nor may it flicker: every other frame out of sight.)
   const flickers = async (to, g, how) => { for (let k = 0; k < 8; k++) { g.me.alpha = k % 2; await tick(g); } g.me.alpha = 1; return travelTo(to, g, how); };
   assert.match((await tryOne(trip, tally(), flickers)).join('\n'), /nobody can see it \(duck\)/);

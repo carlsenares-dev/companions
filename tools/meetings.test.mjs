@@ -11,13 +11,15 @@ await E.loadAbilities(E.designs);
 const { wait, tick, isCurrent } = await import('../engine/core.js');
 const { hooks } = await import('../engine/acts.js');
 const { clockNow } = await import('../engine/clock.js');
-const { asOne } = await import('../engine/abilities/company.js');
+const { asOne, beside } = await import('../engine/abilities/company.js');
+const { topLedge } = await import('../engine/abilities/ontop.js');
+const { travelTo } = await import('../engine/travel.js');
 const [asker, key] = E.ids.map(id => [id, E.catalog.ownIdle(E.designs[id]).find(k => E.ability(k)?.idle && !E.ability(k).partners)]).find(([, k]) => k);
 const LONG = 6000, CUT = 1000;           // ms the meeting would take, and after how long somebody leaves it
 
-// Plays `script` with these friends and takes somebody away: `kind` 'clicked' the asker, 'friend' or 'friendclicked' a friend. Gives what
-// trial() says and how long each part went on after the meeting began (ms).
-async function meeting(script, { kind, friends = ['duck'], bystanders = [], options }) {
+// Plays `script` with these friends and takes somebody away: `kind` 'clicked' the asker, 'friend' or 'friendclicked' a friend, `after` so many ms. Gives
+// what trial() says and how long each part went on after the meeting began (ms).
+async function meeting(script, { kind, friends = ['duck'], bystanders = [], options, after = CUT }) {
   const move = E.ability(key), was = move.idle, ends = {};
   let began = 0;
   const part = async (who, job) => { try { await job(); } finally { ends[who] = clockNow() - began; } };
@@ -25,7 +27,7 @@ async function meeting(script, { kind, friends = ['duck'], bystanders = [], opti
     began = clockNow();
     assert.ok(hooks.playWith(g.me, E.companion.cast.filter(o => friends.includes(o.design.id)), tokens => script(tokens, part), options), 'they get together');
   };
-  try { return { ...await trial(E, asker, key, { kind, when: 1, length: CUT, company: [...friends, ...bystanders], seed: 1 }), ends }; } finally { move.idle = was; }
+  try { return { ...await trial(E, asker, key, { kind, when: 1, length: after, company: [...friends, ...bystanders], seed: 1 }), ends }; } finally { move.idle = was; }
 }
 const clean = got => assert.deepEqual([got.tested, got.left, got.errors], [true, [], []], JSON.stringify(got));
 const soon = (ms, what) => assert.ok(ms >= CUT - 100 && ms < CUT + 1200, `${what} is over at ${ms} ms`);       // (picking one up takes a moment)
@@ -72,23 +74,40 @@ test('a script that needs all of a crowd is over for all when any of them leaves
 });
 
 test('one that is up in the air when the other leaves falls down, it isn\'t put on the ground at once', async () => {
-  const heights = [];
-  const watch = me => { const eye = { kind: 'eye', owner: null, draw() { heights.push(me.y); } }; E.props.add(eye); return eye; };
-  let eye = null;
-  const got = await meeting(async ([g, friend]) => {
-    const F = friend.me, ground = F.y;
-    eye = watch(F);
-    F.anchor = null; F.moving = true; F.dest = null;             // (lifted up, as on somebody's head)
-    for (let k = 1; k <= 20; k++) { await tick(g); F.y = ground - 10 * k; }
-    await wait(LONG, g);
-  }, { kind: 'clicked' });
-  E.props.delete(eye);
-  assert.equal(got.tested, true);
-  assert.deepEqual([got.left.filter(f => !f.includes('eye')), got.errors], [[], []]);
-  const top = Math.min(...heights), down = heights.slice(heights.lastIndexOf(top)), steps = down.slice(1).map((y, i) => y - down[i]);
-  assert.equal(Math.round(heights[0] - top), 200, 'it was lifted');
-  assert.equal(Math.round(down.at(-1)), Math.round(heights[0]), 'it is down again');
-  assert.ok(Math.max(...steps) < 60, `it fell ${Math.max(...steps)} in one frame`);
+  for (const how of ['carried', 'in a jump']) {
+    const heights = [], F = {}, eye = { kind: 'eye', owner: null, draw() { if (F.me) heights.push(F.me.y - F.me.jump); } };
+    const got = await meeting(async ([g, friend]) => {
+      F.me = friend.me;
+      const me = F.me, ground = me.y;
+      E.props.add(eye);
+      me.anchor = null; me.moving = true; me.dest = null;
+      for (let k = 1; k <= 20; k++) { await tick(g); if (how === 'carried') me.y = ground - 10 * k; else me.jump = 10 * k; }
+      await wait(LONG, g);
+    }, { kind: 'clicked' });
+    E.props.delete(eye);
+    assert.equal(got.tested, true);
+    assert.deepEqual([got.left.filter(f => !f.includes('eye')), got.errors], [[], []], how);
+    const top = Math.min(...heights), down = heights.slice(heights.lastIndexOf(top)), steps = down.slice(1).map((y, i) => y - down[i]);
+    assert.equal(Math.round(heights[0] - top), 200, `${how}: it was up there`);
+    assert.equal(Math.round(down.at(-1)), Math.round(heights[0]), `${how}: it is down again`);
+    assert.ok(Math.max(...steps) < 60, `${how}: it fell ${Math.max(...steps)} in one frame`);
+  }
+});
+
+test('one that sits on its friend comes down when the friend is called away', async () => {
+  for (const friends of [['duck'], ['duck', 'clawd']]) {
+    let rider = null, up = false;
+    const got = await meeting(async ([g, friend]) => {
+      rider = g.me;
+      await travelTo(beside(friend.me, 1), g);
+      await travelTo({ ledge: topLedge(friend.me, 0), dx: 0, rest: 'stand' }, g, 'hop');
+      up = rider.anchor?.ledge.kind === 'top';
+      await wait(LONG, friends.length > 1 ? g : friend);       // (in a crowd it's the asker who is called away)
+    }, { kind: friends.length > 1 ? 'clicked' : 'friendclicked', friends, after: 7000 });
+    clean(got);
+    assert.ok(up, 'it was up there');
+    assert.notEqual(rider.anchor?.ledge.kind, 'top', 'it came down');
+  }
 });
 
 test('others who need room don\'t send anyone away who is in a meeting, only who just stands there', async () => {

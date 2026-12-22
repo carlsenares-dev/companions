@@ -166,7 +166,7 @@ pub fn start(app: &AppHandle, switches: Switches) {
     let app = app.clone();
     let spawned = std::thread::Builder::new().name("companions-updater".into()).spawn(move || watch(&app));
     if let Err(e) = spawned {
-        eprintln!("companions: the updater could not start: {e}");
+        crate::complain(std::io::stderr(), format_args!("the updater could not start: {e}"));
     }
 }
 
@@ -326,7 +326,7 @@ fn log(app: &AppHandle, entry: Value) {
 
 /// A problem: also on stderr, like the app's other problems.
 fn report(app: &AppHandle, entry: Value) {
-    eprintln!("companions: {entry}");
+    crate::complain(std::io::stderr(), &entry);
     log(app, entry);
 }
 

@@ -51,8 +51,13 @@ enum Command {
     /// `made:delete`, `roster:bit`).
     Press { on: String },
     /// `text` is typed into the field `into` of the open settings window, in place of what is there. The
-    /// field isn't left, so nothing says yet that the person is done.
-    Type { into: String, text: String },
+    /// field isn't left, so nothing says yet that the person is done. Its page is busy for `busy` ms after that.
+    Type {
+        into: String,
+        text: String,
+        #[serde(default)]
+        busy: u32,
+    },
     /// What the open settings window says: the title of its page and its notices.
     Look,
     /// The tray's Pause, or Resume while everyone is paused.
@@ -108,7 +113,7 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
         Command::CloseSettings => app.get_webview_window(panel::LABEL).ok_or("the settings window is not open")?.close().map_err(|e| e.to_string()),
         Command::Drop { file } => panel::by_hand(app, dropped(&file)?),
         Command::Press { on } => panel::by_hand(app, Hand::Press { on }),
-        Command::Type { into, text } => panel::by_hand(app, Hand::Type { into, text }),
+        Command::Type { into, text, busy } => panel::by_hand(app, Hand::Type { into, text, busy }),
         Command::Look => panel::by_hand(app, Hand::Look),
         Command::Pause => {
             crate::tray::switch_pause(app);
@@ -194,7 +199,9 @@ mod tests {
         assert_eq!(parse(r#"{"do":"openSettings"}"#).unwrap(), Command::OpenSettings);
         assert_eq!(parse(r#"{"do":"drop","file":"skins/Nova.png"}"#).unwrap(), Command::Drop { file: "skins/Nova.png".into() });
         assert_eq!(parse(r#"{"do":"press","on":"made:delete"}"#).unwrap(), Command::Press { on: "made:delete".into() });
-        assert_eq!(parse(r#"{"do":"type","into":"made:name","text":"Ada"}"#).unwrap(), Command::Type { into: "made:name".into(), text: "Ada".into() });
+        assert_eq!(parse(r#"{"do":"type","into":"made:name","text":"Ada"}"#).unwrap(), Command::Type { into: "made:name".into(), text: "Ada".into(), busy: 0 });
+        let slow = parse(r#"{"do":"type","into":"made:name","text":"Ada","busy":1500}"#).unwrap();
+        assert_eq!(slow, Command::Type { into: "made:name".into(), text: "Ada".into(), busy: 1500 });
         assert_eq!(parse(r#"{"do":"look"}"#).unwrap(), Command::Look);
         assert_eq!(parse(r#"{"do":"pause"}"#).unwrap(), Command::Pause);
         assert_eq!(parse(r#"{"do":"quit"}"#).unwrap(), Command::Quit);

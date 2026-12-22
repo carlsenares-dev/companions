@@ -278,7 +278,8 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
     await check('a name that is still being typed when the app quits is saved', async () => {
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
-      await byHand({ do: 'type', into: 'made:name', text: again.name });
+      // (Its page is busy at that moment, as it can be on a slow machine.)
+      await byHand({ do: 'type', into: 'made:name', text: again.name, busy: 1500 });
       if (!notKept(again)) throw new Error('it was saved before Quit already');
       try { await quit(); } finally { if (!notKept(again)) named = again; }   // (saved, however the app ended)
       const problem = notKept(again);

@@ -66,6 +66,7 @@ export async function spell([g, ...gFs], word = null) {
   const tiles = [];
   try {
     if (row && Math.abs(row.at - me.x) > s) await travelTo({ ledge: row.base, dx: row.at - row.base.geom().x1, rest: 'stand' }, g, 'walk');
+    if (row && (!me.anchor || baseOf(me.anchor) !== row.base || !row.base.geom())) return;   // (its window went away under it)
     turn(me, 0);
     // Over they come, into the row.
     if (row) {
@@ -109,7 +110,7 @@ export async function spell([g, ...gFs], word = null) {
       props.delete(t);
     });
     tiles.length = 0;
-    if (word === LOVE) for (const o of [me, ...friends]) if (o.bbox) fx.heart(o.x, o.bbox.t - 2 * o.s, o.s);
+    if (word === LOVE) for (const o of [me, ...hoppers.filter(isCurrent).map(gf => gf.me)]) if (o.bbox) fx.heart(o.x, o.bbox.t - 2 * o.s, o.s);
     await wait(300, g);
     await flipTo(g, 'A');
   } finally {

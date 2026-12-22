@@ -25,7 +25,10 @@ const CASES = [
   ['tardigrade', 'hitchhike', 'clicked', [1070], 5, 'it is called away before its lift is there'],
   ['cursor', 'clickfriend', 'window', [310], 5, 'the friend falls before it is clicked'],
   ['capybara', 'company', 'friendwin', [8100, 8200], 5, 'the window goes as its friends climb down'],
+  ['capybara', 'company', 'clicked', [6000], 1, 'it is called away with a friend on its back', ['duck', 'clawd']],
+  ['voxel', 'voxelstack', 'friendclicked', [3000], 1, 'the friend it stands on is called away', ['duck']],
   ['cupid', 'lovematch', 'friendclicked', [1000, 2500], 5, 'one of the two he brings together is called away', ['ares', 'aphrodite', 'duck']],
+  ['hades', 'earthchariot', 'startwindow', [50, 150, 250], 1, 'the window he sets off from closes before the earth splits open'],
   ['cerberus', 'nap', 'window', [2970], 1, 'one head on watch'],
   ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
   ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
@@ -45,3 +48,27 @@ for (const [id, key, kind, at, seed, what, company = ['clawd', 'duck']] of CASES
     }
   });
 }
+
+test('cassette, playtape, friendclicked: its song goes on to the end without its only listener', async () => {
+  const got = await next(() => trial(E, 'cassette', 'playtape', { kind: 'friendclicked', when: 1, length: 1200, company: ['clawd'], seed: 1 }));
+  assert.deepEqual([got.tested, got.errors], [true, []]);
+  assert.ok(got.left.includes('cassette.pose.form: 0 -> sideb'), `the other side is up: ${got.left}`);
+});
+
+test('glyph, spellword, window: its window closes while it makes room for the friends', async () => {
+  const { spell } = await import('../engine/abilities/spellword.js');
+  const { hooks } = await import('../engine/acts.js');
+  const { arrive, baseOf } = await import('../engine/travel.js');
+  const own = E.ability('spellword'), was = own.idle;
+  let walks = false;
+  own.idle = async g => {                                      // (from the window's left end, where there's no room for a row)
+    const me = g.me;
+    arrive(me, { ledge: baseOf(me.anchor), dx: 10 * me.s, rest: 'stand' });
+    hooks.playWith(me, E.companion.cast.filter(o => o !== me), tokens => { walks = true; return spell(tokens, 'Hi'); });
+  };
+  try {
+    const got = await next(() => trial(E, 'glyph', 'spellword', { kind: 'window', when: 1, length: 400, company: ['duck', 'clawd'], seed: 1 }));
+    assert.ok(walks, 'they get together');
+    assert.deepEqual([got.tested, got.left, got.errors], [true, [], []], JSON.stringify(got));
+  } finally { own.idle = was; }
+});
