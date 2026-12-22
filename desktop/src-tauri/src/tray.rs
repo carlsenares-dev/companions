@@ -15,7 +15,8 @@ use crate::autostart::{self, Autostart};
 use crate::identity::Identity;
 use crate::overlay::Overlays;
 use crate::panel;
-use crate::updater::{self, When};
+use crate::updater;
+use crate::updates::Shown;
 
 /// What a companion says once at the first start when no one's click opens the settings
 /// (`overlay::Hint`), so the icon can be found: Windows 11 hides new tray icons behind the ^ next
@@ -84,9 +85,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 });
             }
             "update" => {
-                // Off the UI thread: writing the installer takes a moment. Ends the app.
+                // Off the UI thread: asking whether it is still offered and writing the installer take a
+                // moment. Ends the app.
                 let app = app.clone();
-                std::thread::spawn(move || updater::install(&app, When::Tray));
+                std::thread::spawn(move || updater::install_from_tray(&app));
             }
             QUIT => quit_app(app),
             _ => {}
@@ -129,12 +131,14 @@ pub fn quit_app(app: &AppHandle) {
     }
 }
 
-/// The app quits, and waits for no page any more, only for what is still being written (`save_all`). From any
-/// thread. It waits on one of its own, so Quit can be asked for a second time meanwhile.
+/// The app quits, and waits for no page any more, only for what is still being written (`save_all`) and for a
+/// word about the update that waits. From any thread. It waits on one of its own, so Quit can be asked for a
+/// second time meanwhile.
 pub fn quit_now(app: &AppHandle) {
     let quitting = app.clone();
     let waiting = std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
         crate::save_all(&quitting);
+        updater::ask_for_quit(&quitting);
         end(&quitting);
     });
     if waiting.is_err() {
@@ -151,7 +155,7 @@ fn end(app: &AppHandle) {
 fn leave(app: &AppHandle) {
     // A waiting update installs now (the app stays closed); on Windows that ends the app here,
     // after saving the settings.
-    updater::install(app, When::Quit);
+    updater::install_at_quit(app);
     app.exit(0);
 }
 
@@ -190,12 +194,20 @@ fn show_autostart(app: &AppHandle, on: bool) -> Option<bool> {
     tray.autostart.is_checked().ok()
 }
 
-/// A downloaded update waits for a quiet moment: "Install update <version>" heads the menu.
-pub fn offer_update(app: &AppHandle, version: &str) {
+/// What the menu says of an update: "Install update <version>" heads it while one waits.
+pub fn show_update(app: &AppHandle, shown: Shown) {
+    match shown {
+        Shown::Nothing => withdraw_update(app),
+        Shown::Waits(version) => offer_update(app, &format!("Install update {version}"), true),
+        // Asking whether it is still offered can take a moment: the item says that it was chosen.
+        Shown::Works(version) => offer_update(app, &format!("Installing update {version}…"), false),
+    }
+}
+
+fn offer_update(app: &AppHandle, label: &str, enabled: bool) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     withdraw_update(app);
-    let label = format!("Install update {version}");
-    let (Ok(item), Ok(separator)) = (MenuItem::with_id(app, "update", label, true, None::<&str>), PredefinedMenuItem::separator(app)) else {
+    let (Ok(item), Ok(separator)) = (MenuItem::with_id(app, "update", label, enabled, None::<&str>), PredefinedMenuItem::separator(app)) else {
         return;
     };
     if tray.menu.insert_items(&[&item, &separator], 0).is_ok() {
@@ -204,7 +216,7 @@ pub fn offer_update(app: &AppHandle, version: &str) {
 }
 
 /// The update is installing or gone: the item goes.
-pub fn withdraw_update(app: &AppHandle) {
+fn withdraw_update(app: &AppHandle) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     // Taken out first: the menu calls below wait for the UI thread, never under the lock.
     let taken = tray.update.lock().unwrap_or_else(|e| e.into_inner()).take();

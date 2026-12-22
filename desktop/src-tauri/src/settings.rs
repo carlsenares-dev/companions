@@ -278,7 +278,7 @@ pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> T, mut may_pass: impl Fn
 
 /// Whether a file that could not be read may be readable a moment later: it is there, and what is
 /// wrong isn't in it.
-fn may_pass(error: &io::Error) -> bool {
+pub(crate) fn may_pass(error: &io::Error) -> bool {
     !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData)
 }
 

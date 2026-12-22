@@ -38,6 +38,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Ole",
   "Win32_System_Performance",
   "Win32_System_Power",
+  "Win32_System_Registry",
   "Win32_System_RemoteDesktop",
   "Win32_System_SystemServices",
   "Win32_System_SystemInformation",
@@ -64,6 +65,10 @@ block2 = "0.6"
 objc2-application-services = "0.3"
 # Thread ids, the thread's CPU time and the uptime clock (overlay/macos.rs).
 libc = "0.2"
+# What an app bundle says of itself, and which of two versions is newer (macos/installing.rs; both
+# are in the app anyway, through Tauri).
+plist = "1"
+semver = "1"
 
 [profile.release]
 codegen-units = 1

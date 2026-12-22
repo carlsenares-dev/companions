@@ -1,13 +1,17 @@
 //! The app's macOS pieces outside the overlays (`overlay/macos.rs`): where the app bundle is
 //! (`place.rs`, for `identity.rs` and `autostart.rs`), moving it into Applications
-//! (`moving.rs`), giving the keyboard back when the settings window closes (`panel.rs`), the
+//! (`moving.rs`, with `installing.rs` and `handover.rs`), giving the keyboard back when the settings window closes (`panel.rs`), the
 //! menu bar icon (`tray.rs`), the app's own menu, and asking for the Accessibility permission (`accessibility.rs`).
 
+mod handover;
+mod installing;
+#[cfg(test)]
+mod installing_outside;
 mod place;
 pub mod accessibility;
 pub mod moving;
 
-pub use place::{app_bundle, bundle_identifier, is_build_output, Place};
+pub use place::{app_bundle, bundle_identifier, is_build_output, replacing_needs_password, Place};
 
 use std::sync::Mutex;
 

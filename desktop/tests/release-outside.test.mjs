@@ -27,6 +27,10 @@ const secretNames = [
   'APPLE_CERTIFICATE_PASSWORD', 'APPLE_API_ISSUER', 'APPLE_API_KEY', 'APPLE_API_PRIVATE_KEY',
 ];
 
+// (A stand-in for a command is a script that starts by itself, which Windows doesn't know. The scripts that ask GitHub
+// run on Linux only: without this every refusal here would pass for the wrong reason.)
+const posix = { skip: process.platform === 'win32' && 'the stand-in for gh needs a system with scripts that start by themselves' };
+
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const writeJson = (file, value) => writeFileSync(file, JSON.stringify(value));
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
@@ -810,7 +814,7 @@ function untouched(w) {
 }
 
 function githubTests() {
-  test('release-check accepts the version tag peeled to the run commit', t => {
+  test('release-check accepts the version tag peeled to the run commit', posix, t => {
     const w = workspace(t);
     githubFixture(w, { annotated: true });
     run(w, 'release-check');
@@ -818,7 +822,7 @@ function githubTests() {
   });
 
   for (const existing of ['draft', 'published']) {
-    test('the check and draft commands leave an existing ' + existing + ' alone', t => {
+    test('the check and draft commands leave an existing ' + existing + ' alone', posix, t => {
       const w = workspace(t, { copy: true });
       githubFixture(w, { existing });
       draftFiles(w);
@@ -832,7 +836,7 @@ function githubTests() {
 
   for (const annotated of [false, true]) {
     test('the check and draft commands refuse a ' + (annotated ? 'peeled annotated' : 'lightweight') +
-      ' tag on another commit', t => {
+      ' tag on another commit', posix, t => {
       const w = workspace(t, { copy: true });
       githubFixture(w, { annotated, target: otherCommit });
       draftFiles(w);
@@ -847,7 +851,7 @@ function githubTests() {
     ['a tag on a commit outside main', { GITHUB_SHA: otherCommit }, otherCommit],
     ['a manual release from another branch', { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'topic' }, commit],
   ]) {
-    test('release-check refuses ' + name, t => {
+    test('release-check refuses ' + name, posix, t => {
       const w = workspace(t);
       githubFixture(w, { target });
       run(w, 'release-check', [], { env, status: 1 });
@@ -856,7 +860,7 @@ function githubTests() {
   }
 
   for (const unprotected of ['missing', 'any branch', 'nobody approves']) {
-    test('release-check refuses environments that keep no key safe: ' + unprotected, t => {
+    test('release-check refuses environments that keep no key safe: ' + unprotected, posix, t => {
       const w = workspace(t);
       githubFixture(w, { unprotected });
       assert.match(run(w, 'release-check', [], { status: 1 }).stderr, /environment/);
@@ -865,7 +869,7 @@ function githubTests() {
   }
 
   for (const secret of secretNames) {
-    test('release-check refuses a visible ' + secret, t => {
+    test('release-check refuses a visible ' + secret, posix, t => {
       const w = workspace(t);
       githubFixture(w);
       run(w, 'release-check', [], { env: { ['HAS_' + secret]: 'true' }, status: 1 });
@@ -873,7 +877,7 @@ function githubTests() {
     });
   }
 
-  test('release-draft uses the full run commit for a prerelease and checks downloaded assets', t => {
+  test('release-draft uses the full run commit for a prerelease and checks downloaded assets', posix, t => {
     const w = workspace(t, { copy: true, version: '4.5.6-rc.1' });
     githubFixture(w, { tagged: false });
     draftFiles(w);
@@ -894,7 +898,7 @@ function githubTests() {
     assert.deepEqual([...new Set(state.downloads)].sort(), names);
   });
 
-  test('release-draft refuses a manifest whose signed updates point to another repository', t => {
+  test('release-draft refuses a manifest whose signed updates point to another repository', posix, t => {
     const w = workspace(t, { copy: true });
     githubFixture(w);
     draftFiles(w);
@@ -916,7 +920,7 @@ function githubTests() {
     ['download', 'a download has different bytes'],
     ['extra', 'the uploaded asset set includes an extra file'],
   ]) {
-    test('release-draft marks the new draft incomplete when ' + name, t => {
+    test('release-draft marks the new draft incomplete when ' + name, posix, t => {
       const w = workspace(t, { copy: true });
       githubFixture(w, { failure });
       draftFiles(w);
@@ -935,7 +939,7 @@ function githubTests() {
 function helperTests() {
   test('fixture helpers sign and independently verify a prehashed signature and its trusted comment', checkFixtureSignatures);
 
-  test('fixture helpers serve a peeled tag and round-trip a release asset through both gh forms', t => {
+  test('fixture helpers serve a peeled tag and round-trip a release asset through both gh forms', posix, t => {
     const w = workspace(t);
     githubFixture(w, { annotated: true });
     const cli = (args, status = 0) => {
@@ -962,7 +966,7 @@ function helperTests() {
     assert.match(unknown.stderr, /Unexpected gh call: \["release","surprise"/);
   });
 
-  test('fixture helpers run the stand-in pinned signer and verify its generated signature', t => {
+  test('fixture helpers run the stand-in pinned signer and verify its generated signature', posix, t => {
     const w = workspace(t, { copy: true, version: '4.5.6-rc.1' });
     assert.equal(currentVersion(w.cwd), w.version);
     const env = signer(w);

@@ -390,6 +390,11 @@ impl PanelState {
 pub fn open(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
+        // Opened a second time while an update took the place of a version that didn't start properly
+        // (`updater::repair`): this copy only ends, and has no settings to show.
+        if handle.try_state::<Settings>().is_none() {
+            return;
+        }
         // macOS: the app in front now gets the keyboard back when the window closes.
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();

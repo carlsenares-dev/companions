@@ -147,8 +147,8 @@ Known limits of what is kept:
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
   then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
   for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
-  (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. An update that is waiting
-  is installed after that and takes its own time.
+  (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
+  does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
   back (`made_save { id, text, on }`, `made_delete { id }`, `made_restore { id }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
@@ -685,14 +685,30 @@ location, Apple events to other apps).
   has the settings. Opened straight from the disk image (or from Downloads, the Desktop), it
   asks once "Move Companions to your Applications folder?" (`macos/moving.rs`): Move to
   Applications copies it into `/Applications` (`~/Applications` where `/Applications` can't be
-  written; an older copy there goes to the Bin, and so does the original unless it is on the
-  disk image), quits, ejects the disk image (unless something else of it is still open) and
-  starts the copy in Applications. Not Now keeps it where it is, and it doesn't ask again
+  written), quits and starts the copy there; "Moving to Applications" below says what happens to
+  what was there. Not Now keeps it where it is, and it doesn't ask again
   (`desktop.moveAsked`); it is still Companions (the same settings), it just can't update itself
   on the disk image or while Gatekeeper runs it translocated (a quarantined app started where it
   was downloaded runs from a hidden read-only copy). To uninstall, quit it from the menu bar and
   move it to the Bin; the settings stay in
   `~/Library/Application Support/io.github.ares-empire.companions`.
+- **Moving to Applications** never leaves less than there was (`macos/installing.rs`). The copy is
+  made in a hidden folder beside its place (`.Companions-moving-<user id>`) and checked: every file
+  is there, it is this app in this version, and `codesign --verify` accepts its signature (a build
+  made with `--no-sign` has none for the whole app, so it can't be moved this way). Then it gets to
+  its place in one step, as `Companions.app`. When something fails, everything is as it was,
+  the person is told, and the app goes on running where it is. What is in Applications already:
+  - an older Companions is swapped with the copy and then goes to the Bin;
+  - the same version stays, and that one starts;
+  - a newer one stays, the person is told, and that one starts;
+  - another app of that name, something that can't be read, or an older Companions that is open (also
+    in another account) is left alone, and the person is told.
+
+  The original goes to the Bin only when the copy in Applications has really started: its companions
+  are up and it has gone on running for a few seconds (`macos/handover.rs`; `moving.json` beside the
+  settings says meanwhile that a move is under way). On a disk image it stays, and the image is
+  ejected, unless something else of it is still open. If the copy in Applications hasn't started
+  after a minute, the original opens again and says so.
 - **Licenses.** `LICENSES.txt` has the code's license, the characters' owners and credits, the
   license texts some characters come with (`tools/licenses.mjs`), and, in a build of the app, the
   Rust crates compiled into it with theirs (`scripts/crate-licenses.mjs`; about 350 kB in all). It is
@@ -711,7 +727,7 @@ location, Apple events to other apps).
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
-  there, not paused from the tray, not locked), at Quit (the app
+  there, the settings window is closed, not paused from the tray, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits. The installer
   runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
   saved first and kept, Start with Windows too, and the next start removes the downloaded
@@ -719,13 +735,48 @@ location, Apple events to other apps).
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
+  for days, and the app goes on looking every four hours meanwhile. Before any install, an update
+  that `latest.json` named more than five minutes ago is looked up there once more: still the same
+  one is installed; a newer one is downloaded and installed instead; if nothing newer than the app is
+  offered any more, the download is dropped. So a release that was taken back isn't installed later.
+  Without an answer (offline) nothing is installed and the update goes on waiting. Quit asks for two
+  seconds at most and downloads nothing: unless the answer is "still the same one", the app just
+  quits, and the next start finds the update again.
+- **A version that doesn't start properly** can still be repaired by the next release (`starts.rs`).
+  A start is a good one once the app has run for ten minutes or was quit in an orderly way; every other
+  one (a crash, a killed app, a power cut) counts once, in `starts.json` beside the settings, which
+  is there only while there is something to count. After two in a row, the next start looks for an
+  update before anything else (20 seconds at most, and five minutes for a download), installs a newer
+  version at once and starts again as that one; without one it starts as usual. This can't help when
+  the app ends before it gets that far (the program doesn't load, or a plugin fails), when looking for
+  updates is itself what is broken, when there is no newer version or no connection, or when the
+  update needs an administrator's password. Then the app has to be installed again by hand; settings
+  and own companions stay.
 - **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
   `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). Installing unpacks
   the new app from memory and swaps it for the old one in a single step, so nothing is left in the
   temporary folder; at the quiet moment or from the menu's "Install update" the app then starts
   the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
   is in front, logging out). An app the person can't replace (put into `/Applications` by another
-  administrator) asks for an administrator's password instead (Tauri's choice).
+  account) needs an administrator's password. Such an update never installs on its own and not at Quit:
+  it waits for the menu's "Install update", which asks for the password, and goes on waiting when it
+  isn't given.
+
+Known limits of installing and updating:
+- After an update that was approved with an administrator's password, the app belongs to the account
+  that installed it. On a Mac that several people use, that account can then change the app the others
+  open.
+- A Windows installer that is cut off while it writes the app (a power cut, a full disk) leaves an app
+  that doesn't start until it is installed again. Settings and own companions are in another folder
+  and stay.
+- A download has no size limit, only a time limit. What isn't signed with the release key is never
+  installed, however big it is.
+- On a Mac with two people logged in at once, both with Companions open, the second one's app runs
+  without its single-instance lock: opened again there, it can run twice, with two sets of companions,
+  until one is quit.
+- Moving to Applications can't tell that an older Companions there is opened in the very moment it is
+  swapped. That one goes on running from the Bin until it is quit.
 
 ## Releasing
 
@@ -920,8 +971,10 @@ Environment variables, all off by default:
   exactly makes Windows think a full-screen app runs and hold back notifications.
 - `COMPANIONS_DEBUG_UPDATER=<url>`: read updates from this `latest.json` instead of the latest
   release, also in a copy that isn't installed. Plain http only on this computer (`127.0.0.1`,
-  `localhost`); the signature is checked the same way. An address that can't be used turns
-  updates off for that run.
+  `localhost`); the signature is checked the same way. A copy that isn't an installed one (Windows:
+  not in the folder the installer wrote down; macOS: no app bundle, or a development copy) looks and
+  downloads but doesn't install, and the log says so (`"event":"not installed"`). An address that
+  can't be used turns updates off for that run.
 - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle before an update installs
   (default 300).
 - `COMPANIONS_DEBUG_APPS=0`: no spots inside apps (measurements); a list keeps only some of
@@ -1028,7 +1081,8 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
   back when the settings window closes (`mod.rs`), where the app bundle is (`place.rs`: the build
   output, Applications, a read-only volume, translocation), moving it into Applications
-  (`moving.rs`), the Accessibility permission (`accessibility.rs`: whether it is given, asking
+  (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
+  to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
   for it, the offer). `src-tauri/Info.plist` (no
   Dock icon) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
@@ -1052,7 +1106,9 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
-- `src-tauri/src/updater.rs`: updates: looking, downloading, the quiet moment, installing.
+- `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
+  test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
+  network). `starts.rs`: whether the last starts went well (tested).
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.
 - `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
