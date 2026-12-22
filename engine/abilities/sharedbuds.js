@@ -11,7 +11,7 @@
 
 import { env, wait, animate, lerp, clamp, chance, easeInOut, easeOut, isCurrent, hash } from '../core.js';
 import { clockNow } from '../clock.js';
-import { cast, setShape, pulse, handPoint } from '../companion.js';
+import { cast, setShape, spotScale, pulse, handPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -19,7 +19,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface } from './company.js';
+import { free, sameSurface } from './company.js';
 import { SCALE } from './onegroove.js';
 
 const AGAIN = 3 * 60000;               // a friend at most once in this long (ms), at normal activity
@@ -59,13 +59,13 @@ function cableProp(me, a, b) {
   return prop;
 }
 
-// Where it stands beside the friend: far enough off that the cable shows, or as far as there's room.
+// Where it stands beside the friend, far enough off that the cable shows; null when there's no room for that.
 function besideFriend(me, F) {
   const base = baseOf(F.anchor), q = base.geom(), side = Math.sign(me.x - F.x) || 1;
   if (!q || q.at) return null;
-  const s = Math.min(me.s, F.s), lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s, off = ((F.shapes.normal.bw + me.shapes.normal.bw) / 2 + APART) * me.s;
-  const x = [side, -side].map(d => F.x + d * off).find(at => at >= lo && at <= hi);
-  return x === undefined ? beside(F, side, me) : { ledge: base, dx: x - q.x1, rest: 'stand' };
+  const s = spotScale(me, { ledge: base }), off = F.shapes.normal.bw / 2 * F.s + (me.shapes.normal.bw / 2 + APART) * s;
+  const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s, x = [side, -side].map(d => F.x + d * off).find(at => at >= lo && at <= hi);
+  return x === undefined ? null : { ledge: base, dx: x - q.x1, rest: 'stand' };
 }
 
 const top = o => (o.bbox ? o.bbox.t : o.y - 14 * o.s);

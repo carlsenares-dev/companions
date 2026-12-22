@@ -6,6 +6,7 @@ import { after, test } from 'node:test';
 import { makeStage, crooked, props, hooks, loadAbilities, Cancelled } from './lib/pretend-stage.mjs';   // (first: its canvas draws turned ones)
 import { live, ids, designs } from './lib/live.mjs';
 import { aliveLoop, SLEEP_AFTER, SLEEP_AFTER_IN_SNOW } from '../engine/acts.js';
+import { ownIdle } from '../engine/catalog.js';
 import { setShape } from '../engine/companion.js';
 import { catchFlake } from '../engine/weather/moves.js';
 
@@ -14,7 +15,7 @@ after(() => { delete hooks.weather; });
 
 // ---------- naps ----------
 // One companion with nothing to do but rest and nap, and nobody at the computer for `idle` ms (it goes on from there).
-const ONLY_NAPS = Object.fromEntries(['think', 'sunglasses', 'chair', 'pests', 'babies', 'wander', 'lounge', 'bed'].map(id => [id, false]));
+const ONLY_NAPS = Object.fromEntries(['think', 'sunglasses', 'chair', 'pests', 'babies', 'wander', 'lounge', 'bed', ...ownIdle(designs.clawd)].map(id => [id, false]));
 async function alone(idle, play, { activity } = {}) {
   const world = await live(['clawd']);
   try {

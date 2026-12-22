@@ -207,7 +207,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
         arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
       }
-      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there

@@ -54,7 +54,7 @@ export default {
       me.moving = true;
       await jump(g, ground(dx), { over: 8, ms, crouch: 0, fist: false, stayTurned: true });
       const q = base.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
       me.moving = false;
       fx.burst(me.x, me.y, me.s, ['#E9E2D8', '#D8CFC2'], 6, 7, 0, 300);
     };

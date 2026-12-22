@@ -10,6 +10,7 @@ import { blit } from '../pixels.js';
 import { FILE } from '../props.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
+import { footing } from './footing.js';
 
 // ---------- drawings, each from the middle of its lower edge: [column, row, color] ----------
 export const art = (rows, colors, dx = Math.floor(rows[0].length / 2)) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (colors[ch] ? [[c - dx, r - rows.length, colors[ch]]] : [])));
@@ -68,9 +69,8 @@ export function paper(me, power = 1) {
 
 // A shake from inside: it jolts `n` times to that side.
 export async function bump(g, dir, ms = 170) {
-  const me = g.me, x = me.x, was = me.moving;
+  const me = g.me, own = footing(me);
   pulse(me, 'squash');
-  me.moving = true;
-  try { await animate(ms, g, t => { me.x = x + dir * Math.round(1.4 * Math.sin(t * Math.PI)) * me.s; me.jump = Math.round(1.5 * Math.sin(t * Math.PI)) * me.s; }); }
-  finally { me.x = x; me.jump = 0; me.moving = was; }
+  try { await animate(ms, g, t => { own.by(dir * Math.round(1.4 * Math.sin(t * Math.PI)) * me.s); me.jump = Math.round(1.5 * Math.sin(t * Math.PI)) * me.s; }); }
+  finally { own.by(0); me.jump = 0; }
 }
