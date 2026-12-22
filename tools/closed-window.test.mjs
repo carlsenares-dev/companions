@@ -191,3 +191,56 @@ test('one that is up in the air for something flies on when the window it comes 
   }
 });
 
+test('nobody\'s own way of hopping minds that the place it hops to goes away', async () => {
+  const { hopTo } = await import('../engine/travel.js');
+  const hoppers = E.ids.filter(id => E.ability(E.designs[id].moves?.hop)?.hop);
+  assert.ok(hoppers.includes('octopus') && hoppers.length > 5, `${hoppers}`);
+  for (const id of hoppers) {
+    const errors = await screen([id, 'duck'], `hop ${id}`, async (S, { all, cast }) => {
+      const me = all[id];
+      for (const [dx, dy] of [[90, -120], [-90, 110], [80, 0]]) {
+        for (const ms of [0, 60, 150, 300, 600, 1000]) {
+          let gone = false, over = false;
+          const x = me.x + dx, y = me.y + dy;
+          S.rt.commands.run(me, async g => {
+            me.moving = true;
+            try { await hopTo(() => (gone ? null : { x, y }), g); } finally { me.moving = false; }
+            over = true;
+          });
+          await run(40 + ms);
+          gone = true;
+          await run(9000, () => over && me.idle);
+          assert.ok(over && cast.includes(me), `${id} by ${dx}, ${dy}, gone after ${ms} ms`);
+        }
+      }
+    });
+    assert.deepEqual(errors, [], id);
+  }
+});
+
+
+// (A page can take a line away in the very moment somebody plans how to get there: the place is there for the first few
+// looks and gone at the next, within one step.)
+test('the place it is going to can go away at any look, whichever way it goes', async () => {
+  const own = new Map();
+  for (const id of E.ids) for (const way of E.catalog.ownTravel(E.designs[id])) if (E.ability(way)?.travel && !own.has(way)) own.set(way, id);
+  assert.ok(own.size > 20, `${own.size} own ways`);
+  const trips = [...Object.keys(WAYS).map(way => [way === 'undefined' ? undefined : way, mover]), ...own];
+  for (const [way, id] of trips) {
+    const errors = await screen([id, 'duck'].filter((x, i, all) => all.indexOf(x) === i), `looks ${way}`, async (S, { all, cast }) => {
+      const me = all[id];
+      for (let looks = 1; looks <= 8; looks++) {
+        for (const goal of ['left', 'right']) {
+          const spot = spotOn(goal, 0.5), { ledge } = spot;
+          let left = looks, over = false;
+          S.rt.commands.run(me, async g => {
+            try { await travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way); } finally { over = true; }
+          });
+          await run(20000, () => over && me.idle);
+          assert.ok(over && cast.includes(me), `${id}, ${way}, to ${goal}, gone after ${looks} looks`);
+        }
+      }
+    });
+    assert.deepEqual(errors, [], `${id}, ${way}`);
+  }
+});
