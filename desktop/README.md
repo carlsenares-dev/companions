@@ -92,6 +92,8 @@ version: whether a design can be used is for the pages to say.
   that can't be read: it is tried again for 0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
   file is read like the file. The settings window hears of all of them (`madeProblems`). When the whole
   folder can't be read, it is tried again for as long and is then one entry without an id and a file.
+- A companion's file without a design is loaded as it is, so it can be deleted and brought back. When a save takes its place,
+  it is kept like a damaged one: another program left it there, and the page that saves can't have read it.
 - A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
   than 30 days ago are removed, with their settings (`companion.<id>`, `desktop.clickOpens.<id>`). If its
   file was damaged or taken away while the app ran, the text the app has in memory goes there.

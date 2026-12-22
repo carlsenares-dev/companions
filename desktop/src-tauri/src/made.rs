@@ -15,7 +15,8 @@
 //!   `source`, which is the editor's.
 //! - A file is written whole into a temporary file that then replaces it. `save` answers once it is in
 //!   place, or says why it isn't (`Refused`).
-//! - A damaged file is kept aside as `<id>.damaged.json` and the rest goes on. Files with other names are none of ours.
+//! - A damaged file is kept aside as `<id>.damaged.json` and the rest goes on. So is a companion without a design when a
+//!   save takes its place. Files with other names are none of ours.
 //! - Three limits: MAX_FILE, MAX_COUNT and MAX_TOTAL. Nothing beyond them is read into memory: at the start the files are
 //!   read in the order of their ids, each that still fits. The others are named (`problems`) and stay where they are, and
 //!   nothing is saved under their ids.
@@ -284,6 +285,8 @@ struct Loaded {
     text: String,
     /// What the overlays get of it: the same without its `source`.
     shown: String,
+    /// A companion without a design, or with one that isn't an object: no page can show or change it.
+    no_design: bool,
 }
 
 /// A key at the top level of a text, with its quotes, and its value: both exactly as they are written there.
@@ -340,7 +343,8 @@ fn examine(text: &str) -> Content {
         return Content::Newer;
     };
     let shown = places.get("source").map_or_else(|| text.to_string(), |&place| without(text, &members, place));
-    Content::Good(Loaded { kind, text: text.to_string(), shown })
+    let no_design = kind.on_screen && !value("design").is_some_and(|json| json.starts_with('{'));
+    Content::Good(Loaded { kind, text: text.to_string(), shown, no_design })
 }
 
 /// Whether a format can be called that: 1 to 32 of `a-z` and `-`.
@@ -683,7 +687,7 @@ impl Made {
             Found::Good(other) if !self.is_known(&id, &other) => return Err(self.take_in(&id, other, tell)),
             there => there,
         };
-        self.builds_on(&id, on).and_then(|()| self.put_in_place(&id, text, there)).map_err(|e| self.as_it_is(&id, e))?;
+        self.builds_on(&id, on).and_then(|()| self.put_in_place(&id, &file, there)).map_err(|e| self.as_it_is(&id, e))?;
         let rev = self.arrived(&id, file, tell);
         Ok(Saved { id: id.0, rev })
     }
@@ -723,10 +727,16 @@ impl Made {
     }
 
     /// Writes its file, if that may take the place of what is `there`.
-    fn put_in_place(&self, id: &Id, text: &str, there: Found) -> Result<(), Refused> {
-        let bytes = text.len() as u64;
+    fn put_in_place(&self, id: &Id, file: &Loaded, there: Found) -> Result<(), Refused> {
+        let bytes = file.text.len() as u64;
         match there {
-            Found::Good(there) => self.room_for(id, bytes, Some(there.text.len() as u64))?,
+            Found::Good(there) => {
+                self.room_for(id, bytes, Some(there.text.len() as u64))?;
+                // Somebody else left it there without a design. The page that saves can't have seen what is in it.
+                if there.no_design && !file.no_design {
+                    self.keep_aside(id, "it has no design")?;
+                }
+            }
             Found::Nothing => self.room_for(id, bytes, None)?,
             Found::Newer(_) | Found::TooLong(_) => return Err(newer_there()),
             Found::Damaged(why) => {
@@ -735,7 +745,7 @@ impl Made {
             }
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
         }
-        self.write(&self.dir, id, text)
+        self.write(&self.dir, id, &file.text)
     }
 
     /// Writes the file of `id` in `dir`, the folder or the one for deleted files.
@@ -1346,6 +1356,29 @@ mod tests {
         assert_eq!(save(&made, A, &text("{}", "2")), Ok(()));
         assert_eq!(config.read(&format!("{A}.damaged-3.json")).as_deref(), Some("[]"));
         assert_eq!(config.read(&file(A)), Some(text("{}", "2")));
+    }
+
+    #[test]
+    fn a_companion_without_a_design_is_kept_aside_when_a_save_takes_its_place() {
+        for (n, theirs) in [
+            r#"{ "format": "companion", "version": 1, "note": "theirs" }"#,
+            r#"{ "format": "companion", "version": 1, "design": [ "theirs" ] }"#,
+            r#"{ "format": "companion", "version": 1, "design": null, "note": "theirs" }"#,
+        ].into_iter().enumerate() {
+            let config = Config::new(&format!("no-design-{n}"));
+            let made = config.open();
+            save(&made, A, &text("{}", "1")).unwrap();
+            config.write(&file(A), theirs);
+            // The page hears of it, keeps the design it knows and tries its change once more, on the new number.
+            let refused = made.save(A, &text("{}", "2"), 1, |_| {}).unwrap_err();
+            assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(kept(A, 2, Some(theirs))))));
+            assert_eq!(made.save(A, &text("{}", "2"), 2, |_| {}), Ok(Saved { id: A.into(), rev: 3 }));
+            assert_eq!(config.read(&file(A)), Some(text("{}", "2")));
+            assert_eq!(config.read(&format!("{A}.damaged.json")).as_deref(), Some(theirs), "what they wrote is still there");
+            // With a design it is an ordinary change: nothing is kept.
+            made.save(A, &text("{}", "3"), 3, |_| {}).unwrap();
+            assert!(!config.at(&format!("{A}.damaged-2.json")).exists());
+        }
     }
 
     #[test]
