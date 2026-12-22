@@ -145,11 +145,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
   `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
-  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
-  `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
-  rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, up to one of
-  its squares larger than what shows and 4 pixels more (Clicks, below). `frame` supplies animation
-  time. `destroy` fires once.
+  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
+  logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -497,7 +494,7 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 `cancel` (with `x`, `y`, `pointerId`), `key`, `activity`, `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
-`down` handler returns the companion's id when it hits one (else false); a browser/native adapter should then prevent
+`down` handler returns true when it hits a companion; a browser/native adapter should then prevent
 the host click and retain capture until release or cancellation. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
@@ -539,35 +536,6 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 The preview keeps its `window.__companion` console handle. Bundling, page discovery,
 visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
 regions belong to the desktop host.
-
-## Clicks
-
-A companion takes a click on a part of it that can be seen, up to 4 pixels beside it, or in a gap of
-up to 8 of its own squares between two such parts. Where nothing of it shows, it takes none, whatever
-its drawing says: a companion somebody made never blocks clicks on what is under it.
-
-`engine/clickable.js` works that out for each frame from the squares it was drawn with (those at least
-a quarter opaque), in cells of 2 x 2 squares: at most 24 rectangles, the largest ones, usually about
-five. `drawCompanion` keeps them in `me.hit`, turned as it is. `runtime.input` asks them for the
-companion under a press, the one in front first, and a `down` returns its id (or false); `hitRegions`
-sends the same parts to a host that has to know beforehand. `me.bbox`, the box around all of its body, is
-for everything else (particles, where a bubble goes) and says nothing about clicks.
-
-While a companion stays in its place, a cell it has just left goes on taking clicks for two rounds of what
-it does there by itself (its bob, its idle animation, a breath as it sleeps; at least half a second), so
-that an edge doesn't switch on and off under a still pointer. That ends when it moves or turns, and
-reaches at most 4 cells from what can be seen now.
-
-Known limits:
-
-- A square in the color of the background counts as seen, and so does one with a light tint on it.
-- Dots that can be seen up to 8 squares apart take clicks like a filled area, as the gaps between them
-  are closed. A cell can take in one square more than what can be seen.
-- Nothing further than 160 squares from its feet takes clicks (112 while it's turned: it isn't drawn
-  further out then). Of a drawing with more than 24 separate parts, the smallest take none.
-- An arm or leg at an angle counts as the squares it covers, roughly. Of a turned companion the parts sent
-  to a host are the boxes around the turned ones, so they take in a little more than `input` does.
-- What isn't its body takes no clicks: a thing in its hand, a parachute, a thinking bubble, a prop.
 
 ## Show me
 

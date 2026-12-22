@@ -23,7 +23,6 @@
 // other things a person made too (KINDS in engine/made-file.js): a file of another kind is no companion, so there is
 // none of that id here, and nothing to say about it.
 import { applyPlan } from '../engine/plans.js';
-import { withPlays } from '../engine/plays.js';
 import { isMadeId, isOtherKind, readMade, writeMade } from '../engine/made-file.js';
 
 export const MOST_MADE = 50;                                    // companions of their own a person can add (how many files a host keeps: LIMITS)
@@ -60,7 +59,7 @@ export function bindMade(runtime, host) {
       try { runtime.removeDesign(id); } catch (e) { if (all[id]) throw e; }   // (it isn't there: fine)
       return !all[id];
     }
-    const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(all[id].design, whole);
+    const whole = applyPlan(design), shown = () => !!all[id] && same(all[id].design, whole);
     if (!shown()) await (all[id] ? runtime.replaceDesign(id, whole) : runtime.addDesign(whole));
     return shown();
   }
@@ -71,13 +70,11 @@ export function bindMade(runtime, host) {
     } catch (error) { unshown.set(id, error); }
   }
 
-  // Whatever goes wrong with one file stays with that one: the files after it are read.
-  const readOne = (id, text) => { try { return readMade(text, { id, source: true }); } catch { return { problem: 'refused' }; } };
   // The only way in for what the host keeps.
   function hear({ id, rev, text }) {
     const was = known.get(id);
     if (!(rev > (was?.rev ?? listed))) return;
-    let read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
+    let read = text === null ? { design: null } : isMadeId(id) ? readMade(text, { id, source: true }) : { problem: 'refused' };
     if (read.problem === 'damaged' && isOtherKind(text)) read = { design: null };
     if (read.problem) known.set(id, { ...(was ?? { text, design: null }), rev, locked: read.problem !== 'damaged', problem: read.problem });
     else {

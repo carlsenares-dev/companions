@@ -4,7 +4,6 @@
 // node --test tools/made-orders.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
 import { newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
@@ -85,19 +84,6 @@ test('a list without it says that it is gone, whether what was before comes late
   for (const order of [['list', LIFE[0], LIFE[1]], [LIFE[0], LIFE[1], 'list'], [LIFE[1], 'list', LIFE[0]]]) {
     assert.deepEqual(await follow(order, 3), { shown: null, kept: null });
   }
-});
-
-test('one file that can\'t be read never keeps the others from coming, and is named', async () => {
-  const names = ['Kim', 'Ada', 'Lou', 'Max'], ids = names.map(() => newMadeId()), good = names.map((name, i) => file(ids[i], name));
-  // In the drawing beside a design: a place that is no number, and more parts than can be counted at once.
-  const drawing = JSON.parse(await readFile(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), hung = (id, parts) => JSON.stringify({ ...drawing, design: { ...drawing.design, id }, source: { ...drawing.source, front: { ...drawing.source.front, hanging: { how: 'added', parts } } } });
-  const odd = [[newMadeId(), [{ at: [0, { toString: 0, valueOf: 0 }], art: ['K'] }]], [newMadeId(), Array(125000).fill(0)]], runtime = pretendRuntime(), nonsense = newMadeId();
-  const list = [[ids[0], good[0]], [nonsense, '{'], [ids[1], good[1]], [odd[0][0], hung(...odd[0])], [ids[2], good[2]], [odd[1][0], hung(...odd[1])], [ids[3], good[3]]].map(([id, text], i) => ({ id, rev: i + 1, text }));
-  const made = bindMade(runtime, { subscribe: () => () => {}, list: async () => ({ rev: 9, files: list }) });
-  await made.ready;
-  assert.deepEqual(ids.map(id => nameIn(runtime, id)), names);
-  assert.deepEqual(made.problems().map(({ id, problem }) => [id, problem]), [[nonsense, 'damaged']]);
-  for (const [id] of odd) assert.deepEqual([nameIn(runtime, id), made.kept(id).locked], [drawing.design.name, true], 'its companion comes, and its file stays as it is');
 });
 
 // ---------- a page that changes them ----------

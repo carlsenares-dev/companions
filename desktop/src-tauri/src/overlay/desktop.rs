@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{apply, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State};
+use super::{apply, platform, start_tracker, transfer, Halves, HostEvent, Overlay, Overlays, Shared, State};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
 use crate::system::{self, Monitor, Snapshot, World};
@@ -171,9 +171,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         st.overlays = overlays;
         st.monitors = wanted;
-        if st.drag.as_ref().is_some_and(|d| close.iter().any(|l| d.involves(l))) {
-            st.drag = None;
-        }
+        transfer::let_go(shared, &mut st, &close);
         let State { cast, overlays, monitors, .. } = &mut *st;
         let moved = cast.rehome(monitors);
         for id in &moved {
@@ -457,7 +455,7 @@ pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Pointer, Region};
+    use super::super::Region;
     use super::*;
     use crate::system::{AppWindow, Edge, Taskbar};
 
@@ -548,30 +546,6 @@ mod tests {
         assert_eq!(o.to_page(810, 310), (648.0, 248.0));
         let logical = world_for(&o, &snap).unwrap();
         assert_eq!((logical.viewport.width, logical.viewport.dpr), (1536.0, 1.25));
-    }
-
-    #[test]
-    fn the_cursor_between_two_parts_of_a_companion_is_over_neither() {
-        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
-        let part = |id: &str, x: f64, y: f64| Region { id: id.into(), x, y, width: 30.0, height: 40.0 };
-        // At 125 %, in device pixels and in logical ones: two parts of one companion with a hole between
-        // them, a third below that touches the first, and another companion's.
-        for device_pixels in [true, false] {
-            o.device_pixels = device_pixels;
-            let regions = [part("a", 100.0, 200.0), part("a", 160.0, 200.0), part("a", 100.0, 240.0), part("b", 400.0, 200.0)];
-            o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
-            assert_eq!(o.regions.len(), 4);
-            let (unit, room) = (o.unit(), super::super::MARGIN * o.pixel_scale());
-            let over = |x: f64, y: f64| o.over(Pointer { x: (x * unit).round() as i32, y: (y * unit).round() as i32, pressed: false });
-            for r in &regions {
-                assert!(over(r.x + 1.0, r.y + 1.0) && over(r.x + r.width - 1.0, r.y + r.height - 1.0), "{} at {}", r.id, r.x);
-            }
-            assert!(over(115.0, 240.0), "where two parts meet");
-            assert!(!over(145.0, 220.0) && !over(145.0, 260.0) && !over(175.0, 260.0) && !over(300.0, 220.0), "in the holes");
-            // Around each part there is the margin, rounded to whole pixels, and no more.
-            assert!(over(130.0 + room - 1.0, 220.0) && over(160.0 - room + 1.0, 220.0));
-            assert!(!over(130.0 + room + 2.0, 220.0) && !over(160.0 - room - 2.0, 220.0));
-        }
     }
 
     #[test]

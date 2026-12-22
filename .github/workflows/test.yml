@@ -246,9 +246,6 @@ jobs:
       - name: The live preview, in WebKit and Chrome
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: node tools/check-stage.mjs
-      - name: The pixel editor, in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: node tools/check-editor.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)

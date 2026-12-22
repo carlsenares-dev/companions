@@ -1,21 +1,16 @@
 // Room belongs to the whole surface span. Only the idle picker makes this decision; ability
 // drawing and explicit preview commands are unchanged. Unknown room takes the old path.
 import { IDLE_REACH } from './idle-reach-data.js';
-import { cast, edgesIn, heightOf, scaleOf, hatAbove } from './companion.js';
+import { cast, heightOf, scaleOf, hatAbove } from './companion.js';
 import { env } from './core.js';
 import { baseOf } from './travel.js';
 import { hatHeight } from './outfits.js';
-import { isPlayName, playOf, roomOf } from './play-pictures.js';
 
 export function idleFitsRoom(me, id) {
-  // One of its own animations (plays.js) that rests in the skin it wears isn't there to pick, wherever it is.
-  const play = isPlayName(id) ? playOf(me, id) : null;
-  if (isPlayName(id) && !play) return false;
   const q = me.anchor && baseOf(me.anchor)?.geom();
   if (q?.room == null) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)
-  // An animation of its own has no entry: its room is that of its pictures, with what its skin adds to them.
-  const reach = play ? roomOf(play, me.look.design || me.design, edgesIn(me, play)) : (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
+  const reach = (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
   // No measurement (including a newly added idle), or a branch requiring other surfaces:
   // leave it to dwell's small fidgets until the table has a safe envelope for this context.
   if (!reach || !reach.local || !['stand', 'sit'].includes(me.anchor.rest)) return false;

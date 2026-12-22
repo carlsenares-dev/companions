@@ -975,8 +975,7 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions (by
-  companion, a list of the parts that take clicks),
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
@@ -1131,8 +1130,7 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
-  idle), hit regions (the parts of each companion that take clicks, sent when they change; Clicks in
-  `runtime/README.md`), the moves between monitors, a click that opens the settings and the
+  idle), hit regions, the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.

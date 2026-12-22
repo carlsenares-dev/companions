@@ -2,7 +2,7 @@
 //! the overlays' pages hear from the desktop.
 //!
 //! Operating systems only offer click-through for a whole window, so every overlay ignores the
-//! mouse except while the cursor is over one of its companions (the parts of them its page reports),
+//! mouse except while the cursor is over one of its companions (the hit regions its page reports),
 //! and while a press that it accepted is held (a drag). A tracker follows the global cursor and
 //! switches each overlay only on transitions. While an overlay ignores the mouse, the cursor's
 //! moves over it are sent to its page (so eyes follow the pointer over other apps, and companions
@@ -51,9 +51,9 @@ use crate::made;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
-/// Extra room around each part of a companion that takes clicks, in logical pixels, so one that moved
-/// since its parts were reported can still be grabbed. They already include the runtime's own 4 px
-/// grab margin; clicks inside this extra band reach the overlay but hit nothing.
+/// Extra room around each hit region, in logical pixels, so a companion that moved since its
+/// region was reported can still be grabbed. The runtime's regions already include its own
+/// 4 px grab margin; clicks inside this extra band reach the overlay but hit nothing.
 const MARGIN: f64 = 2.0;
 
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
@@ -408,7 +408,7 @@ pub struct Pointer {
     pub pressed: bool,
 }
 
-/// A part of a companion that takes clicks, as the page reports it: page pixels, overlay-local.
+/// A companion's hit region as the runtime reports it: page pixels, overlay-local.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub id: String,
@@ -543,7 +543,7 @@ struct Overlay {
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
-    /// Its companions' parts that take clicks, in physical pixels, margin included, and the page's number for them.
+    /// Hit regions in physical pixels, margin included, and the page's number for them.
     regions: Vec<Rect>,
     regions_seq: u64,
     /// The page grabbed a companion and holds pointer capture.
@@ -1348,8 +1348,9 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     let shared = &parts.overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
+    transfer::let_go(shared, &mut st, &[label.to_string()]);
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, drag, hint, offer, power, shows, .. } = &mut *st;
+    let State { overlays: list, cast, hint, offer, power, shows, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
@@ -1360,9 +1361,6 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     o.feed_seen = None;
     o.feed_out = false;
     o.world = snapshot.as_deref().and_then(|s| desktop::world_for(o, s));
-    if drag.as_ref().is_some_and(|d| d.involves(&o.label)) {
-        *drag = None;
-    }
     // Show me's it was playing are over (they answer false: their senders go).
     shows.retain(|_, (label, _)| *label != o.label);
     let companions = cast.on(&o.monitor.id);
@@ -1400,8 +1398,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     Ok(config)
 }
 
-/// The page's companions moved, or look different: the parts of them that take clicks, in its page
-/// pixels, several for each companion.
+/// The page's companions moved: their hit regions in its page pixels.
 #[tauri::command]
 pub async fn set_hit_regions(
     window: WebviewWindow,
@@ -1420,13 +1417,8 @@ pub async fn set_hit_regions(
         o.regions_seq = seq;
         o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
         if shared.logging() {
-            // Of each companion all its parts.
-            let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
-            for r in &regions {
-                if let Some(part) = o.to_physical(r) {
-                    by_id.entry(&r.id).or_default().push(part);
-                }
-            }
+            let by_id: serde_json::Map<String, Value> =
+                regions.iter().filter_map(|r| Some((r.id.clone(), json!(o.to_physical(r)?)))).collect();
             shared.log(json!({ "kind": "regions", "overlay": o.label, "physical": o.regions, "by_id": by_id }));
         }
         shared.reevaluate(&mut st)
@@ -1863,6 +1855,41 @@ mod tests {
             assert!(st.drag.is_some(), "only the overlay that shows it knows, and only of that one");
             transfer::captured(shared, &mut st, "overlay-1", false, Some("bit".into()));
             assert!(st.drag.is_none());
+        });
+    }
+
+    #[test]
+    fn a_companion_held_over_another_monitor_is_let_go_there_when_the_page_it_was_grabbed_on_is_gone() {
+        with_two_overlays("stranded", |parts| {
+            let shared = &parts.overlays.shared;
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            let (_, first) = attached(parts, "overlay-0");
+            let (_, second) = attached(parts, "overlay-1");
+            let hold = |press: &str, host: &str| {
+                let mut st = shared.lock();
+                st.pointer = Some(Pointer { x: 2000, y: 300, pressed: true });
+                st.drag = Some(transfer::Drag { id: "bit".into(), press: press.into(), host: host.into() });
+            };
+            let let_go = [json!({ "type": "pointerUp", "x": 80.0, "y": 300.0 })];
+            // Grabbed on the first monitor, carried to the second: then the first one's page starts anew.
+            hold("overlay-0", "overlay-1");
+            let (_, first_anew) = attached(parts, "overlay-0");
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]), let_go);
+            // Or its monitor is gone; one of another monitor changes nothing.
+            hold("overlay-0", "overlay-1");
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-7".into()]);
+            assert!(shared.lock().drag.is_some());
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-0".into()]);
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]).len(), 2);
+            // Held where it was grabbed: that page is gone, and there is nobody else to tell.
+            hold("overlay-1", "overlay-1");
+            let _ = attached(parts, "overlay-1");
+            assert!(shared.lock().drag.is_none());
+            for page in [&first, &first_anew] {
+                assert!(only(page, &["pointerUp"]).is_empty());
+            }
         });
     }
 

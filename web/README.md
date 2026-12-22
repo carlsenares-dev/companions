@@ -153,7 +153,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
 | `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
-| `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
+| `regions()` | Where they are now, in viewport pixels, and how they are: `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
 | `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
@@ -391,8 +391,7 @@ removes them.
   it instead of scrolling the page. They stand above the browser's toolbars. While the visitor
   types in a field they keep still, and the on-screen keyboard doesn't push them over the field.
 - **Clicks:** a click on a companion stays with the companion and never reaches the element under
-  it. Everywhere else, also in the empty corners around a companion, the page gets its clicks,
-  scrolling, hover and text selection as before.
+  it. Everywhere else the page gets its clicks, scrolling, hover and text selection as before.
 - **30 frames a second**, to be light on batteries. Moves take as long as they should.
 - **Printing:** they are not printed.
 - **One copy per page:** a second copy of the script only warns in the console.
@@ -440,7 +439,7 @@ viewport.
 | `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It reads the page with the DOM's own getters, has a limit of nodes for each look and never throws. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
-| `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
+| `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu (`ui/panel.js`) in a dialog, with its head: the Pause control, the language and close. |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
@@ -495,7 +494,9 @@ that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 
 ### Checks
 
-They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found). On a Mac they take the test Chrome
+(`npx playwright install chromium`) when there is one: while a hidden run of your own Chrome is open, a click on its icon
+opens nothing.
 
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP

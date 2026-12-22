@@ -9,8 +9,6 @@ export function hexToRgb(hex) {
   const n = parseInt(hex.slice(1, 7), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
-// How opaque a color is, of 255: all of it without those two digits.
-export const opaque = hex => (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255);
 export const rgbToHex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
 
 // A color given as hue (degrees), saturation and lightness (0..100), as CSS's hsl() has them. The

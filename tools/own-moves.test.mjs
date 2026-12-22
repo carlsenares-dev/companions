@@ -6,7 +6,8 @@ import { live, WINDOW } from './lib/live.mjs';
 import * as fx from '../engine/particles.js';
 import { ability } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
-import { arrive, baseOf } from '../engine/travel.js';
+import { arrive, baseOf, travelTo } from '../engine/travel.js';
+import { FLOOR } from '../engine/world.js';
 import { env } from '../engine/core.js';
 import { airSpot } from '../engine/wander.js';
 import { sleep } from '../engine/acts.js';
@@ -16,6 +17,7 @@ import { saved } from '../engine/abilities/savepoint.js';
 import { courting } from '../engine/abilities/cooing.js';
 import { breadLine } from '../engine/abilities/crumbs.js';
 import { lookingFor } from '../engine/abilities/findpip.js';
+import { wideOf } from '../engine/abilities/dolls.js';
 import { gently } from '../engine/abilities/gentlefive.js';
 import { hello } from '../engine/abilities/nicetomeetyou.js';
 import { load, savedSpot } from '../engine/abilities/diskparts.js';
@@ -165,6 +167,36 @@ test('those who come over stand beside a friend of any size, not over it', async
       const over = Math.min(me.bbox.r, bit.bbox.r) - Math.max(me.bbox.l, bit.bbox.l);
       assert.ok(!me.idle && over <= 0, `${case_}: they stand over each other by ${over} pixels`);
       assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+// Its small dolls get out before it leaves, and stand there until it's over there.
+test('nobody of Matryoshka is left standing beside the window it leaves', async () => {
+  const narrow = { id: 'narrow', kind: 'edge', x1: 600, x2: 720, y: 300 };
+  for (const [from, x, to] of [['window', 150, 900], ['window', 1450, 900], ['window', 1450, 1560], ['narrow', 632, 900], ['narrow', 690, 400]]) {
+    const world = await live(['matryoshka'], { surfaces: [WINDOW, narrow], seed: 'goes first' });
+    try {
+      await world.play(1500);
+      world.place('matryoshka', from, x);
+      const me = world.me('matryoshka'), { x1, x2, y } = from === 'narrow' ? narrow : WINDOW;
+      world.runtime.commands.run(me, g => travelTo({ ledge: FLOOR, dx: to }, g, 'leapin'));
+      let seen = 0;
+      const last = [];
+      const over = () => {
+        const set = [...props].find(p => p.kind === 'dolls');
+        for (const i of set ? [1, 2, 3] : []) {
+          const q = set.list[i], X = me.x + q.x * me.s, wide = wideOf(i), left = X - Math.floor(wide / 2) * me.s, still = Math.abs(X - last[i]) < 0.1;
+          last[i] = X;
+          if (!still || q.home || q.behind !== null || Math.abs(me.y - me.jump + q.y * me.s - y) > 0.5) continue;
+          seen++;
+          assert.ok(left >= x1 - 0.5 && left + wide * me.s <= x2 + 0.5, `from ${x} on the ${from} one: doll ${i} stands at ${Math.round(left)} to ${Math.round(left + wide * me.s)}, and it goes from ${x1} to ${x2}`);
+        }
+        return me.idle;
+      };
+      await world.until(over, 20000);
+      assert.ok(seen > 60, `the small ones were seen standing ${seen} times`);
+      assert.deepEqual([baseOf(me.anchor).id, world.errors], ['floor', []]);
     } finally { await world.close(); }
   }
 });

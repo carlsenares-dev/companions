@@ -22,7 +22,6 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { stoppable } from '../pointer.js';
-import { armOf, differ } from '../arms.js';
 import { drawBlock, kindOf } from './playerblocks.js';
 
 const AGAIN = 3 * 60000;         // on its own, one of them with a friend at most once in this long (ms), at normal activity
@@ -158,11 +157,8 @@ function tidy(g) {
 }
 
 // ---------- to a friend ----------
-// Half of what it takes up, its pixels, with the arm on the side the other one stands on (to: 1 right, -1 left).
-const half = (o, to) => {
-  const { arms } = o.design.body, arm = differ(arms) ? armOf(arms, to > 0 ? 'R' : 'L') : arms;
-  return o.shapes.normal.bw / 2 + ((!arm?.missing && arm?.width) || 1.5);
-};
+// Half of what it takes up, its pixels, arms and all.
+const half = o => o.shapes.normal.bw / 2 + (o.design.body.arms?.width || 1.5);
 // The two walk towards each other until they stand `gap` of their pixels apart. Returns the side the second one is
 // on (1 right, -1 left), or 0 if there's no room for that or one of them didn't get there.
 export async function meet(gA, gB, gap) {
@@ -189,7 +185,7 @@ export const withFriend = (g, other) => stoppable(g, () => !isCurrent(other));
 
 export async function contest([ga, gb]) {
   const gA = withFriend(ga, gb), gB = withFriend(gb, ga), A = ga.me, B = gb.me;
-  const to = Math.sign(B.x - A.x) || 1, side = await meet(gA, gB, half(A, to) + half(B, -to) + 4.5);
+  const side = await meet(gA, gB, half(A) + half(B) + 4.5);
   if (!side) return;
   let ring = null;
   try {

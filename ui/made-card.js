@@ -1,6 +1,5 @@
 // The part of a companion's page that changes it, for one a person made: its name, where its eyes are, how wide
-// its arms, another file, and Delete. One that was drawn has no skin: only its name and Delete. Everything is
-// kept at once.
+// its arms, another file, and Delete. Everything is kept at once.
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
 import { eyesPicker, faceOf } from './eyes.js';
@@ -9,19 +8,19 @@ import { yesOrNo } from './made-page.js';
 // ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed),
 //   chooseOther(id), remove(id, byKey), redraw(), hold(on), focus(key) }.
 export function madeCard(ctx, me) {
-  const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
+  const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id);
   const words = locked ? t('made.no.newer') : state.notes.get(id), asked = state.asked?.id === id ? state.asked : null;
   return card({ icon: 'change', title: t('made.change') },
     words ? note(words) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
-      isSkin && source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
+      source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      isSkin && source ? eyes(ctx, me, source, notes) : null,
+      source ? eyes(ctx, me, source, notes) : null,
       asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
-      locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
+      locked ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete'))));
 }
 

@@ -8,10 +8,8 @@ import { checkDesign } from './maker/stage-check.js';
 
 const stage = createStage(element, { check: checkDesign, onRefused, onFailed, onState, label: 'Live preview' });
 stage.show(design);                       // as often as it changes: at most one every 150 ms is sent, always the last
-stage.drop();                             // the newest can't be shown: none that is still on its way comes, the one in the frame goes on
 await stage.play('fight.duel');           // { played, reason }: the keys and reasons of the runtime's Show me
 stage.wear({ hat: 'tophat', skin: 'galaxy' });
-stage.blink();
 stage.ground('checkered');                // light, dark or checkered
 stage.tour(false);                        // it stands until it's asked for something
 stage.rest(true);                         // covered, or in the background: nothing is drawn
@@ -35,7 +33,7 @@ The element's size is the frame's (340 x 220, 340 x 200 and 320 x 130 are tested
 | `stage-link.js` | the editor's end: makes the frame, sends the designs, loads the frame again when it stops answering |
 | `stage.html`, `stage.js`, `stage.css` | the frame, and its end of the messages |
 | `stage-lock.js` | the frame's first script: closes the functions the desktop app puts into its pages |
-| `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged |
+| `stage-check.js` | the check of a design, used at both ends. For now it lets through only the companions that come with the app |
 | `stage-show.js` | the runtime in the frame: the tour, moves that are asked for, designs that fail |
 | `stage-world.js` | the floor, the two shelves, and how big the companion is |
 
@@ -49,7 +47,6 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 | `play` | `key`, `call` | `beat` | every second, unless it rests |
 | `wear` | `hat`, `skin` | `shown` | the design has been drawn without an error |
 | `ground` | `look` | `refused`, `failed` | as above |
-| `blink` | | | it shuts its eyes once, long enough to be seen |
 | `tour`, `rest` | `on` | `playing`, `played` | a move began or ended; the answer to a `play` |
 | | | `again` | load it again: it's on a screen with other pixels now |
 

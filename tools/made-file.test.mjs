@@ -162,13 +162,6 @@ test('every field in turn: missing, of another type, too long, too short, out of
   assert.deepEqual(Object.keys(HARMLESS).filter(name => !passed.has(name)), [], 'no longer let through');
 });
 
-test('without its plan a design is no player\'s any more: it runs as a drawn one, and its file stays as it is', async () => {
-  const { plan, ...design } = player('courier'), { source } = await openSkin(await encodePng(TEST_SKINS.courier.draw()), { confirmed: true });
-  assert.equal(checkPlayer(design), null);
-  const got = readMade(writeMade({ design, source }), { id: design.id, source: true });
-  assert.deepEqual([got.design.id, got.design.name, got.design.plan, got.source, got.locked], [design.id, design.name, undefined, null, true]);
-});
-
 test('what no import writes is refused, also when each field by itself is right', () => {
   const refused = (what, change, skin = 'courier') => {
     const design = player(skin), next = change(design.body, design) ?? design;
@@ -180,7 +173,7 @@ test('what no import writes is refused, also when each field by itself is right'
     'its plan already applied': (b, d) => applyPlan(d),
     moves: (b, d) => { d.moves = { walk: 'profile' }; }, 'a move by path': (b, d) => { d.moves = { travel: ['../../runtime/clock'] }; }, does: (b, d) => { d.does = {}; }, items: (b, d) => { d.items = {}; }, shapes: (b, d) => { d.shapes = { normal: [30000, 30000, 1], side: [1, 1, 1] }; },
     skins: (b, d) => { d.skins = {}; }, about: (b, d) => { d.about = 'Hello'; }, fight: (b, d) => { d.fight = { hits: 9 }; }, colors: (b, d) => { d.colors = {}; },
-    'another plan': (b, d) => { d.plan = 'giant'; }, 'a plan every object has': (b, d) => { d.plan = 'toString'; },
+    'no plan': (b, d) => { delete d.plan; }, 'another plan': (b, d) => { d.plan = 'giant'; }, 'a plan every object has': (b, d) => { d.plan = 'toString'; },
     'another group': (b, d) => { d.group = 'Garden'; },
     'the id of one of ours': (b, d) => { d.id = 'bit'; }, 'an id in capitals': (b, d) => { d.id = 'my-ABCDEF012345'; }, 'an id with a line end': (b, d) => { d.id = `${ID}\n`; }, 'a path as id': (b, d) => { d.id = 'my-../../../ab'; },
     'no name': (b, d) => { d.name = ''; }, 'a space as name': (b, d) => { d.name = ' '; }, 'a name that turns text around': (b, d) => { d.name = 'a\u202Eb'; }, '25 letters': (b, d) => { d.name = 'x'.repeat(25); }, 'a space at its end': (b, d) => { d.name = 'Mia '; },
