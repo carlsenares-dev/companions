@@ -178,8 +178,12 @@ test('let go on or just above a window\'s top edge, they land on it', async t =>
 test('they go up to an ordinary window on their own', async t => {
   const d = await desktop(t, ['bit', 'qubit', 'snowman'], world([400, 280, 1100, 780]));
   const been = new Set();
-  await d.until(() => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); return been.size === 3; }, 180000);
-  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within three minutes');
+  // (Somebody works at the computer, far from them: when nobody does, they all take a nap after 45 seconds.)
+  for (let i = 0; i < 60 && been.size < 3; i++) {
+    d.input({ type: 'move', x: 20 + i % 2, y: 60 });
+    await d.run(10000, () => { for (const me of d.cast) if (standsOn(me) === 'win:0:top') been.add(me.design.id); });
+  }
+  assert.deepEqual([...been].sort(), ['bit', 'qubit', 'snowman'], 'within ten minutes');
 });
 
 test('falling past windows doesn\'t look at what covers them', async t => {

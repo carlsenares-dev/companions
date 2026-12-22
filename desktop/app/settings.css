@@ -106,12 +106,14 @@ html.companions-theme {
 }
 
 /* macOS: the row for the Accessibility permission (access.js): its title and sentence, and its
-   button on the right; the section's only content until it is given, then below the switches,
-   quiet. Pointed out for a moment when a companion's offer opens the window here. */
+   button on the right, or under them where a language's words leave them too little room; the
+   section's only content until it is given, then below the switches, quiet. Pointed out for a
+   moment when a companion's offer opens the window here. */
 .companion-settings .access-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
   margin-top: 8px;
   padding: 12px 14px;
   border-radius: 12px;
@@ -125,7 +127,7 @@ html.companions-theme {
 }
 
 .companion-settings .access-text {
-  flex: 1;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -159,6 +161,7 @@ html.companions-theme {
 
 .companion-settings .access-row button {
   flex: none;
+  margin-left: auto;
   height: 32px;
   padding: 0 14px;
   border: 0;
