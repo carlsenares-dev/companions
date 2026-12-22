@@ -65,6 +65,7 @@ export default {
       }
     };
     me.rotAround = 'center';
+    me.steady = true;
     try {
       p.eyes = 'up';
       await balance(200);
@@ -180,7 +181,7 @@ export default {
       props.delete(prop);
       if (bird) props.delete(bird);
       own.by(0);
-      Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
+      Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0, steady: false });
       if (p.variant === 'bare') p.variant = null;
       p.eyes = 'center';
     }

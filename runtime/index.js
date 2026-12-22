@@ -198,7 +198,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
       if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
-      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there

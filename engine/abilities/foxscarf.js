@@ -61,8 +61,7 @@ export async function lent([g, gF]) {
   const me = g.me, F = gF.me, p = me.pose, q = F.pose, s = me.s;
   standHere(me); standHere(F);
   if (!me.anchor || !F.anchor) return;
-  const own = footing(me);
-  let fox = null, frost = null, scarf = null, snowOn = F, shivers = F, over = false;
+  let own = null, fox = null, frost = null, scarf = null, snowOn = F, shivers = F, over = false;
   // It snows on one of them, and that one shivers, until it's warm again.
   const weather = async () => {
     for (let next = 0, last = clockNow(), puffs = last + 700; !over;) {
@@ -81,6 +80,7 @@ export async function lent([g, gF]) {
   };
   const visit = async () => {
     const side = Math.sign(F.x - me.x) || 1;
+    own = footing(me);
     p.eyes = side > 0 ? 'right' : 'left'; q.eyes = 'up';
     await wait(900, g);
     q.eyes = 'wide';
@@ -139,7 +139,7 @@ export async function lent([g, gF]) {
     over = true;
     for (const prop of [fox, frost, scarf]) if (prop) props.delete(prop);
     apart(me, false);
-    own.by(0);
+    own?.by(0);
     Object.assign(me, { rot: 0, jump: 0 });
     p.eyes = 'center';
     if (isCurrent(gF)) { F.rot = 0; q.eyes = 'center'; }

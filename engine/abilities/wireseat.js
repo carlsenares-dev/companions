@@ -80,6 +80,7 @@ export async function seated([g, gF]) {
     // Up it gets.
     pulse(F, 'squash');
     await wait(110, g);
+    F.steady = true;
     await animate(430, g, t => { over(t); F.jump = seat() * t + 4 * 6 * s * t * (1 - t); });
     pulse(F, 'squash');
     f.eyes = 'closed'; p.eyes = 'up';
@@ -113,7 +114,7 @@ export async function seated([g, gF]) {
       over(1 - easeInOut(t)); F.jump = low * (1 - t) + 4 * 26 * s * t * (1 - t); F.rot = dir * 2 * Math.PI * easeInOut(t);
       p.eyes = t < 0.65 ? 'up' : toward;
     });
-    Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet' });
+    Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet', steady: false });
     pulse(F, 'squash');
     fx.burst(F.x, F.y, F.s, ['#EDE7DF', '#D8CFC2'], 7, 6, 0, 300);
     await wait(420, g);
@@ -126,7 +127,7 @@ export async function seated([g, gF]) {
     await wait(400, g);
   } finally {
     if (isCurrent(g)) putBack(me);
-    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet' }); f.eyes = 'center'; }
+    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet', steady: false }); f.eyes = 'center'; }
   }
 }
 

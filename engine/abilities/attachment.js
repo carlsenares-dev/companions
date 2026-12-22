@@ -123,6 +123,7 @@ export async function attached([g, gF]) {
     fx.star(me.x, topOf(me) - 3 * s, 420);
     await wait(320, g);
     // Up to it, and the clip on both of them.
+    F.steady = true;
     p.legs = 'walk';
     let on = 0;
     await animate(Math.max(160, Math.abs(close) / s * 45), g, t => { p.stride += Math.abs(close) * (t - on) / (2.2 * s); on = t; own.by(close * t); });
@@ -137,7 +138,7 @@ export async function attached([g, gF]) {
     setShape(me, 'side', 'side', -dir);
     p.eyes = 'center';
     await wait(260, g);
-    const nudge = () => { clip.x = joint(); };
+    const nudge = () => { clip.x = joint(); clip.y = me.y - high; };
     for (const [k, ms] of [800, 1050].entries()) {
       p.legs = 'walk';
       f.eyes = 'wide';
@@ -168,7 +169,7 @@ export async function attached([g, gF]) {
       theirs.by(wasF * (1 - Math.min(1, t * 2.5))); tip(F, dir * 0.12 * Math.sin(t * Math.PI));
       clip.x = home().x + lerp(cx, cx * 0.5, t); clip.y = home().y + cy - easeOut(t) * 20 * s;
     });
-    Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 }); Object.assign(F, { rot: 0, jump: 0 });
+    Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 }); Object.assign(F, { rot: 0, jump: 0, steady: false });
     p.legs = 'stand';
     setShape(me, 'squash', 'front');
     f.eyes = back;
@@ -196,7 +197,7 @@ export async function attached([g, gF]) {
       Object.assign(p, { variant: null, armL: 'side', armR: 'side', legs: 'stand', stride: 0, eyes: 'center' });
       setShape(me, 'normal', 'front');
     }
-    if (isCurrent(gF)) { theirs.by(0); Object.assign(F, { rot: 0, jump: 0 }); f.eyes = 'center'; }
+    if (isCurrent(gF)) { theirs.by(0); Object.assign(F, { rot: 0, jump: 0, steady: false }); f.eyes = 'center'; }
   }
 }
 

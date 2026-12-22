@@ -89,6 +89,7 @@ export async function straightened([g, gF]) {
     await animate(380, g, t => { guide.k = easeOut(t); });
     lid = lidProp(me, dir > 0 ? 0 : 1);
     await wait(520, g);
+    F.steady = true;
     for (const to of [dir, 0]) {
       p[arm] = 'reach';
       await wait(110, g);
@@ -155,7 +156,7 @@ export async function straightened([g, gF]) {
     props.delete(guide);
     if (lid) props.delete(lid);
     if (isCurrent(g)) { Object.assign(me, { rot: 0, jump: 0 }); Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' }); setShape(me, 'normal', 'front'); }
-    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { rot: 0, jump: 0 }); f.eyes = 'center'; }
+    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { rot: 0, jump: 0, steady: false }); f.eyes = 'center'; }
   }
 }
 

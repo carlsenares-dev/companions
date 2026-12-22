@@ -12,15 +12,15 @@ import { baseOf, travelTo } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { NOTE, NOTE_BITS, rim, thing, toss } from './binparts.js';
+import { everyFrame, placeOn } from './footing.js';
 
 const STEPS = [10, 9, 8];        // how far it walks each time, its squares
 const LEAST = 0.5;               // (of that, when there's less room; with even less it stays where it is)
 
-// The note hops to x, quietly, n hops.
-async function tiptoe(g, ball, x, n, ms = 170) {
-  const x0 = ball.x, y = ball.y, s = g.me.s;
-  for (let i = 0; i < n; i++) await animate(ms, g, t => { ball.x = x0 + (x - x0) * (i + t) / n; ball.y = y - 2.2 * s * Math.sin(t * Math.PI); });
-  ball.y = y;
+// The note hops from one place to another (placeOn), quietly, n hops.
+async function tiptoe(g, ball, from, to, n, ms = 170) {
+  const s = g.me.s;
+  for (let i = 0; i < n; i++) await animate(ms, g, t => { const a = from(), b = to(); ball.x = a.x + (b.x - a.x) * (i + t) / n; ball.y = a.y - 2.2 * s * Math.sin(t * Math.PI); });
 }
 
 export default {
@@ -32,7 +32,7 @@ export default {
     if (!geo) return;
     // It walks to the side with more room, and puts the note down on the other one.
     const [lo, hi] = onScreen(me, s, geo.x1 + 9 * s, geo.x2 - 9 * s), out = hi - me.x > me.x - lo ? 1 : -1, all = STEPS.reduce((a, b) => a + b);
-    const part = Math.min(1, (out > 0 ? hi - me.x : me.x - lo) / s / all), lies = me.x - out * 11 * s, walks = part >= LEAST && lies > Math.max(0, geo.x1) + 2 * s && lies < Math.min(env.W, geo.x2) - 2 * s;
+    const part = Math.min(1, (out > 0 ? hi - me.x : me.x - lo) / s / all), down = me.x - out * 11 * s, walks = part >= LEAST && down > Math.max(0, geo.x1) + 2 * s && down < Math.min(env.W, geo.x2) - 2 * s;
     const back = out > 0 ? 'left' : 'right', ahead = out > 0 ? 'right' : 'left';
     let ball = null;
     const seat = () => { const q = rim(me); return { x: q.x - out * 3 * s, y: q.y - s }; };
@@ -42,24 +42,27 @@ export default {
       pulse(me, 'stretch');
       ball = thing(me, NOTE, rim(me).x, rim(me).y);
       if (walks) {
-        await toss(g, ball, () => ({ x: lies, y: me.y }), 520, 7, -out);
+        let lies = placeOn(base, down, me.y);                                       // (null while it hops)
+        await toss(g, ball, lies, 520, 7, -out);
+        const there = everyFrame(g, () => { if (lies) Object.assign(ball, lies()); });
+        const follows = async (to, n) => { const from = lies; lies = null; await tiptoe(g, ball, from, to, n); lies = to; };
         p.variant = null; p.eyes = back;
-        fx.burst(lies, me.y, s, NOTE_BITS, 4, 3, 0, 220);
-        await wait(700, g);
+        fx.burst(ball.x, ball.y, s, NOTE_BITS, 4, 3, 0, 220);
+        await wait(700, there);
         p.eyes = 'closed';
-        await wait(300, g);
+        await wait(300, there);
         for (const [i, n] of STEPS.entries()) {
           // Off it goes. And the note, a little later.
-          const to = me.x + out * n * part * s, near = to - out * (18 - 4 * i) * s;
+          const to = me.x + out * n * part * s, near = placeOn(base, to - out * (18 - 4 * i) * s, me.y);
           p.eyes = 'center';
           const spot = { ledge: base, dx: to - base.geom().x1, rest: 'stand' };
-          await Promise.all([travelTo(spot, g, 'walk'), wait(260, g).then(() => tiptoe(g, ball, near, 3 + i))]);
+          await Promise.all([travelTo(spot, there, 'walk'), wait(260, g).then(() => follows(near, 3 + i))]);
           if (!me.anchor || baseOf(me.anchor) !== base) return;
-          await wait(140, g);
+          await wait(140, there);
           if (i === STEPS.length - 1) break;
           // It looks round: nothing. Only a note, lying there.
           p.eyes = back;
-          await wait(i ? 950 : 700, g);
+          await wait(i ? 950 : 700, there);
         }
         // One more hop, up behind its back.
         p.eyes = ahead;
