@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
@@ -1152,6 +1152,7 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in

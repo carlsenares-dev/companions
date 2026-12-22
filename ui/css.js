@@ -29,6 +29,7 @@ const rules = String.raw`
 & .btn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 10px;
   background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
 & .btn:hover { background: var(--well); }
+& .btn:disabled { opacity: .5; cursor: default; background: none; }
 & .btn.primary { background: var(--acc); border-color: transparent; color: var(--acc-ink); }
 & .btn.quiet { border-color: transparent; background: none; color: var(--muted); font-weight: 500; }
 & .btn.quiet:hover { color: var(--ink); background: var(--hover); }
@@ -216,6 +217,8 @@ const rules = String.raw`
 & .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: break-word; }
 & .look-body { display: grid; gap: 9px; min-width: 0; }
 & .look-body > .seg { justify-self: start; }
+& .look-body > .btn { justify-self: start; }
+& .weather-about { margin: 6px 0 12px; }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .strip > * { flex: none; }

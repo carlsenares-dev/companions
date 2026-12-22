@@ -136,6 +136,7 @@ let runtime = null;
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
+  weather: () => runtime.inspect.weatherLevel(),
   clock: clockNow,
   calmMs: () => 1000 / RATES[pacer.mode].calm,
 });
@@ -171,6 +172,8 @@ runtime = await createRuntime({
   input: hostInput(createBrowserInput({ target: canvas })),
   clock: pacer,
   languages,
+  weather: () => import('../engine/weather/index.js'),
+  saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 store.bind(runtime);
@@ -315,6 +318,7 @@ runtime.on('change', change => {
     if (change.id === inHand) inHand = null;
     invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
+  if (change.type === 'weather-failed') debug?.({ kind: 'error', message: `The weather ended: ${change.text}` });   // (the runtime put it in the console)
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs' && change.id === inHand) { inHand = null; capture(false, change.id); }
 });

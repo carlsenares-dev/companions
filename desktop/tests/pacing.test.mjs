@@ -135,9 +135,9 @@ const companion = (over = {}) => ({ x: 100, y: 500, s: 5, jump: 0, bob: 0, pose:
   view: 'front', face: 1, rot: 0, alpha: 1, chute: 0, sink: 0, babies: [], look: {}, design: { body: {} }, ...over });
 
 // The runtime's clock runs `offset` behind the page's here (it excludes paused time).
-function watching(cast, props = [], effects = () => 0, offset = 0) {
+function watching(cast, props = [], effects = () => 0, offset = 0, weather = undefined) {
   let t = 0;
-  const level = createMotion({ inspect: { cast, props }, effects, now: () => t, clock: () => t - offset });
+  const level = createMotion({ inspect: { cast, props }, effects, weather, now: () => t, clock: () => t - offset });
   return { level, at: ms => { t = ms; return level(); } };
 }
 
@@ -201,6 +201,42 @@ test('moving skins, parties and effects keep it active; the z over sleepers are 
   props.push({ kind: 'speaker', x: 0, y: 0, s: 5 });
   assert.equal(w2.at(12000), 'active', 'a party prop draws over time');
   assert.deepEqual(Object.keys(w2.level.reasons()).sort(), ['arrived', 'effects', 'props', 'z']);
+});
+
+test('weather asks for its own level, over whatever the companions need', () => {
+  const me = companion();
+  let falling = 'still';
+  const w = watching([me], [], () => 0, 0, () => falling);
+  w.at(0); w.level.reasons();
+  assert.equal(w.at(1000), 'still', 'snow that only lies costs no frames');
+  falling = 'active';
+  assert.equal(w.at(2000), 'active');
+  falling = 'fast';
+  assert.equal(w.at(3000), 'fast');
+  assert.deepEqual(w.level.reasons(), { weather: 2 });
+  falling = 'active';
+  me.held = true;
+  assert.equal(w.at(4000), 'fast', 'a companion in the hand stays fast');
+  me.held = false; falling = 'still';
+  assert.equal(w.at(5000), 'still', 'and it ends with the weather');
+});
+
+test('a level this version does not know keeps the weather moving', () => {
+  const w = watching([companion()], [], () => 0, 0, () => 'hurricane');
+  assert.equal(w.at(0), 'active');
+  assert.equal(w.at(5000), 'active');
+});
+
+test('the frames follow the weather, at the rates of the power there is', () => {
+  for (const [mode, rates] of Object.entries(RATES)) {
+    for (const falling of ['still', 'active', 'fast']) {
+      const env = pretend(60);
+      const motion = createMotion({ inspect: { cast: [companion()], props: [] }, weather: () => falling, now: env.now });
+      const d = drawing(env, { level: motion, due: () => motion.due(), mode });
+      env.run(5000);
+      assert.ok(Math.abs(d.rate(1000, 5000) - rates[falling]) <= 2, `${mode}, ${falling}: ${d.rate(1000, 5000)}`);
+    }
+  }
 });
 
 test('a frame due earlier comes earlier; a boost to active lifts a resting overlay', () => {
