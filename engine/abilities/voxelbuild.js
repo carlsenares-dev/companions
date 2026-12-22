@@ -12,8 +12,8 @@ import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { coloredCube } from './voxelcube.js';
 import { roomBeside } from './roombeside.js';
+import { fitted } from './anybody.js';
 
-const N = 4;                     // a little cube's size, its pixels (front 3, and 1 deep)
 const DROP = 160;                // ms a cube takes to drop into place
 // The things it builds: rows of cubes from the top ('.' none), and each letter's color.
 const BUILDS = [
@@ -24,11 +24,13 @@ const BUILDS = [
 ];
 
 export default {
-  label: 'Builds something out of little voxels',
+  label: 'Builds with little cubes',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);
     if (!me.anchor) return;
+    // A little cube's size, its pixels (4: front 3, and 1 deep).
+    const { bw, bh, leg } = me.shapes.normal, N = Math.max(3, Math.round(fitted(4, Math.min(bw, bh + leg), 11, 20)));
     const build = pick(BUILDS), cols = build.rows[0].length, R = build.rows.length, w = cols * (N - 1) + 1;
     const room = roomBeside(me, w, { gap: 3 });
     if (!room) { await lookAround(g); return; }

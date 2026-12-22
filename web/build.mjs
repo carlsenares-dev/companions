@@ -22,9 +22,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { ABILITIES, ROOT, companionIds, companionParts, languageParts } from './parts.mjs';
 
-const WEB = path.dirname(fileURLToPath(import.meta.url));
+const WEB = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(WEB, '..');
 const BUDGET = 120 * 1000;                       // bytes of gzip for the script, however many companions
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
 // Keep this fixed: adding companions must eventually require a size review.
@@ -40,7 +39,7 @@ try { esbuild = await import('esbuild'); } catch {
 }
 
 // The companions in the build, in the order of companions/index.json.
-const index = await companionIds();
+const index = JSON.parse(await fs.readFile(path.join(ROOT, 'companions/index.json'), 'utf8'));
 const only = arg('--only')?.split(',').map(id => id.trim()).filter(Boolean);
 const unknown = only?.filter(id => !index.includes(id)) || [];
 if (unknown.length) { console.error(`Not in companions/index.json: ${unknown.join(', ')}`); process.exit(1); }
@@ -58,6 +57,10 @@ const version = (await fs.readFile(path.join(WEB, 'embed.js'), 'utf8')).match(/e
 if (version !== pkg.version) { console.error(`embed.js says version ${version}, package.json ${pkg.version}.`); process.exit(1); }
 
 const licenseTexts = licenses();                 // (stops here when one is missing)
+const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
+const designs = {};
+for (const id of ids) designs[id] = await readJson(path.join(ROOT, 'companions', id, 'design.json'));
+const { abilityNames } = await import(pathToFileURL(path.join(ROOT, 'engine/abilities.js')));
 // Two fields of a design need code of their own that only companions people make use (engine/careful.js).
 // The website shows none of those yet, so its script has these empty functions instead, which draw every
 // design without the fields as ever. One with them would be drawn wrong: it stops the build.
@@ -69,12 +72,63 @@ function needsNoCare(id, design) {
   console.error(`companions/${id}/design.json uses ${fields.join(' and ')}, which the website's script can't draw: it has an empty stand-in for engine/careful.js (WITHOUT_CARE in web/build.mjs). Take the stand-in and this check out there, or the field out of the design.`);
   process.exit(1);
 }
-// One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), one with every
-// design, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's
-// file brings its own lines (load, below, adds them). A page loads only the language in use (web/languages.js).
-const { designs, entries } = await companionParts(ids, { check: needsNoCare });
-const { languages, entries: languageEntries } = await languageParts();
-Object.assign(entries, languageEntries);
+const ABILITIES = path.join(ROOT, 'engine/abilities');
+// How far each companion's idle animations reach (engine/idle-reach-data.js) grows with every companion, so the
+// script has an empty table, and each companion's file brings its own lines (load, below, adds them).
+const { IDLE_REACH } = await import(pathToFileURL(path.join(ROOT, 'engine/idle-reach-data.js')));
+const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => IDLE_REACH[key]).map(key => [key, IDLE_REACH[key]]));
+
+// The other companions' designs a companion's abilities draw (designFor('id') in them, or in the
+// helpers they import): they go into its file, so Hades brings Cerberus along.
+async function drawnBy(names) {
+  const seen = new Set(), found = new Set();
+  const visit = async file => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const text = await fs.readFile(file, 'utf8');
+    for (const m of text.matchAll(/designFor\(\s*['"]([\w-]+)['"]\s*\)/g)) found.add(m[1]);
+    for (const m of text.matchAll(/from\s+'\.\/([\w-]+\.js)'/g)) await visit(path.join(path.dirname(file), m[1]));
+  };
+  for (const name of names) await visit(path.join(ABILITIES, name + '.js'));
+  return [...found];
+}
+
+// One entry per companion (its design, its abilities, the designs they draw) and one with every
+// design; each a module of its own.
+const entries = {};
+for (const id of ids) {
+  const names = [...new Set(abilityNames(designs[id]))].sort();
+  for (const name of names) await fs.access(path.join(ABILITIES, name + '.js'));
+  const extra = {};
+  for (const other of await drawnBy(names)) {
+    if (other === id) continue;
+    extra[other] = designs[other] ?? await readJson(path.join(ROOT, 'companions', other, 'design.json'));
+  }
+  for (const [name, design] of Object.entries({ [id]: designs[id], ...extra })) needsNoCare(name, design);
+  entries[id] = [
+    ...names.map((name, i) => `import ability${i} from ${JSON.stringify(`./engine/abilities/${name}.js`)};`),   // (from ROOT: no machine's paths in the output)
+    `export const design = ${JSON.stringify(designs[id])};`,
+    `export const abilities = { ${names.map((name, i) => `${JSON.stringify(name)}: ability${i}`).join(', ')} };`,
+    `export const extra = ${JSON.stringify(extra)};`,
+    `export const reach = ${JSON.stringify(reachOf(id, designs[id]))};`,
+  ].join('\n');
+}
+entries.designs = `export default ${JSON.stringify(designs)};`;
+// Each language's texts (i18n/<code>.json, those written so far) in two parts of their own: what the
+// companions say (`say.*`), loaded at the start, and the menu's texts, loaded with the menu (most of a
+// table). A page loads only the language in use (web/languages.js). English is built in.
+const { LANGUAGES } = await import(pathToFileURL(path.join(ROOT, 'engine/i18n.js')));
+const languages = [];
+for (const code of Object.keys(LANGUAGES).filter(code => code !== 'en')) {
+  let text;
+  try { text = await fs.readFile(path.join(ROOT, 'i18n', code + '.json'), 'utf8'); } catch { continue; }
+  let table;
+  try { table = JSON.parse(text); } catch (e) { console.error(`i18n/${code}.json is not valid JSON: ${e.message}`); process.exit(1); }
+  const said = ([key]) => key.startsWith('say.');
+  entries['lang-' + code] = `export default ${JSON.stringify(Object.fromEntries(Object.entries(table).filter(said)))};`;
+  entries['lang-' + code + '-menu'] = `export default ${JSON.stringify(Object.fromEntries(Object.entries(table).filter(e => !said(e))))};`;
+  languages.push(code);
+}
 
 // The settings sheet and its menu: a part of their own (web/menu.js loads it).
 entries.menu = "export { createSheet } from './web/sheet.js';";

@@ -24,6 +24,7 @@ import { topAt, topLedge } from './ontop.js';
 const AGAIN = 3 * 60000;              // friends come at most once in this long (ms), at normal activity
 const MOST = 2;                       // at most this many sit on it
 const BIG = 18;                       // ...none bigger than this (its pixels, wide or tall)
+const BIRD = 7;                       // the room a bird needs on one that stands (its pixels)
 const SEATS = [-0.55, 0.2];           // where they sit: of its width from its middle toward its head (its back, its head)
 
 // Free to come: on screen and standing around (not moving, carried, asleep, at home, dancing or
@@ -60,9 +61,10 @@ export function beside(me, side) {
 }
 
 // The birds: two or three come, one after the other, and sit on its head and back a while.
-async function birds(g) {
-  const me = g.me, face = me.face, n = chance(0.4) ? 3 : 2;
-  const perches = [face * 0.5, -face * 0.15, -face * 0.48].slice(0, n);
+// On one that stays standing up they sit side by side, as many as there's room for.
+async function birds(g, lying) {
+  const me = g.me, face = me.face, room = lying ? 3 : clamp(Math.floor((me.shape.bw + 3) / BIRD), 1, 3), n = Math.min(room, chance(0.4) ? 3 : 2);
+  const perches = lying ? [face * 0.5, -face * 0.15, -face * 0.48].slice(0, n) : Array.from({ length: n }, (_, i) => (2 * i + 1) / n - 1);
   const visits = perches.map((u, i) => birdVisit(me, () => topAt(me, u), { delay: i * rand(600, 1100), stay: rand(3500, 5500), from: chance(0.5) ? 1 : -1 }));
   const end = clockNow() + 12000;
   await wait(1800, g);
@@ -77,9 +79,10 @@ export async function company([g, ...friends]) {
   standHere(me);
   if (!me.anchor) return;
   const face = friends.length ? (Math.sign(friends[0].me.x - me.x) || 1) : chance(0.5) ? 1 : -1;
-  if (!await loafDown(g, face)) return;
+  // Without a drawing of it lying like a loaf it stays as it is, and holds still.
+  const lying = await loafDown(g, face);
   await wait(400, g);
-  if (!friends.length) await birds(g);
+  if (!friends.length) await birds(g, lying);
   else {
     const here = () => friends.filter(isCurrent), taken = new Set();
     // Over they come, and up onto its back, one after the other, each to the seat on its side.
@@ -108,13 +111,13 @@ export async function company([g, ...friends]) {
     }));
     still(g);                                                  // (it may have lost its place meanwhile)
   }
-  await loafUp(g);
+  if (lying) await loafUp(g);
   setShape(me, 'normal', 'front');
   await wait(200, g);
 }
 
 export default {
-  label: 'Birds and friends sit on it',
+  label: 'Birds and friends visit',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

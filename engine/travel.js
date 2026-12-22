@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
@@ -165,7 +165,8 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     await wait(200, g);
     p.legs = 'walk'; p.stride = 0;
   }
-  const radius = me.shape.bh * me.s / 2;
+  const radius = (me.shape.bw + me.shape.bh) * me.s / 4;
+  let ball = null;                                            // (known once it's drawn without its legs)
   let last = clockNow(), legT = 0, legB = false;
   while (Math.abs(goal - dx) > 0.5) {
     await tick(g);
@@ -175,7 +176,12 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     geo = ledge.geom();
     if (!geo) return false;
     me.x = geo.x1 + dx; me.y = geo.y;
-    if (rolls) { me.rot += stepX / radius; continue; }          // a ball rolls: it turns by the distance covered
+    if (rolls) {                                                // a ball rolls: it turns by the distance covered
+      ball ??= isRound(me);
+      me.rot += stepX / radius;
+      if (!ball) me.jump = groundLift(me, me.rot) * me.s;       // (any other shape goes over its corners, none of them into the ground)
+      continue;
+    }
     if (profile) { p.stride += Math.abs(stepX) / (2.2 * me.s); continue; }   // the legs swing with the distance
     if (flies) { me.bob = Math.round(Math.sin(now / 150) * 0.7 * me.s); continue; }
     legT += dt;
@@ -183,8 +189,8 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
   }
   if (rolls) {                                                 // settle upright, then legs and arms come back out
     const r0 = me.rot % (2 * Math.PI), r1 = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI;
-    await animate(220, g, t => { me.rot = r0 + (r1 - r0) * t; });
-    me.rot = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
+    await animate(220, g, t => { me.rot = r0 + (r1 - r0) * t; if (!ball) me.jump = groundLift(me, me.rot) * me.s; });
+    me.rot = 0; me.jump = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
   }
   p.legs = 'stand'; p.stride = 0; me.bob = 0; p.eyes = 'center';
   if (profile && !stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }
@@ -215,15 +221,11 @@ async function blinkTo(ledge, goal, g) {
 }
 
 // A small jump to target() (read live). The size steps gradually if the destination needs
-// a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
-// where that was. A companion's own way of hopping gets the last place instead of null.
+// a different size (text, inside the search bar).
 export async function hopTo(target, g, toScale = g.me.s) {
   const me = g.me;
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
-  if (own) {
-    let last = target();
-    return last ? own(() => (last = target() || last), g, toScale) : false;
-  }
+  if (own) return own(target, g, toScale);
   const p = me.pose;
   pulse(me, 'squash'); await wait(100, g);
   const x0 = me.x, y0 = me.y, s0 = me.s;
