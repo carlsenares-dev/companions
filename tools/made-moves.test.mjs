@@ -492,7 +492,7 @@ test('a wide one near the end of its surface is still all on it after a move', a
 
 // These go into the ground on purpose.
 const DIGS = new Set(['burrow', 'popup', 'dig', 'grave']);
-const DEEP = 4, LONG = 600;                                         // a corner dips a little where it only leans; on end for a moment (ms) is a fall
+const DEEP = SIZES.flat.w / 4, LONG = 600;                          // a corner dips a little where it only leans; on end for a moment (ms) is a fall
 test('a long one that turns goes over its corners, not into the ground, and doesn\'t stay on its nose', async () => {
   const problems = new Set();
   for (const [id, entry] of PLAYED.filter(([id]) => !DIGS.has(id))) for (const list of entry.as) {
@@ -533,9 +533,11 @@ function extent(draws) {
 // its horns). See-through paint and thin lines hide nothing.
 function canBeSeen(me, now) {
   const ctx = env.ctx, own = new BoundsCanvas().getContext('2d'), over = [], { l, t, r, b } = me.bbox;
-  own.paint = box => { if (own.globalAlpha > 0.5) over.push(box); };
-  own.stroke = () => {};
-  env.ctx = own; drawStageFront(now); env.ctx = ctx;
+  const { paint, stroke } = BoundsContext.prototype;                // (a context itself takes no new methods)
+  BoundsContext.prototype.paint = function (box, ...a) { if (this === own && this.globalAlpha > 0.5) over.push(box); return paint.call(this, box, ...a); };
+  BoundsContext.prototype.stroke = () => {};
+  env.ctx = own;
+  try { drawStageFront(now); } finally { env.ctx = ctx; Object.assign(BoundsContext.prototype, { paint, stroke }); }
   let all = 0, seen = 0;
   for (let x = l + S / 2; x < r; x += S) for (let y = t + S / 2; y < b; y += S) {
     all++;
@@ -559,13 +561,15 @@ test('a move fits the size and the parts of the one that plays it', async () => 
         if (all[2] - all[0] >= me.bbox.r - me.bbox.l) holds = true;
         shows ||= canBeSeen(me, now);
       };
-      await play(on(size), list, id, { see });
+      const { wrong } = await play(on(size), list, id, { see });
+      for (const w of wrong) problems.push(`${id} on a ${size} one (${kind}): ${w}`);
       if (!holds) problems.push(`${id}: narrower than a ${size} one (${kind})`);
       if (!shows) problems.push(`${id}: hides a ${size} one (${kind})`);
     }
     if (LEANS[id]) {
       let most = 0;
-      await play(on('normal'), list, id, { see: me => { most = Math.max(most, Math.abs(me.rot)); } });
+      const { wrong } = await play(on('normal'), list, id, { see: me => { most = Math.max(most, Math.abs(me.rot)); } });
+      for (const w of wrong) problems.push(`${id} (${kind}): ${w}`);
       if (most < LEANS[id][0] || most > LEANS[id][1]) problems.push(`${id}: leans by ${most.toFixed(2)} (${kind})`);
     }
   }
@@ -734,23 +738,30 @@ async function covers(id, size, kind = 'noLegs') {
 test('what comes with a move at rest fits the size of the drawing', async () => {
   const off = [];
   for (const size of ['normal', 'big', 'tiny', 'flat']) {
-    const { w, h } = SIZES[size], wide = ([l, , r]) => r - l;
+    const { w, h } = SIZES[size], wide = ([l, , r]) => r - l, out = ([l, , r]) => Math.max(-l, r) - w / 2;   // out: how far past its side
     const all = {                                               // what has to be so, by the move and its prop
       rainshower: { cloud: b => wide(b) >= Math.min(w, 26) && b[1] < -h - 6 && b[1] > -h - 6 - Math.max(18, w) / 2 },   // (its rain is part of it)
-      onsen: { pond: b => wide(b) >= w + 3 },
-      moonrise: { moon: b => wide(b) > Math.min(w, 2.5 * h) && b[1] < -h },
+      onsen: { pond: b => wide(b) > 1.7 * w && wide(b) < 3 * w + 3 },
+      moonrise: { moon: b => wide(b) > Math.min(w, 2.5 * h) && b[1] < -h && b[1] > -2 * h - 5 },
+      company: { bird: b => Math.abs(b[3] + h) < 2 },
+      voxelbuild: { voxelBuild: b => out(b) <= 12 + Math.min(w, h) / 4 },
+      olivetree: { olive: b => out(b) > 11 },
+      clover: { clover: b => out(b) > 6 },
+      paintegg: { paintedEgg: b => out(b) > 6 },
       hamsterwheel: { wheel: b => wide(b) > w && b[1] < -h },
       mudbath: { mud: b => wide(b) > w + 3, mudspots: b => wide(b) <= 1.6 * w + 4 },
       gumbubble: { goobubble: b => wide(b) > 0.7 * Math.min(w, h) && wide(b) < 2 * Math.min(w, h) + 4 },
-      weatherfrog: { ladder: b => b[3] <= 0.6 },
+      proudegg: { egg: b => Math.abs(out(b) - 10.5) < 1 },
+      weatherfrog: { ladder: b => b[1] > -h - 4, cloud: b => wide(b) > w, sun: b => out(b) > 8 },
       mirrortwin: { mirror: b => wide(b) > w && wide(b) < 2 * w + 20 },
       rainbow: { rainbow: b => wide(b) > w && b[1] < -h - 1 },
       rainbowribbon: { startail: b => wide(b) < 3 * w + 24 },
+      fountain: { pool: b => Math.abs(out(b) - 14) < 1 },
       cloudthrone: { cloud: b => wide(b) > w },
       flowerring: { meadow: b => wide(b) > w },
       softshoe: { cane: b => b[3] <= 2.5 },
-      wisp: { wisp: b => wide(b) > w + 4 },
-      minibits: { minibits: b => wide(b) < 3 * w + 12 },
+      wisp: { wisp: b => wide(b) > w + 4 && Math.abs(b[0] + b[2]) < 3 && b[1] > -1.5 * h - 5 },
+      minibits: { minibits: b => wide(b) < 1.5 * w + 16 },
     };
     for (const [id, kinds] of Object.entries(all)) {
       const boxes = await covers(id, size);
@@ -758,11 +769,21 @@ test('what comes with a move at rest fits the size of the drawing', async () => 
         if (!boxes[kind] || !fits(boxes[kind])) off.push(`${id}, ${size}: ${kind} ${boxes[kind]?.map(v => v.toFixed(1))} of ${Object.keys(boxes)}`);
       }
     }
+    // The bubble of one that nods off comes out of the front of its face, whichever way it's turned.
+    for (let seed = 0; seed < 4; seed++) {
+      const at = new Set();
+      await play(designOf('nodoff', MADE_MOVES.nodoff, 'idle', 'noLegs', size, {}), 'idle', 'nodoff', { seed, see: (me, now) => {
+        if (![...props].some(q => q.kind === 'bubble')) return;
+        const [l, , r] = extent(() => drawStageFront(now));
+        if (l < r) at.add(Math.sign((l + r) / 2 - me.x) * me.face);
+      } });
+      if ([...at].join() !== '1') off.push(`nodoff, ${size}: its bubble is at ${[...at]}`);
+    }
   }
   assert.deepEqual(off, []);
 });
 
-test('what only the first owner of a resting move says, nobody else does', async () => {
+test('what only the first owner of a resting move says or shows, nobody else does', async () => {
   const says = async (id, group) => {
     const said = new Set();
     setLanguage('de', new Proxy({}, { getOwnPropertyDescriptor: (_, key) => { said.add(key); } }));
@@ -771,4 +792,14 @@ test('what only the first owner of a resting move says, nobody else does', async
   };
   assert.deepEqual([await says('proudegg', 'Yours'), await says('proudegg', 'Animals')], [['Ta-da!'], ['Bok bok bok...', 'BGAWK!']]);
   assert.deepEqual((await says('mirrortwin', 'Yours')).filter(text => /stripes|Righty/.test(text)), []);
+  // Neither among the stars nor in cubes does somebody else draw Bit.
+  const drawn = new Set(), { paint } = BoundsContext.prototype;
+  BoundsContext.prototype.paint = function (...a) { drawn.add(this.fillStyle); return paint.apply(this, a); };
+  try {
+    for (const id of ['constellation', 'voxelbuild']) for (let seed = 0; seed < 24; seed++) {
+      await play(designOf(id, MADE_MOVES[id], 'idle', 'noLegs', 'normal', {}), 'idle', id, { seed, see: me => { if (me.lastPicture) drawn.add(me.lastPicture); } });
+    }
+  } finally { BoundsContext.prototype.paint = paint; }
+  assert.ok(drawn.has('heart') && drawn.has('#FF6F9C'), 'it draws hearts');
+  assert.deepEqual(['bit', '#3DB4F5'].filter(one => drawn.has(one)), []);
 });

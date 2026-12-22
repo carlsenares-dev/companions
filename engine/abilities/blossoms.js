@@ -96,8 +96,8 @@ export const canBloom = ledge => !ledge || (ledge.kind !== 'text' && ledge.geom(
 
 // A ring of flowers around (x, y) on its surface, seen from the side: `n` of them spread `w` of
 // its pixels either side, every other one in front of whoever stands in the middle, the ones
-// further out a little later (stagger ms), each growing in over `grow` ms. wiltAll(ms) lets them
-// go, end() takes them away at once.
+// further out a little later (stagger ms), each growing in over `grow` ms and `size` times as big.
+// wiltAll(ms) lets them go, end() takes them away at once.
 export function ring(me, x, y, { ledge = null, n = 7, w = 9, grow = 360, stagger = 260, life = Infinity, colors = bloomOf(me), size = 1 } = {}) {
   const back = meadow(me), front = meadow(me, { front: true }), q = ledge?.geom();
   for (let i = 0; i < (canBloom(ledge) ? n : 0); i++) {

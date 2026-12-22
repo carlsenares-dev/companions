@@ -24,8 +24,9 @@ export default {
   label: 'Dances a rainbow ribbon',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, half = (me.shape.bw / 2) * s, { bw, bh, leg } = me.shapes.normal;
-    const wide = Math.min(painted(me) ? (bw > 15 ? NEAR + (bw - 15) / 2 : fitted(NEAR, bw, 11, 15)) : WIDE[1], (Math.min(x0, env.W - x0) - half) / s), high = fitted(HIGH, bh + leg, 12, 18);
-    if (wide < Math.min(WIDE[0], fitted(WIDE[0], bw, 11, 15))) return;                                   // no room beside it
+    const most = !painted(me) ? WIDE[1] : bw > 15 ? NEAR + (bw - 15) / 2 : fitted(NEAR, bw, 11, 15);
+    const wide = Math.min(most, (Math.min(x0, env.W - x0) - half) / s), high = fitted(HIGH, bh + leg, 12, 18);
+    if (wide < Math.min(WIDE[0], fitted(WIDE[0], bw, 11, 15))) return;   // no room beside it
     const dir = x0 < env.W / 2 ? 1 : -1;                          // out toward the roomier side first
     let tail = null;
     try {
