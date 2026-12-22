@@ -220,27 +220,29 @@ test('nobody\'s own way of hopping minds that the place it hops to goes away', a
 
 
 // (A page can take a line away in the very moment somebody plans how to get there: the place is there for the first few
-// looks and gone at the next, within one step.)
+// looks and gone at the next, within one step. The trip ends then, whether it was cut short or gave up itself.)
 test('the place it is going to can go away at any look, whichever way it goes', async () => {
-  const own = new Map();
+  const own = new Map(), wrong = [];
   for (const id of E.ids) for (const way of E.catalog.ownTravel(E.designs[id])) if (E.ability(way)?.travel && !own.has(way)) own.set(way, id);
   assert.ok(own.size > 20, `${own.size} own ways`);
-  const trips = [...Object.keys(WAYS).map(way => [way === 'undefined' ? undefined : way, mover]), ...own];
+  const trips = [...Object.keys(WAYS).map(way => [way === 'undefined' ? undefined : way, mover]), ...[...own].map(([way, id]) => [way, id])];
   for (const [way, id] of trips) {
-    const errors = await screen([id, 'duck'].filter((x, i, all) => all.indexOf(x) === i), `looks ${way}`, async (S, { all, cast }) => {
-      const me = all[id];
+    let set = 0;
+    const errors = await screen([id, mover === id ? 'duck' : mover], `looks ${way}`, async (S, { all, cast }) => {
+      const me = all[id], still = () => me.idle && me.anchor && !me.moving;
       for (let looks = 1; looks <= 8; looks++) {
         for (const goal of ['left', 'right']) {
           const spot = spotOn(goal, 0.5), { ledge } = spot;
-          let left = looks, over = false;
-          S.rt.commands.run(me, async g => {
-            try { await travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way); } finally { over = true; }
-          });
-          await run(20000, () => over && me.idle);
-          assert.ok(over && cast.includes(me), `${id}, ${way}, to ${goal}, gone after ${looks} looks`);
+          let left = looks;
+          S.rt.commands.run(me, g => { set++; return travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way); });
+          await run(60);
+          await run(20000, still);
+          if (!still() || !cast.includes(me)) { wrong.push(`${id}, ${way}, to ${goal}, gone after ${looks} looks: ${cast.includes(me) ? 'never still again' : 'taken off'}`); return; }
         }
       }
     });
-    assert.deepEqual(errors, [], `${id}, ${way}`);
+    if (!set) wrong.push(`${id}, ${way}: no trip at all`);
+    wrong.push(...errors.map(e => `${id}, ${way}: ${e}`));
   }
+  assert.deepEqual(wrong, []);
 });
