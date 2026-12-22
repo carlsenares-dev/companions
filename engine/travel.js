@@ -82,15 +82,6 @@ export async function travelTo(spot, g, how) {
 // runtime's groundGone).
 export const wayBack = spot => spot && { ...spot, back: true };
 
-// For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
-// to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
-// seen (the runtime's groundGone).
-export function goalOrShow(me, spot) {
-  const at = spotPoint(me, spot);
-  if (!at) me.alpha = 1;
-  return at;
-}
-
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
   me.moving = false; me.dest = null; me.anchor = spot;
@@ -176,8 +167,7 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     await wait(200, g);
     p.legs = 'walk'; p.stride = 0;
   }
-  // (By its own size: as it sets off it may still be squashed from a landing, or side-on.)
-  const ball = rolls && isRound(me), size = me.shapes.normal, radius = (ball ? size.bh : (size.bw + size.bh) / 2) * me.s / 2;
+  const ball = rolls && isRound(me), radius = (ball ? me.shape.bh : (me.target.bw + me.target.bh) / 2) * me.s / 2;
   let last = clockNow(), legT = 0, legB = false;
   while (Math.abs(goal - dx) > 0.5) {
     await tick(g);
