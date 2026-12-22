@@ -67,10 +67,11 @@ function findBrowser() {
 const PROFILE = 'companions-web-';
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
 // the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).
-export async function launchBrowser() {
+// `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
+export async function launchBrowser({ more = [] } = {}) {
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'];
+    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];
   if (process.env.COMPANIONS_NO_SANDBOX) args.unshift('--no-sandbox');
   const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe'] });
   async function close() {

@@ -10,6 +10,7 @@
 //   node web/check-world.mjs --out <folder>      screenshots there
 //   node web/check-world.mjs --only article,sticky
 //   node web/check-world.mjs --only glyphs     companions on headings and line ends change no text pixel
+//   node web/check-world.mjs --only redraw     lines the page draws anew are kept, with whoever is on them
 //
 // Set CHROME to the browser's path if it isn't found on its own.
 import fsp from 'node:fs/promises';
@@ -17,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { sleep, serve, launchBrowser, openTarget } from './test/harness.mjs';
 import { decodePng } from './test/png.mjs';
+import { redrawChecks } from './test/redraw.js';
 
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only')?.split(',');
@@ -566,6 +568,18 @@ async function glyphs(cdp, base, size) {
   } finally { await t.close(); }
 }
 
+// Parts of the page drawn anew, and texts changed, under the companions (test/redraw.js).
+async function redraw(cdp, base, scroll) {
+  const t = await openPage(cdp, base, 'redraw', 'tall', `?still&companions=clawd,chrome${scroll === 'ride' ? '&ride' : ''}`);
+  try {
+    await t.ready();
+    await t.raw(HELPERS);
+    await sleep(1200);
+    const problems = await t.eval(redrawChecks, scroll === 'ride');
+    return { page: 'redraw', size: scroll, problems: problems.concat(t.errors.map(e => `console: ${e}`)) };
+  } finally { await t.close(); }
+}
+
 async function teardown(cdp, base) {
   const t = await openPage(cdp, base, 'destroy', 'desktop', '');
   try {
@@ -588,6 +602,7 @@ try {
   if (!ONLY || ONLY.includes('timing')) jobs.push(job('timing', () => timing(cdp, base)));
   if (!ONLY || ONLY.includes('destroy')) jobs.push(job('destroy', () => teardown(cdp, base)));
   if (!ONLY || ONLY.includes('glyphs')) for (const size of ['desktop', 'retina']) jobs.push(job('glyphs', () => glyphs(cdp, base, size)));
+  if (!ONLY || ONLY.includes('redraw')) for (const scroll of ['fall', 'ride']) jobs.push(job('redraw', () => redraw(cdp, base, scroll)));
   const results = [];
   let next = 0;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {

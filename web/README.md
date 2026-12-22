@@ -420,6 +420,7 @@ viewport.
 | `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
 | `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
 | `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. |
+| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place. The page world lets them keep their ids, so whoever is on one stays there. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
@@ -485,6 +486,7 @@ node web/check.mjs --no-build --shots <dir>  # with the file already built; scre
 node web/check-world.mjs                     # the page world on every fixture page
 node web/check-world.mjs --only article,sticky --out <dir>
 node web/check-world.mjs --only glyphs       # companions on headings and line ends change no pixel of the text
+node web/check-world.mjs --only redraw       # lines the page draws anew are kept, with whoever is on them
 node web/test/floor.mjs                      # time covering text or controls, and on the bottom edge (3 minutes)
 node web/test/floor.mjs --still --only portfolio   # the same in Still, on one page
 node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,portfolio   # with fliers
@@ -500,14 +502,17 @@ sight (every frame); then switching Moving and Still, and letting go of one in S
 `check-world.mjs` checks what the page world finds and leaves out on 16 fixture pages, desktop and
 phone, and lets the companions live on each for a while; on the glyphs page it puts 17 companions
 on headings and line ends set in many fonts and checks that no pixel of the text changes, at 1x and
-2x (`--only glyphs` runs just that). Both serve every file with a strict Content-Security-Policy and
+2x (`--only glyphs` runs just that). On the redraw page it draws parts of the page anew and changes
+texts while companions sit there, walk along or are on their way (`test/redraw.js`): the same lines
+are there at once, before the next discovery, and nobody falls. Both serve every file with a strict Content-Security-Policy and
 fail on any console error or policy violation. In a restricted test runner only,
 `COMPANIONS_NO_SANDBOX=1` starts Chrome without its sandbox.
 
 To look at a page yourself, build, then run `python tools/serve.py` and open
 <http://127.0.0.1:8765/web/demo/>, or a fixture with the page world drawn over it, like
 <http://127.0.0.1:8765/web/test/world/article.html?debug>. The fixtures' test host also takes
-`?companions=clawd,chrome`, `?size=4` and `?still` (they stay where they are put).
+`?companions=clawd,chrome`, `?size=4`, `?still` (they stay where they are put) and `?ride` (they wait
+on a spot that scrolls out).
 
 ### Releases and GitHub Pages
 

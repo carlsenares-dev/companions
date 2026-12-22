@@ -26,7 +26,8 @@
 // they return, and under something on top of them (`riding: true, covered: true`: a dialog, a banner)
 // until it goes. The runtime's `ride` option waits there instead of falling or starting another trip.
 import { env } from '../engine/core.js';
-import { scanPage, seeThrough, backgroundAt } from './page-scan.js';
+import { scanPage, textRuns, seeThrough, backgroundAt } from './page-scan.js';
+import { redrawn } from './redraw.js';
 import { createInk } from './ink.js';
 
 const MIN_BODY = 7;           // room above a spot for the smallest companion, in its pixels (Clawd)
@@ -66,6 +67,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
   let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
+  let changes = [];                      // what the page changed since anybody last looked (MutationRecords)
   const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
 
   const inExcluded = node => {
@@ -93,14 +95,50 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
 
   // ---------- watching the page ----------
   const watch = { subtree: true, childList: true, attributes: true, characterData: true };
-  const mutations = new win.MutationObserver(records => { if (records.some(relevant)) { content++; invalidate(); } });
+  const mutations = new win.MutationObserver(pageChanged);
   const resizes = new win.ResizeObserver(() => invalidate());
   const nearby = new win.IntersectionObserver(entries => {
-    for (const e of entries) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
+    // (One that was taken off the page says nothing: it may have been replaced by its equal, which is where it was.)
+    for (const e of entries) if (e.target.isConnected) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
   }, { rootMargin: '60% 20%' });
   mutations.observe(root, watch);
   resizes.observe(doc.documentElement);
   if (doc.body) resizes.observe(doc.body);
+  // What is known of the page stays right until the next discovery: where it drew a part of itself anew and the same is
+  // there again (redraw.js), the new elements go on as the old ones, with their ids; and a block whose text changed is
+  // measured anew when it's needed (measure()). All that changed since anybody last looked is taken together, before the
+  // next look: what was out only in between was never gone.
+  function pageChanged(records) {
+    if (!records.some(relevant)) return;
+    for (const r of records) changes.push(r);
+    if (!subscribers.size) catchUp();                          // (nobody may look for long)
+    invalidate();
+  }
+  function catchUp() {
+    pageChanged(mutations.takeRecords());
+    if (!changes.length) return;
+    const records = changes;
+    changes = []; content++;
+    const news = redrawn(records, el => ids.has(el));
+    if (news.size) replace(news);
+    for (const node of new Set(records.map(r => (r.type === 'attributes' ? null : r.target)))) {
+      let el = node, block;
+      while (el && !(block = byElement.get(el)?.find(item => item.runs))) el = el.parentNode;
+      if (block) { block.lines = null; block.rewritten = !block.nav; }
+    }
+  }
+  function replace(news) {
+    for (const [old, el] of news) { ids.set(el, ids.get(old)); ids.delete(old); }
+    for (const item of new Set([...scan?.items || [], ...[...tracked.values()].map(saved => saved.item)])) {
+      item.clips.forEach((el, i) => { if (news.has(el)) item.clips[i] = news.get(el); });
+      const old = item.el;
+      if (!news.has(old)) continue;
+      item.el = news.get(old);
+      item.rewritten = !!item.runs && !item.nav;               // (its lines are where they were: only their nodes are others)
+      // (Whether it's near the screen stays as it was until the next discovery, which watches the new one.)
+      if (byElement.has(old)) { byElement.set(item.el, byElement.get(old)); byElement.delete(old); }
+    }
+  }
   function onScroll(e) {
     stale = true; scrollEpoch++; lastScroll = now();
     const nested = e.target !== doc && e.target !== doc.documentElement && e.target !== doc.scrollingElement;
@@ -116,6 +154,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
 
   // ---------- discovery ----------
   function rescan() {
+    catchUp();
     const view = readView();
     const t0 = now();
     scan = scanPage({ root, doc, win, exclude: excluded, idOf, budget, view,
@@ -185,7 +224,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       if (c) return c;
       c = screen;
       for (const el of item.clips) {
-        if (!el.isConnected) { c = null; break; }
+        if (!el.isConnected) continue;                         // (the page put what was in this box somewhere else: the next discovery tells where)
         const r = rectOf(el), l = r.left + el.clientLeft, top = r.top + el.clientTop;
         c = meet(c, { l, t: top, r: l + (el.clientWidth || r.width), b: top + (el.clientHeight || r.height) });
         if (!c) break;
@@ -479,6 +518,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   // The lines of a block: its own inline content's rectangles, merged per line, relative to the block.
   function measure(b, r) {
     const range = doc.createRange(), rects = [];
+    if (b.rewritten) { b.runs = textRuns(b.el, win); b.rewritten = false; }
     for (const [first, last] of b.runs) {
       if (!first) range.selectNodeContents(b.el);
       else if (!first.isConnected || !last.isConnected) continue;
@@ -498,13 +538,13 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // Where the ink of a heading's first line starts, for the spot on top of it (ink.js).
     const top = b.heading && lines.length ? ink.lineTop(b.el, b.runs, lines[0]) : null;
     b.ink = top == null ? null : top - r.top;
-    // (After a change of the page, its text may have other nodes than the ones known here: what is
-    // measured before the next discovery is only for until then.)
+    // (After a change of the page, what is measured before the next discovery is only for until then.)
     if (!b.nav && content === scannedContent) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
   }
 
   function snapshot() {
     if (destroyed) return EMPTY;
+    catchUp();
     const t = now();
     if (cache && !stale && t - cacheAt < SAME_FRAME) return cache;
     if (!scan || (dirty && !subscribers.size)) rescan();
@@ -539,7 +579,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       events.abort();
       if (probe) { probe.remove(); excluded.delete(probe); probe = null; }
       subscribers.clear(); watchedRoots.clear(); byElement.clear();
-      tracked.clear(); covered.clear();
+      tracked.clear(); covered.clear(); changes = [];
       scan = null; cache = null;
     },
     // The stretches of the floor that no page content passes over while the page scrolls (its side
@@ -558,13 +598,13 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     },
     // The id this world gives an element: its owner id, and the prefix of its surfaces' ids
     // (`${idOf(el)}:top`), for a host that wants to start a companion somewhere.
-    idOf: el => (el && typeof el === 'object' ? idOf(el) : null),
+    idOf(el) { catchUp(); return el && typeof el === 'object' ? idOf(el) : null; },
     // The element's own opening spots, best first, by the same heading rule as discovery (including
     // large text and navigation): above a heading's letters, else the top of its box (a heading styled
     // as a box, with a background, may only have that), and the other way round for anything else.
     // Room and visibility are checked later, at the runtime's actual size.
     startIds(el) {
-      if (!scan) rescan();
+      if (!scan) rescan(); else catchUp();
       const id = idOf(el);
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];
     },

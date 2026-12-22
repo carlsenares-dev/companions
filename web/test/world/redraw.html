@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Redraw fixture</title>
+<link rel="stylesheet" href="fixtures.css">
+<link rel="stylesheet" href="redraw.css">
+<script type="module" src="hints.js"></script>
+<script type="module" src="host.js"></script>
+</head>
+<body>
+<!-- Parts that the check draws anew under the companions (web/test/redraw.js): a list with equal entries, a card, texts and a web component. -->
+<main class="column" id="content">
+<h1 id="title">A page that redraws</h1>
+<ul id="list" class="roomy"><li>One of them</li><li>The same words</li><li>The same words</li><li>Another</li><li>The same words</li></ul>
+<div id="around"><div class="card" id="card"><h2>A card</h2><p>Some words in it.</p></div></div>
+<p id="text">These are a few words.</p>
+<open-card id="open-card"></open-card>
+<div id="elsewhere"><p>The last line.</p></div>
+</main>
+</body>
+</html>

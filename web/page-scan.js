@@ -128,6 +128,25 @@ function ownText(node, win) {
   return false;
 }
 
+// Runs of the block's own inline children, split by block children: [first, last] node pairs.
+export function textRuns(el, win) {
+  const runs = [];
+  let first = null, last = null, text = false;
+  const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
+  for (const node of el.childNodes) {
+    if (node.nodeType === 1) {
+      if (SKIP.has(node.localName)) continue;
+      const display = win.getComputedStyle(node).display;
+      if (display === 'none') continue;
+      if (!INLINE.test(display) && display !== 'contents') { close(); continue; }
+    } else if (node.nodeType !== 3) continue;
+    first ??= node; last = node;
+    if (!text && ownText(node, win)) text = true;
+  }
+  close();
+  return runs;
+}
+
 // Children as the page renders them: an open shadow root replaces the light children, a slot
 // shows what is assigned to it.
 function renderedChildren(el) {
@@ -246,7 +265,7 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
     if (name === 'pre') next.code = true;                              // code is read line by line: no seats in it
     // Text: a block with lines of its own.
     if (shown && !next.code && !INLINE.test(cs.display) && cs.display !== 'contents') {
-      const runs = textRuns(el);
+      const runs = textRuns(el, win);
       if (runs.length) addBlock(el, cs, next, rect, runs, false);
     }
     // A nav bar or toolbar without a box: companions stand on its row of links.
@@ -263,25 +282,6 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
       visit(child, ccs, next);
       if (truncated) return;
     }
-  }
-
-  // Runs of the block's own inline children, split by block children: [first, last] node pairs.
-  function textRuns(el) {
-    const runs = [];
-    let first = null, last = null, text = false;
-    const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
-    for (const node of el.childNodes) {
-      if (node.nodeType === 1) {
-        if (SKIP.has(node.localName)) continue;
-        const display = win.getComputedStyle(node).display;
-        if (display === 'none') continue;
-        if (!INLINE.test(display) && display !== 'contents') { close(); continue; }
-      } else if (node.nodeType !== 3) continue;
-      first ??= node; last = node;
-      if (!text && ownText(node, win)) text = true;
-    }
-    close();
-    return runs;
   }
 
   function addBlock(el, cs, c, rect, runs, nav) {

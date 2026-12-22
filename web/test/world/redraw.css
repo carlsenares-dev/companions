@@ -1,0 +1,8 @@
+/* Room above every line for a companion, so each has a place of its own. */
+body { font-family: system-ui, sans-serif; }
+.column { padding-top: 90px; }
+.roomy { list-style: none; margin: 0; padding: 0; }
+.roomy li, #text, #elsewhere p { margin: 0; padding-top: 60px; }
+#around { overflow: hidden; padding-top: 70px; }
+#card { padding-top: 60px; }
+#card p { padding-top: 40px; margin: 0; }
