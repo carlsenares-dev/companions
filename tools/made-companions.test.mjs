@@ -1,0 +1,508 @@
+// A person's own companions: making, changing, deleting them and bringing them back (maker/companions.js), and
+// what is kept coming into a runtime (runtime/made.js), with a host and a runtime that fail when asked.
+// node --test tools/made-companions.test.mjs
+import test, { afterEach, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { startLive, design } from './live-runtime.mjs';
+import { createKept } from '../preview/kept.js';
+import { applyPlan, PLANS } from '../engine/plans.js';
+import { isMadeId, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { createMade, nameFromFile } from '../maker/companions.js';
+import { encodePng, openSkin } from '../maker/skin/index.js';
+import { bindMade } from '../runtime/made.js';
+import { STRINGS } from '../ui/strings.js';
+import { TEST_SKINS } from './skin/test-skins.mjs';
+
+const pngs = {};
+for (const name of ['gardener', 'keeper', 'courier']) pngs[name] = await encodePng(TEST_SKINS[name].draw());
+const signed = TEST_SKINS.keeper.draw();                       // a skin with something painted beside it: it may not be one
+for (let y = 0; y < 8; y++) for (const x of [0, 1, 2, 3, 4, 5, 6, 7, 24, 25, 26, 27, 28, 29, 30, 31]) signed.data.set([200, 30, (x * y * 7) % 255, 255], (y * 64 + x) * 4);
+const unsure = await encodePng(signed);
+
+const BIT = { designs: { bit: design('bit') }, options: { alive: false, gatherings: 'never', companions: ['bit'] } };
+let live, host, made, fails, calls, running = true;
+beforeEach(async () => {
+  live = await startLive(BIT);
+  running = true;
+  (async () => { while (running) await live.step(); })();
+  fails = {}; calls = [];
+  const kept = createKept({ setOnScreen: (id, on) => live.runtime.setOnScreen(id, on) });
+  // fails[name]: a number of times to fail, or a function(…arguments) that says whether to. waits[name]: a promise to
+  // wait for before it's done.
+  const failing = (of, name) => async (...args) => {
+    calls.push([name, ...args]);
+    await host.waits[name];
+    if (typeof fails[name] === 'function' ? fails[name](...args) : fails[name]-- > 0) throw Object.assign(new Error(`${name} fails`), { code: fails.code ?? 'write-failed' });
+    return of[name](...args);
+  };
+  host = { ...kept, kept, waits: {} };
+  for (const name of ['save', 'remove', 'restore', 'setOnScreen']) host[name] = failing(kept, name);
+  made = createMade({ runtime: live.runtime, host });
+  await made.ready;
+});
+afterEach(async () => { running = false; await live.stop(); });
+
+const files = async () => Object.fromEntries((await host.kept.list()).files.map(({ id, text }) => [id, text]));
+// Kept by somebody else, on whatever is kept now.
+const keep = async (id, text) => host.kept.save(id, text, (await host.kept.list()).files.find(file => file.id === id)?.rev ?? 0);
+const kept = async id => readMade((await files())[id], { id, source: true });
+const ids = () => Object.keys(live.all).filter(isMadeId);
+const isOn = id => live.cast.some(me => me.design.id === id);
+const instead = (name, fn) => { const own = live.runtime[name]; live.runtime[name] = (...args) => fn((...a) => own(...a), ...args); return () => { live.runtime[name] = own; }; };
+async function add(name = 'gardener', file = `${name}.png`) {
+  const answer = await made.addSkin(pngs[name], file);
+  assert.ok(answer.id, JSON.stringify(answer));
+  return answer.id;
+}
+function refused(answer, code) {
+  assert.equal(answer.refused?.code, code, JSON.stringify(answer));
+  assert.equal(answer.refused.text, STRINGS[`made.no.${code}`]);
+}
+// The same companion with another name, kept by somebody else.
+async function elsewhere(id, name) {
+  const { design, source } = readMade((await files())[id], { id, source: true });
+  await keep(id, writeMade({ design: { ...design, name }, source }));
+}
+const nameOf = id => live.all[id]?.design.name;
+const same = (a, b) => assert.equal(writeMade({ design: a }), writeMade({ design: b }));
+
+// ---------- a new one ----------
+test('a skin becomes a companion that is kept, shown and on screen', async () => {
+  const answer = await made.addSkin(pngs.gardener, 'Nova_the-Great.png');
+  assert.deepEqual(Object.keys(answer).sort(), ['id', 'onScreen']);
+  assert.ok(isMadeId(answer.id) && answer.onScreen && isOn(answer.id));
+  const { design, source } = await kept(answer.id);
+  assert.equal(design.name, 'Nova the Great');
+  assert.equal(design.group, 'Yours');
+  same(live.all[answer.id].design, applyPlan(design));
+  assert.ok(made.isMade(answer.id) && !made.isMade('bit'));
+  const got = made.get(answer.id);
+  assert.deepEqual(got.source, source);
+  assert.equal(got.locked, false);
+  assert.ok(['found', 'unsure', 'none'].includes(got.notes.eyes));
+  assert.equal(made.get('bit'), null);
+});
+
+test('its moves, armor and blocks come from the plan at every start, and none of that is in its file', async () => {
+  const { moves, clothes, blocks, items, fight } = PLANS.player.adds, id = await add();
+  const fromPlan = () => { const { design } = live.all[id]; assert.deepEqual([design.moves, design.clothes, design.blocks, design.items, design.fight], [moves, clothes, blocks, items, fight]); };
+  fromPlan();
+  live.runtime.setCompanion(id, { outfit: { body: 'moonarmor' }, block: 'linen' });
+  await made.change(id, { name: 'Ada' });
+  const text = (await files())[id], names = Object.values(moves).flat().filter(name => name.startsWith('player'));
+  assert.ok(names.length > 15);
+  for (const name of [...names, ...Object.keys(clothes), ...Object.keys(blocks), 'moves', 'clothes', 'blocks']) assert.ok(!text.includes(`"${name}"`), name);
+  // The next start: another runtime, the same files.
+  running = false;
+  await live.stop();
+  live = await startLive(BIT);
+  running = true;
+  (async () => { while (running) await live.step(); })();
+  await bindMade(live.runtime, host).ready;
+  assert.equal(live.all[id].design.name, 'Ada');
+  fromPlan();
+});
+
+test('files that are not skins are refused in words, and nothing is left of them', async () => {
+  refused(await made.addSkin(new TextEncoder().encode('hello'), 'notes.txt'), 'not-png');
+  refused(await made.addSkin(new Uint8Array(0), 'empty.png'), 'not-png');
+  refused(await made.addSkin(new Uint8Array(made.maxBytes + 1), 'film.mov'), 'too-big');
+  refused(await made.addSkin(pngs.gardener.slice(0, 200), 'half.png'), 'damaged');
+  refused(await made.addSkin(await encodePng({ width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(180) }), 'photo.png'), 'not-skin');
+  refused(await made.addSkin(await encodePng({ width: 40, height: 30, data: new Uint8ClampedArray(4800).fill(9) }), 'photo.png'), 'size');
+  assert.deepEqual(ids(), []);
+  assert.deepEqual(calls, []);
+});
+
+test('one that may not be a skin is asked about first', async () => {
+  const answer = await made.addSkin(unsure, 'photo.png');
+  assert.ok(answer.unsure, JSON.stringify(answer));
+  assert.deepEqual([ids(), calls], [[], []]);
+  const yes = await made.addSkin(unsure, 'photo.png', { confirmed: true });
+  assert.ok(yes.onScreen && isOn(yes.id));
+});
+
+test('when it can not be shown, nothing is kept', async () => {
+  for (const how of [async () => { throw new Error('no'); }, async () => false]) {
+    const back = instead('addDesign', how);
+    refused(await made.addSkin(pngs.gardener, 'nova.png'), 'not-shown');
+    back();
+  }
+  assert.deepEqual([ids(), await files(), calls], [[], {}, []]);
+  await add();
+});
+
+test('when it can not be saved, it goes away again', async () => {
+  fails.save = 1;
+  refused(await made.addSkin(pngs.gardener, 'nova.png'), 'write-failed');
+  assert.deepEqual([ids(), await files()], [[], {}]);
+  fails = { save: 1, code: 'something-new' };
+  refused(await made.addSkin(pngs.gardener, 'nova.png'), 'not-saved');
+  assert.deepEqual([ids(), await files()], [[], {}]);
+});
+
+test('when only putting it on screen fails, it is there but off', async () => {
+  fails.setOnScreen = 1;
+  const { id, onScreen } = await made.addSkin(pngs.gardener, 'nova.png');
+  assert.equal(onScreen, false);
+  assert.ok(live.all[id] && !isOn(id) && (await files())[id]);
+  assert.deepEqual(await made.setOnScreen(id, true), { id, onScreen: true });
+  assert.ok(isOn(id));
+  fails.setOnScreen = 1;
+  refused(await made.setOnScreen(id, false), 'not-on-screen');
+  assert.ok(isOn(id));
+});
+
+test('put on screen by a host that can not save it: the answer says that it is there', async () => {
+  const back = instead('setOnScreen', (own, id, on) => { own(id, on); throw Object.assign(new Error('no room'), { code: 'list-not-saved' }); });
+  const { id, ...rest } = await made.addSkin(pngs.gardener, 'nova.png');
+  assert.deepEqual(rest, { onScreen: true, unsaved: true });
+  refused(await made.setOnScreen(id, true), 'on-not-saved');
+  await made.remove(id);
+  assert.deepEqual(await made.restore(id), { id, onScreen: true, unsaved: true });
+  refused(await made.setOnScreen(id, false), 'not-on-screen');
+  back();
+  assert.deepEqual(await made.setOnScreen(id, true), { id, onScreen: true });
+});
+
+test('two files at once are two companions', async () => {
+  const [a, b] = await Promise.all([made.addSkin(pngs.gardener, 'skin.png'), made.addSkin(pngs.gardener, 'skin.png')]);
+  assert.notEqual(a.id, b.id);
+  assert.ok(isOn(a.id) && isOn(b.id));
+  assert.deepEqual([a, b].map(({ id }) => live.all[id].design.name).sort(), ['My skin', 'My skin 2']);
+});
+
+test('fifty at most, also when several come at once', async () => {
+  const { design } = await openSkin(pngs.keeper);
+  for (let i = 0; i < 48; i++) { const id = newMadeId(); await keep(id, writeMade({ design: { ...design, id, name: `n${i}` } })); }
+  assert.ok(await live.until(() => ids().length === 48));
+  const answers = await Promise.all([0, 1, 2].map(() => made.addSkin(pngs.gardener, 'nova.png')));
+  assert.equal(answers.filter(a => a.id).length, 2);
+  refused(answers.find(a => a.refused), 'too-many');
+  refused(await made.addSkin(pngs.gardener, 'nova.png'), 'too-many');
+  assert.equal(ids().length, 50);
+  const { id } = answers.find(a => a.id);
+  await made.remove(id);
+  await add();
+  refused(await made.restore(id), 'too-many');
+});
+
+test('every reason a skin is refused for has its words in the menu', async () => {
+  const codes = ['too-big', 'not-png', 'size', 'damaged', 'too-old', 'not-skin'];
+  for (const code of codes) assert.ok(STRINGS[`made.no.${code}`], code);
+  const { CompressionStream } = globalThis;
+  delete globalThis.CompressionStream;
+  try { refused(await made.addSkin(pngs.gardener, 'nova.png'), 'too-old'); } finally { globalThis.CompressionStream = CompressionStream; }
+});
+
+test('names from files', () => {
+  const names = { 'nova.png': 'nova', 'Nova_the-Great.PNG': 'Nova the Great', 'Nova (2).png': 'Nova', 'Dr. Nova.png': 'Dr. Nova', 'skin.png': '', 'my_skin (3).png': '', 'download.png': '',
+    '64x64.png': '', '8f3a22c19bd04411a2c1.png': '', '3f2504e0-4f89-11d3-9a0c-0305e82c3301.png': '', 'aGVsbG8gd29ybGQxMjM0NTY3ODkw.png': '', '': '', '....png': '',
+    'مرحبا.png': 'مرحبا', '🐸.png': '🐸', 'Zoë.png': 'Zoë' };
+  for (const [file, name] of Object.entries(names)) assert.equal(nameFromFile(file), name, file);
+  assert.equal(nameFromFile(undefined), '');
+  assert.ok([...nameFromFile('long name '.repeat(30) + '.png')].length <= 40);
+  assert.ok(!/[\u202a-\u202e\u2066-\u2069\n]/.test(nameFromFile('ab\u202ecd\n.png')), 'nothing that turns text around');
+});
+
+// ---------- changes ----------
+test('its name, its eyes and its arms change, and everything else stays', async () => {
+  const id = await add();
+  live.runtime.setCompanion(id, { outfit: { head: 'tophat' }, size: 1 });
+  const before = live.all[id];
+  assert.deepEqual(await made.change(id, { name: '  Ada\u202e  ' }), { id });
+  assert.notEqual(live.all[id], before);
+  assert.equal(live.all[id].design.name, 'Ada');
+  assert.deepEqual(await made.change(id, { eyes: { c: 1, r: 4, w: 2, h: 1 }, arms: 'slim' }), { id });
+  const { design, source } = await kept(id);
+  assert.deepEqual([design.name, source.eyes, source.arms], ['Ada', { c: 1, r: 4, w: 2, h: 1 }, 'slim']);
+  same(live.all[id].design, applyPlan(design));
+  assert.ok(isOn(id));
+  assert.equal(live.runtime.getCompanion(id).outfit.head, 'tophat');
+  await made.change(id, { eyes: 'none' });
+  assert.equal(made.get(id).notes.eyes, 'none');
+  assert.equal(made.get(id).source.arms, 'slim', 'what was not named stays');
+});
+
+test('a name that is empty, and what changes nothing, saves nothing', async () => {
+  const id = await add();
+  calls = [];
+  for (const what of [{ name: '   ' }, { name: 'gardener' }, { arms: 'auto' }, {}]) assert.deepEqual(await made.change(id, what), { id });
+  assert.deepEqual(calls, []);
+  assert.equal(live.all[id].design.name, 'gardener');
+});
+
+test('names of every kind stay text', async () => {
+  const id = await add();
+  for (const name of ['<b onclick="x">Bo</b>', 'مرحبا', '🐸'.repeat(20), 'x'.repeat(500)]) {
+    assert.deepEqual(await made.change(id, { name }), { id });
+    const { design } = await kept(id);
+    assert.ok(design.name && [...design.name].length <= 40 && name.startsWith(design.name), design.name);
+  }
+});
+
+test('another file: its name, hat and size stay, its eyes and arms are looked for again', async () => {
+  const id = await add();
+  live.runtime.setCompanion(id, { outfit: { head: 'tophat' } });
+  await made.change(id, { name: 'Ada', arms: 'slim', eyes: 'none' });
+  assert.deepEqual(await made.useFile(id, pngs.courier), { id });
+  const { design, source } = await kept(id);
+  assert.deepEqual([design.name, source.eyes, source.arms], ['Ada', 'auto', 'auto']);
+  const direct = await openSkin(pngs.courier);
+  assert.equal(source.skin, direct.source.skin);
+  assert.equal(live.runtime.getCompanion(id).outfit.head, 'tophat');
+  refused(await made.useFile(id, new Uint8Array(10)), 'not-png');
+  assert.ok((await made.useFile(id, unsure)).unsure);
+  assert.equal((await kept(id)).source.skin, direct.source.skin);
+  assert.deepEqual(await made.useFile(id, unsure, { confirmed: true }), { id });
+});
+
+test('a change that can not be saved leaves it as it was', async () => {
+  const id = await add(), text = (await files())[id], before = live.all[id];
+  fails.save = 1;
+  refused(await made.change(id, { name: 'Ada' }), 'write-failed');
+  assert.equal((await files())[id], text);
+  assert.equal(live.all[id], before);
+});
+
+test('a change that can not be shown is taken back in its file too', async () => {
+  const id = await add(), text = (await files())[id];
+  for (const how of [async () => { throw new Error('no'); }, async () => false]) {
+    const back = instead('replaceDesign', how);
+    refused(await made.change(id, { eyes: 'none' }), 'not-shown');
+    back();
+    assert.equal((await files())[id], text);
+    assert.equal(made.get(id).source.eyes, 'auto');
+    same(live.all[id].design, applyPlan((await kept(id)).design));
+    assert.ok(isOn(id));
+  }
+});
+
+test('when it can not be taken back either, the answer says what is kept', async () => {
+  const id = await add();
+  let saves = 0;
+  fails.save = () => ++saves === 2;
+  const back = instead('replaceDesign', async () => { throw new Error('no'); });
+  const answer = await made.change(id, { eyes: 'none' });
+  back();
+  refused(answer, 'half');
+  assert.equal(answer.kept, 'new');
+  assert.equal((await kept(id)).source.eyes, 'none');
+  assert.deepEqual(await made.useFile(id, pngs.courier), { id });
+  same(live.all[id].design, applyPlan((await kept(id)).design));
+});
+
+test('one that an error took off the screen gets another try with another file', async () => {
+  const id = await add();
+  live.all[id].pose = null;                                    // the next frame fails
+  assert.ok(await live.until(() => live.failed().some(c => c.id === id)));
+  assert.ok(!isOn(id));
+  assert.deepEqual(await made.useFile(id, pngs.courier), { id });
+  assert.ok(isOn(id));
+});
+
+test('changes come in the order they were asked for', async () => {
+  const id = await add();
+  calls = [];
+  const answers = await Promise.all([made.change(id, { name: 'One' }), made.useFile(id, pngs.courier), made.change(id, { arms: 'slim' }), made.change(id, { name: 'Two' })]);
+  assert.deepEqual(answers, [{ id }, { id }, { id }, { id }]);
+  const { design, source } = await kept(id);
+  assert.deepEqual([design.name, source.arms], ['Two', 'slim']);
+  assert.equal(source.skin, (await openSkin(pngs.courier)).source.skin);
+  same(live.all[id].design, applyPlan(design));
+});
+
+test('two other files at once: the last one counts', async () => {
+  const id = await add();
+  assert.deepEqual(await Promise.all([made.useFile(id, pngs.courier), made.useFile(id, pngs.keeper)]), [{ id }, { id }]);
+  assert.equal((await kept(id)).source.skin, (await openSkin(pngs.keeper)).source.skin);
+  same(live.all[id].design, applyPlan((await kept(id)).design));
+});
+
+test('a file from a newer version runs, and is never written over', async () => {
+  const { design, source } = await openSkin(pngs.keeper), id = newMadeId();
+  const text = JSON.stringify({ ...JSON.parse(writeMade({ design: { ...design, id, name: 'New' }, source })), mood: 'happy' });
+  await keep(id, text);
+  assert.ok(await live.until(() => live.all[id]));
+  assert.equal(made.get(id).locked, true);
+  for (const answer of [await made.change(id, { name: 'Ada' }), await made.useFile(id, pngs.courier)]) refused(answer, 'newer');
+  assert.equal((await files())[id], text);
+  assert.deepEqual(await made.remove(id), { id });
+  assert.ok((await made.restore(id)).id);
+  assert.equal((await files())[id], text);
+});
+
+test('one without its picture can be renamed, but not redrawn until it gets one', async () => {
+  const { design } = await openSkin(pngs.keeper), id = newMadeId();
+  await keep(id, writeMade({ design: { ...design, id, name: 'Kim' } }));
+  assert.ok(await live.until(() => live.all[id]));
+  assert.deepEqual(made.get(id), { source: null, notes: null, locked: false });
+  assert.deepEqual(await made.change(id, { name: 'Ada' }), { id });
+  refused(await made.change(id, { arms: 'slim' }), 'no-picture');
+  assert.deepEqual(await made.useFile(id, pngs.courier), { id });
+  assert.ok(made.get(id).source);
+});
+
+test('what its picture says is found again after a start', async () => {
+  const { design, source } = await openSkin(pngs.keeper), id = newMadeId(), heard = [];
+  await keep(id, writeMade({ design: { ...design, id, name: 'Kim' }, source }));
+  assert.ok(await live.until(() => live.all[id]));
+  const off = made.on(which => heard.push(which));
+  assert.equal(made.get(id).notes, null);
+  assert.ok(await live.until(() => heard.length));
+  off();
+  assert.deepEqual(heard, [id]);
+  assert.deepEqual(made.get(id).notes, (await openSkin(pngs.keeper)).notes);
+});
+
+// ---------- deleting ----------
+test('a delete and its undo bring everything back', async () => {
+  const id = await add(), text = (await files())[id];
+  live.runtime.setCompanion(id, { outfit: { head: 'tophat' }, does: { 'dance.wave': false } });
+  assert.deepEqual(await made.remove(id), { id });
+  assert.deepEqual([ids(), await files(), made.isMade(id), made.get(id)], [[], {}, false, null]);
+  assert.deepEqual(await made.restore(id), { id, onScreen: true });
+  assert.equal((await files())[id], text);
+  assert.ok(isOn(id));
+  assert.equal(live.runtime.getCompanion(id).outfit.head, 'tophat');
+  assert.equal(live.runtime.getCompanion(id).does['dance.wave'], false);
+});
+
+test('one that was off comes back off', async () => {
+  const id = await add();
+  await made.setOnScreen(id, false);
+  await made.remove(id);
+  assert.deepEqual(await made.restore(id), { id, onScreen: false });
+  assert.ok(live.all[id] && !isOn(id));
+});
+
+test('a delete or an undo that fails', async () => {
+  const id = await add();
+  fails.remove = 1;
+  refused(await made.remove(id), 'not-deleted');
+  assert.ok(isOn(id) && (await files())[id]);
+  await made.remove(id);
+  fails.restore = 1;
+  refused(await made.restore(id), 'not-restored');
+  assert.deepEqual(ids(), []);
+  assert.deepEqual(await made.restore(id), { id, onScreen: true }, 'it can be tried again');
+  await made.remove(id);
+  fails.setOnScreen = 1;
+  assert.deepEqual(await made.restore(id), { id, onScreen: false });
+});
+
+test('nothing is saved after a delete: a change under way ends first, later ones find nothing', async () => {
+  const id = await add();
+  let go;
+  host.waits.save = new Promise(done => { go = done; });
+  calls = [];
+  const change = made.change(id, { name: 'Ada' }), gone = made.remove(id), late = made.change(id, { arms: 'slim' }), back = made.restore(id), after = made.change(id, { arms: 'wide' });
+  await live.until(() => calls.length);
+  go();
+  assert.deepEqual([await change, await gone], [{ id }, { id }]);
+  refused(await late, 'gone');
+  assert.equal((await back).id, id);
+  assert.deepEqual(await after, { id });
+  assert.deepEqual(calls.map(([name]) => name), ['save', 'remove', 'restore', 'setOnScreen', 'save']);
+  const { design, source } = await kept(id);
+  assert.deepEqual([design.name, source.arms], ['Ada', 'wide']);
+});
+
+test('back, only the list of who is on screen was not saved: it is back', async () => {
+  const id = await add(), { restore } = host.kept;
+  await made.remove(id);
+  host.restore = async id => { throw Object.assign(new Error('no room'), { code: 'list-not-saved', now: await restore(id) }); };
+  assert.deepEqual(await made.restore(id), { id, onScreen: true });
+  assert.ok(isOn(id) && (await files())[id]);
+});
+
+// ---------- what is kept, in another page's runtime ----------
+test('files that come, change and go from elsewhere are followed', async () => {
+  const { design, source } = await openSkin(pngs.keeper), id = newMadeId(), text = writeMade({ design: { ...design, id, name: 'Kim' }, source });
+  await keep(id, text);
+  assert.ok(await live.until(() => live.all[id]));
+  assert.ok(!isOn(id), 'the host says who is on screen');
+  const before = live.all[id];
+  live.changes.length = 0;
+  await keep(id, text);
+  await live.step(5);
+  assert.equal(live.all[id], before);
+  assert.deepEqual(live.changes, [], 'the same file changes nothing');
+  await keep(id, writeMade({ design: { ...design, id, name: 'Ada' }, source }));
+  assert.ok(await live.until(() => live.all[id].design.name === 'Ada'));
+  await host.kept.remove(id);
+  assert.ok(await live.until(() => !live.all[id]));
+});
+
+test('at the start, files that can not be used are named and the others come', async () => {
+  const { design } = await openSkin(pngs.keeper), [good, late, wrong] = [newMadeId(), newMadeId(), newMadeId()], heard = [];
+  const text = (id, name = 'Kim') => writeMade({ design: { ...design, id, name } });
+  running = false; await live.stop();
+  live = await startLive(BIT);
+  running = true; (async () => { while (running) await live.step(); })();
+  const bound = bindMade(live.runtime, {
+    subscribe: fn => { heard.push(fn); return () => {}; },
+    async list() {
+      heard[0]({ id: late, rev: 7, text: text(late, 'Newer') });
+      return { rev: 6, files: [{ id: 'x', rev: 1, text: 'nonsense' }, { id: 'bit', rev: 2, text: text(good) }, { id: wrong, rev: 3, text: text(good) }, { id: good, rev: 4, text: text(good) }, { id: late, rev: 5, text: text(late, 'Older') }] };
+    },
+  });
+  await bound.ready;
+  assert.deepEqual(ids().sort(), [good, late].sort());
+  assert.ok(await live.until(() => live.all[late]?.design.name === 'Newer'));
+  assert.deepEqual(bound.problems().map(({ id, problem }) => [id, problem]).sort(), [['bit', 'refused'], ['x', 'refused'], [wrong, 'refused']].sort());
+  assert.equal(live.all.bit.design.name, BIT.designs.bit.name);
+  ['x', 'bit'].forEach((id, i) => heard[0]({ id, rev: 8 + i, text: null }));
+  await bound.settled('bit');
+  assert.ok(live.all.bit, 'a companion of the app is never touched');
+  heard[0]({ id: wrong, rev: 10, text: text(wrong) });
+  assert.ok(await live.until(() => live.all[wrong]));
+  assert.equal(bound.problems().some(({ id }) => id === wrong), false);
+});
+
+test('ready waits for what was told while the list was read', async () => {
+  running = false; await live.stop();
+  live = await startLive(BIT);
+  running = true; (async () => { while (running) await live.step(); })();
+  const { design } = await openSkin(pngs.keeper), id = newMadeId(), text = writeMade({ design: { ...design, id, name: 'Kim' } });
+  const back = instead('addDesign', async (own, given) => { await live.step(20); return own(given); });
+  for (const list of [async () => ({ rev: 1, files: [{ id, rev: 1, text }] }), async () => { throw new Error('no disk'); }]) {
+    let tell;
+    const bound = bindMade(live.runtime, { subscribe: fn => { tell = fn; return () => {}; }, list: () => { tell({ id, rev: 1, text }); return list(); } });
+    await bound.ready;
+    assert.equal(nameOf(id), 'Kim');
+    bound.stop();
+    live.runtime.removeDesign(id);
+  }
+  back();
+});
+
+test('settled: once all that was heard of it so far has reached the runtime', async () => {
+  const id = await add(), bound = bindMade(live.runtime, host);
+  await bound.settled(id);
+  await bound.settled('nobody');
+  const back = instead('replaceDesign', async (own, ...args) => { await live.step(20); return own(...args); });
+  await elsewhere(id, 'One');
+  await elsewhere(id, 'Two');
+  assert.notEqual(nameOf(id), 'Two');
+  await bound.settled(id);
+  assert.equal(nameOf(id), 'Two');
+  back();
+  const undo = instead('replaceDesign', async () => { throw new Error('no'); });
+  await elsewhere(id, 'Three');
+  assert.equal(await bound.settled(id).then(() => 'done'), 'done');
+  undo();
+  assert.deepEqual(bound.problems().map(p => [p.id, p.problem]), [[id, 'not-shown']]);
+  await host.kept.remove(id);
+  await bound.settled(id);
+  assert.equal(live.all[id], undefined);
+});
+
+test('without a list there is nobody, and it says so', async () => {
+  running = false; await live.stop();
+  live = await startLive(BIT);
+  running = true; (async () => { while (running) await live.step(); })();
+  const bound = bindMade(live.runtime, { subscribe: () => () => {}, list: async () => { throw new Error('no disk'); } });
+  await bound.ready;
+  assert.deepEqual(bound.problems().map(({ id, problem }) => [id, problem]), [[null, 'unreadable']]);
+});

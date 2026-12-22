@@ -39,7 +39,9 @@ const ICONS = {
   rows: svg(`<path d="M2.5 4h11M2.5 8h11M2.5 12h11" ${line}/>`),
   grid: svg('<rect x="2" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="currentColor"/><rect x="9" y="9" width="5" height="5" rx="1.2" fill="currentColor"/>'),
   still: svg('<circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.6" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/><rect x="8.8" y="5.2" width="1.6" height="5.6" rx=".6" fill="currentColor"/>'),
+  file: svg(`<path d="M4 1.8h5l3.2 3.2v9.2H4z M9 1.8V5h3.2" ${line}/><path d="M8.1 12V7.6M6.2 9.4l1.9-1.9L10 9.4" ${line}/>`),
   // the cards' heads
+  change: svg(`<path d="M10.6 2.8l2.6 2.6L6 12.6l-3.3.7.7-3.3z M9.2 4.2l2.6 2.6" ${line}/>`),
   looks: svg('<path d="M5.5 2.5 2 4.6l1.2 2.6 1.6-.7V13h6.4V6.5l1.6.7L14 4.6l-3.5-2.1c-.4 1-1.3 1.6-2.5 1.6S5.9 3.5 5.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
   travel: svg(`<path d="M2.5 11.5c2-5 5-6.5 10-6.5M10 2.5 12.8 5 10 7.6" ${line}/>`),
   idle: svg('<path d="M8 2.2 9.4 6.6 13.8 8 9.4 9.4 8 13.8 6.6 9.4 2.2 8 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'),
@@ -141,4 +143,6 @@ export function card({ section, icon: iconName, title, extra = [] }, ...body) {
     ...body);
 }
 
+// A line that says what is the matter, with the buttons that help.
+export const note = (text, ...buttons) => h('div', { class: 'note' }, h('p', {}, text), buttons.length ? h('div', { class: 'note-does' }, ...buttons) : null);
 export const hint = (text, cls = '') => h('p', { class: ('hint ' + cls).trim() }, text);

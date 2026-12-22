@@ -35,7 +35,6 @@ use tauri_plugin_updater::{Error, Update, Updater, UpdaterExt};
 
 use crate::identity::Identity;
 use crate::overlay::{Moment, Overlays};
-use crate::settings::Settings;
 use crate::tray;
 
 /// The first look: a minute after start, so the companions come first.
@@ -252,13 +251,9 @@ fn updater(app: &AppHandle) -> Result<Updater, Error> {
     let saver = app.clone();
     app.updater_builder()
         .timeout(TIMEOUT)
-        // The plugin exits the app right after starting the installer: save the settings first
-        // (only save, so they keep working if the installer can't start).
-        .on_before_exit(move || {
-            if let Some(settings) = saver.try_state::<Settings>() {
-                let _ = settings.flush();
-            }
-        })
+        // The plugin exits the app right after starting the installer: save first (only save, so the
+        // settings keep working if the installer can't start).
+        .on_before_exit(move || crate::save_all(&saver))
         .build()
 }
 

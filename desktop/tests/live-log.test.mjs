@@ -4,11 +4,14 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, notOn, notOnScreen, notResting, notShown, offScreenSpells, parse, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
+import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
 import { programOf, seconds } from './live/app.mjs';
-import { allDesigns, castOf } from './live/cast.mjs';
+import { allDesigns, castOf, madeIn, writeSkin } from './live/cast.mjs';
 import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
-import { createReporter, outside, whereabouts } from '../app/whereabouts.js';
+import { readMade, writeMade } from '../../engine/made-file.js';
+import { applyPlan } from '../../engine/plans.js';
+import { openSkin } from '../../maker/skin/index.js';
+import { createReporter, looksOf, outside, whereabouts } from '../app/whereabouts.js';
 
 const WIN = 'win:1f', SCREEN = { width: 1200, height: 800 };
 // A companion 40 pixels wide and 39 tall standing at (x, y), as app/whereabouts.js logs it.
@@ -122,6 +125,49 @@ test('declined: no room, and it stayed where it was', () => {
   for (const other of [{ played: true, reason: null }, { reason: null }, { reason: 'paused' }, { setOff: true }, { answered: false, played: null }]) assert.equal(declined({ ...r, ...other }), false);
 });
 
+// ---------- a companion somebody made ----------
+test('one somebody made: its name and its looks', () => {
+  const nova = { name: 'Nova', looks: 'a1' };
+  assert.equal(notAsMade({ id: 'my-1', ...nova, on: 'floor' }, nova), null);
+  assert.match(notAsMade(null, nova), /not there/);
+  assert.match(notAsMade({ id: 'my-1', name: 'Ada', looks: 'a1' }, nova), /its name is Ada, not Nova/);
+  assert.match(notAsMade({ id: 'my-1', name: 'Nova', looks: 'b2' }, nova), /looks different \(b2, not a1\)/);
+  assert.match(notAsMade({ id: 'my-1', problem: 'damaged' }, nova), /can't be read \(damaged\)/);
+});
+
+test('while everyone is paused nobody moves, not even one on its way', () => {
+  const line = (t, x, more) => where(t, bit({ x, moving: true, on: null }), { paused: true, ...more });
+  assert.equal(notStill([line(0, 500), line(1000, 500), line(2000, 500)], ['bit']), null);
+  assert.match(notStill([line(0, 500), line(1000, 500), line(2000, 520)], ['bit']), /bit went from 500,300 to 520,300/);
+  assert.match(notStill([line(0, 500), line(1000, 500, { paused: false })], ['bit']), /not paused all the time/);
+  assert.match(notStill([line(0, 500), line(1000, 500, { companions: [] })], ['bit']), /bit went missing/);
+});
+
+test('how long after a command the file of a companion was saved', () => {
+  const did = (t, what, error = null) => ({ kind: 'command', t, line: JSON.stringify({ do: what }), error }), saved = (t, id = 'my-1') => ({ kind: 'made', event: 'saved', t, id });
+  assert.equal(savedAfter([saved(5), did(100, 'type'), did(100, 'closeSettings'), saved(160.4)], 'type', 'my-1'), 60);
+  assert.equal(savedAfter([saved(5), did(100, 'type')], 'type', 'my-1'), null, 'saved before, not since');
+  assert.equal(savedAfter([did(100, 'type'), saved(160, 'my-2')], 'type', 'my-1'), null, 'another one');
+  assert.equal(savedAfter([did(100, 'type', 'no page'), saved(160)], 'type', 'my-1'), null, 'the command was refused');
+});
+
+test("a skin's file, and the companion's file that comes of it, have the same looks under any name", async t => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-skin-'));
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  assert.deepEqual(madeIn(path.join(folder, 'made')), [], 'no folder yet');
+  const skin = await writeSkin(folder), { design, source } = await openSkin(fs.readFileSync(skin.file)), id = 'my-abcdefghijkl';
+  assert.equal(skin.name, 'Nova');
+  const text = writeMade({ design: { ...design, id, name: 'Ada' }, source });
+  fs.writeFileSync(path.join(folder, `${id}.json`), text);
+  fs.writeFileSync(path.join(folder, 'my-zzzzzzzzzzzz.json'), '{');
+  fs.mkdirSync(path.join(folder, 'deleted'));
+  assert.deepEqual(madeIn(folder), [{ id, name: 'Ada', looks: skin.looks }, { id: 'my-zzzzzzzzzzzz', problem: 'damaged' }]);
+  // Another color somewhere is another look.
+  const other = applyPlan(readMade(text, { id }).design), [letter] = Object.keys(other.body.palette);
+  other.body.palette[letter] = '#123456';
+  assert.notEqual(looksOf(other, writeMade), skin.looks);
+});
+
 test('a window in desktop units is found in the page\'s pixels', () => {
   // A second monitor at 150 % drawn in logical pixels.
   const page = { bounds: { left: 1920, top: 100, right: 3840, bottom: 1180 }, unit: 1.5 };
@@ -196,6 +242,15 @@ test('a line comes at once on a change, a few a second on the way, one a second 
   reporter.beat(4050);
   assert.equal(sent.length, before + 2, 'no frames, still one a second');
   assert.equal(companionIn(sent.at(-1), 'bit').outside, 20);
+});
+test('of one a person made it says the name and the looks too, at once when they change', () => {
+  const sent = [], about = { name: 'Nova', looks: 'a1' };
+  const reporter = createReporter({ cast: () => [me()], view: () => ({ ...SCREEN, paused: false }), send: line => sent.push(line), about: () => ({ ...about }) });
+  reporter.frame(0);
+  about.name = 'Ada';
+  reporter.frame(10);
+  reporter.frame(20);
+  assert.deepEqual(sent.map(line => notAsMade(line.companions[0], { name: 'Ada', looks: 'a1' })), ['its name is Nova, not Ada', null]);
 });
 
 // ---------- who takes part ----------

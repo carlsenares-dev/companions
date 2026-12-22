@@ -86,7 +86,10 @@ jobs:
       # (One of them builds the embed.)
       - run: npm ci
         working-directory: web
+      # (MADE_RUNS: how many random orders made-contract-outside.test.mjs plays for each host; soak.yml plays thousands.)
       - run: node --test tools/*.test.mjs
+        env:
+          MADE_RUNS: 50
       - run: node desktop/scripts/stage.mjs
       - run: node --test desktop/tests/*.test.mjs
         if: ${{ !cancelled() }}

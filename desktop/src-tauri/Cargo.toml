@@ -17,7 +17,8 @@ tauri-build = { version = "2.5", features = [] }
 [dependencies]
 tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# raw_value: a made companion's design goes to the overlays exactly as it was written (made.rs).
+serde_json = { version = "1", features = ["raw_value"] }
 auto-launch = "0.6"
 tauri-plugin-single-instance = "2.5"
 # Signed updates from the GitHub releases (updater.rs). Default features: the macOS update

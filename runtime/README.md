@@ -102,6 +102,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   the runtime keeps its usual following behavior.
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
   a supplied `does` object replaces the overrides (`does: {}` restores action defaults).
+  `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
+  from then on (what's already built stays), or `null`: its own colors.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
@@ -140,8 +142,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `setOnScreen(id, false)` takes one of them off the list too.
 - `on(name, callback)` returns an unsubscribe function. `change` reports `companion`,
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
-  only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`:
-  an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
+  only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
+  last failure with `last: true`: an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
   `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
   logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
@@ -193,6 +195,59 @@ Known limits:
 
 `node --test tools/made-designs.test.mjs` checks this section in Node.
 
+### Where a person's own companions are kept
+
+`bindMade(runtime, host)` (`runtime/made.js`) brings the files a host keeps (`engine/made-file.js`) into a
+runtime and follows them: the menu's page and an overlay of its own both use it. The host is an object with
+the same functions everywhere.
+
+What is kept is told as changes: `{ id, rev, text }`, with `text` null when it's gone. `rev` is a whole
+number from the host. Each change gets a higher one than every change before it, for all companions
+together, and no two changes share one. A page takes a change only when its `rev` is higher than what it
+has for that id, or than the list's when it has nothing. A delete is remembered with its `rev`. So changes
+can come in any order, any number of times, and by any route.
+
+- `list()`: `{ rev, files: [{ id, rev, text }] }`.
+- `subscribe(fn)`: `fn` hears each change, the page's own too. Returns a function that ends it.
+- `save(id, text, on)`: `on` is the `rev` the page has for that id, 0 for none. Kept only if that is still
+  the newest, else refused with `changed`.
+- `remove(id)`, `restore(id)`: need no `on`; `restore` brings back what was deleted last.
+- Each is fulfilled with its change. A refusal is `{ code, message, now }`: `now` is the change that is
+  kept, whenever the host knows it (always with `changed` and `list-not-saved`), and the page takes it.
+- `setOnScreen(id, on)`: puts it on the screen or takes it off, and keeps that. It's answered once that can
+  be seen in this page's runtime, also when it's refused because it couldn't be saved: whoever asked looks
+  who is on screen.
+
+A host answers every request, and the page sets no timers. Numbers hold for one life of a page and are
+never stored by it. A host whose pages can outlive it (browser storage) keeps the counter with the files and
+gives numbers under one lock. Files changed from outside count from the next start, or as a change with a new
+`rev` if the host notices.
+
+The codes: `changed`, `bad-id`, `too-big`, `too-many` (`MOST_MADE`, 50), `not-a-companion`, `newer`,
+`write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
+who is on screen wasn't saved.
+
+`bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
+`kept(id)` (`{ rev, text, design, source, locked }` or null), `all()` (their ids), `shown(id)` (whether the runtime
+shows what is kept), `problems()` (`[{ id, problem, error }]`: the files left out, `damaged`, `newer`, `refused` or
+`not-shown`; with id null and `unreadable` there was no list), `settled(id)` (a promise: all that was heard of that
+one so far has reached the runtime; it never rejects) and `stop()`. One that is here when its file turns out
+damaged stays as it was, and its next change makes the file whole again; what a newer version wrote is `locked`.
+For `maker/companions.js` there are `save(id, text, on)`, `remove(id)` and `restore(id)`, which ask the host,
+take its answer and resolve to its `rev` once the runtime follows, and `put(id, design)` (shown, not kept yet).
+A file whose design is shown already changes
+nothing, and one that can't be used costs the others nothing. It puts nobody on screen: at a start the host does
+that, once `ready`. `preview/kept.js` is a host that keeps them in the browser's storage,
+`desktop/app/made-host.js` the one of the desktop app.
+
+Known limits of the preview, when it is open in two tabs:
+- Both save who is on screen in the same place, so the list of the tab that changed it last counts at the next start.
+- When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
+- A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
+
+`node --test tools/made-orders.test.mjs` feeds it every order and every repeat of list, event and answer, and
+`tools/made-contract-outside.test.mjs` plays random ones with several pages on each host (`MADE_RUNS=1000` for more).
+
 ### When one fails
 
 An error in one companion never stops the others. Wherever it comes from, that one goes off the
@@ -204,8 +259,8 @@ Nobody took it off, so it doesn't count as switched off: no `onScreen` change co
 usual `visit` one does), it keeps its place in the saved `onScreen`, and it's back at the next start.
 Until then `getOptions().companions` leaves it out. `setOnScreen(id, true)` brings it back at once,
 `setOnScreen(id, false)` takes it off the saved list too. After its third failure it stays off until
-the next start or until `replaceDesign` brings a new design: `setOnScreen(id, true)` only reports
-`failed` once more, and `showMe.run`, `enter` and `hold` return false for it.
+the next start or until `replaceDesign` brings a new design: that change says `last: true`,
+`setOnScreen(id, true)` only reports `failed` (`last: true`) once more, and `showMe.run`, `enter` and `hold` return false for it.
 
 - The frame loop catches what its life each frame, its own drawing, its babies' and its things'
   throw, and draws the others again in the same frame. A thing or an effect that is nobody's goes alone.
@@ -320,9 +375,14 @@ feet. Regenerate after changing designs, abilities, drawing or the measuring too
 
 ```sh
 node tools/idle-reach.mjs
+node tools/idle-reach.mjs --only duck   # just this one, into the table there is
 node tools/idle-reach.mjs --check
 node --test tools/idle-reach.test.mjs
 ```
+
+Companions made from a plan (`"plan"` in the design, `engine/plans.js`) share one entry under the plan's
+name, measured on the one with the largest outline the plan allows. `--only` leaves the table's stamp as
+it was, so `--check` still asks for a full run.
 
 Only Node 22+ is needed: no browser, server or dependencies. The tool runs real abilities,
 morphing, `drawCompanion`, `drawStage` and `drawStageFront` on a pretend clock, in the order used
@@ -551,6 +611,12 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
 - `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
 - `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
   or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
+- `putOnScreen(id, on)`: puts one of the app's own companions on screen or takes it off (a promise); by
+  default the runtime does. For a host whose companions live in other pages (the desktop app). The person's
+  own go through `made`.
+- `notices()`: what the host has to say about the whole menu, `[{ text, close() }]`, above the page. Without
+  `close` a notice has no OK and stays for as long as the host lists it. The host calls `refresh()` when
+  they change.
 - `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".
@@ -566,6 +632,12 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
 - `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
   class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
   dialog, the desktop window's page.
+- `made`: the person's own companions, from `createMade({ runtime, host })` (`maker/companions.js`). The list
+  gets "Make your own" under App settings, with a page that takes the file of a player skin, and the page of
+  each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
+  the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
+  preview gives the whole page). Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
+  `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
 - `nonce`: for the `<style>` element, below.
 
 It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
@@ -576,9 +648,16 @@ beside its button for ten seconds or until the next change (`ui/undo.js`). It wr
 another tab of the site has changed that companion since.
 
 It returns `show()`, `hide()`, `destroy()`, `choose(id)` (that companion's page), `openApp(section)`
-(the App settings page, scrolled to that card) and `refresh()` (draws again; for a host whose own
-parts changed). It follows the runtime's `change` events, so changes made elsewhere show at once,
-and redraws in the new language when the `language` option changes.
+(the App settings page, scrolled to that card), `refresh()` (draws again; for a host whose own
+parts changed), `takeFiles(files)` (as if they had been dropped on it: for files that came before it was
+there), `stopped(id, { last })` (one of them stopped with an error in another page of the host: its page says
+so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
+`finish` returns it takes over what is typed or picked but not kept yet (a name, a frame around the eyes), and it
+resolves once nothing of the menu is under way any more, files that are still opening too. It doesn't say what
+failed and never rejects, and it sets no limit: how long to wait is the host's to say. `unsaved` says whether there
+is anything it would take over or wait for, also a name that was refused and is still in its field. While `lock` is
+on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
+once, and redraws in the new language when the `language` option changes.
 
 Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
 with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
@@ -607,10 +686,11 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs three scripts inside it: `scroll` fails when a redraw moves the list, the page or a
+websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
 row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`). Name one to run only that. It uses the
-engines this computer has. `--root <checkout>` checks another checkout's menu. The scripts press,
+stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), and `made`, on the preview, when a skin's
+file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`). Name one to
+run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had
-no effect, so nothing passes because nothing happened; the third script, `steps`, checks that
+no effect, so nothing passes because nothing happened; the script `steps` checks that
 (`menu-steps.js`).
