@@ -7,12 +7,13 @@ import { eyesPicker, faceOf } from './eyes.js';
 import { yesOrNo } from './made-page.js';
 
 // ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed),
-//   chooseOther(id), remove(id, byKey), redraw(), hold(on), focus(key) }.
+//   chooseOther(id), remove(id, byKey), draftBack(id), redraw(), hold(on), focus(key) }.
 export function madeCard(ctx, me) {
   const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
   const words = locked ? t('made.no.newer') : state.notes.get(id), asked = state.asked?.id === id ? state.asked : null;
   return card({ icon: 'change', title: t('made.change') },
     words ? note(words) : null,
+    state.halfBack.has(id) ? note(t('made.draft.notBack'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
       isSkin && source ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,

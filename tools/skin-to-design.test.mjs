@@ -65,6 +65,22 @@ test('its letters are none that a move reads or the plan uses, also with as many
   }
 });
 
+test('no letter is on two of its parts: a person can color the jacket and leave the trousers', () => {
+  const blue = [31, 58, 107, 255], sameBlue = paint(64, 64, (x, y) => (y < 16 ? [240, 192, 154, 255] : blue));   // (a head, and one color for all the rest)
+  for (const picture of [...Object.values(skins), sameBlue]) {
+    const { body } = convert(picture).design, { art, side, arms, legs } = body, shut = Object.entries(body.eyes.closed || {}).flat();
+    const around = [body.behind, side.behind, side.left?.behind].flatMap(list => (list || []).map(([, , rows]) => rows)), views = [art, side.art, side.left?.art ?? []];
+    const parts = { head: [views.map(rows => rows.slice(0, 8)), around, shut], top: [views.map(rows => rows.slice(8)), arms.art, arms.artR, arms.sideArt, side.left?.arm ?? []], legs: [legs.art, legs.sideArt, side.left?.leg ?? []] };
+    const on = Object.values(parts).map(rows => new Set(rows.flat(Infinity).join('').replaceAll('.', '')));
+    assert.equal(on[0].size + on[1].size + on[2].size, Object.keys(body.palette).length);
+    for (const letters of on) { const seen = [...letters].filter(ch => !shut.includes(ch)).map(ch => body.palette[ch] + !body.paint?.includes(ch)); assert.equal(new Set(seen).size, seen.length, 'one for each color, of clothes and of skin'); }
+  }
+  const { body } = convert(sameBlue).design;
+  assert.equal(body.palette[body.main], body.palette[body.legs.art[0][0][0]]);
+  assert.notEqual(body.main, body.legs.art[0][0][0]);
+  assert.ok(body.paint.includes(body.main) && body.paint.includes(body.legs.art[0][0][0]));
+});
+
 test('the face is kept pixel for pixel, and only clothes take the shared skins', () => {
   const { design } = convert('gardener'), face = colorsOf(design, design.body.art.slice(0, 8));
   face.forEach((row, r) => row.forEach((hex, c) => assert.equal(hex, '#' + pixel(skins.gardener, 8 + c, 8 + r).slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase())));

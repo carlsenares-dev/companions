@@ -4,7 +4,7 @@
 import { clockNow } from './clock.js';
 import { env, clamp } from './core.js';
 import { FARTHEST, isNear, buildCompanion, shapesOf, squareAt } from './rig.js';
-import { blit, bounds } from './pixels.js';
+import { colorOf, blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
@@ -27,7 +27,8 @@ export function makeCompanion(design, s) {
   const shapes = shapesOf(design);
   return {
     design, shapes, gen: 0,
-    look: lookFor(design),                                  // its colors: the design in a skin
+    skin: 'original',                                       // the one that was chosen for it (settings.js)
+    look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
     x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
     sink: 0,                                            // how far it's dug into the ground, 0..1 (the gopher)
@@ -35,7 +36,7 @@ export function makeCompanion(design, s) {
     rot: 0, rotAround: 'feet',
     view: 'front', face: 1, shape: { ...shapes.normal }, target: { ...shapes.normal, view: 'front', face: 1 }, nextMorph: 0,
     pose: restPose(),
-    anchor: null, dest: null, moving: false, idle: false, lost: false,
+    anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
@@ -249,7 +250,7 @@ export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
-  me.moving = false; me.dest = null; me.anchor = spot;
+  me.moving = me.steady = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);
   if (pt) { me.x = pt.x; me.y = pt.y; }
@@ -358,10 +359,11 @@ export function holdIdle(on) { idleHeld = !!on; }
 export const idleIsHeld = () => idleHeld;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
-// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried.
+// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
+// it `steady` (a tower on its back).
 export function hoverBob(me, now) {
   const b = me.design.body.bob;
-  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.dancing || me.held) return 0;
+  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
   return Math.round(Math.sin(now * 2 * Math.PI / b[1]) * b[0]) * me.s;
 }
 
@@ -400,7 +402,7 @@ export function drawCompanion(me, now) {
     const { color, pattern } = me.parachute;
     const ch = chutePixels(me.chute, rig.hatTop, rig.hand.L, rig.hand.R, pattern);
     blit(ch.strings, X, Y, s, now, null);
-    blit(ch.canopy, X, Y, s, now, color === 'match' ? look : lookFor(me.design, color));
+    blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];
@@ -450,20 +452,39 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
   }
 }
 
-// A limb is drawn upright into a small spare canvas, then placed turned around its joint, so it
+// A limb is drawn upright into a small canvas of its own, then placed turned around its joint, so it
 // keeps its exact shape at any angle.
-const limbCanvas = document.createElement('canvas'), limbCtx = limbCanvas.getContext('2d');
-function drawLimb(ctx, limb, x, y, s, now, look, tint) {
-  const dpr = window.devicePixelRatio || 1, w = limb.w * s, h = limb.n * s;
-  limbCanvas.width = Math.ceil(w * dpr); limbCanvas.height = Math.ceil(h * dpr);
+// It only turns: its picture stays the same for as long as its colors do, so it's kept (by what is on it) and not drawn
+// again for every frame. A canvas that gets new contents costs far more than one that is only placed, above all in
+// WebKit, where another process does the drawing. Not those whose colors change all the time (a moving skin, a tint):
+// they would push out all the others.
+const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas');
+function limbPicture(limb, s, now, look, tint) {
+  const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
+  let key = '', canvas = spareLimb;
+  if (!moves) {
+    key = `${s} ${dpr} ${limb.w} ${limb.n}`;
+    for (const [c, r, tag] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look)}`;
+    canvas = limbs.get(key);
+    if (canvas) { limbs.delete(key); limbs.set(key, canvas); return canvas; }     // (the last one used is the last to go)
+    if (limbs.size < LIMBS_KEPT) canvas = document.createElement('canvas');
+    else { const [oldest] = limbs.keys(); canvas = limbs.get(oldest); limbs.delete(oldest); }
+    limbs.set(key, canvas);
+  }
+  const limbCtx = canvas.getContext('2d'), w = limb.w * s, h = limb.n * s;
+  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
   limbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   limbCtx.clearRect(0, 0, w, h);
   blit(limb.px, 0, 0, s, now, look, tint, limbCtx);
+  return canvas;
+}
+function drawLimb(ctx, limb, x, y, s, now, look, tint) {
+  const picture = limbPicture(limb, s, now, look, tint);
   ctx.save();
   ctx.translate(Math.round(x) + limb.pivot[0] * s, Math.round(y) + limb.pivot[1] * s);
   ctx.rotate(limb.angle);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(limbCanvas, limb.ox * s, limb.oy * s, w, h);
+  ctx.drawImage(picture, limb.ox * s, limb.oy * s, limb.w * s, limb.n * s);
   ctx.restore();
 }
 

@@ -447,7 +447,10 @@ if (isMainThread && process.env.DRAWING_SEED === undefined) {
     const opened = readMade(saved(), { id: original.design.id, source: true });
     assert.deepEqual(opened, { design: original.design, source: original.source });
     const { id, group, ...design } = opened.design;
-    assert.deepEqual(built(opened.source, design.name).design, design);
+    // (Since then a design also says where its mouth is.)
+    const { mouths, side: { mouths: aside, ...side }, ...body } = built(opened.source, design.name).design.body;
+    assert.deepEqual([body, side], (({ side, ...body }) => [body, side])(design.body));
+    assert.deepEqual([mouths.length, aside.length], [1, 1]);
     const first = writeMade(opened);
     const again = readMade(first, { id, source: true });
     assert.deepEqual(again, opened);

@@ -26,6 +26,8 @@ import { useClock } from '../engine/clock.js';
 import { createClock, report } from './clock.js';
 import theFights from './fights-source.js';
 import { createFights } from './fights.js';
+import thePaint from './paint-source.js';
+import { createPaint } from './paint.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
@@ -45,7 +47,7 @@ async function loadEach(designs, missed) {
 }
 
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
-export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, world, input, storage, clock, languages = {},
+export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, paint: paintFrom = thePaint, world, input, storage, clock, languages = {},
   weather: loadWeather = null, saving = () => false, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
   if (!canvas || !world?.snapshot || !designs || !(Object.keys(designs).length || (catalog?.length && load))) {
@@ -57,6 +59,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     designs = await loadEach(designs, missed);
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null;
+    // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
+    const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
+    const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is
     // in before the runtime is (so a menu draws in it at once), unless it takes longer than
     // LANGUAGE_WAIT: then the runtime starts in English and reports an options change once it's in.
@@ -68,6 +73,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const late = await Promise.race([firstTable.then(() => false), new Promise(resolve => { waiting = setTimeout(resolve, LANGUAGE_WAIT, true); })]);
     clearTimeout(waiting);
     if (late) firstTable.then(changed => { if (changed && !destroyed) emit('change', { type: 'options' }); });
+    await paintHere;
     let disposal = null;
     let stopInput = null, stopWorld = null;
     useClock(scheduler);
@@ -98,7 +104,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (known.has(id)) looks.set(id, settings);
       else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
-    const all = {};
     const add = (id, design) => {
       const me = makeCompanion(design, env.S);
       // Page looks are only a starting point, including for companions brought later. Only a
@@ -145,7 +150,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (!load) throw new Error('These companions are not loaded and the host has no load(): ' + missing.join(', '));
         const loading = (async () => {
           for (const id of missing) missed.delete(id);
-          let found = await loadApart(load, missing, { moves }, missed);
+          let [found] = await Promise.all([loadApart(load, missing, { moves }, missed), paintFor(missing)]);
           if (destroyed) return;
           if (moves) found = await loadEach(found, missed); else registerDesigns(found);
           if (destroyed) return;
@@ -199,11 +204,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // A new action first settles the companion's old one: it lands where it was going, and what it
-    // had put into the world is cleared. A fall keeps its position instead (snap: false).
+    // A new action first settles the companion's old one: it stops where it walks, or lands where it was
+    // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
-      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
-      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
+      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
+        // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
+        const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
+        arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
+      }
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
@@ -930,7 +939,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const design = { ...structuredClone(given), id }, turn = {};
       changing.set(id, turn);
       try {
-        await importMoves([design]);
+        await Promise.all([importMoves([design]), paintFor([id])]);
         await loadWanted();
         if (destroyed) throw new Error('This companion runtime was destroyed.');
         if (changing.get(id) !== turn) return false;
@@ -1017,7 +1026,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function setCompanion(id, settings) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       const me = companion(id), old = settingsOf(me), wasStill = keepsStill(me);
-      applySettings(me, { ...old, ...settings,
+      paint.apply(me, { ...old, ...settings,
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
@@ -1167,7 +1176,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!started) return;
       scheduler.pause(); started = false;
       scheduler.cancel(loopFrame); loopFrame = null;
-      stopInput?.(); stopWorld?.(); stopInput = stopWorld = null;
+      // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)
+      for (const end of [stopInput, stopWorld]) try { end?.(); } catch (e) { report(e); }
+      stopInput = stopWorld = null;
       resetPointer();                                          // not listening: where the pointer is is unknown until it moves again
       if (gesture) { gesture.ptr.down = false; gesture = null; }
     }
@@ -1180,7 +1191,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       await Promise.all(Object.values(all).map(stopped));
       weather.destroy();
       props.clear(); fx.clear(); cast.length = 0;
-      for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins']) delete acts.hooks[name];
+      for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'paintCame']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
       emit('hitRegions', []); emit('destroy'); events.clear();
       scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
@@ -1196,12 +1207,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
-      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'active', 'fast').
+      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
     };
   } catch (e) {
     cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
-    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'paintCame']) delete acts.hooks[name];
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     throw e;
   }

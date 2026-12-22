@@ -55,6 +55,9 @@ export function coat(me, key, holdMs, paintLook = null) {
   return state;
 }
 
+// A look kept to be put back later: without its coat, once that has faded off.
+export const lastingLook = look => (look.coat && look.coat.until <= clockNow() ? look.coat.own : look);
+
 // A shared skin to paint it in: not the one it wears, nor one its design leaves out. Rainbow, sparkle and gold most of all.
 function pickSkin(me) {
   const own = (me.look.coat?.own || me.look).key;
