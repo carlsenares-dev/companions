@@ -15,7 +15,7 @@ const TILT = 0.14;               // how far it tilts with a sway (radians)
 const LOW = 12;                  // a drop smaller than this (its pixels) isn't worth drifting down
 
 export default {
-  label: 'Floats down like a sheet',
+  label: 'Floats down, swaying',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

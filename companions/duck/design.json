@@ -183,7 +183,7 @@
     "devil": {
       "label": "Devil",
       "colors": { "Y": "#E8342B", "L": "#FF6E5E", "y": "#C21F1A", "d": "#951511", "Z": "#2A1414" },
-      "extra": { "front": [[3, -2, ["Z....Z", "ZZ..ZZ"]]], "side": [[7, -2, ["Z..Z", "ZZ.ZZ"]]] }
+      "extra": { "front": [[3, -2, ["Z....Z", "ZZ..ZZ"]]], "side": [[7, -2, ["Z..Z.", "ZZ.ZZ"]]] }
     }
   }
 }

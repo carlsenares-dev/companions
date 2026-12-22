@@ -1,0 +1,318 @@
+{
+  "id": "yoyo",
+  "name": "Yoyo",
+  "group": "Objects",
+  "about": "A yo-yo come alive, red and glossy, with its face in the middle and a loop at the end of its string. It rolls wherever it goes, and lets itself down over an edge on its string. Now and then a friend holds the loop and takes it for a walk, like a dog. It sleeps the way yo-yos do, spinning slowly.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....LLLRRR....",
+      "..LLhhRRRRRR..",
+      ".LLhRCCCCRRRR.",
+      ".LhCCHHHHCCRR.",
+      "LLRCHHHHHHCRRR",
+      "LRCHHHHHHHHCRR",
+      "LRCHHHHHHHHCRR",
+      "RRCHHHHHHHHCRR",
+      "RRCpHmHHmHpCRR",
+      "RRRCHHmmHHCRRd",
+      ".RRCCHHHHCCRd.",
+      ".RRRRCCCCRRdd.",
+      "..RRRRRRRddd..",
+      "....RRdddd...."
+    ],
+    "palette": {
+      "R": "#E23B3B",
+      "L": "#F4655C",
+      "h": "#FFC2B5",
+      "d": "#B32534",
+      "C": "#FFF0CF",
+      "H": "#FFB93E",
+      "p": "#FF8E5C",
+      "m": "#7A2A1E",
+      "S": "#2FA9A0",
+      "s": "#1F7F80"
+    },
+    "main": "R",
+    "eyes": {
+      "style": "bead",
+      "at": [[4, 5], [8, 5]],
+      "iris": "#3A2226"
+    },
+    "arms": {
+      "style": "block",
+      "row": 2,
+      "at": 12,
+      "width": 10,
+      "length": 17,
+      "sleeve": 17,
+      "color": "#2FA9A0",
+      "hand": "#2FA9A0",
+      "rest": "up",
+      "art": [".........."],
+      "artR": [
+        "..........",
+        "..........",
+        "..........",
+        "..........",
+        "..........",
+        ".....s....",
+        ".....S....",
+        ".....s....",
+        ".....S....",
+        ".....s....",
+        ".....S....",
+        ".....s....",
+        "sSs..S....",
+        "s.S..s....",
+        "SSs..S....",
+        ".S...s....",
+        "..sSS....."
+      ]
+    },
+    "legs": {"style": "none", "length": 0},
+    "sized": {
+      "15x13": {
+        "art": [
+          ".....LLLRR.....",
+          "...LLhhRRRRR...",
+          "..LhRCCCCCRRR..",
+          ".LhCCHHHHHCCRR.",
+          "LLRCHHHHHHHCRRR",
+          "LRCHHHHHHHHHCRR",
+          "LRCHHHHHHHHHCRR",
+          "RRCpHmHHHmHpCRR",
+          "RRRCHHmmmHHCRRd",
+          ".RRCCHHHHHCCRd.",
+          "..RRRCCCCCRRd..",
+          "...RRRRRRddd...",
+          ".....RRddd....."
+        ],
+        "eyes": [[4, 4], [9, 4]]
+      },
+      "13x15": {
+        "art": [
+          "....LLLRR....",
+          "...LhhRRRR...",
+          "..LhRRRRRRR..",
+          ".LhRCCCCCRRR.",
+          ".LRCHHHHHCRR.",
+          "LLCHHHHHHHCRR",
+          "LRCHHHHHHHCRR",
+          "LRCHHHHHHHCRR",
+          "RRCpHHHHHpCRR",
+          "RRCHmHHHmHCRd",
+          ".RRCHmmmHCRd.",
+          ".RRRCCCCCRRd.",
+          "..RRRRRRRdd..",
+          "...RRRRddd...",
+          "....RRddd...."
+        ],
+        "eyes": [[3, 5], [8, 5]]
+      }
+    },
+    "side": {
+      "art": [
+        "..LL..RR..",
+        ".LLR..RRR.",
+        ".LRR..RRR.",
+        "LLRRddRRRR",
+        "LLRRSsRRRR",
+        "LRRRsSRRRR",
+        "LRRRSsRRRR",
+        "RRRRsSRRRR",
+        "RRRRSsRRRd",
+        "RRRRsSRRRd",
+        "RRRRddRRdd",
+        ".RRd..RRd.",
+        ".RRd..Rdd.",
+        "..dd..dd.."
+      ],
+      "eyes": [[7, 5]],
+      "armRow": 2,
+      "armCol": 0,
+      "back": {"col": 0, "rows": [3, 10]}
+    }
+  },
+  "shapes": {
+    "normal": [14, 14, 0],
+    "squash": [15, 13, 0],
+    "stretch": [13, 15, 0],
+    "tall": [13, 15, 0],
+    "side": [10, 14, 0],
+    "sideSquash": [11, 13, 0],
+    "lean": [10, 14, 0],
+    "lie": [15, 13, 0],
+    "sideLie": [10, 14, 0]
+  },
+  "outfits": ["head"],
+  "skins": {
+    "white": {
+      "colors": {
+        "L": "#FFFFFF",
+        "h": "#FFFFFF",
+        "d": "#CBC3B8",
+        "C": "#D3CABD",
+        "H": "#FFFFFF",
+        "p": "#F2C4B8",
+        "m": "#5A4F48",
+        "S": "#A89E92",
+        "s": "#8A8075"
+      }
+    },
+    "wooden": {
+      "label": "Wooden",
+      "colors": {
+        "R": "#CF9A5C",
+        "L": "#E2B87E",
+        "h": "#F5DDB0",
+        "d": "#A67038",
+        "C": "#B5413A",
+        "H": "#F0D09A",
+        "p": "#E8A672",
+        "m": "#6B3F1E",
+        "S": "#B79E78",
+        "s": "#8F7650"
+      }
+    },
+    "peppermint": {
+      "label": "Peppermint",
+      "colors": {
+        "X": "#FFFFFF",
+        "x": "#EBD9DA",
+        "R": "#E8324A",
+        "d": "#B81F38",
+        "C": "#FFFFFF",
+        "H": "#FFD3DA",
+        "p": "#FF8FA3",
+        "m": "#8E1B2E",
+        "S": "#3FB98A",
+        "s": "#2B9069"
+      },
+      "body": {
+        "art": [
+          "....XXXXRR....",
+          "..RRRXXXRRRX..",
+          ".RRRRCCCCRRXX.",
+          ".XXCCHHHHCCXX.",
+          "XXXCHHHHHHCXXR",
+          "XXCHHHHHHHHCRR",
+          "RRCHHHHHHHHCRR",
+          "RRCHHHHHHHHCRR",
+          "RRCpHmHHmHpCXX",
+          "RXXCHHmmHHCXXx",
+          ".XXCCHHHHCCXx.",
+          ".XXRRCCCCRRdd.",
+          "..XRRRXXXddd..",
+          "....RRxxxx...."
+        ],
+        "sized": {
+          "15x13": {
+            "art": [
+              ".....XXXRR.....",
+              "...RRRXXXRRR...",
+              "..RRRCCCCCRRX..",
+              ".XXCCHHHHHCCXX.",
+              "XXXCHHHHHHHCXXR",
+              "XRCHHHHHHHHHCRR",
+              "RRCHHHHHHHHHCRR",
+              "RRCpHmHHHmHpCRX",
+              "RXXCHHmmmHHCXXx",
+              ".XXCCHHHHHCCXx.",
+              "..XRRCCCCCRRd..",
+              "...RRRXXXddd...",
+              ".....RRxxx....."
+            ],
+            "eyes": [[4, 4], [9, 4]]
+          },
+          "13x15": {
+            "art": [
+              "....XXXRR....",
+              "...RRXXXRR...",
+              "..RRRRXXRRX..",
+              ".XXXCCCCCRXX.",
+              ".XXCHHHHHCXX.",
+              "XXCHHHHHHHCXR",
+              "XRCHHHHHHHCRR",
+              "RRCHHHHHHHCRR",
+              "RRCpHHHHHpCRX",
+              "RXCHmHHHmHCXx",
+              ".XXCHmmmHCXx.",
+              ".XXRCCCCCXXx.",
+              "..XRRXXRRdd..",
+              "...RRXXxdd...",
+              "....RRxxx...."
+            ],
+            "eyes": [[3, 5], [8, 5]]
+          }
+        },
+        "side": {
+          "art": [
+            "..XX..XX..",
+            ".XXR..RXX.",
+            ".XRR..RRX.",
+            "XRRXddXRRX",
+            "RRXXSsXXRR",
+            "RXXRsSRXXR",
+            "XXRRSsRRXX",
+            "XRRXsSXRRX",
+            "RRXXSsXXRd",
+            "RXXRsSRXXd",
+            "XXRRddRRxx",
+            ".RRx..XRd.",
+            ".RXx..Xxd.",
+            "..xd..dx.."
+          ]
+        }
+      }
+    },
+    "greek": {
+      "label": "Greek vase",
+      "colors": {
+        "R": "#3A2B24",
+        "L": "#59443A",
+        "h": "#8A6B58",
+        "d": "#241A16",
+        "C": "#E9A066",
+        "H": "#D9773F",
+        "p": "#C25A2B",
+        "m": "#3A1E14",
+        "S": "#C2A878",
+        "s": "#94794C"
+      }
+    },
+    "lightup": {
+      "label": "Light-up",
+      "colors": {
+        "R": "#5B4BD6",
+        "L": "#7F72F0",
+        "h": "#DAD5FF",
+        "d": "#3A2FA0",
+        "C": "#211B4E",
+        "H": "#2B2560",
+        "p": "#FF6FB5",
+        "m": "#FFFFFF",
+        "S": "#FF6FB5",
+        "s": "#C94A8E",
+        "1": "#36D6F0",
+        "2": "#FF5FA8",
+        "3": "#FFD84A",
+        "4": "#5BE08A"
+      },
+      "eyes": {"iris": "#FFFFFF", "white": "#36D6F0"},
+      "body": {
+        "flicker": {
+          "every": 420,
+          "frames": [
+            {"R": "1", "L": "2", "d": "4"},
+            {"R": "2", "L": "3", "d": "1"},
+            {"R": "3", "L": "4", "d": "2"},
+            {"R": "4", "L": "1", "d": "3"},
+            {}
+          ]
+        }
+      }
+    }
+  },
+  "moves": {"walk": "roll", "travel": ["stringdrop", "stringclimb"], "attack": "aroundtheworld", "sleep": "sleeper", "idle": ["upanddown", "cradle", "walkthedog"], "no": ["lean"]}
+}

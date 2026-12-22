@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Every English text the menu and the companions show, each with its key, collected from where it
 // lives: the menu's own (ui/strings.js); the companions' names, descriptions and own skins (their
-// design.json); the catalog's actions, the abilities' labels, the shared skins, outfits, parachute
-// patterns, behavior levels and sizes (the keys ui/content.js lists); and what companions say
+// design.json); the catalog's actions, the labels of the abilities they use and of those a companion
+// made in the editor can have (engine/made-moves.js), the shared skins, outfits, parachute patterns,
+// behavior levels and sizes (the keys ui/content.js lists); and what companions say
 // (engine/speech.js: the words in say() and speak() calls, in saying() and spoken(), and the desktop
 // app's bubbles). It writes them as i18n/source/en.json, the English the translators work from, in
 // the menu's order and then companion by companion (so each text stands near what it belongs to),
@@ -297,6 +298,7 @@ export async function collect() {
   const { SIZES } = await engine('engine/companion.js');
   const { OWN_LEVELS } = await engine('engine/activity.js');
   const { loadAbilities, ability, abilityNames } = await engine('engine/abilities.js');
+  const { MADE_MOVES } = await engine('engine/made-moves.js');
 
   // The menu, in ui/strings.js's order.
   for (const [key, text] of Object.entries(STRINGS)) put(`menu.${key}`, text, 'menu');
@@ -305,7 +307,11 @@ export async function collect() {
   const ids = readJson(path.join(ROOT, 'companions/index.json'));
   const designs = {};
   for (const id of ids) designs[id] = readJson(path.join(ROOT, 'companions', id, 'design.json'));
-  await loadAbilities(designs);
+  // The moves a companion made in the editor can have: all of them, whoever has them today.
+  // (The engine's own styles aren't abilities: they have their words in ui/content.js.)
+  const STYLES = { walk: content.WALKS, attack: content.ATTACKS, sleep: content.SLEEPS };
+  const made = Object.keys(MADE_MOVES).filter(id => MADE_MOVES[id].as.some(list => !Object.hasOwn(STYLES[list] || {}, id)));
+  await loadAbilities({ ...designs, made: { moves: { idle: made } } });
 
   // What every companion shares.
   const groups = [...new Set([...content.GROUP_ORDER, ...ids.map(id => designs[id].group || 'Others')])];
@@ -317,7 +323,7 @@ export async function collect() {
   for (const [key, label] of Object.entries(OUTFITS.body)) put(`clothes.${key}`, label, 'shared');
   for (const [key, label] of Object.entries(CHUTE_PATTERNS)) put(`pattern.${key}`, label, 'shared');
   for (const a of ACTIONS) put(`action.${a.id}`, a.label, 'shared');
-  for (const [kind, styles] of [['walk', content.WALKS], ['attack', content.ATTACKS], ['sleep', content.SLEEPS]]) {
+  for (const [kind, styles] of Object.entries(STYLES)) {
     for (const [key, label] of Object.entries(styles)) put(`style.${kind}.${key}`, label, 'shared');
   }
 
@@ -353,6 +359,10 @@ export async function collect() {
     }
     for (const s of speech.said.filter(s => owner.get(s.file) === id)) put(`say.${s.text}`, s.text, id);
   }
+  // The labels of the moves only a companion made in the editor has, and what it says doing them.
+  for (const name of made) put(`ability.${name}`, ability(name)?.label, 'shared');
+  for (const file of closure(made)) if (!owner.has(file)) owner.set(file, 'made');
+  for (const s of speech.said.filter(s => owner.get(s.file) === 'made')) put(`say.${s.text}`, s.text, 'shared');
   // Said by the engine for everyone, or by a host. (An ability no companion in the menu uses yet,
   // one being made, comes in with its companion.)
   for (const s of speech.said.filter(s => !owner.has(s.file) && !s.file.startsWith('engine/abilities/'))) put(`say.${s.text}`, s.text, s.host ? 'host' : 'shared');

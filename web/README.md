@@ -147,7 +147,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
 | `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
-| `groups()` | The group names in the order the settings show them (Originals, Critters, Holidays, Apps, Mascots, Classics, Mythology). |
+| `groups()` | The group names in the order the settings show them (Originals, Critters, Monsters, Objects, Holidays, Apps, Mascots, Classics, Mythology). |
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |

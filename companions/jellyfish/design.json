@@ -1,0 +1,312 @@
+{
+  "id": "jellyfish",
+  "name": "Bloop",
+  "group": "Critters",
+  "about": "Bloop is a little see-through jellyfish, and you can watch its heart glow and beat inside. It drifts everywhere in slow pulses, straight through windows. It's shy: when it feels watched, it turns almost invisible. But it loves hugs, and gives them with all its tentacles. It loves the rain too, and sleeps hanging in the air, glowing softly.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "....QQQQQ....",
+      "..QQAAAAAAA..",
+      ".QIAfgfgfAAa.",
+      ".QAAfgggfAAa.",
+      "QAAAAfgfAAAAa",
+      "QAAAAAfAAAAAa",
+      "AAAAAAAAAAAAa",
+      "AccAAAmAAAcca",
+      "AAAAAAAAAAAaa",
+      "CaCCaCCCaCCaC",
+      "..t..t.t..t..",
+      "..t..t.t..t..",
+      "...t..t.t..t.",
+      "...t..t.t..t.",
+      "..u..u.u..u.."
+    ],
+    "palette": {
+      "I": "#FFFFFF",
+      "Q": "#EBDCFF",
+      "A": "#C6A2F7",
+      "a": "#AC82EC",
+      "C": "#8B5BDB",
+      "t": "#A97BEC",
+      "u": "#E6D2FF",
+      "g": "#FF6FA8",
+      "G": "#FF4F96",
+      "f": "#DFA3EE",
+      "c": "#FF9DC6",
+      "m": "#52327E",
+      "P": "#FF5F9E"
+    },
+    "main": "A",
+    "keep": ["g", "G", "f", "c", "m", "P"],
+    "opacity": {"A": 0.72, "a": 0.78, "C": 0.88, "t": 0.8, "u": 0.8},
+    "eyes": {"style": "bead", "at": [[3, 4], [8, 4]], "color": "#35204F"},
+    "arms": {"style": "none", "row": 8},
+    "legs": {"style": "none", "length": 3},
+    "bob": [1, 1680],
+    "head": {"cols": [3, 9], "top": 0},
+    "clothesRow": 8,
+    "cycle": {"variants": ["", "in", "pulse", "out"], "every": 420, "under": ["shy", "bliss"]},
+    "variants": {
+      "in": {
+        "art": [
+          "....QQQQQ....",
+          "..QQAAAAAAA..",
+          ".QIAfgfgfAAa.",
+          ".QAAfgggfAAa.",
+          ".QAAAfgfAAAa.",
+          "QAAAAAAAAAAAa",
+          "AAAAAAAAAAAAa",
+          "AccAAAmAAAcca",
+          ".AAAAAAAAAaa.",
+          ".CaCCaCaCCaC.",
+          "..t..t.t..t..",
+          "...t..tt..t..",
+          "...t..t..t...",
+          "..t..tt..t...",
+          "..u..u.u..u.."
+        ]
+      },
+      "pulse": {
+        "art": [
+          ".....QQQ.....",
+          "...QQAAAAA...",
+          "..QIfGfGfAa..",
+          ".QAAfGGGfAAa.",
+          ".QAAAfGfAAAa.",
+          ".QAAAAfAAAAa.",
+          ".AAAAAAAAAAa.",
+          ".ccAAAmAAAcc.",
+          ".AAAAAAAAAaa.",
+          "..aAAAAAAaa..",
+          "..CaCCaCCaC..",
+          "...t.t.t.t...",
+          "...t.t.t.t...",
+          "...t.t.t.t...",
+          "...u.u.u.u..."
+        ]
+      },
+      "out": {
+        "art": [
+          ".............",
+          "...QQQQQQQ...",
+          ".QQAfgfgfAAa.",
+          "QIAAfgggfAAAa",
+          "QAAAAfgfAAAAa",
+          "QAAAAAfAAAAAa",
+          "AAAAAAAAAAAAa",
+          "AccAAAmAAAcca",
+          "AAAAAAAAAAAaa",
+          "CaCCaCCCaCCaC",
+          ".t...t.t...t.",
+          ".t...t.t...t.",
+          "t...t...t...t",
+          "u...t...t...u",
+          ".....u.u....."
+        ]
+      },
+      "shy": {
+        "art": [
+          "....QQQQQ....",
+          "..QQAAAAAAA..",
+          ".QIAfgfgfAAa.",
+          ".QAAfgggfAAa.",
+          "QAAAAfgfAAAAa",
+          "QAAAAAfAAAAAa",
+          "AAAAAAAAAAAAa",
+          "APPAAAmAAAPPa",
+          "AAPAAAAAAAPaa",
+          "CaCCaCCCaCCaC",
+          "..t..t.t..t..",
+          "..t..t.t..t..",
+          "...t..t.t..t.",
+          "...t..t.t..t.",
+          "..u..u.u..u.."
+        ]
+      },
+      "bliss": {
+        "art": [
+          "....QQQQQ....",
+          "..QQAAAAAAA..",
+          ".QIAfgfgfAAa.",
+          ".QAAfgggfAAa.",
+          "QAAAAfgfAAAAa",
+          "QAAAAAfAAAAAa",
+          "AAAAAAAAAAAAa",
+          "AccAAmAmAAcca",
+          "AAAAAAmAAAAaa",
+          "CaCCaCCCaCCaC",
+          "..t..t.t..t..",
+          "..t..t.t..t..",
+          "...t..t.t..t.",
+          "...t..t.t..t.",
+          "..u..u.u..u.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "....QQQQQ....",
+        "..QQAAAAAAA..",
+        ".QAIAfgfgfAa.",
+        ".QAAAfgggfAa.",
+        "QAAAAAfgfAAAa",
+        "QAAAAAAfAAAAa",
+        "AAAAAAAAAAAAa",
+        "AAAAccAAmAAca",
+        "AAAAAAAAAAAaa",
+        "CaCCaCCCaCCaC",
+        "..t..t.t..t..",
+        "..t..t.t..t..",
+        ".t..t.t..t...",
+        ".t..t.t..t...",
+        "u..u.u..u...."
+      ],
+      "eyes": [[5, 4], [10, 4]],
+      "head": {"cols": [3, 9], "top": 0},
+      "back": {"col": 0, "rows": [3, 8]},
+      "variants": {
+        "in": {
+          "art": [
+            "....QQQQQ....",
+            "..QQAAAAAAA..",
+            ".QAIAfgfgfAa.",
+            ".QAAAfgggfAa.",
+            ".QAAAAfgfAAa.",
+            "QAAAAAAfAAAAa",
+            "AAAAAAAAAAAAa",
+            "AAAAccAAmAAca",
+            ".AAAAAAAAAaa.",
+            ".CaCCaCaCCaC.",
+            "..t..t.t..t..",
+            ".t..t.t..t...",
+            ".t..t.t..t...",
+            "t..t.t..t....",
+            "u..u.u..u...."
+          ]
+        },
+        "pulse": {
+          "art": [
+            ".....QQQ.....",
+            "...QQAAAAA...",
+            "..QIAfGfGfa..",
+            ".QAAAfGGGfAa.",
+            ".QAAAAfGfAAa.",
+            ".QAAAAAfAAAa.",
+            ".AAAAAAAAAAa.",
+            ".AAAccAAmAAc.",
+            ".AAAAAAAAAaa.",
+            "..aAAAAAAaa..",
+            "..CaCCaCCaC..",
+            "..t..t.t..t..",
+            "..t..t.t..t..",
+            ".t..t.t..t...",
+            "u..u.u..u...."
+          ]
+        },
+        "out": {
+          "art": [
+            ".............",
+            "...QQQQQQQ...",
+            ".QQIAfgfgfAa.",
+            "QAAAAfgggfAAa",
+            "QAAAAAfgfAAAa",
+            "QAAAAAAfAAAAa",
+            "AAAAAAAAAAAAa",
+            "AAAAccAAmAAca",
+            "AAAAAAAAAAAaa",
+            "CaCCaCCCaCCaC",
+            ".t...t.t...t.",
+            ".t...t.t...t.",
+            "t...t.t...t..",
+            "u...t.t...u..",
+            "....u.u......"
+          ]
+        }
+      }
+    }
+  },
+  "skins": {
+    "white": {
+      "colors": {"I": "#FFFFFF", "A": "#F3F1F8", "a": "#D8D4E4", "C": "#A7A2B9", "Q": "#FFFFFF", "t": "#C4BFD2", "u": "#E9E6F1"}
+    },
+    "moon": {
+      "label": "Moon jelly",
+      "colors": {
+        "A": "#BBDDF8",
+        "a": "#92C0EC",
+        "C": "#6796DA",
+        "Q": "#E8F6FF",
+        "t": "#86B2E8",
+        "u": "#DCEEFF",
+        "g": "#AE8FFF",
+        "G": "#8860FF",
+        "f": "#BDBDF6",
+        "c": "#F3B4D8",
+        "m": "#35507E"
+      }
+    },
+    "crystal": {
+      "label": "Crystal jelly",
+      "colors": {
+        "A": "#CFF4EA",
+        "a": "#A6E6D8",
+        "C": "#22D67F",
+        "Q": "#FFFFFF",
+        "t": "#6FE0B4",
+        "u": "#C8FFE2",
+        "g": "#3FDB78",
+        "G": "#0FBF54",
+        "f": "#A0EEBC",
+        "c": "#93E3BE",
+        "m": "#1F5A48",
+        "P": "#4FD39A"
+      },
+      "opacity": {"A": 0.5, "a": 0.58, "t": 0.75, "u": 0.75}
+    },
+    "deepsea": {
+      "label": "Deep sea",
+      "colors": {
+        "A": "#5A1A3C",
+        "a": "#431330",
+        "C": "#2BB4FF",
+        "Q": "#8F3459",
+        "I": "#FFC9DA",
+        "t": "#7C2347",
+        "u": "#4AD2FF",
+        "g": "#4AD2FF",
+        "G": "#C4F5FF",
+        "f": "#6E4474",
+        "c": "#A63A62",
+        "m": "#14040E"
+      },
+      "eyes": {"iris": "#C4F5FF", "white": "#FFFFFF"},
+      "opacity": {"A": 0.9, "a": 0.92, "t": 0.9}
+    },
+    "strawberry": {
+      "label": "Strawberry jelly",
+      "colors": {
+        "A": "#F2526B",
+        "a": "#DB3957",
+        "C": "#B81F42",
+        "Q": "#FFB3BF",
+        "t": "#E6496A",
+        "u": "#FFC9D0",
+        "g": "#FFE1A8",
+        "G": "#FFF6D2",
+        "f": "#F78A7E",
+        "c": "#FFA3B1",
+        "m": "#6A0F26"
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "travel": ["driftdown", "waft"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "attack": "dazzle",
+    "sleep": "starnap",
+    "idle": ["shy", "bighug", "rainshower", "twinkle"]
+  }
+}

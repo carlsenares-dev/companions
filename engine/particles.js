@@ -29,7 +29,8 @@ export function burst(x, y, s, colors, n = 12, speed = 10, g = 0, life = 600) {
   }
 }
 
-export const star = (x, y, life = 650) => emit({ kind: 'star', x, y, life });
+// A twinkle. look: { color: its rays, core: its middle, unit: the size of its squares in screen pixels }.
+export const star = (x, y, life = 650, look = {}) => emit({ kind: 'star', x, y, life, ...look });
 export const heart = (x, y, s) => emit({ kind: 'sprite', art: HEART, x, y, vx: rand(-1.5, 1.5) * s, vy: -7 * s, life: 1100, scale: Math.max(1, Math.round(s * 0.6)) });
 export const zed = (x, y, s) => emit({ kind: 'sprite', art: ZED, x, y, vx: 2.2 * s, vy: -4.5 * s, life: 1800, scale: Math.max(1, Math.round(s * 0.55)), wobble: true });
 
@@ -56,10 +57,11 @@ export function draw(now) {
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
     } else if (p.kind === 'star') {
-      const u = Math.max(1, Math.round(env.S * 0.5)), arm = Math.round(Math.sin(age * Math.PI) * 2);
+      const u = p.unit ?? Math.max(1, Math.round(env.S * 0.5)), arm = Math.round(Math.sin(age * Math.PI) * 2);
       const cx = Math.round(x), cy = Math.round(y);
-      ctx.fillStyle = '#FFFBEA';
+      ctx.fillStyle = p.core ?? '#FFFBEA';
       ctx.fillRect(cx, cy, u, u);
+      ctx.fillStyle = p.color ?? '#FFFBEA';
       for (let j = 1; j <= arm; j++) {
         ctx.fillRect(cx + j * u, cy, u, u); ctx.fillRect(cx - j * u, cy, u, u);
         ctx.fillRect(cx, cy + j * u, u, u); ctx.fillRect(cx, cy - j * u, u, u);

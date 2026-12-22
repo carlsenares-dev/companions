@@ -1,0 +1,416 @@
+{
+  "id": "panda",
+  "name": "Domino",
+  "group": "Critters",
+  "about": "Domino can't stay upright for long. Now and then this round panda sways, tips over and lies there a moment, quite happy. It sets up a row of dominoes and tips the first one, and the last one takes Domino with it. With friends about, the friends are the dominoes. A pest gets a whole panda falling on it.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".............G...",
+      "...........gG.GG.",
+      "..kKK.......gKk..",
+      ".kKKKK.....KKKKk.",
+      ".KKKWWWWWWWWWKKK.",
+      "..KWWWWWWWWWWWK..",
+      "..WWWWWWWWWWWWW..",
+      ".WWWKKWWWWWKKWWW.",
+      ".WWKKKKWWWKKKKWW.",
+      ".WKKKKKWWWKKKKKW.",
+      ".WKKKKWWNWWKKKKW.",
+      ".wPPWWmWWWmWWPPw.",
+      "..wWWWWmmmWWWWw..",
+      "..KKKwwwwwwwKKK..",
+      "..KKWWWWWWWWWKK..",
+      "..KWWWWWWWWWWWK..",
+      "..WWWWWWWWWWWWW..",
+      "..wWWWWWWWWWWWw..",
+      "...wwwwwwwwwww..."
+    ],
+    "palette": {
+      "W": "#F8F1E4",
+      "w": "#E0D5C6",
+      "K": "#453B5C",
+      "k": "#5E5279",
+      "N": "#2A2238",
+      "m": "#6B5A78",
+      "P": "#F2A9A0",
+      "S": "#F2A9A0",
+      "G": "#7CC75E",
+      "g": "#46964A",
+      "E": "#A99CC4"
+    },
+    "main": "W",
+    "keep": [
+      "K",
+      "k",
+      "N",
+      "P",
+      "S",
+      "G",
+      "g",
+      "m",
+      "E",
+      "arms",
+      "hands",
+      "legs",
+      "feet"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          4,
+          8
+        ],
+        [
+          11,
+          8
+        ]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#1A1326",
+      "white": "#FFFFFF",
+      "lid": "#A99CC4"
+    },
+    "arms": {
+      "style": "block",
+      "row": 13,
+      "at": 3,
+      "width": 3,
+      "length": 5,
+      "sleeve": 4,
+      "color": "#453B5C",
+      "hand": "#5E5279"
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        3,
+        10
+      ],
+      "width": 4,
+      "length": 2,
+      "color": "#453B5C",
+      "foot": "#453B5C",
+      "footRows": 1
+    },
+    "hat": {
+      "letters": [
+        "G",
+        "g"
+      ],
+      "head": {
+        "cols": [
+          3,
+          13
+        ],
+        "top": 4
+      }
+    },
+    "head": {
+      "cols": [
+        3,
+        13
+      ],
+      "top": 4
+    },
+    "clothesRow": 13,
+    "mouths": [
+      [
+        8,
+        11
+      ]
+    ],
+    "nose": [
+      8,
+      10
+    ],
+    "paws": [
+      8,
+      15
+    ],
+    "variants": {
+      "sit": {
+        "art": [
+          ".............G...",
+          "...........gG.GG.",
+          "..kKK.......gKk..",
+          ".kKKKK.....KKKKk.",
+          ".KKKWWWWWWWWWKKK.",
+          "..KWWWWWWWWWWWK..",
+          "..WWWWWWWWWWWWW..",
+          ".WWWKKWWWWWKKWWW.",
+          ".WWKKKKWWWKKKKWW.",
+          ".WKKKKKWWWKKKKKW.",
+          ".WKKKKWWNWWKKKKW.",
+          ".wPPWWmWWWmWWPPw.",
+          "..wWWWWmmmWWWWw..",
+          "..KKKwwwwwwwKKK..",
+          "..KKWWWWWWWWWKK..",
+          ".KKKKWWWWWWWKKKK.",
+          "KKSSKKWWWWWKKSSKK",
+          "KKSSKKWWWWWKKSSKK",
+          ".KKKKwwwwwwwKKKK."
+        ],
+        "legs": []
+      },
+      "chew": {
+        "art": [
+          ".............G...",
+          "...........gG.GG.",
+          "..kKK.......gKk..",
+          ".kKKKK.....KKKKk.",
+          ".KKKWWWWWWWWWKKK.",
+          "..KWWWWWWWWWWWK..",
+          "..WWWWWWWWWWWWW..",
+          ".WWWKKWWWWWKKWWW.",
+          ".WWKKKKWWWKKKKWW.",
+          ".WKKKKKWWWKKKKKW.",
+          ".WKKKKWWNWWKKKKW.",
+          ".wPPWWWmmmWWWPPw.",
+          "..wWWWWmmmWWWWw..",
+          "..KKKwwwwwwwKKK..",
+          "..KKWWWWWWWWWKK..",
+          ".KKKKWWWWWWWKKKK.",
+          "KKSSKKWWWWWKKSSKK",
+          "KKSSKKWWWWWKKSSKK",
+          ".KKKKwwwwwwwKKKK."
+        ],
+        "legs": []
+      }
+    },
+    "side": {
+      "art": [
+        ".............G.........",
+        "............gG.GG......",
+        ".............KKg...KK..",
+        ".............KKKWWWKKK.",
+        ".............KWWWWWWWW.",
+        "....WWWWWKKKKWWWWWWWWW.",
+        "..WWWWWWWKKKKWWWKKKWWWW",
+        ".WWWWWWWWKKKKWWKKKKKWWW",
+        ".WWWWWWWWKKKKWWKKKKWWNN",
+        "WWWWWWWWWKKKKWWWKKWWWWN",
+        "WWWWWWWWWKKKKKWPPWWWmm.",
+        "WWWWWWWWWKKKKKKwWWWWw..",
+        "wWWWWWWWWKKKKKK........",
+        ".wWWWWWWWKKKKKK........",
+        "..wwwwwwwKKKKK........."
+      ],
+      "eyes": [
+        [
+          17,
+          8
+        ]
+      ],
+      "legs": [
+        2,
+        10
+      ],
+      "armCol": 10,
+      "armRow": 12,
+      "head": {
+        "cols": [
+          14,
+          21
+        ],
+        "top": 4
+      },
+      "hat": {
+        "head": {
+          "cols": [
+            14,
+            21
+          ],
+          "top": 4
+        }
+      },
+      "back": {
+        "col": 2,
+        "rows": [
+          6,
+          13
+        ]
+      },
+      "mouths": [
+        [
+          21,
+          10
+        ]
+      ],
+      "nose": [
+        22,
+        8
+      ],
+      "variants": {
+        "ball": {
+          "art": [
+            ".....WWWWW.....",
+            "..KKWWWWWWWKK..",
+            ".KKKWWWWWWWKKK.",
+            ".KKWWWWWWWWWKK.",
+            ".WWWWWWWWWWWWW.",
+            "WWWKKWWWWWKKWWW",
+            "WWKKKKWWWKKKKWW",
+            "WWKEEKWNWKEEKWW",
+            "WPPKKWWWWWKKPPW",
+            "WWWWWmWWWmWWWWW",
+            ".KKKKWmmmWKKKK.",
+            ".KKSSKWWWKSSKK.",
+            "..KSSKwwwKSSK..",
+            "...KKKwwwKKK...",
+            ".....wwwww....."
+          ],
+          "eyes": [],
+          "legs": [],
+          "arms": false
+        },
+        "nap": {
+          "art": [
+            ".......................",
+            "..SS......SS...........",
+            ".KKKK....KKKK..........",
+            ".KKKK....KKKK...NN.....",
+            ".KKKK....KKKK.WWNWWW...",
+            ".KKKWWWWWKKKKWmWWWWWKK.",
+            ".WWWWWWWWKKKKWmWWKKWKKK",
+            "WWWWWWWWWKKKKWWWKKEKWK.",
+            "WWWWWWWWWKKKKWPPKKEKWW.",
+            "WWWWWWWWWKKKKWPPWKKWWW.",
+            "wWWWWWWWWKKKKWWWWWWWKK.",
+            ".wWWWWWWWKKKKwWWWWWWKKK",
+            "..wwwwwwwkkkk.wwwwwwKK."
+          ],
+          "eyes": [],
+          "legs": [],
+          "arms": false
+        },
+        "napin": {
+          "art": [
+            ".......................",
+            "..SS......SS...........",
+            ".KKKK....KKKK..........",
+            ".KKKK....KKKK...NN.....",
+            ".KKKKWWWWKKKK.WWNWWW...",
+            ".KKKWWWWWKKKKWmWWWWWKK.",
+            ".WWWWWWWWKKKKWmWWKKWKKK",
+            "WWWWWWWWWKKKKWWWKKEKWK.",
+            "WWWWWWWWWKKKKWPPKKEKWW.",
+            "WWWWWWWWWKKKKWPPWKKWWW.",
+            "wWWWWWWWWKKKKWWWWWWWKK.",
+            ".wWWWWWWWKKKKwWWWWWWKKK",
+            "..wwwwwwwkkkk.wwwwwwKK."
+          ],
+          "eyes": [],
+          "legs": [],
+          "arms": false
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "patter",
+    "pace": 0.75,
+    "travel": [
+      "somersault"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "timber",
+    "sleep": "bellyup",
+    "idle": [
+      "topple",
+      "bamboo",
+      "dominoes"
+    ]
+  },
+  "skins": {
+    "qinling": {
+      "label": "Qinling",
+      "colors": {
+        "W": "#F3E3CB",
+        "w": "#DCC3A2",
+        "K": "#8A5A3C",
+        "k": "#A87350",
+        "N": "#4A2C1C",
+        "m": "#9A6B4E",
+        "E": "#D9B48E",
+        "arms": "#8A5A3C",
+        "hands": "#A87350",
+        "legs": "#8A5A3C",
+        "feet": "#8A5A3C"
+      },
+      "eyes": {
+        "lid": "#D9B48E"
+      }
+    },
+    "negative": {
+      "label": "Negative",
+      "colors": {
+        "W": "#3E3650",
+        "w": "#2E2840",
+        "K": "#F4EDE0",
+        "k": "#FFFFFF",
+        "N": "#F2A9A0",
+        "m": "#B9AFD0",
+        "E": "#8A80A6",
+        "G": "#C79BE8",
+        "g": "#8F62B8",
+        "arms": "#F4EDE0",
+        "hands": "#FFFFFF",
+        "legs": "#F4EDE0",
+        "feet": "#F4EDE0"
+      },
+      "eyes": {
+        "lid": "#8A80A6"
+      }
+    },
+    "redbean": {
+      "label": "Red bean",
+      "colors": {
+        "W": "#FFF3EE",
+        "w": "#EFD3CC",
+        "K": "#8E2F45",
+        "k": "#B04A60",
+        "N": "#5E1A2C",
+        "m": "#A85868",
+        "E": "#E9A9B4",
+        "G": "#F6A6B8",
+        "g": "#D96C88",
+        "arms": "#8E2F45",
+        "hands": "#B04A60",
+        "legs": "#8E2F45",
+        "feet": "#8E2F45"
+      },
+      "eyes": {
+        "lid": "#E9A9B4"
+      }
+    },
+    "matcha": {
+      "label": "Matcha",
+      "colors": {
+        "W": "#F3F3DC",
+        "w": "#D6D9B0",
+        "K": "#4F7443",
+        "k": "#6E9660",
+        "N": "#2C4426",
+        "m": "#6F8C5E",
+        "E": "#B4CF9C",
+        "G": "#F7B4C4",
+        "g": "#E07F98",
+        "arms": "#4F7443",
+        "hands": "#6E9660",
+        "legs": "#4F7443",
+        "feet": "#4F7443"
+      },
+      "eyes": {
+        "lid": "#B4CF9C"
+      }
+    }
+  }
+}

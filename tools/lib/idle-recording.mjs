@@ -23,13 +23,13 @@ export { loadAbilities };
 
 // The gallery's order: timers, one frame, drain the promise chains, morph, then draw.
 // setImmediate drains arbitrarily deep promise chains without a raw animation timer.
-class RecordingClock {
+export class RecordingClock {
   constructor(seed) { this.t = 100000; this.frames = []; this.timers = []; this.id = 0; Math.random = randomFrom(seed); }
   now = () => this.t;
   frame = cb => { this.frames.push(cb); };
   later = (cb, ms = 0) => { this.timers.push({ cb, at: this.t + ms, id: ++this.id }); return this.id; };
-  async step() {
-    this.t += 16;
+  async step(ms = 16) {
+    this.t += ms;
     for (;;) {
       this.timers.sort((a,b) => a.at-b.at || a.id-b.id);
       if (!this.timers.length || this.timers[0].at > this.t) break;

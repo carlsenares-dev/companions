@@ -135,10 +135,11 @@ function mark(me, art) {
 }
 
 // The tint of one that's hit: for ms it shines golden, fading back to its own colors. One that's
-// golden already (the duck, Spark) shines pale instead, so the hit shows on everyone.
+// closer to gold than to pale (the duck, Spark) shines pale instead, so the hit shows on everyone.
 function litUp(me, ms) {
-  const t0 = clockNow(), main = me.look.color('@main', 0, 0, t0), glow = toLab(GLOW);
-  const golden = main[0] === '#' && Math.hypot(...toLab(main.slice(0, 7)).map((v, i) => v - glow[i])) < 0.13;
+  const t0 = clockNow(), main = me.look.color('@main', 0, 0, t0);
+  const off = color => { const to = toLab(color); return Math.hypot(...toLab(main.slice(0, 7)).map((v, i) => v - to[i])); };
+  const golden = main[0] === '#' && off(GLOW) < off(PALE);
   return c => {
     const left = 1 - (clockNow() - t0) / ms;
     if (left <= 0) return c;

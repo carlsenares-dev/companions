@@ -471,7 +471,9 @@ they still decide themselves.
   an own thing done with a particular friend (an ability's `partners`: the elf helps
   Santa) that friend, the one on screen first. `null` when there's none.
 - `play(id, key, { with })` → a promise of `{ played, reason }` once the move is over. When it
-  couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it),
+  couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
+  known limit: on a floor so narrow that a way works only from one side of it, one standing in the
+  middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
   over before it began: nothing came of it), `replaced` (a newer Show me took it over) or `failed`

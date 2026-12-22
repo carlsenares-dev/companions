@@ -6,8 +6,8 @@
 //
 // "hop": "bounce" makes every small jump a bounce, "travel": ["bounce"] the far ones. The squash
 // and stretch are whole steps of its size (+1: a pixel wider and lower); a design can draw each
-// size by hand ("sized" in its body and side view) so its face stays whole. The goo is palette
-// letters g and h, so it follows the skin.
+// size by hand ("sized" in its body and side view) so its face stays whole. The goo is in its own
+// main color; a design can name other letters for it ("goo" in its moves), which follow the skin too.
 
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, clamp, rand } from '../core.js';
@@ -28,14 +28,14 @@ export function turn(me, dir) {
   squish(me, 0);
 }
 
-// Goo flying from under it: palette letters g and h in its skin (its main color without them).
+// Goo flying from under it, in its main color, or in its design's own goo colors taking turns
+// ("goo" in its moves: letters of its palette, or "main").
 export function splash(me, n, power) {
-  const s = me.s, now = clockNow(), pal = me.design.body.palette || {};
-  const colors = ['g', 'h'].map(k => me.look.color(pal[k] ? '@' + k : '@main', 0, 0, now));
+  const s = me.s, now = clockNow(), colors = (me.design.moves?.goo || ['main']).map(k => me.look.color('@' + k, 0, 0, now));
   for (let i = 0; i < n; i++) {
     const a = rand(Math.PI * 1.08, Math.PI * 1.92), v = rand(0.5, 1) * power * s;
     fx.emit({ kind: 'square', x: me.x + rand(-4, 4) * s, y: me.y - s, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 80 * s,
-      life: rand(420, 650), size: rand(0.7, 1.1), color: colors[i % 2], fade: 1 });
+      life: rand(420, 650), size: rand(0.7, 1.1), color: colors[i % colors.length], fade: 1 });
   }
 }
 

@@ -1,0 +1,318 @@
+{
+  "id": "bee",
+  "name": "Polly",
+  "group": "Critters",
+  "about": "A round bee with a fluffy collar, who flies the way children draw it: in loops, with a dotted line behind her. Polly dances a figure of eight to say where the flowers are, and dives into blossoms until she's yellow with pollen, and sneezes. When the raccoon tries to steal her honey, she shares it. She sleeps head first in a flower.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".....A.......A.....",
+      "......A.....A......",
+      ".......YYYYY.......",
+      ".....YYYYYYYYY.....",
+      "....YYYYYYYYYYY....",
+      "www.YYYYYYYYYYY.www",
+      "wvwwYYYYYYYYYYYwwvw",
+      "wvvwPPYYmYmYYPPwvvw",
+      ".wwwFFFYYmYYFFFwww.",
+      "....FFFFFFFFFFF....",
+      "....KKKKKKKKKKK....",
+      "....yYYYYYYYYYy....",
+      ".....KKKKKKKKK.....",
+      "......WWWWWWW......",
+      "........WWW........"
+    ],
+    "palette": {
+      "Y": "#FFC83D",
+      "y": "#EDA923",
+      "K": "#4A2F27",
+      "A": "#4A2F27",
+      "S": "#4A2F27",
+      "F": "#FFEDBE",
+      "W": "#FFE4A6",
+      "P": "#F79A7E",
+      "m": "#8A4A2A",
+      "w": "#BFE3F7",
+      "v": "#E6F6FF",
+      "D": "#FF9A1F",
+      "d": "#D97708"
+    },
+    "main": "Y",
+    "paint": [
+      "Y",
+      "y"
+    ],
+    "opacity": {
+      "w": 0.8,
+      "v": 0.6
+    },
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          5,
+          5
+        ],
+        [
+          12,
+          5
+        ]
+      ],
+      "w": 2,
+      "h": 2,
+      "iris": "#1E1614",
+      "white": "#FFFFFF"
+    },
+    "legs": {
+      "style": "none",
+      "length": 3
+    },
+    "bob": [
+      1,
+      1100
+    ],
+    "head": {
+      "cols": [
+        5,
+        13
+      ],
+      "top": 2
+    },
+    "overHat": [
+      "A"
+    ],
+    "clothesRow": 8,
+    "mouths": [
+      [
+        9,
+        8
+      ]
+    ],
+    "cycle": {
+      "variants": [
+        "",
+        "flap"
+      ],
+      "every": 70,
+      "under": [
+        "pollen"
+      ]
+    },
+    "variants": {
+      "flap": {
+        "art": [
+          ".....A.......A.....",
+          "......A.....A......",
+          ".......YYYYY.......",
+          ".ww..YYYYYYYYY..ww.",
+          "wvvwYYYYYYYYYYYwvvw",
+          "wvvwYYYYYYYYYYYwvvw",
+          ".wvwYYYYYYYYYYYwvw.",
+          "..wwPPYYmYmYYPPww..",
+          "....FFFYYmYYFFF....",
+          "....FFFFFFFFFFF....",
+          "....KKKKKKKKKKK....",
+          "....yYYYYYYYYYy....",
+          ".....KKKKKKKKK.....",
+          "......WWWWWWW......",
+          "........WWW........"
+        ]
+      },
+      "pollen": {
+        "art": [
+          ".....A.......A.....",
+          "......A.....A......",
+          ".......YYYDY.......",
+          ".....YYDYYYYYY.....",
+          "....YYYYYYYDYYY....",
+          "www.YYYYYYYYYYY.www",
+          "wvwwYYYYYYYYYYYwwvw",
+          "wvvwPPYYmYmYYPPwvvw",
+          ".wwwFDFYYDYYFDFwww.",
+          "....FFDFDFFFDFF....",
+          "....KKKKKKKKKKK....",
+          "....yYDYYYYYDYy....",
+          "...dDKKKKKKKKKDd...",
+          "....DDWWWWWWWDD....",
+          "........WWW........"
+        ]
+      },
+      "snug": {
+        "art": [
+          "...................",
+          "...................",
+          ".......YYYYY.......",
+          ".....YYYYYYYYY.....",
+          "....YYYYYYYYYYY....",
+          "....YYYYYYYYYYY....",
+          "....YYYYYYYYYYY....",
+          "....PPYYmYmYYPP....",
+          "....FFFYYmYYFFF....",
+          "....FFFFFFFFFFF....",
+          "....KKKKKKKKKKK....",
+          "....yYYYYYYYYYy....",
+          ".....KKKKKKKKK.....",
+          "......WWWWWWW......",
+          "........WWW........"
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "...wwww..........A..",
+        "..wvvvww......A.A...",
+        "..wvvvvww......A....",
+        "...wvvvvw...YYYY....",
+        "....wvvww.FYYYYYY...",
+        ".....wwwKFFYYYYYYY..",
+        "..WWYYKKYFFYYYYYYY..",
+        ".WWKYYKKYFFYYYYYYYY.",
+        "SWWKYYKKYYFFYYYPPYY.",
+        ".WWKYYKKYYFFFYYYYm..",
+        "..WKYYKKYYYFFYmmY...",
+        "....YYKKYYY.FFF.....",
+        ".....YKKY...........",
+        ".....A..A..........."
+      ],
+      "eyes": [
+        [
+          15,
+          5
+        ]
+      ],
+      "head": {
+        "cols": [
+          11,
+          17
+        ],
+        "top": 3
+      },
+      "back": {
+        "col": 5,
+        "rows": [
+          5,
+          10
+        ]
+      },
+      "mouths": [
+        [
+          18,
+          9
+        ]
+      ],
+      "variants": {
+        "flap": {
+          "art": [
+            ".................A..",
+            "..............A.A...",
+            "...............A....",
+            ".www........YYYY....",
+            "wvvvwww...FYYYYYY...",
+            "wvvvvvwwKFFYYYYYYY..",
+            ".wwvvvwwYFFYYYYYYY..",
+            ".WWwwwwKYFFYYYYYYYY.",
+            "SWWKYYKKYYFFYYYPPYY.",
+            ".WWKYYKKYYFFFYYYYm..",
+            "..WKYYKKYYYFFYmmY...",
+            "....YYKKYYY.FFF.....",
+            ".....YKKY...........",
+            ".....A..A..........."
+          ]
+        },
+        "pollen": {
+          "art": [
+            "...wwww..........A..",
+            "..wvvvww......A.A...",
+            "..wvvvvww......A....",
+            "...wvvvvw...YYYD....",
+            "....wvvww.FYYDYYY...",
+            ".....wwwKFFYYYYYYY..",
+            "..WWYYKKYFFYDYYYYD..",
+            ".WWKYYKKYFFYYYYYYYY.",
+            "SWWKYYKKYYFFYYYPPYY.",
+            ".WWKYYKKYYFFDYDYYm..",
+            "..WKYYKKYDYFFYmmY...",
+            "....YYKKYYY.FFF.....",
+            ".....YKDDD..........",
+            ".....A.DDd.........."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "none",
+    "travel": [
+      "beeline"
+    ],
+    "no": [
+      "lean",
+      "jetpack",
+      "hook",
+      "wormhole",
+      "parachute"
+    ],
+    "attack": "stingdive",
+    "sleep": "petalbed",
+    "idle": [
+      "waggledance",
+      "flowerdust",
+      "honeyfill"
+    ]
+  },
+  "skins": {
+    "black": {
+      "colors": {
+        "K": "#F2B93B",
+        "A": "#3A3A42",
+        "S": "#F2B93B"
+      }
+    },
+    "queen": {
+      "label": "Queen bee",
+      "colors": {
+        "Y": "#F2A93B",
+        "y": "#D98A22",
+        "K": "#5B2A6E",
+        "A": "#5B2A6E",
+        "S": "#5B2A6E",
+        "F": "#FFE3EC",
+        "W": "#FFC9DB",
+        "m": "#5B2A6E"
+      },
+      "wear": {
+        "head": "crown"
+      }
+    },
+    "bluebanded": {
+      "label": "Blue-banded",
+      "colors": {
+        "Y": "#C98B4E",
+        "y": "#A56D37",
+        "K": "#38C6E8",
+        "A": "#3A2A28",
+        "S": "#3A2A28",
+        "F": "#F0C48A",
+        "W": "#3A2A28",
+        "m": "#5A3522"
+      }
+    },
+    "orchid": {
+      "label": "Orchid bee",
+      "colors": {
+        "Y": "#1FBF8F",
+        "y": "#128A78",
+        "K": "#7A3FD0",
+        "A": "#2B2350",
+        "S": "#2B2350",
+        "F": "#B8F27A",
+        "W": "#2F8FE0",
+        "m": "#0F4F4A",
+        "P": "#FF9FC0"
+      }
+    }
+  }
+}

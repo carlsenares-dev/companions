@@ -9,6 +9,7 @@
 import { wait, animate, lerp, clamp, weighted, rand } from '../core.js';
 import { pointOf } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
+import { topOf } from '../pests.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit, mirror } from '../pixels.js';
@@ -18,9 +19,6 @@ import { paperDust } from './paperfall.js';
 
 const FAR = 22;                  // a pest further off than this (its pixels) is far
 const AFAR = 60;                 // how far apart its paper plane still lands in a duel (screen-size pixels)
-
-// What it lands on: the pest on its surface, or the top of the other companion in a duel.
-const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: 0 });
 
 // Where it stays after a move that took it along its surface.
 function stayHere(me, base) {
@@ -44,7 +42,7 @@ const slap = {
       p.variant = 'roll1';
       await wait(150, g);
       p.variant = null;
-      const on = topOf(mite), x0 = me.x, up = arcHeight(-on.h, 9 * s);
+      const top = topOf(mite), on = mite.foe ? top : { ...top, h: 0 }, x0 = me.x, up = arcHeight(-on.h, 9 * s);   // (a pest is flat under it at once)
       await animate(420, g, t => {
         me.x = lerp(x0, on.x, t);
         me.jump = lerp(0, on.h, t) + 4 * up * t * (1 - t);

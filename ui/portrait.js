@@ -1,7 +1,7 @@
 // Pictures of companions for the menu, drawn by the engine. A companion's still picture is drawn
 // once at one art pixel and cropped (sprite), then shown at a whole number of pixels per art pixel
 // (picture), so it stays crisp at any size. Pictures are drawn when they come into view, so a list
-// of 85 companions or a dog's 23 skins doesn't hold up opening the menu.
+// of a hundred companions or a dog's twenty skins doesn't hold up opening the menu.
 import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion } from '../engine/companion.js';

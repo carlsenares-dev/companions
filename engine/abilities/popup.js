@@ -1,9 +1,11 @@
 // Popping up here and there, like a gopher in a lawn: it dives into the ground, the mound races a
 // little way off and its head pops up out of a hole there. It looks this way and that, ducks back
 // down, pops up somewhere else, and then comes all the way out and shakes off the dirt (see
-// burrow.js). Only where it stands, with room around it.
+// burrow.js). Only on something with room around it; if it sits there, it gets up first.
 
 import { wait, animate, clamp, rand, chance, easeOut } from '../core.js';
+import { insideMargin } from '../companion.js';
+import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { moundOf, diveIn, tunnel, popOut } from './burrow.js';
@@ -26,9 +28,11 @@ async function peek(g, mound) {
 export default {
   label: 'Pops up here and there',
   async idle(g) {
-    const me = g.me, s = me.s, base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
-    if (!q || q.x2 - q.x1 < 60 * s) return;
-    const lo = q.x1 + 10 * s, hi = q.x2 - 10 * s, home = me.x, mound = moundOf(me);
+    const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom(), margin = Math.max(10 * s, insideMargin(me, s));
+    if (!q || q.x2 - q.x1 < 2 * margin + 40 * s) return;                // no room here
+    standHere(me);
+    if (me.anchor.rest !== 'stand') return;                             // (up in the air)
+    const lo = q.x1 + margin, hi = q.x2 - margin, home = me.x, mound = moundOf(me);
     me.moving = true;
     try {
       await diveIn(g, mound);

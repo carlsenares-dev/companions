@@ -9,6 +9,7 @@
 import { env, wait, animate, lerp, clamp, hash, weighted } from '../core.js';
 import { pointOf } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
+import { topOf } from '../pests.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -17,9 +18,6 @@ import { squish, wobble, turn, arcHeight } from './bounce.js';
 const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 64;                 // how far apart its flicked pixels still land in a duel (screen-size pixels)
 const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
-
-// How tall what it lands on is, and where its middle is.
-const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: 4 * mite.s });
 
 // Where it stays after a move that took it along its surface.
 function stayHere(me, base) {

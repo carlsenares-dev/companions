@@ -4,11 +4,20 @@
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
+// A see-through color's last two digits ("#RRGGBBAA") are left out: mixed, it's solid.
 export function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(hex.slice(1, 7), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 export const rgbToHex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+// A color given as hue (degrees), saturation and lightness (0..100), as CSS's hsl() has them. The
+// colors a skin or a pest gives are always hex, so anything drawn in them can go on to mix them.
+export function hslToHex(h, s, l) {
+  const L = l / 100, a = (s / 100) * Math.min(L, 1 - L);
+  const part = n => { const k = (((n + h / 30) % 12) + 12) % 12; return 255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return rgbToHex([part(0), part(8), part(4)]);
+}
 
 // f < 1 darkens toward black, f > 1 lightens toward white.
 export function mixHex(hex, f) {

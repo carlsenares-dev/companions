@@ -2,13 +2,15 @@
 // a crumpled ball of paper with a crinkle, and sits there a while, sulking. Then it peeks out,
 // uncrumples, and smooths itself out flat again, the creases fading until it's good as new, with a
 // little sparkle. Beaten in a duel it goes down this way ("fall": "crumple" in its design's
-// "fight": fights.js): it crumples into a ball, tips over and is gone in a puff.
+// "fight": fights.js): it crumples into a ball and rolls away from the blow, comes open once more, and
+// a draught picks up the sheet and carries it off.
 //
 // It needs the looks "crumple" (half crumpled), "ball", "creased" and "creased2" (fewer creases).
 
 import { wait, animate } from '../core.js';
 import { pulse } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
+import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { paperDust } from './paperfall.js';
 
@@ -26,26 +28,62 @@ async function crumpleUp(g) {
   await wait(200, g);
 }
 
-// Beaten in a duel: a crumpled ball that tips over and goes; afterwards it's gone (alpha 0), its
-// pose put back for when it returns.
-export async function crumpleDown(g) {
-  const me = g.me, p = me.pose;
-  p.eyes = 'wide';
-  await wait(300, g);
-  p.eyes = 'closed';
-  await crumpleUp(g);
-  me.rotAround = 'center';
-  await animate(380, g, t => { me.rot = (me.face || 1) * (Math.PI / 2) * t * t; });
-  fx.puff(me.x, me.y - 4 * me.s, me.s);
+// Beaten in a duel (by `from`): afterwards it's gone (alpha 0), its pose put back for when it returns.
+const BALL = 4.5, WIDE = 2;      // how far the ball's middle is above the ground, its pixels; so much more when it's on its side
+const ROLL = 2;                  // turns it rolls at most
+export async function crumpleDown(g, from) {
+  const me = g.me, p = me.pose, s = me.s, x0 = me.x, geo = me.anchor && baseOf(me.anchor).geom();
+  const dir = Math.sign(x0 - (from?.x ?? x0)) || me.face || 1;
+  // As far as there's ground, in whole turns, so it comes to rest the right way up.
+  const free = geo ? Math.max(0, (dir > 0 ? geo.x2 - x0 : x0 - geo.x1) - 9 * s) : 0;
+  const turns = Math.min(ROLL, Math.floor(free / (2 * Math.PI * BALL * s))), far = turns * 2 * Math.PI * BALL * s;
+  me.moving = true;
+  try {
+    p.eyes = 'wide';
+    await wait(300, g);
+    p.eyes = 'closed';
+    await crumpleUp(g);
+    if (turns) {
+      // It turns about the ball's own middle, which is lower than the body's.
+      const lower = me.shape.leg + me.shape.bh / 2 - BALL;
+      me.rotAround = 'center';
+      await animate(420 * turns, g, t => {
+        const k = 1 - (1 - t) ** 2, a = dir * k * turns * 2 * Math.PI;
+        me.rot = a;
+        me.x = x0 + dir * far * k + Math.sin(a) * lower * s;
+        me.jump = ((Math.cos(a) - 1) * lower + WIDE * Math.abs(Math.sin(a))) * s;
+      });
+      Object.assign(me, { rot: 0, jump: 0, x: x0 + dir * far });
+    }
+    // Open once more, creased all over, for a last look.
+    p.eyes = 'center';
+    p.variant = 'crumple'; crinkle(me);
+    await wait(180, g);
+    p.variant = 'creased';
+    pulse(me, 'stretch');
+    await wait(320, g);
+    p.eyes = 'closed';
+    await wait(200, g);
+    // The draught: up it swings, to and fro, and it's gone.
+    const x1 = me.x;
+    me.rotAround = 'center';
+    await animate(900, g, t => {
+      me.x = x1 + (dir * 16 * t * t + 3 * Math.sin(t * Math.PI * 3)) * s;
+      me.jump = 26 * t * t * s;
+      me.rot = 0.3 * Math.sin(t * Math.PI * 3) * Math.min(1, 3 * t);
+      me.alpha = t < 0.55 ? 1 : (1 - t) / 0.45;
+    });
+  } finally {
+    Object.assign(me, { rot: 0, jump: 0, rotAround: 'feet', moving: false });
+    Object.assign(p, { variant: null, eyes: 'center' });
+  }
   me.alpha = 0;
-  me.rot = 0; me.rotAround = 'feet';
-  Object.assign(p, { variant: null, eyes: 'center' });
   await wait(200, g);
 }
 
 export default {
   label: 'Crumples up and smooths itself out',
-  fall: g => crumpleDown(g),
+  fall: (g, from) => crumpleDown(g, from),
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

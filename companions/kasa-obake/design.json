@@ -1,0 +1,395 @@
+{
+  "id": "kasa-obake",
+  "name": "Kasa-obake",
+  "group": "Mythology",
+  "about": "The umbrella ghost of Japanese folklore, known from old pictures, playing cards and ghost stories: an old paper umbrella with one big eye, a long tongue and a single leg to hop on. It's a prankster that does no harm. It sneaks up behind a friend, licks them and springs open: \"BOO!\" It sleeps furled up in an umbrella stand.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "........K........",
+      ".......KKk.......",
+      "......LPpPd......",
+      ".....LPPpPPd.....",
+      ".....LPWWWPd.....",
+      "....LPWWWWWPd....",
+      "....LpWWWWWpd....",
+      "...LPpWWWWWpPd...",
+      "...LPpPWWWPpPd...",
+      "...CCcCCCCCcCC...",
+      "..LPPpPPPPPpPPd..",
+      "..LPpPmmmmmPpPd..",
+      "..LqqPPmtTtPpPd..",
+      ".LPqqPPPtTtPpPPd.",
+      ".L.Pp.PPtTt.pP.d."
+    ],
+    "palette": {
+      "P": "#C4482F",
+      "L": "#DE6E4B",
+      "p": "#A93A26",
+      "d": "#8F2F22",
+      "C": "#CF5A3B",
+      "c": "#B24129",
+      "q": "#EBC58C",
+      "K": "#4A342C",
+      "k": "#33231F",
+      "B": "#C79A5B",
+      "W": "#FFFFFF",
+      "e": "#DB6A4C",
+      "m": "#4E1518",
+      "E": "#4E2A22",
+      "t": "#F27A8C",
+      "T": "#D4566C",
+      "u": "#F27A8C",
+      "v": "#FF9FAC",
+      "S": "#F2C9A0",
+      "s": "#D9A67C",
+      "R": "#3D4E8F",
+      "G": "#A06A3C",
+      "g": "#75481F"
+    },
+    "main": "P",
+    "keep": ["W", "m", "t", "T", "u", "v", "S", "s", "R", "G", "g"],
+    "eyes": {
+      "style": "bead",
+      "at": [[7, 5]],
+      "w": 3,
+      "h": 3,
+      "iris": "#2A1D1B",
+      "white": "#FFFFFF",
+      "closed": {"W": "e"}
+    },
+    "arms": {"style": "none", "row": 9, "at": 2},
+    "legs": {
+      "style": "block",
+      "cols": [6],
+      "width": 5,
+      "length": 5,
+      "art": [
+        ".SSs.",
+        ".SSs.",
+        "RSRsR",
+        "GGGGG",
+        "g...g"
+      ],
+      "sideArt": [
+        ".SSs.",
+        ".SSs.",
+        ".SRRS",
+        "GGGGG",
+        ".g.g."
+      ]
+    },
+    "head": {"cols": [7, 9], "top": 2},
+    "sized": {
+      "17x13": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".....LPPpPPd.....",
+          "....LPPWWWPPd....",
+          "...LPpWWWWWpPd...",
+          "..LPPpWWWWWpPPd..",
+          "..LPpPWWWWWPpPd..",
+          ".LPPpPPWWWPPpPPd.",
+          ".CCCcCCCCCCCcCCC.",
+          ".LPpPPmmmmmPPpPd.",
+          "LPqqPPPmtTtPPpPPd",
+          "LPqqPPPPtTtPPPpPd",
+          "L.pP.PPPtTtP.Pp.d"
+        ],
+        "eyes": [[7, 4]]
+      },
+      "17x16": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".......LPd.......",
+          "......LPpPd......",
+          "......LWWWd......",
+          ".....LWWWWWd.....",
+          ".....LWWWWWd.....",
+          ".....LWWWWWd.....",
+          "....LpPWWWPpd....",
+          "....CcCCCCCcC....",
+          "....LpPPPPPpd....",
+          "...LPpmmmmmpPd...",
+          "...LqqPmtTtpPd...",
+          "...LqqPPtTtpPd...",
+          "...LPpPPtTtpPd...",
+          "...L.pP.tTt.Pd..."
+        ],
+        "eyes": [[7, 5]]
+      },
+      "17x14": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          "......LPpPd......",
+          ".....LPPpPPd.....",
+          ".....LPWWWPd.....",
+          "....LPWWWWWPd....",
+          "....LpWWWWWpd....",
+          "...LPpWWWWWpPd...",
+          "...LPpPWWWPpPd...",
+          "..CCCcCCCCCcCCC..",
+          "..LPPpPPPPPpPPd..",
+          ".LPqqPPmmmPPpPPd.",
+          ".LPqqPPPtTPPpPPd.",
+          "LPPpPPPPPPPPPpPPd"
+        ],
+        "eyes": [[7, 5]]
+      }
+    },
+    "variants": {
+      "open": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".....LLPpPPd.....",
+          "...LLPPWWWPPpd...",
+          "..LPpPWWWWWPpPd..",
+          ".LPPpPWWWWWPpPPd.",
+          ".LPpPPWWWWWPPpPd.",
+          "LPPpPPPWWWPPPpPPd",
+          "CCcCCCCCCCCCCCcCC",
+          "LPpPPPmmmmmPPPpPd",
+          "LqqPPPPmtTtPPPpPd",
+          "LqqP.PP.tTt.PP.pd",
+          "........tTt......",
+          "........BtT......",
+          "........B........"
+        ],
+        "eyes": [[7, 4]]
+      },
+      "bliss": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".....LLPpPPd.....",
+          "...LLPPWWWPPpd...",
+          "..LPpPWWWWWPpPd..",
+          ".LPPpPWWWWWPpPPd.",
+          ".LPpPPWWWWWPPpPd.",
+          "LPPpPPPWWWPPPpPPd",
+          "CCcCCmCCCCCmCCcCC",
+          "LPpPPPmmmmmPPPpPd",
+          "LqqPPPPtTtPPPPpPd",
+          "LqqP.PPtTtP.PP.pd",
+          "........tT.......",
+          "........B........",
+          "........B........"
+        ],
+        "eyes": [[7, 4]]
+      },
+      "furled": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".......LPd.......",
+          "......LPpPd......",
+          ".....LPWWWPd.....",
+          ".....LWWWWWd.....",
+          ".....LWWWWWd.....",
+          ".....LWWWWWd.....",
+          ".....LPWWWPd.....",
+          ".....LpPPPpd.....",
+          ".....CCCCCcc.....",
+          ".....LPpPpPd.....",
+          ".....LPpPpPd.....",
+          ".....LPpPpPd.....",
+          "......LPPpd......"
+        ],
+        "eyes": [[7, 5]]
+      },
+      "boo": {
+        "art": [
+          "........K........",
+          ".......KKk.......",
+          ".....LLPpPPd.....",
+          "...LLPPWWWPPpd...",
+          "..LPpPWWWWWPpPd..",
+          ".LPPpPWWWWWPpPPd.",
+          ".LPpPPWWWWWPPpPd.",
+          "LPPpPPPWWWPPPpPPd",
+          "CCcCCmmmmmmmCCcCC",
+          "LPpPPmmmmmmmPPpPd",
+          "LqqPPmmmtTtmPPpPd",
+          "LqqP.PmmtTtP.P.pd",
+          "........tTt......",
+          "........tTt......",
+          "........BtT......"
+        ],
+        "eyes": [[7, 4]]
+      }
+    },
+    "side": {
+      "art": [
+        "......K......",
+        ".....KKk.....",
+        "....LPPpd....",
+        "...LPPpPPd...",
+        "...LPPWWWd...",
+        "..LPpWWWWWd..",
+        "..LPpWWWWWd..",
+        ".LPpPWWWWWPd.",
+        ".LPpPPWWWPpd.",
+        ".CCcCCCCCCcC.",
+        "LPPpPPPPPPPpd",
+        "LqqPPPPmmmmmd",
+        "LqqPPPPPmtTtt",
+        "LPpPPPPPPPtTt",
+        "L.pP.PP.Pp.tT"
+      ],
+      "eyes": [[7, 5]],
+      "legs": [4],
+      "armRow": 9,
+      "head": {"cols": [5, 7], "top": 2},
+      "back": {"col": 1, "rows": [6, 12]},
+      "variants": {
+        "mouth": {
+          "art": [
+            "......K......",
+            ".....KKk.....",
+            "....LPPpd....",
+            "...LPPpPPd...",
+            "...LPPWWWd...",
+            "..LPpWWWWWd..",
+            "..LPpWWWWWd..",
+            ".LPpPWWWWWPd.",
+            ".LPpPPWWWPpd.",
+            ".CCcCCCCCCCC.",
+            "LPPpPPPmmmmmm",
+            "LqqPPPmmmmmmm",
+            "LqqPPPPmmmmmm",
+            "LPpPPPPPPPPpd",
+            "L.pP.PP.Pp.Pd"
+          ]
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [17, 15, 5],
+    "squash": [17, 13, 5],
+    "stretch": [17, 16, 5],
+    "tall": [17, 16, 5],
+    "side": [13, 15, 5],
+    "sideSquash": [13, 14, 5],
+    "lean": [13, 15, 5],
+    "lie": [17, 14, 0],
+    "sideLie": [13, 15, 0]
+  },
+  "outfits": ["head"],
+  "skins": {
+    "white": {
+      "colors": {"q": "#E3C79A", "e": "#DCD5CA"}
+    },
+    "gold": {
+      "colors": {"G": "#D9A92E", "g": "#A97D18", "R": "#FFF1B8"}
+    },
+    "snakeseye": {
+      "label": "Snake's eye",
+      "colors": {
+        "P": "#2F3F7A",
+        "L": "#475AA0",
+        "p": "#263465",
+        "d": "#1B264D",
+        "C": "#F3DFAE",
+        "c": "#D9C08A",
+        "q": "#5F73B8",
+        "e": "#5367AE",
+        "K": "#C79A5B",
+        "k": "#9A7238",
+        "R": "#C8323C"
+      }
+    },
+    "blossom": {
+      "label": "Cherry blossom",
+      "colors": {
+        "P": "#F3A3BC",
+        "L": "#FBC8D7",
+        "p": "#E88BA8",
+        "d": "#CC6E8E",
+        "C": "#FCDDE6",
+        "c": "#F0B4C7",
+        "q": "#FFFFFF",
+        "e": "#F9C0D0",
+        "K": "#6B4A3A",
+        "k": "#4E3429",
+        "R": "#C8406A",
+        "f": "#FFFFFF",
+        "F": "#FFE27A"
+      },
+      "extra": {
+        "front": [[11, 10, [".f", "fF"]], [4, 9, ["f"]], [10, 9, ["f"]], [12, 13, ["f"]]],
+        "side": [[7, 10, [".f"]], [3, 8, [".f", "fF"]], [6, 13, ["f"]]]
+      },
+      "body": {
+        "aura": [
+          {
+            "area": [0, 0.4, 1, 0.9],
+            "every": 900,
+            "colors": ["#FBC8D7", "#F3A3BC", "#FFFFFF"],
+            "size": [0.5, 0.9],
+            "life": 1500,
+            "rise": -5,
+            "drift": 4
+          }
+        ]
+      }
+    },
+    "bluelamp": {
+      "label": "Blue lamp",
+      "colors": {
+        "P": "#6FA8F5",
+        "L": "#A9D0FF",
+        "p": "#5790E0",
+        "d": "#3F6FBE",
+        "C": "#CDE6FF",
+        "c": "#8FBDF7",
+        "q": "#DDEFFF",
+        "e": "#A9D0FF",
+        "K": "#27335E",
+        "k": "#1A2344",
+        "B": "#5C6FA8",
+        "W": "#FFF6C2",
+        "S": "#CFE0F5",
+        "s": "#A5BFE2",
+        "R": "#27335E",
+        "G": "#4B5C96",
+        "g": "#334173",
+        "1": "#5B95E8",
+        "2": "#93C2FA",
+        "3": "#B4D8FF"
+      },
+      "eyes": {"iris": "#1B2550"},
+      "body": {
+        "flicker": {
+          "every": 160,
+          "frames": [{}, {}, {"P": "1", "L": "2", "C": "3"}, {"C": "3"}, {"P": "1", "C": "3"}]
+        }
+      }
+    },
+    "plastic": {
+      "label": "Clear plastic",
+      "colors": {
+        "P": "#BBDDEC",
+        "L": "#FFFFFF",
+        "p": "#9CC7DB",
+        "d": "#7FAFC6",
+        "C": "#DDF1F8",
+        "c": "#A9D0E1",
+        "q": "#FFFFFF",
+        "e": "#CFE8F2",
+        "K": "#6E7C87",
+        "k": "#55616B",
+        "B": "#8E9BA5",
+        "R": "#F2705A",
+        "G": "#7CC4E8",
+        "g": "#4F9CC6"
+      },
+      "opacity": {"P": 0.55, "L": 0.75, "p": 0.6, "d": 0.7, "C": 0.6, "c": 0.6, "q": 0.6}
+    }
+  },
+  "moves": {"walk": "hop", "travel": ["umbrelladrift", "gustride"], "attack": "longtongue", "sleep": "umbrellastand", "idle": ["licksurprise", "umbrellaspin", "rainshower"], "no": ["sunglasses", "chair"]}
+}

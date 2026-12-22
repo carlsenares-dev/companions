@@ -8,7 +8,7 @@
 
 import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
-import { env, startRun, wait, animate, Cancelled } from '../../engine/core.js';
+import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
 import { OUTFITS } from '../../engine/outfits.js';
@@ -19,6 +19,7 @@ import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { travelTo, arrive, generalWay } from '../../engine/travel.js';
+import { drawWindow } from '../../engine/skywindows.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns } from '../../engine/designs.js';
@@ -74,6 +75,7 @@ import { goldenTouch } from '../../engine/abilities/midastouch.js';
 import { meetLeprechaun } from '../../engine/abilities/goldvisit.js';
 import { raid } from '../../engine/abilities/binraid.js';
 import { borrow } from '../../engine/abilities/pickpocket.js';
+import { heist } from '../../engine/abilities/honeyheist.js';
 import { mixBit } from '../../engine/abilities/bitmix.js';
 import { swapDimensions } from '../../engine/abilities/flatland.js';
 import { stack as voxelStack } from '../../engine/abilities/voxelstack.js';
@@ -94,6 +96,27 @@ import { callFriend } from '../../engine/abilities/teamscall.js';
 import { sharedPage } from '../../engine/abilities/notionshare.js';
 import { coffeeBreak } from '../../engine/abilities/dukecoffee.js';
 import { remember as slonikRemember } from '../../engine/abilities/slonikmemory.js';
+import { game as dinoGame, together as dinoTogether } from '../../engine/abilities/dinogame.js';
+import { gameOver as dinoGameOver } from '../../engine/abilities/gameover.js';
+import { stopped as berryStopped } from '../../engine/abilities/berrychase.js';
+import { askedNicely } from '../../engine/abilities/turnround.js';
+import { watched as driftWatched } from '../../engine/abilities/cornerdrift.js';
+import { story, TALES } from '../../engine/abilities/storybox.js';
+import { wakes as mochaWakes, sniffed as mochaSniffed } from '../../engine/abilities/aroma.js';
+import { walkies } from '../../engine/abilities/walkthedog.js';
+import { lickAndBoo } from '../../engine/abilities/licksurprise.js';
+import { countAll } from '../../engine/abilities/countsheep.js';
+import { forecast } from '../../engine/abilities/weatherfrog.js';
+import { oops } from '../../engine/abilities/wrongsnack.js';
+import { fallInARow } from '../../engine/abilities/dominoes.js';
+import regrow from '../../engine/abilities/regrow.js';
+import knit from '../../engine/abilities/knit.js';
+import { danse } from '../../engine/abilities/dansemacabre.js';
+import { giveBack } from '../../engine/abilities/lostfound.js';
+import { tipHead } from '../../engine/abilities/headtip.js';
+import { fetchWith } from '../../engine/abilities/fetchball.js';
+import { headbunt } from '../../engine/abilities/headbunt.js';
+import { tailtap } from '../../engine/abilities/tailtap.js';
 import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
@@ -364,6 +387,7 @@ function propsSheet() {
     ['light stand', (x, y) => b(standPixels(0, 0), x, y)],
     ['light stand, lit', (x, y) => b(standPixels(1, 2), x, y)],
     ['wormhole', (x, y) => b(wormholePixels(9, 13, 1, at, 3), x, y)],
+    ['sky window', (x, y) => drawWindow({ x, y, s: S, w: 18, h: 17, hue: '#4A86E8', sky: 'day', seed: 3, disc: true, front: true, wide: 1, barAt: 0, dropAt: 0 }, at)],
     ['grappling hook', (x, y) => {
       const gx = x - 11 * S, gy = y - 10 * S, [mc, mr] = HOOK_GUN.muzzle, n = 13;
       b(HOOK_GUN.art, gx, gy);
@@ -653,6 +677,9 @@ const STRIPS = [
   { ...TRAVEL_UP, id: 'travel-jetpack', title: 'Travel: jetpack', about: 'Straps on the jetpack, the engine sputters, then it flies up.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, 'jetpack') },
   { ...TRAVEL_UP, id: 'travel-hook', title: 'Travel: grappling hook', about: 'Shoots a hook on a rope up there. It bites, the rope reels it in, swinging under the edge, and it climbs up.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, 'hook') },
   { ...TRAVEL_UP, id: 'travel-wormhole', title: 'Travel: wormhole', about: 'Throws a disc that opens a wormhole, and a matching one opens up there. It spins in, spins out of the other, and both close.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, 'wormhole') },
+  { id: 'travel-skywindows', title: 'Travel: sky windows', S: 2, w: 150, h: 72, frames: 16, wrap: 4, start: ['floor', 16], blocks: [[114, 148, 18]], cast: ['clawd', 'chrome', 'snowman', 'ghost'],
+    about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
+    run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
@@ -924,6 +951,16 @@ const STRIPS = [
     rows: ds => [{ design: ds.cursor, label: 'Clicks on\na friend', with: [{ design: ds.bit, start: ['floor', 52] }] },
       { design: ds.cursor, label: 'Picks up\na small one', setup: me => { me.stripLift = true; }, with: [{ design: ds.bit, start: ['floor', 52] }] }],
     run: (g, w, [other]) => clickOn(g, other, g.me.stripLift ? 'lift' : 'click') },
+  // Dino's game (abilities/dinogame.js): with a friend pressing space or cheering, on its own in the
+  // skins that bring a prize into it, and going down the same way in a duel (abilities/gameover.js).
+  { ...DUEL, id: 'dino-game', title: 'Dino\'s game', S: 2, w: 160, h: 60, start: ['floor', 50], cast: ['dino', 'bit', 'clawd'],
+    about: 'Now and then Dino plays its game where it stands: the ground rolls by, cacti pop up and it jumps them, it ducks under a pterodactyl, and sometimes it\'s GAME OVER. A friend may join in: it says "No internet" and presses space for every jump (and again after a GAME OVER, to start over), or watches and cheers each one. A skin can bring a prize along, and Dino runs right into it: a cake, a big bone, a watering can. Beaten in a duel, it goes down the same way: GAME OVER, and it\'s gone until it\'s back.',
+    rows: ds => [
+      { design: ds.dino, label: 'Bit\npresses space', setup: me => { me.stripPlay = { mode: 'press', crash: true }; }, with: [{ design: ds.bit, start: ['floor', 12] }] },
+      { design: ds.dino, label: 'Clawd\ncheers', setup: me => { me.stripPlay = { mode: 'cheer', crash: false }; }, with: [{ design: ds.clawd, start: ['floor', 12] }] },
+      ...['birthday', 'fossil', 'cactus'].map(key => ({ design: ds.dino, label: ds.dino.skins[key].label, setup: me => { me.look = lookFor(me.design, key); me.stripPlay = { crash: false }; } })),
+      { design: ds.dino, label: 'Beaten in\na duel', setup: me => { me.stripPlay = { beaten: true }; } }],
+    run: (g, w, [other]) => (other ? dinoTogether(g, other, g.me.stripPlay) : g.me.stripPlay.beaten ? dinoGameOver(g) : dinoGame(g, g.me.stripPlay)) },
   // The Android robot and Tux, old friends (abilities/highfive.js).
   { ...DUEL, id: 'android-tux', title: 'The Android robot and Tux', S: 3, w: 100, h: 40, start: ['floor', 26], cast: ['android', 'tux'],
     about: 'Android runs on Linux, so the Android robot and Tux are old friends. When it finds Tux on screen, it calls him over: Tux comes up beside it, they face each other and jump for a high five, stars bursting between their hands, then both turn to you with a hand up. Now and then they just wave to each other from where they are, and a heart floats up between them.',
@@ -968,13 +1005,179 @@ const STRIPS = [
     rows: ds => [{ design: ds.kitsune, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 74] }] },
       { design: ds.kitsune, label: 'With the\nUnicorn', with: [{ design: ds.unicorn, start: ['floor', 74] }] }],
     run: (g, w, [other]) => leafTrick(g, other) },
-  // Ringo the raccoon raiding Binny (abilities/binraid.js) and "borrowing" from a friend
-  // (abilities/pickpocket.js).
-  { ...DUEL, id: 'raccoon-friends', title: 'Ringo with Binny and a friend', S: 2, w: 150, h: 60, frames: 12, start: ['floor', 24], cast: ['raccoon', 'recycle-bin', 'clawd'],
-    about: 'Ringo the raccoon tiptoes over to Binny, hops onto his rim and dives in; Binny rocks while crumpled paper, an apple core and a fish bone fly out, and up pops Ringo with a banana peel on its head. It sneaks up beside a friend looking the other way and "borrows" its hat or something shiny, hides it behind its back, and hands it back when it\'s caught.',
+  // Ringo the raccoon raiding Binny (abilities/binraid.js), "borrowing" from a friend
+  // (abilities/pickpocket.js) and sneaking off with the bee's honey (abilities/honeyheist.js).
+  { ...DUEL, id: 'raccoon-friends', title: 'Ringo with Binny, a friend and the bee', S: 2, w: 150, h: 60, frames: 12, start: ['floor', 24], cast: ['raccoon', 'recycle-bin', 'clawd', 'bee'],
+    about: 'Ringo the raccoon tiptoes over to Binny, hops onto his rim and dives in; Binny rocks while crumpled paper, an apple core and a fish bone fly out, and up pops Ringo with a banana peel on its head. It sneaks up beside a friend looking the other way and "borrows" its hat or something shiny, hides it behind its back, and hands it back when it\'s caught. And it tiptoes off with the bee\'s honey jar while the bee hums with her eyes shut; she finds it gone, spots Ringo, and comes over to share it.',
     rows: ds => [{ design: ds.raccoon, label: 'Raiding\nBinny', with: [{ design: ds['recycle-bin'], start: ['floor', 80] }] },
-      { design: ds.raccoon, label: 'Borrowing', with: [{ design: ds.clawd, start: ['floor', 80] }] }],
-    run: (g, w, [other]) => (other.me.design.id === 'recycle-bin' ? raid(g, other) : borrow(g, other)) },
+      { design: ds.raccoon, label: 'Borrowing', with: [{ design: ds.clawd, start: ['floor', 80] }] },
+      { design: ds.raccoon, label: 'The bee\'s\nhoney', with: [{ design: ds.bee, start: ['floor', 90] }] }],
+    run: (g, w, [other]) => {
+      const id = other.me.design.id;
+      return id === 'recycle-bin' ? raid(g, other) : id === 'bee' ? heist(g, other) : borrow(g, other);
+    } },
+  // Camelia: her beam (abilities/rainbowbeam.js), her wing colors (abilities/colorcycle.js) and a ride on a friend's
+  // head (abilities/hitchhike.js). Bloop: its flash of light (abilities/dazzle.js), a hug (abilities/bighug.js) and
+  // the rain (abilities/rainshower.js).
+  { ...DUEL, id: 'camelia-moves', title: 'Camelia', w: 116, h: 48, frames: 12, wrap: 6, cast: ['camelia', 'clawd'],
+    about: 'A beam in the colors of her wings turns a bug into a butterfly that flutters away. She tries on one color of wings after another, then all of them at once. A friend comes over, she settles on its head and rides along.',
+    rows: ds => [{ design: ds.camelia, label: 'A bug becomes\na butterfly' },
+      { design: ds.camelia, label: 'Trying on\ncolors', setup: me => { me.stripIdle = 'colorcycle'; } },
+      { design: ds.camelia, label: 'A ride on\nClawd', with: [{ design: ds.clawd, start: ['floor', 60] }] }],
+    run: (g, w, [other]) => (other ? snailRide(g, other, floorSpot(84, w))
+      : g.me.stripIdle ? ability(g.me.stripIdle).idle(g) : acts.pestFight(g, g.me.anchor, 'bug')) },
+  { ...DUEL, id: 'bloop-moves', title: 'Bloop', w: 90, h: 44, frames: 12, wrap: 6, cast: ['jellyfish', 'clawd'],
+    about: 'A flash of its light dazzles a bug. It drifts over to a friend and hugs them with all its tentacles. It beams in the rain.',
+    rows: ds => [{ design: ds.jellyfish, label: 'Dazzling\na bug' },
+      { design: ds.jellyfish, label: 'A hug for\nClawd', with: [{ design: ds.clawd, start: ['floor', 64] }] },
+      { design: ds.jellyfish, label: 'In the rain', setup: me => { me.stripIdle = 'rainshower'; } }],
+    run: (g, w, [other]) => (other ? octoHug(g, other)
+      : g.me.stripIdle ? ability(g.me.stripIdle).idle(g) : acts.pestFight(g, g.me.anchor, 'bug')) },
+  // Koro and the hut on chicken legs: what they do with a friend, and the hut's legs from a window down.
+  { ...ACT, id: 'koro-berry', title: 'Koro: a friend stops the berry', S: 4, w: 100, h: 40, frames: 12, wrap: 4,
+    start: ['floor', 22], cast: ['koro', 'clawd'],
+    about: 'The berry rolls away as Koro bites, but a friend stands in its way. The friend nudges it back, and for once Koro gets it. They share a heart over it.',
+    rows: ds => [{ design: ds.koro, label: 'With\nClawd', with: [{ design: ds.clawd, start: ['floor', 82] }] }],
+    run: (g, w, [friend]) => berryStopped([g, friend]) },
+  { ...ACT, id: 'hut-asked-nicely', title: 'Izbushka: asked nicely', S: 4, w: 100, h: 58, frames: 12, wrap: 4,
+    start: ['floor', 32], cast: ['chicken-hut', 'clawd'],
+    about: 'The hut turns its back and huffs. A friend comes over and says the words from the tale, and round it turns, its window blazing.',
+    rows: ds => [{ design: ds['chicken-hut'], label: 'With\nClawd', with: [{ design: ds.clawd, start: ['floor', 86] }] }],
+    run: (g, w, [friend]) => askedNicely([g, friend]) },
+  // Anansi telling both his tales to friends (abilities/storybox.js).
+  { ...DUEL, id: 'anansi-story', title: 'Anansi tells a story', S: 3, w: 110, h: 46, frames: 12, start: ['floor', 34], cast: ['anansi', 'clawd', 'bit'],
+    about: 'Anansi puts his golden box down and opens it, friends come over, and a tale rises out of its light, one little picture at a time: how he won the stories from the Sky God (the python, the hornets, the leopard), and the pot of all the wisdom there is, which he drops, so that everybody has a little.',
+    rows: ds => ['How he won\nthe stories', 'The pot of\nwisdom'].map((label, i) => ({ design: ds.anansi, label, setup: me => { me.tale = i; },
+      with: [{ design: ds.clawd, start: ['floor', 98] }, { design: ds.bit, start: ['floor', 11] }] })),
+    run: (g, w, friends) => story([g, ...friends], TALES[g.me.tale], { side: 1, x: 54 * w.S, ledge: FLOOR, dx: 54 * w.S - FLOOR.geom().x1 }) },
+  // Corner drifting about like the screen saver it is (abilities/cornerdrift.js). It starts where its
+  // own way leads into the corner, or just past it.
+  { ...DUEL, id: 'corner-drift', title: 'Corner drifts, and hits the corner', S: 3, w: 110, h: 64, frames: 12, cast: ['corner', 'clawd', 'bit'],
+    about: 'Corner drifts off in straight diagonals and takes on a new color at every edge it touches. Friends stop to watch. When its own corner meets the corner of the screen exactly, there\'s confetti, that corner of it turns gold and everyone cheers. Two pixels off is only "So close."',
+    rows: ds => [{ design: ds.corner, label: 'An exact\nhit', start: 16 }, { design: ds.corner, label: 'A near\nmiss', start: 18 }].map(row => ({ ...row,
+      setup: me => { me.driftFrom = row.start; }, with: [{ design: ds.clawd, start: ['floor', 46] }, { design: ds.bit, start: ['floor', 66] }] })),
+    run: async (g, w, friends) => {
+      const me = g.me, at = { ledge: FLOOR, dx: me.driftFrom * w.S, rest: 'stand' };
+      arrive(me, at);
+      const area = { l: 0, r: w.w, t: 0, b: floorY() }, to = { x: -1, y: -1 };
+      await driftWatched([g, ...friends], { to, ms: 9000, area });
+    } },
+  // The Wolpertinger and Mocha.
+  { ...ACT, id: 'camera-shy', title: 'The Wolpertinger: camera shy', S: 5, w: 74, h: 42, frames: 18, wrap: 6, start: ['floor', 40], cast: ['wolpertinger'],
+    about: 'A camera finds it and it freezes; at the click it\'s in the bush. The picture develops: a brown blur. Two antlers come up like twigs, it peeks over the leaves and hops back out, pleased.',
+    rows: ds => [{ design: ds.wolpertinger, label: '' }], run: g => ability('camerashy').idle(g) },
+  { ...ACT, id: 'camera-shy-ledge', title: 'The Wolpertinger: camera shy, with no room for a bush', S: 5, w: 44, h: 48, frames: 9, start: [0, 22], blocks: [[10, 34, 12]], cast: ['wolpertinger'],
+    about: 'On a narrow edge it\'s simply gone at the click, and after a while it\'s back.',
+    rows: ds => [{ design: ds.wolpertinger, label: '' }], run: g => ability('camerashy').idle(g) },
+  { ...ACT, id: 'mocha-aroma', title: 'Mocha: the smell of coffee', S: 4, w: 100, h: 46, frames: 12, wrap: 6, start: ['floor', 22], cast: ['coffee', 'clawd', 'wolpertinger'],
+    about: 'The scent twines across to a sleeper and in under its nose: awake, with a heart. A friend who\'s up follows it over for a sniff and hops for joy.',
+    rows: ds => [{ design: ds.coffee, label: 'Wakes\na sleeper', setup: me => { me.wakesOne = true; }, with: [{ design: ds.clawd, start: ['floor', 78] }] },
+      { design: ds.coffee, label: 'Draws\na friend', with: [{ design: ds.wolpertinger, start: ['floor', 78] }] }],
+    run: async (g, w, [other]) => {
+      if (!g.me.wakesOne) return mochaSniffed(g, other);
+      const o = other.me, nap = acts.sleep(other, () => o.wakeRequest, { minMs: 0, bed: false });
+      while (!o.sleeping) await tick(g);
+      await Promise.all([mochaWakes(g, o), nap]);
+    } },
+  { ...ACT, id: 'mocha-refill', title: 'Mocha: gone cold, and a refill', S: 5, w: 52, h: 50, frames: 16, wrap: 8, start: ['floor', 22], cast: ['coffee'],
+    about: 'One last wisp, and it\'s cold and grumpy. A pot tips over it and pours; its eyes go wide, the steam billows, and it hops.',
+    rows: ds => [{ design: ds.coffee, label: '' }], run: g => ability('refill').idle(g) },
+  { ...ACT, id: 'mocha-splash', title: 'Mocha: a splash of hot coffee', S: 4, w: 64, h: 36, frames: 16, wrap: 8, start: ['floor', 16], cast: ['coffee'],
+    about: 'Back it tips, then forward, and a slosh of coffee flies over the rim and comes down on the bug.',
+    rows: ds => [{ design: ds.coffee, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('coffeesplash').attack(g, mite); } } },
+  // The Kasa-obake's prank on a friend, its umbrella tricks (abilities/licksurprise.js, umbrellaspin.js,
+  // umbrelladrift.js, gustride.js) and its nap in an umbrella stand (umbrellastand.js).
+  { ...ACT, id: 'kasa-prank', title: 'Kasa-obake: a lick and a boo', S: 3, w: 84, h: 40, frames: 16, wrap: 8, start: ['floor', 16], cast: ['kasa-obake', 'clawd', 'duck'],
+    about: 'It comes up behind a friend, licks it up the side with its long tongue, and as the friend turns round it springs open: "BOO!" Then they both laugh.',
+    rows: ds => ['clawd', 'duck'].map(id => ({ design: ds['kasa-obake'], label: `On\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 56] }] })),
+    run: (g, w, [friend]) => lickAndBoo(g, friend) },
+  { ...ACT, id: 'kasa-tricks', title: 'Kasa-obake: ball and stand', S: 3, w: 60, h: 46, frames: 18, wrap: 9, start: ['floor', 24], cast: ['kasa-obake'],
+    about: 'It twirls a ball on its open canopy, and it naps furled up in an umbrella stand.',
+    rows: ds => ['ball', 'nap'].map(move => ({ design: ds['kasa-obake'], label: { ball: 'Ball on the\ncanopy', nap: 'In the\nstand' }[move], setup: me => { me.trick = move; } })),
+    run: g => (g.me.trick === 'nap' ? acts.sleep(g, () => true, { minMs: 6000, bed: false }) : ability('umbrellaspin').idle(g)) },
+  { ...ACT, id: 'kasa-wind', title: 'Kasa-obake: with the wind', S: 3, w: 78, h: 74, frames: 16, wrap: 8, start: ['floor', 10], cast: ['kasa-obake'], blocks: [[40, 74, 36]],
+    about: 'A gust of wind carries it up, open wide, and it drifts back down under its own canopy.',
+    rows: ds => [{ design: ds['kasa-obake'], label: 'Up and\ndown' }],
+    run: async (g, w) => { await travelTo(blockSpot(0, 56, w), g, 'gustride'); await travelTo(floorSpot(14, w), g, 'umbrelladrift'); } },
+  // Yoyo's tricks on its string (abilities/upanddown.js, cradle.js, aroundtheworld.js, walkthedog.js).
+  { ...ACT, id: 'yoyo-updown', title: 'Yoyo: up and down', S: 3, w: 54, h: 66, frames: 16, wrap: 8, start: [0, 18], cast: ['yoyo'],
+    blocks: [[2, 24, 44]],
+    about: 'It hooks its loop over the edge, runs down its string, spins on the spot at the bottom, climbs back up, and once more.',
+    rows: ds => [{ design: ds.yoyo, label: 'Over the\nedge' }],
+    run: g => ability('upanddown').idle(g) },
+  { ...ACT, id: 'yoyo-tricks', title: 'Yoyo: tricks on the floor', S: 3, w: 54, h: 42, frames: 18, wrap: 9, start: ['floor', 27], cast: ['yoyo'],
+    about: 'Up its string to the loop in the air and down again, and rocking itself in a cradle of string.',
+    rows: ds => ['upanddown', 'cradle'].map(move => ({ design: ds.yoyo, label: { upanddown: 'Up and\ndown', cradle: 'Rock the\nbaby' }[move], setup: me => { me.trick = move; } })),
+    run: g => ability(g.me.trick).idle(g) },
+  { ...ACT, id: 'yoyo-world', title: 'Yoyo: around the world', S: 3, w: 76, h: 56, frames: 14, wrap: 7, start: ['floor', 30], cast: ['yoyo'],
+    about: 'Its loop goes up in the air and it swings round on its string, once on a short one and once more on a longer one, and at the bottom of that it hits the bug.',
+    rows: ds => [{ design: ds.yoyo, label: 'Full\ncircle' }],
+    run: g => acts.pestFight(g, g.me.anchor, 'bug') },
+  { ...ACT, id: 'yoyo-walkies', title: 'Yoyo: walk the dog', S: 2, w: 136, h: 32, frames: 16, wrap: 4, start: ['floor', 14], cast: ['yoyo', 'clawd', 'gopher'],
+    about: 'Yoyo drops its loop over a friend\'s hand and rolls ahead on its string like a dog on a leash, there and back.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.yoyo, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 40] }] })),
+    run: (g, w, [friend]) => walkies(g, friend) },
+  // The farm friends counting sheep: over the fence, one, two, three (abilities/countsheep.js).
+  { ...DUEL, id: 'counting-sheep', title: 'Nimbus counts Truffle and Clover', S: 2, w: 240, h: 62, frames: 20, wrap: 4, start: ['floor', 96], cast: ['sheep', 'pig', 'cow'],
+    about: 'When Nimbus the sheep finds Truffle the pig or Clover the cow free on the same screen, they line up behind it now and then to be counted. A little fence goes up. Nimbus hops over it, one; Truffle boings over on its curly tail, two; and Clover clears it as if it were the moon, three, and lands with a thump that makes everyone hop. Then they all shut their eyes, and the one who did the counting is asleep first.',
+    rows: ds => [{ design: ds.sheep, label: 'All three', with: [{ design: ds.pig, start: ['floor', 60] }, { design: ds.cow, start: ['floor', 24] }] },
+      { design: ds.sheep, label: 'With Clover\nonly', with: [{ design: ds.cow, start: ['floor', 200] }] }],
+    run: (g, w, others) => countAll([g, ...others]) },
+  // Domino, Lychee and Bobbin with friends: a row of dominoes, an old gill as a flower, a knitted hat
+  // (abilities/dominoes.js, regrow.js, knit.js).
+  { ...DUEL, id: 'panda-dominoes', title: 'Domino and friends fall in a row', S: 3, w: 110, h: 36, frames: 12, wrap: 4, start: ['floor', 14], cast: ['panda', 'clawd', 'bit', 'capybara'],
+    about: 'Now and then Domino the panda has friends line up beside it, winks at you and tips over into the first, who tips into the next, and down they all go like dominoes. A moment lying there, and everybody rocks back up.',
+    rows: ds => [{ design: ds.panda, label: 'With friends', with: [{ design: ds.clawd, start: ['floor', 50] }, { design: ds.bit, start: ['floor', 74] }, { design: ds.capybara, start: ['floor', 98] }] }],
+    run: (g, w, others) => fallInARow([g, ...others]) },
+  { ...DUEL, id: 'axolotl-flower', title: 'Lychee gives its old gill away', S: 3, w: 80, h: 36, frames: 12, wrap: 6, start: ['floor', 20], cast: ['axolotl', 'clawd'],
+    about: 'One of Lychee\'s feathery gills comes off. It shrugs, holds its breath and grows a new one, as axolotls do, and a friend close by gets the old one to wear as a flower.',
+    rows: ds => [{ design: ds.axolotl, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 60] }] }],
+    run: g => regrow.idle(g) },
+  { ...DUEL, id: 'spider-hat', title: 'Bobbin knits a friend a hat', S: 3, w: 80, h: 40, frames: 12, wrap: 6, start: ['floor', 22], cast: ['spider', 'clawd'],
+    about: 'Bobbin the spider knits, click, click, click, and this time it is for a friend: a woolly hat with a bobble in the colors of its socks, tossed over onto their head.',
+    rows: ds => [{ design: ds.spider, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 64] }] }],
+    run: g => knit.idle(g) },
+  // The night folk (Mortimer the zombie, Xylo the skeleton, Dollop the slime): the skeleton playing for the others
+  // to dance (abilities/dansemacabre.js), the slime giving back what someone lost (abilities/lostfound.js)
+  // and the zombie tipping his head to someone (abilities/headtip.js).
+  { ...DUEL, id: 'danse-macabre', title: 'The midnight dance', S: 3, w: 130, h: 46, frames: 15, wrap: 5, start: ['floor', 65], cast: ['skeleton', 'ghost', 'jack-o-lantern', 'zombie', 'slime'],
+    about: 'With others of the night on screen, Xylo knocks on its ribs, and over they come. It plays, every bar lighting up in its color, and they all dance: swaying, hopping on the beat, left and right together, and one great jump at the end. "Thank you!"',
+    rows: ds => [{ design: ds.skeleton, label: 'With Mallow,\nJack and\nMortimer', with: [{ design: ds.ghost, start: ['floor', 14] }, { design: ds['jack-o-lantern'], start: ['floor', 116] }, { design: ds.zombie, start: ['floor', 98] }] },
+      { design: ds.skeleton, label: 'With Dollop', with: [{ design: ds.slime, start: ['floor', 112] }] }],
+    run: (g, w, others) => danse([g, ...others]) },
+  { ...DUEL, id: 'lost-and-found', title: 'Lost and found', S: 3, w: 110, h: 40, frames: 15, wrap: 5, start: ['floor', 88], cast: ['slime', 'skeleton', 'zombie', 'clawd'],
+    about: 'Dollop slides over all sorts of things, and what someone lost stays in its tummy until they turn up. It oozes over, rummages about inside, brings it up and lays it down: "Yours?" It is. Then something else glints on the ground, and in that goes.',
+    rows: ds => [{ design: ds.slime, label: 'Xylo\'s bone', with: [{ design: ds.skeleton, start: ['floor', 36] }] },
+      { design: ds.slime, label: 'Mortimer\'s\nbutton', with: [{ design: ds.zombie, start: ['floor', 36] }] },
+      { design: ds.slime, label: 'Clawd\'s duck?', with: [{ design: ds.clawd, start: ['floor', 36] }] }],
+    run: (g, w, [other]) => giveBack(g, other) },
+  { ...ACT, id: 'head-tip', title: 'A polite greeting', S: 4, w: 60, h: 34, frames: 10, wrap: 5, start: ['floor', 18], cast: ['zombie', 'ghost'],
+    about: 'Others tip their hats. Mortimer tips his head, neck bone and all: "Good evening!"',
+    rows: ds => [{ design: ds.zombie, label: 'To Mallow', with: [{ design: ds.ghost, start: ['floor', 44] }] }],
+    run: g => tipHead(g, 1) },
+  // The dog, the cat and the fox with a friend (abilities/fetchball.js, headbunt.js, tailtap.js), and the
+  // fox in the Gingerbread Man's old tale (foxride.js).
+  { ...DUEL, id: 'dog-fetch', title: 'Barley plays fetch', S: 2, w: 150, h: 46, frames: 24, wrap: 6, start: ['floor', 60], cast: ['dog', 'clawd'],
+    about: 'Barley brings a friend its red ball, puts it down at their feet, sits and looks up at them, tail sweeping. They throw it, it tears off after it and brings it back. The next throw is a trick: off it runs, and the ball never left. It looks for it everywhere, looks back with its head on one side, and then it is thrown after all.',
+    rows: ds => [{ design: ds.dog, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 30] }] }],
+    run: (g, w, [other]) => fetchWith(g, other) },
+  { ...DUEL, id: 'cat-friend', title: 'Pudding likes you', S: 3, w: 100, h: 40, start: ['floor', 26], cast: ['cat', 'clawd'],
+    about: 'Pudding strolls up to a friend and rubs along them, back and forth, tail up, purring, and they go soft. The moment they reach out to pet it, it has had enough and strolls off to sit with its back to them.',
+    rows: ds => [{ design: ds.cat, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 50] }] }],
+    run: (g, w, [other]) => headbunt(g, other) },
+  { ...DUEL, id: 'fox-tailtap', title: 'Paprika\'s oldest trick', S: 3, w: 90, h: 40, start: ['floor', 26], cast: ['fox', 'clawd', 'dog'],
+    about: 'Paprika stands next to a friend, looking the other way, and taps them on their far shoulder with the tip of its long tail. They look round: nobody there. Again. The third time they look the right way, and both laugh.',
+    rows: ds => ['clawd', 'dog'].map(id => ({ design: ds.fox, label: `With ${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 56] }] })),
+    run: (g, w, [other]) => tailtap(g, other) },
+  { ...ACT, id: 'critter-naps', title: 'Barley, Pudding and Paprika asleep', w: 44, h: 30, frames: 10, start: ['floor', 20], cast: ['dog', 'cat', 'fox'], longest: 60000,
+    about: 'A longer nap than their moves show. Barley turns round and round, flops down and dreams of its ball, legs running and tail thumping. Pudding pours itself into a bowl, its tail hanging out. Paprika curls up under its tail while the snow settles on it, and shakes it off.',
+    rows: ds => [ds.dog, ds.cat, ds.fox].map(design => ({ design, label: design.name })),
+    run: g => acts.sleep(g, () => true, { minMs: 11000, bed: 'no' }) },
+  { ...DUEL, id: 'fox-gingerbread', title: 'Paprika and the Gingerbread Man', S: 2, w: 200, h: 56, frames: 16, wrap: 8, start: ['floor', 40], cast: ['gingerbread', 'fox'],
+    about: 'The old tale with the fox it was told about: a river wells up in the Gingerbread Man\'s way, Paprika offers him a ride, and at the far side he is off its nose with a somersault just before the snap.',
+    rows: ds => [{ design: ds.gingerbread, label: 'The fox', with: [{ design: ds.fox, start: ['floor', 12] }] }],
+    run: (g, w, [fox]) => foxRide(g, fox) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
 ];

@@ -1,0 +1,937 @@
+{
+  "id": "dino",
+  "name": "Dino",
+  "group": "Mascots",
+  "about": "A small gray T-Rex with very short arms, drawn after the T-Rex of Chrome's offline game. It still plays that game, right where it stands: the ground rolls by, it jumps the cacti, ducks under a pterodactyl, and sometimes it's GAME OVER. A friend nearby presses space for it. When its nose itches, its arms are too short to reach it.",
+  "body": {
+    "kind": "art",
+    "faces": "right",
+    "art": [
+      "...........GGGGGGGG.",
+      "..........GGGGGGGGGG",
+      "..........GGWGGGGGGG",
+      "..........GGGGGGGGGG",
+      "..........GGGGGGGGGG",
+      "..........GGGGGGGGGG",
+      "..........GGGGG.....",
+      "..........GGGGGGGG..",
+      "G........GGGGG......",
+      "G.......GGGGGG......",
+      "GG....GGGGGGGGG.....",
+      "GGG..GGGGGGGGG......",
+      "GGGGGGGGGGGGGG......",
+      "GGGGGGGGGGGGGG......",
+      ".GGGGGGGGGGGG.......",
+      "..GGGGGGGGGGG.......",
+      "...GGGGGGGGG........",
+      "....GGGGGGG.........",
+      ".....GGG.GG.........",
+      ".....GG...G.........",
+      ".....G....G.........",
+      ".....GG...GG........"
+    ],
+    "palette": {
+      "G": "#535353",
+      "W": "#FFFFFF",
+      "K": "#323232"
+    },
+    "main": "G",
+    "eyes": {
+      "style": "none",
+      "at": [
+        [
+          12,
+          2
+        ]
+      ],
+      "closed": {
+        "W": "G"
+      },
+      "wide": "dead"
+    },
+    "arms": {
+      "style": "block",
+      "row": 10,
+      "at": 5,
+      "width": 1,
+      "length": 2,
+      "art": [
+        ".",
+        "."
+      ],
+      "artR": [
+        "G",
+        "G"
+      ]
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [
+        10,
+        19
+      ],
+      "top": 0
+    },
+    "variants": {
+      "run1": {
+        "art": [
+          "...........GGGGGGGG.",
+          "..........GGGGGGGGGG",
+          "..........GGWGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGG.....",
+          "..........GGGGGGGG..",
+          "G........GGGGG......",
+          "G.......GGGGGG......",
+          "GG....GGGGGGGGG.....",
+          "GGG..GGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          ".GGGGGGGGGGGG.......",
+          "..GGGGGGGGGGG.......",
+          "...GGGGGGGGG........",
+          "....GGGGGGG.........",
+          ".....GGG..GGG.......",
+          ".....GG.............",
+          ".....G..............",
+          ".....GG............."
+        ]
+      },
+      "run2": {
+        "art": [
+          "...........GGGGGGGG.",
+          "..........GGGGGGGGGG",
+          "..........GGWGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGG.....",
+          "..........GGGGGGGG..",
+          "G........GGGGG......",
+          "G.......GGGGGG......",
+          "GG....GGGGGGGGG.....",
+          "GGG..GGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          ".GGGGGGGGGGGG.......",
+          "..GGGGGGGGGGG.......",
+          "...GGGGGGGGG........",
+          "....GGGGGGG.........",
+          ".....GG..GG.........",
+          "......GG..G.........",
+          "..........G.........",
+          "..........GG........"
+        ]
+      },
+      "dead": {
+        "art": [
+          "...........GGGGGGGG.",
+          "..........GGGGGGGGGG",
+          "..........GGWWWGGGGG",
+          "..........GGWGWGGGGG",
+          "..........GGWWWGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGGGG",
+          "..........GGGGGGGG..",
+          "G........GGGGG......",
+          "G.......GGGGGG......",
+          "GG....GGGGGGGGG.....",
+          "GGG..GGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          "GGGGGGGGGGGGGG......",
+          ".GGGGGGGGGGGG.......",
+          "..GGGGGGGGGGG.......",
+          "...GGGGGGGGG........",
+          "....GGGGGGG.........",
+          ".....GGG.GG.........",
+          ".....GG...G.........",
+          ".....G....G.........",
+          ".....GG...GG........"
+        ]
+      },
+      "duck": {
+        "art": [
+          "G..................GGGGGGGG.",
+          "GGG....GGGGGGGGG..GGGGGGGGGG",
+          "GGGGGGGGGGGGGGGGGGGGWGGGGGGG",
+          ".GGGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "..GGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "...GGGGGGGGGGGGGGGGGGGGGGGGG",
+          "....GGGGGGGGGGGGGGGGGGG.....",
+          ".....GGGGGGGGGGGG..GGGGGGG..",
+          "......GGGGGG...G............",
+          "......G..GGG...GG...........",
+          "......GG.GG.................",
+          ".........G..................",
+          ".........GG................."
+        ],
+        "eyes": [
+          [
+            20,
+            2
+          ]
+        ],
+        "head": {
+          "cols": [
+            18,
+            27
+          ],
+          "top": 0
+        },
+        "arms": false
+      },
+      "duck2": {
+        "art": [
+          "G..................GGGGGGGG.",
+          "GGG....GGGGGGGGG..GGGGGGGGGG",
+          "GGGGGGGGGGGGGGGGGGGGWGGGGGGG",
+          ".GGGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "..GGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "...GGGGGGGGGGGGGGGGGGGGGGGGG",
+          "....GGGGGGGGGGGGGGGGGGG.....",
+          ".....GGGGGGGGGGGG..GGGGGGG..",
+          "......GGGGGG...G............",
+          "......GGG..GG..GG...........",
+          "......GG....................",
+          "......G.....................",
+          "......GG...................."
+        ],
+        "eyes": [
+          [
+            20,
+            2
+          ]
+        ],
+        "head": {
+          "cols": [
+            18,
+            27
+          ],
+          "top": 0
+        },
+        "arms": false
+      },
+      "lie": {
+        "art": [
+          "G..................GGGGGGGG.",
+          "GGG....GGGGGGGGG..GGGGGGGGGG",
+          "GGGGGGGGGGGGGGGGGGGGKKGGGGGG",
+          ".GGGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "..GGGGGGGGGGGGGGGGGGGGGGGGGG",
+          "...GGGGGGGGGGGGGGGGGGGGGGGGG",
+          "....GGGGGGGGGGGGGGGGGGG.....",
+          ".....GGGGGGGGGGGG..GGGGGGG..",
+          "......GGGGGGG..GG..........."
+        ],
+        "eyes": [],
+        "head": {
+          "cols": [
+            18,
+            27
+          ],
+          "top": 0
+        },
+        "arms": false
+      }
+    },
+    "side": {
+      "eyes": [
+        [
+          12,
+          2
+        ]
+      ],
+      "armCol": 15,
+      "back": {
+        "col": 8,
+        "rows": [
+          8,
+          13
+        ]
+      },
+      "head": {
+        "cols": [
+          10,
+          19
+        ],
+        "top": 0
+      },
+      "variants": {
+        "duck": {
+          "eyes": [
+            [
+              20,
+              2
+            ]
+          ],
+          "head": {
+            "cols": [
+              18,
+              27
+            ],
+            "top": 0
+          },
+          "arms": false
+        },
+        "duck2": {
+          "eyes": [
+            [
+              20,
+              2
+            ]
+          ],
+          "head": {
+            "cols": [
+              18,
+              27
+            ],
+            "top": 0
+          },
+          "arms": false
+        },
+        "lie": {
+          "eyes": [],
+          "head": {
+            "cols": [
+              18,
+              27
+            ],
+            "top": 0
+          },
+          "arms": false
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [
+      20,
+      22,
+      0
+    ],
+    "squash": [
+      20,
+      22,
+      0
+    ],
+    "stretch": [
+      20,
+      22,
+      0
+    ],
+    "tall": [
+      20,
+      22,
+      0
+    ],
+    "side": [
+      20,
+      22,
+      0
+    ],
+    "sideSquash": [
+      20,
+      22,
+      0
+    ],
+    "lean": [
+      20,
+      22,
+      0
+    ],
+    "lie": [
+      20,
+      22,
+      0
+    ],
+    "sideLie": [
+      20,
+      22,
+      0
+    ]
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "runner",
+    "hop": "runner",
+    "travel": [
+      "endlessrun",
+      "bigjump"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "dinostomp",
+    "sleep": "flatnap",
+    "idle": [
+      "dinogame",
+      "tinyarms",
+      "nightfall"
+    ]
+  },
+  "fight": {
+    "fall": "gameover"
+  },
+  "skins": {
+    "night": {
+      "label": "Night mode",
+      "colors": {
+        "G": "#ACACAC",
+        "W": "#1F1F1F",
+        "K": "#E2E2E2"
+      },
+      "body": {
+        "aura": [
+          {
+            "area": [
+              -0.5,
+              -0.6,
+              1.5,
+              0.35
+            ],
+            "every": 650,
+            "colors": [
+              "#FFF2B0",
+              "#F2D46A"
+            ],
+            "size": [
+              0.45,
+              0.7
+            ],
+            "life": 900,
+            "rise": 0,
+            "drift": 0,
+            "fade": 0.9
+          }
+        ]
+      }
+    },
+    "birthday": {
+      "label": "Birthday",
+      "wear": {
+        "head": "party"
+      },
+      "colors": {
+        "F": "#FFD23A",
+        "R": "#FF5A7A",
+        "P": "#FF9CC8",
+        "C": "#B5733A",
+        "c": "#8A5228",
+        "S": "#FFFFFF"
+      },
+      "items": {
+        "cake": {
+          "art": [
+            ".F.",
+            ".R.",
+            "PPP",
+            "CCC"
+          ],
+          "grip": [
+            -1,
+            3
+          ]
+        },
+        "prize": {
+          "art": [
+            "....F....",
+            "....R....",
+            "....R....",
+            ".PPPPPPP.",
+            "PPSPPPSPP",
+            "PPPPSPPPP",
+            "CCCCCCCCC",
+            "CCCCCCCCC",
+            "ccccccccc"
+          ],
+          "grip": [
+            4,
+            8
+          ]
+        }
+      },
+      "body": {
+        "arms": {
+          "grip": "cake",
+          "wrist": -1.5708,
+          "upright": true,
+          "rest": 1.5708
+        }
+      }
+    },
+    "fossil": {
+      "label": "Fossil",
+      "colors": {
+        "G": "#5A4A3E",
+        "B": "#E8D5A9",
+        "b": "#BFA36F",
+        "W": "#FFC24A",
+        "K": "#33291F"
+      },
+      "items": {
+        "prize": {
+          "art": [
+            "BB.......BB",
+            "BBBBBBBBBBB",
+            ".BBBBBBBBB.",
+            "BbbbbbbbbbB",
+            "bb.......bb"
+          ],
+          "grip": [
+            5,
+            4
+          ]
+        }
+      },
+      "body": {
+        "art": [
+          "...........GBBBBBBG.",
+          "..........GBBBBBBBBG",
+          "..........BGWGBBBBGB",
+          "..........BBGGBBBBBB",
+          "..........GBBBBBBBBB",
+          "..........GGBGBGBGBG",
+          "..........GBGGG.....",
+          "..........GBBBBBBB..",
+          "B........GGBGG......",
+          "B.......GGBBGG......",
+          "GB....GGGBBGGGG.....",
+          "GBG..GGGBBGBGB......",
+          "GGBGGGBBGBGBGB......",
+          "GGGBBBBGBGBGBG......",
+          ".GGGGBBGBGBGG.......",
+          "..GGGBBGGBGGG.......",
+          "...GGBGGGGBG........",
+          "....GBGGGBG.........",
+          ".....BBG.BG.........",
+          ".....BG...B.........",
+          ".....B....B.........",
+          ".....BB...BB........"
+        ],
+        "variants": {
+          "run1": {
+            "art": [
+              "...........GBBBBBBG.",
+              "..........GBBBBBBBBG",
+              "..........BGWGBBBBGB",
+              "..........BBGGBBBBBB",
+              "..........GBBBBBBBBB",
+              "..........GGBGBGBGBG",
+              "..........GBGGG.....",
+              "..........GBBBBBBB..",
+              "B........GGBGG......",
+              "B.......GGBBGG......",
+              "GB....GGGBBGGGG.....",
+              "GBG..GGGBBGBGB......",
+              "GGBGGGBBGBGBGB......",
+              "GGGBBBBGBGBGBG......",
+              ".GGGGBBGBGBGG.......",
+              "..GGGBBGGBGGG.......",
+              "...GGBGGGGBG........",
+              "....GBGGGBG.........",
+              ".....BBG..BBB.......",
+              ".....BG.............",
+              ".....B..............",
+              ".....BB............."
+            ]
+          },
+          "run2": {
+            "art": [
+              "...........GBBBBBBG.",
+              "..........GBBBBBBBBG",
+              "..........BGWGBBBBGB",
+              "..........BBGGBBBBBB",
+              "..........GBBBBBBBBB",
+              "..........GGBGBGBGBG",
+              "..........GBGGG.....",
+              "..........GBBBBBBB..",
+              "B........GGBGG......",
+              "B.......GGBBGG......",
+              "GB....GGGBBGGGG.....",
+              "GBG..GGGBBGBGB......",
+              "GGBGGGBBGBGBGB......",
+              "GGGBBBBGBGBGBG......",
+              ".GGGGBBGBGBGG.......",
+              "..GGGBBGGBGGG.......",
+              "...GGBGGGGBG........",
+              "....GBGGGBG.........",
+              ".....BG..BB.........",
+              "......BG..B.........",
+              "..........B.........",
+              "..........BB........"
+            ]
+          },
+          "dead": {
+            "art": [
+              "...........GBBBBBBG.",
+              "..........GBBBBBBBBG",
+              "..........BGWWWGBBGB",
+              "..........BGWGWGBBBB",
+              "..........GGWWWGBBBB",
+              "..........GGBBBBBBBB",
+              "..........GBGBGBGBGB",
+              "..........GBBBBBBB..",
+              "B........GGBGG......",
+              "B.......GGBBGG......",
+              "GB....GGGBBGGGG.....",
+              "GBG..GGGBBGBGB......",
+              "GGBGGGBBGBGBGB......",
+              "GGGBBBBGBGBGBG......",
+              ".GGGGBBGBGBGG.......",
+              "..GGGBBGGBGGG.......",
+              "...GGBGGGGBG........",
+              "....GBGGGBG.........",
+              ".....BBG.BG.........",
+              ".....BG...B.........",
+              ".....B....B.........",
+              ".....BB...BB........"
+            ]
+          },
+          "duck": {
+            "art": [
+              "B..................GBBBBBBG.",
+              "GBG....GGGGGGGGG..GBBBBBBBBG",
+              "GGBBBBBBBBBBBBBBBBBBWGBBBBGB",
+              ".GGGGGBGBGBGBGGGGGBBGGBBBBBB",
+              "..GGGGBGBGBGBGGGGGGBBBBBBBBB",
+              "...GGGBGBGBGBGGGGGGGBGBGBGBG",
+              "....GGGBGBGBGGGGGGGBGGG.....",
+              ".....GBGGGGGGGGGG..BBBBBBB..",
+              "......BGGGBG...B............",
+              "......B..GBG...BB...........",
+              "......BB.BG.................",
+              ".........B..................",
+              ".........BB................."
+            ],
+            "eyes": [
+              [
+                20,
+                2
+              ]
+            ],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          },
+          "duck2": {
+            "art": [
+              "B..................GBBBBBBG.",
+              "GBG....GGGGGGGGG..GBBBBBBBBG",
+              "GGBBBBBBBBBBBBBBBBBBWGBBBBGB",
+              ".GGGGGBGBGBGBGGGGGBBGGBBBBBB",
+              "..GGGGBGBGBGBGGGGGGBBBBBBBBB",
+              "...GGGBGBGBGBGGGGGGGBGBGBGBG",
+              "....GGGBGBGBGGGGGGGBGGG.....",
+              ".....GBGGGGGGGGGG..BBBBBBB..",
+              "......BGGGBG...B............",
+              "......BBG..BB..BB...........",
+              "......BG....................",
+              "......B.....................",
+              "......BB...................."
+            ],
+            "eyes": [
+              [
+                20,
+                2
+              ]
+            ],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          },
+          "lie": {
+            "art": [
+              "B..................GBBBBBBG.",
+              "GBG....GGGGGGGGG..GBBBBBBBBG",
+              "GGBBBBBBBBBBBBBBBBBBKKBBBBGB",
+              ".GGGGGBGBGBGBGGGGGBBGGBBBBBB",
+              "..GGGGBGBGBGBGGGGGGBBBBBBBBB",
+              "...GGGBGBGBGBGGGGGGGBGBGBGBG",
+              "....GGGBGBGBGGGGGGGBGGG.....",
+              ".....GBGGGGGGGGGG..BBBBBBB..",
+              "......BBBGBBB..BB..........."
+            ],
+            "eyes": [],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          }
+        },
+        "arms": {
+          "artR": [
+            "B",
+            "B"
+          ]
+        }
+      }
+    },
+    "cactus": {
+      "label": "Cactus",
+      "colors": {
+        "G": "#3E8E50",
+        "S": "#5DB468",
+        "N": "#F1F6D2",
+        "W": "#FFFFFF",
+        "K": "#235C33",
+        "P": "#FF7FB0",
+        "Y": "#FFD23A",
+        "U": "#5AA9D6",
+        "u": "#3A7CA5"
+      },
+      "extra": {
+        "front": [
+          [
+            13,
+            -2,
+            [
+              ".P.",
+              "PYP",
+              ".P."
+            ]
+          ]
+        ],
+        "side": [
+          [
+            13,
+            -2,
+            [
+              ".P.",
+              "PYP",
+              ".P."
+            ]
+          ]
+        ]
+      },
+      "items": {
+        "prize": {
+          "art": [
+            "...uuuu....",
+            "..u....u...",
+            "U.UUUUUU...",
+            "UUUUUUUUuu.",
+            ".UUUUUUU..u",
+            "..UUUUUU..u",
+            "..UUUUUUuu.",
+            "..uuuuuu..."
+          ],
+          "grip": [
+            5,
+            7
+          ]
+        }
+      },
+      "body": {
+        "art": [
+          "...........GGSGGGSG.",
+          "..........GGGSGGGSGG",
+          "..........GGWSGGGSGG",
+          "..........GGGSGGGSGG",
+          "..........GGGSGGGSGG",
+          "..........GGGSGGGSGG",
+          "..........GGGSG.....",
+          "..........GGGSGGGS..",
+          "G........SGGGS......",
+          "G.......GSGNGS......",
+          "GS....GGGSGGGSG.....",
+          "GSG..SGNGSGGGS......",
+          "GSGGGSGGGSGGGS......",
+          "GSGNGSGGGSGNGS......",
+          ".SGGGSGGGSGGG.......",
+          "..GGGSGNGSGGG.......",
+          "...GGSGGGSGG........",
+          "....GSGGGSG.........",
+          ".....SGG.SG.........",
+          ".....SG...G.........",
+          ".....S....G.........",
+          ".....SG...GN........"
+        ],
+        "variants": {
+          "run1": {
+            "art": [
+              "...........GGSGGGSG.",
+              "..........GGGSGGGSGG",
+              "..........GGWSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSG.....",
+              "..........GGGSGGGS..",
+              "G........SGGGS......",
+              "G.......GSGNGS......",
+              "GS....GGGSGGGSG.....",
+              "GSG..SGNGSGGGS......",
+              "GSGGGSGGGSGGGS......",
+              "GSGNGSGGGSGNGS......",
+              ".SGGGSGGGSGGG.......",
+              "..GGGSGNGSGGG.......",
+              "...GGSGGGSGG........",
+              "....GSGGGSG.........",
+              ".....SGG..GGG.......",
+              ".....SG.............",
+              ".....S..............",
+              ".....SG............."
+            ]
+          },
+          "run2": {
+            "art": [
+              "...........GGSGGGSG.",
+              "..........GGGSGGGSGG",
+              "..........GGWSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSG.....",
+              "..........GGGSGGGS..",
+              "G........SGGGS......",
+              "G.......GSGNGS......",
+              "GS....GGGSGGGSG.....",
+              "GSG..SGNGSGGGS......",
+              "GSGGGSGGGSGGGS......",
+              "GSGNGSGGGSGNGS......",
+              ".SGGGSGGGSGGG.......",
+              "..GGGSGNGSGGG.......",
+              "...GGSGGGSGG........",
+              "....GSGGGSG.........",
+              ".....SG..SG.........",
+              "......GN..G.........",
+              "..........G.........",
+              "..........GN........"
+            ]
+          },
+          "dead": {
+            "art": [
+              "...........GGSGGGSG.",
+              "..........GGGSGGGSGG",
+              "..........GGWWWGGSGG",
+              "..........GGWSWGGSGG",
+              "..........GGWWWGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGSGG",
+              "..........GGGSGGGS..",
+              "G........SGGGS......",
+              "G.......GSGNGS......",
+              "GS....GGGSGGGSG.....",
+              "GSG..SGNGSGGGS......",
+              "GSGGGSGGGSGGGS......",
+              "GSGNGSGGGSGNGS......",
+              ".SGGGSGGGSGGG.......",
+              "..GGGSGNGSGGG.......",
+              "...GGSGGGSGG........",
+              "....GSGGGSG.........",
+              ".....SGG.SG.........",
+              ".....SG...G.........",
+              ".....S....G.........",
+              ".....SG...GN........"
+            ]
+          },
+          "duck": {
+            "art": [
+              "G..................GGSGGGSG.",
+              "GSG....GGSGNGSGG..GGGSGGGSGG",
+              "GSGGGSGGGSGGGSGGGSGGWSGGGSGG",
+              ".SGGGSGNGSGGGSGNGSGGGSGGGSGG",
+              "..GGGSGGGSGGGSGGGSGGGSGGGSGG",
+              "...NGSGGGSGNGSGGGSGGGSGGGSGG",
+              "....GSGGGSGGGSGGGSGGGSG.....",
+              ".....SGNGSGGGSGNG..GGSGGGS..",
+              "......GGGSGG...G............",
+              "......G..SGN...GG...........",
+              "......GG.SG.................",
+              ".........S..................",
+              ".........SG................."
+            ],
+            "eyes": [
+              [
+                20,
+                2
+              ]
+            ],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          },
+          "duck2": {
+            "art": [
+              "G..................GGSGGGSG.",
+              "GSG....GGSGNGSGG..GGGSGGGSGG",
+              "GSGGGSGGGSGGGSGGGSGGWSGGGSGG",
+              ".SGGGSGNGSGGGSGNGSGGGSGGGSGG",
+              "..GGGSGGGSGGGSGGGSGGGSGGGSGG",
+              "...NGSGGGSGNGSGGGSGGGSGGGSGG",
+              "....GSGGGSGGGSGGGSGGGSG.....",
+              ".....SGNGSGGGSGNG..GGSGGGS..",
+              "......GGGSGG...G............",
+              "......GGG..NG..GG...........",
+              "......GG....................",
+              "......G.....................",
+              "......GG...................."
+            ],
+            "eyes": [
+              [
+                20,
+                2
+              ]
+            ],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          },
+          "lie": {
+            "art": [
+              "G..................GGSGGGSG.",
+              "GSG....GGSGNGSGG..GGGSGGGSGG",
+              "GSGGGSGGGSGGGSGGGSGGKKGGGSGG",
+              ".SGGGSGNGSGGGSGNGSGGGSGGGSGG",
+              "..GGGSGGGSGGGSGGGSGGGSGGGSGG",
+              "...NGSGGGSGNGSGGGSGGGSGGGSGG",
+              "....GSGGGSGGGSGGGSGGGSG.....",
+              ".....SGNGSGGGSGNG..GGSGGGS..",
+              "......GGGSGGG..GG..........."
+            ],
+            "eyes": [],
+            "head": {
+              "cols": [
+                18,
+                27
+              ],
+              "top": 0
+            },
+            "arms": false
+          }
+        }
+      }
+    }
+  }
+}

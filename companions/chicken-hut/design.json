@@ -1,0 +1,347 @@
+{
+  "id": "chicken-hut",
+  "name": "Izbushka",
+  "group": "Mythology",
+  "about": "In the Slavic fairy tales, the witch Baba Yaga lives deep in the forest in a little hut on chicken legs. This is the hut. It shows you its back until it's asked nicely (a click will do), and strides over everything on legs as long as it likes. It scratches the yard like a hen and sits down on pests.",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".........uuu.....",
+      "......SS.KKk.....",
+      ".....SSSSKkK.....",
+      "....SSsSSKKk.....",
+      "...SSSSsSSSSs....",
+      "..SsSSSSSSSsSS...",
+      ".YYYYyYYSYyYYYYy.",
+      "YYyYYYYyYYYYyYYYY",
+      "yYYyyYYyyYYyyYYyy",
+      "y.xFFFFFFFFFFFx.y",
+      ".eLFGGGGGGGGGFLe.",
+      "..lFGGGGGGGGGFl..",
+      ".eLFGGGGGGGGGFLe.",
+      "..lFgggggggggFl..",
+      ".eLfffffffffffLe.",
+      "..llllLRRRLllll..",
+      ".eLLLLLLrLLLLLLe.",
+      "..xxxxxxxxxxxxx.."
+    ],
+    "palette": {
+      "Y": "#D9A441",
+      "y": "#B07B2A",
+      "S": "#D9A441",
+      "s": "#B07B2A",
+      "L": "#A66A3C",
+      "l": "#8A542D",
+      "e": "#C98F57",
+      "x": "#5E3B20",
+      "d": "#2E1C12",
+      "F": "#F2E3C0",
+      "f": "#D9C08E",
+      "G": "#FFD55E",
+      "g": "#F5B23A",
+      "K": "#8D7B73",
+      "k": "#6E5F59",
+      "u": "#6E5F59",
+      "R": "#D8432F",
+      "r": "#A52C20",
+      "Z": "#F0B429",
+      "z": "#C98A14",
+      "w": "#FFF1D0",
+      "v": "#E3C794",
+      "H": "#FFF3B8",
+      "q": "#C77F2C",
+      "Q": "#8C4F22",
+      "n": "#4A2C1C",
+      "a": "#A8EE6E",
+      "A": "#5DBF45",
+      "b": "#F9A8E4",
+      "B": "#D55FC0",
+      "c": "#9BE0FF",
+      "C": "#4FA3E8"
+    },
+    "main": "L",
+    "paint": ["L", "l", "e", "x", "Y", "y", "S", "s"],
+    "eyes": { "style": "bead", "w": 2, "h": 2, "at": [[5, 11], [10, 11]], "iris": "#3A1E10", "white": "#A8672E" },
+    "arms": { "style": "none", "row": 13 },
+    "legs": {
+      "style": "block",
+      "cols": [2, 10],
+      "width": 5,
+      "length": 5,
+      "give": 1,
+      "art": [
+        ".www.",
+        "..Z..",
+        "..Z..",
+        ".zZz.",
+        "Z.Z.Z"
+      ],
+      "sideArt": [
+        ".www.",
+        "..Z..",
+        "..Z..",
+        "..Z..",
+        ".zZZZ"
+      ]
+    },
+    "head": { "cols": [4, 11], "top": 2 },
+    "clothesRow": 12,
+    "chimney": [10, 0],
+    "flicker": {
+      "every": 130,
+      "frames": [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        { "g": "G" },
+        { "g": "G" },
+        { "G": "H" },
+        {}
+      ]
+    },
+    "aura": [
+      {
+        "area": [0.46, 0, 0.6, 0.03],
+        "every": 420,
+        "colors": ["#D9D2CB", "#C4BBB3", "#EDE8E2"],
+        "size": [0.7, 1.2],
+        "life": 1500,
+        "rise": 5,
+        "drift": 1.6,
+        "fade": 0.7
+      }
+    ],
+    "variants": {
+      "back": {
+        "art": [
+          ".....uuu.........",
+          ".....kKK.SS......",
+          ".....KkKSSSS.....",
+          ".....kKKSSsSS....",
+          "....sSSSSsSSSS...",
+          "...SSsSSSSSSSsS..",
+          ".yYYYYyYSYYyYYYY.",
+          "YYYYyYYYYyYYYYyYY",
+          "yyYYyyYYyyYYyyYYy",
+          "y.xLLLLLLLLLLLx.y",
+          ".ellllllllllllle.",
+          "..LLLLLxxxLLLLL..",
+          ".elllllxdxllllle.",
+          "..LLLLLxxxLLLLL..",
+          ".ellllllllllllle.",
+          "..LLLLwwLwwLLLL..",
+          ".ellllwwwwwlllle.",
+          "..xxxxvwwwvxxxx.."
+        ],
+        "eyes": [],
+        "chimney": [6, 0]
+      },
+      "roost": {
+        "art": [
+          ".........uuu.....",
+          "......SS.KKk.....",
+          ".....SSSSKkK.....",
+          "....SSsSSKKk.....",
+          "...SSSSsSSSSs....",
+          "..SsSSSSSSSsSS...",
+          ".YYYYyYYSYyYYYYy.",
+          "YYyYYYYyYYYYyYYYY",
+          "yYYyyYYyyYYyyYYyy",
+          "y.xFFFFFFFFFFFx.y",
+          ".eLFGGGGGGGGGFLe.",
+          "..lFGGGGGGGGGFl..",
+          ".eLFGGGGGGGGGFLe.",
+          "..lFgggggggggFl..",
+          ".eLfffffffffffLe.",
+          "..llllLRRRLllll..",
+          ".eLLLLLLrLLLLLLe.",
+          ".wxxxxxxxxxxxxxw.",
+          "vwwwZzZwwwZzZwwwv"
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "......uuu......",
+        "......KKkSS....",
+        "......KkKSSS...",
+        ".....SKKkSsSS..",
+        "...SSSSsSSSSSs.",
+        "..SsSSSSSSSsSS.",
+        ".YYYYyYYSYYYyYY",
+        "YYyYYYYyYYYyYYY",
+        "yYYyyYYyyYYyyYy",
+        "y.xLLLLFFFFFx.y",
+        ".ellllLFGGGFle.",
+        "..LLLLlFGGGFL..",
+        ".ellllLFGGGFle.",
+        "..LLLLlFgggFL..",
+        ".ellllLfffffle.",
+        "..LLLLLLLLLLRRR",
+        ".ellllllllllRr.",
+        "..xxxxxxxxxxx.."
+      ],
+      "eyes": [[9, 11]],
+      "legs": [2, 7],
+      "head": { "cols": [5, 12], "top": 2 },
+      "back": { "col": 1, "rows": [9, 16] },
+      "chimney": [7, 0]
+    }
+  },
+  "shapes": {
+    "normal": [17, 18, 5],
+    "squash": [17, 18, 3],
+    "stretch": [17, 18, 6],
+    "tall": [17, 18, 8],
+    "side": [15, 18, 5],
+    "sideSquash": [15, 18, 3],
+    "lean": [15, 18, 6],
+    "lie": [17, 18, 0],
+    "sideLie": [15, 18, 0]
+  },
+  "skins": {
+    "white": {
+      "colors": {
+        "Y": "#E9E4DB",
+        "S": "#E9E4DB",
+        "y": "#CBC3B8",
+        "s": "#CBC3B8",
+        "L": "#F6F3EE",
+        "l": "#DDD7CD",
+        "e": "#FFFFFF",
+        "x": "#A79F94"
+      }
+    },
+    "khokhloma": {
+      "label": "Khokhloma",
+      "colors": {
+        "Y": "#C4202B",
+        "S": "#C4202B",
+        "y": "#F4B731",
+        "s": "#F4B731",
+        "L": "#241D1E",
+        "l": "#171213",
+        "e": "#F4B731",
+        "x": "#C4202B",
+        "F": "#F4B731",
+        "f": "#C98A1A",
+        "R": "#E23B34",
+        "r": "#F4B731",
+        "K": "#2C2425",
+        "k": "#F4B731",
+        "u": "#F4B731",
+        "Z": "#F4B731",
+        "z": "#C98A1A",
+        "w": "#C4202B",
+        "v": "#8E1720",
+        "1": "#E23B34",
+        "2": "#F4B731",
+        "3": "#5E9E3A"
+      },
+      "extra": {
+        "front": [[3, 16, ["2.1...1.2"]], [13, 16, ["2"]]],
+        "side": [[2, 10, [".2..", "21.3", "2.21", ".31.", "2..2"]], [2, 16, ["2.1.2.1.2"]]]
+      }
+    },
+    "gzhel": {
+      "label": "Gzhel",
+      "colors": {
+        "Y": "#2C63C6",
+        "S": "#2C63C6",
+        "y": "#F4F8FD",
+        "s": "#F4F8FD",
+        "L": "#FAFCFF",
+        "l": "#DFE9F5",
+        "e": "#2C63C6",
+        "x": "#1D4796",
+        "F": "#FFFFFF",
+        "f": "#AFC8EA",
+        "R": "#2C63C6",
+        "r": "#17397F",
+        "K": "#FAFCFF",
+        "k": "#2C63C6",
+        "u": "#2C63C6",
+        "Z": "#2C63C6",
+        "z": "#17397F",
+        "w": "#FAFCFF",
+        "v": "#C9DAF0",
+        "1": "#2C63C6",
+        "2": "#7FA8E6"
+      },
+      "extra": {
+        "front": [[3, 16, ["1.2...2.1"]], [13, 16, ["1"]]],
+        "side": [[2, 10, [".1..", "121.", ".12.", "2.12", ".1.."]], [2, 16, ["1.2.1.2.1"]]]
+      }
+    },
+    "snowed": {
+      "label": "Snowed in",
+      "colors": {
+        "S": "#FFFFFF",
+        "s": "#DCE9F4",
+        "Y": "#F1F7FC",
+        "y": "#B9D0E2",
+        "L": "#8A5636",
+        "l": "#70442A",
+        "e": "#B9855A",
+        "x": "#4A2C1A",
+        "u": "#FFFFFF",
+        "6": "#FFFFFF",
+        "7": "#CFE9F8",
+        "8": "#9CCBE8"
+      },
+      "extra": {
+        "front": [[4, 9, ["7..7...7.7"]], [4, 10, ["8......8"]], [1, 17, ["6"]], [15, 17, ["6"]], [2, 17, ["66.....6"]]],
+        "side": [[3, 9, ["7.7"]], [3, 10, ["8"]], [8, 9, ["7..7"]], [2, 17, ["66...6"]]]
+      }
+    },
+    "skull": {
+      "label": "Skull lantern",
+      "colors": {
+        "Y": "#3B3448",
+        "S": "#3B3448",
+        "y": "#272133",
+        "s": "#272133",
+        "L": "#4A4152",
+        "l": "#393241",
+        "e": "#6A5F74",
+        "x": "#1E1926",
+        "F": "#EDE8D8",
+        "f": "#BFB7A0",
+        "R": "#EDE8D8",
+        "r": "#BFB7A0",
+        "K": "#5A5264",
+        "k": "#463F50",
+        "u": "#463F50",
+        "Z": "#D9D0B8",
+        "z": "#A79E86",
+        "w": "#5A5264",
+        "v": "#463F50",
+        "G": "#C2FA7E",
+        "g": "#78D94F",
+        "H": "#EFFFD2",
+        "q": "#478F38",
+        "Q": "#285726",
+        "n": "#152A18"
+      },
+      "eyes": { "iris": "#14210F", "white": "#3E7A2E" }
+    }
+  },
+  "evil": {
+    "eyes": { "iris": "#8CFF3A", "white": "#EAFFD0" },
+    "colors": { "G": "#1E2A1A", "g": "#141D12", "H": "#2A3D22" }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "strut",
+    "pace": 0.9,
+    "travel": ["longlegs"],
+    "no": ["lean"],
+    "attack": "hutsit",
+    "sleep": "hutroost",
+    "idle": ["turnround", "yardscratch", "witchbrew", "littlehut"]
+  }
+}

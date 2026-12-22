@@ -36,6 +36,7 @@ import { ability } from '../engine/abilities.js';
 import { applyRest, spotPoint, spotScale, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft, home } from '../engine/world.js';
 import { travelTo, fallDown, baseOf, generalWay, wormholeEnds } from '../engine/travel.js';
+import { skyWindowsFit } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
@@ -241,6 +242,7 @@ export function createShowMe(rt) {
     parachute: g => upThenDown(g, 'parachute'),
     hook: travel('hook', [otherEdge]),
     wormhole: travel('wormhole', [higher, otherEdge], wormhole),
+    skywindows: travel('skywindows', [higher, elsewhere], skyWindowsFit),
     'pests:bug': pest('bug'),
     'pests:glitch': pest('glitch'),
     async lounge(g) {
@@ -366,7 +368,7 @@ export function createShowMe(rt) {
       sessions.delete(m);
       if (rt.destroyed() || !rt.cast.includes(m)) continue;
       if (puff && rt.visiting(m)) rt.dismiss(m, { puff: true });
-      else if (m.idle || (alone && !m.held)) rt.run(m, async () => {});
+      else if (m.idle || (alone && !m.held)) rt.goOn(m);          // (on its way somewhere: it stops where it is)
     }
     rt.emit('showMe', { id, key, playing: false });
     if (session.failed) return no('failed');                   // an error in one of them ended it (index.js, fail)

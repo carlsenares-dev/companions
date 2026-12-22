@@ -34,7 +34,7 @@
 // tint that stands out from it (lighter, or darker on very light colors).
 
 import { hash, rand } from './core.js';
-import { mixHex, lightness, ramp } from './color.js';
+import { mixHex, hslToHex, lightness, ramp } from './color.js';
 import * as fx from './particles.js';
 
 export const SKINS = {
@@ -163,10 +163,8 @@ function place(design, La) {
   return new Map([...d].map(([h, v]) => [h, La + v * (v > 0 ? fitUp : fitDown)]));
 }
 
-// A color drawn a little see-through: '#rrggbb' gets an alpha, a rainbow skin's hsl() too.
-const seeThrough = (color, a) => (color[0] === '#'
-  ? color.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, '0')
-  : color.replace(')', ` / ${a})`));
+// A color drawn a little see-through.
+const seeThrough = (color, a) => color.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, '0');
 
 // A host can hold the moving skins still (reduced motion, or a visitor's "Still"): they're drawn as
 // at one moment and give off no sparkles or embers.
@@ -282,14 +280,14 @@ function makeLook(design, key) {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = k === main ? 60 : Math.round((rainbowAt.get(pal.colors[k]) ?? 0.6) * 100);
       const l = role === '~' ? base - 15 : role === '+' ? base + 22 : base;
-      return `hsl(${hue} 82% ${Math.max(6, Math.min(98, l))}%)`;
+      return hslToHex(hue, 82, Math.max(6, Math.min(98, l)));
     }
     if (kind === 'aurora') {                                     // bands of green, teal and violet drifting across
       const t = now / 1000;
       const hue = 175 + 50 * Math.sin(c * 0.18 - t * 0.6) + 45 * Math.sin(r * 0.32 + c * 0.05 + t * 0.9);
       const base = k === main ? 58 : Math.round((rainbowAt.get(pal.colors[k]) ?? 0.6) * 100);
       const l = role === '~' ? base - 14 : role === '+' ? base + 20 : base;
-      return `hsl(${Math.round(hue)} 78% ${Math.max(6, Math.min(96, l))}%)`;
+      return hslToHex(Math.round(hue), 78, Math.max(6, Math.min(96, l)));
     }
     if (kind === 'lava') {
       const t = now / 1000;
@@ -380,7 +378,7 @@ export function skinEffects(me, now) {
   if (me.evil) rising(me, now, 'nextEvil', 420, ['#FF2A2A', '#FF7A7A', '#8E1B2C'], 0.45);   // evil (fights.js): red sparks off it
 }
 
-// A design's own effect, all the time ("aura" in its body: the Phoenix's embers): little
+// A design's own effect, all the time ("aura" in its body: Hades's smoke): little
 // squares rising from part of it, each kind at its own rate. An emitter is
 // { "area": [left, top, right, bottom] as fractions of its drawn size, "every": ms, "colors" (a
 // color, or "@X" for palette letter X in its skin), "size": [min, max], "life": ms, "rise" and

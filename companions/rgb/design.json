@@ -238,6 +238,10 @@
   "moves": {
     "walk": "scoot",
     "hop": "bounce",
+    "goo": [
+      "g",
+      "main"
+    ],
     "travel": [
       "splitpaths"
     ],

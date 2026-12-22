@@ -11,6 +11,7 @@
 
 import { clockNow } from '../clock.js';
 import { wait, rand, chance, clamp, isCurrent } from '../core.js';
+import { stoppable } from '../pointer.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -27,13 +28,24 @@ const BIG = 18;                       // ...none bigger than this (its pixels, w
 const SEATS = [-0.55, 0.2];           // where they sit: of its width from its middle toward its head (its back, its head)
 
 // Free to come: on screen and standing around (not moving, carried, asleep, at home, dancing or
-// evil), and small enough to sit on it.
-export const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !== 'hang' && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil;
+// evil), and taking part in what `me` starts (hooks.joins, the runtime's own rule for playWith: not
+// one at Still or only visiting, nor in someone else's Show me). playWith refuses a whole group for
+// one who doesn't, so nobody else is even asked.
+export const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !== 'hang' && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil
+  && (hooks.joins?.(o, me) ?? true);
+// ...and small enough to sit on it.
 const small = o => o.shapes.normal.bw <= BIG && o.shapes.normal.bh + o.shapes.normal.leg <= BIG;
 
 // Whether a and b stand on the same surface right now. Either can lose its place in the middle of
 // something done together (its window goes away and it falls), so both are checked.
 export const sameSurface = (a, b) => !!(a.anchor && b.anchor) && baseOf(a.anchor).id === baseOf(b.anchor).id;
+
+// A script for a few who do something with each other, over for all of them as soon as one is taken away
+// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
+// the script cleans up before the one that left starts on something new, and nothing it does to a friend
+// comes too late. hooks.playWith(me, [friend], asOne(([g, gF]) => ...)). (A crowd that goes on without the
+// one that left, like Rattle's dance, looks at isCurrent itself instead.)
+export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
 
 // A place beside it on its surface, `side` of it (1 right, -1 left), or the other side when there's
 // no room; null when it stands on nothing just now.

@@ -57,17 +57,19 @@ export async function basketball(gA, gB) {
   const shots = 3 + Math.floor(rand(0, 3));
   let made = 0;
   for (let k = 0; k < shots; k++) {
+    if (!isCurrent(gB)) return;                           // picked up, or busy with something else: no catcher, no game
     face();
     if (await shoot(gA, gB)) made++;
     await wait(rand(300, 600), gA);
     // Now and then the catcher moves somewhere else, so the next shot is a new one.
-    if (k < shots - 1 && chance(0.3)) {
+    if (k < shots - 1 && isCurrent(gB) && chance(0.3)) {
       B.pose.variant = null;
       await goNear(gB);
       standHere(B);
       B.pose.variant = 'open';
     }
   }
+  if (!isCurrent(gB)) return;
   // The end: both cheer, more if most went in.
   B.pose.variant = null;
   const hearts = made >= shots - 1 ? 6 : 3;
@@ -82,6 +84,7 @@ async function shoot(gA, gB) {
   // Take a file and dribble it once.
   Object.assign(A.pose, { holdArm: arm, hold: 'file', [key]: 'hold' });
   await wait(300, gA);
+  if (!isCurrent(gB)) return false;
   const hand = () => { const h = A.rig?.hand[arm] || [dir * 8, -3]; return { x: A.x + (h[0] + 0.5) * A.s, y: A.y + h[1] * A.s }; };
   const h0 = hand();
   const file = { kind: 'file', owner: A, x: h0.x, y: h0.y, s, rot: 0 };

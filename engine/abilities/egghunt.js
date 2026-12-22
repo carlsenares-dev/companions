@@ -18,6 +18,7 @@ import { gatherings } from '../activity.js';
 import { visibleOn } from '../world.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { free } from './company.js';
 import { pawsOf } from './pebble.js';
 import { basketProp } from './eggbasket.js';
 import { eggLook, lyingEgg, eggsLying, goldSparkle } from './paintedeggs.js';
@@ -31,8 +32,6 @@ const HUNTERS = 3;               // others that join a hunt, at most
 const GRASS = ['#6DBB4A', '#8FD86A', '#4E9A3A'];
 const CONFETTI = ['#F7A8C8', '#8FD0F5', '#9BE5BE', '#FFE27A', '#C7A6F0'];
 
-// Free to join in: on screen, standing somewhere, not busy, not evil.
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil;
 const huntDue = me => clockNow() - (me.huntedAt ?? -Infinity) > HUNT_EVERY * gatherings().wait;
 
 export default {

@@ -53,6 +53,7 @@ export const ACTIONS = [
   general('jetpack', 'Jetpack'),
   general('hook', 'Grappling hook'),
   general('wormhole', 'Wormhole'),
+  general('skywindows', 'Sky windows'),
   general('parachute', 'Parachute'),
 
   { id: 'wander', group: 'idle', label: 'Flies around', needs: airborne },   // slowly, through open air (wander.js)
@@ -116,12 +117,12 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
 // On unless set otherwise: a general way to travel starts off for a companion with its own ways.
 const onByDefault = (design, action) => (action.general && ownTravel(design).length ? false : action.on ?? true);
 
-// Does this companion do it (by default, or as the person set it)?
+// Does this companion do it (by default, or as the person set it)? No for what it can't do at all, also
+// another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
+// checks that every action the code asks about is there).
 export function can(me, id) {
-  const action = actionOf(me.design, id);
-  if (!action) throw new Error(`No action "${id}" in the catalog`);
   if (!possible(me.design, id)) return false;
-  return me.does?.[id] ?? me.design.does?.[id] ?? onByDefault(me.design, action);
+  return me.does?.[id] ?? me.design.does?.[id] ?? onByDefault(me.design, actionOf(me.design, id));
 }
 
 // What it would do without the person's settings.

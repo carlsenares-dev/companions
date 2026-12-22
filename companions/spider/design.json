@@ -1,0 +1,491 @@
+{
+  "id": "spider",
+  "name": "Bobbin",
+  "group": "Monsters",
+  "about": "A fluffy little jumping spider whose feet get cold, so it knits its own socks: eight of them, no two alike. When Bobbin counts only seven, it looks everywhere but on its head. It never weaves a web: it leaps, a strand of wool behind it. A pest gets eight soft socks dropped on it.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "......hhhhhhh......",
+      "....hhBBBBBBBhh....",
+      "...hBBBHBBBHBBBh...",
+      "...BBBHHHBHHHBBB...",
+      "..hhhBBHHHHHBBhhh..",
+      ".hBBBBhhHHHhhBBBBh.",
+      "hBBBBBBBBBBBBBBBBBh",
+      "BBBBBBBBBBBBBBBBBBB",
+      "BeeBBBBBBBBBBBBBeeB",
+      "BeeBBBBBBBBBBBBBeeB",
+      "bBBBBBBBBBBBBBBBBBb",
+      ".bPPBBBBmBmBBBBPPb.",
+      "..bBBFFBBmBBFFBBb..",
+      "...bbFFFbbbFFFbb..."
+    ],
+    "palette": {
+      "1": "#E8505B",
+      "2": "#F2924B",
+      "3": "#F5C94C",
+      "4": "#6FC36A",
+      "5": "#4FB9B0",
+      "6": "#5A97E6",
+      "7": "#9A78DC",
+      "8": "#EE82B8",
+      "B": "#8C4F78",
+      "b": "#6C3A5E",
+      "h": "#AD6F98",
+      "H": "#F9B8C4",
+      "F": "#F6DDE4",
+      "e": "#1C1622",
+      "P": "#F58FA0",
+      "m": "#4A2340",
+      "l": "#6C3A5E",
+      "c": "#FFF6E6"
+    },
+    "main": "B",
+    "keep": [
+      "e",
+      "H",
+      "P",
+      "m",
+      "c",
+      "F",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "eyes": {
+      "style": "bead",
+      "at": [
+        [
+          5,
+          7
+        ],
+        [
+          11,
+          7
+        ]
+      ],
+      "w": 3,
+      "h": 3,
+      "iris": "#1C1622",
+      "white": "#FFFFFF",
+      "lid": "#4A2340"
+    },
+    "arms": {
+      "style": "none",
+      "row": 11,
+      "at": 0
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        1,
+        3,
+        5,
+        7,
+        10,
+        12,
+        14,
+        16
+      ],
+      "width": 2,
+      "length": 2,
+      "color": "#6C3A5E",
+      "foot": "#6C3A5E",
+      "art": [
+        [
+          "ll",
+          "ll",
+          "ll",
+          "ll",
+          "ll",
+          "cc",
+          "11",
+          "11"
+        ],
+        [
+          "ll",
+          "ll",
+          "ll",
+          "cc",
+          "22",
+          "22"
+        ],
+        [
+          "ll",
+          "ll",
+          "cc",
+          "33",
+          "33"
+        ],
+        [
+          "ll",
+          "cc",
+          "44",
+          "44"
+        ],
+        [
+          "ll",
+          "cc",
+          "55",
+          "55"
+        ],
+        [
+          "ll",
+          "ll",
+          "cc",
+          "66",
+          "66"
+        ],
+        [
+          "ll",
+          "ll",
+          "ll",
+          "cc",
+          "77",
+          "77"
+        ],
+        [
+          "ll",
+          "ll",
+          "ll",
+          "ll",
+          "ll",
+          "cc",
+          "88",
+          "88"
+        ]
+      ],
+      "splay": {
+        "hip": 11,
+        "reach": [
+          -8,
+          -6,
+          -5,
+          -4,
+          4,
+          5,
+          6,
+          8
+        ]
+      }
+    },
+    "head": {
+      "cols": [
+        4,
+        14
+      ],
+      "top": 0
+    },
+    "clothesRow": 12,
+    "mouths": [
+      [
+        9,
+        12
+      ]
+    ],
+    "nose": [
+      9,
+      11
+    ],
+    "side": {
+      "art": [
+        "....hhhhhh............",
+        "..hhBBBBBBh...........",
+        ".hBBHHBHHBBh..........",
+        "hBBBHHHHHBBBh.hhhhh...",
+        "BBBBBHHHBBBBBhBBBBBhh.",
+        "BBBBBBHBBBBBBBBBBBBBBh",
+        "BBBBBBBBBBBBBBBBBBBBBB",
+        "bBBBBBBBBBBBBBeBBBBBBB",
+        ".bBBBBBBBBBBBBeBBBBBBB",
+        "..bBBBBBBBBbBBBBPPBBBm",
+        "...bbbbbbbb.bBBBPPBFF.",
+        ".............bbbbbFFF."
+      ],
+      "eyes": [
+        [
+          16,
+          6
+        ]
+      ],
+      "legs": [
+        6,
+        8,
+        10,
+        12,
+        14,
+        15,
+        16,
+        17
+      ],
+      "splay": {
+        "hip": 9,
+        "reach": [
+          -7,
+          -6,
+          -5,
+          -4,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "head": {
+        "cols": [
+          14,
+          20
+        ],
+        "top": 3
+      },
+      "back": {
+        "col": 1,
+        "rows": [
+          2,
+          9
+        ]
+      },
+      "mouths": [
+        [
+          21,
+          9
+        ]
+      ],
+      "nose": [
+        21,
+        8
+      ]
+    }
+  },
+  "outfits": [
+    "head"
+  ],
+  "moves": {
+    "walk": "patter",
+    "pace": 1.2,
+    "travel": [
+      "yarnleap"
+    ],
+    "no": [
+      "lean"
+    ],
+    "attack": "sockstomp",
+    "sleep": "blanketnap",
+    "idle": [
+      "knit",
+      "countsocks"
+    ]
+  },
+  "skins": {
+    "peacock": {
+      "label": "Peacock",
+      "colors": {
+        "1": "#2F7FE0",
+        "2": "#F2683C",
+        "3": "#25C2B4",
+        "4": "#F9C846",
+        "5": "#7A5AE0",
+        "6": "#E0457A",
+        "7": "#3FCF7A",
+        "8": "#58B8F5",
+        "B": "#3E4A6B",
+        "b": "#2B3450",
+        "h": "#8FA0C4",
+        "l": "#2B3450",
+        "F": "#DCE6F5",
+        "P": "#F08A6A",
+        "m": "#1C2338",
+        "u": "#2F7FE0",
+        "v": "#25C2B4",
+        "w": "#F2683C",
+        "x": "#F9C846"
+      },
+      "eyes": {
+        "lid": "#1C2338"
+      },
+      "body": {
+        "art": [
+          "......vvvvvvv......",
+          "....uuxwwxwwxuu....",
+          "...vuuxwwxwwxuuv...",
+          "...vuuxwwxwwxuuv...",
+          "..hhhuxwwxwwxuhhh..",
+          ".hBBBBhhwxwhhBBBBh.",
+          "hBBBBBBBBBBBBBBBBBh",
+          "BBBBBBBBBBBBBBBBBBB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "bBBBBBBBBBBBBBBBBBb",
+          ".bPPBBBBmBmBBBBPPb.",
+          "..bBBFFBBmBBFFBBb..",
+          "...bbFFFbbbFFFbb..."
+        ],
+        "side": {
+          "art": [
+            "....vuuuvv............",
+            "..vuuuuuuuv...........",
+            ".vuuxxxxxuuv..........",
+            "vuuxwwwwwxuuv.hhhhh...",
+            "vuuxwxxxwxuuBhBBBBBhh.",
+            "vuuxwxxxwxuuBBBBBBBBBh",
+            "vuuxwwwwwxuuBBBBBBBBBB",
+            "vvuuxxxxxuuvBBeBBBBBBB",
+            ".vvuuuuuuuvvBBeBBBBBBB",
+            "..vvvuuuvvvvBBBBPPBBBm",
+            "...bbbbbbbb.bBBBPPBFF.",
+            ".............bbbbbFFF."
+          ]
+        }
+      }
+    },
+    "ladybird": {
+      "label": "Ladybird",
+      "colors": {
+        "1": "#F4EEE6",
+        "2": "#E2412F",
+        "3": "#4A414D",
+        "4": "#F4EEE6",
+        "5": "#E2412F",
+        "6": "#4A414D",
+        "7": "#F4EEE6",
+        "8": "#E2412F",
+        "B": "#4C424F",
+        "b": "#332B35",
+        "h": "#6E6173",
+        "l": "#282229",
+        "F": "#F4EEE6",
+        "P": "#E88A8A",
+        "m": "#171218",
+        "r": "#E2412F",
+        "q": "#F4705C",
+        "d": "#1E181F"
+      },
+      "eyes": {
+        "lid": "#171218"
+      },
+      "body": {
+        "art": [
+          "......qqqqqqq......",
+          "....rrrrrrrrrrr....",
+          "...rrrddrrrddrrr...",
+          "...rrrddrrrddrrr...",
+          "..hhhrrrrrrrrrhhh..",
+          ".hBBBBhhrrrhhBBBBh.",
+          "hBBBBBBBBBBBBBBBBBh",
+          "BBBBBBBBBBBBBBBBBBB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "bBBBBBBBBBBBBBBBBBb",
+          ".bPPBBBBmBmBBBBPPb.",
+          "..bBBFFBBmBBFFBBb..",
+          "...bbFFFbbbFFFbb..."
+        ],
+        "side": {
+          "art": [
+            "....qqqqqq............",
+            "..rrrrrrrrr...........",
+            ".rrrddrrddrr..........",
+            "rrrrddrrddrrr.hhhhh...",
+            "rrrrrrrrrrrrBhBBBBBhh.",
+            "rrrrrrrrrrrrBBBBBBBBBh",
+            "rrrddrrrddrrBBBBBBBBBB",
+            "rrrddrrrddrrBBeBBBBBBB",
+            ".rrrrrrrrrrrBBeBBBBBBB",
+            "..rrrrrrrrrrBBBBPPBBBm",
+            "...bbbbbbbb.bBBBPPBFF.",
+            ".............bbbbbFFF."
+          ]
+        }
+      }
+    },
+    "zebra": {
+      "label": "Zebra",
+      "colors": {
+        "1": "#F6F1E7",
+        "2": "#6B6675",
+        "3": "#C9C3BC",
+        "4": "#F6F1E7",
+        "5": "#6B6675",
+        "6": "#C9C3BC",
+        "7": "#F2788C",
+        "8": "#F6F1E7",
+        "B": "#4A4654",
+        "b": "#322F3A",
+        "h": "#8D8896",
+        "l": "#322F3A",
+        "F": "#FFFFFF",
+        "P": "#F2A0AC",
+        "m": "#18161D",
+        "z": "#F6F1E7"
+      },
+      "eyes": {
+        "lid": "#18161D"
+      },
+      "body": {
+        "art": [
+          "......BBBBBBB......",
+          "....BBzzBBBzzBB....",
+          "...BzzBBzzzBBzzB...",
+          "...BBBzzBBBzzBBB...",
+          "..hhhzBBzzzBBzhhh..",
+          ".hBBBBhhBBBhhBBBBh.",
+          "hBBBBBBBBBBBBBBBBBh",
+          "BBBBBBBBBBBBBBBBBBB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "BeeBBBBBBBBBBBBBeeB",
+          "bBBBBBBBBBBBBBBBBBb",
+          ".bPPBBBBmBmBBBBPPb.",
+          "..bBBFFBBmBBFFBBb..",
+          "...bbFFFbbbFFFbb..."
+        ],
+        "side": {
+          "art": [
+            "....BBBBBB............",
+            "..BBzBBzzBB...........",
+            ".BBzzBBzzBBB..........",
+            "BzBBzzBBzzBBB.hhhhh...",
+            "BzBBzzBBzzBBBhBBBBBhh.",
+            "BzBBzzBBzzBBBBBBBBBBBh",
+            "BBBzzBBzzBBzBBBBBBBBBB",
+            "BBBzzBBzzBBzBBeBBBBBBB",
+            ".BzzBBzzBBzzBBeBBBBBBB",
+            "..BzBBzzBBzzBBBBPPBBBm",
+            "...bbbbbbbb.bBBBPPBFF.",
+            ".............bbbbbFFF."
+          ]
+        }
+      }
+    },
+    "redknee": {
+      "label": "Redknee",
+      "colors": {
+        "1": "#F3B04E",
+        "2": "#D9482E",
+        "3": "#F6D27A",
+        "4": "#B8442E",
+        "5": "#F08A3A",
+        "6": "#8E3A2A",
+        "7": "#F6C04A",
+        "8": "#E2602C",
+        "B": "#54372F",
+        "b": "#3A2520",
+        "h": "#9A6A4E",
+        "H": "#F0934A",
+        "l": "#E2702C",
+        "F": "#E9C9A2",
+        "P": "#E88A62",
+        "m": "#24140F",
+        "c": "#3A2520"
+      },
+      "eyes": {
+        "lid": "#24140F"
+      }
+    }
+  }
+}

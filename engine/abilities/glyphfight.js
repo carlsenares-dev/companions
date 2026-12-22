@@ -9,6 +9,7 @@
 
 import { env, wait, animate, lerp, clamp, rand, weighted } from '../core.js';
 import { killMite, miteTo } from '../acts.js';
+import { topOf } from '../pests.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -22,8 +23,6 @@ const RED = '#E5484D';           // a correction, in red ink
 const PICK = '#3D7FE0';          // a selection's blue
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
-// What it lands on: where its middle is and how tall it is.
-const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: 4 * mite.s });
 // Where the pest's (or the other's) middle is, as last drawn.
 const middleOf = mite => (mite.foe?.bbox ? { x: (mite.foe.bbox.l + mite.foe.bbox.r) / 2, y: (mite.foe.bbox.t + mite.foe.bbox.b) / 2 } : { x: mite.x, y: mite.y - 2 * mite.s });
 const sizeOf = mite => (mite.foe?.bbox ? { w: mite.foe.bbox.r - mite.foe.bbox.l, h: mite.foe.bbox.b - mite.foe.bbox.t } : { w: 8 * mite.s, h: 5 * mite.s });

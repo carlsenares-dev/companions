@@ -197,7 +197,7 @@ export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop()
 
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
 // or, in the air (a hop cut short), comes down onto what's below.
-async function stopHere(g, ledges) {
+export async function stopHere(g, ledges) {
   const me = g.me, p = me.pose;
   Object.assign(p, { legs: 'stand', stride: 0 });
   me.bob = 0; me.hurry = false;

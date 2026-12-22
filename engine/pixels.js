@@ -1,13 +1,15 @@
 // Pixel helpers.
 //
-// A pixel is [col, row, tag]. A tag is a literal '#rrggbb' color (props, outfits), or a body
-// tag that the companion's skin colors: '@...' for the body, 'E' an eye, 'C' a closed eye.
+// A pixel is [col, row, tag]. A tag is a body tag that the companion's skin colors ('@...' for the
+// body, 'E' an eye, 'C' a closed eye), or a literal color (props, outfits): any CSS color, best a
+// '#rrggbb', which can be mixed (color.js).
 
 import { env } from './core.js';
 
 // The color of one pixel: a literal color, or a body tag that the companion's look resolves
 // (see skins.js).
-export const colorOf = (tag, c, r, now, look) => (tag[0] === '#' ? tag : look.color(tag, c, r, now));
+const isBodyTag = tag => tag[0] === '@' || tag === 'E' || tag === 'C';
+export const colorOf = (tag, c, r, now, look) => (isBodyTag(tag) ? look.color(tag, c, r, now) : tag);
 
 // Parse ASCII art into pixels. '.' and ' ' are empty; legend maps characters to tags.
 // (ox, oy) is the art's top-left cell in body coordinates.

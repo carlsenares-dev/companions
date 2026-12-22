@@ -18,7 +18,7 @@ import { applySettings, settingsOf } from '../engine/settings.js';
 import { can, airborne } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { pointerInput, pointerAt, travelled, resetPointer } from '../engine/pointer.js';
+import { pointerInput, pointerAt, travelled, resetPointer, stopHere } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';
@@ -204,7 +204,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         arrive(me, spotUnder(me, surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l))));
       }
       resetPose(me);
-      if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
+      if (me.anchor) { me.s = spotScale(me, me.anchor); applyRest(me, me.anchor); } else setShape(me, 'normal');   // (its size may have been changed while it moved)
       snapShape(me);
       Object.assign(me, { jump: 0, bob: 0, chute: 0, sink: 0, think: false, typing: false, alpha: me.atHome ? 0 : 1 });
       me.pose.stride = 0;
@@ -244,6 +244,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       })();
     }
 
+    // After something done together, back to its own life. When that ended early (a friend was taken
+    // away) while it was on its way somewhere, or moved by hand off its spot, it stops where it is:
+    // no jump to the far end, or back to where it began. Asked twice (the group's end, then the Show me's), it's stopping already.
+    const stopping = new WeakMap();                            // companion -> the run it stops in
+    function goOn(me) {
+      if (!me.idle && stopping.get(me) === me.gen) return;
+      const pt = me.anchor && spotPoint(me, me.anchor);
+      const away = me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
+      if (!away) { run(me, async () => {}); return; }
+      const ledges = [surfaceBelow(me.x, me.y - 1).ledge, baseOf(me.dest || me.anchor)];
+      me.y -= me.jump; me.jump = 0; me.anchor = null;
+      run(me, g => stopHere(g, ledges), { snap: false });
+      stopping.set(me, me.gen);
+    }
+
     // Companions doing something together. If one gets interrupted (picked up, say), the others
     // go back to their own lives. Their run tokens say so (g.together), so an ability can tell it's
     // part of something bigger and doesn't start a game of its own.
@@ -254,16 +269,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const me of members) { me.idle = false; groups.set(me, gs); }
       const group = (async () => {
         await before;
-        if (gs.some((g, i) => g.n !== members[i].gen)) {         // one was given something else meanwhile
-          gs.forEach((g, i) => { if (members[i].gen === g.n) run(members[i], async () => {}); });
-          return;
-        }
+        const release = () => gs.forEach((g, i) => { if (members[i].gen === g.n) goOn(members[i]); });
+        if (gs.some((g, i) => g.n !== members[i].gen)) { release(); return; }   // one was given something else meanwhile
         try {
           for (const me of members) { theirs(settle)(me, true); me.ranAt = null; }
           await script(gs);
         }
         catch (e) { await groupFailed(gs, e); }
-        gs.forEach((g, i) => { if (members[i].gen === g.n) run(members[i], async () => {}); });
+        release();
       })();
       for (const me of members) me.running = group;
     }
@@ -272,7 +285,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function endGroup(me) {
       const gs = groups.get(me) ?? [], still = g => g.n === g.me.gen;
       if (!gs.some(g => g.me === me && still(g))) return;      // it had left it already
-      for (const g of gs) if (g.me !== me && still(g)) run(g.me, async () => {});
+      for (const g of gs) if (g.me !== me && still(g)) goOn(g.me);
     }
     const runPair = (A, B, script) => runGroup([A, B], ([gA, gB]) => script(gA, gB));
 
@@ -369,6 +382,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       started: () => started && !destroyed,
       destroyed: () => destroyed,
       run: (me, action) => run(me, action),
+      goOn: me => goOn(me),
       runPair: (A, B, script) => runPair(A, B, script),
       startParty: host => startParty(host),
       turnEvil: me => turnEvil(me),
@@ -415,6 +429,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // A companion asks others to play a game of its own (an ability: Ferris racing Clawd). If they're
     // all free, everyone leaves what they're doing and plays script(gs), the asker's run token first.
     // True when it starts.
+    acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
     acts.hooks.playWith = (me, others, script) => {
       if (!others.length || !others.every(o => joins(o, me))) return false;
       runGroup([me, ...others], script);
@@ -756,7 +771,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (g.x2 - g.x1 < 2 * half || !fits(me, ledge) || taken) continue;
         opening.dx = clamp(g.x1 + opening.dx, g.x1 + half, g.x2 - half) - g.x1;
         const at = g.x1 + opening.dx;
-        const crowded = cast.some(o => o !== me && o.alpha > 0 && [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]
+        const crowded = cast.some(o => o !== me && (o.alpha > 0 || o.moving) && [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]
           .filter(Boolean).some(p => Math.hypot(p.x - at, p.y - g.y) < 20 * s));
         if (!crowded && visibleOn(ledge, at, g.y, s)) return opening;
       }
@@ -1123,7 +1138,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       scheduler.flush();
       await Promise.all(Object.values(all).map(stopped));
       props.clear(); fx.clear(); cast.length = 0;
-      for (const name of ['makeRoom', 'playWith', 'takeAlong']) delete acts.hooks[name];
+      for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
       emit('hitRegions', []); emit('destroy'); events.clear();
       scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
@@ -1141,7 +1156,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
   } catch (e) {
     cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
-    for (const name of ['makeRoom', 'playWith', 'takeAlong']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins']) delete acts.hooks[name];
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     throw e;
   }

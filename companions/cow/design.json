@@ -1,0 +1,347 @@
+{
+  "id": "cow",
+  "name": "Clover",
+  "group": "Critters",
+  "about": "She's the cow that jumped over the moon, and she still does it whenever she has far to go: a golden crescent comes up, and over it she sails, her bell ringing. Otherwise Clover ambles along and chews clover with nothing on her mind. A four-leaf one makes her jump for joy. While she sleeps, a little moon glows over her horns.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...h.........h...",
+      "..hH.........Hh..",
+      "..hHH.DDDWW.HHh..",
+      "...HDDDDDWWWWH...",
+      "DDDDDDDDDWWWWDDDD",
+      "DiiWWDDDWWWWWWiiD",
+      ".DDWWWWWWWWWWWDD.",
+      "...WWWWWWWWWWW...",
+      "..WBWWWWWWWWWBW..",
+      "..WMMMMMMMMMMMW..",
+      "..MMMNMMMMMNMMM..",
+      "..MMMMMMMMMMMMM..",
+      "..WMMMMmmmMMMMW..",
+      "..WRRRRRRRRRRRW..",
+      "..DWWWWGGGWWWDD..",
+      "..DDWWWGgGWWDDD.."
+    ],
+    "palette": {
+      "W": "#FFFBF5",
+      "w": "#E2D8D2",
+      "D": "#5B4850",
+      "M": "#F9B9BC",
+      "N": "#B35F6E",
+      "m": "#C9727F",
+      "i": "#F2A3AB",
+      "h": "#D8BF8E",
+      "H": "#F3E6C6",
+      "R": "#D9474F",
+      "G": "#F6C644",
+      "g": "#C78A1F",
+      "U": "#F6B3B8",
+      "B": "#F58F9C",
+      "K": "#8E3B4C",
+      "t": "#F28A98",
+      "o": "#5E4742",
+      "I": "#FFE68A",
+      "Q": "#FFD55A",
+      "A": "#F0B02E",
+      "C": "#FFE08A",
+      "Z": "#C78A1F"
+    },
+    "main": "D",
+    "paint": ["D"],
+    "eyes": { "style": "bead", "w": 2, "h": 3, "iris": "#2A1A1E", "white": "#FFFFFF", "at": [[4, 6], [11, 6]] },
+    "arms": { "style": "none", "row": 11 },
+    "legs": { "style": "block", "cols": [4, 11], "width": 2, "length": 2, "color": "#FFFBF5", "foot": "#5E4742", "footRows": 1 },
+    "head": { "cols": [4, 12], "top": 2 },
+    "clothesRow": 13,
+    "nose": [8, 10],
+    "mouths": [[8, 12]],
+    "bell": [8, 14],
+    "variants": {
+      "bellL": {
+        "art": [
+          "...h.........h...",
+          "..hH.........Hh..",
+          "..hHH.DDDWW.HHh..",
+          "...HDDDDDWWWWH...",
+          "DDDDDDDDDWWWWDDDD",
+          "DiiWWDDDWWWWWWiiD",
+          ".DDWWWWWWWWWWWDD.",
+          "...WWWWWWWWWWW...",
+          "..WBWWWWWWWWWBW..",
+          "..WMMMMMMMMMMMW..",
+          "..MMMNMMMMMNMMM..",
+          "..MMMMMMMMMMMMM..",
+          "..WMMMMmmmMMMMW..",
+          "..WRRRRRRRRRRRW..",
+          "..DWWGGGWWWWWDD..",
+          "..DDWGgGWWWWDDD.."
+        ]
+      },
+      "bellR": {
+        "art": [
+          "...h.........h...",
+          "..hH.........Hh..",
+          "..hHH.DDDWW.HHh..",
+          "...HDDDDDWWWWH...",
+          "DDDDDDDDDWWWWDDDD",
+          "DiiWWDDDWWWWWWiiD",
+          ".DDWWWWWWWWWWWDD.",
+          "...WWWWWWWWWWW...",
+          "..WBWWWWWWWWWBW..",
+          "..WMMMMMMMMMMMW..",
+          "..MMMNMMMMMNMMM..",
+          "..MMMMMMMMMMMMM..",
+          "..WMMMMmmmMMMMW..",
+          "..WRRRRRRRRRRRW..",
+          "..DWWWWWWGGGWDD..",
+          "..DDWWWWWGgGDDD.."
+        ]
+      },
+      "chewL": {
+        "art": [
+          "...h.........h...",
+          "..hH.........Hh..",
+          "..hHH.DDDWW.HHh..",
+          "...HDDDDDWWWWH...",
+          "DDDDDDDDDWWWWDDDD",
+          "DiiWWDDDWWWWWWiiD",
+          ".DDWWWWWWWWWWWDD.",
+          "...WWWWWWWWWWW...",
+          "..WBWWWWWWWWWBW..",
+          "..WMMMMMMMMMMMW..",
+          "..MMMNMMMMMNMMM..",
+          ".MMMMMMMMMMMMMW..",
+          "..MMMmmmMMMMMWW..",
+          "..WRRRRRRRRRRRW..",
+          "..DWWWWGGGWWWDD..",
+          "..DDWWWGgGWWDDD.."
+        ]
+      },
+      "chewR": {
+        "art": [
+          "...h.........h...",
+          "..hH.........Hh..",
+          "..hHH.DDDWW.HHh..",
+          "...HDDDDDWWWWH...",
+          "DDDDDDDDDWWWWDDDD",
+          "DiiWWDDDWWWWWWiiD",
+          ".DDWWWWWWWWWWWDD.",
+          "...WWWWWWWWWWW...",
+          "..WBWWWWWWWWWBW..",
+          "..WMMMMMMMMMMMW..",
+          "..MMMNMMMMMNMMM..",
+          "..WMMMMMMMMMMMMM.",
+          "..WWMMMMMmmmMMM..",
+          "..WRRRRRRRRRRRW..",
+          "..DWWWWGGGWWWDD..",
+          "..DDWWWGgGWWDDD.."
+        ]
+      },
+      "moo": {
+        "art": [
+          "...h.........h...",
+          "..hH.........Hh..",
+          "..hHH.DDDWW.HHh..",
+          "...HDDDDDWWWWH...",
+          "DDDDDDDDDWWWWDDDD",
+          "DiiWWDDDWWWWWWiiD",
+          ".DDWWWWWWWWWWWDD.",
+          "...WWWWWWWWWWW...",
+          "..WBWWWWWWWWWBW..",
+          "..WMMMMMMMMMMMW..",
+          "..MMMNMMMMMNMMM..",
+          "..MMMMMKKKMMMMM..",
+          "..WMMMMKtKMMMMW..",
+          "..WRRRRMMMRRRRW..",
+          "..DWWWWGGGWWWDD..",
+          "..DDWWWGgGWWDDD.."
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        "..................h.......",
+        ".................hH.......",
+        ".................HH.......",
+        "...............DDDDWWW....",
+        "..WWWDDDWWWW..DiiDDWWWW...",
+        ".WWWDDDWWWWWWWDDiWWWWWWW..",
+        "WWWDDDWWWWWWWWWDWWWWWWWWW.",
+        "WWWDDDWWWWDWWWWWWWWWWWWMMM",
+        "WWWDDDDWWDDWWWWWWWWWWWWMMN",
+        "WWWWDDDDDDDWWWWWWWWWWWMMMM",
+        "WWWWWDDDDDWWWWWWWWWWWWMMmm",
+        "WWWWWWWWWWWWWWWDRRR.WWMMM.",
+        "WWWWWWWWWWWWWWWWRR........",
+        "DWWWWWWWWWDDWWWWGG........",
+        "DDWWWWWWWDDDDWWWGg........",
+        ".wwwwwUUUUwwww............"
+      ],
+      "eyes": [[20, 5]],
+      "legs": [2, 12],
+      "head": { "cols": [15, 22], "top": 3 },
+      "back": { "col": 1, "rows": [4, 14] },
+      "nose": [25, 8],
+      "mouths": [[24, 10]],
+      "bell": [16, 13],
+      "neck": { "head": [[14, 25, 11]], "pivot": [14, 4], "turn": 36, "drop": 2 },
+      "tail": { "at": [0.5, 8], "angle": 14, "art": [".w.", ".w.", ".w.", ".w.", ".D.", "DDD", "DDD", ".D."] },
+      "variants": {
+        "bellL": {
+          "art": [
+            "..................h.......",
+            ".................hH.......",
+            ".................HH.......",
+            "...............DDDDWWW....",
+            "..WWWDDDWWWW..DiiDDWWWW...",
+            ".WWWDDDWWWWWWWDDiWWWWWWW..",
+            "WWWDDDWWWWWWWWWDWWWWWWWWW.",
+            "WWWDDDWWWWDWWWWWWWWWWWWMMM",
+            "WWWDDDDWWDDWWWWWWWWWWWWMMN",
+            "WWWWDDDDDDDWWWWWWWWWWWMMMM",
+            "WWWWWDDDDDWWWWWWWWWWWWMMmm",
+            "WWWWWWWWWWWWWWWDRRR.WWMMM.",
+            "WWWWWWWWWWWWWWWWRR........",
+            "DWWWWWWWWWDDWWWGGW........",
+            "DDWWWWWWWDDDDWWGgW........",
+            ".wwwwwUUUUwwww............"
+          ]
+        },
+        "bellR": {
+          "art": [
+            "..................h.......",
+            ".................hH.......",
+            ".................HH.......",
+            "...............DDDDWWW....",
+            "..WWWDDDWWWW..DiiDDWWWW...",
+            ".WWWDDDWWWWWWWDDiWWWWWWW..",
+            "WWWDDDWWWWWWWWWDWWWWWWWWW.",
+            "WWWDDDWWWWDWWWWWWWWWWWWMMM",
+            "WWWDDDDWWDDWWWWWWWWWWWWMMN",
+            "WWWWDDDDDDDWWWWWWWWWWWMMMM",
+            "WWWWWDDDDDWWWWWWWWWWWWMMmm",
+            "WWWWWWWWWWWWWWWDRRR.WWMMM.",
+            "WWWWWWWWWWWWWWWWRR........",
+            "DWWWWWWWWWDDWWWWWGG.......",
+            "DDWWWWWWWDDDDWWWWGg.......",
+            ".wwwwwUUUUwwww............"
+          ]
+        },
+        "loaf": {
+          "art": [
+            "..................h.......",
+            ".................hH.......",
+            ".................HH.......",
+            "...............DDDDWWW....",
+            "..WWWDDDWWWW..DiiDDWWWW...",
+            ".WWWDDDWWWWWWWDDiWWWWWWW..",
+            "WWWDDDWWWWWWWWWDWWWWWWWWW.",
+            "WWWDDDWWWWDWWWWWWWWWWWWMMM",
+            "WWWDDDDWWDDWWWWWWWWWWWWMMN",
+            "WWWWDDDDDDDWWWWWWWWWWWMMMM",
+            "WWWWWDDDDDWWWWWWWWWWWWMMmm",
+            "WWWWWWWWWWWWWWWDRRR.WWMMM.",
+            "DWWWWWWWWWDDWWWWGG........",
+            "DDWWWWWWWDDDDWWWGgWW......",
+            ".wwWWWooowwwwwWWWWWWoo...."
+          ],
+          "tail": { "angle": 20, "art": [".w.", ".w.", ".w.", ".D.", "DDD", ".D."] }
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "cowbell",
+    "pace": 0.75,
+    "travel": ["overthemoon"],
+    "no": ["lean"],
+    "attack": "tailswish",
+    "sleep": "moonlamp",
+    "idle": ["cloverchew", "cowbell", "graze"]
+  },
+  "skins": {
+    "night": {
+      "label": "Night sky",
+      "colors": {
+        "W": "#5A67B0",
+        "w": "#434E92",
+        "D": "#F9DE8A",
+        "M": "#A9B4EA",
+        "N": "#4A4F8C",
+        "m": "#5B62A6",
+        "i": "#A9B4EA",
+        "h": "#E3B84C",
+        "H": "#FFF0B8",
+        "R": "#2F376F",
+        "U": "#8B97DB",
+        "legs": "#5A67B0",
+        "q": "#FFFFFF"
+      },
+      "extra": {
+        "front": [[10, 4, ["q"]], [4, 14, ["q"]], [11, 14, ["q"]], [3, 7, ["q"]]],
+        "side": [[9, 5, ["q"]], [12, 7, ["q"]], [1, 11, ["q"]], [7, 6, ["q"]], [13, 11, ["q"]], [21, 9, ["q"]]]
+      }
+    },
+    "highland": {
+      "label": "Highland",
+      "colors": {
+        "W": "#D88A48",
+        "w": "#A9602C",
+        "D": "#B96A32",
+        "M": "#F0C3A0",
+        "N": "#9A5A48",
+        "m": "#A9604E",
+        "i": "#F0C3A0",
+        "h": "#CDB98E",
+        "H": "#F5EAD0",
+        "R": "#3F7A55",
+        "U": "#EBAE8C",
+        "legs": "#C4763A",
+        "q": "#EBA765",
+        "Q": "#9C5526"
+      },
+      "extra": {
+        "front": [
+          [0, -1, ["h...............h"]],
+          [0, 0, ["hhh...........hhh"]],
+          [1, 1, ["h.............h"]],
+          [5, 1, [".qqqqq."]],
+          [4, 2, ["qqDqDqDqq"]],
+          [4, 3, [".qDqDqDq."]],
+          [6, 4, ["q.q.q"]],
+          [6, 5, ["q.q"]],
+          [2, 14, ["Q.Q.", ".Q.Q"]],
+          [11, 14, ["Q.Q", ".Q."]]
+        ],
+        "side": [
+          [18, -1, [".h"]],
+          [16, 2, [".qqqq."]],
+          [16, 3, ["qDqDqq"]],
+          [18, 4, ["qDq"]],
+          [2, 12, ["Q.Q.Q.Q.Q.Q.Q"]],
+          [1, 13, ["Q.Q.Q.Q.Q.Q.Q"]],
+          [1, 15, ["Q.Q.Q.Q.Q.Q.Q"]]
+        ]
+      }
+    },
+    "strawberry": {
+      "label": "Strawberry milk",
+      "colors": {
+        "D": "#F58CA6",
+        "M": "#FFD3DA",
+        "N": "#D9607C",
+        "m": "#E2738C",
+        "i": "#FFD3DA",
+        "h": "#F2C4B0",
+        "H": "#FFF0E2",
+        "R": "#58A653",
+        "G": "#E5384F",
+        "g": "#FFE08A",
+        "U": "#FFC4CF",
+        "w": "#F3DDE0"
+      }
+    }
+  }
+}

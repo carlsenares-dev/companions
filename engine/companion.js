@@ -15,8 +15,8 @@ export const cast = [];
 // tilt is only used by the old jetpack, kept for comparison; everything else turns with rot.
 const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', variant: null,
   blink: false, glasses: false, breath: false, capDown: false, pack: null, flame: 0, hold: null, holdArm: 'R', flying: false,
-  nod: 0,      // nod: how far its head is lowered at the neck, 0..1 (a capybara grazing; needs "neck" in its side view)
-  pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (2: twice as fast, 0: stopped)
+  nod: 0,      // nod: how far its head is lowered at the neck, 0..1 (a sheep grazing; needs "neck" in its side view)
+  pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (a sinking ghost's hem ripples faster)
   tail: 0,     // tail: how much further its tail turns, in radians (a wag; needs "tail" in its side view)
   armsFront: false,   // armsFront: both block arms drawn over the body (fists on its chest)
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
@@ -130,7 +130,7 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // above a heading). A companion only takes a spot it fits under, so its head never covers that,
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
 const rowsOf = me => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me);
-export const heightOf = (me, s = me.s) => (rowsOf(me) + 2) * s;
+export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
 function hatAbove(me) {
   const head = me.outfit.head !== 'none' ? me.outfit.head : me.look.wear?.head;
   return head ? Math.max(0, hatHeight(head, me.pose.capDown) - (me.design.body.head?.top || 0)) : 0;
@@ -157,15 +157,18 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 // legs), standing or sitting, seen from the front; worked out once per design. A host can ask for
 // the whole body to stay between a surface's ends (`inside: true`: right after the last word of a
 // line of text), where the usual margin would let a wide one cover the word.
+export const reachOf = me => drawnReach(me).side;
+// That, and how far it reaches up from its feet, in every frame of its idle animation.
 const reaches = new WeakMap();
-export function reachOf(me) {
+function drawnReach(me) {
   let reach = reaches.get(me.design);
   if (reach === undefined) {
-    reach = 0;
-    for (const sit of [false, true]) {
+    reach = { side: 0, up: 0 };
+    const cycle = me.design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+    for (const sit of [false, true]) for (const now of frames) {
       const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, outfit: { body: 'none', head: 'none' } };
-      const b = bounds(buildCompanion(me.design, pose, 0).px);
-      reach = Math.max(reach, -b.c0, b.c1 + 1);
+      const b = bounds(buildCompanion(me.design, pose, now).px);
+      reach.side = Math.max(reach.side, -b.c0, b.c1 + 1); reach.up = Math.max(reach.up, -b.r0);
     }
     reaches.set(me.design, reach);
   }

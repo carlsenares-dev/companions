@@ -1,0 +1,247 @@
+{
+  "id": "camelia",
+  "name": "Camelia",
+  "group": "Mascots",
+  "about": "The butterfly of the Raku programming language has a round yellow face, a pink smile and bright swirls on her black wings. She never walks, she flutters. She changes the color of her wings whenever she likes. Pests get a beam from her wings and turn into a little butterfly, or now and then a flower.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "..k.....k..",
+      "...k...k...",
+      "...k...k...",
+      ".EE.YYY.EE.",
+      "EEEEYYYEEEE",
+      "EEEEYYYEEEE",
+      ".EEYYYYYEE.",
+      ".YYYYYYYYY.",
+      ".YYmYYYmYy.",
+      "..YYmmmYy..",
+      "...Yyyyy...",
+      "....k.k...."
+    ],
+    "palette": {
+      "Y": "#FFE61F",
+      "y": "#F0BE12",
+      "E": "#FFFFFF",
+      "l": "#F2CB18",
+      "m": "#F0305C",
+      "k": "#2B2540",
+      "N": "#1F1A2C",
+      "W": "#2F50FF",
+      "w": "#FF3D70",
+      "v": "#35E052"
+    },
+    "main": "N",
+    "paint": ["N", "W", "w", "v"],
+    "eyes": {
+      "style": "bead",
+      "at": [[1, 4], [8, 4]],
+      "w": 2,
+      "h": 2,
+      "iris": "#17121F",
+      "white": "#17121F",
+      "closed": {"E": "l"}
+    },
+    "arms": {"style": "none", "row": 8},
+    "legs": {"style": "none", "length": 3},
+    "bob": [1, 1500],
+    "head": {"cols": [2, 8], "top": 3},
+    "clothesRow": 9,
+    "mane": "WwvY",
+    "cycle": {"variants": ["flap", "up", "flap", "", "", "", "", ""], "every": 130},
+    "behind": [
+      [-4, 7, [".NNNN.", "NNwwNN", "NwwWwN", "NwWWwN", "NNwwN.", ".NNN.."]],
+      [9, 7, [".NNNN.", "NNwwNN", "NwWwwN", "NwWWwN", ".NwwNN", "..NNN."]],
+      [
+        -7,
+        -1,
+        [
+          "..NNNNN..",
+          ".NWWWNNN.",
+          "NWWNWWvNN",
+          "NWNwwWNvN",
+          "NWNwWWNvN",
+          "NWWNWWvNN",
+          ".NWWWWNN.",
+          "..NNNWWN.",
+          "...NNNNN."
+        ]
+      ],
+      [
+        9,
+        -1,
+        [
+          "..NNNNN..",
+          ".NNWWWWN.",
+          "NNWWNNNWN",
+          "NNWNNNNvN",
+          "NNWWWWNvN",
+          "NNWNwwWvN",
+          "NNWNwWWvN",
+          ".NNWWWvN.",
+          "..NNNNN.."
+        ]
+      ]
+    ],
+    "variants": {
+      "flap": {
+        "behind": [
+          [-3, 7, [".NNN", "NNwN", "NwWN", "NwWN", "NwwN", ".NN."]],
+          [10, 7, ["NNN.", "NwNN", "NWwN", "NWwN", "NwwN", ".NN."]],
+          [-4, -2, [".NNNN.", "NNWWNN", "NWNNWv", "NWwwWv", "NWwWWv", "NWNNWN", ".NWWWN", "..NNWN", "...NN."]],
+          [9, -2, [".NNNN.", "NNWWWN", "NWWNNN", "NWNNvN", "NWWWNv", "NWwwWv", "NWwWWv", ".NWWN.", "..NN.."]]
+        ]
+      },
+      "up": {
+        "behind": [
+          [-1, 7, [".NN", "NwN", "NWN", "NwN", ".NN"]],
+          [9, 7, ["NN.", "NwN", "NWN", "NwN", "NN."]],
+          [-2, -3, [".NN.", "NNWN", "NWNW", "NWwW", "NWwW", "NWNW", "NNWN", ".NNN", "..NN"]],
+          [9, -3, [".NN.", "NWNN", "WNWN", "WWWN", "WwWN", "WwWN", "NWNN", "NNN.", "NN.."]]
+        ]
+      },
+      "glide": {
+        "behind": [
+          [-5, 6, [".NNNN.", "NNwwNN", "NwwWwN", "NwWWwN", "NNwwN.", ".NNN.."]],
+          [10, 6, [".NNNN.", "NNwwNN", "NwWwwN", "NwWWwN", ".NwwNN", "..NNN."]],
+          [
+            -7,
+            -3,
+            [
+              "..NNNNN..",
+              ".NWWWNNN.",
+              "NWWNWWvNN",
+              "NWNwwWNvN",
+              "NWNwWWNvN",
+              "NWWNWWvNN",
+              ".NWWWWNN.",
+              "..NNNWWN.",
+              "...NNNNN."
+            ]
+          ],
+          [
+            9,
+            -3,
+            [
+              "..NNNNN..",
+              ".NNWWWWN.",
+              "NNWWNNNWN",
+              "NNWNNNNvN",
+              "NNWWWWNvN",
+              "NNWNwwWvN",
+              "NNWNwWWvN",
+              ".NNWWWvN.",
+              "..NNNNN.."
+            ]
+          ]
+        ]
+      },
+      "tuck": {
+        "behind": [
+          [-1, 7, [".NN", "NwN", "NWN", "NwN", ".NN"]],
+          [9, 7, ["NN.", "NwN", "NWN", "NwN", "NN."]],
+          [-2, -1, [".NN.", "NNWN", "NWNW", "NWwW", "NWwW", "NWNW", "NNWN", ".NNN", "..NN"]],
+          [9, -1, [".NN.", "NWNN", "WNWN", "WWWN", "WwWN", "WwWN", "NWNN", "NNN.", "NN.."]]
+        ]
+      }
+    },
+    "side": {
+      "art": [
+        ".....k...k.",
+        "....k...k..",
+        "....k...k..",
+        "..YEEYYEE..",
+        ".YEEEEYEEE.",
+        ".YEEEEYEEE.",
+        ".YYEEYYYEE.",
+        ".YYYYYYYYY.",
+        ".YYYYmYYYm.",
+        "..yYYYmmm..",
+        "...yyYYY...",
+        "....k.k...."
+      ],
+      "eyes": [[3, 4], [7, 4]],
+      "head": {"cols": [2, 8], "top": 3},
+      "back": {"col": 1, "rows": [4, 9]},
+      "behind": [
+        [-3, 6, [".NNNN.", "NNwwNN", "NwwWwN", "NwWWwN", "NNwwN.", ".NNN.."]],
+        [
+          -7,
+          -2,
+          [
+            "..NNNNN..",
+            ".NWWWNNN.",
+            "NWWNWWvNN",
+            "NWNwwWNvN",
+            "NWNwWWNvN",
+            "NWWNWWvNN",
+            ".NWWWWNN.",
+            "..NNNWWN.",
+            "...NNNNN."
+          ]
+        ]
+      ],
+      "variants": {
+        "flap": {
+          "behind": [
+            [-1, 7, [".NNN", "NNwN", "NwWN", "NwWN", "NwwN", ".NN."]],
+            [-4, -2, [".NNNN.", "NNWWNN", "NWNNWv", "NWwwWv", "NWwWWv", "NWNNWN", ".NWWWN", "..NNWN", "...NN."]]
+          ]
+        },
+        "up": {
+          "behind": [
+            [0, 7, [".NN", "NwN", "NWN", "NwN", ".NN"]],
+            [-2, -3, [".NN.", "NNWN", "NWNW", "NWwW", "NWwW", "NWNW", "NNWN", ".NNN", "..NN"]]
+          ]
+        },
+        "glide": {
+          "behind": [
+            [-4, 5, [".NNNN.", "NNwwNN", "NwwWwN", "NwWWwN", "NNwwN.", ".NNN.."]],
+            [
+              -7,
+              -4,
+              [
+                "..NNNNN..",
+                ".NWWWNNN.",
+                "NWWNWWvNN",
+                "NWNwwWNvN",
+                "NWNwWWNvN",
+                "NWWNWWvNN",
+                ".NWWWWNN.",
+                "..NNNWWN.",
+                "...NNNNN."
+              ]
+            ]
+          ]
+        },
+        "tuck": {
+          "behind": [
+            [0, 7, [".NN", "NwN", "NWN", "NwN", ".NN"]],
+            [-2, -1, [".NN.", "NNWN", "NWNW", "NWwW", "NWwW", "NWNW", "NNWN", ".NNN", "..NN"]]
+          ]
+        }
+      }
+    },
+    "tones": {"W": -0.2, "w": 0.22, "v": 0.36}
+  },
+  "skins": {
+    "white": {"colors": {"N": "#FBFAFF", "W": "#B3BEDC", "w": "#DDB9CB", "v": "#BFDDC9"}},
+    "monarch": {"label": "Monarch", "colors": {"W": "#F58220", "w": "#FFF1D6", "v": "#FFB84D"}},
+    "morpho": {"label": "Blue morpho", "colors": {"N": "#13204F", "W": "#1F93FF", "w": "#86E6FF", "v": "#C4F4FF"}},
+    "luna": {"label": "Luna moth", "colors": {"N": "#A9DFA2", "W": "#E2F7CF", "w": "#F07FAE", "v": "#FFE98A", "k": "#7E9A62"}},
+    "plaintext": {
+      "label": "Plain text",
+      "colors": {"Y": "#CDC7BA", "y": "#A59E8F", "l": "#B4AD9E", "m": "#2B2540", "W": "#FFFFFF", "w": "#BDB8C4", "v": "#8D8896"}
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "travel": ["flutterdown", "wingflight"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "attack": "rainbowbeam",
+    "sleep": "dreamcloud",
+    "idle": ["colorcycle", "coding", "rainbowribbon", "hitchhike"]
+  },
+  "evil": {"colors": {"E": "#FF3030"}}
+}

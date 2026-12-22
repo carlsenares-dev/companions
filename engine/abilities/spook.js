@@ -8,7 +8,8 @@
 // Playing with the friend needs the host's hooks.playWith (runtime/index.js), and only what every
 // companion has (where it is, jumping, its eyes and arms). sneakUp is the prank itself, with both
 // run tokens (the ghost's first), for the gallery to show; boo, booText and giggle are for its
-// other moves (its attack: haunt.js).
+// other moves (its attack: haunt.js); behind and jumpScare too for others that play a prank
+// (licksurprise.js).
 
 import { clockNow, later } from '../clock.js';
 import { env, wait, animate, rand, chance, easeOut } from '../core.js';
@@ -24,15 +25,15 @@ import { spoken } from '../speech.js';
 import * as fx from '../particles.js';
 import { waftTo } from './waft.js';
 import { shiver, sweat } from './scared.js';
+import { free, asOne } from './company.js';
 
 const AGAIN = 2 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const NEAR = 150;                // how far it goes for a friend (its pixels)
 const SNEAK = 0.3;               // how solid it is, sneaking up
 const INK = '#2E2440', GLOW = '#F4EEFF';   // the BOO's letters: pale, with a dark shadow, to show on anything
 
-// Free to be scared: on screen, standing about (not upside down, nor evil).
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !== 'hang' && !o.moving && !o.held && !o.sleeping
-  && !o.atHome && !o.dancing && !o.evil && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s;
+// Free to be scared, and close enough.
+const near = (me, o) => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s;
 
 // ---------- its boo ----------
 // "BOO!" rising over its head (a little toward dir), each letter wobbling, then fading.
@@ -95,7 +96,7 @@ export async function giggle(g, ms = 1000) {
 // ---------- the prank ----------
 // Right behind the friend on its surface (where it fits and shows): the side it comes from, or the
 // other. { spot, side } (side: where it is from the friend), or null.
-function behind(G, F) {
+export function behind(G, F) {
   const base = baseOf(F.anchor), geo = base.geom(), s = F.s;
   if (!geo || !fits(G, base)) return null;
   const half = F.bbox ? (F.bbox.r - F.bbox.l) / 2 : (F.shape.bw / 2) * s, gap = half + (G.shapes.normal.bw / 2 + 1) * s;
@@ -116,7 +117,7 @@ async function floatTo(g, spot, solid = 1) {
 }
 
 // Out of its skin: "!", a jump with its arms up, and it trembles.
-async function jumpScare(g) {
+export async function jumpScare(g) {
   const me = g.me, p = me.pose, s = me.s, top = me.bbox ? me.bbox.t : me.y - 16 * s;
   for (let k = 0; k < 3; k++) fx.emit({ kind: 'sprite', art: BANG, x: me.x + (k - 1) * 3 * s, y: top - 4 * s, vy: -4 * s, life: 650, scale: Math.max(1, Math.round(s * 0.8)) });
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'wide', legs: 'spread' });
@@ -183,8 +184,8 @@ export default {
     // getting together says); asked to (the preview's test button), it always looks for one.
     const me = g.me, due = !me.idle || clockNow() - (me.spookedAt ?? -Infinity) > AGAIN * gatherings().wait;
     if (!me.anchor) return;
-    const friend = due && cast.filter(o => free(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
-    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], ([gG, gF]) => sneakUp(gG, gF))) { me.spookedAt = clockNow(); return; }
+    const friend = due && cast.filter(o => near(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], asOne(([gG, gF]) => sneakUp(gG, gF)))) { me.spookedAt = clockNow(); return; }
     await practise(g);
   },
 };

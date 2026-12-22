@@ -19,7 +19,7 @@
 import { clockNow } from './clock.js';
 import { env, rand, lerp, hash, wait, animate, weighted } from './core.js';
 import { blit, mirror, sprite } from './pixels.js';
-import { mixHex, blendHex } from './color.js';
+import { mixHex, blendHex, hslToHex } from './color.js';
 import { props } from './stage.js';
 import { baseOf } from './travel.js';
 import * as fx from './particles.js';
@@ -111,7 +111,7 @@ function cubeColor(p, t, c, r, now) {
   const shade = t === 'A' || t === 'B' ? 'light' : t === 'x' || t === 'y' ? 'dark' : null;
   if (first && !sc.a) {                             // rainbow noise
     const hue = Math.floor(hash(p.seed + c * 31, r, Math.floor(now / 90)) * 360);
-    return `hsl(${hue} 100% ${shade === 'light' ? 76 : shade === 'dark' ? 34 : 56}%)`;
+    return hslToHex(hue, 100, shade === 'light' ? 76 : shade === 'dark' ? 34 : 56);
   }
   const col = first ? sc.a : sc.b;
   return shade === 'light' ? mixHex(col, 1.45) : shade === 'dark' ? mixHex(col, 0.6) : col;
@@ -153,7 +153,7 @@ function drawGlitch(p, now) {
       dx += Math.round((hash(p.seed, r, k) - 0.5) * 6 * (1 - load));
     }
     const col = cubeColor(p, t, c, r, now);
-    ctx.fillStyle = r === scan && col[0] === '#' ? blendHex(col, '#FFFFFF', 0.55) : col;
+    ctx.fillStyle = r === scan ? blendHex(col, '#FFFFFF', 0.55) : col;
     ctx.fillRect(X + (c + dx) * s, Y + r * s, s, s);
   }
   if (load === 1 && h(8) < (wild ? 0.3 : 0.03)) {   // a stray pixel next to it
@@ -172,8 +172,7 @@ function switchOff(p, now, X, Y) {
       const from = -5 + Math.floor((j * 5) / rows);  // the cube's row shown there
       for (const [c, r, tone] of cube) {
         if (r !== from) continue;
-        const col = cubeColor(p, tone, c, r, now);
-        ctx.fillStyle = col[0] === '#' ? blendHex(col, '#FFFFFF', k) : col;
+        ctx.fillStyle = blendHex(cubeColor(p, tone, c, r, now), '#FFFFFF', k);
         ctx.fillRect(X + c * s, Y + (top + j) * s, s, s);
       }
     }
@@ -221,7 +220,7 @@ const KINDS = {
   },
   glitch: {
     size: { back: rowsUp(CUBE), tall: rowsUp(CUBE) },
-    colors: p => { const a = mainColor(p, 0), b = GLITCH_SCHEMES[p.look].b; return [a, b, a[0] === '#' ? mixHex(a, 1.45) : '#FFFFFF', '#FFFFFF']; },
+    colors: p => { const a = mainColor(p, 0), b = GLITCH_SCHEMES[p.look].b; return [a, b, mixHex(a, 1.45), '#FFFFFF']; },
     draw: drawGlitch,
     hide: p => { p.load = 0; },                      // how much of it has loaded in
     async appear(g, p) {                             // it loads in out of static
@@ -292,6 +291,9 @@ export function killMite(mite) {
   (mite.die || KINDS[mite.type].die)(mite);
   props.delete(mite);
 }
+
+// How high something lands on a pest, and where its middle is: on its back, or on the head of the other one in a duel.
+export const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: mite.back * mite.s });
 
 // It scuttles (skips, for a glitch) along its surface to x over ms.
 export async function miteTo(g, mite, x, ms) {

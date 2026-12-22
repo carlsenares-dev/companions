@@ -1,6 +1,6 @@
 // Getting around. Short trips are walks and small hops along a route of nearby surfaces.
-// Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or,
-// going down, a parachute. (The first jetpack is kept for comparison.)
+// Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole, a row
+// of sky windows (skywindows.js) or, going down, a parachute. (The first jetpack is kept for comparison.)
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted } from './core.js';
@@ -12,6 +12,7 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, walkStyle, ownTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
+import { skyWindowsTo, skyBusy } from './skywindows.js';
 
 // The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
 export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
@@ -27,7 +28,7 @@ function allowed(me, spot) {
   const x = seatX(me, g, spotScale(me, { ledge: l }));
   if (x == null) return spot;
   const mine = o => (o.anchor && baseOf(o.anchor) === l) || (o.dest && baseOf(o.dest) === l);
-  if (cast.some(o => o !== me && o.alpha > 0 && mine(o))) return null;
+  if (cast.some(o => o !== me && (o.alpha > 0 || o.moving) && mine(o))) return null;   // (on its way unseen: in a wormhole, behind sky windows)
   return { ...spot, dx: x - g.x1 };
 }
 
@@ -83,9 +84,9 @@ export function arrive(me, spot) {
 // The general ways and how likely each is, going up, down or across. The order is also the order
 // a companion prefers them in (generalWay).
 const GENERAL_WAYS = {
-  up: [['jetpack', 6], ['hook', 3], ['wormhole', 2]],
-  down: [['parachute', 4], ['hook', 2], ['wormhole', 1.5], ['jetpack', 1]],
-  across: [['jetpack', 4], ['hook', 3], ['wormhole', 2]],
+  up: [['jetpack', 6], ['hook', 3], ['wormhole', 2], ['skywindows', 2]],
+  down: [['parachute', 4], ['hook', 2], ['wormhole', 1.5], ['skywindows', 1.5], ['jetpack', 1]],
+  across: [['jetpack', 4], ['hook', 3], ['wormhole', 2], ['skywindows', 2]],
 };
 // The general way up (or down) it would most likely take: the first it uses (or that `ok` allows).
 export const generalWay = (me, dir, ok = way => can(me, way)) => GENERAL_WAYS[dir].find(([way]) => ok(way))?.[0];
@@ -99,7 +100,10 @@ function longWay(me, spot) {
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
   // Its own ways, except one that only goes down (the baby dragon fluttering) when it isn't going down.
   for (const way of ownTravel(me.design)) if (ability(way)?.travel && (!ability(way).down || dy > 26 * s)) opts.push([way, 6]);
-  return weighted(opts.filter(([way]) => can(me, way)), o => o[1])?.[0] || 'hop';
+  const usable = opts.filter(([way]) => can(me, way));
+  // While someone else's sky windows are open it takes another way, if it has one.
+  const now = skyBusy(me) && usable.length > 1 ? usable.filter(([way]) => way !== 'skywindows') : usable;
+  return weighted(now, o => o[1])?.[0] || 'hop';
 }
 
 // A way that only goes down (the baby dragon fluttering), asked to go up, takes the general way up
@@ -626,4 +630,5 @@ export async function wormholeTo(spot, g, fromLedge) {
 export const WAYS = {
   jetpack: jetpackTo, jetpackOld: jetpackOldTo, parachute: parachuteTo, hook: hookTo, wormhole: wormholeTo,
   hop: (spot, g) => hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot)),
+  skywindows: async (spot, g, start) => { if (!(await skyWindowsTo(spot, g, start))) await WAYS.hop(spot, g); },   // (too close for it: a hop)
 };

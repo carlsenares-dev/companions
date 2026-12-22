@@ -1,10 +1,11 @@
 // Holding court (Bastet), now and then: she sits up like her statue and shakes her sistrum, rings
-// of golden sound going out all round her, and the little animals on screen (Neko the cat first,
-// then the fox, the raccoon, the hamster, the hedgehog, the otter, the duck and the bunny) look up
-// and come over, and gather round her a moment, facing her, those that can sitting down. Hearts
-// float up, and she purrs with her eyes shut. Then they go about their business again. With none of
-// them on screen, three of her own kittens come running instead, sit round her a moment, and trot
-// off. Between courts (they're rare) she only shakes her sistrum a little and purrs.
+// of golden sound going out all round her, and the little animals on screen (the cats first, Pudding
+// and Neko, then the foxes, the dog, the raccoon, the hamster, the hedgehog, the otter, the duck, the
+// bunny, the hen, the frog and the bee) look up and come over, and gather round her a moment, facing
+// her, those that can sitting down. Hearts float up, and she purrs with her eyes shut. Then they go
+// about their business again. With none of them on screen, three of her own kittens come running
+// instead, sit round her a moment, and trot off. Between courts (they're rare) she only shakes her
+// sistrum a little and purrs.
 //
 // Playing with the others needs the host's hooks.playWith (runtime/index.js), and only what every
 // companion has (where it is, walking, turning, a hop); one with a sitting drawing of its own sits
@@ -23,15 +24,14 @@ import { sitDown, standUp } from './sitdown.js';
 import { sistrumProp, soundRings, rattle, beforeHer } from './sistrum.js';
 import { kittenProp, runTo, threeCoats } from './kittens.js';
 import { motes } from './sunlight.js';
+import { free } from './company.js';
 
-// The little animals that come to her court, the cat first.
-const ANIMALS = ['neko', 'kitsune', 'raccoon', 'hamster', 'hedgehog', 'otter', 'duck', 'easter-bunny'];
+// The little animals that come to her court, the cats first.
+const CATS = ['cat', 'neko'];
+const ANIMALS = [...CATS, 'fox', 'kitsune', 'dog', 'raccoon', 'hamster', 'hedgehog', 'otter', 'duck', 'easter-bunny', 'chicken', 'frog', 'bee'];
 const AGAIN = 4 * 60000;         // on her own, at most one court in this long (ms), at normal activity
 const MOST = 4;                  // at most this many come
 const NEAR = 16, APART = 16;     // the first places round her, and the next ones further out (her pixels)
-
-// Free to come: on screen and standing around (not moving, carried, asleep, at home, dancing or evil).
-const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil;
 
 // Places round her on her surface, both sides by turns (her front first), where there's room:
 // x positions, nearest first.
@@ -157,7 +157,7 @@ export default {
     if (!due) { await jingle(g); return; }
     me.courtAt = clockNow();
     const others = cast.filter(o => ANIMALS.includes(o.design.id) && free(me, o))
-      .sort((a, b) => (a.design.id === ANIMALS[0] ? -1 : 0) - (b.design.id === ANIMALS[0] ? -1 : 0) || Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST);
+      .sort((a, b) => CATS.includes(b.design.id) - CATS.includes(a.design.id) || Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST);
     if (others.length && hooks.playWith?.(me, others, court)) return;   // the court takes over from here
     await court([g]);
   },

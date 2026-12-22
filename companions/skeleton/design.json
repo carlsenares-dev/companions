@@ -1,0 +1,530 @@
+{
+  "id": "skeleton",
+  "name": "Xylo",
+  "group": "Monsters",
+  "about": "Xylo is a skeleton and a born musician: its ribs are a xylophone. It plays itself, and dances with a top hat and a cane. For far trips it hops over bone by bone and puts itself together again, the skull last and the wrong way round. With Mallow or Mortimer around, it plays a midnight dance for them.",
+  "body": {
+    "kind": "art",
+    "art": [
+      "...hhhBBB...",
+      ".hhBBBBBBBb.",
+      "hBBBBBBBBBBb",
+      "hBBKKBBKKBBb",
+      "BBKKKBBKKKBb",
+      "BBKKKBBKKKBb",
+      "BppBBNNBBppb",
+      ".bNBBBBBBNb.",
+      "..BNBNBNBb..",
+      "...bBBBBb...",
+      "..RRRRRRRR..",
+      ".....Bb.....",
+      "..YYYYYYYY..",
+      ".....Bb.....",
+      "...GGGGGG...",
+      ".....Bb.....",
+      "...UUUUUU...",
+      "....BBBb...."
+    ],
+    "palette": {
+      "B": "#EFE2C4",
+      "h": "#FFF9E8",
+      "b": "#C9B68F",
+      "p": "#F0B7A0",
+      "K": "#2B2130",
+      "N": "#4A3A46",
+      "R": "#E8504A",
+      "Y": "#F4B93A",
+      "G": "#4DBB6A",
+      "U": "#4A90E2",
+      "r": "#FFB0A6",
+      "y": "#FFEFA8",
+      "g": "#B9F5C6",
+      "u": "#BCE0FF",
+      "1": "#E8437F",
+      "2": "#1FA9A0",
+      "3": "#F59A1B",
+      "4": "#FFD84A"
+    },
+    "main": "B",
+    "keep": [
+      "R",
+      "Y",
+      "G",
+      "U",
+      "r",
+      "y",
+      "g",
+      "u",
+      "K",
+      "N",
+      "p",
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "eyes": {
+      "style": "block",
+      "at": [
+        [
+          2,
+          4
+        ],
+        [
+          7,
+          4
+        ]
+      ],
+      "w": 3,
+      "white": "@K",
+      "iris": "#FFF3C4",
+      "look": "middle",
+      "lid": "@K",
+      "closed": {
+        "K": "B"
+      }
+    },
+    "arms": {
+      "style": "block",
+      "row": 10,
+      "at": 2,
+      "width": 1,
+      "length": 7,
+      "color": "#EFE2C4",
+      "hand": "#FFF9E8",
+      "art": [
+        "B",
+        "B",
+        "B",
+        "b",
+        "B",
+        "B",
+        "h"
+      ]
+    },
+    "legs": {
+      "style": "block",
+      "cols": [
+        3,
+        7
+      ],
+      "width": 2,
+      "length": 4,
+      "color": "#EFE2C4",
+      "foot": "#EFE2C4",
+      "art": [
+        ".B",
+        ".B",
+        ".b",
+        "BB"
+      ],
+      "sideArt": [
+        "B.",
+        "B.",
+        "b.",
+        "BB"
+      ]
+    },
+    "head": {
+      "cols": [
+        1,
+        10
+      ],
+      "top": 0
+    },
+    "clothesRow": 10,
+    "variants": {
+      "sing": {
+        "art": [
+          "...hhhBBB...",
+          ".hhBBBBBBBb.",
+          "hBBBBBBBBBBb",
+          "hBBKKBBKKBBb",
+          "BBKKKBBKKKBb",
+          "BBKKKBBKKKBb",
+          "BppBBNNBBppb",
+          ".bBBBBBBBBb.",
+          "..BNBNBNBb..",
+          "..BNNNNNNb..",
+          "..RRRRRRRR..",
+          ".....Bb.....",
+          "..YYYYYYYY..",
+          ".....Bb.....",
+          "...GGGGGG...",
+          ".....Bb.....",
+          "...UUUUUU...",
+          "....BBBb...."
+        ]
+      },
+      "heap": {
+        "art": [
+          "......hhhBBB....",
+          "....hhBBBBBBBb..",
+          "...hBBBBBBBBBBb.",
+          "...hBBKKBBKKBBb.",
+          "...BBKKKBBKKKBb.",
+          "...BBKKKBBKKKBb.",
+          "...BppBBNNBBppb.",
+          "....bNBBBBBBNb..",
+          ".....BNBNBNBb...",
+          "..RRRRRRRRhBBh..",
+          ".hBYYYYYYYYbBBb.",
+          "hBBBbGGGGGGhBBBh",
+          "bBb.UUUUUUBBbbBb"
+        ],
+        "eyes": [
+          [
+            5,
+            4
+          ],
+          [
+            10,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            4,
+            13
+          ],
+          "top": 0
+        },
+        "arms": false
+      }
+    },
+    "side": {
+      "art": [
+        "...hhBBB...",
+        ".hhBBBBBBb.",
+        "hBBBBBBBBBB",
+        "hBBBBBBKKBB",
+        "BBBBBBBKKKB",
+        "BBBBBBBKKKB",
+        "bBBBBBppBBN",
+        ".bBBBBNBBB.",
+        "..bbBBBNBN.",
+        "....bBBBB..",
+        "....RRRRRR.",
+        "....Bb.....",
+        "....YYYYYY.",
+        "....Bb.....",
+        "....GGGGG..",
+        "....Bb.....",
+        "....UUUUU..",
+        "....BBb...."
+      ],
+      "eyes": [
+        [
+          7,
+          4
+        ]
+      ],
+      "legs": [
+        4,
+        5
+      ],
+      "armCol": 3,
+      "head": {
+        "cols": [
+          1,
+          9
+        ],
+        "top": 0
+      },
+      "back": {
+        "col": 4,
+        "rows": [
+          10,
+          16
+        ]
+      },
+      "clothesRow": 10,
+      "variants": {
+        "sing": {
+          "art": [
+            "...hhBBB...",
+            ".hhBBBBBBb.",
+            "hBBBBBBBBBB",
+            "hBBBBBBKKBB",
+            "BBBBBBBKKKB",
+            "BBBBBBBKKKB",
+            "bBBBBBppBBN",
+            ".bBBBBBBBB.",
+            "..bbBBNBNB.",
+            "....bNNNNB.",
+            "....RRRRRR.",
+            "....Bb.....",
+            "....YYYYYY.",
+            "....Bb.....",
+            "....GGGGG..",
+            "....Bb.....",
+            "....UUUUU..",
+            "....BBb...."
+          ]
+        }
+      }
+    }
+  },
+  "shapes": {
+    "normal": [
+      12,
+      18,
+      4
+    ],
+    "squash": [
+      13,
+      17,
+      4
+    ],
+    "stretch": [
+      11,
+      19,
+      4
+    ],
+    "tall": [
+      11,
+      19,
+      4
+    ],
+    "side": [
+      11,
+      18,
+      4
+    ],
+    "sideSquash": [
+      12,
+      17,
+      4
+    ],
+    "lean": [
+      11,
+      18,
+      4
+    ],
+    "lie": [
+      13,
+      16,
+      0
+    ],
+    "sideLie": [
+      11,
+      18,
+      0
+    ],
+    "heap": [
+      16,
+      13,
+      0
+    ]
+  },
+  "moves": {
+    "walk": "tapstep",
+    "travel": [
+      "bonehop"
+    ],
+    "attack": "ribriff",
+    "sleep": "boneheap",
+    "idle": [
+      "ribtune",
+      "softshoe",
+      "dansemacabre"
+    ],
+    "pace": 1.15
+  },
+  "outfits": [
+    "head",
+    "body"
+  ],
+  "skins": {
+    "black": {
+      "colors": {
+        "K": "#F3F0EA",
+        "N": "#B9B4AC"
+      },
+      "eyes": {
+        "white": "@K",
+        "iris": "#2A2A30",
+        "lid": "@K"
+      }
+    },
+    "marimba": {
+      "label": "Marimba",
+      "colors": {
+        "B": "#E6D2AE",
+        "h": "#F6E8CB",
+        "b": "#C2A87C",
+        "R": "#7A3F25",
+        "Y": "#8E4D2B",
+        "G": "#A36034",
+        "U": "#B87742",
+        "r": "#C98A5A",
+        "y": "#D79C68",
+        "g": "#E3AE78",
+        "u": "#EFC28C"
+      }
+    },
+    "piano": {
+      "label": "Piano",
+      "colors": {
+        "B": "#F7F7F5",
+        "h": "#FFFFFF",
+        "b": "#CFCFD4",
+        "K": "#17171C",
+        "N": "#3A3A44",
+        "R": "#1F1F26",
+        "Y": "#FFFFFF",
+        "G": "#1F1F26",
+        "U": "#FFFFFF",
+        "r": "#6A6A7C",
+        "y": "#FFE9A0",
+        "g": "#6A6A7C",
+        "u": "#FFE9A0"
+      }
+    },
+    "glow": {
+      "label": "Glow in the dark",
+      "colors": {
+        "B": "#C9FF9A",
+        "h": "#EEFFD6",
+        "b": "#8FD86A",
+        "K": "#1B2A22",
+        "N": "#2E4A38",
+        "R": "#FF5FA8",
+        "Y": "#FFE45C",
+        "G": "#4DFFB8",
+        "U": "#5CC8FF"
+      },
+      "eyes": {
+        "iris": "#EEFFD6",
+        "white": "@K",
+        "lid": "@K"
+      }
+    },
+    "sugar": {
+      "label": "Sugar skull",
+      "colors": {
+        "B": "#FBF7F0",
+        "h": "#FFFFFF",
+        "b": "#D9CFC6",
+        "p": "#FBF7F0",
+        "1": "#E8437F",
+        "2": "#1FA9A0",
+        "3": "#F59A1B",
+        "4": "#FFD84A",
+        "R": "#E8437F",
+        "Y": "#F59A1B",
+        "G": "#1FA9A0",
+        "U": "#7A4FC2"
+      },
+      "body": {
+        "art": [
+          "...hh33BB...",
+          ".hhB3443BBb.",
+          "hB1B1331B1Bb",
+          "hBBKKBBKKBBb",
+          "B2KKKBBKKK2b",
+          "BBKKKBBKKKBb",
+          "Bp1B1NN1B1pb",
+          ".bNBBBBBBNb.",
+          "..BNBNBNBb..",
+          "...bBBBBb...",
+          "..RRRRRRRR..",
+          ".....Bb.....",
+          "..YYYYYYYY..",
+          ".....Bb.....",
+          "...GGGGGG...",
+          ".....Bb.....",
+          "...UUUUUU...",
+          "....BBBb...."
+        ],
+        "variants": {
+          "sing": {
+            "art": [
+              "...hh33BB...",
+              ".hhB3443BBb.",
+              "hB1B1331B1Bb",
+              "hBBKKBBKKBBb",
+              "B2KKKBBKKK2b",
+              "BBKKKBBKKKBb",
+              "Bp1B1NN1B1pb",
+              ".bBBBBBBBBb.",
+              "..BNBNBNBb..",
+              "..BNNNNNNb..",
+              "..RRRRRRRR..",
+              ".....Bb.....",
+              "..YYYYYYYY..",
+              ".....Bb.....",
+              "...GGGGGG...",
+              ".....Bb.....",
+              "...UUUUUU...",
+              "....BBBb...."
+            ]
+          },
+          "heap": {
+            "art": [
+              "......hh33BB....",
+              "....hhB3443BBb..",
+              "...hB1B1331B1Bb.",
+              "...hBBKKBBKKBBb.",
+              "...B2KKKBBKKK2b.",
+              "...BBKKKBBKKKBb.",
+              "...Bp1B1NN1B1pb.",
+              "....bNBBBBBBNb..",
+              ".....BNBNBNBb...",
+              "..RRRRRRRRhBBh..",
+              ".hBYYYYYYYYbBBb.",
+              "hBBBbGGGGGGhBBBh",
+              "bBb.UUUUUUBBbbBb"
+            ]
+          }
+        },
+        "side": {
+          "art": [
+            "...hhBBB...",
+            ".hhB33BBBb.",
+            "hBBB34B1B1B",
+            "hBBBBBBKKBB",
+            "BBBBBB2KKK2",
+            "BBBBBBBKKKB",
+            "bBBBBBp1B1N",
+            ".bBBBBNBBB.",
+            "..bbBBBNBN.",
+            "....bBBBB..",
+            "....RRRRRR.",
+            "....Bb.....",
+            "....YYYYYY.",
+            "....Bb.....",
+            "....GGGGG..",
+            "....Bb.....",
+            "....UUUUU..",
+            "....BBb...."
+          ],
+          "variants": {
+            "sing": {
+              "art": [
+                "...hhBBB...",
+                ".hhB33BBBb.",
+                "hBBB34B1B1B",
+                "hBBBBBBKKBB",
+                "BBBBBB2KKK2",
+                "BBBBBBBKKKB",
+                "bBBBBBp1B1N",
+                ".bBBBBBBBB.",
+                "..bbBBNBNB.",
+                "....bNNNNB.",
+                "....RRRRRR.",
+                "....Bb.....",
+                "....YYYYYY.",
+                "....Bb.....",
+                "....GGGGG..",
+                "....Bb.....",
+                "....UUUUU..",
+                "....BBb...."
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -20,9 +20,13 @@ const CHAIR = chairPixels(), CASTLE = castlePixels(), BED = bedBackPixels();
 // A companion's things go when its action is interrupted.
 export function clearProps(owner) { for (const p of props) if (p.owner === owner) props.delete(p); }
 
+// In the order they came, but those with a lower `layer` first (0 without one): sky windows hang behind
+// everything else, even a chair that was there before them (skywindows.js).
+const byLayer = (a, b) => (a.layer ?? 0) - (b.layer ?? 0);
+
 export function drawStage(now) {
   if (home()) blit(CASTLE, castleLeft(), floorY(), castleScale(), now, null);
-  for (const p of props) {
+  for (const p of [...props].sort(byLayer)) {
     drawing = p;
     const ctx = env.ctx;
     if (p.ledge) {                       // stays on its surface when the window moves

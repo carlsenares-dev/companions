@@ -1,0 +1,86 @@
+// The moves a companion made in the pixel editor can have, and what each asks of its drawing. Only
+// data: the editor's pickers and the check on a companion's file both read it.
+//
+// An id is an ability's name (engine/abilities/) or one of the engine's own styles (walk, sword, bed
+// ...), and never changes: saved companions name it. Each entry has
+//   as       the lists in a design's "moves" it may stand in: walk, hop, travel, sleep, attack, idle,
+//            pointer
+//   down     a way to travel that only goes down
+//   needs    without these it throws or looks wrong: the picker greys it out, the check drops it
+//   uses     it works without these and is better with them. In both:
+//              arms       true, or "block" for arms that turn at the shoulder
+//              legs, floats  true or false (one that floats has no legs and hovers over the ground)
+//              side       a side view drawn by hand: every move that turns side-on is better with one
+//              looks, sideLooks  names of other drawings of it ("variants", front and side)
+//              marks      points and parts: neck, tail, horn, stem, hat
+//              items      things it holds, by the name in its "moves" (weapon)
+//              sized      drawings for its squashes, a pixel wider and lower each
+//              round      a round drawing
+//   letters  palette letters it reads, each with its color when the drawing has none
+//   partner  it needs another companion on screen
+//   ownSize  the looks above that may have a size of their own (the others are as big as the drawing
+//            they stand for)
+// Arms and legs move along in every move, if it has any: they're listed only where they matter.
+//
+// No move here reads a palette letter, so no letter is taken from the people who paint. That stays so:
+// a new move uses the look's own colors, or letters from U+0240 to U+024F.
+//
+// Each kind of body sees at most six choices for each part. tools/made-moves.test.mjs plays every
+// entry on plain drawings that have what it needs and nothing else.
+
+export const MADE_MOVES = {
+  // Along a surface.
+  walk: { as: ['walk'], needs: { legs: true } },
+  profile: { as: ['walk'], needs: { legs: true }, uses: { side: true } },
+  waddle: { as: ['walk'], needs: { floats: false }, uses: { side: true } },
+  hop: { as: ['walk'], needs: { floats: false } },
+  scoot: { as: ['walk'], needs: { floats: false }, uses: { sized: true } },
+  roll: { as: ['walk'], needs: { floats: false }, uses: { round: true } },
+  none: { as: ['walk'], needs: { floats: true } },
+
+  // Small jumps, and ways to get far.
+  leap: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sideLooks: ['leap'], sized: true }, ownSize: ['leap'] },
+  bounce: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sized: true } },
+  fly: { as: ['travel'], uses: { side: true } },
+  teleport: { as: ['travel'] },
+  burrow: { as: ['travel', 'attack'], needs: { floats: false } },
+  flipdown: { as: ['travel'], down: true, needs: { floats: false }, uses: { side: true } },
+  waft: { as: ['travel'], needs: { floats: true }, uses: { side: true } },
+  swim: { as: ['travel'], needs: { floats: true } },
+  driftdown: { as: ['travel'], down: true, needs: { floats: true }, uses: { side: true } },
+
+  // Asleep.
+  bed: { as: ['sleep'] },
+  sit: { as: ['sleep'] },
+  liedown: { as: ['sleep'], needs: { floats: false }, uses: { side: true, sideLooks: ['lie'], marks: ['neck', 'tail'] }, ownSize: ['lie'] },
+  grave: { as: ['sleep'], uses: { side: true } },
+  dig: { as: ['sleep'], uses: { looks: ['twitch'] } },
+  dreamcloud: { as: ['sleep'], uses: { looks: ['curl', 'tuck'], sideLooks: ['curl'] } },
+  hover: { as: ['sleep'], needs: { floats: true }, uses: { looks: ['doze'] } },
+
+  // When a bug turns up.
+  sword: { as: ['attack'], needs: { arms: true } },
+  swing: { as: ['attack'], needs: { arms: 'block' }, uses: { side: true, items: ['weapon'] } },
+  stomp: { as: ['attack'], uses: { side: true, sized: true } },
+  bite: { as: ['attack'], uses: { side: true, sideLooks: ['bite'] }, ownSize: ['bite'] },
+  timber: { as: ['attack'], needs: { floats: false } },
+  sting: { as: ['attack'], needs: { floats: true }, uses: { side: true, looks: ['angry'], sideLooks: ['angry'] } },
+
+  // Now and then, while it rests.
+  peekaboo: { as: ['idle'] },
+  topple: { as: ['idle'] },
+  tailchase: { as: ['idle'] },
+  popup: { as: ['idle'] },
+  colorcycle: { as: ['idle'], uses: { sized: true } },
+  camouflage: { as: ['idle'] },
+};
+
+// What a made companion starts with, by its kind of body, as the "moves" of its design. Complete as
+// they are, whatever else its drawing has. With no way to travel of its own it has the general ones
+// (jetpack, grappling hook, wormhole, parachute). One that floats can't walk: the first way in its
+// "travel" also takes it every short way, so it has to go up, down and across.
+export const MADE_DEFAULTS = {
+  legs: { walk: 'walk', travel: [], sleep: 'liedown', attack: 'stomp', idle: ['peekaboo', 'topple', 'colorcycle'] },
+  noLegs: { walk: 'scoot', hop: 'bounce', travel: [], sleep: 'dreamcloud', attack: 'stomp', idle: ['peekaboo', 'topple', 'colorcycle'] },
+  floats: { walk: 'none', travel: ['fly'], sleep: 'hover', attack: 'sting', idle: ['peekaboo', 'colorcycle', 'camouflage'] },
+};

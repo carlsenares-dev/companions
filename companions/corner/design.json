@@ -1,0 +1,482 @@
+{
+  "id": "corner",
+  "name": "Corner",
+  "group": "Originals",
+  "about": "A screen saver that got loose: a small tile in one strong color, its eyes half shut. It moves in slow, straight diagonals, bounces off windows and takes on a new color at every edge. It lives for the day it hits a corner exactly. It never aims, so that's rare. When it happens, there's confetti and everyone cheers. Otherwise: \"So close.\"",
+  "body": {
+    "kind": "art",
+    "art": [
+      ".BBBBBBBBBBBBBB.",
+      "BuuuBBBBBBBBvvvB",
+      "BuBBBBBBBBBBBBvB",
+      "BuBBBBBBBBBBBBvB",
+      "BBBDDDBBBBDDDBBB",
+      "BBBWWWBBBBWWWBBB",
+      "BBBBBBBBBBBBBBBB",
+      "BxBBBBBmmBBBBByB",
+      "BxBBBBBBBBBBBByB",
+      "BxxxBBBBBBBByyyB",
+      ".DDDDDDDDDDDDDD."
+    ],
+    "palette": { "L": "#FF7FAE", "B": "#F5317F", "D": "#C71A62", "K": "#8F1248", "u": "#FFE9DC", "v": "#FFE9DC", "x": "#FFE9DC", "y": "#FFE9DC", "G": "#FFC21A", "W": "#FFFFFF", "m": "#2A1030", "t": "#FF9DB5", "g": "#1D1826", "1": "#FFB066", "2": "#FF7A1A", "3": "#D65A08", "4": "#9C3F04", "5": "#C9EE5A", "6": "#86C80A", "7": "#669C00", "8": "#456C00", "a": "#7DE8F5", "b": "#12B4DC", "c": "#0A8DB4", "d": "#066482", "e": "#B79BFF", "f": "#7F4DFF", "h": "#6030D6", "i": "#431F9E", "j": "#FFE684", "k": "#FFC21A", "l": "#DB9600", "n": "#A06C00" },
+    "main": "B",
+    "tones": {
+      "u": 0.3,
+      "v": 0.3,
+      "x": 0.3,
+      "y": 0.3,
+      "L": 0.16,
+      "D": -0.12,
+      "K": -0.24
+    },
+    "keep": ["G", "W", "m", "t", "g", "1", "2", "3", "4", "5", "6", "7", "8", "a", "b", "c", "d", "e", "f", "h", "i", "j", "k", "l", "n"],
+    "edges": [
+      {},
+      { "L": "1", "B": "2", "D": "3", "K": "4" },
+      { "L": "5", "B": "6", "D": "7", "K": "8" },
+      { "L": "a", "B": "b", "D": "c", "K": "d" },
+      { "L": "e", "B": "f", "D": "h", "K": "i" },
+      { "L": "j", "B": "k", "D": "l", "K": "n" }
+    ],
+    "gold": {
+      "as": "G",
+      "tl": ["u"],
+      "tr": ["v"],
+      "bl": ["x"],
+      "br": ["y"]
+    },
+    "glass": [2, 2, 13, 8],
+    "eyes": {
+      "style": "block",
+      "at": [
+        [3, 5],
+        [10, 5]
+      ],
+      "w": 3,
+      "look": "middle",
+      "iris": "#2A1030",
+      "lid": "@m",
+      "color": "#2A1030",
+      "wide": "awake"
+    },
+    "arms": {
+      "style": "none",
+      "row": 7
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [2, 13],
+      "top": 0
+    },
+    "variants": {
+      "awake": {
+        "art": [
+          ".BBBBBBBBBBBBBB.",
+          "BuuuBBBBBBBBvvvB",
+          "BuBBBBBBBBBBBBvB",
+          "BuBDDDBBBBDDDBvB",
+          "BBBWmWBBBBWmWBBB",
+          "BBBWWWBBBBWWWBBB",
+          "BBBBBBBBBBBBBBBB",
+          "BxBBBBBmmBBBBByB",
+          "BxBBBBBBBBBBBByB",
+          "BxxxBBBBBBBByyyB",
+          ".DDDDDDDDDDDDDD."
+        ]
+      },
+      "yay": {
+        "art": [
+          ".BBBBBBBBBBBBBB.",
+          "BuuuBBBBBBBBvvvB",
+          "BuBBBBBBBBBBBBvB",
+          "BuBBBBBBBBBBBBvB",
+          "BBBBmBBBBBBmBBBB",
+          "BBBmBmBBBBmBmBBB",
+          "BBBBBBBBBBBBBBBB",
+          "BxBBBBmmmmBBBByB",
+          "BxBBBBBttBBBBByB",
+          "BxxxBBBBBBBByyyB",
+          ".DDDDDDDDDDDDDD."
+        ],
+        "eyes": []
+      },
+      "screen": {
+        "art": [
+          ".BBBBBBBBBBBBBB.",
+          "BuuuBBBBBBBBvvvB",
+          "BuggggggggggggvB",
+          "BuggggggggggggvB",
+          "BBggggggggggggBB",
+          "BBggggggggggggBB",
+          "BBggggggggggggBB",
+          "BxggggggggggggyB",
+          "BxggggggggggggyB",
+          "BxxxBBBBBBBByyyB",
+          ".DDDDDDDDDDDDDD."
+        ],
+        "eyes": []
+      }
+    },
+    "side": {
+      "art": [
+        ".KBBBBBBBBBB.",
+        "KKBuuBBBBBvvB",
+        "KKBuBBBBBBBvB",
+        "KKBuBBBBBBBvB",
+        "KKBBBDDBBBDDB",
+        "KKBBBWWBBBWWB",
+        "KKBBBBBBBBBBB",
+        "KKBxBBBBmmByB",
+        "KKBxBBBBBBByB",
+        "KKBxxBBBBByyB",
+        ".KDDDDDDDDDD."
+      ],
+      "eyes": [
+        [5, 5],
+        [10, 5]
+      ],
+      "eye": {
+        "w": 2,
+        "look": "out"
+      },
+      "head": {
+        "cols": [3, 11],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [3, 7]
+      },
+      "variants": {
+        "awake": {
+          "art": [
+            ".KBBBBBBBBBB.",
+            "KKBuuBBBBBvvB",
+            "KKBuBBBBBBBvB",
+            "KKBuBDDBBBDDB",
+            "KKBBBWmBBBWmB",
+            "KKBBBWWBBBWWB",
+            "KKBBBBBBBBBBB",
+            "KKBxBBBBmmByB",
+            "KKBxBBBBBBByB",
+            "KKBxxBBBBByyB",
+            ".KDDDDDDDDDD."
+          ]
+        }
+      }
+    }
+  },
+  "outfits": ["head"],
+  "moves": {
+    "walk": "none",
+    "hop": "cornertrip",
+    "travel": [
+      "cornertrip"
+    ],
+    "no": ["lean"],
+    "attack": "ricochet",
+    "sleep": "stopnap",
+    "idle": [
+      "cornerdrift",
+      "tilesaver",
+      "burnin"
+    ]
+  },
+  "evil": {
+    "eyes": { "white": "#FFD6D6", "iris": "#FF2A3A" }
+  },
+  "skins": {
+    "white": {
+      "colors": { "u": "#8F877C", "v": "#8F877C", "x": "#8F877C", "y": "#8F877C", "D": "#C9C0B4" }
+    },
+    "testcard": {
+      "label": "Test card",
+      "edges": [
+        {},
+        { "M": "N", "N": "O", "O": "P", "P": "Q", "Q": "R", "R": "S", "S": "T", "T": "M" },
+        { "M": "O", "N": "P", "O": "Q", "P": "R", "Q": "S", "R": "T", "S": "M", "T": "N" },
+        { "M": "P", "N": "Q", "O": "R", "P": "S", "Q": "T", "R": "M", "S": "N", "T": "O" },
+        { "M": "Q", "N": "R", "O": "S", "P": "T", "Q": "M", "R": "N", "S": "O", "T": "P" },
+        { "M": "R", "N": "S", "O": "T", "P": "M", "Q": "N", "R": "O", "S": "P", "T": "Q" },
+        { "M": "S", "N": "T", "O": "M", "P": "N", "Q": "O", "R": "P", "S": "Q", "T": "R" },
+        { "M": "T", "N": "M", "O": "N", "P": "O", "Q": "P", "R": "Q", "S": "R", "T": "S" }
+      ],
+      "body": {
+        "art": [
+          ".MNNOOPPQQRRSST.",
+          "MuuuOOPPQQRRvvvT",
+          "MuNNOOPPQQRRSSvT",
+          "MuNNOOPPQQRRSSvT",
+          "MMNmmmPPQQmmmSTT",
+          "MMNWWWPPQQWWWSTT",
+          "MMNNOOPPQQRRSSTT",
+          "gxgggggWWgggggyg",
+          "gxggggggggggggyg",
+          "gxxxggggggggyyyg",
+          ".kkkkkkkkkkkkkk."
+        ],
+        "side": {
+          "art": [
+            ".KMNNOOPPQQR.",
+            "KKMuuOOPPQvvR",
+            "KKMuNOOPPQQvR",
+            "KKMuNOOPPQQvR",
+            "KKMNNmmPPQmmR",
+            "KKMNNWWPPQWWR",
+            "KKMNNOOPPQQRR",
+            "KKgxggggWWgyg",
+            "KKgxgggggggyg",
+            "KKgxxgggggyyg",
+            ".Kkkkkkkkkkk."
+          ]
+        },
+        "variants": {
+          "awake": {
+            "art": [
+              ".MNNOOPPQQRRSST.",
+              "MuuuOOPPQQRRvvvT",
+              "MuNNOOPPQQRRSSvT",
+              "MuNmmmPPQQmmmSvT",
+              "MMNWmWPPQQWmWSTT",
+              "MMNWWWPPQQWWWSTT",
+              "MMNNOOPPQQRRSSTT",
+              "gxgggggWWgggggyg",
+              "gxggggggggggggyg",
+              "gxxxggggggggyyyg",
+              ".kkkkkkkkkkkkkk."
+            ]
+          },
+          "yay": {
+            "art": [
+              ".MNNOOPPQQRRSST.",
+              "MuuuOOPPQQRRvvvT",
+              "MuNNOOPPQQRRSSvT",
+              "MuNNOOPPQQRRSSvT",
+              "MMNNmOPPQQRmSSTT",
+              "MMNmOmPPQQmRmSTT",
+              "MMNNOOPPQQRRSSTT",
+              "gxggggWWWWggggyg",
+              "gxgggggttgggggyg",
+              "gxxxggggggggyyyg",
+              ".kkkkkkkkkkkkkk."
+            ],
+            "eyes": []
+          },
+          "screen": {
+            "art": [
+              ".MNNOOPPQQRRSST.",
+              "MuuuOOPPQQRRvvvT",
+              "MuggggggggggggvT",
+              "MuggggggggggggvT",
+              "MMggggggggggggTT",
+              "MMggggggggggggTT",
+              "MMggggggggggggTT",
+              "gxggggggggggggyg",
+              "gxggggggggggggyg",
+              "gxxxggggggggyyyg",
+              ".kkkkkkkkkkkkkk."
+            ],
+            "eyes": []
+          }
+        }
+      },
+      "colors": { "B": "#4A4358", "D": "#2A1030", "K": "#2A2433", "L": "#FFFFFF", "k": "#0F0C16", "g": "#1D1826", "M": "#EDE8DC", "N": "#F2C230", "O": "#38C6D9", "P": "#45BE58", "Q": "#C54FD0", "R": "#E0453A", "S": "#3D62E0", "T": "#6B6478", "u": "#1D1826", "v": "#1D1826", "x": "#EDE8DC", "y": "#EDE8DC" }
+    },
+    "phosphor": {
+      "label": "Phosphor",
+      "edges": [
+        {},
+        { "u": "A", "v": "A", "x": "A", "y": "A", "z": "A", "D": "E", "L": "A" },
+        { "u": "P", "v": "P", "x": "P", "y": "P", "z": "P", "D": "F", "L": "P" }
+      ],
+      "body": {
+        "art": [
+          ".zzzzzzzzzzzzzz.",
+          "suuussssssssvvvs",
+          "BuBBBBBBBBBBBBvB",
+          "sussssssssssssvs",
+          "BBBDDDBBBBDDDBBB",
+          "sssWWWssssWWWsss",
+          "BBBBBBBBBBBBBBBB",
+          "sxssssszzsssssys",
+          "BxBBBBBBBBBBBByB",
+          "sxxxssssssssyyys",
+          ".zzzzzzzzzzzzzz."
+        ],
+        "side": {
+          "art": [
+            ".Kzzzzzzzzzz.",
+            "KKsuusssssvvs",
+            "KKBuBBBBBBBvB",
+            "KKsusssssssvs",
+            "KKBBBDDBBBDDB",
+            "KKsssWWsssWWs",
+            "KKBBBBBBBBBBB",
+            "KKsxsssszzsys",
+            "KKBxBBBBBBByB",
+            "KKsxxsssssyys",
+            ".Kzzzzzzzzzz."
+          ]
+        },
+        "variants": {
+          "awake": {
+            "art": [
+              ".zzzzzzzzzzzzzz.",
+              "suuussssssssvvvs",
+              "BuBBBBBBBBBBBBvB",
+              "susDDDssssDDDsvs",
+              "BBBWmWBBBBWmWBBB",
+              "sssWWWssssWWWsss",
+              "BBBBBBBBBBBBBBBB",
+              "sxssssszzsssssys",
+              "BxBBBBBBBBBBBByB",
+              "sxxxssssssssyyys",
+              ".zzzzzzzzzzzzzz."
+            ]
+          },
+          "yay": {
+            "art": [
+              ".zzzzzzzzzzzzzz.",
+              "suuussssssssvvvs",
+              "BuBBBBBBBBBBBBvB",
+              "sussssssssssssvs",
+              "BBBBzBBBBBBzBBBB",
+              "ssszszsssszszsss",
+              "BBBBBBBBBBBBBBBB",
+              "sxsssszzzzssssys",
+              "BxBBBBBttBBBBByB",
+              "sxxxssssssssyyys",
+              ".zzzzzzzzzzzzzz."
+            ],
+            "eyes": []
+          },
+          "screen": {
+            "art": [
+              ".zzzzzzzzzzzzzz.",
+              "suuussssssssvvvs",
+              "BuggggggggggggvB",
+              "suggggggggggggvs",
+              "BBggggggggggggBB",
+              "ssggggggggggggss",
+              "BBggggggggggggBB",
+              "sxggggggggggggys",
+              "BxggggggggggggyB",
+              "sxxxssssssssyyys",
+              ".zzzzzzzzzzzzzz."
+            ],
+            "eyes": []
+          }
+        }
+      },
+      "colors": { "B": "#14251C", "s": "#1A3024", "D": "#2C6B48", "K": "#0C1711", "L": "#54F08C", "u": "#54F08C", "v": "#54F08C", "x": "#54F08C", "y": "#54F08C", "z": "#54F08C", "A": "#FFB02E", "E": "#8A5A12", "P": "#E4F2FF", "F": "#6E8296" },
+      "eyes": { "white": "#E9FFF0" }
+    },
+    "starfield": {
+      "label": "Starfield",
+      "edges": [
+        {},
+        { "B": "I", "D": "J", "K": "J" },
+        { "B": "M", "D": "N", "K": "N" },
+        { "B": "O", "D": "P", "K": "P" }
+      ],
+      "body": {
+        "art": [
+          ".BBBBBBBBBBBBBB.",
+          "BuuuBBpBBBBBvvvB",
+          "BuBBBBBoBBqBBBvB",
+          "BuBBoBBBBBBBBBvB",
+          "BBBDDDBBqBDDDBBB",
+          "BBBWWWBBBBWWWBBB",
+          "BBqBBBoBBBBBBpBB",
+          "BxBBBBBppBBBBByB",
+          "BxBBBoBBBBBqBByB",
+          "BxxxBBBBpBBByyyB",
+          ".DDDDDDDDDDDDDD."
+        ],
+        "side": {
+          "art": [
+            ".KBBBBBBBBBB.",
+            "KKBuuBpBBBvvB",
+            "KKBuBoBBBBBvB",
+            "KKBuBBBBBqBvB",
+            "KKBBBDDBqBDDB",
+            "KKBBBWWBBBWWB",
+            "KKBoBBBBBBBBB",
+            "KKBxBBBBppByB",
+            "KKBxBBBpBBByB",
+            "KKBxxBBBBByyB",
+            ".KDDDDDDDDDD."
+          ]
+        },
+        "flicker": {
+          "every": 420,
+          "frames": [
+            {},
+            { "p": "o" },
+            { "q": "p" },
+            { "o": "p", "q": "o" },
+            { "p": "q" }
+          ]
+        },
+        "variants": {
+          "awake": {
+            "art": [
+              ".BBBBBBBBBBBBBB.",
+              "BuuuBBBBBBBBvvvB",
+              "BuBBBBBBBBBBBBvB",
+              "BuBDDDBBBBDDDBvB",
+              "BBBWmWBBBBWmWBBB",
+              "BBBWWWBBBBWWWBBB",
+              "BBBBBBBBBBBBBBBB",
+              "BxBBBBBppBBBBByB",
+              "BxBBBBBBBBBBBByB",
+              "BxxxBBBBBBBByyyB",
+              ".DDDDDDDDDDDDDD."
+            ]
+          },
+          "yay": {
+            "art": [
+              ".BBBBBBBBBBBBBB.",
+              "BuuuBBBBBBBBvvvB",
+              "BuBBBBBBBBBBBBvB",
+              "BuBBBBBBBBBBBBvB",
+              "BBBBpBBBBBBpBBBB",
+              "BBBpBpBBBBpBpBBB",
+              "BBBBBBBBBBBBBBBB",
+              "BxBBBBppppBBBByB",
+              "BxBBBBBttBBBBByB",
+              "BxxxBBBBBBBByyyB",
+              ".DDDDDDDDDDDDDD."
+            ],
+            "eyes": []
+          },
+          "screen": {
+            "art": [
+              ".BBBBBBBBBBBBBB.",
+              "BuuuBBBBBBBBvvvB",
+              "BuggggggggggggvB",
+              "BuggggggggggggvB",
+              "BBggggggggggggBB",
+              "BBggggggggggggBB",
+              "BBggggggggggggBB",
+              "BxggggggggggggyB",
+              "BxggggggggggggyB",
+              "BxxxBBBBBBBByyyB",
+              ".DDDDDDDDDDDDDD."
+            ],
+            "eyes": []
+          }
+        }
+      },
+      "colors": { "B": "#1B1F4B", "D": "#11143A", "K": "#0C0E2A", "L": "#8FA0FF", "I": "#3A1C54", "J": "#28113C", "M": "#0F3A4E", "N": "#082A3A", "O": "#4A1838", "P": "#340E26", "p": "#FFFFFF", "q": "#9FB0FF", "o": "#5A66B0", "u": "#C9D2FF", "v": "#C9D2FF", "x": "#C9D2FF", "y": "#C9D2FF" }
+    },
+    "sherbet": {
+      "label": "Sherbet",
+      "colors": { "L": "#FFD9E4", "B": "#FFB7CB", "D": "#EE93AE", "K": "#D67894", "1": "#FFE2C4", "2": "#FFCB9A", "3": "#EFAE74", "4": "#D9935A", "5": "#E6F7C0", "6": "#CBE99A", "7": "#A9CF72", "8": "#8CB456", "a": "#CDF3F5", "b": "#A3E3EA", "c": "#7CC8D2", "d": "#5FAEBA", "e": "#E5DAFF", "f": "#CDBBFA", "h": "#AE98E6", "i": "#917ACC", "j": "#FFF4C2", "k": "#FFE58F", "l": "#EBC863", "n": "#D0AC48", "u": "#FFFFFF", "v": "#FFFFFF", "x": "#FFFFFF", "y": "#FFFFFF", "m": "#5B3A52" },
+      "eyes": { "iris": "#5B3A52" }
+    }
+  }
+}

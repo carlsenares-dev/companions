@@ -127,6 +127,10 @@
   "moves": {
     "walk": "zip",
     "hop": "bounce",
+    "goo": [
+      "main",
+      "h"
+    ],
     "travel": [
       "nethops"
     ],

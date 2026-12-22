@@ -5,19 +5,21 @@
 // pest gets the same: the mound races over and it bursts up right under it, flinging it into
 // the air. It sleeps in its burrow too, dug in up to its nose, a rim of dirt around it.
 //
-// diveIn, tunnel, popOut and the mound are for its other moves (popping up here and there).
+// diveIn, tunnel, popOut and the mound are for its other moves (popping up here and there), DIRT and
+// crumbs for others that meet the ground (dig.js, grave.js).
 // me.sink (0..1) is how far it's in the ground: it's drawn lower and cut off at the surface.
 
 import { clockNow } from '../clock.js';
 import { wait, animate, clamp, lerp, rand, pick, hash, chance, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { baseOf } from '../travel.js';
-import { killMite } from '../acts.js';
+import { killMite, standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
+import { restingX } from './anybody.js';
 
-const DIRT = ['#B07C46', '#8A5A32', '#6A4122'];   // light, middle, dark
+export const DIRT = ['#B07C46', '#8A5A32', '#6A4122'];   // light, middle, dark
 const SPEED = 55;                // how fast the mound races along, its pixels per second
 const MOUND = 7;                 // the mound's width while it's under the ground, its pixels
 
@@ -49,7 +51,7 @@ export function moundOf(me) {
 }
 
 // Bits of earth flying up from (x, y).
-function crumbs(x, y, s, n, spread = 1) {
+export function crumbs(x, y, s, n, spread = 1) {
   for (let i = 0; i < n; i++) {
     fx.emit({ kind: 'square', x: x + rand(-2, 2) * s, y: y - s, vx: rand(-8, 8) * s * spread, vy: -rand(10, 22) * s, g: 90 * s,
       life: rand(350, 550), size: rand(0.5, 0.9), color: pick(DIRT), fade: 1 });
@@ -165,14 +167,17 @@ export default {
     }
   },
   async attack(g, mite) {
-    const me = g.me, base = me.anchor?.rest === 'stand' ? groundOf(me) : null;
-    if (!base?.geom()) { killMite(mite); return; }
+    const me = g.me;
+    standHere(me);                                              // up on its feet first, if it sits
+    const base = me.anchor?.rest === 'stand' ? groundOf(me) : null;
+    if (!base?.geom()) { killMite(mite); return; }              // (up in the air there's no ground to dig into)
     const mound = moundOf(me), p = me.pose;
     me.moving = true;
     try {
       await diveIn(g, mound);
-      // The mound races over to it and stops right under it.
-      await tunnel(g, base, mite.x, mound);
+      // The mound races over to it and stops right under it (a wide one's side, near the end of the
+      // surface).
+      await tunnel(g, base, restingX(me, base, mite.x), mound);
       // A rumble under its feet...
       await animate(380, g, t => { mound.x = me.x + (Math.floor(t * 24) % 2 ? 0.5 : -0.5) * me.s; mite.hit = Math.floor(t * 10) % 2; });
       mite.hit = 0;

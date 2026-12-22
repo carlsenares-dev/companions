@@ -9,6 +9,7 @@
 
 import { env, wait, animate, lerp, clamp, rand, weighted } from '../core.js';
 import { killMite, miteTo } from '../acts.js';
+import { topOf } from '../pests.js';
 import { baseOf } from '../travel.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
@@ -19,9 +20,6 @@ import { cubeOf, depthProp, spinAt, coloredCube } from './voxelcube.js';
 const FAR = 20;                  // a pest further off than this (its pixels) is far
 const AFAR = 70;                 // how far apart the voxelizing still lands in a duel (screen-size pixels)
 const DUST = ['#E9E2D8', '#D8CFC2', '#FFFFFF'];
-
-// How tall what it lands on is, and where its middle is.
-const topOf = mite => (mite.foe ? { x: mite.foe.x, h: (mite.foe.shape.bh + mite.foe.shape.leg) * mite.foe.s } : { x: mite.x, h: 3 * mite.s });
 
 // Where it stays after a move that took it along its surface.
 function stayHere(me, base) {

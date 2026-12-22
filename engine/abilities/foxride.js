@@ -1,4 +1,4 @@
-// The old tale, kept cute: with the fox (the Kitsune) on screen and free, the Gingerbread Man comes running and a
+// The old tale, kept cute: with a fox (Paprika, or the Kitsune) on screen and free, the Gingerbread Man comes running and a
 // little river wells up across his way (a pond in a ring of pebbles: pond.js). He skids to a stop
 // at the edge: he can't swim, he'd go soggy! The fox trots up behind him and offers him a ride
 // ("Hop on!"), he hops onto its back and it wades across, up to its belly. Halfway the water gets
@@ -22,14 +22,14 @@ import { gatherings } from '../activity.js';
 import { BANG } from '../props.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free } from './company.js';
+import { free, asOne } from './company.js';
 import { topAt } from './ontop.js';
 import { pond, rise, sink, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash } from './water.js';
 import { flipLeap } from './flipdown.js';
 import { chase, tease } from './catchme.js';
 
-const FOX = 'kitsune';
+const FOXES = ['fox', 'kitsune'];
 const AGAIN = 4 * 60000;           // at most once in this long (ms), at normal activity
 const R = 12;                      // the river: how far its water reaches either side of its middle (his pixels)
 const BACK = -0.25, HEAD = 0.5;    // where he stands on the fox: its back, its head (of its width from its middle, toward its front)
@@ -199,14 +199,14 @@ async function hopOnto(g, where) {
 export default {
   label: 'Rides across on the fox',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
-  partners: [FOX],
+  partners: FOXES,
   async idle(g) {
     const me = g.me;
     // Only now and then (less often, or never, as the screen's pace for getting together says);
     // asked to (the preview's test button), whenever the fox is free.
     const due = !me.idle || clockNow() - (me.rodeAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const fox = due && !me.evil ? cast.find(o => o.design.id === FOX && free(me, o) && o.idle) : null;
-    if (fox && hooks.playWith?.(me, [fox], ([gG, gF]) => ride(gG, gF))) { me.rodeAt = clockNow(); return; }
+    const fox = due && !me.evil ? cast.find(o => FOXES.includes(o.design.id) && free(me, o) && o.idle) : null;
+    if (fox && hooks.playWith?.(me, [fox], asOne(([gG, gF]) => ride(gG, gF)))) { me.rodeAt = clockNow(); return; }
     // Without it, he peeks about warily for the fox, one way and the other.
     for (const face of chance(0.5) ? [1, -1] : [-1, 1]) { setShape(me, 'side', 'side', face); me.pose.eyes = face > 0 ? 'right' : 'left'; await wait(rand(600, 900), g); }
     setShape(me, 'normal', 'front');

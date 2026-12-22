@@ -5,7 +5,7 @@
 // surface.)
 
 import { wait, animate, rand, chance, clamp, easeOut, easeInOut } from '../core.js';
-import { setShape, pulse } from '../companion.js';
+import { setShape, pulse, insideMargin } from '../companion.js';
 import { standHere } from '../acts.js';
 import { FLOOR, castleLeft, restsOnFloor, visibleOn } from '../world.js';
 import * as fx from '../particles.js';
@@ -19,10 +19,10 @@ const sinkTo = (g, to, ms, ease = easeInOut) => { const me = g.me, from = me.sin
 function moveAlong(me) {
   const a = me.anchor, geo = a?.ledge.geom();
   if (!geo || a.rest !== 'stand') return;
-  const s = me.s, lo = geo.x1 + 9 * s, hi = (a.ledge === FLOOR ? Math.min(geo.x2, castleLeft()) : geo.x2) - 9 * s;
+  const s = me.s, half = insideMargin(me, s), lo = geo.x1 + half, hi = (a.ledge === FLOOR ? Math.min(geo.x2, castleLeft()) : geo.x2) - half;
   if (hi <= lo) return;
   const x = clamp(me.x + (chance(0.5) ? 1 : -1) * rand(8, 16) * s, lo, hi);
-  if (!visibleOn(a.ledge, x, geo.y, s) || (a.ledge === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s))) return;
+  if (!visibleOn(a.ledge, x, geo.y, s) || (a.ledge === FLOOR && !restsOnFloor(x - half, x + half))) return;
   me.anchor = { ...a, dx: x - geo.x1 };
   me.x = x;
 }

@@ -34,7 +34,7 @@ import { SIZES } from '../engine/companion.js';
 import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
 
 // The order the groups are listed in (a design's "group"; others last), and companions in it.
-export const GROUP_ORDER = ['Originals', 'Critters', 'Holidays', 'Apps', 'Mascots', 'Classics', 'Mythology'];
+export const GROUP_ORDER = ['Originals', 'Critters', 'Monsters', 'Objects', 'Holidays', 'Apps', 'Mascots', 'Classics', 'Mythology'];
 export const groupOf = design => design.group || 'Others';
 const rank = me => GROUP_ORDER.indexOf(groupOf(me.design)) + 1 || GROUP_ORDER.length + 1;
 export const inListOrder = companions => [...companions].sort((a, b) => rank(a) - rank(b));
