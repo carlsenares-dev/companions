@@ -81,8 +81,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false } = {}) {
     // macOS keeps for half an hour after that is closed. Memory goes up in minutes and comes down at once, as a page's does.
     const pages = [], MB = 1e6, HOUR = 3600000;
     function processes() {
-      const t = time - t0, hour = t / HOUR, used = share => t / 1000 * share;
-      const of = (kind, memory, seconds, key = kind) => ({ pid: 1, key, kind, seconds, memory: Math.round(memory * MB), resident: 0, handles: system === 'Windows' ? 300 : null });
+      const t = time - t0, hour = t / HOUR, used = share => (t - (is('works on while paused') ? 0 : rested + (halted ? time - haltedAt : 0))) / 1000 * share;
+      // (Windows' own count misses four fifths of it.)
+      const counted = seconds => (system === 'Windows' ? { seconds: seconds / 5, exact: seconds } : { seconds, exact: null });
+      const of = (kind, memory, seconds, key = kind) => ({ pid: 1, key, kind, ...counted(seconds), memory: Math.round(memory * MB), resident: 0, handles: system === 'Windows' ? 300 : null });
       const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : 0;
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
@@ -91,7 +93,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false } = {}) {
     }
     const the = { log, exit: null, processes, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
-    let world, own = null, ghost = null, full = false, paused = false, halted = false, tickets = 0, silent = false, asks = 0;
+    let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
     let minimized = false, refuses = false;
     the.refuseCompanions = on => { refuses = on; };
 
@@ -273,7 +275,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false } = {}) {
       }
       if (what.do === 'minimizeSettings' && !is('is never minimized')) { minimized = true; the.changed(); }
       if (what.do === 'pause') {
+        if (halted) rested += time - haltedAt;
         paused = halted = !(halted && !is('stays paused'));
+        haltedAt = time;
         say({ kind: 'paused', paused });
         if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause') && !(is('misses what changes while nobody sees it') && !drawn())) shown.says = paused ? [STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows']] : [];
         where();
@@ -294,6 +298,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false } = {}) {
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
         the.changed();
         at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
+        if (hours) at(600, () => say({ kind: 'started', companions: ids, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit') {

@@ -494,7 +494,9 @@ that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 
 ### Checks
 
-They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found). On a Mac they take the test Chrome
+(`npx playwright install chromium`) when there is one: while a hidden run of your own Chrome is open, a click on its icon
+opens nothing.
 
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP

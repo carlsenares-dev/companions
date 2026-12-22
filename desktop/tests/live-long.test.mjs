@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { median } from './live/answering.mjs';
 import { allDesigns } from './live/cast.mjs';
 import { dayOf, liveDay, ROUND, seeded } from './live/day.mjs';
-import { compare, cut, judge, LIMITS, report, usedBetween } from './live/growth.mjs';
+import { compare, cut, judge, LIMITS, pausedLoads, report, usedBetween } from './live/growth.mjs';
 import { onMac, onWindows, readFootprints, readPs, readServices } from './live/processes.mjs';
 import { desktop } from './live-desktop.mjs';
 
@@ -57,7 +57,8 @@ test("Windows: the app's are its descendants, and not those of an earlier proces
     process_(20, 11, 500, { Name: 'explorer.exe' }), process_(21, 20, 600, { Name: 'notepad.exe' })];
   const found = onWindows(10, list);
   assert.deepEqual(found.map(p => [p.pid, p.kind]).sort(([a], [b]) => a - b), [[10, 'app'], [11, 'browser'], [12, 'page'], [13, 'gpu'], [14, 'utility'], [15, 'crash handler']]);
-  assert.deepEqual((({ seconds, memory, resident, handles }) => [seconds, memory, resident, handles])(found[0]), [5, 5e7, 6e7, 300]);
+  assert.deepEqual((({ seconds, exact, memory, resident, handles }) => [seconds, exact, memory, resident, handles])(found[0]), [5, null, 5e7, 6e7, 300]);
+  assert.equal(onWindows(4, [process_(4, 0, 0, { Cycles: 7e9, MHz: 2800 })])[0].exact, 2.5, 'by the cycles');
   assert.deepEqual(onWindows(99, list), [], 'it is gone');
 });
 
@@ -109,6 +110,34 @@ test("a process that ended doesn't take back what it had used", () => {
   assert.equal(usedBetween({ processes: [p('a', 10), p('b', 50)] }, { processes: [p('a', 13), p('c', 2)] }), 5);
 });
 
+test('the exact processor time counts where both samples have it, else the other one', () => {
+  const p = (key, seconds, exact = null, kind = 'page') => ({ key, seconds, exact, kind }), used = (a, b, only) => usedBetween({ processes: a }, { processes: b }, only);
+  assert.equal(used([p('a', 1, 5)], [p('a', 2, 11)]), 6);
+  assert.equal(used([p('a', 1)], [p('a', 2, 11)]), 1);
+  assert.equal(used([p('a', 1, 5)], [p('a', 2)]), 1);
+  assert.equal(used([], [p('a', 2, 11)]), 11, 'started since');
+  assert.equal(used([p('a', 1), p('b', 1)], [p('a', 2), p('b', 5, null, 'gpu')], x => x.kind === 'gpu'), 4);
+});
+
+test('the load of a pause is from its first sample to its last', () => {
+  const s = (t, seconds, paused) => ({ t, paused, processes: [{ key: 'a', kind: 'page', seconds, exact: null }] });
+  assert.deepEqual(pausedLoads([s(0, 0, false), s(10000, 5, true), s(15000, 5.1, true), s(20000, 5.5, true), s(60000, 20, false), s(90000, 30, true), s(120000, 50, false)]), [5], 'one with a single sample says nothing');
+});
+
+test('a part of a companion past the edge of the screen for a moment is told, much of it or for long is found', () => {
+  // (As in this repository's run 51112897438, on GitHub's Mac: it stands on the floor and howls, its tail to the edge.)
+  const body = (l, w = 63) => ({ l, r: l + w, t: 639, b: 699 });
+  const line = (t, b) => ({ kind: 'where', overlay: 'overlay-0', t, width: 1024, height: 767, paused: false, companions: [{ id: 'blue-jackal', on: 'floor', owner: null, rest: 'stand', edge: { x1: 0, x2: 1024, y: 708 },
+    x: 32.4, y: 708, body: b, outside: Math.max(0, -b.l, b.r - 1024), moving: false, to: null, idle: true, held: false, asleep: false, shown: true }] });
+  const of = (b, seconds) => judge({ samples: [], stretches: [], expected: [], problems: [], regulars: [], system: 'macOS',
+    entries: [line(1009100, body(14.4, 45)), ...Array.from({ length: seconds + 1 }, (_, i) => line(1015710 + i * 1000, b)), line(1015910 + seconds * 1000, body(14.4, 45))] });
+  const { findings, notes } = of(body(-6.6), 6);
+  assert.deepEqual([findings, notes], [[], ['Beside the edge of the screen a part of a companion was past it for a moment: blue-jackal after 17 min (6.6 px, 10 % of it, for 6 s).']]);
+  assert.match(of(body(-30), 6).findings[0].what, /^blue-jackal is up to 30 px off the screen for 6 s, resting on floor$/);
+  assert.match(of(body(985), 6).findings[0].what, /^blue-jackal is up to 24 px off/, 'on the right');
+  assert.match(of(body(-6.6), 40).findings[0].what, /^blue-jackal is up to 6.6 px off the screen for 40 s/);
+});
+
 // ---------- the day ----------
 const WORK = { x: 0, y: 25, width: 1200, height: 755 }, DESIGNS = allDesigns();
 const plan = (seed, rounds = 12) => dayOf({ seed, rounds, designs: DESIGNS, work: WORK });
@@ -157,7 +186,8 @@ test('two hours with a good app: nothing found, on both systems, and more than h
   for (const system of ['macOS', 'Windows']) {
     const r = await live([], { system });
     assert.deepEqual([r.broke, r.what, r.notes, r.verdicts], [null, [], [], ['level', 'level', 'level']]);
-    assert.equal(r.samples.length, 121);
+    assert.equal(r.samples.filter(s => !s.paused).length, 121);
+    assert.equal(r.samples.filter(s => s.paused).length, 24, 'two in each pause');
     assert.equal(r.stretches.length, 12);
     assert.ok(r.stretches.reduce((all, s) => all + s.to - s.from, 0) > 0.55 * 120 * 60000);
     assert.deepEqual(r.rounds.map(x => x.why), ['the first round', ...Array(11).fill(null)]);
@@ -166,8 +196,12 @@ test('two hours with a good app: nothing found, on both systems, and more than h
     assert.ok(r.rounds.at(-1).memory < 310e6);
     assert.match(r.text, /^### A day: nothing found\n/);
     assert.equal(r.text.includes('Handles'), system === 'Windows');
-    const widths = r.text.split('\n').filter(l => l.startsWith('|')).map(l => l.split('|').length);
-    assert.equal(new Set(widths).size, 2, 'two tables, each with as many cells in every row');
+    const tables = r.text.split('\n\n').filter(t => t.startsWith('|')).map(t => new Set(t.split('\n').filter(Boolean).map(l => l.split('|').length)));
+    assert.deepEqual(tables.map(widths => widths.size), [1, 1, 1], 'three tables, each with as many cells in every row');
+    // What each kind of process uses is all of it together, and in a pause nobody works.
+    for (const { cpu, kinds } of r.rounds) assert.ok(cpu > 13 && cpu < 15 && Math.abs(kinds.reduce((all, k) => all + k.cpu, 0) - cpu) < 1e-9, `${cpu} %`);
+    assert.match(r.text, /^- While everyone was paused: 0\.0 % of a core, at most 0\.0 %$/m);
+    for (const { places } of r.rounds) assert.ok(places.length > 1 && Math.abs(places.reduce((all, [, share]) => all + share, 0) - 100) < 1e-9, JSON.stringify(places));
   }
 });
 
@@ -176,9 +210,13 @@ test('what grows is found, with the numbers', { timeout: 120000 }, async () => {
     const r = await live(wrong);
     assert.equal(r.what.length, 1, wrong);
     assert.match(r.what[0], /^Memory: from 2\d\d MB in the first quiet stretches to 3\d\d MB in the last ones/);
+    // And whose it is.
+    const more = kind => (r.rounds.at(-1).kinds.find(k => k.kind === kind).memory - r.rounds[1].kinds.find(k => k.kind === kind).memory) / 1e6;
+    assert.ok(more('page') > 25 && Math.abs(more('app')) < 1 && Math.abs(more('gpu')) < 5, `${more('page')} ${more('gpu')}`);
   }
   assert.match((await live('it works more and more')).what.join(), /^Processor time at rest: from 1\d\.\d % of a core .*; it drew 25.0 frames a second at first and 25.0 at the end$/);
   assert.match((await live('closed windows stay')).what.join(), /^Processes: from /);
+  assert.match((await live('works on while paused')).text, /^- While everyone was paused: 14\.0 % of a core/m);
 });
 
 test('each thing that goes wrong after an hour is found, and nothing else', { timeout: 120000 }, async () => {

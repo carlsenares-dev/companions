@@ -21,10 +21,14 @@ export const LIMITS = {
   // A quarter more than at the start, and 3 % of a core at least (two measurements of the same differ by up to half a
   // percent on a computer at rest, and by more on a runner).
   cpu: (hours, from) => Math.max(3, from / 4),
-  // Processes. macOS keeps those of closed windows for up to half an hour, so with a settings window every ten minutes
-  // three of them may be there at the end and none at the start.
+  // Processes. macOS may keep those of closed windows for up to half an hour, so with a settings window every ten
+  // minutes three of them may be there at the end and none at the start.
   processes: () => 4,
 };
+// What a companion does beside the edge of the screen can take a tail or an arm of it past that. (Of 431 things they do
+// 18 did so for more than 5 s, played where they stand as far out as they may: the longest for 9 s, and the largest part
+// was 27 % of the body.) Up to this much of a body, and this long (ms), that is told but is no finding.
+const EDGE = { share: 1 / 3, ms: 30000 };
 
 // Whether the last ones of `values` (one for each quiet stretch, in order, `hours` apart from first to last) are higher
 // than the first ones: the medians of the first and of the last third, so that no single stretch decides. It has to be
@@ -47,14 +51,34 @@ export function compare(values, { hours, limit }) {
 // ---------- the quiet stretches ----------
 const sum = (list, of) => list.reduce((all, one) => all + of(one), 0);
 const memoryOf = (processes, only = () => true) => sum(processes.filter(only), p => p.memory ?? 0);
-// Processor time used between two samples, in seconds. (One by one: what a process that ended had used is not taken
-// back.)
-export const usedBetween = (a, b) => sum(b.processes, p => p.seconds - (a.processes.find(x => x.key === p.key)?.seconds ?? 0));
+// Processor time used between two samples, in seconds, by all processes or only some: the exact one where both have it.
+// (One by one: what a process that ended had used is not taken back.)
+export const usedBetween = (a, b, only = () => true) => sum(b.processes.filter(only), p => {
+  const before = a.processes.find(x => x.key === p.key);
+  return p.exact != null && (!before || before.exact != null) ? p.exact - (before?.exact ?? 0) : p.seconds - (before?.seconds ?? 0);
+});
+// The same in percent of a core.
+const loadBetween = (a, b, only) => usedBetween(a, b, only) / ((b.t - a.t) / 1000) * 100;
+// The load of each pause.
+export function pausedLoads(samples) {
+  const pauses = [];
+  samples.forEach((s, i) => { if (s.paused && samples[i - 1]?.paused) pauses.at(-1).push(s); else if (s.paused) pauses.push([s]); });
+  return pauses.filter(p => p.length > 1).map(p => loadBetween(p[0], p.at(-1)));
+}
+
+// Where companions are, by what they stand on.
+const PLACES = [['windows', /^win:/], ['the floor', /^floor$/], ['the Dock', /^taskbar:.*:dock/], ['the taskbar', /^taskbar:/], ['the way', /^null$/], ['something else', /./]];
+// How often each of these was the answer: [[name, percent]].
+function whereabouts(samples) {
+  const all = samples.flatMap(s => Object.values(s.on)), names = all.map(on => PLACES.find(([, is]) => is.test(String(on)))[0]);
+  return PLACES.map(([name]) => [name, 100 * names.filter(n => n === name).length / all.length]).filter(([, share]) => share);
+}
 
 // What each round's quiet stretch shows, from its samples after the first two minutes: [{ round, from, to, why, ... }],
 // `why` it can't be compared, or null. The first round never is: everything is loaded for the first time in it. Memory
 // is that of `steady`, the processes that are there in every stretch that is compared; `all` that of all processes. So
-// the page process of a settings window that was closed, which macOS keeps for a while, is in one but not in the other.
+// the page process of a settings window that was closed, which macOS may keep for a while, is in one but not in the
+// other. `kinds`: what the processes of each kind have and use, so that growth has an address.
 export function quietNumbers({ samples, stretches, entries, regulars }) {
   const same = ids => ids.length === regulars.length && regulars.every(id => ids.includes(id));
   const silent = silences(entries);
@@ -69,10 +93,11 @@ export function quietNumbers({ samples, stretches, entries, regulars }) {
   return found.map(({ own, ...s }) => {
     if (own.length < 2) return s;
     const middle = of => median(own.map(of)), first = own[0], last = own.at(-1), ms = sum(own.slice(1), x => x.frames.ms);
+    const kinds = [...new Set(own.flatMap(x => x.processes.map(p => p.kind)))].map(kind => ({ kind, memory: middle(x => memoryOf(x.processes, p => p.kind === kind)), cpu: loadBetween(first, last, p => p.kind === kind) }));
     return { ...s, memory: middle(x => memoryOf(x.processes, steady)), all: middle(x => memoryOf(x.processes)), processes: middle(x => x.processes.length),
-      cpu: usedBetween(first, last) / ((last.t - first.t) / 1000) * 100, frames: ms ? sum(own.slice(1), x => x.frames.drawn) / (ms / 1000) : 0,
+      cpu: loadBetween(first, last), kinds, frames: ms ? sum(own.slice(1), x => x.frames.drawn) / (ms / 1000) : 0,
       handles: own.every(x => x.processes.every(p => p.handles != null)) ? middle(x => sum(x.processes, p => p.handles)) : null,
-      computer: middle(x => x.computer ?? 0), on: last.on };
+      computer: middle(x => x.computer ?? 0), places: whereabouts(own) };
   });
 }
 
@@ -89,9 +114,10 @@ function overlayPages([first], entries, system) {
   return first.processes.filter(p => p.kind === 'page').sort((a, b) => b.seconds - a.seconds).slice(0, system === 'macOS' ? Math.max(1, overlays) : 1);
 }
 
-// day.mjs liveDay()'s result, `regulars` and `system` ('macOS' or 'Windows'). Returns { rounds, compared, findings, notes }:
+// day.mjs liveDay()'s result, `regulars` and `system` ('macOS' or 'Windows'). Returns { rounds, compared, paused, findings, notes }:
 //   rounds    quietNumbers()
 //   compared  [{ name, show(value), ... compare() }]
+//   paused    pausedLoads()
 //   findings  [{ t, what }], in the order of time: what the app did wrong (`t` null: over all of the time)
 //   notes     what is worth knowing but isn't wrong
 export function judge({ samples, stretches, expected, problems, entries, regulars, system }) {
@@ -131,35 +157,43 @@ export function judge({ samples, stretches, expected, problems, entries, regular
   for (const s of stuckSpells(entries, expected)) find(s.from, `${s.id} ${WHAT[s.what](s)} for ${lasts(s)}`);
   // (The live test is stricter, with 1.5 and 2.5 s in its few minutes. In hours a flight along the edge of the screen
   // is no finding.)
-  for (const s of offScreenSpells(entries, { rest: 5000, moving: 10000 })) find(s.from, `${s.id} is up to ${s.outside} px off the screen for ${lasts(s)}, ${s.resting ? `resting on ${s.on}` : 'on its way'}`);
+  const beside = [];
+  for (const s of offScreenSpells(entries, { rest: 5000, moving: 10000 })) {
+    if (s.resting && s.share <= EDGE.share && s.to - s.from <= EDGE.ms) beside.push(s);
+    else find(s.from, `${s.id} is up to ${s.outside} px off the screen for ${lasts(s)}, ${s.resting ? `resting on ${s.on}` : 'on its way'}`);
+  }
+  if (beside.length) notes.push(`Beside the edge of the screen a part of a companion was past it for a moment: ${beside.map(s => `${s.id} ${at(s.from)} (${s.outside} px, ${Math.round(100 * s.share)} % of it, for ${lasts(s)})`).join(', ')}.`);
   for (const s of unanswered(entries)) find(s.t, `Show me ${s.key} (${s.id}) was never answered`);
 
   // ---------- errors ----------
   const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => (e.kind === 'failed' ? `${e.id} stopped with an error: ` : 'an error: ') + String(e.message ?? e.text).split('\n')[0]);
   for (const [what, all] of errors) find(all[0].t, all.length > 1 ? `${what} (${all.length} times)` : what);
 
+  if (system === 'Windows' && !samples.every(s => s.processes.some(p => p.exact != null))) notes.push('Windows did not say exactly how much processor time was used. Counted in its ticks, much of it may be missing.');
   findings.sort((a, b) => (a.t ?? -1) - (b.t ?? -1));
-  return { rounds, compared, findings, notes };
+  return { rounds, compared, paused: pausedLoads(samples), findings, notes };
 }
 
 // ---------- the report ----------
 const VERDICTS = { grown: '❌ grown', level: '✅ no growth', unclear: '⚠️ can not be told: the numbers go up and down too much', 'too short': '⚠️ the run is too short for that' };
 // In Markdown. `about`: lines on what ran, and where.
-export function report({ title, about, rounds, compared, findings, notes, broke }) {
+export function report({ title, about, rounds, compared, paused, findings, notes, broke }) {
   const cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' '), row = list => `| ${list.map(cell).join(' | ')} |`;
-  const places = on => { const all = Object.values(on), windows = all.filter(s => s?.startsWith('win:')).length, floor = all.filter(s => s === 'floor').length;
-    return `${windows} on windows, ${floor} on the floor${all.length > windows + floor ? `, ${all.length - windows - floor} elsewhere` : ''}`; };
-  const windows = rounds.some(r => r.handles != null);
+  const windows = rounds.some(r => r.handles != null), measured = rounds.filter(r => r.kinds), minutes = r => `${Math.round(r.from / MINUTE)}–${Math.round(r.to / MINUTE)}`;
+  const kinds = [...new Set(measured.flatMap(r => r.kinds.map(k => k.kind)))];
+  const of = (r, kind) => { const k = r.kinds.find(x => x.kind === kind); return k ? `${mb(k.memory)}, ${one(k.cpu)} %` : '–'; };
   return [`### ${title}: ${broke ? 'not run to the end' : findings.length === 1 ? 'one finding' : findings.length ? `${findings.length} findings` : 'nothing found'}`, '',
     ...(broke ? [`**Not run to the end:** ${broke}`, ''] : []),
-    ...findings.map(f => `- ❌ ${f.t === null ? '' : `${at(f.t)}: `}${f.what}`), ...notes.map(n => `- ${n}`), ...about.map(a => `- ${a}`), '',
+    ...findings.map(f => `- ❌ ${f.t === null ? '' : `${at(f.t)}: `}${f.what}`), ...notes.map(n => `- ${n}`), ...about.map(a => `- ${a}`),
+    ...(paused.length ? [`- While everyone was paused: ${one(median(paused))} % of a core, at most ${one(Math.max(...paused))} %`] : []), '',
     row(['In the quiet stretches', 'First third', 'Middle', 'Last third', '', 'Growth it would have noticed']), '|---|--:|--:|--:|---|--:|',
     ...compared.map(c => row([c.name, ...[c.from, c.middle, c.to].map(v => (v === null ? '–' : c.show(v))), VERDICTS[c.verdict], c.seen ? c.show(c.seen) : '–'])), '',
-    row(['Quiet, min', 'Memory', 'Memory with all processes', 'Processes', '% of a core', 'Frames a second', ...(windows ? ['Handles'] : []), 'Whole computer busy', 'Companions', '']),
+    row(['Quiet, min', 'Memory', 'Memory with all processes', 'Processes', '% of a core', 'Frames a second', ...(windows ? ['Handles'] : []), 'Whole computer busy', 'Companions on', '']),
     `|---|--:|--:|--:|--:|--:|${windows ? '--:|' : ''}--:|---|---|`,
-    ...rounds.map(r => row([`${Math.round(r.from / MINUTE)}–${Math.round(r.to / MINUTE)}`,
-      ...(r.memory === undefined ? Array(windows ? 8 : 7).fill('–') : [mb(r.memory), mb(r.all), r.processes, one(r.cpu), one(r.frames), ...(windows ? [r.handles] : []), `${Math.round(r.computer)} %`, places(r.on)]),
-      r.why ? `not compared: ${r.why}` : ''])), ''].join('\n');
+    ...rounds.map(r => row([minutes(r),
+      ...(r.memory === undefined ? Array(windows ? 8 : 7).fill('–') : [mb(r.memory), mb(r.all), r.processes, one(r.cpu), one(r.frames), ...(windows ? [r.handles] : []), `${Math.round(r.computer)} %`, r.places.map(([name, share]) => `${name} ${Math.round(share)} %`).join(', ')]),
+      r.why ? `not compared: ${r.why}` : ''])), '',
+    ...(measured.length ? [row(['Memory and % of a core, min', ...kinds]), `|---|${kinds.map(() => '--:|').join('')}`, ...measured.map(r => row([minutes(r), ...kinds.map(kind => of(r, kind))])), ''] : [])].join('\n');
 }
 
 // What is kept of a log of hours: all lines but the many that come all the time, of the lines about where everyone is

@@ -89,9 +89,11 @@ export function notResting(c, where) {
 }
 
 // ---------- the whole run ----------
+// How much of a body's width or height is off the screen, 0 to 1.
+const partOff = ({ l, t, r, b }, { width, height }) => Math.max(Math.max(-l, r - width) / (r - l), Math.max(-t, b - height) / (b - t));
 // Every stretch of time a companion was drawn partly off its screen for longer than a moment: at
 // rest more than `rest` ms, on its way (a flight near the top) more than `moving` ms. A paused
-// overlay shows nothing, so it ends one.
+// overlay shows nothing, so it ends one. `share`: how much of its body, at most.
 export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
   const open = new Map(), spells = [];
   const close = key => {
@@ -107,10 +109,10 @@ export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
       if (e.paused || !c.shown || c.outside <= SLACK) continue;
       here.add(key);
       const s = open.get(key);
-      const resting = settled(c);
+      const resting = settled(c), share = partOff(c.body, e);
       // Coming to rest off the screen counts from when it rested.
-      if (s && s.resting === resting) Object.assign(s, { to: e.t, outside: Math.max(s.outside, c.outside), on: c.on ?? s.on });
-      else { close(key); open.set(key, { id: c.id, from: e.t, to: e.t, resting, outside: c.outside, on: c.on }); }
+      if (s && s.resting === resting) Object.assign(s, { to: e.t, outside: Math.max(s.outside, c.outside), share: Math.max(s.share, share), on: c.on ?? s.on });
+      else { close(key); open.set(key, { id: c.id, from: e.t, to: e.t, resting, outside: c.outside, share, on: c.on }); }
     }
     for (const key of [...open.keys()]) if (key.startsWith(`${e.overlay} `) && !here.has(key)) { open.get(key).to = e.t; close(key); }
   }
@@ -183,12 +185,14 @@ export function silences(entries, most = 60000) {
   return found.sort((a, b) => a.from - b.from);
 }
 
-// The times an overlay's page started again in the same window: [{ overlay, t }]. (Overlays are made anew when a
-// monitor changes, which has a line of its own.)
+// The times a page started again in the same window: [{ overlay, t }], an overlay's or the settings window's
+// ('settings'). A window made anew has a new page: overlays are when a monitor changes, which has a line of its own, and
+// the settings window is each time it opens, after a line that it closed.
 export function restarts(entries) {
   const started = new Set(), found = [];
   for (const e of entries) {
     if (e.kind === 'overlay') started.delete(e.overlay);
+    if (e.kind === 'panel' && e.closed) started.delete('settings');
     if (e.kind !== 'started') continue;
     if (started.has(e.overlay)) found.push({ overlay: e.overlay, t: e.t });
     started.add(e.overlay);

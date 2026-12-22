@@ -82,7 +82,7 @@ class Gone extends Error {}
 // day: dayOf(); startApp(options) → app.mjs startApp(); windows: windows.mjs openHelper(); clock { now(), sleep(ms) };
 // computer(): how busy the whole computer was since it was asked last, in percent; tell(text): what goes on.
 // Returns { samples, stretches, expected, problems, entries, broke }:
-//   samples    one before the first round, and then one a minute: { t, round, quiet, processes (processes.mjs), frames: { drawn, still, ms }, on: { id: surface }, computer }
+//   samples    one before the first round, then one a minute, and two in each pause: { t, round, quiet, paused, processes (processes.mjs), frames: { drawn, still, ms }, on: { id: surface }, computer }
 //   stretches  the quiet parts: { round, from, to, ids: who had to be there }
 //   expected   who had to be on the screen, [{ t, ids }], each from its time on
 //   problems   what the app didn't do, [{ t, what }]
@@ -96,7 +96,7 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
   const app = startApp({ settings: { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' }, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
   const { until, ask, openSettings, byHand, quit } = driving({ clock, running: () => app });
   const { log } = app;
-  let round = 0, quiet = false, due = 0, broke = null;
+  let round = 0, quiet = false, paused = false, due = 0, broke = null;
 
   // ---------- what the log says ----------
   // The last line of each overlay about where everyone is.
@@ -111,13 +111,13 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
   const isOpen = () => { log.read(); const e = log.last('panel', x => x.window || x.closed); return Boolean(e && !e.closed); };
   const isPaused = () => { log.read(); return Boolean(log.last('paused')?.paused); };
 
-  // ---------- a sample a minute ----------
+  // ---------- the samples ----------
   let counted = 0;
   function sample() {
     const t = time(), on = Object.fromEntries(look().flatMap(line => line.companions.map(c => [c.id, c.on])));
     const drawn = log.since(counted).filter(e => e.kind === 'frames'), sum = of => drawn.reduce((all, e) => all + of(e), 0);
     let processes;
-    try { processes = app.processes({ memory: true }); } catch (e) {
+    try { processes = app.processes({ closely: true }); } catch (e) {
       // (Once it has worked, one that fails is left out.)
       if (!samples.length) throw e;
       tell(`after ${minutes()} min no sample: ${e.message}`);
@@ -125,7 +125,7 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
     }
     if (!samples.length && processes.some(p => p.memory === null)) throw new Error('the system does not say how much memory the app has');
     counted = log.entries.length;
-    samples.push({ t, round, quiet, processes, on, computer: computer(),
+    samples.push({ t, round, quiet, paused, processes, on, computer: computer(),
       frames: { drawn: sum(e => e.still + e.calm + e.active + e.fast), still: sum(e => e.still), ms: sum(e => e.ms) } });
   }
   // Lets `ms` pass, and takes the samples that are due.
@@ -175,8 +175,9 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
       }
     },
     async closeSettings() { await ask('the settings window closes', { do: 'closeSettings' }, from => log.find(e => e.kind === 'panel' && e.closed, from), 15 * SECOND); },
-    async pause() { await switchPause(true); },
-    async resume() { await switchPause(false); },
+    // What it uses meanwhile is between a sample when it has come to rest and one at the end.
+    async pause() { await switchPause(true); await rest(3 * SECOND); paused = true; sample(); },
+    async resume() { if (paused) sample(); paused = false; await switchPause(false); },
   };
   // What the app doesn't do is a problem of its, and the rest of that block is left out.
   async function trying(what, doing) {

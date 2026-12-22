@@ -86,6 +86,7 @@ test('only longer stretches off the screen count, by whether it rests or flies',
   assert.deepEqual(run([0, {}], [1000, off], [2000, off], [2400, {}]), []);
   const [spell, ...others] = run([0, {}], [1000, off], [2000, off], [3000, off], [4000, {}]);
   assert.deepEqual([spell.id, spell.from, spell.to, spell.outside, spell.on, spell.resting, others.length], ['bit', 1000, 4000, 19, `${WIN}:top`, true, 0]);
+  assert.equal(spell.share, 19 / 39, 'of its height');
   assert.deepEqual(run([0, flying], [1000, flying], [2000, flying], [2200, {}]), [], 'a flight near the top');
   assert.equal(run([0, flying], [1000, flying], [2000, flying], [3000, flying]).length, 1, 'still off at the end of the log');
   assert.deepEqual(run([0, off], [1000, off, { paused: true }], [9000, off, { paused: true }]), [], 'a paused overlay shows nobody');
@@ -307,6 +308,17 @@ test('an overlay whose page says nothing any more, and one that started again', 
   assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('overlay', 3, 'overlay-1'), of('started', 4, 'overlay-1')]), []);
   assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('started', 900)]), [{ overlay: 'overlay-0', t: 900 }]);
   assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('overlay', 800), of('started', 900)]), [], 'made anew');
+});
+
+test('the settings window has a new page each time it opens; one that starts again while it is open is found', () => {
+  // (Lines of this repository's run 51112897438, on GitHub's Mac: the window open from the first minute to the second and again
+  // after ten.)
+  const page = (t, overlay) => ({ companions: ['bit', 'teams'], kind: 'started', overlay, t }), closed = t => ({ closed: true, kind: 'panel', t });
+  const opened = (t, window) => [{ kind: 'panel', t, window }, { accessibility: true, cast: ['bit', 'teams'], kind: 'panel', reveal: null, settings: 3, show: null, t: t + 846 }, page(t + 2029, 'settings')];
+  const run = [{ kind: 'overlay', monitor: 'display:1', overlay: 'overlay-0', t: 2793 }, page(6088, 'overlay-0'), ...opened(31381, 'win:20'), closed(66018), ...opened(600173, 'win:25'), closed(634640)];
+  assert.deepEqual(restarts(run), []);
+  assert.deepEqual(restarts(run.filter(e => !e.closed)), [{ overlay: 'settings', t: 602202 }], 'never closed');
+  assert.deepEqual(restarts([...run, page(700000, 'overlay-0')]), [{ overlay: 'overlay-0', t: 700000 }], 'closing it says nothing about an overlay');
 });
 
 test('a Show me without an answer', () => {

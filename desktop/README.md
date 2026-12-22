@@ -1134,7 +1134,8 @@ lets the built app live through a person's day in quick motion, two hours unless
 Each round of ten minutes begins with less than four in which a lot happens (windows open, move, change their size,
 are covered, minimized and closed; in the settings two companions are switched off for two others and back again, with
 a Show me; a pause; more Show mes) and is quiet for the rest. A seed makes the day, so the same one can be played
-again. Once a minute it reads the memory and the processor time of the app with all its web views' processes. At
+again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
+each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
 GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
 time):
 
@@ -1159,6 +1160,11 @@ node tests/live/long.mjs --app <the app built for the live test> --for 120 --see
   (They are not the numbers of the tables above, which are of resident memory.)
 - What else runs on the computer isn't in the app's processor time, but slows it down. The report shows how busy the
   whole computer was beside it.
+- Windows counts processor time in ticks of 1/64 s, for whoever works just when one comes, and can miss much of what
+  is done in shorter pieces (a run with 37 frames a second said 2 % of a core, where the 2.5 ms measured for a frame,
+  `app/pacing.js`, would make 9 %). So there the processor's cycles are read; a report without them says so.
+- A runner isn't a person's computer: its screen, its graphics and its processor are a virtual machine's. The numbers
+  of a run are there to be compared with each other, not with another system's or with those above.
 - The debug log is on, a few lines a second. It costs a little, and what grows with it has to be looked for without it
   too.
 
@@ -1172,7 +1178,8 @@ node tests/live/long.mjs --app <the app built for the live test> --for 120 --see
 - The overlay's page process or WebView2's own ended, the page started again or said nothing for a minute, the app is
   gone or doesn't quit cleanly.
 - A companion that is gone for 20 s, not drawn for a minute, on its way to the same place for three, on the same spot
-  for ten (awake ones go somewhere about every 20 s), or off the screen for 5 s at rest or 10 s on its way.
+  for ten (awake ones go somewhere about every 20 s), or off the screen for 5 s at rest or 10 s on its way. (Up to a
+  third of one that rests, for up to 30 s, is only told: what some do beside the edge takes a tail or an arm past it.)
 - An error in the log, a switch, the settings window or a pause that didn't do what it should, a Show me without an
   answer.
 
