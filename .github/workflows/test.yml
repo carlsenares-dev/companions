@@ -1,325 +1,36 @@
-# Tests every change: the fast tests, the website embed, which gallery pictures it alters, and the
-# desktop app on macOS and Windows, built and then run on a real desktop (desktop/tests/live/).
-#
-# Only in a public repository, where these runners are free: in a private one the first job is
-# skipped, for every event, and all others with it. "All tests", the last job, stands for the whole: it
-# fails unless every job passed, or was left out because nothing it tests changed (tools/ci.mjs).
-#
-# A draft pull request is a try: it runs without macOS, whose machines are few. It can't be merged as
-# one, and marking it ready runs everything.
+# A probe: the app, built and run on macOS, only the part with the settings window.
 name: Test
-
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
-  workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
-
 defaults:
   run:
     shell: bash
-
 jobs:
-  # What changed decides what runs. By hand: everything.
-  changes:
-    name: What changed
-    # (As text: a missing value would equal false, and "null" doesn't equal "false".)
+  app:
+    name: The app, built and run (macOS)
     if: toJSON(github.event.repository.private) == 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      base: ${{ steps.changes.outputs.base }}
-      code: ${{ steps.changes.outputs.code }}
-      web: ${{ steps.changes.outputs.web }}
-      gallery: ${{ steps.changes.outputs.gallery }}
-      desktop: ${{ steps.changes.outputs.desktop }}
+    runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
           persist-credentials: false
-      - &node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
-      # Which areas, and what to compare with; everything when that can't be told.
-      - name: Compare with the commit before
-        id: changes
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: node tools/ci.mjs areas
-
-  checks:
-    name: Fast tests
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - *node
-      - &chrome
-        name: Find Chrome
-        run: |
-          chrome="$(command -v google-chrome)"
-          "$chrome" --version
-          echo "CHROME=$chrome" >> "$GITHUB_ENV"
-          # The checks keep Chrome's sandbox on. Only where this runner can't give Chrome one does it
-          # start without (COMPANIONS_NO_SANDBOX).
-          if ! timeout 60 "$chrome" --headless=new --disable-gpu --user-data-dir="$(mktemp -d)" --dump-dom about:blank > /dev/null; then
-            echo "::warning::Chrome could not start with its sandbox here; the checks run it without."
-            echo "COMPANIONS_NO_SANDBOX=1" >> "$GITHUB_ENV"
-          fi
-      # (One of them builds the embed.)
-      - run: npm ci
-        working-directory: web
-      # (MADE_RUNS: how many random orders made-contract-outside.test.mjs plays for each host; soak.yml plays thousands.)
-      - run: node --test tools/*.test.mjs
-        env:
-          MADE_RUNS: 50
-      - run: node desktop/scripts/stage.mjs
-      - run: node --test desktop/tests/*.test.mjs
-        if: ${{ !cancelled() }}
-      - run: node tools/strings.mjs --check
-        if: ${{ !cancelled() }}
-
-  # How far each idle animation reaches (engine/idle-reach-data.js) is measured again after any change to
-  # what it depends on. That takes minutes on every core, so when it is out of date this measures it and
-  # keeps the file, ready to be committed; the job still fails until it is.
-  idle:
-    name: Idle animations' reach
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - *checkout
-      - *node
-      - run: node tools/idle-reach.mjs --check
-      - name: Measure it again
-        id: measure
-        if: failure()
-        run: node tools/idle-reach.mjs
-      - name: Keep the new table
-        if: failure() && steps.measure.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: idle-reach-data
-          path: engine/idle-reach-data.js
-          if-no-files-found: error
-          retention-days: 3
-
-  web:
-    name: Website embed and preview
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - *checkout
-      - *node
-      - *chrome
-      - name: Install esbuild
-        working-directory: web
-        run: npm ci
-      - name: Build
-        run: node web/build.mjs
-      - name: Check the embed
-        run: node web/check.mjs --no-build --shots "$RUNNER_TEMP/shots/embed"
-      - name: Check the page world
-        if: ${{ !cancelled() }}
-        run: node web/check-world.mjs --out "$RUNNER_TEMP/shots/world"
-      - name: Check the runtime's contract with its hosts
-        if: ${{ !cancelled() }}
-        run: node tools/livecheck.mjs 20000 contract
-      - name: Check the preview, left alone
-        if: ${{ !cancelled() }}
-        run: node tools/livecheck.mjs 60000 natural
-      - name: Check the preview, everything exercised
-        if: ${{ !cancelled() }}
-        run: node tools/livecheck.mjs 240000 exercise bit
-      - name: The built files are there
-        run: test -s web/dist/companions.min.js && test -s web/dist/companions.min.js.map && test -s web/dist/LICENSES.txt
-      - name: Keep the built file
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: companions-web
-          path: |
-            web/dist/companions.min.js
-            web/dist/companions.min.js.map
-            web/dist/LICENSES.txt
-          if-no-files-found: error
-          retention-days: 3
-      - name: Keep the screenshots of a failed check
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: companions-web-screenshots
-          path: ${{ runner.temp }}/shots
-          if-no-files-found: ignore
-          retention-days: 3
-
-  gallery:
-    name: Gallery pictures
-    needs: changes
-    if: needs.changes.outputs.gallery == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    steps:
-      - *checkout
-      - *node
-      - *chrome
-      - name: Draw it before and after the change
-        env:
-          BASE: ${{ needs.changes.outputs.base }}
-          GALLERY_TIMEOUT: 1800
-          GALLERY_PROGRESS: 1
-        run: |
-          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE"; fi
-          node tools/gallery-changes.mjs --base "$BASE" --out "$RUNNER_TEMP/gallery-changes"
-      - name: Keep the pictures that changed
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gallery-changes
-          path: ${{ runner.temp }}/gallery-changes
-          if-no-files-found: ignore
-          retention-days: 5
-
-  desktop-tests:
-    name: Desktop tests (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    strategy: &systems
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(github.event.pull_request.draft
-          && '[{ "name":"Windows", "os":"windows-latest" }]'
-          || '[{ "name":"macOS", "os":"macos-latest" }, { "name":"Windows", "os":"windows-latest" }]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - *checkout
-      - *node
-      - &rust
-        name: Rust
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-          rustc --version
+      - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: desktop/src-tauri -> target
-          cache-on-failure: true
-      - run: node desktop/scripts/stage.mjs
-      - run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
-      # (Here too: only these toolchains have the standard library the app ships with.)
-      - run: node --test desktop/tests/stage.test.mjs
-        if: ${{ !cancelled() }}
-      - name: The settings menu in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: node tools/check-menu.mjs
-      - name: Companions somebody made, in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: node tools/check-made-designs.mjs
-
-  # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
-  # for the other.)
-  app:
-    name: The app, built and run (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    strategy: *systems
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - *checkout
-      - *node
-      - *rust
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: desktop/src-tauri -> target
-          cache-on-failure: true
+          save-if: false
       - run: npm ci
         working-directory: desktop
-      # As a release is built, but with an identity of its own for tests (tests/live/build.json), without
-      # the updater's signature (its key is only for releases) and without an installer; on macOS for
-      # this runner's processor alone.
-      - name: Build
+      - run: npx tauri build --bundles app --config tests/live/build.json
         working-directory: desktop
-        run: |
-          mkdir -p "$RUNNER_TEMP/app"
-          if [ "$RUNNER_OS" = macOS ]; then
-            npx tauri build --bundles app --config tests/live/build.json
-            # (Zipped by ditto: an artifact alone loses which files may run.)
-            ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Companions.app "$RUNNER_TEMP/app/Companions.app.zip"
-          else
-            npx tauri build --no-bundle --config tests/live/build.json
-            cp src-tauri/target/release/companions.exe "$RUNNER_TEMP/app/"
-          fi
-          ls -l "$RUNNER_TEMP/app"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: companions-app-${{ matrix.name }}
-          path: ${{ runner.temp }}/app
-          if-no-files-found: error
-          retention-days: 3
-      # The app's installer brings WebView2 where Windows has none; the bare program can't. (0.0.0.0 is
-      # what an uninstalled one leaves behind.)
-      # (A larger screen, and only the test's own windows on it.)
-      - name: WebView2 and the screen
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          function Installed {
-            "HKLM:\SOFTWARE\WOW6432Node\$key", "HKLM:\SOFTWARE\$key", "HKCU:\Software\$key" |
-              ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' } | Select-Object -First 1
-          }
-          if (-not (Installed)) {
-            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\webview2.exe" -UseBasicParsing
-            $setup = Start-Process "$env:RUNNER_TEMP\webview2.exe" '/silent', '/install' -Wait -PassThru
-            if ($setup.ExitCode -ne 0 -or -not (Installed)) { throw "WebView2 could not be installed (exit code $($setup.ExitCode))" }
-          }
-          "WebView2 $(Installed)"
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } catch { "::warning::The screen stays as it is: $_" }
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-      - name: Run it
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
-          node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live" --all
-      - name: Keep the logs and pictures of a failed test
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: live-test-${{ matrix.name }}
-          path: ${{ runner.temp }}/live
-          if-no-files-found: ignore
-          retention-days: 3
-
-  # Always, also when others failed or were left out: a job that was skipped would count as passed.
-  all:
-    name: All tests
-    needs: [changes, checks, idle, web, gallery, desktop-tests, app]
-    if: always() && toJSON(github.event.repository.private) == 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - *checkout
-      - *node
-      - name: Every job passed, or had nothing to test
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: node tools/ci.mjs verdict
+      - run: node desktop/tests/live/run.mjs --app "$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app" --out "$RUNNER_TEMP/live" --only windows --all

@@ -401,6 +401,12 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
 
     let own = null;
     await check('the settings window opens', () => openSettings(window => { own = window; }));
+    await check('probe: a page of the app in a frame of the settings window works', async () => {
+      const said = () => app.log.since().filter(e => e.kind === 'probe').map(({ kind, overlay, qpc, agent, ...rest }) => rest);
+      await until('the probe', () => (said().some(e => e.step === 'done') ? null : `it said ${JSON.stringify(said())}`), 70000);
+      if (!said().findLast(e => e.step === 'done').all) throw new Error(JSON.stringify(said()));
+      return JSON.stringify(said());
+    });
     const onSettings = await check('a companion can stand on the settings window', async () => {
       if (!own) throw new NotTested('it did not open');
       await until('the settings window is open', () => (inWorld(own) ? null : `it (${own}) is not in the companions' world, so nobody can stand on it`), 5000);

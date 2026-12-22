@@ -310,3 +310,28 @@ onEvent = event => {
 for (const event of waiting.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
 debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });
+
+// ---------- a probe, not part of the app ----------
+// With the debug log on: a page of the app's own in a frame (probe-frame.html), in view. What it reports goes into
+// the log as { kind: 'probe', step }: loaded, runtime, png and answer are what should come; policy and error are
+// what shouldn't; 'beat' says how often timers and frames come, there and in this window; 'done' lists the steps
+// that came within 45 seconds.
+if (debug) {
+  const came = new Set(), frame = document.createElement('iframe'), began = performance.now();
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.probe !== 'frame') return;
+    const { probe, ...result } = e.data;
+    came.add(result.step);
+    debug({ kind: 'probe', ...result });
+    if (result.step === 'loaded') frame.contentWindow.postMessage({ probe: 'ping', text: 'hello' }, location.origin);
+  });
+  addEventListener('securitypolicyviolation', e => debug({ kind: 'probe', step: 'policy', where: 'window', directive: e.effectiveDirective, blocked: e.blockedURI }));
+  let timers = 0, frames = 0;
+  const tock = () => { timers++; setTimeout(tock, 50); }, each = () => { frames++; requestAnimationFrame(each); };
+  tock(); requestAnimationFrame(each);
+  const beats = setInterval(() => { debug({ kind: 'probe', step: 'beat', where: 'window', timers, frames, hidden: document.hidden, focus: document.hasFocus(), t: Math.round(performance.now() - began) }); timers = frames = 0; }, 2000);
+  frame.src = 'probe-frame.html';
+  Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '320px', height: '200px', zIndex: 9999, border: '0' });
+  document.body.append(frame);
+  setTimeout(() => { clearInterval(beats); debug({ kind: 'probe', step: 'done', came: [...came].sort(), all: ['loaded', 'runtime', 'png', 'answer'].every(step => came.has(step)) }); }, 45000);
+}
