@@ -21,6 +21,7 @@ import { clamp, hash } from './core.js';
 import { mirror, linePx } from './pixels.js';
 import { drawOutfit } from './outfits.js';
 import { ITEMS } from './props.js';
+import { carefulFit, carefulSquare, hangingLimbs, widestTurn } from './careful.js';
 
 // The size of each shape: [width, height, leg length]. A design can give its own; art bodies
 // get them worked out from the size of their drawing.
@@ -67,9 +68,7 @@ export function buildCompanion(design, p, now) {
   // the mirroring they look the other way.
   const mirrored = isMirrored(design.body, p);
   if (mirrored && OTHER_WAY[p.eyes]) p = { ...p, eyes: OTHER_WAY[p.eyes] };
-  const leg = p.leg ?? 1, drawing = design.body.kind === 'art' ? drawingNow(design.body, p, now) : null;
-  const { bw, bh } = drawing || sizeOf(p), { L0, R0, top, bottom } = placeOf(p, bw, bh);
-  const body = drawing ? artBody(design.body, p, drawing, now) : blockBody(p, bw, bh, side);
+  const leg = p.leg ?? 1, body = bodyNow(design.body, p, now), { L0, R0, top, bottom } = placeOf(p, body);
   const out = [], under = [];
   const put = (c, r, tag) => out.push([c, r, tag]);
   const putUnder = (c, r, tag) => under.push([c, r, tag]);   // drawn behind the body
@@ -84,16 +83,14 @@ export function buildCompanion(design, p, now) {
   // A face with an eye drawn shut lists only its open one; its sunglasses still have two lenses
   // ("lenses" in its eyes: where each eye would start, in the front drawing).
   const worn = p.glasses && body.lenses ? body.lenses.map(([c, r]) => [L0 + c, top + r]) : eyes;
-  // (Resized with care an eye stays on its own pixels: what sticks out at the drawing's edge is left off,
-  // and it looks aside only as far as it stays inside.)
-  const inside = body.clipEyes && !p.glasses, putEye = inside ? (c, r, tag) => { if (c >= L0 && c <= R0) put(c, r, tag); } : put;
-  drawEyes(body.eyeStyle, worn, p, { put: putEye, top, bottom, L0, R0, inside, def: { ...body.eyeDef, ...p.eyeColors } });
+  // (Resized with care an eye keeps to the drawing; glasses may stick out.)
+  drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
   // Arms attach at the body's edges, or `at` columns further in (so ears or a wide drawing can
   // stick out past them).
   const [insetL, insetR] = body.armInset || [0, 0], AL = L0 + insetL, AR = R0 - insetR;
 
-  // What hangs from it, behind it and behind its limbs.
-  const hanging = body.hanging?.length ? hangingLimbs(body.hanging, design.body.hanging || {}, p, L0, top, now) : [];
+  // What hangs from it ("hanging": careful.js), behind it and behind its limbs.
+  const hanging = hangingLimbs(design.body, body, p, now, L0, top);
   limbs.push(...hanging);
 
   // Arms. Turned to the side, the front arm works as usual and the back arm hides behind.
@@ -204,20 +201,29 @@ export function buildCompanion(design, p, now) {
     ...(swings.length && { swings }) };   // (swings: how far each part that hangs from it goes at its widest turn)
 }
 
-// ---------- where and how big ----------
-// Its size now, in whole pixels (never less than 4 by 2), and where that puts its body.
-const sizeOf = p => ({ bw: Math.max(4, Math.round(p.bw)), bh: Math.max(2, Math.round(p.bh)) });
-function placeOf(p, bw, bh) {
-  const L0 = -Math.floor(bw / 2), bottom = p.sit ? -1 : -((p.leg ?? 1) + 1);   // (bottom: the lowest body row)
+// ---------- bodies ----------
+// Its body now, a block's or a drawing's, with its size in whole pixels (never less than 4 by 2).
+function bodyNow(body, p, now) {
+  const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
+  if (body.kind !== 'art') return blockBody(p, bw, bh);
+  const drawn = artBody(body, p, bw, bh, now);
+  if (drawn.px.length) return drawn;
+  // A drawing of a few pixels can lose them all in the rows and columns a smaller size (or a breath)
+  // leaves out. For that moment it's drawn whole, so there is always something to see.
+  const whole = artBody(body, { ...p, breath: false }, Math.max(4, drawn.W), Math.max(2, drawn.H), now);
+  return whole.px.length ? whole : drawn;
+}
+// Where a body of that size goes (bottom: its lowest row), and whether it's mirrored.
+function placeOf(p, { bw, bh }) {
+  const L0 = -Math.floor(bw / 2), bottom = p.sit ? -1 : -((p.leg ?? 1) + 1);
   return { L0, R0: L0 + bw - 1, top: bottom - bh + 1, bottom };
 }
 const isMirrored = (body, p) => (p.view === 'side' || body.faces === 'right') && p.face < 0;
 
-// ---------- bodies ----------
 // A block (Clawd): rows of equal width. Top and bottom rows carry their own tags so skins can
 // shade them.
-function blockBody(p, bw, bh, side) {
-  const px = [];
+function blockBody(p, bw, bh) {
+  const px = [], side = p.view === 'side';
   for (let r = 0; r < bh; r++) {
     const inset = p.breath && r === 0 ? 1 : 0;           // a breath narrows the top row a little
     for (let c = inset; c < bw - inset; c++) px.push([c, r, r === 0 ? '@^body' : r === bh - 1 ? '@_body' : '@body']);
@@ -226,34 +232,21 @@ function blockBody(p, bw, bh, side) {
   const eyes = side ? [[3, eyeRow], [bw - 2, eyeRow]] : [[2, eyeRow], [bw - 3, eyeRow]];
   const legCols = bw >= 10 ? [1, 3, bw - 4, bw - 2] : [0, 2, bw - 3, bw - 1];
   const armRow = Math.round((bh - 1) / 2);
-  return { px, eyes, eyeStyle: 'notch', armRow, clothesRow: armRow, legCols, arms: { style: 'stick' },
+  return { px, bw, bh, eyes, eyeStyle: 'notch', armRow, clothesRow: armRow, legCols, arms: { style: 'stick' },
     armTag: '@body', legTag: '@body', darkTag: '@~body' };
 }
 
 // Each letter's opposite number in its row: the first for the last, and so on.
 const turnedRows = rows => Object.fromEntries(rows.flatMap(row => [...row].map((ch, i) => [ch, row[row.length - 1 - i]])));
 
-// The drawing it shows now, at the size it shows it: what's drawn, and where squareAt looks for a pixel
-// of it. { bw, bh, letterAt, ... } with what shownDrawing says; its pixels are drawnPixels' work, which a
-// move that only asks for a place doesn't need.
-function drawingNow(body, p, now) {
-  const at = (bw, bh, p) => { const shown = shownDrawing(body, p, bw, bh, now); return { ...shown, bw, bh, letterAt: lettersOf(body, p, shown, bw, bh) }; };
-  const { bw, bh } = sizeOf(p), drawing = at(bw, bh, p);
-  if (showsAny(body, drawing)) return drawing;
-  // A drawing of a few pixels can lose them all in the rows and columns a smaller size (or a breath)
-  // leaves out. For that moment it's drawn whole, so there is always something to see.
-  const whole = at(Math.max(4, drawing.W), Math.max(2, drawing.H), { ...p, breath: false });
-  return showsAny(body, whole) ? whole : drawing;
-}
-function showsAny(body, { bw, bh, profile, letterAt }) {
-  if (body.hands && !profile) return true;                                       // (a clock's hands always show)
-  for (let r = 0; r < bh; r++) for (let c = 0; c < bw; c++) if (letterAt(c, r)) return true;
-  return false;
-}
+// The drawing of a look (none: null), from the side view if it's turned and has one (profile).
+const artOf = (body, profile, look) => profile?.variants?.[look]?.art || profile?.art || body.variants?.[look]?.art || body.art;
 
-// Which of its drawings it shows, and how that one is resized to bw by bh.
-function shownDrawing(body, p, bw, bh, now) {
-  const side = p.view === 'side', careful = body.fit === 'careful';
+// A drawing (every companion but Clawd), resized to the shape by picking whole rows and columns.
+// Turned to the side it uses its side view ("side": { "art", "eyes", "legs" }) if it has one,
+// drawn facing right.
+function artBody(body, p, bw, bh, now) {
+  const side = p.view === 'side';
   // A variant asked for by the pose (Foldi opening up), or the next frame of its idle animation
   // ("cycle": { "variants": ["", "flap"], "every": 120 }: wings flapping; p.pace
   // speeds it up or slows it down). A cycle can go on under some looks ("under": ["shoot"]):
@@ -272,56 +265,24 @@ function shownDrawing(body, p, bw, bh, now) {
   // Facing left it's the same drawing mirrored, unless its left side has drawings of its own.
   const left = (side && p.face < 0 && body.side?.left) || null;
   const profile = side && body.side ? (left ? leftSide(body.side) : body.side) : null, sideVariant = profile && name && profile.variants?.[name];
-  const artOf = name => profile?.variants?.[name]?.art || profile?.art || body.variants?.[name]?.art || body.art;
   const eyesOf = name => (profile ? profile.variants?.[name]?.eyes || profile.eyes || [] : body.variants?.[name]?.eyes || body.eyes.at);
-  const art = under ? underCycle(artOf(name), body, profile, frame) : artOf(name), eyeAt = eyesOf(name);
-  const H = art.length, W = art[0].length;
+  const drawn = k => (under ? { art: underCycle(body, profile, shown, k), eyes: eyesOf(shown) } : { art: artOf(body, profile, k), eyes: eyesOf(k) });
+  const { art, eyes: eyeAt } = drawn(under ? frame : name), H = art.length, W = art[0].length;
   // A drawing of its own for exactly this size, without a variant ("sized": { "10x6": { "art",
   // "eyes" } } in its body or side view: a squash and stretch drawn by hand, so its face
   // stays whole), instead of the resized one. Its eyes are where it says, unscaled.
-  // (Resized with care an idle animation goes without: its other frames have no drawing of that size.)
-  const sized = !name && !(careful && cycle) && (side ? profile : body)?.sized?.[`${bw}x${bh}`];
-  const src = sized ? sized.art : art;
+  const own = !name && (side ? profile : body)?.sized?.[`${bw}x${bh}`];
   const eyeDef = profile?.eye ? { ...body.eyes, ...profile.eye } : body.eyes;
-  // What hangs from it: the shown side's own parts, or the front's.
-  const parts = profile?.hanging?.parts || body.hanging?.parts || [];
-  const hung = parts.length ? hungFrom(parts, (profile?.hanging?.parts && profile.art) || body.art, W, H) : [];
-  let fit = null;
-  if (careful && !sized) {
-    // All frames of its idle animation are resized the same way, so nothing jumps from one to the next.
-    const frames = cycle && cycle.variants.map(k => (under ? { art: underCycle(artOf(name), body, profile, k), eyes: eyeAt } : { art: artOf(k), eyes: eyesOf(k) }))
-      .filter(f => f.art.length === H && f.art[0].length === W);
-    fit = carefulFit(frames || [{ art, eyes: eyeAt }], bw, bh, eyeDef, Math.max(0, ...hung.map(q => q.at[1] + q.art.length)));
-  }
-  const look = artOf(shown);                                // (without the frame: what a move can name a pixel of)
-  return { profile, variant, sideVariant, left, src, eyeAt, eyeDef, W, H, sized, hung, fit, look: [look[0].length, look.length] };
-}
-
-// Its own hat ("hat": { "letters", "head" } in its body: a snowman's top hat) comes off while it
-// wears another: those letters aren't drawn, and the other hat sits on the head "hat" marks (its
-// side view and looks can mark theirs: "hat": { "head" }).
-const hatOffOf = (body, p) => (body.hat && p.outfit?.head && p.outfit.head !== 'none' ? body.hat : null);
-// Squeezed when turned (a side without a drawing of its own), its face slides toward the front.
-const slideOf = (p, profile) => (p.view === 'side' && !profile ? 1 : 0);
-
-// The letter of a drawing (every companion but Clawd) that shows at column c and row r when it's resized
-// to the shape by picking whole rows and columns, or null: letterAt(c, r).
-function lettersOf(body, p, { src, fit }, bw, bh) {
-  const SH = src.length, SW = src[0].length, hatOff = hatOffOf(body, p);
-  const pick = (shown, size, of) => shown || Array.from({ length: size }, (_, i) => Math.min(of - 1, Math.floor((i + 0.5) * of / size)));
-  const rows = pick(fit?.rows.shown, bh, SH), cols = pick(fit?.cols.shown, bw, SW);
-  return (c, r) => {
-    const ch = src[rows[r]][cols[c]];
-    if (ch === '.' || ch === ' ' || hatOff?.letters.includes(ch)) return null;
-    return p.breath && r === 0 && (c === 0 || c === bw - 1) ? null : ch;         // (a breath narrows the top row a little)
-  };
-}
-
-// Its pixels: those letters, some drawn as others just now.
-function drawnPixels(body, p, { profile, fit, bw, bh, letterAt }, now) {
+  // Resized with care ("fit": careful.js): which rows and columns show, and where that puts everything. Or null.
+  const fit = carefulFit(body, { profile, art, eyes: eyeAt, eyeDef, frames: cycle && (() => cycle.variants.map(drawn)), sized: own }, bw, bh);
+  const sized = fit ? null : own, src = sized ? sized.art : art, SH = src.length, SW = src[0].length;
   const blinkOff = body.blink && Math.floor(now / body.blink.period) % 2 === 1;
   const shut = (p.blink || p.eyes === 'closed' || p.eyes === 'sleep') && body.eyes.closed;   // { letter: letter } while the eyes are shut
   const gaze = body.eyes.gaze?.[p.eyes];   // { letter: letter } while painted eyes look left or right
+  // Its own hat ("hat": { "letters", "head" } in its body: a snowman's top hat) comes off while it
+  // wears another: those letters aren't drawn, and the other hat sits on the head "hat" marks (its
+  // side view and looks can mark theirs: "hat": { "head" }).
+  const hatOff = body.hat && p.outfit?.head && p.outfit.head !== 'none' ? body.hat : null;
   // Letters its moves draw as others for now (pose.swap: { letter: letter }, or a function that
   // gives one as it's drawn; resetPose leaves it alone): Byte's cells going on and off, Beep's
   // battery bar running down.
@@ -334,29 +295,27 @@ function drawnPixels(body, p, { profile, fit, bw, bh, letterAt }, now) {
   // mirrored: those letters change places before the whole drawing is mirrored (Unread's number).
   const turned = body.reads && isMirrored(body, p) ? turnedRows(body.reads) : null;
   const px = [];
-  for (let r = 0; r < bh; r++) for (let c = 0; c < bw; c++) {
-    let ch = letterAt(c, r);
-    if (!ch) continue;
-    if (turned?.[ch]) ch = turned[ch];
-    if (blinkOff && ch === body.blink.letter) ch = body.blink.off;
-    if (shut && shut[ch]) ch = shut[ch];
-    else if (gaze?.[ch]) ch = gaze[ch];
-    if (flicker?.[ch]) ch = flicker[ch];
-    if (swap?.[ch]) ch = swap[ch];
-    px.push([c, r, '@' + ch]);
+  for (let r = 0; r < bh; r++) {
+    const row = src[fit ? fit.rows.shown[r] : Math.min(SH - 1, Math.floor((r + 0.5) * SH / bh))];
+    for (let c = 0; c < bw; c++) {
+      let ch = row[fit ? fit.cols.shown[c] : Math.min(SW - 1, Math.floor((c + 0.5) * SW / bw))];
+      if (ch === '.' || ch === ' ') continue;
+      if (hatOff?.letters.includes(ch)) continue;
+      if (turned?.[ch]) ch = turned[ch];
+      if (blinkOff && ch === body.blink.letter) ch = body.blink.off;
+      if (shut && shut[ch]) ch = shut[ch];
+      else if (gaze?.[ch]) ch = gaze[ch];
+      if (flicker?.[ch]) ch = flicker[ch];
+      if (swap?.[ch]) ch = swap[ch];
+      if (p.breath && r === 0 && (c === 0 || c === bw - 1)) continue;
+      px.push([c, r, '@' + ch]);
+    }
   }
+  const slide = side && !profile ? 1 : 0;                  // squeezed when turned: the face slides toward the front
   // A clock's hands on its face (not on a side drawing of its own), showing the real time.
-  if (body.hands && !profile) px.push(...clockHands(body.hands, bw / body.art[0].length, bh / body.art.length, slideOf(p, profile), fit));
-  return px;
-}
-
-// The body of a drawing (from drawingNow): its pixels, and where everything else goes on it. Turned to
-// the side it uses its side view ("side": { "art", "eyes", "legs" }) if it has one, drawn facing right.
-function artBody(body, p, drawing, now) {
-  const { bw, bh, profile, variant, sideVariant, left, eyeAt, eyeDef, W, H, sized, hung, fit } = drawing, px = drawnPixels(body, p, drawing, now);
-  const side = p.view === 'side', hatOff = hatOffOf(body, p), slide = slideOf(p, profile);
-  const to = fit ? carefulPlaces(fit, bw, bh) : evenPlaces(bw, bh, W, H);
-  const eyeCell = ([c, r]) => [to.eye(c, slide, eyeSize(eyeDef)[0]), to.row(r)];
+  if (body.hands && !profile) px.push(...clockHands(body.hands, bw / body.art[0].length, bh / body.art.length, slide, fit, p.time));
+  const to = fit?.places || evenPlaces(bw, bh, W, H);
+  const eyeCell = ([c, r]) => [to.eye(c, slide), to.row(r)];
   const eyes = sized?.eyes || eyeAt.map(eyeCell);
   const lenses = profile ? null : body.eyes.lenses?.map(eyeCell);
   // A look can change stance (an upright animal dropping onto all fours), keeping rigid limbs.
@@ -393,37 +352,15 @@ function artBody(body, p, drawing, now) {
   const tailAt = profile?.tail && sideVariant?.tail !== false && { ...profile.tail, ...sideVariant?.tail,
     tip: profile.tail.tip && { ...profile.tail.tip, ...sideVariant?.tail?.tip } };
   const tail = tailAt && { ...tailAt, at: to.point(tailAt.at) };
-  // What hangs from it keeps its size, on whole pixels, and goes along with the place it hangs from.
-  // It never comes below the drawing's last row: what would is left off.
-  const hanging = hung.map(({ at: [c, r], art, wave }) => {
-    const w = art[0].length, x = Math.round(to.middle(c + (w - 1) / 2) - (w - 1) / 2), y = clamp(to.row(r), 0, bh);
-    return { at: [w <= bw ? clamp(x, 0, bw - w) : x, y], art: art.slice(0, bh - y), wave };
-  }).filter(q => q.art.length);
-  return { px, eyes, clipEyes: !!fit, lenses, eyeStyle: body.eyes.style || 'pupil', eyeDef, armRow, clothesRow, armInset, head, back, armCol, legCols, neck, extra, behind, splay, tail, hanging,
+  return { px, bw, bh, W, H, profile, look: artOf(body, profile, shown), fit, places: to, eyes, lenses, eyeStyle: body.eyes.style || 'pupil', eyeDef, armRow, clothesRow, armInset, head, back, armCol, legCols, neck, extra, behind, splay, tail,
     arms: (sideVariant || variant)?.arms === false ? null : (left && body.arms ? { ...body.arms, sideArt: left.arm } : body.arms) || null,
     legs: left && body.legs ? { ...body.legs, sideArt: left.leg } : body.legs, armTag: '@arms', legTag: '@legs', darkTag: '@~arms' };
 }
 
-// ---------- worked out once ----------
-// What is worked out from a drawing is kept as long as there is that drawing, the last KEEP things of
-// each (a store: drawing -> key -> thing). A drawing in a key goes by a number of its own.
-const numbers = new WeakMap(), KEEP = 200;
-let numbered = 0;
-const numberOf = art => { if (art && !numbers.has(art)) numbers.set(art, ++numbered); return art ? numbers.get(art) : 0; };
-function once(store, art, key, make) {
-  if (!store.has(art)) store.set(art, new Map());
-  const kept = store.get(art);
-  if (!kept.has(key)) {
-    if (kept.size >= KEEP) kept.delete(kept.keys().next().value);
-    kept.set(key, make());
-  }
-  return kept.get(key);
-}
-
 // ---------- resizing ----------
 // Where what a design names in squares of its drawing (w by h) goes when that is drawn bw by bh.
-// Evenly spread, each kind of thing has a rounding of its own. (eye(c, slide, wide): the first column of
-// an eye `wide` pixels wide that starts at column c, on a face that slides that far.)
+// Evenly spread, each kind of thing has a rounding of its own. (eye(c, slide): the first column of an eye
+// that starts at column c, on a face that slides that far.) A drawing resized with care has a map of its own.
 function evenPlaces(bw, bh, w, h) {
   const row = r => Math.round(r * bh / h), left = c => Math.round(c * bw / w), middle = c => (c + 0.5) * bw / w - 0.5;
   const col = c => clamp(Math.round(middle(c)), 0, bw - 1);
@@ -431,169 +368,20 @@ function evenPlaces(bw, bh, w, h) {
     inset: n => [left(n), left(n)], point: ([c, r]) => [c * bw / w, r * bh / h],
     area: ([c0, c1, r1]) => [left(c0), left(c1 + 1) - 1, row(r1 + 1) - 1] };
 }
-// Resized with care everything goes where its square went; a stretch of squares (a head, a neck, a
-// back) from the first to the last of them that shows. An eye slides as far as there's room for it.
-function carefulPlaces({ cols, rows }, bw, bh) {
-  const row = r => Math.round(rows.at(r)), left = c => Math.round(cols.at(c)), col = c => clamp(left(c), 0, bw - 1);
-  return { row, left, middle: cols.at, col, cols: ([c0, c1]) => cols.stretch(c0, c1), firstRow: r => rows.stretch(r, rows.size - 1)[0], lastRow: r => rows.stretch(0, r)[1],
-    eye: (c, slide, wide) => clamp(Math.max(left(c), Math.min(left(c) + slide, bw - wide)), 0, bw - 1),
-    inset: n => [left(n), bw - 1 - left(cols.size - 1 - n)], point: ([c, r]) => [cols.at(c), rows.at(r)],
-    area: ([c0, c1, r1]) => [...cols.stretch(c0, c1), rows.stretch(0, r1)[1]] };
-}
-
-// Resizing with care ("fit": "careful" in its body): the rows and columns left out or doubled are the
-// ones that show it least, so a line one pixel thin stays and a face keeps its shape. `drawings`:
-// what's drawn, or every frame of an idle animation, as { art, eyes }; eyeDef: its kind of eyes; deep:
-// how many rows down what hangs from it reaches. Worked out once for a drawing and a size, and kept as
-// long as there is that drawing.
-const fits = new WeakMap();
-function carefulFit(drawings, bw, bh, eyeDef, deep) {
-  const { style = 'pupil', closed, gaze } = eyeDef;
-  const [{ art }] = drawings, W = art[0].length, H = art.length;
-  // Its eyes count as part of the drawing: how big the ones drawn over it are, or the letters painted
-  // ones are swapped by when they shut or look aside.
-  const painted = style === 'none' ? [closed, ...Object.values(gaze || {})].flatMap(swap => Object.keys(swap || {})).join('') : '';
-  const [ew, eh] = eyeSize(eyeDef), like = `${ew}x${eh}${painted} ${drawings.map(d => `${numberOf(d.art)}:${ew ? d.eyes.join(' ') : ''}`).join('|')}`;
-  const squares = () => drawings.map(({ art, eyes }) => {
-    const g = art.map((row, r) => [...row].map((ch, c) => (ch === ' ' ? '.' : painted.includes(ch) ? `eye ${c} ${r}` : ch)));
-    if (ew) for (const [c, r] of eyes) for (let i = 0; i < eh; i++) for (let j = 0; j < ew; j++) if (g[r + i]?.[c + j]) g[r + i][c + j] = `eye ${c + j} ${r + i}`;
-    return g;
-  });
-  return {
-    cols: once(fits, art, `${bw} wide ${like}`, () => { const all = squares().flat(); return linesAt(pickLines(all[0].map((_, c) => all.map(row => row[c])), bw), W); }),
-    rows: once(fits, art, `${bh} high ${deep} ${like}`, () => { const all = squares(); return linesAt(pickLines(all[0].map((_, r) => all.flatMap(g => g[r])), bh, deep), H); }),
-  };
-}
-
-// Which of a drawing's lines (its rows or its columns, each a list of letters, '.' for nothing, an
-// eye's squares each a text of its own that starts with 'eye ') are shown when there are to be m of
-// them: their numbers in order, some left out or some twice. One goes, or doubles, at a time, always
-// the one with the lowest price. A line crosses a run of equal letters at each of its squares. Taking
-// one square out of a long run hardly shows, so a square costs 1 / the length its run still has, and
-// doubling one costs what its run has grown by. A line with a square that is all there is of its run
-// (a thin line, a gap one pixel wide) goes after all others, one through an eye later still, and an
-// empty one once the runs are two long. Of the rows (deep given) the empty ones at the bottom are
-// room for what hangs from the body, down to row `deep`: they never double, the ones too many go from
-// below, and the ones it needs go when only thin lines are left.
-export function pickLines(lines, m, deep) {
-  const n = lines.length, across = lines[0].length, grow = m > n;
-  const blank = lines.map(line => line.every(ch => ch === '.'));
-  let body = n;                                             // (rows from here on are that room)
-  if (deep !== undefined && !blank.every(Boolean)) while (blank[body - 1]) body--;
-  const eyes = lines.map(line => line.some(ch => ch.startsWith('eye ')));
-  const run = lines.map(() => []), size = [], open = [];    // run[i][j]: the run square j of line i is in; open: nothing, up to the drawing's edge
-  lines.forEach((line, i) => line.forEach((ch, j) => {
-    const k = run[i][j] = i && lines[i - 1][j] === ch ? run[i - 1][j] : size.push(0) - 1;
-    size[k]++;
-    if (ch === '.' && (i === 0 || i === n - 1)) open[k] = true;
-  }));
-  const now = [...size], copies = lines.map(() => 1), need = Math.max(0, (deep ?? 0) - body);
-  let room = n - body;
-  const price = i => {
-    if (i >= body) return grow ? Infinity : across * (room > need ? 0.5 : 1.5) - 0.02 - 1e-3 * i;
-    if (blank[i] && !grow) return across * 0.5 - 0.01;
-    let sum = 0, thin = blank[i];
-    for (const k of run[i]) {
-      sum += grow ? (now[k] - size[k] + 1) / size[k] : 1 / now[k];
-      if (!open[k] && (grow ? size : now)[k] === 1) thin = true;
-    }
-    if (!thin) return sum + 1e-3 * copies[i];
-    const beside = [i - 1, i + 1].filter(k => (grow ? copies[k] > 1 : copies[k] === 0)).length;   // (two thin lines side by side show more)
-    return sum + across * ((grow ? 1 : 2) + beside / 4 + (eyes[i] ? 0.5 : 0));
-  };
-  for (let left = n; left !== m; left += grow ? 1 : -1) {
-    let best = 0, least = Infinity, at = 0;
-    for (let i = 0; i < n; i++) if (copies[i]) {
-      const cost = price(i) + 1e-4 * Math.abs(at++ - ((grow ? n : left) - 1) / 2);   // (of two as good, the one nearer the middle)
-      if (cost < least) { least = cost; best = i; }
-    }
-    const by = grow ? 1 : -1;
-    copies[best] += by;
-    if (best >= body) room += by;
-    for (const k of run[best]) now[k] += by;
-  }
-  return copies.flatMap((times, i) => Array(times).fill(i));
-}
-
-// Where the lines of a drawing went (its rows or its columns, `size` of them) when `shown` are shown.
-// at(i): where line i is: the first of its copies, or the nearest line that stayed (the one before of
-// two as near). Between two lines (7.5) it's in proportion between theirs, outside the drawing as far
-// out as in it. stretch(a, b): the first and the last one shown of lines a to b.
-function linesAt(shown, size) {
-  const last = size - 1, went = Array.from({ length: size }, (_, i) => shown.reduce((best, line, k) => (Math.abs(line - i) < Math.abs(shown[best] - i) ? k : best), 0));
-  const at = i => {
-    const k = clamp(Math.floor(i), 0, last), next = went[k + 1];
-    return i <= 0 || next === undefined ? went[k] + i - k : went[k] + (i - k) * (next - went[k]);
-  };
-  const stretch = (a, b) => {
-    const from = shown.findIndex(line => line >= a), to = shown.filter(line => line <= b).length - 1;
-    if (from < 0 || from > to) return [Math.round(at(a)), Math.round(at(b))];     // (none of them shows)
-    return [a < 0 ? a : from, b > last ? shown.length - 1 + b - last : to];
-  };
-  return { shown, size, at, stretch };
-}
-
-// ---------- hanging parts ----------
-// Parts that hang from the body and swing by themselves ("hanging" in its body: { "parts": [{ "at":
-// [col, row], "art": rows }], "turn", "every" }): tentacles, ribbons, a fringe. Each is a stiff piece
-// behind the body, its top left square at [col, row] of the drawing, which has empty rows at the
-// bottom for it. It turns at the middle of its top edge, `turn` degrees to either side (8 by default)
-// once every `every` ms (2400), each part a little after the one before it, like a wave going through
-// them. A wide part turns less far: only until its ends have moved DIP pixels apart in height, so that
-// a corner never comes a whole pixel below the drawing's last row. p.pace slows them down with the rest
-// of its idle animation; at 0 they hang still.
-//
-// Turned to the side it shows its side view's own ("hanging": { "parts" } there, none if that's
-// empty) or, without that, the front's. Those of another drawing than the one shown (the front's on a
-// side view, or on a look of another size) keep their size: their places are brought over in
-// proportion and moved inside. What still sticks out of the drawing is left off.
-function hungFrom(parts, from, w, h) {
-  const w0 = from[0].length, h0 = from.length;
-  return parts.map(({ at: [c, r], art }, i) => {
-    const wide = art[0].length, long = art.length;
-    if (w0 !== w || h0 !== h) {
-      c = clamp(Math.round((c + wide / 2) * w / w0 - wide / 2), 0, Math.max(0, w - wide));
-      r = clamp(Math.round(r * h / h0), 0, Math.max(0, h - long));
-    }
-    if (c < 0 || r < 0 || c + wide > w || r + long > h) {
-      art = art.slice(Math.max(0, -r), Math.max(0, h - r)).map(row => row.slice(Math.max(0, -c), Math.max(0, w - c)));
-      c = Math.max(0, c); r = Math.max(0, r);
-    }
-    return { at: [c, r], art, wave: i / parts.length };
-  }).filter(q => q.art[0]?.length);
-}
-const DIP = 2;
-function hangingLimbs(parts, { turn = 8, every = 2400 }, p, L0, top, now) {
-  const pace = p.pace ?? 1;
-  return parts.map(({ at: [c, r], art, wave }) => {
-    const w = art[0].length, most = Math.asin(Math.min(1, DIP / w)), widest = clamp(turn * Math.PI / 180, -most, most);
-    const px = art.flatMap((row, k) => [...row].flatMap((ch, j) => (ch === '.' || ch === ' ' ? [] : [[j, k, '@' + ch]])));
-    const angle = pace ? widest * Math.sin((now * pace / every - wave) * 2 * Math.PI) : 0;
-    return { kind: 'hanging', w, n: art.length, px, pivot: [L0 + c + w / 2, top + r], ox: -w / 2, oy: 0, angle, widest, layer: 'back' };
-  }).filter(limb => limb.px.length);
-}
-// How far a hanging part goes at its widest turn: { left, right, up } from its companion's middle and feet.
-function widestTurn({ w, n, pivot, widest }) {
-  const a = Math.min(Math.abs(widest), Math.atan2(n, w / 2)), out = Math.cos(a) * w / 2 + Math.sin(a) * n;
-  return { left: out - pivot[0], right: out + pivot[0], up: Math.sin(Math.min(Math.abs(widest), Math.PI / 2)) * w / 2 - pivot[1] };
-}
-
 // Where the middle of a square of its drawing is on it, whole or between two: in pixels from its middle
 // and its feet. [col, row] is named in a drawing of `size` ([w, h]), or in the look it has on; p: its
 // pose, with its view, the way it faces and its shape. Evenly spread it goes by the shape alone, and is
 // mirrored where a design has a side view or a front that faces a way. Resized with care it's the place
 // that square is drawn at now.
-export function squareAt({ body }, p, now, [col, row], size) {
-  if (body.fit !== 'careful') {
-    const { bw, bh } = p, [w, h] = size, x = -Math.floor(bw / 2) + (col + 0.5) * bw / w;
-    const mirrored = p.face < 0 && ((p.view === 'side' && !!body.side) || body.faces === 'right');
-    return [mirrored ? -x : x, (p.sit ? -1 : -(p.leg + 1)) - bh + 1 + (row + 0.5) * bh / h];
+export function squareAt({ body }, p, now, cell, size) {
+  if (body.fit === 'careful') {
+    // (Nobody sees this drawing: no letters are swapped for it, and no clock is read.)
+    const drawn = bodyNow(body, { ...p, swap: null, time: 0 }, now), { L0, top } = placeOf(p, drawn), [c, r] = carefulSquare(drawn, cell, size);
+    return [isMirrored(body, p) ? -(L0 + c) : L0 + c, top + r];
   }
-  const { bw, bh, fit, W, H, look } = drawingNow(body, p, now), { L0, top } = placeOf(p, bw, bh), [w, h] = size || look;
-  // (What it shows can have another size than the drawing the square is named in.)
-  const c = (col + 0.5) * W / w - 0.5, r = (row + 0.5) * H / h - 0.5;
-  const x = L0 + (fit ? fit.cols.at(c) + 0.5 : (c + 0.5) * bw / W);
-  return [isMirrored(body, p) ? -x : x, top + (fit ? fit.rows.at(r) + 0.5 : (r + 0.5) * bh / H)];
+  const { bw, bh } = p, [col, row] = cell, [w, h] = size, x = -Math.floor(bw / 2) + (col + 0.5) * bw / w;
+  const mirrored = p.face < 0 && ((p.view === 'side' && !!body.side) || body.faces === 'right');
+  return [mirrored ? -x : x, (p.sit ? -1 : -(p.leg + 1)) - bh + 1 + (row + 0.5) * bh / h];
 }
 
 // The side view of a body whose two sides differ, facing left ("left" in its side view: { "art",
@@ -615,34 +403,35 @@ function leftSide(side) {
 // resized; shift: how far its face slides when it's squeezed turning; fit: where its squares went, if
 // it's resized with care. The time comes from Date.now() rather than new Date(), so the gallery's
 // clock can set it.
-function clockHands({ at: [c, r], letter, hour, minute }, kx, ky, shift, fit) {
-  const d = new Date(Date.now()), min = d.getMinutes() + d.getSeconds() / 60, hr = (d.getHours() % 12) + min / 60;
-  const cx = fit ? fit.cols.at(c) + shift : (c + 0.5) * kx - 0.5 + shift, cy = fit ? fit.rows.at(r) : (r + 0.5) * ky - 0.5, hub = [Math.round(cx), Math.round(cy)], tag = '@' + letter;
+function clockHands({ at: [c, r], letter, hour, minute }, kx, ky, shift, fit, time = Date.now()) {
+  const d = new Date(time), min = d.getMinutes() + d.getSeconds() / 60, hr = (d.getHours() % 12) + min / 60;
+  const cx = (c + 0.5) * kx - 0.5 + shift, cy = (r + 0.5) * ky - 0.5, tag = '@' + letter;
+  // The pixel at dx, dy from the hub.
+  const at = (dx, dy) => (fit ? [fit.cols.at(c + dx) + shift, fit.rows.at(r + dy)] : [cx + dx * kx, cy + dy * ky]).map(Math.round), hub = at(0, 0);
   const px = [[...hub, tag]];
   for (const [turn, length] of [[hr / 12, hour], [min / 60, minute]]) {
-    const a = turn * 2 * Math.PI, dx = Math.sin(a) * length, dy = -Math.cos(a) * length;
-    const end = fit ? [fit.cols.at(c + dx) + shift, fit.rows.at(r + dy)] : [cx + dx * kx, cy + dy * ky];
-    px.push(...linePx(hub[0], hub[1], Math.round(end[0]), Math.round(end[1]), tag));
+    const a = turn * 2 * Math.PI;
+    px.push(...linePx(...hub, ...at(Math.sin(a) * length, -Math.cos(a) * length), tag));
   }
   return px;
 }
 
 // A look with the moving cells of its idle animation taken from the frame (see artBody): the
-// cells that differ between the cycle's frames, front or side. Worked out once per look and frames.
-const cycleArt = (body, profile, name) => (profile ? profile.variants?.[name]?.art || profile.art : body.variants?.[name]?.art || body.art);
+// cells that differ between the cycle's frames, front or side. Worked out once per look and frame,
+// and again when the frames are other ones (a drawing somebody is changing).
 const underArts = new WeakMap();
-function underCycle(art, body, profile, frame) {
-  const frames = body.cycle.variants.map(name => cycleArt(body, profile, name)), mine = cycleArt(body, profile, frame);
-  return once(underArts, art, `${numberOf(mine)} of ${frames.map(numberOf)}`, () => {
+function underCycle(body, profile, look, frame) {
+  const art = artOf(body, profile, look), mine = artOf(body, profile, frame), frames = body.cycle.variants.map(name => artOf(body, profile, name));
+  let kept = underArts.get(art);
+  if (kept?.frames.length !== frames.length || kept.frames.some((f, i) => f !== frames[i])) underArts.set(art, kept = { frames, made: new Map() });
+  if (!kept.made.has(mine)) {
     const moves = (r, c) => frames.some(f => f[r]?.[c] !== frames[0][r]?.[c]);
-    return art.map((row, r) => [...row].map((ch, c) => (moves(r, c) ? mine[r]?.[c] ?? ch : ch)).join(''));
-  });
+    kept.made.set(mine, art.map((row, r) => [...row].map((ch, c) => (moves(r, c) ? mine[r]?.[c] ?? ch : ch)).join('')));
+  }
+  return kept.made.get(mine);
 }
 
 // ---------- eyes ----------
-// How big an eye is: [columns, rows].
-const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);
-
 // notch: Clawd's single dark pixels. pupil: a white 2 x 2 eye with a dark pupil, for bodies
 // whose colors would hide a dark dot. block: a flat eye, a row of `w` pixels (2 by default)
 // in white with the iris at the inner end; looking left or right moves the iris, a blink closes it with the "lid" color. none: the eyes are part of
@@ -651,14 +440,12 @@ const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [
 // notch with a "glow" color is two pixels tall, that color on top. bead: a plush toy's shiny eye,
 // `w` x `h` (2 x 3 by default) in the skin's eye color (or "iris") with a shine ("white") in its top
 // corner: the whole eye moves a pixel to look around, wide it's a row taller, shut it's a line (in
-// the "lid" color, if it has one: on dark fur a dark line wouldn't show).
-function drawEyes(style, eyes, p, { put, top, bottom, L0, R0, inside, def = {} }) {
+// the "lid" color, if it has one: on dark fur a dark line wouldn't show). aside(c, w, dx): how far an eye
+// (or its iris) `w` wide at column c goes aside when it's to go dx.
+function drawEyes(style, eyes, p, { put, top, bottom, aside = (c, w, dx) => dx, def = {} }) {
   const closed = p.blink || p.eyes === 'closed' || p.eyes === 'sleep';
   if (!eyes.length || (style === 'none' && !p.glasses)) return;
   const bw = def.w || 2;
-  // How far an eye (or its iris) `w` wide at column c goes aside when it's to go dx (inside: never past
-  // the drawing's edge).
-  const aside = (c, w, dx) => (inside ? clamp(dx, Math.min(0, L0 - c), Math.max(0, R0 - (c + w - 1))) : dx);
   if (p.glasses) {
     const w = style === 'pupil' ? 2 : style === 'block' || (style === 'bead' && bw > 2) ? bw : 1;   // a wide eye gets a wide lens
     for (const [ec, er] of eyes) for (let c = ec - 1; c <= ec + w; c++) for (const r of [er, er + 1]) put(c, r, '#121212');

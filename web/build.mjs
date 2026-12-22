@@ -15,7 +15,8 @@
 //   node web/build.mjs --out <file>         write the script somewhere else (its folder next to it)
 //
 // Prints the gzip size of the script, of the designs and of each companion's part. Fails on any
-// esbuild warning, and when the script or designs are over their budgets.
+// esbuild warning, when the script or designs are over their budgets, and when a companion uses what the
+// script goes without (WITHOUT_CARE).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -60,6 +61,17 @@ const readJson = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 const designs = {};
 for (const id of ids) designs[id] = await readJson(path.join(ROOT, 'companions', id, 'design.json'));
 const { abilityNames } = await import(pathToFileURL(path.join(ROOT, 'engine/abilities.js')));
+// Two fields of a design need code of their own that only companions people make use (engine/careful.js).
+// The website shows none of those yet, so its script has these empty functions instead, which draw every
+// design without the fields as ever. One with them would be drawn wrong: it stops the build.
+const { carefulFields } = await import(pathToFileURL(path.join(ROOT, 'engine/careful.js')));
+const WITHOUT_CARE = 'export const carefulFit = () => null, hangingLimbs = () => [], widestTurn = () => null, carefulSquare = () => null;';
+function needsNoCare(id, design) {
+  const fields = carefulFields(design);
+  if (!fields.length) return;
+  console.error(`companions/${id}/design.json uses ${fields.join(' and ')}, which the website's script can't draw: it has an empty stand-in for engine/careful.js (WITHOUT_CARE in web/build.mjs). Take the stand-in and this check out there, or the field out of the design.`);
+  process.exit(1);
+}
 const ABILITIES = path.join(ROOT, 'engine/abilities');
 
 // The other companions' designs a companion's abilities draw (designFor('id') in them, or in the
@@ -88,6 +100,7 @@ for (const id of ids) {
     if (other === id) continue;
     extra[other] = designs[other] ?? await readJson(path.join(ROOT, 'companions', other, 'design.json'));
   }
+  for (const [name, design] of Object.entries({ [id]: designs[id], ...extra })) needsNoCare(name, design);
   entries[id] = [
     ...names.map((name, i) => `import ability${i} from ${JSON.stringify(`./engine/abilities/${name}.js`)};`),   // (from ROOT: no machine's paths in the output)
     `export const design = ${JSON.stringify(designs[id])};`,
@@ -116,10 +129,11 @@ for (const code of Object.keys(LANGUAGES).filter(code => code !== 'en')) {
 entries.menu = "export { createSheet } from './web/sheet.js';";
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js and menu.js), which the build
-// of the script replaces with generated ones (below).
+// of the script replaces with generated ones (below), and for engine/careful.js.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
+    b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     for (const [name, contents] of Object.entries(sources)) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]web[\\/]` + name + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));
     }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
-import { buildCompanion, pickLines, shapesOf } from '../engine/rig.js';
+import { carefulFields, pickLines } from '../engine/careful.js';
+import { buildCompanion, shapesOf } from '../engine/rig.js';
 
 // A small made-up companion: a body of four by two pixels on two legs.
 const design = (body = {}) => ({ body: { kind: 'art', art: ['BBBB', 'BBBB'], eyes: { style: 'none', at: [] }, ...body } });
@@ -30,6 +31,36 @@ test('turned to the side it is the same', () => {
   const side = { art: ['BBBB', 'BBBB'], legs: [0, 2] }, turned = art => row(draw(design({ legs: legs(art), side }), { view: 'side' }, 'side'), -1);
   assert.deepEqual(turned(['ab']), ['@a', '@b', '@b', '@a']);
   assert.deepEqual(turned([['ab'], ['cd']]), ['@a', '@b', '@c', '@d']);
+});
+
+test('legs seen from the side can have drawings of their own: one for all, or a list, leg by leg as it is', () => {
+  const side = { art: ['BBBB', 'BBBB'], legs: [0, 2] }, front = [['ab'], ['cd']], four = ['BBBBBBBB', 'BBBBBBBB'];
+  for (const fit of [undefined, 'careful']) {
+    const d = (sideArt, more = side) => design({ legs: { ...legs(front), sideArt }, side: more, ...(fit && { fit }) });
+    const turned = (sideArt, pose = {}, more = side) => row(draw(d(sideArt, more), { view: 'side', ...pose }, 'side'), -1);
+    assert.deepEqual(turned(['ef']), ['@e', '@f', '@e', '@f']);
+    assert.deepEqual(turned([['ef'], ['gh']]), ['@e', '@f', '@g', '@h']);
+    assert.deepEqual(turned([['ef'], ['gh']], { face: -1 }), ['@h', '@g', '@f', '@e']);
+    assert.deepEqual(turned([['ef'], []]), ['@e', '@f']);
+    // More legs there than in front, and more than there are drawings: these begin again.
+    assert.deepEqual(turned([['ef'], ['gh']], {}, { art: four, legs: [0, 2, 4, 6] }), ['@e', '@f', '@g', '@h', '@e', '@f', '@g', '@h']);
+    // In front nothing of it, and however it moves its legs each keeps its own.
+    assert.deepEqual(row(draw(d([['ef'], ['gh']])), -1), ['@a', '@b', '@c', '@d']);
+    for (const pose of [{ legs: 'walk', stride: 1 }, { legs: 'walkA' }, { legs: 'walkB' }, { legs: 'kick' }, { legs: 'spread' }, { sit: true }]) for (const shape of ['side', 'sideSquash', 'lean']) {
+      const colors = all(draw(d([['ee'], ['gg']]), { view: 'side', ...pose }, shape));
+      assert.deepEqual(['@a', '@b', '@c', '@d', '@e', '@g'].filter(t => colors.has(t)), ['@e', '@g'], `${JSON.stringify(pose)} ${shape}`);
+    }
+  }
+});
+
+test('the fields the website\'s script can\'t draw are found wherever a design can have them', () => {
+  const hanging = { parts: [] }, fit = '"fit": "careful"', hangs = '"hanging"';
+  assert.deepEqual(carefulFields(design()), []);
+  assert.deepEqual(carefulFields(design({ side: { art: ['B'], left: { art: ['B'] } } })), []);
+  assert.deepEqual(carefulFields(design({ fit: 'careful', hanging })), [fit, hangs]);
+  assert.deepEqual(carefulFields(design({ side: { hanging } })), [hangs]);
+  assert.deepEqual(carefulFields(design({ side: { left: { hanging } } })), [hangs]);
+  assert.deepEqual(carefulFields({ ...design(), skins: { plain: { colors: {} }, coat: { body: { fit: 'careful' } } } }), [fit]);
 });
 
 test('sunglasses cover the whole of a wide eye', () => {
@@ -500,6 +531,13 @@ test('rows and columns are left out or doubled in order, the ones it hangs from 
   assert.deepEqual([9, 7, 6, 5, 4, 3, 2].map(m => left(m, 7).replace(/[0-3]+/, run => run.length)), ['445678', '245678', '24567', '2456', '256', '156', '15']);
   // Growing, the empty rows at the bottom stay as many as they are.
   for (const m of [10, 14, 30]) assert.equal(pickLines(art, m, 7).filter(r => r > 5).join(''), '678');
+});
+
+test('a size that is no whole number, or none at all, comes to an end too', { timeout: 5000 }, () => {
+  const lines = ['a', 'b', 'c'].map(ch => [ch]);
+  for (const m of [NaN, undefined]) assert.deepEqual(pickLines(lines, m), [0, 1, 2]);
+  assert.equal(pickLines(lines, 4.5).length, 5);
+  assert.equal(pickLines(lines, 1.5).length, 1);
 });
 
 test('a drawing of one row, of one column, or empty in the middle is resized with care too', () => {

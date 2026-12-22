@@ -1,0 +1,9 @@
+/* The live preview's frame (stage.html): what the companion walks on, and what is behind it. */
+html { --back: #EEF1F5; --floor: rgba(0, 0, 0, .09); --shelf: #C3CAD5; height: 100%; }
+html[data-ground="dark"] { --back: #1C1F23; --floor: rgba(0, 0, 0, .35); --shelf: #474C54; }
+html[data-ground="checkered"] { --back: #FFFFFF; --floor: rgba(0, 0, 0, .22); --shelf: #8C939E; }
+body { height: 100%; margin: 0; overflow: hidden; background: var(--back); }
+html[data-ground="checkered"] body { background: repeating-conic-gradient(#D3D7DD 0% 25%, #FFFFFF 0% 50%) 0 0 / 16px 16px; }
+#floor { position: absolute; left: 0; right: 0; bottom: 0; background: var(--floor); }
+.shelf { position: absolute; height: 5px; border-radius: 0 0 3px 3px; background: var(--shelf); }
+#canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }

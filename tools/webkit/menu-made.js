@@ -321,9 +321,12 @@ await part('two deletes', async () => {
   await press(focusOn('made:delete'), () => undoOf(nova));
   const rows = all('.deleted').map(row => row.firstElementChild.textContent);
   check('each has its own Undo, in its place', rows.join(', '), rows.join() === 'Nova was deleted,Kim was deleted' && one('.deleted').closest('.group') === one('.list .group'));
-  await press(undoOf(kim), () => title() === 'Kim');
+  // (Coming back takes as long as it takes: its picture is read again.)
+  undoOf(kim).click();
+  await until(() => title() === 'Kim', 'Kim to come back');
   const left = all('.deleted').map(row => row.firstElementChild.textContent).join();
-  await press(undoOf(nova), () => title() === 'Nova');
+  undoOf(nova).click();
+  await until(() => title() === 'Nova', 'Nova to come back');
   check('and they come back one by one', `${left}; then ${mine().length} here`, left === 'Nova was deleted' && !one('.deleted') && isOn(nova) && isOn(kim));
   await made.remove(kim);
   await frames();

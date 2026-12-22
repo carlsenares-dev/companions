@@ -243,6 +243,9 @@ jobs:
       - name: Companions somebody made, in WebKit and Chrome
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         run: node tools/check-made-designs.mjs
+      - name: The live preview, in WebKit and Chrome
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: node tools/check-stage.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
