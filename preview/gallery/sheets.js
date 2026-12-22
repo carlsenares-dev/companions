@@ -145,6 +145,7 @@ import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
 import { court as falseCourt } from '../../engine/abilities/falseking.js';
+import { bout } from '../../engine/abilities/bowback.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1478,6 +1479,27 @@ const STRIPS = [
   { ...ACT, id: 'jackal-sleep', title: 'Nila asleep', S: 4, w: 44, h: 34, frames: 18, wrap: 6, start: ['floor', 22], cast: ['blue-jackal'],
     about: 'Curled up, his crown over his eyes. Now and then he howls in his sleep.',
     rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
+  // The kappa (abilities/kappadish.js, bowback.js, dishwalk.js, politewave.js, cucumberboat.js, cucumberlove.js, dishsoak.js).
+  { ...ACT, id: 'kappa-bow', title: 'The kappa bows back', S: 3, w: 84, h: 44, frames: 63, wrap: 7, start: ['floor', 32], longest: 45000, cast: ['kappa', 'clawd'],
+    about: 'Nobody beats him at sumo. But if you bow to him, he has to bow back, and the water on his head, all his strength, runs out. His friend fills it again, and he is so grateful that he bows. Alone, it is a wagtail that bows all day.',
+    rows: ds => [{ design: ds.kappa, label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 74] }] }, { design: ds.kappa, label: 'Alone' }],
+    run: (g, w, friends) => bout([g, ...friends]) },
+  { ...ACT, id: 'kappa-cucumber', title: 'The kappa eats a cucumber', S: 4, w: 44, h: 38, frames: 32, wrap: 8, start: ['floor', 20], cast: ['kappa'],
+    about: 'From one end to the other, all but two slices. Those go on his eyes, until he cannot stand it any longer.',
+    rows: ds => [{ design: ds.kappa, label: '' }], run: g => ability('cucumberlove').idle(g) },
+  { ...ACT, id: 'kappa-boat', title: 'The kappa rides a cucumber', S: 3, w: 104, h: 70, frames: 18, wrap: 6, start: ['floor', 16], blocks: [[66, 102, 26]], cast: ['kappa'],
+    about: 'Down a river of his own to where he is going. Then he eats the boat.',
+    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'cucumberboat') },
+  { ...ACT, id: 'kappa-walk', title: 'The kappa walks without spilling', S: 4, w: 76, h: 30, frames: 12, wrap: 6, start: ['floor', 12], cast: ['kappa'],
+    about: 'The water in his dish slops to and fro, and stays in.',
+    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
+  { ...ACT, id: 'kappa-pest', title: 'The kappa bows to a bug', S: 3, w: 78, h: 44, frames: 24, wrap: 8, start: ['floor', 24], cast: ['kappa'],
+    about: 'He is polite to everybody. All the water on his head goes over the bug.',
+    rows: ds => [{ design: ds.kappa, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('politewave').attack(g, mite); } } },
+  { ...ACT, id: 'kappa-sleep', title: 'The kappa asleep', S: 4, w: 44, h: 36, frames: 24, wrap: 8, start: ['floor', 22], cast: ['kappa'],
+    about: 'In a small pond, a slice of cucumber on each eye. They are his breakfast.',
+    rows: ds => [{ design: ds.kappa, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
