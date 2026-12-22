@@ -1,4 +1,4 @@
-# Runs started by hand (Actions > Long random runs > Run workflow). Three kinds:
+# Runs started by hand (Actions > Long random runs > Run workflow). Five kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment, web pages that scroll and change
 # under whoever is on the way (tools/soak/), people's own companions, changed by several pages at once that hear of it in
@@ -10,21 +10,29 @@
 # on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
 # machine, on macOS and on Windows. The numbers are in the run's summary.
 #
+# app: the built desktop app over hours (desktop/tests/live/long.mjs), on macOS and on Windows: whether its memory or its
+# load grows, and whether its companions get stuck or lost. A finding makes the job red; the numbers are in the run's
+# summary. A run of 120 minutes takes about two and a half hours with the build.
+#
+# many: a measurement of the same app with 1, 5, 20, 50 and all companions (desktop/tests/live/many.mjs), on macOS and on
+# Windows: what it needs, whether its frames come in time, and what somebody at the computer would notice of it. The
+# numbers are in the run's summary; only what is wrong with any number of them makes the job red. About an hour.
+#
 # tests: only some test files, and one script of ours with its arguments, on Linux; or only some of the desktop app's own
 # tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
 name: Long random runs
-run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || 'Long random runs' }}
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: What to run (settings = how fast the settings window answers, tests = only some test files).
+        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, tests = only some test files).
         type: choice
-        options: [random, settings, tests]
+        options: [random, settings, app, many, tests]
         default: random
       seed:
-        description: random - a whole number. Empty = the number of this run.
+        description: random, app - a whole number. Empty = the number of this run.
         type: string
         default: ''
       before:
@@ -36,9 +44,18 @@ on:
         type: string
         default: ''
       commit:
-        description: tests - the commit to test, all 40 digits. Empty = the one this runs at.
+        description: tests, app, many - the commit to test, all 40 digits. Empty = the one this runs at.
         type: string
         default: ''
+      minutes:
+        description: app - how long it lives, in minutes (under 50 is too short to see growth).
+        type: choice
+        options: ['20', '60', '120', '180', '240']
+        default: '120'
+      steps:
+        description: many - with how many companions, one after the other.
+        type: string
+        default: '1,5,20,50,all'
       files:
         description: tests - the test files, with spaces between them (tools/rig.test.mjs).
         type: string
@@ -183,6 +200,82 @@ jobs:
         with:
           name: settings-window-${{ matrix.name }}
           path: ${{ runner.temp }}/answers
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app:
+    name: ${{ inputs.kind == 'many' && 'The app with many companions' || 'The app over hours' }} (${{ matrix.name }})
+    if: (inputs.kind == 'app' || inputs.kind == 'many') && toJSON(github.event.repository.private) == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
+    # companions takes five or six minutes.)
+    timeout-minutes: ${{ inputs.kind == 'many' && 120 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit || github.sha }}
+      KIND: ${{ inputs.kind }}
+      SEED: ${{ inputs.seed || github.run_number }}
+      MINUTES: ${{ inputs.minutes }}
+      STEPS: ${{ inputs.steps }}
+    steps:
+      - name: What to run
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
+          [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
+          [[ "$KIND" != many || "$STEPS" =~ ^(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them."; exit 2; }
+      # (With every branch: the commit can be on any.)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      # From a checkout of its own, so that a commit from before this tool can be run too. As the live test's app is
+      # built (test.yml).
+      - name: Build
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          git worktree add --detach "$RUNNER_TEMP/source" "$COMMIT"
+          cd "$RUNNER_TEMP/source/desktop"
+          npm ci
+          if [ "$RUNNER_OS" = macOS ]; then
+            npx tauri build --bundles app --config tests/live/build.json
+          else
+            npx tauri build --no-bundle --config tests/live/build.json
+          fi
+      - name: WebView2 and the screen
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\desktop\tests\live\windows-screen.ps1
+      - name: Live through it
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then app=bundle/macos/Companions.app; else app=companions.exe; fi
+          case "$KIND" in
+            many) run=(many.mjs --steps "$STEPS") ;;
+            *) run=(long.mjs --for "$MINUTES" --seed "$SEED") ;;
+          esac
+          node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/target/release/$app" --out "$RUNNER_TEMP/numbers"
+      - name: Keep the numbers and the log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.kind == 'many' && 'app-with-many' || 'app-over-hours' }}-${{ matrix.name }}
+          path: ${{ runner.temp }}/numbers
           if-no-files-found: ignore
           retention-days: 7
 

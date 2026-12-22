@@ -38,6 +38,21 @@ export function castOf(designs) {
     ways: players.flatMap(d => waysOf(d).map(key => ({ id: d.id, key }))) };
 }
 
+// Who spends a long day on the screen (day.mjs), picked by `random`: `regulars`, Bit and five others, who are there all
+// the time, and `visitors`, two who take the place of two of them for a while. `walkers`: those of the regulars that
+// stand on things and can be sent somewhere; `ways`: which general ways to travel they show ([{ id, key }]).
+export function dayCast(designs, random, { regulars = 6, visitors = 2 } = {}) {
+  const general = ACTIONS.filter(a => a.general).map(a => a.id), rest = designs.filter(d => d.id !== 'bit'), picked = [];
+  while (picked.length < regulars - 1 + visitors) picked.push(...rest.splice(Math.floor(random() * rest.length), 1));
+  const all = [designs.find(d => d.id === 'bit'), ...picked.splice(0, regulars - 1)], walkers = all.filter(d => !airborne(d));
+  return { regulars: all.map(d => d.id), visitors: picked.map(d => d.id), walkers: walkers.map(d => d.id),
+    ways: walkers.flatMap(d => general.filter(key => possible(d, key)).map(key => ({ id: d.id, key }))) };
+}
+
+// `n` of them, for runs with more and more (many.mjs): spread over the whole list of companions/index.json, so a few are
+// of many kinds already. tools/soak/crowd.mjs, which measures only the page, takes the same ones for the same number.
+export const mix = (ids, n) => Array.from({ length: Math.min(n, ids.length) }, (_, i) => ids[Math.floor(i * ids.length / Math.min(n, ids.length))]);
+
 // The companion with the least on its page in the settings, apart from Bit, whose page is open there at the start:
 // the fewest skins of its own, hats and clothes, which are pictures there, and switches for what it does.
 export function smallOf(designs) {

@@ -408,11 +408,17 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
-  glance or a breath still shows at once, and the cursor coming close wakes it up.
-- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
-  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
-  most of the cost (the activity level in the settings).
+  anything moves, 15 for what drifts slowly all the time (falling snow), 5 while only z's drift over
+  sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
+  coming close wakes it up.
+- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
+  so many one is nearly always moving fast, and would have all of them drawn twice as often.
+- What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
+  `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
+  them. All but the last wait for the next beat, 15 a second, so that several share their frames.
+- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
+  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
+  companions are decides most of the cost (the activity level in the settings).
 - The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
@@ -975,7 +981,7 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions (by
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind,measure`: `log` prints pointer events, hit regions (by
   companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
@@ -983,7 +989,13 @@ Environment variables, all off by default:
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
   input); `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
-  settings window opens behind all others, and the app asks no question (the companions still show).
+  settings window opens behind all others, and the app asks no question (the companions still show);
+  `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
+  frame began, the pace it was planned at, how many ms its parts took (moving, drawing, hit regions, the companions'
+  scripts, deciding on the next one), and when each world and each move of the pointer reached the page, and
+  `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
+  left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
+  that would cost more than what is measured. Without the switch nothing is timed.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
@@ -1141,6 +1153,110 @@ into the run's summary. The commits need the live test's commands (`COMPANIONS_D
 clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
 app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
 
+### The long run
+
+Whether the app is after hours still as small, as quick and as lively as in its first minutes: `tests/live/long.mjs`
+lets the built app live through a person's day in quick motion, two hours unless told otherwise, with six companions.
+Each round of ten minutes begins with less than four in which a lot happens (windows open, move, change their size,
+are covered, minimized and closed; in the settings two companions are switched off for two others and back again, with
+a Show me; a pause; more Show mes) and is quiet for the rest. A seed makes the day, so the same one can be played
+again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
+each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
+GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
+time):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=app -f minutes=120 -f commit=<40 digits> -f seed=<number>
+node tests/live/long.mjs --app <the app built for the live test> --for 120 --seed 1 --take-the-screen
+```
+
+**What would make the comparison lie,** and what is done about it:
+- Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
+  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS as a
+  process of its own that the system may keep). So only the quiet stretches are compared, each from two minutes after
+  the last thing that happened, by its median, and only the processes that are there in all of them. The others are
+  counted, and shown with their memory.
+- The first time costs memory for good: a companion's design, the settings, a way to travel. So every round has the
+  same things in it, with the same two visitors, and the first round is never compared.
+- What is on the screen decides the load. So all quiet stretches have the same six companions, one window at the same
+  place, and no settings window; one that turns out otherwise, or in which the overlay was paused or silent, is left
+  out, and the report says so.
+- A system that is short of memory takes it from whoever rests: a page's resident memory can shrink to a tenth while
+  it needs as much as ever. So it is the physical footprint on macOS and the private bytes on Windows that count.
+  (They are not the numbers of the tables above, which are of resident memory.)
+- What else runs on the computer isn't in the app's processor time, but slows it down. The report shows how busy the
+  whole computer was beside it.
+- Windows counts processor time in ticks of 1/64 s, for whoever works just when one comes, and can miss much of what
+  is done in shorter pieces (a run with 37 frames a second said 2 % of a core, where the 2.5 ms measured for a frame,
+  `app/pacing.js`, would make 9 %). So there the processor's cycles are read; a report without them says so.
+- A runner isn't a person's computer: its screen, its graphics and its processor are a virtual machine's. The numbers
+  of a run are there to be compared with each other, not with another system's or with those above.
+- The debug log is on, a few lines a second. It costs a little, and what grows with it has to be looked for without it
+  too.
+
+**What counts as a finding** (exit code 1, and a red job):
+- *Memory* that is higher in the last third of the quiet stretches than in the first by more than 15 MB (as much as it
+  goes up and down by itself) and more than 5 MB an hour (40 over a working day); *processor time* by more than a
+  quarter and 3 % of a core; four *processes* more. And it has to be three times what chance does to such a
+  difference, told from the steps between one stretch and the next: when it isn't, the report says that it can't be
+  told. It also says how much growth it would have noticed, so "nothing found" isn't more than it is. Under 50 minutes
+  nothing is compared.
+- The overlay's page process or WebView2's own ended, the page started again or said nothing for a minute, the app is
+  gone or doesn't quit cleanly.
+- A companion that is gone for 20 s, not drawn for a minute, on its way to the same place for three, on the same spot
+  for ten (awake ones go somewhere about every 20 s), or off the screen for 5 s at rest or 10 s on its way. (Up to a
+  third of one that rests, for up to 30 s, is only told: what some do beside the edge takes a tail or an arm past it.)
+- An error in the log, a switch, the settings window or a pause that didn't do what it should, a Show me without an
+  answer.
+
+The run's summary has it all with a line for each round; the artifact has every sample (`results.json`) and what
+matters of the log. The day and its playing are `tests/live/day.mjs`, the comparison, the limits and the report
+`tests/live/growth.mjs`, whose processes are the app's `tests/live/processes.mjs`; `tests/live-long.test.mjs` tests
+them with made-up numbers and with whole days on the made-up desktop, where one thing after another goes wrong.
+
+### With many companions
+
+What the app needs with more and more companions, and what somebody at the computer would notice of it:
+`tests/live/many.mjs` starts the built app with 1, 5, 20, 50 and all of them, about five minutes each. The same number
+is always the same companions, spread over the whole list (every so-manieth of `companions/index.json`), so a few are
+of many kinds already; `tools/soak/crowd.mjs`, which measures the page alone, takes the same. Once everybody is there
+and 20 s have passed, three minutes are measured in which nobody touches the computer, and one in which the pointer
+moves about and then a window is dragged around with it. The same is done before that without the app. At GitHub, on
+macOS and Windows, or on a computer nobody uses meanwhile (it moves the pointer and takes the keyboard):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f commit=<40 digits> [-f steps=1,5,20,50,all]
+node tests/live/many.mjs --app <the app built for the live test> --steps 1,5,20,50,all --take-the-screen
+```
+
+The run's summary is one table for each system, with what each companion more adds from one number to the next:
+- memory and processor time, by kind of process, read as in the long run;
+- the same of the system's own compositor (WindowServer on macOS, dwm.exe on Windows), which puts all windows together into
+  one picture: what a transparent window over the whole screen costs is often its work, in none of the app's processes. It
+  works for every program, so it stands apart, is never added to the app's, and is there without the app too. macOS says of
+  its memory only what is resident. Where it can't be read, the table says so;
+- the frames that came of those that were wanted. How many are wanted depends on what goes on (`app/pacing.js`), so it is
+  counted from one frame to the next, from the pace each was planned at;
+- for each pace (from 60 a second down to 3) its share of the time, the frames that came at it and the page's work then, as one
+  companion that moves fast has all of them drawn 60 times a second; and how many frames less it would be if 30 were the most;
+- how much later than planned a frame came, and how long the page's scripts worked on one, by part. What the system does with
+  the picture after that is not in it, but in the processes' time;
+- how late a move of the pointer and of a window reached the page, from the moment the test made it;
+- what another program notices: the test's own window wants to be drawn anew every 33 ms, and notes how late its turn comes
+  and when it is drawn (on Windows: when the picture is on the screen, which even without the app takes up to a frame).
+
+Compare the numbers of one run with each other, and with the column without the app: a runner is a virtual machine with
+few processors. A page's clock counts in whole milliseconds on macOS, so there one frame's work is
+rough and only the average is right. The debug log is on. In it where everybody is comes once a second, which
+is more to say the more there are.
+
+No number is too much yet. Red is only what is wrong with any number of companions: one that never comes (in two minutes) or
+goes missing, an error, a page that starts again or says nothing for a minute, an app that is gone or doesn't quit
+cleanly. The artifact has the numbers (`results.json`), for each number of companions all that was noted
+(`with-5.json`) and what matters of the log with every frame's times (`with-5.log.jsonl`). The playing is
+`tests/live/steps.mjs`, the numbers and the table `tests/live/lag.mjs`; `tests/live-many.test.mjs` tests both with made-up
+numbers and on the made-up desktop. What it has in common with the long run is `tests/live/unattended.mjs`.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
@@ -1148,7 +1264,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   `runtime/README.md`), the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
-- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
+- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it;
+  `app/timing.js`: what each frame costs, for measurements (tested in `tests/timing.test.mjs`).
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).

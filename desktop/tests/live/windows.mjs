@@ -1,6 +1,6 @@
 // The live test's own ordinary windows: a small native helper compiled here (windows.swift with
 // Xcode's tools, windows.cs with the compiler every Windows has) opens, moves and closes them on
-// request, and moves the real pointer. Frames are { x, y, width,
+// request, moves the real pointer, and notes how late such a window comes to its turn. Frames are { x, y, width,
 // height } in desktop units (points on macOS, physical pixels on Windows) from the main screen's
 // top-left corner, and so are the pointer's places.
 import { execFileSync, spawn } from 'node:child_process';
@@ -56,6 +56,16 @@ export async function openHelper(tmp) {
       return window;
     },
     async place(window, frame) { window.frame = (await ask({ do: 'place', id: window.id, ...frame })).frame; return window; },
+    // As by hand: there, at the size it has. Answers when, on the clock the app's log has with each line (`qpc`), and
+    // `clock` what it says now.
+    async drag(window, { x, y }) { const { clock } = await ask({ do: 'drag', id: window.id, x, y }); window.frame = { ...window.frame, x, y }; return clock; },
+    async clock() { return (await ask({ do: 'clock' })).clock; },
+    // From watch() to watched() the window is drawn anew every 33 ms. Answers { from, to, late }: the time between on
+    // that clock, and for each turn how many ms late it came and was drawn: [turn, drawn].
+    async watch(window) { await ask({ do: 'watch', id: window.id }); },
+    async watched() { const { from, to, late } = await ask({ do: 'watched' }); return { from, to, late }; },
+    async minimize(window) { await ask({ do: 'minimize', id: window.id }); },
+    async restore(window) { window.frame = (await ask({ do: 'restore', id: window.id })).frame; return window; },
     async fullScreen(window) { const w = await ask({ do: 'fullScreen', id: window.id }); window.frame = w.frame; return w; },
     // Whether what is typed goes to that window now.
     async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
@@ -64,6 +74,8 @@ export async function openHelper(tmp) {
     async point({ x, y }) { await ask({ do: 'point', x, y }); },
     async button(down) { await ask({ do: 'button', down }); },
     pointer: () => ask({ do: 'pointer' }),
+    // Puts the pointer there without a hand's movement, which macOS lets every program do, and answers when, as `drag`.
+    async warp({ x, y }) { return (await ask({ do: 'warp', x, y })).clock; },
     // How often the left button went down and up on that window: { down, up }.
     async clicks(window) { const { down, up } = await ask({ do: 'clicks', id: window.id }); return { down, up }; },
     async close(window) { if (held.delete(window)) await ask({ do: 'close', id: window.id }); },

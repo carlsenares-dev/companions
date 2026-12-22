@@ -158,8 +158,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
-  one of its squares larger than what shows and 4 pixels more (Clicks, below). `frame` supplies animation
-  time. `destroy` fires once.
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). `draw` comes in each frame when
+  everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -721,7 +721,8 @@ from the engine, as an ability does. What it returns is called in this order:
   over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time when a companion
   failed in it: then these are called again, without a step.
 - `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
-  `'still'`, `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
+  `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
+  `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 

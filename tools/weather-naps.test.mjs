@@ -6,6 +6,7 @@ import { after, test } from 'node:test';
 import { makeStage, crooked, props, hooks, loadAbilities, Cancelled } from './lib/pretend-stage.mjs';   // (first: its canvas draws turned ones)
 import { live, ids, designs } from './lib/live.mjs';
 import { aliveLoop, SLEEP_AFTER, SLEEP_AFTER_IN_SNOW } from '../engine/acts.js';
+import { ownIdle } from '../engine/catalog.js';
 import { catchFlake } from '../engine/weather/moves.js';
 
 const weather = ({ falls = true, script = null } = {}) => { hooks.weather = { falls, asked: 0, falling() { return this.falls; }, notice(me) { this.asked++; return script?.(me) ?? null; } }; return hooks.weather; };
@@ -18,7 +19,8 @@ async function alone(idle, play, { activity } = {}) {
   const world = await live(['clawd']);
   try {
     const me = world.me('clawd'), from = world.now - idle, naps = [];
-    world.runtime.setCompanion('clawd', { does: ONLY_NAPS, ...(activity && { activity }) });
+    // (None of its own things either.)
+    world.runtime.setCompanion('clawd', { does: { ...ONLY_NAPS, ...Object.fromEntries(ownIdle(me.design).map(id => [id, false])) }, ...(activity && { activity }) });
     world.place('clawd', 'window', 800);
     const state = { alive: () => true, chatOpen: () => false, idleFor: () => world.now - from, wakeUp: () => { const wakes = !!me.wakeRequest; me.wakeRequest = false; return wakes; } };
     world.runtime.commands.run(me, g => aliveLoop(g, state));

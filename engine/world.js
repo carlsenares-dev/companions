@@ -6,6 +6,15 @@ import { later } from './clock.js';
 let provider = null, current = { surfaces: [], occluders: [] };
 let geometry = new Map();
 const handles = new Map();
+// A handle outlives its surface by a while (a window can be gone for a moment), but not for good: over weeks a screen
+// has any number of windows, and every scroll of a text can give its lines new ids. Whoever still holds a forgotten
+// one can go on using it, it looks its surface up by id.
+const GONE = 500;            // how many are kept of surfaces that are gone
+function forgetGone(kept, surfaces) {
+  if (kept.size <= surfaces.length + GONE) return;
+  const here = new Set(surfaces.map(q => q.id));
+  for (const id of kept.keys()) if (!here.has(id)) kept.delete(id);
+}
 export function initWorld(world) {
   provider = world; handles.clear();
   current = { surfaces: [], occluders: [] }; geometry.clear();
@@ -71,6 +80,7 @@ export function discoverLedges() {
     Object.assign(l, geometry.get(surface.id));
     list.push(l);
   }
+  forgetGone(handles, current.surfaces || []);
   list.push(FLOOR);
   return list;
 }
@@ -162,6 +172,7 @@ export function pillWallX(pill, side, y) {
 const unders = new Map();
 export function discoverUndersides() {
   refreshWorld();
+  forgetGone(unders, current.undersides || []);
   return (current.undersides || []).map(({ id, ownerId }) => {
     if (!unders.has(id)) unders.set(id, { id, ownerId, kind: 'under', weight: 1, geom: () => {
       const u = (current.undersides || []).find(q => q.id === id);

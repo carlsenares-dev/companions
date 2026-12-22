@@ -199,10 +199,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // A new action first settles the companion's old one: it lands where it was going, and what it
-    // had put into the world is cleared. A fall keeps its position instead (snap: false).
+    // A new action first settles the companion's old one: it stops where it walks, or lands where it was
+    // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
-      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
+      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
+        // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
+        const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
+        arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
+      }
       me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
@@ -600,6 +604,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         } catch (e) { fail(me, e); }
       }
       try { director(now); showMe.frame(now); } catch (e) { report(e); }
+      emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
@@ -1196,7 +1201,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
-      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'active', 'fast').
+      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
     };
   } catch (e) {

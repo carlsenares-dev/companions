@@ -2,11 +2,62 @@
 // command a line and answers each with one JSON line. Coordinates are points from the main
 // screen's top-left corner, y down, as in the app. Its windows are plain titled ones filled with
 // one color, so a screenshot can tell them. It also moves the real pointer and presses its button, and
-// counts the presses its windows get.
+// counts the presses its windows get, and notes how late one of them comes to its turn.
 import AppKit
+
+// The system's own clock, as the app's log has it with each line (`qpc`).
+func ticks() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+
+let green = NSColor(srgbRed: 0x2E / 255, green: 0x9E / 255, blue: 0x5B / 255, alpha: 1)
+
+// What a watched window draws anew.
+final class Face: NSView {
+    override func draw(_ dirty: NSRect) {
+        green.setFill()
+        dirty.fill()
+    }
+}
+
+// How late a window is that wants to be drawn anew every 33 ms, as one of somebody at the computer is: for each time
+// how many ms after it was due its turn came, and how many until its picture was with the system.
+final class Watch {
+    static let every: UInt64 = 33_000_000
+    let began = ticks()
+    let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+    let face: Face
+    // (Without this macOS lets the timers of an app that seems to do nothing come together, later.)
+    let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Live test")
+    var late: [[Double]] = []
+
+    init(_ window: NSWindow) {
+        face = Face(frame: window.contentView!.bounds)
+        face.autoresizingMask = [.width, .height]
+        window.contentView!.addSubview(face)
+        var due = began + Watch.every
+        timer.schedule(deadline: DispatchTime(uptimeNanoseconds: due), repeating: .nanoseconds(Int(Watch.every)), leeway: .nanoseconds(0))
+        timer.setEventHandler { [unowned self] in
+            let now = ticks(), after = { (t: UInt64) in t > due ? (Double(t - due) / 1e5).rounded() / 10 : 0 }
+            face.needsDisplay = true
+            window.displayIfNeeded()
+            CATransaction.flush()
+            late.append([after(now), after(ticks())])
+            // (Turns that were missed altogether are this one's lateness, and don't come later.)
+            repeat { due += Watch.every } while due <= now
+        }
+        timer.resume()
+    }
+
+    func end() -> [String: Any] {
+        timer.cancel()
+        face.removeFromSuperview()
+        ProcessInfo.processInfo.endActivity(awake)
+        return ["from": began, "to": ticks(), "late": late]
+    }
+}
 
 final class Windows: NSObject, NSWindowDelegate {
     var open: [Int: NSWindow] = [:]
+    var watch: Watch?
     var fullScreenDone: ((_ why: String?) -> Void)?
     var screen: NSScreen { NSScreen.screens[0] }
     var downs: [Int: Int] = [:], ups: [Int: Int] = [:]   // of the left button, for each window
@@ -45,10 +96,10 @@ final class Windows: NSObject, NSWindowDelegate {
         case "open":
             // An ordinary app from here on, so its windows are like any other app's.
             NSApp.setActivationPolicy(.regular)
-            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
             w.collectionBehavior = [.fullScreenPrimary]
-            w.backgroundColor = NSColor(srgbRed: 0x2E / 255, green: 0x9E / 255, blue: 0x5B / 255, alpha: 1)
+            w.backgroundColor = green
             w.title = "Live test"
             w.delegate = self
             w.setFrame(rect(c), display: true)
@@ -77,6 +128,35 @@ final class Windows: NSObject, NSWindowDelegate {
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)
+            answer(["id": w.windowNumber, "frame": frame(w)])
+        case "drag":   // as by its title bar: there, at the size it has
+            guard let w = window else { return answer(["error": "no such window"]) }
+            w.setFrameOrigin(NSPoint(x: rect(c).minX, y: rect(c).minY - w.frame.height))
+            answer(["clock": ticks()])
+        case "warp":
+            pointer = CGPoint(x: (c["x"] as? NSNumber)?.doubleValue ?? 0, y: (c["y"] as? NSNumber)?.doubleValue ?? 0)
+            CGWarpMouseCursorPosition(pointer)
+            answer(["clock": ticks()])
+        case "clock":
+            answer(["clock": ticks()])
+        case "watch":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            _ = watch?.end()
+            watch = Watch(w)
+            answer([:])
+        case "watched":
+            guard let seen = watch else { return answer(["error": "nothing is watched"]) }
+            watch = nil
+            answer(seen.end())
+        case "minimize":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            w.miniaturize(nil)
+            answer([:])
+        case "restore":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            NSApp.activate(ignoringOtherApps: true)
+            w.deminiaturize(nil)
+            w.makeKeyAndOrderFront(nil)
             answer(["id": w.windowNumber, "frame": frame(w)])
         case "close":
             guard let w = window else { return answer(["error": "no such window"]) }

@@ -1,6 +1,6 @@
-# Makes a Windows runner ready for the live test and the measurement beside it (run.mjs, answers.mjs): WebView2, which
+# Makes a Windows runner ready for the live test and what is beside it (run.mjs, answers.mjs, long.mjs): WebView2, which
 # the app's installer brings where Windows has none and the bare program can't (0.0.0.0 is what an uninstalled one
-# leaves behind), a larger screen, and only the test's own windows on it. Only for a runner: it changes the screen.
+# leaves behind), a larger screen that stays on, and only the test's own windows on it. Only for a runner: it changes the screen.
 $key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
 function Installed {
   "HKLM:\SOFTWARE\WOW6432Node\$key", "HKLM:\SOFTWARE\$key", "HKCU:\Software\$key" |
@@ -13,4 +13,7 @@ if (-not (Installed)) {
 }
 "WebView2 $(Installed)"
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } catch { "::warning::The screen stays as it is: $_" }
+# (Without anyone at the keyboard Windows would switch it off after some minutes, and the companions stop with it.)
+powercfg /change monitor-timeout-ac 0
+powercfg /change standby-timeout-ac 0
 (New-Object -ComObject Shell.Application).MinimizeAll()

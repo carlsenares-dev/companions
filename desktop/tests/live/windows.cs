@@ -2,10 +2,12 @@
 // reads one JSON command a line and answers each with one JSON line. Coordinates are physical
 // pixels, as in the app; a window's frame is the visible one, without its invisible resize
 // borders. Its windows are plain ones filled with one color, so a screenshot can tell them. It also moves
-// the real pointer and presses its button, and counts the presses its windows get.
+// the real pointer and presses its button, counts the presses its windows get, and notes how late one of them comes to
+// its turn.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -25,18 +27,67 @@ class PlainWindow : Form {
     }
 }
 
+// How late a window is that wants to be drawn anew every 33 ms, as one of somebody at the computer is: for each time
+// how many ms after it was due its turn came, and how many until its picture was on the screen. A thread of its own
+// says when it is due, as a window's own timers here only know 16 ms steps.
+class Watch {
+    const double EveryMs = 33;
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+    [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    readonly Form window;
+    readonly long began = Stopwatch.GetTimestamp();
+    readonly List<double[]> late = new List<double[]>();
+    volatile bool over;
+
+    public Watch(Form f) {
+        window = f;
+        var thread = new Thread(Run);
+        thread.IsBackground = true;
+        thread.Start();
+    }
+
+    void Run() {
+        long every = (long)(EveryMs * Stopwatch.Frequency / 1000), due = began + every;
+        timeBeginPeriod(1);   // sleeps to the millisecond, for this program alone
+        try {
+            while (!over) {
+                long left = due - Stopwatch.GetTimestamp();
+                if (left > 0) { Thread.Sleep((int)(left * 1000 / Stopwatch.Frequency)); continue; }
+                long now = 0;
+                window.Invoke(new Action(() => { now = Stopwatch.GetTimestamp(); window.Refresh(); }));
+                DwmFlush();
+                long drawn = Stopwatch.GetTimestamp();
+                lock (late) { late.Add(new[] { Ms(now - due), Ms(drawn - due) }); }
+                // (Turns that were missed altogether are this one's lateness, and don't come later.)
+                do { due += every; } while (due <= now);
+            }
+        } catch (InvalidOperationException) { }   // the window is closed
+        finally { timeEndPeriod(1); }
+    }
+
+    static double Ms(long ticks) { return Math.Round(ticks * 1000.0 / Stopwatch.Frequency, 1); }
+
+    public Dictionary<string, object> End() {
+        over = true;
+        lock (late) return new Dictionary<string, object> { { "from", began }, { "to", Stopwatch.GetTimestamp() }, { "late", late.ToArray() } };
+    }
+}
+
 public static class LiveWindows {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out RECT r, int size);
 
     static readonly Dictionary<long, PlainWindow> open = new Dictionary<long, PlainWindow>();
-    static readonly JavaScriptSerializer json = new JavaScriptSerializer();
+    static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+    static Watch watch;
 
     static RECT Visible(Form f) {
         RECT r;
@@ -65,6 +116,9 @@ public static class LiveWindows {
         else if (!front) answer["why"] = "Windows did not bring it to the front";
         return answer;
     }
+
+    // The system's own clock, as the app's log has it with each line (`qpc`).
+    static Dictionary<string, object> Now() { return new Dictionary<string, object> { { "clock", Stopwatch.GetTimestamp() } }; }
 
     static int Int(Dictionary<string, object> c, string key) { return Convert.ToInt32(c[key]); }
 
@@ -123,6 +177,38 @@ public static class LiveWindows {
             case "place":
                 if (f == null) break;
                 Place(f, c);
+                return Told(f);
+            case "drag": {   // as by its title bar: there, at the size it has
+                if (f == null) break;
+                RECT seen = Visible(f);
+                f.Location = new Point(f.Left + Int(c, "x") - seen.Left, f.Top + Int(c, "y") - seen.Top);
+                return Now();
+            }
+            case "warp":
+                SetCursorPos(Int(c, "x"), Int(c, "y"));
+                return Now();
+            case "clock":
+                return Now();
+            case "watch":
+                if (f == null) break;
+                if (watch != null) watch.End();
+                watch = new Watch(f);
+                return new Dictionary<string, object>();
+            case "watched": {
+                if (watch == null) return new Dictionary<string, object> { { "error", "nothing is watched" } };
+                var told = watch.End();
+                watch = null;
+                return told;
+            }
+            case "minimize":
+                if (f == null) break;
+                f.WindowState = FormWindowState.Minimized;
+                Application.DoEvents();
+                return new Dictionary<string, object>();
+            case "restore":
+                if (f == null) break;
+                f.WindowState = FormWindowState.Normal;
+                Front(f);
                 return Told(f);
             case "close":
                 if (f == null) break;

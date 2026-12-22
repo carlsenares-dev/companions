@@ -1,0 +1,52 @@
+// What the runs have in common that live with the built app for long while nobody is there (long.mjs over hours,
+// many.mjs with more and more companions): what they are asked for and refuse, a folder for what they write and one for
+// what they need, the screen that stays on, how busy the computer is, and the end with report, numbers and exit code.
+//
+// Such a run opens and closes windows and takes the keyboard focus all the time, so on a computer in use it only starts
+// with --take-the-screen (a CI runner has CI=true).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { freshFolder } from '../../../tools/lib/out-folder.mjs';
+import { readOptions, refuse } from '../../../tools/soak/options.mjs';
+import { programOf } from './app.mjs';
+
+export const system = process.platform === 'darwin' ? 'macOS' : 'Windows';
+
+// `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
+// what it does to the screen, for whoever has to allow it; `name`: of its folders. Ends the process when it can't start.
+export function begin({ usage, takes, does, name }) {
+  const options = readOptions(usage, { app: 'path', out: 'path', 'take-the-screen': 'flag', ...takes }, process.argv.slice(2));
+  if (!options.app) refuse('Which app?', usage);
+  if (!process.env.CI && !options['take-the-screen']) refuse(`This ${does(options)}. Add --take-the-screen to run it on this computer.`, usage);
+  let program, out;
+  try {
+    program = programOf(options.app);
+    out = freshFolder(options.out || path.join(os.tmpdir(), name));
+  } catch (e) { refuse(e.message, usage); }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-run-`));
+  // The screen stays on: with the display off the companions stop, as they should. (A Windows runner: windows-screen.ps1.)
+  if (system === 'macOS') spawn('caffeinate', ['-d', '-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
+  return { options, program, out, tmp,
+    computer: `${system} ${os.release()}, ${os.cpus().length} cores (${os.cpus()[0]?.model.trim()}), ${Math.round(os.totalmem() / 1e9)} GB` };
+}
+
+// How busy the whole computer was since this was asked last, in percent.
+let times = null;
+export function computer() {
+  const now = os.cpus().reduce((all, { times: t }) => ({ idle: all.idle + t.idle, all: all.all + t.user + t.nice + t.sys + t.irq + t.idle }), { idle: 0, all: 0 }), before = times ?? { idle: 0, all: 0 };
+  times = now;
+  return now.all > before.all ? 100 * (1 - (now.idle - before.idle) / (now.all - before.all)) : 0;
+}
+
+// `files`: { name: its text } beside the report; `outputs`: what the app wrote itself, as when it crashes, { name: file }.
+export function end({ out, tmp }, { title, text, files, outputs, broke, findings }) {
+  for (const [name, content] of Object.entries({ 'report.md': text, ...files })) fs.writeFileSync(path.join(out, name), content);
+  for (const [name, file] of Object.entries(outputs)) if (fs.existsSync(file) && fs.statSync(file).size) fs.writeFileSync(path.join(out, name), fs.readFileSync(file, 'utf8').slice(-20000));
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
+  if (process.env.GITHUB_ACTIONS) for (const what of [...(broke ? [`not run to the end: ${broke}`] : []), ...findings]) console.log(`::error title=${title}::${what.replaceAll('\n', ' ')}`);
+  console.log(`\n${text}\n${out}`);
+  fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  process.exitCode = broke || findings.length ? 1 : 0;
+}

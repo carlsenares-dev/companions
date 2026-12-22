@@ -10,6 +10,8 @@
 //                             looks of one somebody made
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
+//   failed                    a companion stopped with an error and went off the screen
+//   frames                    how many frames an overlay drew at each rate, every 10 s
 //   host                      an overlay's page was told something (`event`)
 //   regions                   where the companions on that overlay take clicks: each one's parts, in desktop units
 //   accept                    that overlay's window begins to take clicks, or lets them through again (`accepting`)
@@ -91,9 +93,11 @@ export function notResting(c, where) {
 }
 
 // ---------- the whole run ----------
+// How much of a body's width or height is off the screen, 0 to 1.
+const partOff = ({ l, t, r, b }, { width, height }) => Math.max(Math.max(-l, r - width) / (r - l), Math.max(-t, b - height) / (b - t));
 // Every stretch of time a companion was drawn partly off its screen for longer than a moment: at
 // rest more than `rest` ms, on its way (a flight near the top) more than `moving` ms. A paused
-// overlay shows nothing, so it ends one.
+// overlay shows nothing, so it ends one. `share`: how much of its body, at most.
 export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
   const open = new Map(), spells = [];
   const close = key => {
@@ -109,10 +113,10 @@ export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
       if (e.paused || !c.shown || c.outside <= SLACK) continue;
       here.add(key);
       const s = open.get(key);
-      const resting = settled(c);
+      const resting = settled(c), share = partOff(c.body, e);
       // Coming to rest off the screen counts from when it rested.
-      if (s && s.resting === resting) Object.assign(s, { to: e.t, outside: Math.max(s.outside, c.outside), on: c.on ?? s.on });
-      else { close(key); open.set(key, { id: c.id, from: e.t, to: e.t, resting, outside: c.outside, on: c.on }); }
+      if (s && s.resting === resting) Object.assign(s, { to: e.t, outside: Math.max(s.outside, c.outside), share: Math.max(s.share, share), on: c.on ?? s.on });
+      else { close(key); open.set(key, { id: c.id, from: e.t, to: e.t, resting, outside: c.outside, share, on: c.on }); }
     }
     for (const key of [...open.keys()]) if (key.startsWith(`${e.overlay} `) && !here.has(key)) { open.get(key).to = e.t; close(key); }
   }
@@ -150,6 +154,85 @@ export function pressedIn(entries) {
   const ids = kinds => [...new Set(entries.filter(kinds).map(e => e.companion ?? e.id))], clicked = e => e.kind === 'click';
   const downs = entries.filter(e => e.kind === 'pointer' && e.type === 'down');
   return { ids: ids(e => clicked(e) || (e.kind === 'capture' && e.active && e.companion)), clicked: ids(clicked), lost: downs.some(e => !e.hit) };
+}
+
+// ---------- hours ----------
+// How long (ms) before the long run finds something wrong with a companion:
+export const PATIENCE = {
+  gone: 20000,        // it is in no overlay's lines, though it has to be there (loading its design takes a moment)
+  hidden: 60000,      // it is there but not drawn (a way through a wormhole hides it for a few seconds)
+  // On the same spot. Between two things it does it rests 9 s, or 18 after something big, a little longer while it does
+  // something of its own there, and of what it does then six in seven are going somewhere: ten minutes are about 30 turns.
+  still: 10 * 60000,
+  moving: 3 * 60000,  // on its way to the same place (on a busy computer the longest ways take half a minute)
+};
+// Every stretch of time in which that was so for longer: [{ id, what, from, to, where }], `what` as in PATIENCE.
+// `expected`: who has to be there, [{ t, ids }], each from its time on. While an overlay is paused nobody does anything.
+export function stuckSpells(entries, expected, patience = PATIENCE) {
+  const open = new Map(), spells = [], last = new Map();
+  const close = key => {
+    const s = open.get(key);
+    open.delete(key);
+    if (s.to - s.from > patience[s.what]) spells.push(s);
+  };
+  // The states that hold in one line, or for `whose` other list: those that held before and don't now are over.
+  function now(whose, t, states) {
+    for (const [key, s] of open) if (s.whose === whose && states.get(key)?.where !== s.where) close(key);
+    for (const [key, state] of states) { if (open.has(key)) open.get(key).to = t; else open.set(key, { ...state, whose, from: t, to: t }); }
+  }
+  let nth = -1;
+  for (const e of entries) {
+    if (e.kind !== 'where') continue;
+    last.set(e.overlay, e);
+    while (expected[nth + 1]?.t <= e.t) nth++;
+    const missing = (expected[nth]?.ids ?? []).filter(id => ![...last.values()].some(line => companionIn(line, id)));
+    now('expected', e.t, new Map(missing.map(id => [`${id} gone`, { id, what: 'gone', where: null }])));
+    const states = new Map(), add = (c, what, where) => states.set(`${e.overlay} ${c.id} ${what}`, { id: c.id, what, where });
+    if (!e.paused) for (const c of e.companions) {
+      if (!c.shown) add(c, 'hidden', c.on);
+      else if (c.moving) add(c, 'moving', c.to);
+      // (Along what it stands on: a window takes it along when it moves.)
+      else add(c, 'still', `${c.on} ${Math.round(c.x - (c.edge?.x1 ?? 0))},${Math.round(c.y - (c.edge?.y ?? 0))}`);
+    }
+    now(e.overlay, e.t, states);
+  }
+  for (const key of [...open.keys()]) close(key);
+  return spells.map(({ whose, ...s }) => s).sort((a, b) => a.from - b.from);
+}
+
+// The times an overlay's page said nothing for longer than `most` ms: [{ overlay, from, to }]. It says where everyone is
+// once a second. (While it is paused it may be let to only now and then.)
+export function silences(entries, most = 60000) {
+  const last = new Map(), found = [];
+  const heard = (overlay, t) => {
+    const before = last.get(overlay);
+    if (before && !before.paused && t - before.t > most) found.push({ overlay, from: before.t, to: t });
+  };
+  for (const e of entries) if (e.kind === 'where') { heard(e.overlay, e.t); last.set(e.overlay, e); }
+  const end = entries.findLast(e => e.t)?.t;
+  for (const overlay of last.keys()) heard(overlay, end);
+  return found.sort((a, b) => a.from - b.from);
+}
+
+// The times a page started again in the same window: [{ overlay, t }], an overlay's or the settings window's
+// ('settings'). A window made anew has a new page: overlays are when a monitor changes, which has a line of its own, and
+// the settings window is each time it opens, after a line that it closed.
+export function restarts(entries) {
+  const started = new Set(), found = [];
+  for (const e of entries) {
+    if (e.kind === 'overlay') started.delete(e.overlay);
+    if (e.kind === 'panel' && e.closed) started.delete('settings');
+    if (e.kind !== 'started') continue;
+    if (started.has(e.overlay)) found.push({ overlay: e.overlay, t: e.t });
+    started.add(e.overlay);
+  }
+  return found;
+}
+
+// The Show mes nobody answered within `wait` ms, and of those at the end only the ones that had as long: [{ id, key, t }].
+export function unanswered(entries, wait = 6 * 60000) {
+  const end = entries.findLast(e => e.t)?.t, answers = new Map(entries.filter(e => e.kind === 'shown' && e.ticket != null).map(e => [e.ticket, e.t]));
+  return entries.filter(e => e.kind === 'show_me' && e.ticket != null && (answers.get(e.ticket) ?? end) - e.t > wait).map(({ id, key, t }) => ({ id, key, t }));
 }
 
 // ---------- Show me ----------
