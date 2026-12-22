@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, onScreen, seatX, resetPose, makeCompanion, morph, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, onScreen, seatX, resetPose, makeCompanion, morph, takesPlace, cast } from './companion.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, arrive, fallDown, baseOf } from './travel.js';
@@ -44,7 +44,7 @@ export function chooseSpot(me, options = {}) {
 export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
   const wins = windowList(), ledges = discoverLedges(), cands = [];
   // Where the others are, and where they're heading.
-  const taken = cast.filter(o => o !== me && o.alpha > 0).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
+  const taken = cast.filter(o => o !== me && takesPlace(o)).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
   const crowded = (x, y, s) => taken.some(o => Math.hypot(o.x - x, o.y - y) < 20 * s);
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
@@ -271,7 +271,8 @@ export async function chairBreak(g) {
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
 export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
-  try { await sleepOn(g, awake, how); } catch (e) { ability(sleepStyle(g.me.design))?.sleep?.cutShort?.(g.me); throw e; }
+  // What it keeps at hand for the night (me.napGear) goes with the nap, however that ends.
+  try { await sleepOn(g, awake, how); } catch (e) { ability(sleepStyle(g.me.design))?.sleep?.cutShort?.(g.me); throw e; } finally { g.me.napGear = null; }
 }
 async function sleepOn(g, awake, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
@@ -599,10 +600,10 @@ export const SLEEP_AFTER = 45000;
 
 // Resting between things: now and then a little move (a look around, lounging, the cool lean,
 // one of its own things), less often the calmer the person wants it: its own level, or everyone's
-// (activityOf in activity.js).
+// (activityOf in activity.js). It ends early when it's time for a nap; one that takes none rests on.
 async function dwell(ms, g, state) {
   const me = g.me, start = clockNow();
-  while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !restless(me) && state.idleFor() < SLEEP_AFTER) {
+  while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !restless(me) && !(state.idleFor() >= SLEEP_AFTER && can(me, 'nap'))) {
     const r = Math.random(), a = me.anchor, level = activityOf(me);
     if (r < 0.25) await lookAround(g);
     else if (r < 0.36 && a?.rest === 'sit' && a.ledge.kind !== 'text' && can(me, 'lounge')) { a.rest = 'lounge'; applyRest(me, a); }
@@ -630,7 +631,9 @@ async function somethingOfItsOwn(g) {
 export async function aliveLoop(g, state) {
   const me = g.me;
   let after = 1;                                     // how much longer it rests after what it just did
-  while (state.alive() && !state.chatOpen()) {
+  // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
+  // not possible where it is, and turns that take no time stop the whole page.)
+  for (; state.alive() && !state.chatOpen(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     me.idle = true;
     await dwell(rand(4000, 9000) * after, g, state);

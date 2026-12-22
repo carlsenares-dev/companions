@@ -100,7 +100,7 @@ export default {
     const due = !me.idle || clockNow() - (me.playedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST) : [];
-    if (friends.length && hooks.playWith?.(me, friends, play)) { me.playedAt = clockNow(); return; }   // together from here
+    if (friends.length && hooks.playWith?.(me, friends, play, { alone: true })) { me.playedAt = clockNow(); return; }   // together from here
     await play([g]);
   },
 };

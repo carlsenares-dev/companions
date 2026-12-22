@@ -29,7 +29,7 @@ export function coat(me, key, holdMs, paintLook = null) {
   const own = me.look.coat?.own || me.look;             // a fresh coat replaces an old one, it doesn't stack
   const paint = paintLook || lookFor(me.design, key);
   const top = Math.min(-2, me.rig ? me.rig.top : -(me.shape.bh + me.shape.leg)), height = -top;
-  const state = { own, paint, progress: 0, fadeFrom: clockNow() + holdMs };
+  const state = { own, paint, progress: 0, fadeFrom: clockNow() + holdMs, until: clockNow() + holdMs + FADE };
   const look = Object.create(own);                      // its own skin's key, label, eyes and gear
   look.coat = state;
   // Painted where the wet edge has reached (each column a little different, some running ahead in

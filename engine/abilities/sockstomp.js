@@ -33,7 +33,7 @@ export default {
     me.moving = true;
     try { await leapTo(g, () => ({ x: onSurface(me, mite.x - dir * 2 * s), y: me.y }), { over: 13, ms: 420 }); } finally { me.moving = false; }
     const q = me.anchor && baseOf(me.anchor).geom();
-    if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+    if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     // Eight socks, one after the other.
     const colors = allColors(me), y = groundOf(mite);
     p.legs = 'walk';

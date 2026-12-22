@@ -15,7 +15,7 @@ import { baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
 import { coat } from './paintover.js';
 import { meadow, canBloom } from './blossoms.js';
@@ -127,7 +127,7 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.sparkledAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)) : [];
-    if (friends.length && hooks.playWith?.(me, [pick(friends)], asOne(([gU, gF]) => touch(gU, gF)))) { me.sparkledAt = now; return; }   // together from here
+    if (friends.length && hooks.playWith?.(me, [pick(friends)], ([gU, gF]) => touch(gU, gF))) { me.sparkledAt = now; return; }   // together from here
     await bloom(g);
   },
 };

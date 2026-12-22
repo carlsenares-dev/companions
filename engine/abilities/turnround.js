@@ -17,7 +17,7 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { turnRound, puff, patterFeet, LIGHT, DUST } from './hutparts.js';
 
 const AGAIN = 3 * 60000;         // someone comes to ask at most once in this long (ms), at normal activity
@@ -103,7 +103,7 @@ export default {
     const due = !me.idle || clockNow() - (me.askedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const far = o => Math.hypot(o.x - me.x, o.y - me.y);
     const friend = due && chance(me.idle ? 0.5 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => far(a) - far(b))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(askedNicely))) { me.askedAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], askedNicely)) { me.askedAt = clockNow(); return; }   // together from here
     await alone(g);
   },
 };

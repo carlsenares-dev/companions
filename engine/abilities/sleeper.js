@@ -24,7 +24,7 @@ export default {
       await wait(160, g);
       const str = stringProp(me, () => ({ x: me.x, y: me.y - HIGH * s }));
       str.reach = 0;
-      me.sleepString = { str, last: 0 };
+      me.napGear = { str, last: 0 };
       unwind(me);
       await throwLoop(g, str);
       // Up to the loop and down again to the end of the string.
@@ -33,15 +33,15 @@ export default {
       await sleeper(g, 1700, { from: 4.5, to: 0.3 });
     },
     sleeping(me, now) {
-      const nap = me.sleepString;
+      const nap = me.napGear;
       if (!nap) return;
       me.jump = (HANG + 0.5 * Math.sin(now / 1100)) * me.s;
       if (nap.last) me.rot += (Math.min(60, now - nap.last) / TURN) * 2 * Math.PI;
       nap.last = now;
     },
     async wakeUp(g) {
-      const me = g.me, s = me.s, str = me.sleepString?.str;
-      me.sleepString = null;
+      const me = g.me, s = me.s, str = me.napGear?.str;
+      me.napGear = null;
       unwind(me);
       await sleeper(g, 420, { from: 0.5, to: 4 });
       const j = me.jump;

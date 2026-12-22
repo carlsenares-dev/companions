@@ -248,6 +248,28 @@ Known limits of the preview, when it is open in two tabs:
 `node --test tools/made-orders.test.mjs` feeds it every order and every repeat of list, event and answer, and
 `tools/made-contract-outside.test.mjs` plays random ones with several pages on each host (`MADE_RUNS=1000` for more).
 
+### When one leaves the others
+
+Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can each be called away at any
+moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
+
+- Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
+  own life from where it is; up in the air or on its friend's head, it comes down first.
+- More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
+  only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
+  all of them, like the sheep lining up). One that's taken off the screen ends it for all.
+- With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
+- Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
+
+`node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
+
+### When its ground goes away
+
+A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
+it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
+its way, in a wormhole or behind sky windows, comes out first. A wall to lean on may be gone for a moment (a window being
+resized): only the surface below it counts on the way there. `node --test tools/closed-window.test.mjs` checks it.
+
 ### When one fails
 
 An error in one companion never stops the others. Wherever it comes from, that one goes off the

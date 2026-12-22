@@ -204,6 +204,10 @@ export function seatX(me, g, s) {
   const half = marginOn(me, g, s);
   return g.at === 'x2' ? g.x2 - half : g.x1 + half;
 }
+// Whether its place, and the one it is going to, are taken for the others: it is on screen, or on its way unseen (in
+// a wormhole, behind sky windows). Everything that looks for a place asks this: where one part offers a place that
+// another refuses, a companion chooses it again and again.
+export const takesPlace = o => o.alpha > 0 || o.moving;
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
 // it chooses to go: chooseSpot in acts.js). Falling, let go of or put down, it goes past any other.
 export function landsOn(me, ledge) {

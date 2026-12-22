@@ -1,0 +1,92 @@
+// Moves cut short at moments that once went wrong: each of these left something behind or threw an error, mostly
+// because a script for two waited for one of them and then went on with the other, who had left meanwhile.
+// (tools/soak/interrupt.mjs looks for more of them, at random.)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { open, trial } from './soak/interrupt.mjs';
+
+const E = await open();
+await E.loadAbilities(E.designs);
+
+// Who, its move, how it's cut short and when (ms into the move), the seed and who is there.
+const CASES = [
+  ['elf', 'far', 'window', [730, 1480], 2, 'its window closes under the pogo stick', ['santa', 'clawd', 'duck']],
+  ['chicken', 'fight.duel', 'friendwin', [8490], 1, 'it is stopped while the other flies'],
+  ['robot', 'bitride', 'window', [1060], 5, 'Bit loses its place as the robot comes over', ['bit', 'clawd', 'duck']],
+  ['glyph', 'dotbit', 'clicked', [840, 3950, 4000, 4050], 1, 'it is called away before Bit is there, and as Bit looks at it', ['bit', 'clawd', 'duck']],
+  ['glyph', 'dotbit', 'friendwin', [4910, 7870], 5, 'the window goes while it stands on Bit', ['bit', 'clawd', 'duck']],
+  ['byte', 'ninthbit', 'window', [550], 5, 'the window goes before Bit is there', ['bit', 'clawd', 'duck']],
+  ['android', 'highfive', 'clicked', [1680], 2, 'it is called away before Tux is there', ['tux', 'clawd', 'duck']],
+  ['persephone', 'gatherflowers', 'friend', [600, 1200, 1800], 1, 'Hades is picked up as she comes over', ['hades', 'clawd', 'duck']],
+  ['hannah', 'leadtohoney', 'window', [7290], 5, 'the window goes as she leaps onto the stump'],
+  ['hannah', 'leadtohoney', 'window', [9100, 9250, 9400], 5, 'the window goes as she hops off it again, alone', []],
+  ['hannah', 'leadtohoney', 'clicked', [13320], 5, 'she is called away while the friend eats', ['bee', 'clawd', 'duck']],
+  ['baku', 'dreameat', 'picked', [230], 5, 'it is picked up while the friend yawns'],
+  ['tardigrade', 'hitchhike', 'clicked', [1070], 5, 'it is called away before its lift is there'],
+  ['cursor', 'clickfriend', 'window', [310], 5, 'the friend falls before it is clicked'],
+  ['capybara', 'company', 'friendwin', [8100, 8200], 5, 'the window goes as its friends climb down'],
+  ['capybara', 'company', 'clicked', [6000], 1, 'it is called away with a friend on its back', ['duck', 'clawd']],
+  ['voxel', 'voxelstack', 'friendclicked', [3000], 1, 'the friend it stands on is called away', ['duck']],
+  ['voxel', 'voxelstack', 'clicked', [3000], 1, 'it is called away on the friend\'s head', ['duck']],
+  ['cupid', 'lovematch', 'friendclicked', [1000, 2500], 5, 'one of the two he brings together is called away', ['ares', 'aphrodite', 'duck']],
+  ['hades', 'earthchariot', 'startwindow', [50, 150, 250], 1, 'the window he sets off from closes before the earth splits open'],
+  ['leprechaun', 'rainbowslide', 'window', [100, 220, 400, 700], 7, 'the window goes before the rainbow is up'],
+  ['cerberus', 'nap', 'window', [2970], 1, 'one head on watch'],
+  ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
+  ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
+  ['hermit-crab', 'nap', 'picked', [620], 2, 'before its light is out'],
+];
+const REMEMBERS = /^robot\.swapParts: /;       // (its battery and wheel, after any move)
+
+// One screen at a time: a rejection nobody handles ends its test at once, with its screen still there.
+let last = Promise.resolve();
+const next = play => { const now = last.then(play); last = now.catch(() => {}); return now; };
+for (const [id, key, kind, at, seed, what, company = ['clawd', 'duck']] of CASES) {
+  test(`${id}, ${key}, ${kind}: ${what}`, async () => {
+    for (const ms of at) {
+      const got = await next(() => trial(E, id, key, { kind, when: 1, length: ms, company, seed }));
+      assert.equal(got.tested, true, got.note);
+      assert.deepEqual([got.left.filter(f => !REMEMBERS.test(f)), got.errors], [[], []], `at ${ms} ms`);
+    }
+  });
+}
+
+test('cassette, playtape, friendclicked: its song goes on to the end without its only listener', async () => {
+  const got = await next(() => trial(E, 'cassette', 'playtape', { kind: 'friendclicked', when: 1, length: 1200, company: ['clawd'], seed: 1 }));
+  assert.deepEqual([got.tested, got.errors], [true, []]);
+  assert.ok(got.left.includes('cassette.pose.form: 0 -> sideb'), `the other side is up: ${got.left}`);
+});
+
+test('glyph, spellword, window: its window closes while it makes room for the friends', async () => {
+  const { spell } = await import('../engine/abilities/spellword.js');
+  const { hooks } = await import('../engine/acts.js');
+  const { arrive, baseOf } = await import('../engine/travel.js');
+  const own = E.ability('spellword'), was = own.idle;
+  let walks = false;
+  own.idle = async g => {                                      // (from the window's left end, where there's no room for a row)
+    const me = g.me;
+    arrive(me, { ledge: baseOf(me.anchor), dx: 10 * me.s, rest: 'stand' });
+    hooks.playWith(me, E.companion.cast.filter(o => o !== me), tokens => { walks = true; return spell(tokens, 'Hi'); });
+  };
+  try {
+    const got = await next(() => trial(E, 'glyph', 'spellword', { kind: 'window', when: 1, length: 400, company: ['duck', 'clawd'], seed: 1 }));
+    assert.ok(walks, 'they get together');
+    assert.deepEqual([got.tested, got.left, got.errors], [true, [], []], JSON.stringify(got));
+  } finally { own.idle = was; }
+});
+
+test('every move that leaves a companion where it got to asks first whether it has a place at all', async () => {
+  // (`me.anchor = { ...me.anchor, dx }` without one makes a place on nothing, and the next frame takes the companion away.)
+  const { readdir, readFile } = await import('node:fs/promises');
+  const dir = new URL('../engine/abilities/', import.meta.url), found = [];
+  for (const name of (await readdir(dir)).filter(n => n.endsWith('.js'))) {
+    const lines = (await readFile(new URL(name, dir), 'utf8')).split('\n');
+    for (const [i, line] of lines.entries()) {
+      const who = line.match(/\b(\w+)\.anchor = \{ \.\.\.\1\.anchor/)?.[1];
+      // (Asked in the line itself, or just before it: `if (!me.anchor) return;`.)
+      if (who && lines.slice(Math.max(0, i - 2), i).some(l => new RegExp(`^\\s*if \\((.*\\|\\| )?!${who}\\.anchor( \\|\\|.*)?\\) return;`).test(l))) continue;
+      if (who && !new RegExp(`if \\(.*\\b${who}\\.anchor\\b.*\\) .*${who}\\.anchor = |if \\((.*&& )?${who}\\.anchor\\) `).test(line)) found.push(`${name}:${i + 1}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});

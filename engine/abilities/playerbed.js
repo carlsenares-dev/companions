@@ -68,7 +68,7 @@ async function scoot(g, x, ms, steps = 2) {
   me.moving = true;
   try { await animate(ms, g, t => { me.x = lerp(x0, x(), easeInOut(t)); me.jump = Math.abs(Math.sin(t * Math.PI * steps)) * 1.5 * me.s; }); } finally { me.moving = false; me.jump = 0; }
   const q = me.anchor?.ledge.geom?.();
-  if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+  if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
 }
 
 export async function guardBed([mine, others]) {
