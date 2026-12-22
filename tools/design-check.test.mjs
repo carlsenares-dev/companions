@@ -444,6 +444,45 @@ test('an animation that is left out costs the others nothing', () => {
   assert.deepEqual(kept({ ...both(hidden, good), skins: { faint: { label: 'Faint', colors: { q: '#11223308' } } } }), [B]);
 });
 
+// q and r are painted, and t can't be seen.
+const HIDES = { K: '#3E8E5A', q: '#445566', r: '#665544', t: '#44556600' }, NONE_DRAWN = { style: 'none', at: [] };
+const hiding = {
+  'eyes shut': { eyes: { ...NONE_DRAWN, closed: { q: 't', r: 't' } } },
+  'eyes to the left': { eyes: { ...NONE_DRAWN, gaze: { left: { q: 't', r: 't' } } } },
+  'eyes to the right': { eyes: { ...NONE_DRAWN, gaze: { right: { q: 't', r: 't' } } } },
+  'a blink while it looks aside': { eyes: { ...NONE_DRAWN, closed: { q: 't' }, gaze: { left: { r: 't' } } } },
+  'a light that blinks': { blink: { letter: 'q', off: 't', period: 10000 }, eyes: { ...NONE_DRAWN, closed: { r: 't' } } },
+  'a light that flickers': { flicker: { every: 100, frames: [{ q: 'K' }, { q: 't', r: 't' }] } },
+  'one change after another': { blink: { letter: 'q', off: 'K', period: 10000 }, eyes: { ...NONE_DRAWN, closed: { K: 'r' } }, flicker: { every: 100, frames: [{ r: 't' }] } },
+  'a hat that comes off': { hat: { letters: 'qr', head: { cols: [1, 3], top: 0 } } },
+  'letters that change places when it is mirrored': { reads: ['qt'], eyes: { ...NONE_DRAWN, closed: { r: 't' } } },
+};
+for (const [how, more] of Object.entries(hiding)) test(`a picture that can vanish isn't kept: ${how}`, () => {
+  const kept = (rows, body, skins) => {
+    const design = playing('attack', 'side', [10, 10], { more: { palette: HIDES, eyes: NONE_DRAWN, ...body }, skins });
+    for (const [look] of design.plays[0].steps) design.body.side.variants[look].art = rows;
+    return clean(design).design.plays?.length ?? 0;
+  };
+  const vanishes = [...art(10, 5, 'q'), ...art(10, 5, 'r')], stays = [...vanishes.slice(1), 'qqqKKKKqqq'], worn = { shy: { label: 'Shy', body: more } };
+  // (Where K itself becomes r on the way, nothing stays.)
+  const steady = how === 'one change after another' ? 0 : 1;
+  assert.deepEqual([kept(vanishes, {}), kept(vanishes, more), kept(stays, more)], [1, 0, steady]);
+  assert.deepEqual([kept(vanishes, {}, worn), kept(stays, {}, worn)], [0, steady], 'in a skin');
+});
+
+test('one of ours keeps its own drawing as a picture, whatever its eyes and lights do', () => {
+  let some = 0;
+  for (const { plan, ...design } of ours) {
+    if (!design.body.art) continue;
+    const look = 'my-000000000001-0', body = { ...design.body, variants: { ...design.body.variants, [look]: { art: design.body.art, arms: false, legs: [], hanging: false } } };
+    let got;
+    try { got = clean({ ...design, body, plays: [{ id: look.slice(0, -2), label: 'One', as: 'sleep', view: 'front', steps: [[look, 100]] }] }).design; } catch (e) { assert.equal(e.code, 'drawing', design.id); continue; }
+    assert.equal(got.plays?.length, 1, design.id);
+    some++;
+  }
+  assert.ok(some > 100, `${some} of them`);
+});
+
 test('an animation can be seen in every skin, and isn\'t too much to draw in any', () => {
   const skins = { faint: { label: 'Faint', colors: { q: '#11223308' } }, fine: { label: 'Fine', colors: { q: '#112233' } } }, more = { palette: { K: '#3E8E5A', q: '#445566' } };
   const design = playing('idle', 'front', [10, 10], { letter: 'q', more, skins });
@@ -451,14 +490,6 @@ test('an animation can be seen in every skin, and isn\'t too much to draw in any
   assert.deepEqual(Object.keys(clean(design).design.skins), ['faint', 'fine'], 'the skin stays');
   assert.equal(clean({ ...design, skins: { fine: skins.fine } }).design.plays.length, 1);
   assert.equal(clean(playing('idle', 'front', [10, 10], { letter: 'q', more: { ...more, opacity: { q: 0.1 } } })).design.plays, undefined);
-  // Also while its painted eyes are shut or look aside, which can hide every square of it.
-  const hides = { K: '#3E8E5A', q: '#445566', t: '#44556600' };
-  for (const swap of [{ closed: { q: 't' } }, { gaze: { left: { q: 't' } } }, { gaze: { right: { q: 't' } } }]) for (const [letter, kept] of [['q', undefined], ['K', 1]]) {
-    const eyes = { style: 'none', at: [], ...swap };
-    for (const as of ['sleep', 'idle']) assert.equal(clean(playing(as, 'front', [10, 10], { letter, more: { palette: hides, eyes } })).design.plays?.length, kept, `${as}, ${JSON.stringify(swap)}, ${letter}`);
-    const worn = { shy: { label: 'Shy', body: { eyes: { ...swap } } } };
-    assert.equal(clean(playing('sleep', 'front', [10, 10], { letter, more: { palette: hides, eyes: { style: 'none', at: [] } }, skins: worn })).design.plays?.length, kept, `in a skin, ${JSON.stringify(swap)}, ${letter}`);
-  }
   // A skin with looks of its own doesn't have the pictures: it rests there.
   assert.equal(clean({ ...design, skins: { faint: { ...skins.faint, body: { variants: { flap: { arms: false } } } } } }).design.plays.length, 1);
   // Its squares count with what the skin adds.

@@ -663,15 +663,32 @@ function colorsOf(body) {
 const keysOf = value => (isObject(value) && Object.keys(value).length <= LIMITS.items ? Object.keys(value).filter(isKey) : []);
 
 // Whether there is anything to see: four squares of the drawing that aren't (nearly) see-through.
-// swap: letters drawn as others.
-function shows(art, colorOf, opacity, c, swap = {}) {
+// as: what a letter can be drawn as (drawnAs), where that counts. A square is seen if it is in all of these.
+function shows(art, colorOf, opacity, c, as = letter => [letter]) {
+  const visible = ch => {
+    const hex = colorOf(ch) || '#00000000';
+    return (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255) * (opacity && Object.hasOwn(opacity, ch) ? opacity[ch] : 1) >= 40;
+  };
   let seen = 0;
-  for (const [painted, n] of c.drawing(art).count) {
-    const ch = Object.hasOwn(swap, painted) ? swap[painted] : painted;
-    const hex = colorOf(ch), seenAs = (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255) * (opacity && Object.hasOwn(opacity, ch) ? opacity[ch] : 1);
-    if (seenAs >= 40) seen += n;
-  }
+  for (const [ch, n] of c.drawing(art).count) { const all = as(ch); if (all.length && all.every(visible)) seen += n; }
   return seen >= 4;
+}
+// What a body makes of the letters of its drawings, by itself: letter -> all it can be drawn as, itself too. Whatever
+// swaps letters in artBody (rig.js) has its line here, in the order it does it there: of the swaps in one line one counts
+// at a time, or none. The letters of a hat that comes off ("hat") can be drawn as nothing at all.
+function drawnAs({ hat, reads, blink, eyes, flicker }) {
+  const swaps = [
+    (reads || []).map(row => Object.fromEntries([...row].map((ch, i) => [ch, row[row.length - 1 - i]]))),
+    blink ? [{ [blink.letter]: blink.off }] : [],
+    [eyes?.closed, eyes?.gaze?.left, eyes?.gaze?.right].filter(Boolean),
+    flicker?.frames || [],
+  ];
+  return letter => {
+    if (hat?.letters.includes(letter)) return [];
+    const all = new Set([letter]);
+    for (const line of swaps) for (const ch of [...all]) for (const swap of line) if (Object.hasOwn(swap, ch)) all.add(swap[ch]);
+    return [...all];
+  };
 }
 
 // Cleans a body until nothing more has to go: what was left out can have been part of something else (an arm
@@ -795,15 +812,14 @@ function cleanSkin(input, key, { body: base, items, moves, shapes }, rest, c) {
   if ([moves.walk, moves.hop, moves.sleep, moves.attack, moves.pointer, ...(moves.travel || []), ...(moves.idle || [])].some(id => id && !hasNeeds(id, body))) return WRONG;
   const { most, turn, picture } = countSquares(body, { base, shapes, extra: skin.extra, items: { ...items, ...skin.items }, weapon: moves.weapon }, c);
   if (most > LIMITS.squares || turn > rest) return null;
-  const has = drawn(picture, known, { opacity: skin.opacity || base.opacity, eyes: body.eyes }, c);
+  const has = drawn(picture, known, skin.opacity || base.opacity, body, c);
   return { skin, turn, draws: one => !!(one.play.view === 'side' ? skin.body?.side : skin.body)?.variants || has(one) };
 }
-// Whether there is something to see in each picture of a play, also while its painted eyes are shut (a nap is all of that)
-// or look aside, and not too much to draw at once.
-function drawn(picture, colorOf, { opacity, eyes }, c) {
-  const swaps = [{}, eyes?.closed, eyes?.gaze?.left, eyes?.gaze?.right].filter(Boolean);
-  const seen = look => swaps.every(swap => shows(look.art, colorOf, opacity, c, swap));
-  return ({ play, looks }) => Object.values(looks).every(look => seen(look) && picture(look, play.view) <= LIMITS.squares);
+// Whether there is something to see in each picture of a play all the while it shows (a nap has its eyes shut), and not
+// too much to draw at once.
+function drawn(picture, colorOf, opacity, body, c) {
+  const as = drawnAs(body);
+  return ({ play, looks }) => Object.values(looks).every(look => shows(look.art, colorOf, opacity, c, as) && picture(look, play.view) <= LIMITS.squares);
 }
 
 // ---------- all of it ----------
@@ -848,7 +864,7 @@ export function cleanDesign(input, { made = true } = {}) {
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
     plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
     const { colors } = c;
-    seen.push(drawn(picture, ch => colors.get(ch), body, c));
+    seen.push(drawn(picture, ch => colors.get(ch), body.opacity, body, c));
   }
 
   if (Object.hasOwn(input, 'skins')) {
