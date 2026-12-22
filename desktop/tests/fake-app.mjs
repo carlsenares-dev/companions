@@ -78,7 +78,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
-    stayed: false, closing: null, tickets: 0,
+    stayed: false, closing: null, tickets: 0, shows: 0,
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -264,6 +264,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
           made: listing(shown), clickOpensByDefault: ['bit'],
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
+      if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);
       if (command === 'failed' && m?.monitor === i) {
         app.failures.set(args.id, { text: args.text, last: args.last });
@@ -277,6 +278,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     });
     await win.until('!!window.__companions && __companions.runtime.inspect.cast.every(c => c.bbox)', 'the overlay runs');
     return win;
+  };
+  // One that is on screen plays a Show me now. The app's own lines about it are in the log too.
+  app.showMe = (id, key) => {
+    const overlay = `overlay-${member(id).monitor}`, ticket = ++app.shows;
+    app.logged.push({ overlay, kind: 'show_me', t: performance.now(), id, key, with: null, ticket });
+    app.windows[overlay].send({ type: 'showMe', ticket, id, key, with: null, elsewhere: ids().filter(one => member(one).monitor !== member(id).monitor) });
   };
   // Asks one to go over to the other monitor.
   app.wander = id => {

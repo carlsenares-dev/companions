@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
+import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
 import { programOf, seconds } from './live/app.mjs';
 import { allDesigns, castOf, madeIn, writeSkin } from './live/cast.mjs';
 import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
@@ -94,12 +94,12 @@ test('only longer stretches off the screen count, by whether it rests or flies',
 
 test('a Show me counts when the app says it played and it travelled', () => {
   const at = (x, y, more) => where(0, bit({ x, y, on: 'floor', ...more })), flying = { moving: true, on: null };
-  const asked = more => ({ kind: 'show_me', id: 'bit', key: 'jetpack', ticket: 4, overlay: 'overlay-0', ...more });
-  const shown = more => ({ kind: 'shown', ticket: 4, played: true, overlay: 'overlay-0', ...more });
+  const asked = more => ({ kind: 'show_me', t: 100, id: 'bit', key: 'jetpack', ticket: 4, overlay: 'overlay-0', ...more });
+  const shown = more => ({ kind: 'shown', t: 900.4, ticket: 4, played: true, overlay: 'overlay-0', ...more });
   const judge = (entries, need) => notShown(showMeResult([asked(), ...entries], 'bit', 'jetpack'), need);
   const flight = [at(100, 700), at(150, 400, flying), at(300, 300, { on: `${WIN}:top` }), shown()];
   assert.deepEqual(showMeResult([asked(), ...flight], 'bit', 'jetpack'),
-    { answered: true, answeredAt: 4, played: true, reason: null, setOff: true, far: 447, rise: 400 });
+    { answered: true, answeredAt: 4, played: true, reason: null, what: null, ms: 800, setOff: true, far: 447, rise: 400 });
   assert.equal(judge(flight, { rise: 15 }), null);
   assert.equal(showMeResult([asked(), ...flight.slice(1)], 'bit', 'jetpack', bit({ x: 100, y: 700 })).far, 447, 'from where it was before');
   assert.match(judge([at(100, 700), at(100, 700), shown()]), /says it played, but the companion never set off/, 'what a Show me without a window to fly to did');
@@ -107,6 +107,18 @@ test('a Show me counts when the app says it played and it travelled', () => {
   // A trip counts for nothing when the app says it didn't play.
   assert.match(judge([...flight.slice(0, 3), shown({ played: false, reason: 'room' })]), /says it did not play: room \(the companion travelled\)/);
   assert.match(judge([at(100, 700), shown({ played: false })]), /gives no reason/);
+});
+
+test('a move done on the spot counts when its page says it was that one, and it took its time', () => {
+  const id = 'my-1', asked = { kind: 'show_me', t: 100, id, key: 'tailchase', ticket: 4, overlay: 'overlay-0' }, app = more => ({ kind: 'shown', t: 5500, ticket: 4, played: true, ...more });
+  const page = more => ({ kind: 'shown', t: 5499, id, key: 'tailchase', played: true, ...more }), judge = (...entries) => notPlayed(showMeResult([asked, ...entries], id, 'tailchase'), 'tailchase', 5000);
+  assert.equal(judge(page(), app()), null);
+  assert.equal(judge(app(), page()), null, 'the two lines come in any order');
+  assert.match(judge(page({ key: 'topple' }), app()), /it was topple that played, not tailchase/);
+  assert.match(judge(page({ id: 'bit' }), app()), /its page does not say/, "another companion's");
+  assert.match(judge(page({ t: 1100 }), app({ t: 1100 })), /over after 1000 ms/);
+  assert.match(judge(page({ played: false }), app({ played: false, reason: 'unknown' })), /tailchase did not play: unknown/);
+  assert.match(judge(page()), /never answered/);
 });
 
 test('only the answer to this Show me counts, and only on the overlay it played on', () => {
@@ -161,7 +173,7 @@ test("a skin's file, and the companion's file that comes of it, have the same lo
   fs.writeFileSync(path.join(folder, `${id}.json`), text);
   fs.writeFileSync(path.join(folder, 'my-zzzzzzzzzzzz.json'), '{');
   fs.mkdirSync(path.join(folder, 'deleted'));
-  assert.deepEqual(madeIn(folder), [{ id, name: 'Ada', looks: skin.looks }, { id: 'my-zzzzzzzzzzzz', problem: 'damaged' }]);
+  assert.deepEqual(madeIn(folder), [{ id, name: 'Ada', looks: skin.looks, moves: design.moves ?? null, picks: null }, { id: 'my-zzzzzzzzzzzz', problem: 'damaged' }]);
   // Another color somewhere is another look.
   const other = applyPlan(readMade(text, { id }).design), [letter] = Object.keys(other.body.palette);
   other.body.palette[letter] = '#123456';

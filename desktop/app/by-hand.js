@@ -10,7 +10,8 @@ function reach(key) {
   node.scrollIntoView({ block: 'center', behavior: 'instant' });
   const { left, top, width, height } = node.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
   if (!node.contains(hit)) throw new Error(`${key} is out of reach${hit ? `, behind ${hit.localName}.${hit.className}` : ''}`);
-  if (node.disabled) throw new Error(`${key} is switched off`);
+  // (One of the editor's that can't be used yet says why in its tooltip.)
+  if (node.disabled || node.getAttribute('aria-disabled') === 'true') throw new Error(`${key} is switched off${node.title ? `: ${node.title}` : ''}`);
   return node;
 }
 

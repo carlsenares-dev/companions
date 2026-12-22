@@ -11,6 +11,8 @@ export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 
 const OWN = { key: 'win:5e7', x: 300, y: 200, width: 500, height: 400 };   // the settings window
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
+// One made in the editor, by what it does now and then: that is part of its looks.
+const SECOND = 'my-000000000002', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
 
 export function desktop({ wrong = [], system = 'macOS' } = {}) {
   const is = what => wrong.includes(what);
@@ -139,12 +141,17 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
 
     function show({ id, key, fromSettings }) {
       const c = cast.find(x => x.id === id), ticket = ++tickets, high = world.surfaces;
-      const over = (played, reason = null) => {
+      const over = (played, reason = null, what = key) => {
         say({ kind: 'shown', ticket: is('answers another') ? ticket + 100 : ticket, played, reason });
-        say({ kind: 'shown', id, key, played, reason });
+        say({ kind: 'shown', id, key: what, played, reason });
         if (fromSettings && !is('settings hear nothing')) say({ kind: 'settings_shown', id, key, played, overlay: 'settings' });
       };
       say({ kind: 'show_me', ticket, id, key });
+      // A thing of its own that it does where it is.
+      if (c.moves && key !== 'far') {
+        if (!c.moves.idle.includes(key) || is('nothing plays')) return at(100, () => over(false, 'unknown'));
+        return at(is('the move is cut short') ? 900 : 5400, () => over(true, null, is('the old move plays') ? BY_ITSELF[0] : key));
+      }
       const played = () => (is('moves but says no') ? over(false, 'room') : over(true));
       // By chance: with another window there, the first ones go to that.
       const to = high.length && !is('never a window') ? high[key === 'far' && ++asks < 4 ? 0 : high.length - 1] : FLOOR, air = ['jetpack', 'parachute'].includes(key);
@@ -176,14 +183,14 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { id: 'bit', typed: null, undo: null, says: [], row: null, kept: false };
+    const shown = { id: 'bit', typed: null, undo: null, says: [], row: null, idle: null, built: 0, kept: false };   // idle: what is on in the editor, now and then
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
       const c = cast.find(x => x.id === id);
       if (c) Object.assign(c, companion);
     });
-    const comes = id => { disk.cast.push(id); cast.push(placed(id, cast.length)); where(); };
+    const comes = (id, as = null) => { disk.cast.push(id); cast.push({ ...placed(id, cast.length), ...as }); where(); };
     const hands = {
       drop() {
         if (is('a drop does nothing')) return;
@@ -195,14 +202,22 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         const [what, which] = on.split(':');
         if (what === 'roster') shown.id = which;
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
+        if (what === 'start') shown.idle = BY_ITSELF;
+        if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
         if (on === 'back') shown.row = null;
+        if (on === 'use') {
+          if (time < shown.built) throw new Error('use is switched off: not built yet');
+          const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
+          keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
+          at(80, () => { Object.assign(shown, { id: SECOND, row: null }); comes(SECOND, is('the screen has the old one') && picked(BY_ITSELF)); });
+        }
         if (on === 'made:delete') {
           const id = shown.id;
           const undo = { ...disk.made.get(id) };
           shown.undo = null;
           at(400, () => { shown.undo = undo; });   // (its list is drawn again a moment later)
-          if (!is('its file stays')) disk.made.delete(id);
-          if (is('stays on the screen when deleted')) return;
+          if (id === SECOND || !is('its file stays')) disk.made.delete(id);
+          if (id !== SECOND && is('stays on the screen when deleted')) return;
           cast.splice(cast.findIndex(c => c.id === id), 1);
           disk.cast = disk.cast.filter(x => x !== id);
           where();
@@ -218,7 +233,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         }
       },
       type({ text }) { shown.typed = text; },
-      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says, hidden: !drawn(), ...shown.row }),
+      look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {

@@ -3,7 +3,8 @@
 // app can't help is "not tested", never a pass and never its fault.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { liveTest } from './live/checks.mjs';
+import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
+import { liveTest, PICK } from './live/checks.mjs';
 import { desktop } from './live-desktop.mjs';
 
 async function run(wrong = [], { system, only } = {}) {
@@ -136,6 +137,30 @@ test('animations without their pictures fail, and nothing else', async () => {
   only(none.failed, 'have their pictures');
   assert.equal(none.failed[0].detail, '0 of 6 have one');
   only(none.open);
+});
+
+test('a picked animation that is lost on its way to the screen fails, says where, and nothing later is blamed', async () => {
+  const good = await making([]);
+  assert.match(good.one('"Use it"').detail, /^tailchase, 5400 ms$/);
+  assert.deepEqual(good.notes, []);
+  for (const [wrong, why] of [
+    ["the pick isn't saved", /its file does not say that tailchase was picked/],
+    ['"Use it" saves the old one', /in its file it does peekaboo, topple, colorcycle, without tailchase/],
+    ['the screen has the old one', /it looks different \(peekaboo,topple,colorcycle, not peekaboo,topple,colorcycle,tailchase\)/],
+    ['the old move plays', /it was peekaboo that played, not tailchase/],
+    ['the move is cut short', /tailchase was over after 900 ms/],
+    ['nothing plays', /tailchase did not play: unknown/],
+  ]) {
+    const r = await making(wrong);
+    only(r.failed, 'an animation picked in the editor');
+    assert.match(r.failed[0].detail, why, wrong);
+    assert.deepEqual([names(r.open), r.notes], [[], []], wrong);
+  }
+});
+
+test('the animation that is picked is one to pick at once, which a companion from a ready shape does not do by itself', () => {
+  const { as, more, needs } = MADE_MOVES[PICK.move];
+  assert.deepEqual([as.includes(PICK.as), more, needs, MADE_DEFAULTS.legs[PICK.as].includes(PICK.move)], [true, undefined, undefined, false]);
 });
 
 test('one that is not back as it was after a restart fails', async () => {

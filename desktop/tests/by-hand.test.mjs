@@ -6,10 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
+import { MADE_DEFAULTS } from '../../engine/made-moves.js';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
-import { notAsMade } from './live/log.mjs';
-import { writeSkin } from './live/cast.mjs';
+import { madeIn, writeSkin } from './live/cast.mjs';
+import { PICK } from './live/checks.mjs';
+import { notAsMade, notPlayed, settled, showMeResult } from './live/log.mjs';
 
 const server = await servePages(), browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
@@ -88,6 +90,52 @@ test('in the editor the animations to pick have their pictures, and nothing of i
   assert.equal((await byHand(app, { does: 'press', on: 'back' })).done, true);
   assert.equal('tiles' in await byHand(app, { does: 'look' }), false);
   assert.deepEqual([app.kept.files.size, app.kept.drafts.size, app.errors], [0, 0, []]);
+  await app.close();
+});
+
+// What the live test does with it (live/checks.mjs), on these pages: what it presses is there, and what it reads in the file
+// and in the log is what comes of a picked animation.
+test('an animation picked in the editor is in the file after "Use it", and the companion on the screen plays it to its end', { timeout: 60000 }, async t => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-')), { as, move, least } = PICK;
+  t.after(() => fs.rmSync(folder, { recursive: true }));
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  await app.openOverlay(0);
+  const settings = await app.openSettings(), there = on => settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
+  for (const on of ['makeentry', 'made:color']) { await there(on); await byHand(app, { does: 'press', on }); }
+  await there('start:empty');
+  await byHand(app, { does: 'press', on: 'start:empty' });
+  await there('use');
+  const early = await byHand(app, { does: 'press', on: 'use' });
+  assert.deepEqual([early.done, early.why.startsWith('use is switched off: ')], [false, true], 'nothing is colored yet');
+  await byHand(app, { does: 'press', on: 'back' });
+
+  for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
+    await there(on);
+    const did = await byHand(app, { does: 'press', on });
+    assert.equal(did.done, true, did.why);
+  }
+  await settings.until(`!document.querySelector('[data-focus="use"]').hasAttribute('aria-disabled')`, '"Use it"');
+  assert.equal((await byHand(app, { does: 'press', on: 'use' })).done, true);
+  await settings.until(`!!document.querySelector('[data-focus="made:delete"]')`, 'its page');
+  const [[id, text]] = app.kept.files;
+  fs.writeFileSync(path.join(folder, `${id}.json`), text);
+  const [file] = madeIn(folder);
+  for (const list of [file.moves, file.picks]) assert.deepEqual(list[as], [...MADE_DEFAULTS.legs[as], move]);
+  await line(app, e => e.kind === 'where' && e.companions.some(c => c.id === id && settled(c) && !notAsMade(c, file)));
+
+  const from = app.logged.length;
+  app.showMe(id, move);
+  await line(app, e => e.kind === 'shown' && e.id === id, from);
+  await line(app, e => e.kind === 'shown' && e.ticket, from);
+  const r = showMeResult(app.logged.slice(from), id, move);
+  assert.equal(notPlayed(r, move, least), null, JSON.stringify(r));
+  // One that was not picked: the companion can't play it, and the log says so.
+  const then = app.logged.length;
+  app.showMe(id, 'popup');
+  await line(app, e => e.kind === 'shown' && e.id === id, then);
+  await line(app, e => e.kind === 'shown' && e.ticket, then);
+  assert.match(notPlayed(showMeResult(app.logged.slice(then), id, 'popup'), 'popup', least), /popup did not play: unknown/);
+  assert.deepEqual(app.errors, []);
   await app.close();
 });
 

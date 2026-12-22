@@ -1084,9 +1084,12 @@ the start before left. A skin file dropped on the settings window becomes a comp
 stands on the screen; it is there again after a restart, with its name and looks; a name still being
 typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
 window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
-next start; and a change made just before Quit is saved. The drop is a drop event with a real `File` in
-it, given to the page. Whether the web view hands the page a file dragged from the system has to be
-tried by hand.
+next start; and a change made just before Quit is saved. In the
+editor every animation to pick gets its picture, and one that is picked there ("Chases its tail", for
+"Now and then") is in the companion's file after "Use it", and is what the companion on the screen plays,
+to its end, when Show me asks for it; that companion is then deleted. The drop is a drop event with a real
+`File` in it, given to the page. Whether the web view hands the page a file dragged from the system has to
+be tried by hand.
 
 The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
 is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
