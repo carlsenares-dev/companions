@@ -49,18 +49,25 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
   // next waits for the one before (only the latest of those waiting is sent).
-  const sending = new Set(), waiting = new Map();
+  const sending = new Set(), waiting = new Map(), whenSent = [];
+  const unsent = new Set();                          // keys whose last change the app didn't take
   function push(key, value) {
     if (sending.has(key)) { waiting.set(key, value); return; }
     sending.add(key);
-    Promise.resolve().then(() => send(key, value)).catch(report).finally(() => {
+    Promise.resolve().then(() => send(key, value)).then(() => unsent.delete(key), e => { unsent.add(key); report(e); }).finally(() => {
       sending.delete(key);
-      if (!waiting.has(key)) return;
+      if (!waiting.has(key)) {
+        if (!sending.size) for (const done of whenSent.splice(0)) done([...unsent]);
+        return;
+      }
       const next = waiting.get(key);
       waiting.delete(key);
       push(key, next);
     });
   }
+  // Resolves once every change made here has gone to the app, those that wait for one before them
+  // too, to the keys whose last change failed. A page that goes away sends nothing more.
+  const allSent = () => (sending.size ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
 
   // The runtime's storage contract: synchronous string get/set.
   const storage = {
@@ -197,7 +204,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
+    storage, saved, bind, apply, allSent, get: storage.get, set: storage.set, opensSettings, setOpensSettings,
     overFullScreen, setOverFullScreen, placeOn, setPlace, appOn, setAppOn, pageOn, setPageOn, apps,
   };
 }

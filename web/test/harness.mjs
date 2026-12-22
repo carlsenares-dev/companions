@@ -17,14 +17,14 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.css': 'text/css', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
-// Serves the repository on a random local port with `csp` on every response. `rewrite(pathname,
-// params, body)` may return a changed body (a page served with the bundle's tag, say).
-export async function serve({ csp, rewrite = null }) {
+// Serves the repository (or another folder, `root`) on a random local port with `csp` on every response.
+// `rewrite(pathname, params, body)` may return a changed body (a page served with the bundle's tag, say).
+export async function serve({ csp, rewrite = null, root = ROOT }) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://local'), pathname = decodeURIComponent(url.pathname);
     if (pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
-    const file = path.join(ROOT, path.normalize(pathname));
-    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403, { 'Content-Security-Policy': csp }).end(); return; }
+    const file = path.join(root, path.normalize(pathname));
+    if (!file.startsWith(root + path.sep)) { res.writeHead(403, { 'Content-Security-Policy': csp }).end(); return; }
     let body;
     try { body = await fsp.readFile(file); } catch { res.writeHead(404, { 'Content-Security-Policy': csp }).end(); return; }
     if (rewrite) body = (await rewrite(pathname, url.searchParams, body)) ?? body;

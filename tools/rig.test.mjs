@@ -36,6 +36,53 @@ test('sunglasses cover the whole of a wide eye', () => {
   assert.deepEqual(row(drawn, -1), Array(5).fill('#121212'));
 });
 
+const arms = more => ({ style: 'block', row: 0, width: 1, length: 2, sleeve: 1, art: ['a', 'b'], ...more });
+const turnedBody = { art: ['BBBB', 'BBBB'], legs: [0, 2], armCol: 1 };
+const all = drawn => new Set(drawn.px.map(q => q[2]));
+
+test('the arm that shows side-on can have a drawing of its own', () => {
+  const body = more => design({ arms: arms(more), side: turnedBody, legs: legs(['ll']) });
+  const side = more => all(draw(body(more), { view: 'side', armR: 'side' }, 'side')), front = more => all(draw(body(more), { armL: 'side', armR: 'side' }));
+  assert.ok(side({}).has('@a') && side({ artR: ['c', 'd'] }).has('@c'));
+  for (const artR of [undefined, ['c', 'd']]) {
+    assert.deepEqual(['@a', '@b', '@c', '@d', '@s', '@t'].filter(t => side({ artR, sideArt: ['s', 't'] }).has(t)), ['@s', '@t']);
+    assert.ok(!front({ artR, sideArt: ['s', 't'] }).has('@s'));
+  }
+});
+
+test('painted eyes look to a side by swapping letters, and shut whatever way they look', () => {
+  const d = design({ art: ['WIIW', 'BBBB'], eyes: { style: 'none', at: [], closed: { W: 'K', I: 'K' }, gaze: { left: { I: 'W', W: 'I' }, right: { W: 'B' } } } });
+  const eyes = pose => row(draw(d, pose), -3);
+  assert.deepEqual(eyes({ eyes: 'center' }), ['@W', '@I', '@I', '@W']);
+  assert.deepEqual(eyes({ eyes: 'left' }), ['@I', '@W', '@W', '@I']);
+  assert.deepEqual(eyes({ eyes: 'right' }), ['@B', '@I', '@I', '@B']);
+  assert.deepEqual(eyes({ eyes: 'left', blink: true }), Array(4).fill('@K'));
+});
+
+test('facing left, a side view with a left side shows nothing drawn for the right one', () => {
+  const sized = { '5x2': { art: ['SSSSS', 'SSSSS'] } }, variants = { look: { art: ['VVVV', 'VVVV'] } };
+  const right = { ...turnedBody, behind: [[-1, 0, ['h']]], sized, variants };
+  const body = left => design({ arms: arms({ sideArt: ['s', 's'] }), legs: { ...legs([['cc'], ['dd']]), sideArt: ['ee'] }, side: { ...right, ...(left && { left }) } });
+  const drawn = (left, face, pose = {}, shape = 'side') => [...all(draw(body(left), { view: 'side', armR: 'side', face, ...pose }, shape))].sort().join(' ');
+  const plain = '@B @e @h @s', bare = { art: ['LMMM', 'LMMM'] };
+  assert.equal(drawn(null, 1), plain);
+  assert.equal(drawn(null, -1), plain);
+  // Its left side drawn in full, and the right one as before. It is mirrored: L is at its back, on the right.
+  const full = { ...bare, behind: [[-1, 0, ['i']]], arm: ['t', 't'], leg: ['ff'] };
+  assert.equal(drawn(full, 1), plain);
+  assert.equal(drawn(full, -1), '@L @M @f @i @t');
+  assert.deepEqual(row(draw(body(full), { view: 'side', face: -1 }, 'side'), -3), ['@M', '@M', '@M', '@L', '@i']);
+  // What it leaves out: nothing behind it, and the arm and leg the front view has.
+  assert.equal(drawn(bare, -1), '@L @M @a @b @c @d');
+  // A look and a size: its own, or its plain drawing.
+  for (const [pose, shape, mark] of [[{ variant: 'look' }, 'side', '@V'], [{}, 'sideSquash', '@S']]) {
+    assert.ok(drawn(full, 1, pose, shape).includes(mark));
+    assert.ok(!drawn(full, -1, pose, shape).includes(mark) && drawn(full, -1, pose, shape).includes('@M'));
+  }
+  const own = { ...full, sized: { '5x2': { art: ['TTTTT', 'TTTTT'] } }, variants: { look: { art: ['UUUU', 'UUUU'] } } };
+  assert.ok(drawn(own, -1, { variant: 'look' }).includes('@U') && drawn(own, -1, {}, 'sideSquash').includes('@T'));
+});
+
 // A drawing of w by h pixels with only one painted, at (c, r).
 const dot = (w, h, c, r) => design({ art: Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (x === c && y === r ? 'B' : '.')).join('')),
   legs: { style: 'none', length: 0 }, palette: { B: '#3E8E5A' } });

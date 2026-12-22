@@ -6,9 +6,13 @@
 //   overlay                   an overlay window: `bounds` in desktop units
 //   page                      an overlay's page: `config.unit` desktop units per page pixel
 //   world                     what that overlay's page was told is on its screen
-//   where                     where each companion is (app/whereabouts.js), in page pixels
+//   where                     where each companion is (app/whereabouts.js), in page pixels; the name and the
+//                             looks of one somebody made
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
-//   go, show_me, shown        what came of a test's command (src-tauri/src/test_commands.rs)
+//   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
+//   host                      an overlay's page was told something (`event`)
+//   command                   a test's command was done (src-tauri/src/test_commands.rs), and what came of it:
+//   go, show_me, shown, settings_did
 import fs from 'node:fs';
 
 // The whole lines of `text` as entries; what isn't JSON (another program's output) is left out.
@@ -143,6 +147,33 @@ export function notShown(r, { least = 5, rise = 0 } = {}) {
   if (!r.answered) return `the app never answered (the companion ${did ?? 'travelled'})`;
   if (!r.played) return `the app says it did not play${r.reason ? `: ${r.reason}` : ', and gives no reason'} (the companion ${did ?? 'travelled'})`;
   return did && `the app says it played, but the companion ${did}`;
+}
+
+// ---------- one somebody made ----------
+// Whether it has this name and these looks: a line's companion, or what its file says. Null when it has, else
+// what is wrong.
+export function notAsMade(c, { name, looks }) {
+  if (!c) return 'it is not there';
+  if (c.problem) return `its file can't be read (${c.problem})`;
+  if (c.name !== name) return `its name is ${c.name}, not ${name}`;
+  return c.looks === looks ? null : `it looks different (${c.looks}, not ${looks})`;
+}
+// Whether nobody moved while an overlay was paused, from its lines (`ids`: who has to be there). Null when nobody
+// did, else what is wrong.
+export function notStill(lines, ids) {
+  for (const line of lines) for (const id of ids) {
+    const c = companionIn(line, id), first = companionIn(lines[0], id);
+    if (!line.paused) return 'it was not paused all the time';
+    if (!c || !first) return `${id} went missing`;
+    if (c.x !== first.x || c.y !== first.y) return `${id} went from ${first.x},${first.y} to ${c.x},${c.y}`;
+  }
+  return null;
+}
+// How many ms after the last command `todo` was done the file of `id` was last saved. Null when it wasn't since.
+export function savedAfter(entries, todo, id) {
+  const asked = entries.findLast(e => e.kind === 'command' && !e.error && JSON.parse(e.line).do === todo);
+  const saved = entries.findLast(e => e.kind === 'made' && e.event === 'saved' && e.id === id);
+  return asked && saved && saved.t >= asked.t ? Math.round(saved.t - asked.t) : null;
 }
 
 // ---------- windows ----------

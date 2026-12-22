@@ -110,6 +110,8 @@ export function buildCompanion(design, p, now) {
     // pose.armsFront draws both arms over the body (fists brought to its chest).
     const a = { ...body.arms, at: undefined, L0: AL, R0: AR, ar, side, swing: side ? armSwing(p) * (body.arms.swing ?? 1) : 0, front: !!p.armsFront };
     const near = side && body.armCol !== undefined ? { at: L0 + body.armCol + (body.arms.width || 2) / 2, layer: 'front' } : {};
+    // Side-on, the one arm that shows can have a drawing of its own ("sideArt": the outside of its sleeve).
+    if (side && body.arms.sideArt) Object.assign(near, { art: body.arms.sideArt, artR: null });
     for (const [which, pose] of [['L', armL], ['R', p.armR]]) {
       const limb = armLimb(pose, which, which === 'R' ? { ...a, ...near } : a);
       hand[which] = limb ? limb.hand : which === 'L' ? [AL - 1, ar] : [AR + 1, ar];
@@ -170,7 +172,8 @@ export function buildCompanion(design, p, now) {
   const dressed = dress && bodyPx.length ? { L0: Math.min(...bodyPx.map(q => q[0])), R0: Math.max(...bodyPx.map(q => q[0])) } : { L0, R0 };
   const hat = body.head ? { L0: L0 + body.head.cols[0], R0: L0 + body.head.cols[1], top: top + body.head.top } : null;
   // A front drawing that faces a way ("faces") is dressed like a side view: tie in front, cape behind.
-  const hatTop = drawOutfit(p.outfit, p, { put, putUnder, putHat, ...dressed, top, bottom, ar: top + body.clothesRow, leg, side: side || design.body.faces === 'right', bodyPx, armPx, legPx, eyes, hat, dressArms, dressLegs });
+  const clothed = { put, putUnder, putHat, ...dressed, top, bottom, ar: top + body.clothesRow, leg, side: side || design.body.faces === 'right', bodyPx, armPx, legPx, eyes, hat, dressArms, dressLegs, limbs, design, now };
+  const hatTop = drawOutfit(p.outfit, p, clothed);
   // Letters of its drawing that stay in front of a hat it wears ("overHat" in its body: the
   // Unicorn's horn pokes out of it; ears could stand up past a brim): drawn again over the hat,
   // and going along with it when the head turns at the neck.
@@ -199,7 +202,7 @@ export function buildCompanion(design, p, now) {
   }
   // All its pixels in one list (turned limbs roughly), for its size and for where to grab it.
   const px = layers.flatMap(layer => (layer.px ? layer.px : approxCells(layer.limb)));
-  return { px, layers, hand, top, bottom, L0, R0, hatTop: Math.min(top, hatTop) };
+  return { px, layers, hand, top, bottom, L0, R0, hatTop: Math.min(top, hatTop), seatTop: Math.min(top, clothed.seat ?? hatTop) };   // (seatTop: where something sits on its head)
 }
 
 // ---------- bodies ----------
@@ -241,7 +244,9 @@ function artBody(body, p, bw, bh, side, now, mirrored) {
   const name = shown || frame;
   const variant = name && body.variants?.[name];
   // Turned to the side, a variant comes from the side view's own variants, if it has them.
-  const profile = side && body.side ? body.side : null, sideVariant = profile && name && profile.variants?.[name];
+  // Facing left it's the same drawing mirrored, unless its left side has drawings of its own.
+  const left = (side && p.face < 0 && body.side?.left) || null;
+  const profile = side && body.side ? (left ? leftSide(body.side) : body.side) : null, sideVariant = profile && name && profile.variants?.[name];
   let art = sideVariant?.art || profile?.art || variant?.art || body.art;
   if (under) art = underCycle(art, body, profile, frame);
   const eyeAt = profile ? sideVariant?.eyes || profile.eyes || [] : variant?.eyes || body.eyes.at;
@@ -253,6 +258,7 @@ function artBody(body, p, bw, bh, side, now, mirrored) {
   const src = sized ? sized.art : art, SH = src.length, SW = src[0].length;
   const blinkOff = body.blink && Math.floor(now / body.blink.period) % 2 === 1;
   const shut = (p.blink || p.eyes === 'closed' || p.eyes === 'sleep') && body.eyes.closed;   // { letter: letter } while the eyes are shut
+  const gaze = body.eyes.gaze?.[p.eyes];   // { letter: letter } while painted eyes look left or right
   // Its own hat ("hat": { "letters", "head" } in its body: a snowman's top hat) comes off while it
   // wears another: those letters aren't drawn, and the other hat sits on the head "hat" marks (its
   // side view and looks can mark theirs: "hat": { "head" }).
@@ -278,6 +284,7 @@ function artBody(body, p, bw, bh, side, now, mirrored) {
       if (turned?.[ch]) ch = turned[ch];
       if (blinkOff && ch === body.blink.letter) ch = body.blink.off;
       if (shut && shut[ch]) ch = shut[ch];
+      else if (gaze?.[ch]) ch = gaze[ch];
       if (flicker?.[ch]) ch = flicker[ch];
       if (swap?.[ch]) ch = swap[ch];
       if (p.breath && r === 0 && (c === 0 || c === bw - 1)) continue;
@@ -329,7 +336,20 @@ function artBody(body, p, bw, bh, side, now, mirrored) {
     tip: profile.tail.tip && { ...profile.tail.tip, ...sideVariant?.tail?.tip } };
   const tail = tailAt && { ...tailAt, at: [tailAt.at[0] * bw / W, tailAt.at[1] * bh / H] };
   return { px, size: [W, H], eyes, lenses, eyeStyle: body.eyes.style || 'pupil', eyeDef, armRow, clothesRow, armInset, head, back, armCol, legCols, neck, extra, behind, splay, tail,
-    arms: (sideVariant || variant)?.arms === false ? null : body.arms || null, legs: body.legs, armTag: '@arms', legTag: '@legs', darkTag: '@~arms' };
+    arms: (sideVariant || variant)?.arms === false ? null : (left && body.arms ? { ...body.arms, sideArt: left.arm } : body.arms) || null,
+    legs: left && body.legs ? { ...body.legs, sideArt: left.leg } : body.legs, armTag: '@arms', legTag: '@legs', darkTag: '@~arms' };
+}
+
+// The side view of a body whose two sides differ, facing left ("left" in its side view: { "art",
+// "behind", "arm", "leg", "sized", "variants" }, all drawn facing right like the others and mirrored
+// with them). Where things are (its legs, arm, back, neck, head) and its tail are the side view's;
+// what's drawn is the left side's own or nothing: a look, a size or a cape it has no drawing for
+// never shows the right side's. Then a look and a size show the left side's plain drawing, and an
+// arm or a leg the one the front view has.
+const leftSides = new WeakMap();
+function leftSide(side) {
+  if (!leftSides.has(side)) leftSides.set(side, { ...side, behind: undefined, sized: undefined, variants: undefined, ...side.left });
+  return leftSides.get(side);
 }
 
 // A clock's hands ("hands": { "at": [col, row], "letter", "hour", "minute" } in its body): they
@@ -479,7 +499,7 @@ function armLimb(pose, which, { L0, R0, ar, width: w = 2, length: n = 4, sleeve 
     const tag = drawn ? limbArt(drawn, k, j, w, left) : k < sleeve ? '@arms' : '@hands';
     if (tag) px.push([j, k, tag]);
   }
-  const limb = { kind: 'arm', w, n, px, pivot, ox: -w / 2, oy: -w / 2, angle, sleeve, layer: crossed || front ? 'front' : layer || 'back' };
+  const limb = { kind: 'arm', which, w, n, px, pivot, ox: -w / 2, oy: -w / 2, angle, sleeve, layer: crossed || front ? 'front' : layer || 'back' };
   limb.hand = cellAt(limb, 0, n - 0.5 - w / 2);         // the middle of its last row
   return limb;
 }

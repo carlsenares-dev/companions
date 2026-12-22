@@ -40,6 +40,6 @@ export function headTop(me) {
   const head = side ? body.side.variants?.[v]?.head || body.side.head : body.variants?.[v]?.head || body.head;
   const art = side ? body.side.art : body.art, s = me.s;
   const q = cellPoint(me, head ? [(head.cols[0] + head.cols[1]) / 2, head.top] : [art[0].length / 2, 0]);
-  const hat = me.rig && me.rig.hatTop < me.rig.top;
-  return { x: q.x, y: hat ? me.y - me.jump + me.bob + me.rig.hatTop * s : q.y - s / 2 };
+  const hat = me.rig && me.rig.seatTop < me.rig.top;
+  return { x: q.x, y: hat ? me.y - me.jump + me.bob + me.rig.seatTop * s : q.y - s / 2 };
 }

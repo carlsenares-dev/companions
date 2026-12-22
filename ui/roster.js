@@ -1,6 +1,6 @@
 // The companion list, the menu's darker pane: everyone's controls on a phone (or when the top bar
 // is too full for a language), a search, On screen or All, rows or pictures, App settings as the
-// first entry, then every companion by group, each with a switch that puts it on screen or takes
+// first entry (and, where a person can, Make your own), then every companion by group, each with a switch that puts it on screen or takes
 // it off. The pictures are drawn as they come into view.
 import { settingsOf } from '../engine/settings.js';
 import { keepsStill } from '../engine/activity.js';
@@ -15,14 +15,15 @@ import { smallPicture, LIST_BOX } from './portrait.js';
 // are left to the mouse and to screen readers: a companion's page has the same switch.
 //
 // ctx: { runtime, companions (in the list's order), state, look, appTitle, appSub, everyone() → elements,
-//   pick(me), openApp(), toggleOnScreen(me), setFilter(v), setList(v) }.
+//   pick(me), openApp(), openMake() or null, onScreen(me) → { on, … }, toggleOnScreen(me), deletedRows() → [{ name, button,
+//   failed, before(me) }] in their order, setFilter(v), setList(v) }.
 export function createRoster(ctx) {
   const find = h('input', { type: 'search', placeholder: t('find'), 'aria-label': t('find'), autocomplete: 'off', spellcheck: 'false' });
   const count = h('span', { class: 'count', 'aria-hidden': 'true' });
   const searchBox = h('label', { class: 'search' }, icon('search'), find, count);
   const everyone = h('section', { class: 'card everyone-card', 'aria-label': t('everyone') });
   const tools = h('div', { class: 'side-tools' });
-  const app = h('div');
+  const app = h('div', { class: 'entries' });
   const list = h('div', { class: 'list' });
   const el = h('aside', { class: 'side', 'aria-label': t('companions') }, everyone, searchBox, tools, app, list);
   find.addEventListener('input', () => { ctx.state.query = find.value; render(); list.scrollTop = 0; });
@@ -52,16 +53,19 @@ export function createRoster(ctx) {
     return row.reduce((a, b) => (Math.abs(mid(a[1]) - mid(r)) <= Math.abs(mid(b[1]) - mid(r)) ? a : b))[0];
   }
 
-  // Pictures, kept per look so a redraw of the list doesn't draw them again.
-  const thumbs = new Map();
+  // Pictures, kept per companion and look so a redraw of the list doesn't draw them again. (One a person
+  // changed is another object then.)
+  const thumbs = new WeakMap();
   function thumb(me, size) {
-    const s = settingsOf(me), key = `${me.design.id}|${me.look.key}|${s.outfit.head}|${s.outfit.body}|${size.w}x${size.h}`;
-    if (!thumbs.has(key)) thumbs.set(key, smallPicture(me, size));
-    return thumbs.get(key);
+    const s = settingsOf(me), key = `${me.look.key}|${s.outfit.head}|${s.outfit.body}|${size.w}x${size.h}`;
+    if (!thumbs.has(me)) thumbs.set(me, new Map());
+    const its = thumbs.get(me);
+    if (!its.has(key)) its.set(key, smallPicture(me, size));
+    return its.get(key);
   }
 
   function entry(me) {
-    const { cast } = ctx.runtime.inspect, on = cast.includes(me), name = companionName(me.design);
+    const { on } = ctx.onScreen(me), name = companionName(me.design);
     const chosen = ctx.state.view === 'companion' && ctx.state.chosen === me;
     const toggle = { on, label: on ? t('takeOff', { name }) : t('putOn', { name }), focus: `onscreen:${me.design.id}`, onToggle: () => ctx.toggleOnScreen(me) };
     const still = keepsStill(me) ? h('span', { class: 'stillmark', title: t('stillMark') }, icon('still')) : null;
@@ -80,6 +84,9 @@ export function createRoster(ctx) {
         h('span', { class: 'thumb' }, thumb(me, size)), h('span', { class: 'name' }, name), still),
       switchButton({ ...toggle, title: toggle.label, small: true, tabindex: '-1' }));
   }
+
+  // In the place of one that was just deleted: that it was, and Undo; or that it couldn't be brought back.
+  const deletedEntry = ({ name, button, failed }) => h('div', { class: 'row deleted' }, h('span', { class: 'name' }, failed ?? t('made.deleted', { name })), button);
 
   // What the list says when it is empty: the filter may hide those a person is looking for.
   // (Show all has the All choice's key, so the keyboard's focus goes on to that.)
@@ -102,19 +109,28 @@ export function createRoster(ctx) {
         label: t('companions'), cls: 'filter', focus: 'filter', onPick: ctx.setFilter }),
       seg({ options: [['list', iconText('rows', t('listAsRows'))], ['grid', iconText('grid', t('listAsPictures'))]], value: ctx.look.list,
         label: t('listAs'), cls: 'icons', focus: 'list', onPick: ctx.setList }));
-    app.replaceChildren(h('button', { type: 'button', class: 'appentry' + (ctx.state.view === 'app' ? ' chosen' : ''), 'aria-current': ctx.state.view === 'app' ? 'page' : null,
-      'data-focus': 'appentry', onclick: ctx.openApp }, icon('gear'), h('span', {}, h('b', {}, ctx.appTitle()), h('small', {}, ctx.appSub()))));
-    const groups = [...new Set(ctx.companions.map(me => groupOf(me.design)))];
+    const pageEntry = (view, key, sign, title, sub, open) => h('button', { type: 'button', class: 'appentry' + (ctx.state.view === view ? ' chosen' : ''), 'aria-current': ctx.state.view === view ? 'page' : null,
+      'data-focus': key, onclick: open }, icon(sign), h('span', {}, h('b', {}, title), h('small', {}, sub)));
+    app.replaceChildren(pageEntry('app', 'appentry', 'gear', ctx.appTitle(), ctx.appSub(), ctx.openApp),
+      ctx.openMake ? pageEntry('make', 'makeentry', 'plus', t('made.entry'), t('made.entrySub'), ctx.openMake) : '');
+    const gone = [...ctx.deletedRows()];
+    const goneBefore = me => {               // the deleted ones that stood before it (null: the rest)
+      const at = me ? gone.findIndex(one => !one.before(me)) : -1;
+      return gone.splice(0, at < 0 ? gone.length : at).map(deletedEntry);
+    };
+    const groups = [...new Set([...(gone.length ? ['Yours'] : []), ...ctx.companions.map(me => groupOf(me.design))])];
     const section = (title, extra, members) => h('section', { class: 'group', 'aria-label': title }, h('h3', {}, h('span', {}, title), extra),
-      h('div', { class: ctx.look.list === 'grid' ? 'tiles' : 'rows' }, members.map(entry)));
+      h('div', { class: ctx.look.list === 'grid' ? 'tiles' : 'rows' }, members));
     list.className = 'list' + (ctx.look.list === 'grid' ? ' grid' : '');
     list.replaceChildren(...groups.map(group => {
-      const members = named.filter(me => groupOf(me.design) === group);
+      const members = named.filter(me => groupOf(me.design) === group)
+        .flatMap(me => [...group === 'Yours' ? goneBefore(me) : [], entry(me)]);
+      if (group === 'Yours') members.push(...goneBefore(null));
       if (!members.length) return null;
       const everyoneIn = ctx.companions.filter(me => groupOf(me.design) === group), live = everyoneIn.filter(me => cast.includes(me)).length;
-      return section(groupName(group), h('span', { class: 'count' + (live ? ' live' : ''), title: t('groupCountTitle', { n: live, m: everyoneIn.length }) },
+      return section(groupName(group), everyoneIn.length === 0 ? null : h('span', { class: 'count' + (live ? ' live' : ''), title: t('groupCountTitle', { n: live, m: everyoneIn.length }) },
         t('groupCount', { n: live, m: everyoneIn.length })), members);
-    }).filter(Boolean), described.length ? section(t('foundInAbout'), null, described) : '',
+    }).filter(Boolean), described.length ? section(t('foundInAbout'), null, described.map(entry)) : '',
     named.length + described.length ? '' : nobody(onlyOn, query));
     const picks = [...list.querySelectorAll('.pick, .tile-pick')];
     const stop = picks.find(b => b.getAttribute('aria-current') === 'page') || picks[0];
@@ -122,14 +138,18 @@ export function createRoster(ctx) {
   }
   // (panel.js keeps the list's scroll position across redraws.)
   const pickOf = me => list.querySelector(`[data-focus="roster:${me.design.id}"]`);
+  // The entry of the page that is open, or where the Tab key lands when the list doesn't have it now (On screen, and
+  // it was taken off there; a search that doesn't find it).
+  function landing() {
+    const inList = pickOf(ctx.state.chosen) ?? list.querySelector('[tabindex="0"], .empty button');
+    return { app: app.firstElementChild, make: app.lastElementChild }[ctx.state.view] ?? inList ?? app.firstElementChild;
+  }
   return {
-    el, list, render,
+    el, list, render, landing,
     scrollTo(me) { pickOf(me)?.scrollIntoView({ block: 'nearest' }); },
-    // Puts the keyboard's focus on the entry of the page that is open, or where the Tab key lands
-    // when the list doesn't have it now (On screen, and it was taken off there).
+    // Puts the keyboard's focus there.
     focusChosen() {
-      const inList = pickOf(ctx.state.chosen) ?? list.querySelector('[tabindex="0"], .empty button');
-      const entry = (ctx.state.view === 'app' ? null : inList) ?? app.firstElementChild;
+      const entry = landing();
       entry.scrollIntoView({ block: 'nearest' });
       entry.focus({ preventScroll: true });
     },

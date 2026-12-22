@@ -6,6 +6,8 @@
 //     label: 'Burrows through the ground',
 //     travel: async (spot, g, from) => { ... },             // a way to get somewhere far
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)
+//     up: true,                                             // ... that only goes up (a tower tipping over onto a window)
+//     often: 1,                                             // ... that comes only now and then (6: as often as any other)
 //     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pests.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)

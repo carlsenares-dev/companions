@@ -7,7 +7,7 @@ import { buildCompanion, shapesOf } from './rig.js';
 import { blit, bounds } from './pixels.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
-import { hatHeight } from './outfits.js';
+import { hatHeight, clothesOf, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR } from './world.js';
 
 export const cast = [];
@@ -131,9 +131,11 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 // nor the hat it wears (its own, its skin's, or the nightcap while it sleeps).
 const rowsOf = me => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me);
 export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
-function hatAbove(me) {
-  const head = me.outfit.head !== 'none' ? me.outfit.head : me.look.wear?.head;
-  return head ? Math.max(0, hatHeight(head, me.pose.capDown) - (me.design.body.head?.top || 0)) : 0;
+export function hatAbove(me) {
+  const chosen = me.outfit.head !== 'none', head = chosen ? me.outfit.head : me.look.wear?.head;
+  const hat = head ? Math.max(0, hatHeight(head, me.pose.capDown) - (me.design.body.head?.top || 0)) : 0;
+  const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
+  return !chosen ? Math.max(hat, high) : hatted === undefined ? hat : Math.max(hatted + hat, high);
 }
 export const fits = (me, ledge, s = spotScale(me, { ledge })) => {
   const room = ledge.geom()?.room;
@@ -252,6 +254,7 @@ export function handPoint(me, arm) {
 // legs swinging as it sits, a light that blinks, a floater's bob. They're drawn as at one moment.
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
+export const idleIsHeld = () => idleHeld;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
 // whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried.
@@ -278,7 +281,7 @@ export function drawCompanion(me, now) {
   const eyes = me.pose.eyes === 'center' && me.gaze ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
   // What the skin wears: its hat when no other hat is on, its sunglasses while awake.
   const wear = look.wear;
-  const outfit = wear?.head && me.outfit.head === 'none' ? { ...me.outfit, head: wear.head } : me.outfit;
+  const outfit = wornNow(me, wear, now);
   const glasses = me.pose.glasses || (!!wear?.glasses && me.pose.eyes !== 'sleep');
   const rig = buildCompanion(look.design || me.design, { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape }, idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
   // Dug into the ground it's drawn lower and cut off at the surface.

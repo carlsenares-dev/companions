@@ -24,7 +24,9 @@ let window = WindowInUse(contentRect: size.offsetBy(dx: -4000, dy: -4000), style
 window.alphaValue = 0
 window.ignoresMouseEvents = true
 window.collectionBehavior = [.transient, .ignoresCycle]
-let web = WKWebView(frame: size)
+let settings = WKWebViewConfiguration()
+settings.websiteDataStore = .nonPersistent()   // (what a page saves is gone afterwards, as in the throwaway Chrome)
+let web = WKWebView(frame: size, configuration: settings)
 let unseen = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
 if web.responds(to: unseen), let set = web.method(for: unseen) {
   unsafeBitCast(set, to: (@convention(c) (AnyObject, Selector, Bool) -> Void).self)(web, unseen, false)

@@ -52,7 +52,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
           if (command === 'attach') {
             bridge.send = event => args.events.onmessage(event);
             for (const event of ${JSON.stringify(early)}) bridge.send(event);
-            return { companions: ${JSON.stringify(companions)}, width: 1200, height: 800,
+            return { companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
               debug: { log: true, freeze: true }, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;

@@ -13,7 +13,7 @@ import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { ACTIVITY, GATHERINGS } from '../engine/activity.js';
 import { SKINS, skinsFor, lookFor, holdSkins } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { wardrobe } from '../engine/outfits.js';
 import { SIZES, holdIdle, cast as onScreen } from '../engine/companion.js';   // (the engine's list; the runtime's is `cast` below)
 import { baseOf } from '../engine/travel.js';
 import { paintBubble } from '../engine/speech.js';
@@ -486,7 +486,7 @@ function install() {
     },
     // The outfits it can wear, by slot (only the slots it has).
     outfits: id => Object.fromEntries((instance(id).design.outfits || []).map(slot =>
-      [slot, Object.entries(OUTFITS[slot]).map(([key, label]) => ({ key, label }))])),
+      [slot, Object.entries(wardrobe(instance(id).design, slot)).map(([key, label]) => ({ key, label }))])),
     sizes: () => Object.keys(SIZES).map(Number).sort((a, b) => a - b).map(step => ({ step, label: SIZES[step] })),
     // Draws it, still, as big as fits, standing on the canvas's bottom edge (in its current looks).
     drawPortrait(canvas, id) { paintPortrait(canvas, instance(id)); },

@@ -7,9 +7,10 @@
 //
 // Nothing the log said before a check asked for something counts as its result: `mark` is where the
 // lines begin that do.
-import { absent, companionIn, declined, notOn, notOnScreen, notResting, notShown, offScreenSpells, settled, showMeResult, toPage, topsOf } from './log.mjs';
+import { STRINGS } from '../../../ui/strings.js';
+import { absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
 
-export const PARTS = ['start', 'windows', 'screen', 'travel', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'windows', 'screen', 'travel', 'life', 'rest'];
 export class NotTested extends Error {}
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
@@ -20,15 +21,16 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 // env:
 //   system        'macOS' or 'Windows'
 //   cast          cast.mjs castOf()
+//   skin          cast.mjs writeSkin(): a player skin's file, and the name and looks of its companion
 //   windows       windows.mjs openHelper(), and `screen` what it says about the screen
-//   startApp      (part, { settings, env }) → app.mjs startApp()
+//   startApp      (part, { settings, env, start }) → app.mjs startApp()
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
 //   clock         { now(), sleep(ms) }
 //   cpuLimit      percent of one processor core at rest
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, windows, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {} }) {
+export async function liveTest({ system, cast, skin, windows, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
@@ -48,7 +50,7 @@ export async function liveTest({ system, cast, windows, screen, startApp, pictur
   }
 
   // ---------- the running app ----------
-  let app = null, part = '', mark = 0, testsScreenEdges = [];
+  let app = null, part = '', mark = 0, testsScreenEdges = [], askedToQuit = false;
   const overlay = () => app.log.last('overlay', e => e.primary);
   const label = () => overlay()?.overlay;
   const where = () => app.log.last('where', e => e.overlay === label(), mark);
@@ -99,13 +101,47 @@ export async function liveTest({ system, cast, windows, screen, startApp, pictur
     return showMeResult(app.log.since(from), id, key, start);
   }
 
+  // The settings window opens, as from the tray. The app says itself which window it is
+  // (`{"kind":"panel","window":"win:2a"}`).
+  async function openSettings(opened = () => {}) {
+    const { from, entry } = await ask('the settings window opens', { do: 'openSettings' }, at => app.log.find(e => e.kind === 'panel' && e.window, at), 20000);
+    opened(entry.window);
+    await until('its page comes up', () => (app.log.find(e => e.kind === 'panel' && e.cast, from) ? null : 'it has not'), 30000);
+    return entry.window;
+  }
+  // Has a person's hand do something in the settings window (app/by-hand.js), and returns what its page says about it.
+  // A control that isn't there yet gets a few seconds to come, as a person would wait to see it.
+  async function byHand(command) {
+    const what = `the settings window: ${command.do} ${command.on ?? command.into ?? ''}`.trim(), end = now() + 5000;
+    for (;;) {
+      const { entry } = await ask(what, command, from => app.log.find(e => e.kind === 'settings_did' && e.does === command.do, from), 20000);
+      if (entry.done) return entry;
+      if (!entry.why.startsWith('there is no ') || now() > end) throw new Error(`${what}: ${entry.why}`);
+      await sleep(200);
+    }
+  }
+  // Quits, and waits until the app has ended as it should.
+  async function quit() {
+    if (app.exit) throw new Error(`it was gone already (${app.exit.why})`);
+    askedToQuit = true;
+    app.command({ do: 'quit' });
+    for (const end = now() + 15000; !app.exit && now() < end;) await sleep(50);
+    app.log.read();
+    if (!app.exit) throw new Error('it still ran 15 s after Quit');
+    if (app.exit.code !== 0) throw new Error(`it ended with ${app.exit.why}`);
+    if (!app.log.last('quit')) throw new Error('its log has no "quit" line');
+  }
+
   // One part: the app started afresh, its checks, and at the end a clean quit, a log without errors,
-  // everyone still there, and nobody drawn off the screen for long. `expected`: who has to be on screen.
+  // everyone still there, and nobody drawn off the screen for long. `expected`: who has to be on screen;
+  // `checks` may return who has to be there at the end instead. `options.start`: 2 when the app starts for
+  // the second time, with what it left the first time.
   async function run(name, expected, options, checks) {
     if (!only.includes(name)) return;
-    part = name; mark = 0; testsScreenEdges = [];
+    part = name; mark = 0; testsScreenEdges = []; askedToQuit = false;
     app = startApp(name, options);
-    const started = await check('the app starts, and everyone appears wholly on the screen', async () => {
+    const nth = options.start > 1 ? ` (start ${options.start})` : '';
+    const started = await check(`the app starts, and everyone appears wholly on the screen${nth}`, async () => {
       const line = () => app.log.last('started', e => overlay() && e.overlay === label());
       await until('the app started', () => (line() ? null : 'no overlay page reported that it started'), 60000);
       const missing = expected.filter(id => !line().companions.includes(id));
@@ -114,25 +150,18 @@ export async function liveTest({ system, cast, windows, screen, startApp, pictur
       const { width, height } = where();
       return `${expected.join(', ')} on ${width} x ${height}`;
     });
-    try { if (started) await checks(); } finally {
+    let atEnd = expected;
+    try { if (started) atEnd = await checks() ?? expected; } finally {
       await windows.closeAll();
       app.log.read();
-      const gone = absent(app.log.entries, expected);
-      await check('it quits cleanly', async () => {
-        if (app.exit) throw new Error(`it was gone already (${app.exit.why})`);
-        app.command({ do: 'quit' });
-        for (const end = now() + 15000; !app.exit && now() < end;) await sleep(50);
-        app.log.read();
-        if (!app.exit) throw new Error('it still ran 15 s after Quit');
-        if (app.exit.code !== 0) throw new Error(`it ended with ${app.exit.why}`);
-        if (!app.log.last('quit')) throw new Error('its log has no "quit" line');
-      });
+      const gone = absent(app.log.entries, atEnd);
+      if (!askedToQuit) await check(`it quits cleanly${nth}`, quit);
       await app.end();
-      await check('its log has no errors', async () => {
+      await check(`its log has no errors${nth}`, async () => {
         const errors = app.log.entries.filter(e => e.kind === 'error');
         if (errors.length) throw new Error(`${errors.length} errors, the first: ${String(errors[0].message).split('\n').slice(0, 3).join(' | ')}`);
       });
-      if (started) await check('everyone was there to the end, and nobody drawn off the screen for more than a moment', async () => {
+      if (started) await check(`everyone was there to the end, and nobody drawn off the screen for more than a moment${nth}`, async () => {
         if (gone.length) throw new Error(`${gone.join(', ')} went missing`);
         const spells = offScreenSpells(app.log.entries).filter(s => !testsScreenEdges.some(([a, b]) => s.from < b && s.to > a));
         if (spells.length) throw new Error(spells.slice(0, 4).map(s => `${s.id} for ${((s.to - s.from) / 1000).toFixed(1)} s, up to ${s.outside} px, ${s.resting ? `resting on ${s.on}` : 'on its way'}`).join('; '));
@@ -171,6 +200,163 @@ export async function liveTest({ system, cast, windows, screen, startApp, pictur
     await check('Bit says once how to find the settings', async () => {
       await until('the hint', () => (app.log.last('hint') ? null : 'nobody has said it'), 20000);
       return app.log.last('hint').text;
+    });
+  });
+
+  // ---------- a companion somebody makes ----------
+  // Four starts, each with what the one before left: only the first gets settings, and who is on screen is what the
+  // app saved. A file dropped on the settings window here is the page's own drop event with a file in it, so it
+  // shows everything from there on, not that the web view hands the page a file from the system.
+  const alone = { env: { COMPANIONS_DEBUG_APPS: '0' } }, renamed = { ...skin, name: 'Ada' }, again = { ...skin, name: 'Mila' };
+  const PAUSED = STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows'];
+  let mine = null, kept = false, named = skin, deleted = false;   // named: as it is kept by now
+  const files = () => app.made();
+  // Whether the folder has its file and no other, with the name and looks of `as`. Null when it has, else what is wrong.
+  function notKept(as) {
+    const there = files();
+    if (there.length !== 1 || there[0].id !== mine) return `the folder has ${there.map(f => f.id).join(', ') || 'no companion'}, not just ${mine}`;
+    const problem = notAsMade(there[0], as);
+    return problem && `in its file ${problem}`;
+  }
+  // It rests on the screen as `as` says, and is kept so.
+  const isThere = async (what, as) => {
+    await until(what, () => notResting(here(mine), where()) || notAsMade(here(mine), as), 60000);
+    const problem = notKept(as);
+    if (problem) throw new Error(`${what}: ${problem}`);
+    return `${as.name} (${mine}) on ${here(mine).on}`;
+  };
+  const isGone = () => (absent(app.log.entries, [mine]).length ? null : 'it is still on the screen');
+  const gone = async what => {
+    await until(what, isGone, 10000);
+    if (files().length) throw new Error(`${what}: the folder still has ${files().map(f => f.id).join(', ')}`);
+  };
+  const saysPaused = async () => (await byHand({ do: 'look' })).notices.includes(PAUSED);
+
+  await run('made', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) }, start: 1 }, async () => {
+    if (!await check('a skin file dropped on the settings window becomes a companion, saved and on its page there', async () => {
+      await openSettings();
+      const from = app.log.read();
+      await byHand({ do: 'drop', file: skin.file });
+      const saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved', from);
+      await until('it is saved', () => (saved() ? null : 'the app saved no companion'), 20000);
+      mine = saved().entry.id;
+      const problem = notKept(skin);
+      if (problem) throw new Error(problem);
+      for (const end = now() + 10000; ; await sleep(250)) {
+        const { title } = await byHand({ do: 'look' });
+        if (title === skin.name) break;
+        if (now() > end) throw new Error(`the settings window shows ${title}, not ${skin.name}`);
+      }
+      return `${skin.name} (${mine})`;
+    })) return;
+    kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
+    return kept ? ['bit', mine] : ['bit'];
+  });
+
+  if (kept) await run('made', ['bit', mine], { ...alone, start: 2 }, async () => {
+    await check('after a restart the same companion is there, with its name, its looks and its file', () => isThere('the app started again', skin));
+    await check('a new name is saved within a second when the settings window closes while it is typed', async () => {
+      await openSettings();
+      await byHand({ do: 'press', on: `roster:${mine}` });
+      const from = app.log.read();
+      app.command({ do: 'type', into: 'made:name', text: renamed.name }, { do: 'closeSettings' });
+      await until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+      const typed = () => app.log.find(e => e.kind === 'settings_did' && e.does === 'type', from)?.entry;
+      await until('the name is typed', () => (typed() ? null : "the window's page did not answer"), 5000);
+      if (!typed().done) throw new Error(`the name was not typed: ${typed().why}`);
+      const ms = () => savedAfter(app.log.since(from), 'type', mine);
+      await until('the new name', () => (ms() === null ? 'nothing was saved' : null), 5000);
+      const problem = notKept(renamed);
+      if (problem) throw new Error(problem);
+      named = renamed;
+      if (ms() > 1000) throw new Error(`it took ${ms()} ms`);
+      await until('the companion on the screen', () => notAsMade(here(mine), renamed), 10000);
+      return `${ms()} ms`;
+    });
+    await check('a name that is still being typed when the app quits is saved', async () => {
+      await openSettings();
+      await byHand({ do: 'press', on: `roster:${mine}` });
+      await byHand({ do: 'type', into: 'made:name', text: again.name });
+      if (!notKept(again)) throw new Error('it was saved before Quit already');
+      try { await quit(); } finally { if (!notKept(again)) named = again; }   // (saved, however the app ended)
+      const problem = notKept(again);
+      if (problem) throw new Error(problem);
+    });
+  });
+
+  if (kept) await run('made', ['bit', mine], { ...alone, start: 3 }, async () => {
+    await check('after another start it has its new name', () => {
+      if (named === skin) throw new NotTested('it was not renamed');
+      return isThere('the app started again', named);
+    });
+    const as = named;
+    let stopped = null;   // where it was when everyone stopped
+    const resume = () => ask('Resume', { do: 'pause' }, from => app.log.find(e => e.kind === 'paused' && !e.paused, from), 5000);
+    await check('Pause stops everyone where they are, and the open settings window says so', async () => {
+      await openSettings();
+      if (await saysPaused()) throw new Error('the settings window says so before');
+      // (On its way somewhere, so that stopping shows. Asked again when it was there already.)
+      for (let times = 1; !stopped; times++) {
+        app.command({ do: 'showMe', id: mine, key: 'far' });
+        await until('it was sent somewhere', () => (here(mine)?.moving ? null : 'it never set off'), 60000);
+        await ask('Pause', { do: 'pause' }, from => app.log.find(e => e.kind === 'paused' && e.paused, from), 5000);
+        await until('Pause', () => (where()?.paused ? null : 'the overlay is not paused'), 5000);
+        if (here(mine)?.moving) stopped = here(mine);
+        else {
+          await resume();
+          if (times === 5) throw new NotTested('it was never on its way when everyone stopped');
+        }
+      }
+      const from = app.log.entries.indexOf(where()), lines = () => app.log.since(from).filter(e => e.kind === 'where' && e.overlay === label());
+      if (!await saysPaused()) throw new Error('the settings window does not say that everyone is paused');
+      await sleep(4000);
+      // (The page of a hidden overlay may be let to say something only now and then.)
+      await until('while everyone is paused', () => (lines().length < 3 ? 'the log stopped saying where anyone is' : null), 30000);
+      const problem = notStill(lines(), ['bit', mine]);
+      if (problem) throw new Error(problem);
+      return `${as.name} on its way at ${stopped.x},${stopped.y}`;
+    });
+    await check('Resume lets them go on, and the settings window says nothing more', async () => {
+      if (!stopped) throw new NotTested('nobody was stopped on the way');
+      await resume();
+      await until('it goes on', () => (where()?.paused ? 'the overlay is still paused' : notResting(here(mine), where())), 60000);
+      const { x, y, on } = here(mine), far = Math.round(Math.hypot(x - stopped.x, y - stopped.y));
+      if (await saysPaused()) throw new Error('the settings window still says that everyone is paused');
+      return `${far} px further, on ${on}`;
+    });
+    const remove = async () => {
+      await byHand({ do: 'press', on: `roster:${mine}` });
+      await byHand({ do: 'press', on: 'made:delete' });
+      await gone('it was deleted');
+    };
+    deleted = await check('deleted in the settings window, it is gone from the screen and from the folder', remove);
+    if (!deleted) return ['bit'];
+    const back = await check('Undo brings it back as it was', async () => {
+      await byHand({ do: 'press', on: `undo:${mine}` });
+      return isThere('it was brought back', as);
+    });
+    if (back) deleted = await check('deleted again, it is gone again', remove);
+    else deleted = !files().length;
+    return ['bit'];
+  });
+
+  if (kept) await run('made', ['bit'], { ...alone, start: 4 }, async () => {
+    await check('a deleted companion is not back after a restart', async () => {
+      if (!deleted) throw new NotTested('it was not deleted');
+      await gone('the app started again');
+    });
+    await check('a change made just before Quit is saved, with the settings window open, and the app ends', async () => {
+      await openSettings();
+      await byHand({ do: 'press', on: 'roster:bit' });
+      const from = app.log.read(), size = 1, sizeIn = () => JSON.parse(app.settings()['companion.bit'] ?? '{}').size;
+      await byHand({ do: 'press', on: `size:${size}` });
+      // (An overlay heard of it, so the app has it. It writes its file half a second later.)
+      const told = () => app.log.find(e => e.kind === 'host' && e.event === 'stored' && e.key === 'companion.bit', from)?.entry;
+      await until('its new size', () => (told() ? null : 'the companions never heard of it'), 5000);
+      const before = sizeIn() === size;
+      await quit();
+      if (sizeIn() !== size) throw new Error(`the file has the size ${sizeIn()}, not ${size}`);
+      return before ? 'it was in the file before Quit already' : `Quit ${Math.round(app.log.last('quit').t - told().t)} ms after the change, which was not in the file yet`;
     });
   });
 
@@ -213,14 +399,8 @@ export async function liveTest({ system, cast, windows, screen, startApp, pictur
     });
     await windows.closeAll();
 
-    // The app says itself which window its settings are (`{"kind":"panel","window":"win:2a"}`).
     let own = null;
-    await check('the settings window opens', async () => {
-      const { from, entry } = await ask('the settings window opens', { do: 'openSettings' }, at => app.log.find(e => e.kind === 'panel' && e.window, at), 20000);
-      own = entry.window;
-      await until('its page comes up', () => (app.log.find(e => e.kind === 'panel' && e.cast, from) ? null : 'it has not'), 30000);
-      return own;
-    });
+    await check('the settings window opens', () => openSettings(window => { own = window; }));
     const onSettings = await check('a companion can stand on the settings window', async () => {
       if (!own) throw new NotTested('it did not open');
       await until('the settings window is open', () => (inWorld(own) ? null : `it (${own}) is not in the companions' world, so nobody can stand on it`), 5000);
