@@ -630,14 +630,17 @@ and other Spaces), the foreground one first, at most 1,500 elements or 30 ms per
 
 ## The installer and updates
 
-`npm run build` makes the installer, `src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe`
-(about 2.3 MB; under `CARGO_TARGET_DIR` if that is set), and its updater signature (`.sig`). Signing
-needs the updater's private key in the environment; without it, `--no-sign` makes the installer
-alone:
+`npm run build -- --no-sign` makes the installer,
+`src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe` (about 2.3 MB; under
+`CARGO_TARGET_DIR` if that is set). Without `--no-sign` the build also makes its updater signature
+(`.sig`) and needs a private key for it in the environment. Never give it the real one: a build runs the
+code of every crate and package, which could read it (Releasing, below, says how a release is
+signed). To try updates on your own computer, make a key and build with its public half:
 
 ```sh
-TAURI_SIGNING_PRIVATE_KEY=<the key file's path or contents> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> npm run build
-npm run build -- --no-sign
+npx tauri signer generate -w <a new file>
+TAURI_SIGNING_PRIVATE_KEY=<that file> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> \
+  npm run build -- --config '{"plugins":{"updater":{"pubkey":"<the contents of the new .pub file>"}}}'
 ```
 
 On macOS, `npm run build -- --target universal-apple-darwin` makes one app for Apple silicon and
@@ -646,7 +649,7 @@ Intel (once: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`), in
 update `macos/Companions.app.tar.gz` (6 MB) with the `.sig`, and the disk image
 `dmg/Companions_<version>_universal.dmg` (6 MB: the app and a link to Applications, side by side).
 About 2 minutes from nothing on a recent MacBook, 1 minute after a change; Finder opens the disk
-image for a moment to arrange its window. Without the updater's key, `--no-sign` skips both signatures, the
+image for a moment to arrange its window. Without a key for the update, `--no-sign` skips both signatures, the
 updater's and the code signature; `--config '{"bundle":{"createUpdaterArtifacts":false}}'`
 instead leaves out only the update and its `.sig`. The code signature depends on what the build
 finds:
@@ -657,13 +660,11 @@ finds:
   Anyway).
 - **A Developer ID in the Keychain:** `APPLE_SIGNING_IDENTITY="Developer ID Application: <name>
   (<team ID>)"` (`security find-identity -v -p codesigning` lists it). With notarization
-  credentials as well (below), Tauri notarizes the app and staples the ticket to it.
-- **The release workflow** (Releasing, below): the certificate comes from the secrets
-  (`APPLE_CERTIFICATE`, the .p12 in base64, and `APPLE_CERTIFICATE_PASSWORD`; Tauri imports it into
-  a temporary keychain), notarization from an App Store Connect API key (`APPLE_API_ISSUER`,
-  `APPLE_API_KEY`, and `APPLE_API_KEY_PATH`, the .p8 file) or an Apple ID (`APPLE_ID`,
-  `APPLE_PASSWORD`, an app-specific password, and `APPLE_TEAM_ID`). Tauri notarizes and staples the
-  app; the workflow then notarizes and staples the disk image around it.
+  credentials as well (Tauri's `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`), Tauri
+  notarizes the app and staples the ticket to it.
+- **The release workflow** (Releasing, below) builds with `--no-sign`. `scripts/release-mac.mjs`
+  signs the finished app in another job, with the certificate in a keychain of its own, has it
+  notarized with an App Store Connect API key, and makes the update and the disk image from it.
 
 No entitlements: the pages' JavaScript runs in WebKit's own processes, so the hardened runtime
 needs no exception for it, and the app uses nothing else the runtime guards (camera, microphone,
@@ -728,27 +729,96 @@ location, Apple events to other apps).
 
 ## Releasing
 
-1. Set the version: `npm run set-version -- 0.2.0` writes it into `package.json`,
-   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
-   fails if they disagree). Commit.
-2. Tag that commit `v0.2.0` and push the tag. The **Release desktop app** workflow
-   (`.github/workflows/release-desktop.yml`) checks that the tag is the version and creates a draft
-   release `v0.2.0`. Then, on Windows and macOS at the same time, it runs `npm test`, builds and
-   signs, and attaches the Windows installer, the macOS disk image and each system's update with
-   its `.sig`; last, it writes `latest.json` from both (`scripts/latest-json.mjs`) and attaches it.
-   It can also be started by hand (Actions > Release desktop app > Run workflow) on a branch;
-   publishing that draft then creates the tag on the commit it built. Run again for the same
-   version, it attaches to the same draft.
-3. Try the installer and the disk image from the draft, then publish the draft. Installed copies
-   install it within a few hours, at their next quiet moment.
+Whoever has the updater's private key can update every installed copy, and nobody can take it back.
+So the release workflow (`.github/workflows/release-desktop.yml`, **Release desktop app**) builds
+without any secret, and signs in other jobs that run none of the app's code. The first release needs the
+settings below; then each one goes like this:
 
-- The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents)
-  and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- **For macOS, five more** once the Apple Developer ID exists (below). Without them the Mac app is
-  signed ad hoc and not notarized: the workflow says so in its log (a warning), and the draft's
-  text tells people how to open it anyway (Privacy & Security > Open Anyway). With them it is
-  signed with the Developer ID, and the app and the disk image are notarized and stapled, so it
-  opens without any question.
+1. **Try it.** Run a trial of the commit (below) when the app's build or the workflow has changed.
+2. **The version.** `npm run set-version -- 0.2.0` writes it into `package.json`,
+   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
+   fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
+   becomes a prerelease: installed copies don't update to it.
+3. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
+   Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
+4. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
+   deployments > `release` > Approve and deploy. Look first whether it is the run you started, on
+   the commit you meant. This is the only moment the updater's key is used. (Other runs wait until
+   this one is done, or its approval refused.)
+5. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
+   disk image, the `.app.tar.gz` Macs update from, the signatures (`.sig`) of the installer and of that
+   one, and `latest.json`. It has checked them as an installed copy will. Install the first two.
+6. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
+   within a few hours, at their next quiet moment. A published release is never changed: what is wrong
+   with it is put right by the next version.
+
+What the jobs do, one after the other:
+
+- **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
+  has a tag on another commit or a published release, a secret or an environment that isn't kept as below
+  (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
+- **build** runs `npm test` and builds on Windows and macOS, unsigned
+  (`scripts/release-build.mjs` takes what it built).
+- **mac** signs the Mac app and has Apple notarize it, then makes the update and the disk image from
+  it (`scripts/release-mac.mjs`; the environment `release-apple`).
+- **publish** signs both updates (`scripts/release-sign.mjs`; the environment `release`), checks them
+  with the public key inside the app and writes `latest.json` (`scripts/latest-json.mjs`), makes the
+  draft and checks what comes back from GitHub (`scripts/release-draft.mjs`).
+
+**The settings**, once, in the public repository. They are what keeps the keys safe: a workflow on any
+branch can ask for an environment, and only the environment says no.
+
+1. **Nothing at the top.** Settings > Secrets and variables > Actions: none of the seven secrets below is a
+   repository secret, nor one of the organization. Every workflow on every branch could read it there.
+2. **The environment `release`** (Settings > Environments > New environment):
+   - Required reviewers: whoever may release. "Prevent self-review" stays off if that is one person.
+   - "Allow administrators to bypass configured protection rules": off.
+   - Deployment branches and tags > Selected branches and tags: the branch `main` and the tag `v*`,
+     nothing else.
+   - Environment secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. With the CLI the key stays off the screen:
+     `gh secret set TAURI_SIGNING_PRIVATE_KEY --env release < <the key file>`.
+3. **The environment `release-apple`:** the same branch and tag, no reviewers needed. Its secrets, all
+   five once there is a Developer ID (below), none before: `APPLE_CERTIFICATE`,
+   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`.
+4. **The tags** (Settings > Rules > Rulesets > New tag ruleset): active, for `v*`, with Restrict
+   creations, updates and deletions; only the maintainer's role may bypass it. A tag brings its own
+   copy of the workflow, so whoever can push one can ask for the environments.
+5. **`main`** takes changes only through pull requests with green tests (a branch ruleset), for the
+   same reason.
+6. **Immutable releases** (Settings > General > Releases > Enable release immutability): a published
+   release's files and tag can't be exchanged.
+
+GitHub makes an environment that doesn't exist by itself, empty and open to every branch, when a
+workflow asks for it. So make both before the first run; **check** looks at them every time, and at 1.
+
+**A trial** builds, signs and checks everything without a release and without the real key: Actions >
+Release desktop app > Run workflow, any branch, "trial" ticked (or `gh workflow run
+release-desktop.yml --ref <branch> -f trial=true`). It makes a key of its own, and an app of its own
+too, CompanionsTrial, with settings of its own, which can be installed beside Companions and looks for
+updates only on its own computer. It asks for no environment, so nobody has to approve it. It also
+proves that four wrong releases are refused: signed with another key, changed after signing, signed for
+another version, and without the Mac (`scripts/release-trial.mjs`). The result is the run's artifact
+`trial-release-<attempt>`, for three days. What it can't show is what needs the real thing: Apple's
+answer and the draft. In a trial **check** only warns about the environments.
+
+**When a run stops halfway**, its red job says why. Nothing is public before you publish the draft.
+
+- **Start again with "Re-run all jobs"**, never "Re-run failed jobs": that would put files of two
+  attempts into one release, and stops itself for that reason.
+- **A draft called "INCOMPLETE, delete: Companions v0.2.0"** is one whose files didn't all arrive, or
+  didn't come back as they were sent. Delete it on its page, then re-run all jobs. The tag stays.
+- **A draft of this version is in the way**, from an earlier run: nothing is added to it. Delete it, then
+  re-run all jobs.
+- **The draft can't be made**, "Not Found" or "Resource not accessible": probably a file in
+  `.github/workflows/` has changed on `main` since the commit, and GitHub's token may not release that
+  one any more. Release a newer commit.
+- **The commit itself was wrong:** set a new version. A version's tag is never moved.
+- **"signed with another key"**: `TAURI_SIGNING_PRIVATE_KEY` isn't the one that belongs to `pubkey`
+  in `tauri.conf.json`. Put the right one in; never change `pubkey` to fit.
+
+**To keep in mind:**
+
 - **Keep a backup of the private key and its password**, outside the repository. Installed copies
   accept only updates signed with that key: if it is lost, they can never update again, and
   everyone has to download a new installer by hand.
@@ -756,12 +826,23 @@ location, Apple events to other apps).
   release. Keep the desktop release the latest one: publish any other release (a website bundle,
   say) as a pre-release or with "Set as the latest release" unticked (`gh release create
   --latest=false`).
+- **Without the Developer ID** the Mac app is signed ad hoc and not notarized: the workflow says so (a
+  warning), and the draft's text tells people how to open it anyway (Privacy & Security > Open
+  Anyway). With it, the app and the disk image are notarized and stapled, so it opens without any question.
 - The installer isn't code-signed yet, so Windows SmartScreen warns about it ("More info", "Run
   anyway"). Code signing (Windows, macOS) is separate from the updater's signature, which is always
   required.
 
 **The Developer ID for macOS** needs a membership in the Apple Developer Program. Only the
-account holder can make the certificate. On a Mac:
+account holder can make the certificate.
+
+**Decide first whose name it shows.** The certificate's name and team ID are in every signed app
+and disk image, for good: whoever has one can read them (`codesign -dvv`). For a person's membership that is the
+person's legal name, for an organization's the organization's. Without a decision by the account
+holder no certificate goes into the environment, and releases stay signed ad hoc. (The workflow's
+log shows neither.)
+
+On a Mac:
 
 1. **The certificate.** Keychain Access > Certificate Assistant > Request a Certificate From a
    Certificate Authority: your email, the name "Companions Developer ID", "Saved to disk". That
@@ -779,16 +860,14 @@ account holder can make the certificate. On a Mac:
    request access), the name "Companions notarization", access **Developer**, Generate. Download
    `AuthKey_<key ID>.p8` (only possible once). The secrets: `APPLE_API_ISSUER` is the Issuer ID
    above the table, `APPLE_API_KEY` the key's Key ID, `APPLE_API_PRIVATE_KEY` the whole .p8 file
-   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize. (An
-   Apple ID works instead: `APPLE_ID`, `APPLE_PASSWORD`, an app-specific password from
-   account.apple.com, and `APPLE_TEAM_ID` from the membership page.)
-4. **The secrets.** GitHub > the repository > Settings > Secrets and variables > Actions > New
-   repository secret, once for each of the five (or `gh secret set APPLE_CERTIFICATE` and paste).
+   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize.
+4. **The secrets.** All five into the environment `release-apple` (Settings > Environments), not into
+   the repository's secrets, or `gh secret set APPLE_CERTIFICATE --env release-apple` and paste.
 5. **Check** the next release's disk image: on another Mac, download it from the draft, open it and
    start Companions from Applications; no question appears. `spctl -a -vv -t open --context
    context:primary-signature Companions_<version>_universal.dmg` and `spctl -a -vv
    /Applications/Companions.app` both say `source=Notarized Developer ID`. Apple's very first
-   notarization can take longer than usual; the job waits up to its hour.
+   notarization can take longer than usual; the job waits up to an hour for each of the two.
 
 ## Debug switches
 
@@ -988,8 +1067,13 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   the website's favicon; `--template` prints the menu bar's one-color rows for `macos/mod.rs`.
   `tests/icons.test.mjs` checks the files match the drawing. The Windows tray takes the .ico's
   picture for the screen's small icon size (`tray.rs`), so it stays sharp.
-- `scripts/latest-json.mjs`: the release's `latest.json` from its updater signatures (the release
-  workflow; tested in `tests/latest-json.test.mjs`).
+- A release's scripts, for the release workflow: `scripts/verify-update.mjs` (is this update one an
+  installed copy takes?) and `latest-json.mjs`, which checks every update with it first;
+  `release-files.mjs` (which files a release has, and how they go from job to job),
+  `release-check.mjs`, `release-build.mjs`, `release-mac.mjs`, `release-sign.mjs`, `release-draft.mjs` and
+  `release-trial.mjs`, one for each thing a job does (Releasing, above). Each has its tests in `tests/`, with
+  keys, files and a GitHub made up in `tests/release-fixtures.mjs`; `tests/release-workflow.test.mjs`
+  reads the workflow itself: which job gets which secret, and what else runs there.
 - `src-tauri/src/geometry.rs`: the one rectangle type.
 - `capabilities/overlay.json` and `capabilities/settings.json` allow each page only the commands
   it uses.
