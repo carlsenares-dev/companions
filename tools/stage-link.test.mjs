@@ -159,6 +159,71 @@ test('drop: what is on its way doesn\'t come any more, and the one that is there
   assert.deepEqual([designs(), said.at(-1)], [['First', 'Next'], `shown ${n}`]);
 });
 
+// A move that is asked for with a design. played(): what went out, with the design it went out for. how: what each was answered.
+function asking(t) {
+  const box = open(t), how = [];
+  return { ...box, how, played: () => box.frames.at(-1).got.filter(m => m.type === 'play').map(m => `${m.key} ${m.design}`),
+    ask(key, name, more) { const design = name ? box.stage.show({ name, ...more }) : box.frames.length && 1; box.stage.play(key, { design }).then(({ played, reason }) => how.push(played || reason)); return design; } };
+}
+test('a move for a design goes out once, when that is there, and at once when it is there already', async t => {
+  const { ask, how, played, first, say, pass } = asking(t);
+  await first();
+  ask('hop');
+  assert.deepEqual(played(), ['hop 1'], 'it is there');
+  await say('played', { call: 1, played: true, reason: null });
+  assert.deepEqual(how, [true]);
+  const n = ask('hop', 'Second');
+  await pass(200);
+  assert.deepEqual(played(), ['hop 1'], 'on its way');
+  await say('shown', { design: n }); await say('shown', { design: n });   // (the second time because it wears something)
+  assert.deepEqual(played(), ['hop 1', `hop ${n}`]);
+});
+
+test('... after a rest and in a frame that had to be loaded again too', async t => {
+  const { stage, ask, how, played, first, lost, say, pass } = asking(t);
+  await first();
+  stage.rest(true);
+  ask('hop', 'Second'); await pass(400);
+  assert.deepEqual([played(), how], [[], []]);
+  stage.rest(false); await pass(200); await say('shown', { design: 2 });
+  assert.deepEqual(played(), ['hop 2']);
+  await lost();
+  ask('far', 'Third');
+  await say('ready'); await say('shown', { design: 2 }); await pass(200);
+  assert.deepEqual(played(), [], 'the one before is back, not the one it is for');
+  await say('shown', { design: 3 });
+  assert.deepEqual([played(), how], [['far 3'], ['paused']]);   // (the first was asked for in the frame that is gone)
+});
+
+test('... an older one is dropped: by a newer design, by drop(), and when its design is refused or fails', async t => {
+  const { stage, ask, how, played, designs, first, say, pass } = asking(t);
+  await first();
+  // Three quick ones: only the last is sent, and hops.
+  for (const name of ['Second', 'Third', 'Fourth']) ask('hop', name);
+  await pass(400);
+  assert.equal(designs().at(-1), 'Fourth');
+  await say('shown', { design: 2 }); await say('shown', { design: 4 });
+  assert.deepEqual([played(), how.splice(0)], [['hop 4'], ['dropped', 'dropped']]);
+  // One that is in the frame when a newer one comes that nothing was asked for with.
+  ask('hop', 'Fifth'); await pass(200);
+  stage.show({ name: 'Undone' });
+  await say('shown', { design: 5 }); await pass(200); await say('shown', { design: 6 });
+  ask('hop', 'Seventh'); await pass(200); stage.drop(); await say('shown', { design: 7 });
+  ask('hop', 'Eighth', { refuse: true }); await pass(200);
+  ask('hop', 'Ninth'); await pass(200); await say('failed', { design: 9, key: null, text: '', empty: false }); await say('shown', { design: 7 });
+  ask('hop', 'Tenth'); await pass(200); await say('refused', { design: 10 });
+  assert.deepEqual([played(), how.splice(0)], [['hop 4'], Array(5).fill('dropped')]);
+  ask('hop'); await pass(50);
+  assert.deepEqual(how.splice(0), ['dropped'], 'for a design that was there before');
+  // Two for the same one: the last.
+  const n = ask('hop', 'Eleventh'); stage.play('far', { design: n }); await pass(200); await say('shown', { design: n });
+  assert.deepEqual([played(), how.splice(0)], [['hop 4', `far ${n}`], ['replaced']]);
+  ask('hop', 'Twelfth'); await pass(200);
+  stage.destroy();
+  await say('shown', { design: n + 1 }); await pass(50);
+  assert.deepEqual([played().length, how], [2, ['paused', 'paused']], 'closed, none comes any more');
+});
+
 test('closed while it tells of a failure, it says nothing after that', async t => {
   const box = open(t), { stage, said, first, say } = box;
   await first();

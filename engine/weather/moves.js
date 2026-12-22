@@ -1,29 +1,22 @@
-// What companions do when it snows, each of them with the body it has. Once in a snowfall it catches a flake: it notices the first ones,
+// What companions do when it snows. So far one thing, which everybody has: catching a flake. It notices the first ones,
 // looks up and holds out a hand, a flake of its own sinks onto it, twinkles gold and is gone, and it hops for joy. About
 // two and a half seconds.
 //
 // Where it catches it goes by its body (catcher): on a hand with nothing in it that isn't up already; without one on its nose, if it has one; else
 // on top of its head or of the hat it wears, stretching up to it. Upside down without hands it gets it in the face.
 //
-// And where it stands in snow it plays with it now and then (thingsInSnow): a ball thrown up that comes down on its own head, or a snowball
-// fight with a friend that stands in it too. Both are in abilities/snowballfight.js; the Snowman plays them all year round.
-//
 // Once begun it needs nothing of the weather's, so it ends as ever when the snow is switched off meanwhile.
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
-import { handPoint, setShape, pulse } from '../companion.js';
+import { handPoint, pointOf, setShape, pulse } from '../companion.js';
 import { armOf, armsKind, soleArm } from '../arms.js';
 import { props } from '../stage.js';
-import { hooks, happyHop, spots } from '../acts.js';
-import { can } from '../catalog.js';
-import { baseOf, travelTo } from '../travel.js';
-import { aloft } from '../wander.js';
+import { happyHop } from '../acts.js';
 import { ownPart, mouthOf } from '../abilities/anybody.js';
 import { headPoint } from '../abilities/headglow.js';
-import { crown } from '../abilities/ontop.js';
-import { sameSurface } from '../abilities/company.js';
-import { fight, fightDue, practise, rival } from '../abilities/snowballfight.js';
+import { bodyPoint } from '../abilities/snooze.js';
+import { topAt } from '../abilities/ontop.js';
 import { speck } from '../abilities/twinkle.js';
 import { SPARKS } from '../abilities/gilded.js';
 import { SNOW_WEATHER } from './snow.js';
@@ -117,6 +110,18 @@ function freeHand(me, body, side) {
   return free.length < 2 ? free[0] ?? null : chance(0.5) ? 'L' : 'R';
 }
 
+// The top of its head, in the middle, as it is drawn now, with all it has on there: a crest, a pirate's hat of its skin's,
+// a hat it wears.
+function crown(me) {
+  const { body } = me.look?.design || me.design, { art, head } = (me.view === 'side' && body.side?.art && body.side) || body;
+  if (!art) return topAt(me, 0);                           // (a plain block of a body, Clawd's, has no drawing in which to look for a place)
+  const c = head ? (head.cols[0] + head.cols[1]) / 2 : (art[0].length - 1) / 2;
+  const col = (pointOf(me, [c, 0]).x - me.x) / me.s - 0.5, { px, top } = me.rig;
+  let row = Infinity;
+  for (const [x, y] of px) if (Math.abs(x - col) <= 1 && y < row) row = y;
+  return bodyPoint(me, [c, (row < Infinity ? (row - top) * art.length / me.shape.bh : 0) - 0.5]);
+}
+
 // A flake of its own coming down onto at(), swaying less and less, where it lies until `twinkle` (0 to 1) makes it a gold
 // sparkle that grows and is gone. It is a prettier one than the weather's others: a little star.
 const STAR = [[0, -2], [0, -1], [0, 1], [0, 2], [-1, 0], [1, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -148,36 +153,4 @@ function drawFlake(to, s, k, sway, twinkle) {
     dot(0, 0, SPARKS[0]);
   }
   ctx.globalAlpha = 1;
-}
-
-// ---------- in the snow ----------
-const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how it is on a surface to play there; what is left between two that fight (its pixels)
-const standsInIt = me => UPRIGHT.has(me.anchor?.rest) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
-
-// Who would have a snowball fight with it: the nearest one free that stands in the snow on the same surface, not right beside it.
-const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && sameSurface(me, o) && standsInIt(o)
-  && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s);
-
-// When each may do something in the snow by itself again: now and then, not all the time while it lies there.
-const again = new WeakMap();
-const enough = me => again.set(me, clockNow() + rand(...SNOW_WEATHER.playing.again));
-
-// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`. `fights`: whether
-// there may be one now; began() hears of it when there is.
-export function thingsInSnow(me, share, fights, began) {
-  if (!standsInIt(me) || clockNow() < again.get(me)) return [];
-  const friend = fights && fightDue() && friendFor(me), part = friend ? share / 2 : share;
-  const up = g => { enough(me); return practise(g); };
-  return [['weather', part, up, 1.3], ...(friend ? [['weather', part, g => {
-    if (!fight(me, friend, { inSnow: true })) return up(g);
-    enough(me); enough(friend); began();
-  }, 2]] : [])];
-}
-
-// Asked to (Show me): a fight if there is snow and somebody for it, else a ball in the air, also without any snow.
-export async function playInSnow(g) {
-  const { me } = g;
-  if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // (from up in the air down onto something first)
-  const friend = standsInIt(me) && friendFor(me);
-  if (!friend || !fight(me, friend, { inSnow: true })) await practise(g);
 }

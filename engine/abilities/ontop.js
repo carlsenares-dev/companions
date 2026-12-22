@@ -4,9 +4,8 @@
 // highest at that spot (hat and all), as it was last drawn, so they rise and fall with it as it
 // breathes and lies down. Not an ability itself.
 
-import { cast, pointOf } from '../companion.js';
+import { cast } from '../companion.js';
 import { cellPoint } from './heads.js';
-import { bodyPoint } from './snooze.js';
 
 // The top of a companion's drawing at `at` of its width from its middle (-1 its left end, 1 its
 // right), on screen: { x, y }, or null while it isn't drawn.
@@ -43,16 +42,4 @@ export function headTop(me) {
   const q = cellPoint(me, head ? [(head.cols[0] + head.cols[1]) / 2, head.top] : [art[0].length / 2, 0]);
   const hat = me.rig && me.rig.seatTop < me.rig.top;
   return { x: q.x, y: hat ? me.y - me.jump + me.bob + me.rig.seatTop * s : q.y - s / 2 };
-}
-
-// The top of its head, in the middle, as it is drawn now, with all it has on there: a crest, a pirate's hat of its skin's,
-// a hat it wears. (For any body, turned with it; null for a plain block of a body that isn't drawn.)
-export function crown(me) {
-  const { body } = me.look?.design || me.design, { art, head } = (me.view === 'side' && body.side?.art && body.side) || body;
-  if (!art) return topAt(me, 0);                           // (a plain block of a body, Clawd's, has no drawing in which to look for a place)
-  const c = head ? (head.cols[0] + head.cols[1]) / 2 : (art[0].length - 1) / 2;
-  const col = (pointOf(me, [c, 0]).x - me.x) / me.s - 0.5, { px, top } = me.rig;
-  let row = Infinity;
-  for (const [x, y] of px) if (Math.abs(x - col) <= 1 && y < row) row = y;
-  return bodyPoint(me, [c, (row < Infinity ? (row - top) * art.length / me.shape.bh : 0) - 0.5]);
 }

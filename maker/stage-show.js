@@ -15,11 +15,12 @@ import { ability } from '../engine/abilities.js';
 import { loadDesigns } from '../engine/designs.js';
 import { STILL } from '../engine/activity.js';
 import { later } from '../engine/clock.js';
-import { rand } from '../engine/core.js';
-import { drawCompanion, holdIdle, makeCompanion } from '../engine/companion.js';
+import { Cancelled, rand, wait } from '../engine/core.js';
+import { applyRest, drawCompanion, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
+import { arrive, fallDown, hopTo } from '../engine/travel.js';
 import { createStageWorld, fitStage, measure, roomFor, sizesFor } from './stage-world.js';
 
 const ID = 'stage';                                            // the companion's id in here, whatever its design says
@@ -29,6 +30,7 @@ const TOUR = [{ key: 'far', floor: true }, { key: 'far', floor: true }, { key: '
 const PAUSE = [1600, 3400];                                    // ms between two of them
 const AGAIN = 350;                                             // ms after a new design until the tour goes on
 const SHUT = 260;                                              // ms its eyes are shut when it's asked to blink
+const HOP = 'hop', RISES = 160;                                // besides the Show me keys: once on the spot; ms from sitting to that
 const NOTHING = 4000;                                          // ms until it looks again, when none of them can be played
 const TRIES = 2;                                               // other places on the floor where a move is tried that came to nothing
 // Who comes for a game or a fight that needs another: someone who can take the other part. (Its own things name
@@ -44,7 +46,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
   let current = null, good = null;                             // { n, design, notes, shown, off, broken }: on the stage, and the last good one
   let next = null, back = null, working = null;                // a design that came, one to bring back, and the work on them
   let resting = false, calm = false, tourWanted = null, asked = false, gone = false;
-  let playing = null, turns = 0;                               // the Show me under way
+  let playing = null, turns = 0;                               // the Show me under way (or HOP), and how many aren't over
   let ticket = 0, at = 0;                                      // whose turn it is, and where the tour is
 
   const me = () => runtime?.inspect.all[ID];
@@ -95,7 +97,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
     sizes = sizesFor(view().unit);
     world.set(view(), { floor: { x1: 0, x2: view().width, y: view().height }, shelves: [] });
     runtime = await createRuntime({ canvas, world, clock, designs: { [ID]: { ...entry.design, id: ID } },
-      options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never' } });
+      options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
     current = entry;
     runtime.on('change', change => {
@@ -207,7 +209,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
     const answer = (played, reason = null) => tell('played', { call, played, reason });
     if (resting) return answer(false, 'paused');
     if (gone || !onStage()) return answer(false, 'empty');
-    if (!keys().includes(key)) return answer(false, 'unknown');
+    if (key !== HOP && !keys().includes(key)) return answer(false, 'unknown');
     if (current.broken.has(key)) return answer(false, 'failed');
     if (!roomFor(fit, me(), key)) return answer(false, 'room');
     const mine = ++ticket;
@@ -219,7 +221,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       if (mine !== ticket) { if (!gone) answer(false, 'replaced'); return; }   // (something else was asked for while the friend came)
       for (let tries = 0; ; tries++) {
         world.offer();
-        result = await runtime.showMe.play(ID, key, partner ? { with: partner } : {});
+        result = key === HOP ? await hop() : await runtime.showMe.play(ID, key, partner ? { with: partner } : {});
         if (result.reason !== 'nothing' || tries === TRIES || mine !== ticket) break;
         keepLow();
         await runtime.showMe.play(ID, 'far');
@@ -227,10 +229,32 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       }
     } catch (e) { result = { played: false, reason: 'partner' }; console.error(e); }
     if (gone) return;
-    answer(result.played, result.reason);
+    if (result.played && mine !== ticket) answer(false, 'replaced'); else answer(result.played, result.reason);
     if (mine !== ticket) return;
     asked = false; hold();
     soon(rand(...PAUSE));
+  }
+  // Once up and down on the spot. One that is on its way somewhere (or was, when its new design came) comes down first,
+  // and one that sits gets up and sits down again. (Show me has none: there it first walks or flies somewhere.)
+  function hop() {
+    return new Promise(answer => {
+      const c = me(), over = reason => { if (playing === HOP) playing = null; answer({ played: !reason, reason }); };
+      runtime.commands.run(c, async g => {
+        playing = HOP;
+        try {
+          if (!c.anchor) await fallDown(g);
+          const spot = c.anchor;
+          if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
+          await hopTo(() => spotPoint(c, spot), g, spotScale(c, spot));
+          arrive(c, spot);
+          over(null);
+        } catch (e) {
+          if (e instanceof Cancelled) over('replaced'); else answer({ played: false, reason: 'failed' });   // (failed() is to see what it was)
+          throw e;
+        }
+      }, { snap: false });
+      c.running.then(() => answer({ played: false, reason: 'replaced' }));   // (something else began before it did)
+    });
   }
   async function invite(id) {
     if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]);

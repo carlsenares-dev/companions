@@ -25,6 +25,8 @@
 //!   what is deleted can always be brought back. At start, those that were deleted more than 30 days ago are removed, and
 //!   their settings with them (`clear_settings`).
 //! - Nothing here panics: a panic would end the whole app.
+//! - `made/drafts/` isn't this module's: the drawings a person still works on, with limits and numbers of their own
+//!   (`drafts.rs`, `kept.rs`).
 //!
 //! Every change has a number, `rev`, higher than that of every change before it, for all files
 //! together: one that is saved, deleted or brought back, and who is on screen (`panel::OnScreen`). The
@@ -62,9 +64,9 @@ use crate::settings::{patiently, write_atomic, Log, Settings};
 use crate::Parts;
 
 /// The folder in the app's config folder, and the one in it for deleted files.
-const FOLDER: &str = "made";
-const DELETED: &str = "deleted";
-const TEMPORARY: &str = "saving.tmp";
+pub(crate) const FOLDER: &str = "made";
+pub(crate) const DELETED: &str = "deleted";
+pub(crate) const TEMPORARY: &str = "saving.tmp";
 
 /// A kind of file this app may touch.
 #[derive(Debug, PartialEq, Eq)]
@@ -91,7 +93,7 @@ pub const MAX_FILE: u64 = 256 * 1024;
 pub const MAX_COUNT: usize = 200;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
 /// How long a deleted file is kept.
-const KEEP_DELETED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+pub(crate) const KEEP_DELETED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How many damaged files of one id are kept aside. One more stays where it is.
 const MAX_ASIDE: usize = 20;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
@@ -113,6 +115,8 @@ pub enum Code {
     TooMuch,
     /// Not a JSON object with a format and a version, or with a key twice.
     NotACompanion,
+    /// Not a draft: a JSON object with its format, a version and a source.
+    NotADraft,
     /// The text, or the file that is there, is of a kind or a version this app doesn't know.
     Newer,
     /// The disk said no.
@@ -138,7 +142,7 @@ pub struct Refused {
     pub now: Option<Now>,
 }
 
-/// What a refusal says is so now.
+/// What a refusal says is so now: what is kept under the id (also of a draft), or who is on screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum Now {
@@ -150,7 +154,7 @@ pub(crate) fn refused(code: Code, message: impl Into<String>) -> Refused {
     Refused { code, message: message.into(), now: None }
 }
 
-fn newer_there() -> Refused {
+pub(crate) fn newer_there() -> Refused {
     refused(Code::Newer, "the file that is there is of a kind or a version this app doesn't know")
 }
 
@@ -194,7 +198,7 @@ pub struct Entry {
 }
 
 /// All of them, and the number of the last change of any.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Listing {
     pub rev: u64,
     pub files: Vec<Entry>,
@@ -236,10 +240,10 @@ pub fn is_id(id: &str) -> bool {
 
 /// An id that passed the test: the only thing a file's name is built from.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Id(String);
+pub(crate) struct Id(String);
 
 impl Id {
-    fn of(id: &str) -> Result<Id, Refused> {
+    pub(crate) fn of(id: &str) -> Result<Id, Refused> {
         if is_id(id) {
             Ok(Id(id.to_string()))
         } else {
@@ -252,7 +256,11 @@ impl Id {
         Id::of(name.to_str()?.strip_suffix(".json")?).ok()
     }
 
-    fn file(&self) -> String {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub(crate) fn file(&self) -> String {
         format!("{}.json", self.0)
     }
 
@@ -461,7 +469,7 @@ fn look_at_all(dir: &Path, ids: &[Id]) -> Vec<Found> {
 }
 
 /// The ids whose files are in `dir`, sorted. Empty when the folder isn't there.
-fn ids_in(dir: &Path) -> io::Result<Vec<Id>> {
+pub(crate) fn ids_in(dir: &Path) -> io::Result<Vec<Id>> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -473,13 +481,13 @@ fn ids_in(dir: &Path) -> io::Result<Vec<Id>> {
 }
 
 /// Nothing at all has this name.
-fn is_free(path: &Path) -> bool {
+pub(crate) fn is_free(path: &Path) -> bool {
     fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
 }
 
 /// Moves a damaged file out of the way, never over one kept before; returns its new name, or none
 /// when it stays where it is.
-fn set_aside(dir: &Path, id: &Id) -> Option<String> {
+pub(crate) fn set_aside(dir: &Path, id: &Id) -> Option<String> {
     let name = (1..=MAX_ASIDE).map(|n| id.damaged_file(n)).find(|name| is_free(&dir.join(name)))?;
     fs::rename(dir.join(id.file()), dir.join(&name)).ok()?;
     Some(name)
@@ -977,12 +985,17 @@ pub(crate) fn asked_by_settings(window: &WebviewWindow) -> Result<AppHandle, Ref
     Ok(window.app_handle().clone())
 }
 
-/// Off the threads the pages' commands share: this waits for the disk.
+/// Does what a command asks for.
 pub(crate) async fn on_disk<T: Send + 'static>(
     app: AppHandle,
     work: impl FnOnce(&Parts<'_>) -> Result<T, Refused> + Send + 'static,
 ) -> Result<T, Refused> {
-    match tauri::async_runtime::spawn_blocking(move || work(&Parts::of(&app))).await {
+    off_thread(move || work(&Parts::of(&app))).await
+}
+
+/// Off the threads the pages' commands share: this waits for the disk.
+pub(crate) async fn off_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, Refused> + Send + 'static) -> Result<T, Refused> {
+    match tauri::async_runtime::spawn_blocking(work).await {
         Ok(done) => done,
         Err(e) => Err(refused(Code::WriteFailed, e.to_string())),
     }
@@ -1835,8 +1848,8 @@ mod tests {
 
     #[test]
     fn answers_and_problems_reach_the_page_as_words() {
-        let codes = [Code::BadId, Code::TooBig, Code::TooMany, Code::TooMuch, Code::NotACompanion, Code::Newer, Code::WriteFailed, Code::ListNotSaved, Code::NotFound, Code::Changed, Code::NotAllowed];
-        let words = ["bad-id", "too-big", "too-many", "too-much", "not-a-companion", "newer", "write-failed", "list-not-saved", "not-found", "changed", "not-allowed"];
+        let codes = [Code::BadId, Code::TooBig, Code::TooMany, Code::TooMuch, Code::NotACompanion, Code::NotADraft, Code::Newer, Code::WriteFailed, Code::ListNotSaved, Code::NotFound, Code::Changed, Code::NotAllowed];
+        let words = ["bad-id", "too-big", "too-many", "too-much", "not-a-companion", "not-a-draft", "newer", "write-failed", "list-not-saved", "not-found", "changed", "not-allowed"];
         assert_eq!(json!(codes), json!(words));
         assert_eq!(json!(refused(Code::TooBig, "why")), json!({ "code": "too-big", "message": "why" }));
         let troubles = [Trouble::Damaged, Trouble::Newer, Trouble::TooBig, Trouble::TooMany, Trouble::TooMuch, Trouble::Unreadable];

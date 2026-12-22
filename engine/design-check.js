@@ -61,7 +61,7 @@ export const NAMES = {
   hats: ['none', 'tophat', 'crown', 'party', 'nightcap', 'fedora'],                        // outfits.js
   items: ['drink', 'file', 'swordUp', 'swordDiag', 'swordForward', 'berries', 'disc'],     // props.js
   arms: ['side', 'down', 'hold', 'reach', 'up', 'head', 'crossed', 'forward'],             // rig.js
-  actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer', 'weather',   // catalog.js
+  actions: ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think', 'pests', 'babies', 'pointer',   // catalog.js
     'nap', 'bed', 'party.host', 'party.join', 'basketball.throw', 'basketball.catch', 'fight.duel', 'fight.evil',
     'dance.bounce', 'dance.wave', 'dance.sway', 'dance.step', 'dance.turn', 'dance.jumpy', 'dance.spin', 'dance.chomp', 'dance.pulse'],
 };
@@ -272,6 +272,9 @@ const SPLAY = object({ hip: need(ROW), reach: need(list((value, c) => (value ===
 const named = new Set(Object.values(MADE_MOVES).flatMap(({ needs, uses }) => [...(needs?.marks || []), ...(uses?.marks || [])]));
 const POINTS = either(POINT, list(POINT, 16, 1));
 const points = (...marks) => Object.fromEntries(marks.map(key => [key, named.has(key) ? POINTS : ours(POINTS)]));
+// Where its mouth is: another companion's move goes there (the red panda's leaf, the Baku's smile). In a made one always a
+// list, since those read the first of it.
+const MOUTHS = (value, c) => (c.made ? list(POINT, 16, 1) : POINTS)(value, c);
 
 // A look: another drawing of it, or only another place for something.
 const LOOK = {
@@ -312,7 +315,7 @@ const SIDE = object({
   tail: part(object({ at: need(POINT), art: need(TAIL_ART), angle: DEGREES, tip: object({ art: need(TAIL_ART), angle: DEGREES }) })),
   hanging: part(object({ parts: HANGING })),
   left: part(object({ art: core(ART), eyes: ours(EYE_PLACES), behind: PATCHES(4), hanging: object({ parts: HANGING }), arm: LIMB_ART, leg: LIMB_ART, sized: SIZED, variants: looks(SIDE_LOOK) })),
-  ...points('basket', 'bell', 'bells', 'chimney', 'horn', 'jets', 'lunge', 'mouth', 'mouths', 'nose', 'paws', 'sack', 'shield', 'snakes', 'stem', 'tips', 'tongue', 'wick'), belt: ours(ROW),
+  ...points('basket', 'bell', 'bells', 'chimney', 'horn', 'jets', 'lunge', 'mouth', 'nose', 'paws', 'sack', 'shield', 'snakes', 'stem', 'tips', 'tongue', 'wick'), mouths: MOUTHS, belt: ours(ROW),
 }, { drawn: true, then: fitSide });
 const AURA = some(object({
   colors: need(list(tint, 8, 1)), every: need(number(100, 10000, { ours: [60, 10000] })), area: row(...Array(4).fill(number(-1, 2))), size: row(number(0.3, 2), number(0.3, 2)),
@@ -337,7 +340,7 @@ const BODY = object({
   level: ours(object({ at: need(row(COL, ROW)), turns: need(list(letter, 16, 1)) })),
   mane: ours(letters), heads: ours(map(isKey, list(POINT, 8), 8)), edges: ours(EDGES()), glass: ours(row(ROW, ROW, ROW, ROW)),
   gold: ours(object({ as: letter, ...Object.fromEntries(['tl', 'tr', 'bl', 'br'].map(corner => [corner, list(letter, 8)])) })),
-  ...points('basket', 'beak', 'bell', 'bells', 'blowhole', 'cargo', 'chimney', 'gill', 'horn', 'jets', 'mouth', 'mouths', 'nose', 'paws', 'sack', 'seal', 'snakes', 'stem', 'tips', 'wick'), belt: ours(ROW),
+  ...points('basket', 'beak', 'bell', 'bells', 'blowhole', 'cargo', 'chimney', 'gill', 'horn', 'jets', 'mouth', 'nose', 'paws', 'sack', 'seal', 'snakes', 'stem', 'tips', 'wick'), mouths: MOUTHS, belt: ours(ROW),
 }, { drawn: true, then: fitBody });
 function EDGES() { return list(map(isLetterKey, letter, 64), 8); }
 

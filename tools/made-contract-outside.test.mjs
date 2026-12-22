@@ -837,6 +837,8 @@ async function desktopRestart(t) {
 if (workerData === 'made-page') {
   await runPage();
 } else {
+  // Ends by itself when what started it is gone (a run that was stopped): nothing would ever read its results.
+  setInterval(() => { if (process.ppid === 1) process.exit(1); }, 2000).unref();
   if (!process.env.MADE_SEED) {
     if (!hostFilter || hostFilter === 'model') {
       test('startup list and tombstone survive duplicated old events', { timeout: 20_000 }, startupOrder);
