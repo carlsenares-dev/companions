@@ -375,7 +375,8 @@ function evenPlaces(bw, bh, w, h) {
 // that square is drawn at now.
 export function squareAt({ body }, p, now, cell, size) {
   if (body.fit === 'careful') {
-    // (Nobody sees this drawing: no letters are swapped for it, and no clock is read.)
+    // (Nobody sees this drawing: no letters are swapped for it, and no clock is read. Each square asked for
+    // makes one, 0.02 ms for the largest drawing: a few in a frame are fine, hundreds aren't.)
     const drawn = bodyNow(body, { ...p, swap: null, time: 0 }, now), { L0, top } = placeOf(p, drawn), [c, r] = carefulSquare(drawn, cell, size);
     return [isMirrored(body, p) ? -(L0 + c) : L0 + c, top + r];
   }

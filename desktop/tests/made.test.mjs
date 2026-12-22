@@ -93,12 +93,15 @@ test('a skin dropped on the settings window walks on the desktop, and stays thro
   const id = await dropped(app);
   assert.deepEqual(app.cast.map(m => m.id), ['bit', id]);
   await same(app, 'dropped');
-  // (Asked again when it was busy, with its hello for example.)
+  // (Asked again when it was busy, with its hello for example. The answer comes once the walk is over.)
   const overlay = app.windows['overlay-0'], x = `__companions.runtime.inspect.all['${id}'].x`, from = await overlay.evaluate(x);
-  for (let tries = 1, walks = false; !walks; tries++) {
-    overlay.evaluate(`__companions.runtime.showMe.run('${id}', 'walk')`).catch(() => {});
-    walks = await overlay.until(`Math.abs(${x} - ${from}) > 10`, 'it walks', 4000).then(() => true, error => { if (tries === 5) throw error; return false; });
+  let walk;
+  for (let tries = 0; tries < 5 && !walk?.played; tries++) {
+    if (tries) await sleep(1000);
+    walk = await overlay.evaluate(`__companions.runtime.showMe.play('${id}', 'near')`);
   }
+  assert.ok(walk.played, `it doesn't walk: ${walk.reason}`);
+  assert.ok(Math.abs(await overlay.evaluate(x) - from) > 10, 'it is somewhere else');
 
   const steps = [
     ['its name', () => type(settings, 'Ada'), file => file.design.name === 'Ada'],

@@ -82,8 +82,8 @@ const eyesInside = (put, L0, R0) => ({
 
 // Where the middle of a square is in a drawing resized with care (or drawn for that size), from its top
 // left corner. (What it shows can have another size than the drawing the square is named in: size.)
-export function carefulSquare({ fit, W, H, bw, bh, look }, [col, row], [w, h] = [look[0].length, look.length]) {
-  const c = (col + 0.5) * W / w - 0.5, r = (row + 0.5) * H / h - 0.5;
+export function carefulSquare({ fit, W, H, bw, bh, look }, [col, row], size) {
+  const [w, h] = size || [look[0].length, look.length], c = (col + 0.5) * W / w - 0.5, r = (row + 0.5) * H / h - 0.5;
   return fit ? [fit.cols.at(c) + 0.5, fit.rows.at(r) + 0.5] : [(c + 0.5) * bw / W, (r + 0.5) * bh / H];
 }
 
@@ -123,7 +123,7 @@ export function pickLines(lines, m, deep) {
     const beside = [i - 1, i + 1].filter(k => (grow ? copies[k] > 1 : copies[k] === 0)).length;   // (two thin lines side by side show more)
     return sum + across * ((grow ? 1 : 2) + beside / 4 + (eyes[i] ? 0.5 : 0));
   };
-  for (let left = n; grow ? left < m : left > m; left += grow ? 1 : -1) {   // (ends for any m, also one that is no number)
+  for (let left = n; grow ? left < m : left > m; left += grow ? 1 : -1) {   // (it ends for an m that is no whole number too)
     let best = 0, least = Infinity, at = 0;
     for (let i = 0; i < n; i++) if (copies[i]) {
       const cost = price(i) + 1e-4 * Math.abs(at++ - ((grow ? n : left) - 1) / 2);   // (of two as good, the one nearer the middle)

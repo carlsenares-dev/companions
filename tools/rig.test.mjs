@@ -4,7 +4,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { carefulFields, pickLines } from '../engine/careful.js';
-import { buildCompanion, shapesOf } from '../engine/rig.js';
+import { buildCompanion, shapesOf, squareAt } from '../engine/rig.js';
 
 // A small made-up companion: a body of four by two pixels on two legs.
 const design = (body = {}) => ({ body: { kind: 'art', art: ['BBBB', 'BBBB'], eyes: { style: 'none', at: [] }, ...body } });
@@ -538,6 +538,12 @@ test('a size that is no whole number, or none at all, comes to an end too', { ti
   for (const m of [NaN, undefined]) assert.deepEqual(pickLines(lines, m), [0, 1, 2]);
   assert.equal(pickLines(lines, 4.5).length, 5);
   assert.equal(pickLines(lines, 1.5).length, 1);
+});
+
+test('a square named without the size of its drawing is one of the drawing it has', () => {
+  const d = design({ art: ['ABC', 'DEF'], legs: NONE, fit: 'careful' }), pose = { bw: 3, bh: 2, leg: 0, face: 1 };
+  for (const size of [undefined, null, [3, 2]]) assert.deepEqual(squareAt(d, pose, 0, [0, 0], size), squareAt(d, pose, 0, [0, 0]));
+  assert.notDeepEqual(squareAt(d, pose, 0, [2, 1]), squareAt(d, pose, 0, [0, 0]));
 });
 
 test('a drawing of one row, of one column, or empty in the middle is resized with care too', () => {
