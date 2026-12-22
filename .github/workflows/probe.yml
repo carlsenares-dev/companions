@@ -1,0 +1,37 @@
+# Where a companion starts on the blog fixture, many times over (web/test/start-probe.mjs).
+name: Start probe
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: toJSON(github.event.repository.private) == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { how: bundle, slower: 1 }
+          - { how: bundle, slower: 4 }
+          - { how: host, slower: 1 }
+          - { how: host, slower: 4 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Find Chrome
+        run: |
+          chrome="$(command -v google-chrome)"
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          if ! timeout 60 "$chrome" --headless=new --disable-gpu --user-data-dir="$(mktemp -d)" --dump-dom about:blank > /dev/null; then
+            echo "COMPANIONS_NO_SANDBOX=1" >> "$GITHUB_ENV"
+          fi
+      - run: npm ci
+        working-directory: web
+      - run: node web/build.mjs
+      - run: node web/test/start-probe.mjs ${{ matrix.how }} 120 ${{ matrix.slower }}

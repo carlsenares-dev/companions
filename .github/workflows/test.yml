@@ -4,10 +4,14 @@
 # Only in a public repository, where these runners are free: in a private one the first job is
 # skipped, for every event, and all others with it. "All tests", the last job, stands for the whole: it
 # fails unless every job passed, or was left out because nothing it tests changed (tools/ci.mjs).
+#
+# A draft pull request is a try: it runs without macOS, whose machines are few. It can't be merged as
+# one, and marking it ready runs everything.
 name: Test
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -198,9 +202,9 @@ jobs:
     strategy: &systems
       fail-fast: false
       matrix:
-        include:
-          - { name: macOS, os: macos-latest }
-          - { name: Windows, os: windows-latest }
+        include: ${{ fromJSON(github.event.pull_request.draft
+          && '[{ "name":"Windows", "os":"windows-latest" }]'
+          || '[{ "name":"macOS", "os":"macos-latest" }, { "name":"Windows", "os":"windows-latest" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
