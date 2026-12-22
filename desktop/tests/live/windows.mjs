@@ -1,8 +1,8 @@
 // The live test's own ordinary windows: a small native helper compiled here (windows.swift with
 // Xcode's tools, windows.cs with the compiler every Windows has) opens, moves and closes them on
-// request. Frames are { x, y, width,
+// request, and moves the real pointer. Frames are { x, y, width,
 // height } in desktop units (points on macOS, physical pixels on Windows) from the main screen's
-// top-left corner.
+// top-left corner, and so are the pointer's places.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,6 +59,13 @@ export async function openHelper(tmp) {
     async fullScreen(window) { const w = await ask({ do: 'fullScreen', id: window.id }); window.frame = w.frame; return w; },
     // Whether what is typed goes to that window now.
     async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
+    // The real pointer: moved to a place (a drag while its button is down), its left button pressed or let go, and where
+    // it is now ({ x, y }, and `why` when the system says it can't be moved from here).
+    async point({ x, y }) { await ask({ do: 'point', x, y }); },
+    async button(down) { await ask({ do: 'button', down }); },
+    pointer: () => ask({ do: 'pointer' }),
+    // How often the left button went down and up on that window: { down, up }.
+    async clicks(window) { const { down, up } = await ask({ do: 'clicks', id: window.id }); return { down, up }; },
     async close(window) { if (held.delete(window)) await ask({ do: 'close', id: window.id }); },
     async closeAll() { for (const w of [...held]) await this.close(w).catch(() => {}); held.clear(); },
     async quit() { if (!gone) await ask({ do: 'quit' }).catch(() => {}); child.kill(); },

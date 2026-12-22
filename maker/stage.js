@@ -40,6 +40,7 @@ const DOES = {
   design: ({ design, text }) => show.show(design, text),
   play: ({ key, call }) => show.play(String(key), call),
   wear: ({ hat, skin }) => show.wear({ hat, skin }),
+  blink: () => show.blink(),
   ground: ({ look }) => { page.dataset.ground = GROUNDS.includes(look) ? look : GROUNDS[0]; },
   tour: ({ on }) => show.tour(on),
   rest: ({ on }) => { resting = !!on; show.rest(resting); beat(); },

@@ -3,13 +3,19 @@
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "source": { ... } }
 //
+// There are two kinds. One made from a player skin has "plan": "player" in its design; one that was drawn
+// has no plan.
+//
 // `design` is what runs, without what its plan adds: applyPlan (plans.js) comes after the check here,
-// never before. `source` is what it was made from (maker/skin/index.js), to change it later; a design
-// runs without one.
+// never before. `source` is what it was made from, to change it later: a skin (maker/skin/index.js) or a
+// drawing (made-source.js), its "plan" says which. A design runs without one.
 //
 // The file lies where anything on the computer can change it, so nothing in it is believed: what comes
-// out is new, built field by field from what the skin import can write (maker/plans/player.js).
+// out is new, built field by field, for a skin from what its import can write (maker/plans/player.js), for
+// a drawing from what the engine can draw (design-check.js).
 
+import { cleanDesign } from './design-check.js';
+import { cleanSource, same } from './made-source.js';
 import { PLANS } from './plans.js';
 
 // The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
@@ -61,28 +67,42 @@ export function kindOf(text) {
 // (One that says nothing of the kind counts as a companion that is damaged.)
 export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 
-// text: the file's. Never throws. Returns { design, source } or { problem }:
+// text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
-//   "refused"  its design isn't one the import makes, or not the one it should be
+//   "refused"  its design isn't one that can be made, or not the one it should be
 // Options:
 //   id      the id the file is kept under: the design has to have it
 //   source  true: also give the source. It's null when there is none, or none this version can use
 // `locked: true` beside a design: the file has something that would be lost by writing it again, from a
-// newer version or not readable. The companion runs, but nothing may write over its file.
-export function readMade(text, { id, source: wanted = false } = {}) {
+// newer version or not readable. The companion runs, but nothing may write over its file. (A skin's design
+// with something unknown is refused, a drawn one runs without it.)
+export function readMade(text, options) {
+  // (Refused, not damaged: nothing may write over a file that this version doesn't understand.)
+  try { return read(text, options); } catch { return { problem: 'refused' }; }
+}
+function read(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || text.length > LIMITS.file || bytesIn(text) > LIMITS.file) return { problem: 'damaged' };
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
   if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
-  const design = checkPlayer(file.design);
-  if (!design || (id !== undefined && design.id !== id)) return { problem: 'refused' };
-  const source = checkSource(file.source);
-  const whole = hasOnly(file, ['format', 'version', 'design'], ['source'])
-    && (file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)));
-  return { design, source: wanted ? source : null, ...(!whole && { locked: true }) };
+  const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
+  const whole = got.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
+  return { design: got.design, source: wanted ? got.source : null, ...(!whole && { locked: true }) };
+}
+
+// Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
+function readSkin(file) {
+  const design = checkPlayer(file.design), source = checkSource(file.source);
+  return design && { design, source, whole: file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)) };
+}
+// A source from a later version ("by") is null here: nothing can be changed then, and the file stays as it is.
+function readDrawn(file) {
+  const drawn = checkDrawn(file.design), source = cleanSource(file.source);
+  return drawn && { design: drawn.design, source, whole: !drawn.left && (file.source == null || same(source, file.source)) };
 }
 
 // What a player skin's companion was made from, as openSkin gave it: a new object with the fields known
@@ -117,9 +137,6 @@ const LETTERS = new Set(Array.from({ length: MOST_LETTERS + 2 }, (_, i) => Strin
 // places: [column, row, width, height].
 const HEAD = 8, AROUND = [[0, -1, 8, 1], [-1, 0, 1, 8], [8, 0, 1, 8]];
 
-const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
-  || (isObject(a) && isObject(b) && hasOnly(a, Object.keys(b)) && Object.keys(b).every(key => same(a[key], b[key])));
-
 // A design as it may run, or null. The given one is a player skin's: its id, its name and its body, with
 // nothing its plan adds. Every field is compared with what the import can write; one that's missing, one
 // that's too much and one with another value all refuse it. What comes back is a new object.
@@ -128,6 +145,17 @@ export function checkPlayer(design) {
   const { id, name, group = GROUP, plan } = design;   // (the import gives no group: all of them are in this one)
   if (!isMadeId(id) || !name || cleanName(name) !== name || group !== GROUP || plan !== 'player') return null;
   try { return { id, name, group, plan, body: checkBody(design.body, PLANS.player.body) }; } catch { return null; }
+}
+
+// The same for one that was drawn: { design, left }, or null. The check of designs (cleanDesign) leaves out
+// what it doesn't know or can't be right, and puts some in order (a name that's too long, a description with
+// line breaks, a list of moves); left says that anything came out of it another way than it's in the file.
+function checkDrawn({ id, group = GROUP, ...design }) {
+  if (!isMadeId(id) || group !== GROUP) return null;
+  try {
+    const { design: { name, ...checked }, notes } = cleanDesign(design, { made: true });
+    return { design: { id, name, group, ...checked }, left: notes.length > 0 || !same({ name, ...checked }, design) };
+  } catch { return null; }
 }
 
 // body: the design's; plan: the measures it has to have. Throws at the first thing that isn't right.

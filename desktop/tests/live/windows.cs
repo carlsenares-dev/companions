@@ -1,7 +1,8 @@
 // Ordinary windows for the live test on Windows (tests/live/windows.mjs compiles and starts it): it
 // reads one JSON command a line and answers each with one JSON line. Coordinates are physical
 // pixels, as in the app; a window's frame is the visible one, without its invisible resize
-// borders. Its windows are plain ones filled with one color, so a screenshot can tell them.
+// borders. Its windows are plain ones filled with one color, so a screenshot can tell them. It also moves
+// the real pointer and presses its button, and counts the presses its windows get.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
 using System.Collections.Generic;
@@ -14,8 +15,11 @@ using System.Windows.Forms;
 // (The Alt key that lets it come to the front would open its menu, and Windows would wait in there
 // for the next key before anything else here went on.)
 class PlainWindow : Form {
-    const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100;
+    const int WM_SYSCOMMAND = 0x0112, SC_KEYMENU = 0xF100, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
+    public int Downs, Ups;   // of the left button (the second one of a double click is a message of its own)
     protected override void WndProc(ref Message m) {
+        if (m.Msg == WM_LBUTTONDOWN || m.Msg == WM_LBUTTONDBLCLK) Downs++;
+        if (m.Msg == WM_LBUTTONUP) Ups++;
         if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_KEYMENU) return;
         base.WndProc(ref m);
     }
@@ -28,9 +32,10 @@ public static class LiveWindows {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out RECT r, int size);
 
-    static readonly Dictionary<long, Form> open = new Dictionary<long, Form>();
+    static readonly Dictionary<long, PlainWindow> open = new Dictionary<long, PlainWindow>();
     static readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
     static RECT Visible(Form f) {
@@ -85,7 +90,7 @@ public static class LiveWindows {
     }
 
     static Dictionary<string, object> Handle(Dictionary<string, object> c) {
-        Form f = null;
+        PlainWindow f = null;
         if (c.ContainsKey("id")) open.TryGetValue(Convert.ToInt64(c["id"]), out f);
         switch ((string)c["do"]) {
             case "screen": {
@@ -103,6 +108,18 @@ public static class LiveWindows {
             case "hasKeyboard":
                 if (f == null) break;
                 return new Dictionary<string, object> { { "keyboard", GetForegroundWindow() == f.Handle } };
+            // As the mouse itself does it: Windows decides which window gets it.
+            case "point":
+                Cursor.Position = new Point(Int(c, "x"), Int(c, "y"));
+                return new Dictionary<string, object>();
+            case "button":
+                mouse_event((bool)c["down"] ? 0x0002u : 0x0004u, 0, 0, 0, UIntPtr.Zero);
+                return new Dictionary<string, object>();
+            case "pointer":   // where it is, whoever moved it
+                return new Dictionary<string, object> { { "x", Cursor.Position.X }, { "y", Cursor.Position.Y } };
+            case "clicks":
+                if (f == null) break;
+                return new Dictionary<string, object> { { "down", f.Downs }, { "up", f.Ups } };
             case "place":
                 if (f == null) break;
                 Place(f, c);
