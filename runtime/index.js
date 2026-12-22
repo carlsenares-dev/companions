@@ -2,7 +2,7 @@
 import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { wardrobe } from '../engine/outfits.js';
-import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { pace, ACTIVITY, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -770,7 +770,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const s = spotScale(me, opening), half = marginOn(me, g, s);
         const taken = cast.some(o => o !== me && [o.anchor, o.dest].some(a => a && baseOf(a).id === ledge.id));
         if (g.x2 - g.x1 < 2 * half || !fits(me, ledge) || taken) continue;
-        opening.dx = clamp(g.x1 + opening.dx, g.x1 + half, g.x2 - half) - g.x1;
+        opening.dx = clamp(g.x1 + opening.dx, ...onScreen(me, s, g.x1 + half, g.x2 - half)) - g.x1;
         const at = g.x1 + opening.dx;
         const crowded = cast.some(o => o !== me && (o.alpha > 0 || o.moving) && [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]
           .filter(Boolean).some(p => Math.hypot(p.x - at, p.y - g.y) < 20 * s));

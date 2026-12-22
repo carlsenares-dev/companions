@@ -92,7 +92,6 @@ impl SpotRules {
     /// Whether this program's web page may be read: its page switched on, and companions allowed
     /// inside it at all. Off by default; a browser's own controls (its address bar) follow
     /// `app_on` alone.
-    #[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
     pub fn page_on(&self, app: &str) -> bool {
         self.app_on(app) && self.page_chosen(app)
     }
@@ -350,7 +349,6 @@ impl Cadence {
 }
 
 /// What to do with a window's web page at a wake-up (`page_step`).
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageStep {
     /// Its page isn't switched on, or its window isn't the one in front: no calls into the page,
@@ -371,7 +369,6 @@ pub enum PageStep {
 /// `page_poll` anyway; never while it moves (`moving`, from `Scroll`): while it scrolls its spots
 /// go, after one jump they stay, and either way it is read once it held still.
 /// `since_read` is how long ago it was last read.
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 pub fn page_step(on_and_front: bool, since_read: Option<Duration>, changed: bool, moving: Option<bool>, cadence: &Cadence) -> PageStep {
     if !on_and_front {
         return PageStep::Off;
@@ -395,7 +392,6 @@ const SCROLL_AGAIN: Duration = Duration::from_millis(200);
 /// a new message at its bottom sends two, a flick of the wheel a few), events again and again are
 /// scrolling (a page scrolled by hand sends one about every half a second). It holds still once
 /// none came for `quiet` (`Cadence::page_quiet`).
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Scroll {
     first: Option<std::time::Instant>,
@@ -403,7 +399,6 @@ pub struct Scroll {
     again: bool,
 }
 
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 impl Scroll {
     /// A scroll event (or a batch of them) at `at`.
     pub fn heard(&mut self, at: std::time::Instant, quiet: Duration) {
@@ -687,7 +682,6 @@ pub fn window_spots(parts: &[Part], window: &Rect, s: f64, app: (&str, &str), fi
 /// part whose inside wasn't read (the read is capped) is `Role::Other`: kept free, never a top;
 /// and no companion reaches above the page's top (`document_top`), where nothing may have been
 /// read (an app's own menu bar).
-#[cfg_attr(target_os = "macos", allow(dead_code))] // the Mac reads no pages yet
 pub fn join_page(window: &[Part], page: &[Part]) -> Vec<Part> {
     let base = window.len();
     let root = (base > 0).then_some(0);

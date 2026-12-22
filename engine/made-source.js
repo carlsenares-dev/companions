@@ -48,11 +48,20 @@ export const ADDED = {
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isWhole = (value, lo, hi) => Number.isInteger(value) && value >= lo && value <= hi;
 const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-const listOf = value => (Array.isArray(value) ? value : []);
+// At most the first `most` of a list: how long one in a file is says nothing about how long it may be.
+const listOf = (value, most) => (Array.isArray(value) ? value.slice(0, most) : []);
+
+// Whether two pieces of plain data are the same, in whatever order their fields are.
+export const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
+  || (isObject(a) && isObject(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && same(a[key], b[key])));
 
 // A new source with everything known here that is right, or null when it can't be used: another plan or version,
 // no kind, or a drawing that isn't one. A part that isn't right is left out ("none"), and so is any other field.
+// Never throws, whatever the data holds.
 export function cleanSource(json) {
+  try { return sourceOf(json); } catch { return null; }
+}
+function sourceOf(json) {
   if (!isObject(json) || json.plan !== 'free' || json.by !== FREE_BY || !KINDS.includes(json.kind)) return null;
   const colors = colorsOf(json.colors);
   const front = colors && viewOf(json.front, colors);
@@ -106,7 +115,7 @@ export function cleanPart(part, json, art, colors) {
   if (how === 'none') return { how };
   if (how === 'added') return addedOf(part, json, art, colors);
   if ((how !== 'auto' && how !== 'painted') || !Array.isArray(json.boxes)) return null;
-  const all = json.boxes.map(box => boxOf(box, w, h)), kept = all.map((box, i) => (box ? i : -1)).filter(i => i >= 0).slice(0, MOST[part]);
+  const all = listOf(json.boxes, MOST[part]).map(box => boxOf(box, w, h)), kept = all.map((box, i) => (box ? i : -1)).filter(i => i >= 0);
   if (how === 'painted' && !kept.length) return { how: 'none' };           // (nothing found yet is something, nothing marked isn't)
   const turn = part === 'arms' && Array.isArray(json.turn) ? kept.map(i => pointOf(json.turn[i], w, h)) : null;
   return { how, boxes: kept.map(i => all[i]), ...(part === 'eyes' && json.keep === true && { keep: true }), ...(turn && { turn }) };
@@ -115,14 +124,14 @@ const pointOf = (json, w, h) => (Array.isArray(json) && json.length === 2 && isW
 
 // An added part goes through the check of designs, on a plain drawing of the same size.
 function addedOf(part, json, art, colors) {
-  const fields = Object.fromEntries(ADDED[part].filter(key => Object.hasOwn(json, key)).map(key => [key, json[key]]));
-  // (What hangs from it can be longer than its drawing: the build step makes room.)
-  const deep = part === 'hanging' ? Math.max(0, ...listOf(fields.parts).map(q => (listOf(q?.at)[1] ?? 0) + listOf(q?.art).length)) : 0;
-  const rows = Math.min(LARGEST, Math.max(art.length, Number.isInteger(deep) ? deep : 0));
   const palette = { ...colors }, letter = Object.keys(colors)[0] ?? 'A';
   palette[letter] ??= '#000000';
   let got;
   try {
+    const fields = Object.fromEntries(ADDED[part].filter(key => Object.hasOwn(json, key)).map(key => [key, json[key]]));
+    // (What hangs from it can be longer than its drawing, or begin under it: the build step makes room.)
+    const ends = part === 'hanging' ? listOf(fields.parts, MOST.hanging).map(q => [q?.at?.[1], q?.art?.length]).filter(ends => ends.every(n => isWhole(n, 0, LARGEST))).map(([r, long]) => r + long) : [];
+    const rows = Math.min(LARGEST, Math.max(art.length, ...ends));
     got = cleanDesign({ name: 'Part', body: { kind: 'art', art: Array(rows).fill(letter.repeat(art[0].length)), palette, [part]: fields } }, { made: true }).design.body[part];
   } catch { return null; }
   const there = { eyes: q => q.style !== 'none' && q.at.length, legs: q => q.style !== 'none' && q.cols?.length, arms: q => q.style !== 'none', hanging: q => q.parts?.length };
@@ -135,6 +144,6 @@ export function picksOf(json) {
   const picks = {};
   if (!isObject(json)) return picks;
   for (const as of ONE) if (Object.hasOwn(json, as) && mayPick(as, json[as])) picks[as] = json[as];
-  for (const as of [...SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(json[as])].filter(name => mayPick(as, name)).slice(0, as === 'no' ? 64 : 12);
+  for (const as of [...SOME, 'no']) if (Array.isArray(json[as])) picks[as] = [...new Set(listOf(json[as], 64))].filter(name => mayPick(as, name)).slice(0, as === 'no' ? 64 : 12);
   return picks;
 }

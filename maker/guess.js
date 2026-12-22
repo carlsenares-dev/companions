@@ -12,7 +12,7 @@
 //   where a hat sits    of 111: 50 right, 46 near, 15 wrong (its middle and its row). Sure 60 times, 55 right or near
 // Hanging parts have nothing there to compare with.
 
-import { LARGEST, MOST } from '../engine/made-source.js';
+import { MOST } from '../engine/made-source.js';
 import { viewOf } from './source.js';
 
 const SOLID = ch => ch !== undefined && ch !== '.';
@@ -26,58 +26,70 @@ export function runs(row) {
   return out;
 }
 const widthOf = ([a, b]) => b - a + 1;
+const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 const widest = row => runs(row).reduce((best, run) => (!best || widthOf(run) > widthOf(best) ? run : best), null);
 const touches = ([a, b], [c, d]) => a <= d && c <= b;
 
 // ---------- eyes ----------
 const SMALL = 0.08;                                            // an eye's colors each cover less than this of what is painted
+const SHADES = 8;                                              // the most colors an eye has
+const TRIES = 16;                                              // how many squares of the old eyes are looked at for new ones
 
+// A drawing to look for eyes in: its squares in one list, and the colors an eye can have, each with how many squares it has.
+function readEyes(art) {
+  const count = new Map(), squares = [...art.join('')];
+  for (const ch of squares) if (ch !== '.') count.set(ch, (count.get(ch) || 0) + 1);
+  const all = squares.filter(ch => ch !== '.').length;
+  return { W: art[0].length, H: art.length, squares, small: new Map([...count].filter(([, n]) => n < SMALL * all)) };
+}
 // The eye at a tapped square: { box, twin, sure }, or null where nothing is painted. It grows from there, one color
 // after the other that touches it, over those that each cover little of the drawing. Of what it could be then it's the
-// largest that isn't too large for an eye and is there a second time beside it. twin: that one, or null.
-export function eyeAt(art, [c, r]) {
-  if (!SOLID(art[r]?.[c])) return null;
-  const count = new Map(), W = art[0].length, H = art.length;
-  let all = 0;
-  for (const row of art) for (const ch of row) if (ch !== '.') { count.set(ch, (count.get(ch) || 0) + 1); all++; }
-  if (count.get(art[r][c]) >= SMALL * all) return { box: [c, r, c, r], twin: null, sure: false };
-  // All squares of these colors that hang together with this one: { box, seen, beside: the other colors around it }.
-  const grown = (colors, c0, r0) => {
-    const seen = new Set(), beside = new Set(), next = [[c0, r0]], box = [c0, r0, c0, r0];
-    while (next.length) {
-      const [x, y] = next.pop(), key = y * LARGEST + x, ch = art[y]?.[x];
-      if (!SOLID(ch) || seen.has(key)) continue;
-      if (!colors.has(ch)) { if (count.get(ch) < SMALL * all) beside.add(ch); continue; }
-      seen.add(key);
-      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
-      next.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]);
-    }
-    return { box, seen, beside };
-  };
+// largest that isn't too large for an eye and is there a second time beside it. twin: that one, or null. In what is too
+// large for an eye to begin with (a thin line across the drawing) it's the square alone.
+export const eyeAt = (art, [c, r]) => (SOLID(art[r]?.[c]) ? eyeIn(readEyes(art), c, r) : null);
+function eyeIn({ W, H, squares, small }, c, r) {
+  const start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
+  if (!small.has(squares[start])) return alone;
   const fits = ([c0, r0, c1, r1]) => c1 - c0 < Math.max(4, W / 4) && r1 - r0 < Math.max(5, H / 3);
-  // The same one elsewhere on its rows: as large, with as many squares.
-  const twinsOf = ({ box, seen }, colors) => {
-    const known = new Set(seen), twins = [];
-    for (let x = 0; x < W; x++) for (let y = box[1]; y <= box[3]; y++) {
-      if (known.has(y * LARGEST + x) || !colors.has(art[y][x])) continue;
-      const other = grown(colors, x, y);
-      for (const key of other.seen) known.add(key);
-      if (other.box[1] === box[1] && other.box[3] === box[3] && other.box[2] - other.box[0] === box[2] - box[0] && other.seen.size === seen.size) twins.push(other.box);
+  // All squares of these colors that hang together with this one: { box, size, beside: the other colors around it }. Null
+  // when its box isn't `right`: it only gets larger, so the rest isn't looked at. marks: for each square of the drawing 1
+  // when it's in one that was found, 2 in one that wasn't right.
+  const grown = (colors, from, right, marks) => {
+    const found = [from], beside = new Set(), box = [W, H, 0, 0];
+    let good = true;
+    marks[from] = 1;
+    for (let i = 0; good && i < found.length; i++) {
+      const at = found[i], x = at % W, y = (at - x) / W;
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+      good = right(box);
+      for (const next of [x > 0 ? at - 1 : -1, x < W - 1 ? at + 1 : -1, at - W, at + W]) {
+        const ch = squares[next];
+        if (!SOLID(ch)) continue;
+        if (!colors.has(ch)) { if (small.has(ch)) beside.add(ch); } else if (marks[next] === 2) good = false; else if (!marks[next]) { marks[next] = 1; found.push(next); }
+      }
     }
-    return twins;
+    if (!good) for (const at of found) marks[at] = 2;
+    return good ? { box, size: found.length, beside } : null;
   };
-  const colors = new Set([art[r][c]]);
-  let one = grown(colors, c, r), single = one.box, pair = null;
-  while (fits(one.box)) {
+  const colors = new Set([squares[start]]);
+  let single = null, pair = null;
+  while (colors.size <= SHADES) {
+    const marks = new Uint8Array(W * H), one = grown(colors, start, fits, marks);
+    if (!one) break;
+    // The same one elsewhere on its rows: as large, with as many squares.
+    const { box: [c0, r0, c1, r1], size } = one, within = b => b[1] >= r0 && b[3] <= r1 && b[2] - b[0] <= c1 - c0, twins = [];
+    for (let at = r0 * W; at < (r1 + 1) * W; at++) {
+      if (marks[at] || !colors.has(squares[at])) continue;
+      const other = grown(colors, at, within, marks), b = other?.box;
+      if (other && other.size === size && b[1] === r0 && b[3] === r1 && b[2] - b[0] === c1 - c0) twins.push(b);
+    }
     single = one.box;
-    const twins = twinsOf(one, colors);
     if (twins.length === 1) pair = { box: one.box, twin: twins[0] };
-    const more = [...one.beside].sort((a, b) => count.get(a) - count.get(b) || (a < b ? -1 : 1))[0];
+    const more = [...one.beside].sort((a, b) => small.get(a) - small.get(b) || (a < b ? -1 : 1))[0];
     if (!more) break;
     colors.add(more);
-    one = grown(colors, c, r);
   }
-  return pair ? { ...pair, sure: true } : { box: single, twin: null, sure: false };
+  return pair ? { ...pair, sure: true } : { ...alone, box: single ?? alone.box };
 }
 
 // ---------- what hangs down ----------
@@ -157,19 +169,15 @@ export function headOf(art, eyes = []) {
 
 // ---------- after a change ----------
 // The parts of a view that are found by themselves ("auto"), looked for once more: for the editor after a stroke, a
-// fill or a moved selection. was: the source before it. When the drawing is still the same, nothing is looked for.
+// fill, a moved selection or another kind of body. was: the source before it. When the drawing is still the same,
+// nothing is looked for; with another kind only what that is about, its legs and what hangs from it.
 export function foundAgain(source, view = 'front', was = null) {
-  const drawn = viewOf(source, view);
-  if (!drawn || drawn.art === (was && viewOf(was, view))?.art) return source;
-  const found = {
-    eyes: () => drawn.eyes.boxes.map(([c0, r0, c1, r1]) => {
-      // (Any square of the old eye that still is part of one.)
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const eye = eyeAt(drawn.art, [c, r]); if (eye && (eye.twin || eye.sure)) return eye.box; }
-      return [c0, r0, c1, r1];
-    }).filter((box, i, all) => all.findIndex(b => b.join() === box.join()) === i),
-    legs: () => (source.kind === 'legs' ? legsIn(drawn.art).boxes : []),
-    arms: () => armsIn(drawn.art).boxes,
-    hanging: () => (source.kind === 'floats' ? hangingIn(drawn.art).boxes : []),
+  const drawn = viewOf(source, view), before = was && viewOf(was, view)?.art, painted = drawn?.art !== before;
+  if (!drawn || (!painted && was.kind === source.kind)) return source;
+  const { art } = drawn, found = {
+    legs: () => (source.kind === 'legs' ? legsIn(art).boxes : []),
+    hanging: () => (source.kind === 'floats' ? hangingIn(art).boxes : []),
+    ...(painted && { eyes: () => eyesAgain(art, drawn.eyes.boxes, before), arms: () => armsIn(art).boxes }),
   };
   let next = drawn;
   for (const [part, look] of Object.entries(found)) {
@@ -180,4 +188,25 @@ export function foundAgain(source, view = 'front', was = null) {
     next = { ...next, [part]: { ...rest, boxes } };
   }
   return next === drawn ? source : { ...source, [view]: next };
+}
+// The eyes that were found, each where it is now. One with nothing painted on it or right beside it stays as it is.
+// before: the drawing until then, or null.
+function eyesAgain(art, boxes, before) {
+  const drawing = readEyes(art), { W, squares, small } = drawing, looked = new Set();
+  const untouched = ([c0, r0, c1, r1]) => before?.length === art.length && before[0].length === W
+    && range(Math.max(0, r0 - 1), Math.min(art.length - 1, r1 + 1)).every(r => art[r].slice(Math.max(0, c0 - 1), c1 + 2) === before[r].slice(Math.max(0, c0 - 1), c1 + 2));
+  return boxes.map(box => {
+    if (untouched(box)) return box;
+    // Any square of the old eye that still is part of one. (Those of one color side by side all give the same.)
+    const [c0, r0, c1, r1] = box;
+    for (const r of range(r0, r1)) for (const c of range(c0, c1)) {
+      const at = r * W + c, ch = squares[at];
+      if (looked.size >= TRIES) return box;
+      if (!small.has(ch) || looked.has(at) || (c > c0 && squares[at - 1] === ch) || (r > r0 && squares[at - W] === ch)) continue;
+      const eye = eyeIn(drawing, c, r);
+      if (eye.sure) return eye.box;
+      looked.add(at);
+    }
+    return box;
+  }).filter((box, i, all) => all.findIndex(b => b.join() === box.join()) === i);
 }

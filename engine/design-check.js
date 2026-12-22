@@ -239,7 +239,7 @@ const LEG_PLACES = list(COL, 12);
 const DEGREES = number(-180, 180, { ours: [-180, 190] }), RADIANS = number(-3.2, 3.2);
 const PATCHES = most => some(row(COL, ROW, ART), most);   // small drawings behind it or on it
 // What hangs from it, wholly inside the drawing of its view. (In a look of another size, and the front's parts on
-// a side view without its own, the rig moves them inside and cuts off what still sticks out: hungFrom in rig.js.)
+// a side view without its own, the rig moves them inside and cuts off what still sticks out: partsOn in careful.js.)
 const HANGING = need(some(object({ at: need(row(whole(0, 47), whole(0, 47))), art: need(HANGING_ART) }, { then: ({ at, art }, c) => (at[0] + art[0].length <= c.w && at[1] + art.length <= c.h ? undefined : WRONG) }), 8));
 function HANGING_ART(value, c) { const got = drawing(16, 32)(value, c); return got !== WRONG && c.drawing(got).squares ? got : WRONG; }
 const SWAP = map(isLetterKey, letter, 64);                                      // letters drawn as others for a while

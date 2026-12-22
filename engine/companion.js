@@ -2,7 +2,7 @@
 // Every companion on screen is one of these; `cast` lists them all.
 
 import { clockNow } from './clock.js';
-import { env } from './core.js';
+import { env, clamp } from './core.js';
 import { buildCompanion, shapesOf, squareAt } from './rig.js';
 import { blit, bounds } from './pixels.js';
 import { lookFor, evilLook } from './skins.js';
@@ -170,21 +170,33 @@ function drawnReach(me) {
   let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
     reach = { side: 0, up: 0 };
-    const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-    for (const sit of [false, true]) for (const now of frames) {
-      const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
-      const { px, swings = [] } = buildCompanion(design, pose, now), b = bounds(px);
-      reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
-      reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
-    }
+    try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.get(me.design).set(look.key, reach);
   }
   return reach;
+}
+function measureReach(me, design, reach) {
+  const { look } = me;
+  const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+  for (const sit of [false, true]) for (const now of frames) {
+    const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
+    const { px, swings = [] } = buildCompanion(design, pose, now), b = bounds(px);
+    reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
+    reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
+  }
 }
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
 // The margin it keeps from the ends of any surface (its geometry g).
 export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
+// Where its middle may go on a surface between lo and hi (the margins from its ends kept): where all of its
+// body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
+// a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
+// there may be no other.)
+export function onScreen(me, s, lo, hi) {
+  const half = reachOf(me) * s, a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
+  return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
+}
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
 export function seatX(me, g, s) {

@@ -16,7 +16,6 @@ Object.defineProperty(window, '__TAURI_INTERNALS__', { value: internals });
 addEventListener('securitypolicyviolation', e => seen.blocked.push(`${e.violatedDirective} ${e.blockedURI}`));
 const draw = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = callback => { seen.frames++; return draw(callback); };
-if (parent.lessMotion) {
-  const ask = window.matchMedia.bind(window);
-  window.matchMedia = query => (query.includes('reduced-motion') ? { matches: true, addEventListener() {} } : ask(query));
-}
+// (Never what this computer is set to: a Mac on GitHub asks for less motion, and nobody would walk.)
+const ask = window.matchMedia.bind(window);
+window.matchMedia = query => (query.includes('reduced-motion') ? { matches: Boolean(parent.lessMotion), addEventListener() {} } : ask(query));

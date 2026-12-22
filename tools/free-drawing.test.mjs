@@ -3,12 +3,12 @@
 // others are a few rows, or made by chance and the same for a number every time (tools/lib/drawn-sources.mjs). What the
 // five do all day: tools/free-drawing-day.test.mjs.
 //   node --test tools/free-drawing.test.mjs                    some drawings by chance, seconds
-//   DRAWINGS=5000 node --test tools/free-drawing.test.mjs      so many, each used by the real engine too (long)
+//   DRAWINGS=5000 node --test tools/free-drawing.test.mjs      so many, each used by the real engine too, and more changes (long)
 import { wearAll } from './lib/wear-design.mjs';               // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anySource, asPainted, atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
+import { anyAdded, anySource, anyWalker, asPainted, atRest, drawing, marked, NONE, notKept } from './lib/drawn-sources.mjs';
 import { measureGuesses } from './lib/painted-companions.mjs';
 import { cleanDesign } from '../engine/design-check.js';
 import { readMade, writeMade } from '../engine/made-file.js';
@@ -21,7 +21,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 const { makeCompanion, setShape, snapShape } = await import('../engine/companion.js');
 const { squish } = await import('../engine/abilities/bounce.js');
 
-const MANY = Number(process.env.DRAWINGS) || 0, BUILT = Math.max(1500, MANY), USED = MANY || 6;
+const MANY = Number(process.env.DRAWINGS) || 0, BUILT = Math.max(1500, MANY), USED = MANY || 6, CHANGED = Math.max(100, MANY / 5), WALKERS = Math.max(400, MANY);
 const ID = 'my-0123456789ab', PROOFS = ['bit', 'clawd', 'lamp', 'dachshund', 'jellyfish'];
 const read = name => JSON.parse(readFileSync(new URL(`./maker/${name}.json`, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(frozen); } return value; };
@@ -31,6 +31,8 @@ const body = (rows, more) => made(drawing(rows, more)).design.body;
 const isWhole = design => { const got = cleanDesign(design, { made: true }); assert.deepEqual([got.design, got.notes], [design, []]); };
 const sameLook = (design, art, colors, view = 'front', what = '') => assert.deepEqual([...atRest(design, view)], [...asPainted(art, colors)], what);
 const BLOB = ['.BBBBBBBB.', 'BBBBBBBBBB', 'BBBBBBBBBB', 'BBBBBBBBBB', 'BBBBBBBBBB', 'BBBBBBBBBB', '.BBBBBBBB.'];
+// At rest every square is where it was painted, in both views, and so are added eyes and hanging parts.
+const keepsAll = (source, design, what = '') => { for (const view of ['front', 'side']) if (S.viewOf(source, view)) assert.deepEqual(notKept(design, view, source[view], source.colors), [], `${what} ${view}`); };
 const put = (rows, ...squares) => { const cells = rows.map(row => [...row]); for (const [c, r, text] of squares) [...text].forEach((ch, i) => { cells[r][c + i] = ch; }); return cells.map(row => row.join('')); };
 
 // ---------- the source ----------
@@ -55,31 +57,33 @@ test('a source is taken as it is, and what it can\'t have is left out', () => {
 
 // Every change an editor can make, by chance.
 const CHANGES = {
-  paint: (s, v, q) => S.paint(s, v, q.squares(), q.maybe(q.color())), fill: (s, v, q) => S.fill(s, v, q.square(), q.maybe(q.color())),
+  paint: (s, v, q) => S.paint(s, v, q.squares(), q.maybe(q.color())), fill: (s, v, q) => S.fill(s, v, q.one([q.square(), q.squares()]), q.maybe(q.color())),
   changeColor: (s, v, q) => S.changeColor(s, q.letter(s), q.color()), mergeColors: (s, v, q) => S.mergeColors(s, q.letter(s), q.letter(s)),
   shift: (s, v, q) => S.shift(s, v, q.whole(-3, 3), q.whole(-3, 3)), resize: (s, v, q) => S.resize(s, v, { left: q.whole(-3, 3), top: q.whole(-3, 3), right: q.whole(-3, 3), bottom: q.whole(-3, 3) }),
   flip: (s, v, q) => S.flip(s, v, q.box(), q.one(['across', 'down'])), move: (s, v, q) => S.move(s, v, q.box(), q.whole(-9, 9), q.whole(-9, 9)),
   setPart: (s, v, q) => S.setPart(s, v, q.one([...S.PARTS, 'mouth', 'head']), q.one([null, NONE, marked(q.box()), marked(q.box(), q.box()), { how: 'auto', boxes: [q.box()] }, q.box(), { cols: [1, 3], top: 0 }, { how: 'added', row: 2 }, { how: 'added', at: [q.square()] }, { how: 'added', cols: [1, 3] }])),
+  setAdded: (s, v, q) => { const { art } = S.viewOf(s, v) || s.front, part = q.one(S.PARTS); return S.setPart(s, v, part, anyAdded(part, [art[0].length, art.length], Object.keys(s.colors), q)); },
   setSide: (s, v, q) => S.setSide(s, { from: q.one(['front', 'plain', 'drawn']) }), setKind: (s, v, q) => S.setKind(s, q.one(S.KINDS), q.one([undefined, 1, 5, 99])),
   setFirm: (s, v, q) => S.setFirm(s, q.one([true, false])), setFacing: (s, v, q) => S.setFacing(s, q.one([true, false, false])),
   pickMove: (s, v, q) => S.pickMove(s, ...q.one([['walk', 'scoot'], ['walk', null], ['travel', ['fly']], ['idle', []], ['sleep', 'bed'], ['no', ['lean']], ['attack', 'nothing']])),
-  foundAgain: (s, v) => foundAgain(s, v),
+  foundAgain: (s, v, q, was) => foundAgain(s, v, q.one([null, was])),
 };
 const chance = (seed, source) => {
   const random = randomFrom(seedOf(seed)), whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)];
   const [w, h] = [source.front.art[0].length, source.front.art.length], square = () => [whole(-1, w), whole(-1, h)];
-  return { whole, one, square, squares: () => Array.from({ length: whole(1, 9) }, square), maybe: v => (random() < 0.2 ? null : v), color: () => one([...Object.values(source.colors), `#${whole(0, 0xffffff).toString(16).padStart(6, '0')}`]),
+  return { whole, one, chance: p => random() < p, square, squares: () => Array.from({ length: whole(1, 9) }, square), maybe: v => (random() < 0.2 ? null : v), color: () => one([...Object.values(source.colors), `#${whole(0, 0xffffff).toString(16).padStart(6, '0')}`]),
     letter: s => one([...Object.keys(s.colors), 'A']), box: () => { const [a, b] = [square(), square()]; return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; } };
 };
 test('every change gives a clean source and leaves the one before as it was', () => {
   const did = Object.fromEntries(Object.keys(CHANGES).map(name => [name, 0]));
-  for (let i = 0; i < 60; i++) {
-    let source = frozen(anySource(i));
+  for (let i = 0; i < CHANGED; i++) {
+    let source = frozen(anySource(i)), was = null;
     for (let n = 0; n < 40; n++) {
-      const q = chance(`${i} ${n}`, source), name = q.one(Object.keys(CHANGES)), next = CHANGES[name](source, q.one(['front', 'front', 'side']), q);
+      // (Every other change moves the squares, so that parts of all kinds get over all edges.)
+      const q = chance(`${i} ${n}`, source), name = q.one(n % 2 ? ['shift', 'resize', 'move', 'flip'] : Object.keys(CHANGES)), next = CHANGES[name](source, q.one(['front', 'front', 'side']), q, was);
       clean(next, `drawing ${i}, change ${n}: ${name}`);
-      if (next !== source) did[name]++;
-      source = frozen(next);
+      if (next !== source) { did[name]++; assert.notDeepEqual(next, source, `drawing ${i}, change ${n}: ${name} gives a new source for no change`); }
+      [source, was] = [frozen(next), source];
     }
     assert.ok(build(source));
   }
@@ -115,6 +119,62 @@ test('marks go along with their squares', () => {
   assert.deepEqual(S.flip(source, 'front', whole).front.arms, { how: 'painted', boxes: [[9, 3, 9, 4]], turn: [[19, 7]] });
   const eye = S.move(source, 'front', [2, 2, 2, 2], 1, 1).front;
   assert.deepEqual([eye.eyes.boxes, eye.art[2][2], eye.art[3][3]], [[[3, 3, 3, 3], [7, 2, 7, 2]], '.', 'K']);
+});
+test('an added part goes along at every edge, is never dropped for lying under the drawing, and holds it where there is no room', () => {
+  const added = { hanging: { how: 'added', parts: [{ at: [2, 6], art: ['GG', 'GG'] }, { at: [6, 7], art: ['G', 'G', 'G'] }] }, arms: { how: 'added', row: 6, color: '#112233' } };
+  const source = drawing(put(BLOB, [0, 3, 'G']), { kind: 'floats', ...added });
+  assert.deepEqual([source.front.hanging, source.front.arms], [added.hanging, added.arms]);
+  const lower = S.resize(source, 'front', { bottom: -2 }).front;
+  assert.deepEqual([lower.art.length, lower.hanging, lower.arms], [5, added.hanging, added.arms], 'the edge below comes nearer');
+  const down = S.shift(source, 'front', 0, 3).front;
+  assert.deepEqual([down.hanging.parts.map(q => q.at), down.arms.row], [[[2, 9], [6, 10]], 9], 'and so do they, moved down');
+  const deep = S.setPart(source, 'front', 'hanging', { how: 'added', parts: [{ at: [2, 6], art: Array(32).fill('G') }, { at: [4, 46], art: ['G'] }] });
+  assert.equal(deep.front.hanging.parts.length, 2);
+  const last = S.shift(deep, 'front', 0, 1);
+  assert.deepEqual(last.front.hanging.parts.map(q => q.at[1]), [7, 47]);
+  assert.equal(S.shift(last, 'front', 0, 1), last, 'there is no row 48: nothing moves');
+  assert.equal(S.resize(deep, 'front', { top: 2 }), deep);
+  const side = S.setSide(deep, { from: 'drawn' });
+  assert.equal(S.shift(side, 'side', 0, 2), side);
+});
+test('added legs that stay keep their own drawings, from the front and from the side', () => {
+  const pieces = (...letters) => letters.map(ch => [ch, ch]), legs = more => drawing(put(BLOB, [0, 3, 'DGLK']), { kind: 'legs', legs: { how: 'added', style: 'block', width: 1, length: 2, ...more } });
+  const each = S.shift(legs({ cols: [0, 4, 8], art: pieces('D', 'G', 'L'), sideArt: pieces('K', 'D', 'G') }), 'front', -1, 0).front.legs;
+  assert.deepEqual([each.cols, each.art, each.sideArt], [[3, 7], pieces('G', 'L'), pieces('D', 'G')]);
+  // Two drawings take turns; of four legs the first goes, so the others begin with the second one.
+  const turns = S.shift(legs({ cols: [0, 3, 6, 9], art: pieces('D', 'G'), sideArt: pieces('K', 'L') }), 'front', -1, 0).front.legs;
+  assert.deepEqual([turns.art, turns.sideArt], [pieces('G', 'D', 'G'), pieces('L', 'K', 'L')]);
+  // One for all is drawn mirrored on the right half: the third leg is still there when it's the second one.
+  const one = S.shift(legs({ cols: [0, 3, 6, 8], width: 2, art: ['DG', 'DG'] }), 'front', -1, 0).front.legs;
+  assert.deepEqual([one.cols, one.art], [[2, 5, 7], [['DG', 'DG'], ['GD', 'GD'], ['GD', 'GD']]]);
+  assert.equal(S.shift(legs({ cols: [3, 8], art: ['D', 'D'] }), 'front', -1, 0).front.legs.art.length, 2, 'and nothing changes when they all stay');
+});
+test('what changes nothing gives back the very same drawing', () => {
+  const eyes = marked([2, 2, 2, 2]), source = drawing(put(BLOB, [2, 2, 'K']), { kind: 'floats', height: 3, eyes, mouth: [4, 4, 5, 4], head: { cols: [1, 8], top: 0 }, side: { art: BLOB }, picks: { walk: 'scoot', travel: ['fly'], no: ['jetpack'] } });
+  const right = S.setFacing(source, true), firm = S.setFirm(source, true), copy = value => structuredClone(value);
+  for (const [what, before, after] of [['kind', source, S.setKind(source, 'floats', 3)], ['kind and no height', source, S.setKind(source, 'floats')], ['firm', source, S.setFirm(source, false)], ['firm already', firm, S.setFirm(firm, true)],
+    ['facing', source, S.setFacing(source, false)], ['facing already', right, S.setFacing(right, true)], ['a part', source, S.setPart(source, 'front', 'eyes', copy(eyes))], ['no part', source, S.setPart(source, 'side', 'legs', { how: 'none' })],
+    ['mouth', source, S.setPart(source, 'front', 'mouth', [4, 4, 5, 4])], ['no mouth', source, S.setPart(source, 'side', 'mouth', null)], ['head', source, S.setPart(source, 'front', 'head', { cols: [1, 8], top: 0 })],
+    ['side', source, S.setSide(source, copy(source.side))], ['one move', source, S.pickMove(source, 'walk', 'scoot')], ['moves', source, S.pickMove(source, 'travel', ['fly'])], ['none picked', source, S.pickMove(source, 'sleep', null)],
+    ['a flip of what is the same both ways', source, S.flip(source, 'side', [0, 0, 9, 6])], ['nothing moved', source, S.shift(source, 'front', 0, 0)]]) assert.equal(after, before, what);
+});
+test('renaming a color leaves the drawing\'s main color alone', () => {
+  const source = drawing(put(BLOB, [3, 3, 'nA']), { eyes: { how: 'added', style: 'notch', at: [[2, 2]], color: '#112233', iris: '@main', glow: '@~n' } });
+  const merged = S.mergeColors(source, 'n', 'A');
+  assert.deepEqual([merged.front.eyes.iris, merged.front.eyes.glow], ['@main', '@~A']);
+  clean(merged, 'after it');
+  // (Its last letter isn't one it uses either: a color nothing is painted in gives its letter.)
+  const plain = S.setPart(source, 'front', 'eyes', { how: 'added', style: 'notch', at: [[2, 2]], color: '#112233', iris: '@main' }), full = Object.fromEntries([...S.PAINT_LETTERS].map((ch, i) => [ch, `#0000${i.toString(16).padStart(2, '0')}`]));
+  const rows = Array.from({ length: 8 }, (_, r) => [...S.PAINT_LETTERS].slice(r * 8, r * 8 + 8).join('').replace('n', 'A')), all = S.cleanSource({ ...plain, colors: full, front: { ...plain.front, art: rows } });
+  assert.equal(S.paint(all, 'front', [[0, 0]], '#ffffff').front.art[0][0], 'n');
+});
+test('several fills at once are one change, of the drawing before it', () => {
+  const rows = ['.BB.BB.', '.BBKBB.', '...K...', '.......'], source = drawing(rows), filled = (from, color = '#ff0000') => S.fill(source, 'front', from, color);
+  assert.deepEqual(filled([[1, 0], [5, 0]]).front.art, ['.AA.AA.', '.AAKAA.', '...K...', '.......']);
+  assert.deepEqual(filled([[1, 0], [2, 1], [99, 0], [5, 1]]), filled([[1, 0], [5, 0]]), 'twice in one area, and beside the drawing');
+  assert.deepEqual(filled([[1, 0]]), filled([1, 0]));
+  assert.equal(filled([]), source);
+  assert.equal(filled([[-1, 0], [7, 7]]), source);
 });
 test('undo and redo give the very same drawings, and share what didn\'t change', () => {
   let source = S.emptySource('legs', 48, 48);
@@ -156,8 +216,20 @@ test('drawings by chance: always an answer, a design the check gives back, and a
   assert.ok(same > BUILT / 3 && Object.keys(problems).length > 1);
   t.diagnostic(`${BUILT} drawings, ${same} views compared, ${JSON.stringify(problems)}, ${JSON.stringify(notes)}`);
 });
+test('bodies with eyes, legs and hanging parts by chance, painted, added or missing: nothing of either view is lost', t => {
+  const problems = {}, notes = {};
+  for (let i = 0; i < WALKERS; i++) {
+    const source = frozen(anyWalker(i)), got = build(source, { name: 'Any' });
+    if (got.problem) { problems[got.what] = (problems[got.what] || 0) + 1; continue; }
+    for (const code of got.notes) notes[code] = (notes[code] || 0) + 1;
+    isWhole(got.design);
+    keepsAll(source, got.design, `walker ${i}`);
+  }
+  assert.ok(notes['legs-part'] > WALKERS / 20 && notes['side-legs'] && notes['no-legs'], JSON.stringify(notes));
+  t.diagnostic(`${WALKERS} bodies, ${JSON.stringify(problems)}, ${JSON.stringify(notes)}`);
+});
 test('the real engine wears, turns and squashes drawings by chance without an error', () => {
-  for (let i = 0, used = 0; used < USED; i++) { const { design } = build(anySource(i)); if (design) { used++; try { wearAll(design, { quick: !MANY }); } catch (e) { assert.fail(`drawing ${i}: ${e.stack}`); } } }
+  for (let i = 0, used = 0; used < USED; i++) { const { design } = build(i % 2 ? anyWalker(i) : anySource(i)); if (design) { used++; try { wearAll(design, { quick: !MANY }); } catch (e) { assert.fail(`drawing ${i}: ${e.stack}`); } } }
 });
 for (const name of PROOFS) test(`${name}: a whole drawing, as it was painted, in every pose`, () => {
   const source = read(name), { design, notes } = made(source, { name });
@@ -303,6 +375,76 @@ const RULES = {
     const hung = made(drawing([...BLOB, '.GG.......'], { hanging: marked([1, 7, 2, 7]), side: { art: BLOB } })).design.body.side.hanging;
     assert.deepEqual(hung, { parts: [] }, 'and without hanging parts of its own it has none');
   },
+  'legs longer in one view than in the other: the rows both have move, the rest stays on the body': () => {
+    const legs = (...long) => [...BLOB, ...Array.from({ length: Math.max(...long) }, (_, r) => [...'..........'].map((ch, c) => (c === 1 && r < long[0] ? (r % 2 ? 'D' : 'L') : c === 7 && r < long[1] ? 'G' : ch)).join(''))];
+    const both = (front, side, more) => { const source = drawing(legs(...front), { kind: 'legs', legs: marked([1, 7, 1, 40], [7, 7, 7, 40]), side: { art: legs(...side), legs: marked([1, 7, 1, 40], [7, 7, 7, 40]) }, ...more }), got = made(source); keepsAll(source, got.design, `${front} and ${side}`); return { ...got, ...got.design.body }; };
+    const longer = both([2, 2], [5, 5]);
+    assert.deepEqual([longer.notes, longer.legs.length, longer.art, longer.side.art], [['legs-part'], 2, BLOB, [...BLOB, '.L.....G..', '.D.....G..', '.L.....G..']]);
+    const shorter = both([5, 5], [2, 2]);
+    assert.deepEqual([shorter.notes, shorter.legs.length, shorter.art.length, shorter.side.art], [['legs-part'], 2, 10, BLOB]);
+    // One that ends higher up than the rows that move is all body, and one that ends in them has less to move.
+    const uneven = both([6, 2], [3, 1]);
+    assert.deepEqual([uneven.legs.length, uneven.art.slice(7), uneven.side.art, uneven.notes], [3, ['.L.....G..', '.D.....G..', '.L........'], BLOB, ['legs-part']]);
+    assert.deepEqual([both([3, 1], [3, 3]).notes, both([3, 3], [3, 3]).notes], [[], []], 'as long in both, it says nothing');
+    // A row that's empty in all legs stays one, also where the cut is.
+    const gap = [...BLOB, '.L.....L..', '..........', '.L.....L..'], open = drawing(gap, { kind: 'legs', legs: marked([1, 7, 1, 9], [7, 7, 7, 9]), side: { art: legs(1, 1), legs: marked([1, 7, 1, 7], [7, 7, 7, 7]) } });
+    keepsAll(open, made(open).design, 'a gap');
+    for (const long of [[17, 17], [2, 2]].flatMap((one, i, all) => [[one, all[1 - i]]])) assert.deepEqual(build(drawing(legs(...long[0]), { kind: 'legs', legs: marked([1, 7, 1, 40], [7, 7, 7, 40]), side: { art: legs(...long[1]), legs: marked([1, 7, 1, 40], [7, 7, 7, 40]) } })), { problem: 'too-big', what: 'legs' }, 'longer than 16 in one view is too long');
+  },
+  'legs added in one view and painted in the other: both are there, and the note is true': () => {
+    const rows = [...BLOB, '.LL....G..', '.LL....G..', '.LL.......'], legs = marked([1, 7, 2, 9], [7, 7, 7, 8]), added = { how: 'added', style: 'block', cols: [1, 6], width: 2, length: 2, color: '#112233', foot: '#445566' };
+    const squares = (design, view) => [...atRest(design, view).values()], count = (list, color) => list.filter(c => c === color).length;
+    for (const front of [true, false]) {
+      const [a, b] = [{ art: BLOB, legs: added }, { art: rows, legs }], source = front ? drawing(BLOB, { kind: 'legs', legs: added, side: b }) : drawing(rows, { kind: 'legs', legs, side: a }), { design, notes } = made(source), view = front ? 'front' : 'side', { parts } = made(source);
+      keepsAll(source, design, view);
+      assert.deepEqual([count(squares(design, view), '#112233'), count(squares(design, view), '#445566'), design.body.legs.length, notes], [4, 4, 2, ['legs-part']]);
+      assert.deepEqual([parts[view].legs, parts[front ? 'side' : 'front'].legs.length], [[], 2], 'what was added isn\'t found in the drawing');
+    }
+    // Added in both, but not the same: each view shows its own. The same but for their columns: the engine's own.
+    const other = { ...added, length: 4, color: '#665544' }, two = drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB, legs: other } }), got = made(two);
+    assert.deepEqual([count(squares(got.design, 'front'), '#112233'), count(squares(got.design, 'side'), '#665544'), got.notes], [4, 12, ['legs-part']]);
+    const same = made(drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB, legs: { ...added, cols: [3] } } }));
+    assert.deepEqual([same.design.body.legs, same.design.body.side.legs, same.notes], [{ style: 'block', cols: [1, 6], width: 2, length: 2, color: '#112233', foot: '#445566' }, [3], []]);
+    // None on one side: from the side it has the front's, and none in front leaves the side's in its body.
+    assert.deepEqual(made(drawing(BLOB, { kind: 'legs', legs: added, side: { art: BLOB } })).notes, ['side-legs']);
+    const only = made(drawing(BLOB, { kind: 'legs', side: { art: BLOB, legs: added } }));
+    assert.deepEqual([only.notes, count(squares(only.design, 'side'), '#112233')], [['no-legs'], 4]);
+  },
+  'eyes added in one view and painted in the other: both are there, and all of them shut': () => {
+    const rows = put(BLOB, [2, 2, 'KP'], [6, 2, 'KP']), eyes = marked([2, 2, 3, 2], [6, 2, 7, 2]);
+    for (const style of ['pupil', 'block', 'bead', 'notch']) for (const front of [true, false]) {
+      const added = { how: 'added', style, at: [[1, 1], [7, 1]], color: '#112233', white: '#eeeeee' }, source = front ? drawing(BLOB, { eyes: added, side: { art: rows, eyes } }) : drawing(rows, { eyes, side: { art: BLOB, eyes: added } }), { design, parts } = made(source), view = front ? 'front' : 'side';
+      keepsAll(source, design, `${style}, added in the ${view}`);
+      assert.deepEqual([parts[view].eyes, parts[front ? 'side' : 'front'].eyes], [[], [[2, 2, 3, 2], [6, 2, 7, 2]]]);
+      const { closed } = design.body.eyes, art = front ? design.body.art : design.body.side.art;
+      assert.ok([...art.join('')].filter(ch => closed[ch]).length >= 2, `${style}: they blink`);
+      // Shut, no more of an eye is left than a line of it.
+      const shut = new Set(art.flatMap((row, r) => ([...row].some(ch => closed[ch] && design.body.palette[closed[ch]] !== '#3db4f5') ? [r] : [])));
+      assert.ok(shut.size <= 1, `${style}: ${[...shut]}`);
+    }
+    // None in front, added at the side.
+    const aside = drawing(BLOB, { side: { art: BLOB, eyes: { how: 'added', at: [[7, 2]], color: '#112233' } } });
+    keepsAll(aside, made(aside).design, 'only at the side');
+    assert.equal(made(drawing(BLOB, { eyes: { how: 'added', at: [[7, 2]] }, side: { art: BLOB } })).design.body.side.eyes, undefined, 'none marked at the side is none');
+  },
+  'eyes added in both views: each has its own size and colors': () => {
+    const both = (front, side) => { const source = drawing(BLOB, { eyes: { how: 'added', at: [[1, 2], [7, 2]], ...front }, side: { art: BLOB, eyes: { how: 'added', at: [[6, 1]], ...side } } }), { design } = made(source); keepsAll(source, design, JSON.stringify([front, side])); return design.body; };
+    const bead = { style: 'bead', color: '#112233' }, small = both(bead, { ...bead, h: 2, w: 1, color: '#445566', white: '#dddddd' });
+    assert.deepEqual([small.eyes.style, small.side.eye], ['bead', { w: 1, h: 2, white: '#dddddd', iris: '#445566' }]);
+    assert.equal(both(bead, bead).side.eye, undefined);
+    assert.equal(both(bead, { style: 'pupil', color: '#112233' }).eyes.style, 'none', 'of two kinds: painted into both');
+    for (const [a, b] of [[{}, { style: 'notch' }], [{ style: 'block', w: 4 }, { style: 'block', iris: '#00aa00' }], [{ ...bead, lid: '#111111' }, bead], [{ style: 'notch', glow: '#ffee00' }, { style: 'notch' }]]) both(a, b);
+  },
+  'added eyes beside each other or over the edge stay apart, and one a row high looks shut': () => {
+    const at = [[0, 3], [9, 3]], rows = ['..........', '..........', '..BBBBBB..', '..BBBBBB..', '..BBBBBB..', '..BBBBBB..'], source = drawing(rows, { eyes: { how: 'added', style: 'notch', at, color: '#112233' } }), { design } = made(source);
+    keepsAll(source, design, 'beside the body');
+    assert.deepEqual([design.body.eyes.at, design.body.art[0].length], [[[0, 1], [9, 1]], 10]);
+    const flat = made(drawing(BLOB, { eyes: { how: 'added', style: 'bead', h: 1, at: [[2, 2], [6, 2]], color: '#112233' } })).design.body.eyes;
+    assert.equal(flat.lid, '@~B', 'a line in its own color would be the open eye');
+    assert.equal(made(drawing(BLOB, { eyes: { how: 'added', style: 'bead', h: 1, at: [[2, 2]], color: '#112233', lid: '#000000' } })).design.body.eyes.lid, '#000000');
+    const thin = made(drawing(put(BLOB, [2, 2, 'KK'], [6, 2, 'KK']), { eyes: marked([2, 2, 3, 2], [6, 2, 7, 2]), side: { art: put(BLOB, [5, 1, 'KK'], [5, 2, 'KK']), eyes: marked([5, 1, 6, 2]) } })).design.body.eyes;
+    assert.deepEqual([thin.style, thin.lid], ['bead', '@~B'], 'also when only one view has it so low');
+  },
   'one that looks to the right is its own side': () => {
     const { design } = made(drawing(put(BLOB, [8, 2, 'K']), { faces: 'right', eyes: marked([8, 2, 8, 2]) }));
     assert.deepEqual([design.body.faces, design.body.side.art, design.body.side.eyes], ['right', design.body.art, [[8, 2]]]);
@@ -375,6 +517,36 @@ test('what was found is looked for again after a stroke, what a person marked is
   const legs = marked([1, 7, 1, 7]), own = S.setPart(source, 'front', 'legs', legs);
   assert.deepEqual(foundAgain(S.paint(own, 'front', [[1, 7], [8, 7]], '#8b5a2b'), 'front', own).front.legs, legs);
 });
+test('another kind of body looks for its legs or for what hangs from it at once, the same kind keeps what was said', () => {
+  const rows = [...BLOB, '.LL....LL.', '.LL....LL.'], found = [[1, 7, 2, 8], [7, 7, 8, 8]], auto = boxes => ({ how: 'auto', boxes });
+  const plain = drawing(rows, { side: { art: rows } }), legs = S.setKind(plain, 'legs'), both = foundAgain(foundAgain(legs, 'front', plain), 'side', plain);
+  assert.deepEqual([both.front.legs, both.side.legs, both.front.hanging], [auto(found), auto(found), NONE]);
+  const floats = S.setKind(both, 'floats'), hung = foundAgain(floats, 'front', both);
+  assert.deepEqual([hung.front.hanging, hung.front.legs], [auto(found), auto([])]);
+  assert.equal(foundAgain(both, 'front', both), both);
+  // Nothing hangs from it, somebody said. Another height, or the same kind once more, is no reason to look.
+  const said = S.setPart(hung, 'front', 'hanging', NONE), higher = S.setKind(said, 'floats', 7);
+  assert.deepEqual([higher.height, higher.front.hanging, S.setKind(said, 'floats').front.hanging], [7, NONE, NONE]);
+  const noLegs = S.setPart(both, 'front', 'legs', NONE);
+  assert.equal(S.setKind(noLegs, 'legs'), noLegs);
+  assert.deepEqual(S.setKind(S.setKind(noLegs, 'floats'), 'legs').front.legs, auto([]), 'another kind is');
+  const own = S.setKind(S.setPart(plain, 'front', 'legs', marked([1, 7, 2, 8])), 'legs');
+  assert.deepEqual(foundAgain(own, 'front', plain).front.legs, marked([1, 7, 2, 8]), 'what a person marked stays');
+});
+test('an eye that is found is never larger than one can be, and looking for them again takes no time', t => {
+  // A line across the drawing, thin enough to be few squares of its color.
+  const line = Array.from({ length: 30 }, (_, r) => (r === 9 ? 'K'.repeat(30) : 'B'.repeat(30))), eye = eyeAt(line, [12, 9]);
+  assert.deepEqual(eye, { box: [12, 9, 12, 9], twin: null, sure: false });
+  const steps = Array.from({ length: 40 }, (_, r) => Array.from({ length: 40 }, (_, c) => (c === r || c === r + 1 ? 'K' : 'B')).join(''));
+  for (const at of [[0, 0], [20, 20], [39, 39]]) { const { box: [c0, r0, c1, r1] } = eyeAt(steps, at); assert.ok(c1 - c0 < 12 && r1 - r0 < 12, `${c1 - c0 + 1} x ${r1 - r0 + 1}`); }
+  // The worst there can be: 64 colors all over 48 x 48 squares, and eight eyes as large as the drawing that were found.
+  const random = randomFrom(seedOf('noise')), art = Array.from({ length: 48 }, () => Array.from({ length: 48 }, () => S.PAINT_LETTERS[Math.floor(random() * 64)]).join(''));
+  const whole = [0, 0, 47, 47], source = drawing(art, { colors: Object.fromEntries([...S.PAINT_LETTERS].map((ch, i) => [ch, `#${(i * 4).toString(16).padStart(2, '0')}8040`])), eyes: { how: 'auto', boxes: Array.from({ length: 8 }, () => whole) } }), times = [];
+  for (let i = 0; i < 25; i++) { const next = S.paint(source, 'front', [[i, i]], i % 2 ? '#008040' : '#048040'), start = performance.now(); foundAgain(next, 'front', source); times.push(performance.now() - start); }
+  const middle = times.slice(5).sort((a, b) => a - b)[10];
+  t.diagnostic(`${middle.toFixed(2)} ms`);
+  assert.ok(middle < 8, `${middle} ms`);
+});
 test('on our own companions the guesses are as often right as maker/guess.js says', t => {
   const got = measureGuesses(), right = Object.fromEntries(Object.entries(got).map(([what, { exact, near, wrong, none }]) => [what, [exact, near, wrong.length - none, none]]));
   assert.deepEqual(right, { eyes: [67, 32, 13, 0], legs: [76, 0, 5, 0], noLegs: [32, 0, 9, 0], arms: [15, 6, 1, 18], noArms: [79, 0, 3, 0], head: [50, 46, 15, 0] },
@@ -411,6 +583,33 @@ test('what an older version would lose locks the file, and what can\'t be a comp
   }
   assert.deepEqual(readMade(asFile(design, source), { id: 'my-ba9876543210' }), { problem: 'refused' });
   assert.deepEqual(open(asFile(design, source, { version: 2 })), { problem: 'newer' });
+});
+// Drawings in a file that aren't right in a way that is hard to read: [what, the source].
+const hard = source => {
+  const hung = (parts, more) => ({ ...source, front: { ...source.front, hanging: { how: 'added', parts, ...more } } }), odd = { toString: 0, valueOf: 0 }, many = Array(120000).fill(0);
+  return [['a place that is no number', hung([{ at: [0, odd], art: ['K'] }])], ['a place without one', hung([{ art: ['K'] }, null, 7])], ['far too many parts', hung(many)], ['a drawing that is no list', hung([{ at: [0, 0], art: odd }])],
+    ['far too many boxes', { ...source, front: { ...source.front, eyes: { how: 'auto', boxes: many } } }], ['boxes of anything', { ...source, front: { ...source.front, eyes: { how: 'auto', boxes: [[odd, odd, odd, odd]] } } }],
+    ['far too many moves', { ...source, picks: { travel: many } }], ['moves of anything', { ...source, picks: { walk: odd, travel: [odd] } }], ['a color of anything', { ...source, colors: { ...source.colors, A: odd } }],
+    ['a kind of anything', { ...source, kind: odd }], ['a height of anything', { ...source, kind: 'floats', height: odd }], ['rows of anything', { ...source, front: { ...source.front, art: [odd, odd, odd, odd] } }], ['far too many rows', { ...source, front: { ...source.front, art: many } }]];
+};
+test('reading a drawing never throws, whatever is in it, and its companion is there all the same', () => {
+  const source = read('clawd'), { design } = made(source, { name: 'One' });
+  for (const [what, json] of hard(source)) {
+    const text = asFile(design, json), got = open(text);
+    assert.ok(text.length < 256 * 1024, what);
+    assert.deepEqual([got.problem, got.locked, got.design?.name], [undefined, true, 'One'], what);
+    assert.deepEqual(S.cleanSource(JSON.parse(JSON.stringify(json))), got.source, what);
+    if (got.source) clean(got.source, what);
+  }
+});
+test('a drawn companion whose file says anything another way than it is read is locked', () => {
+  const source = read('clawd'), { design } = made(source, { name: 'One' });
+  assert.equal(open(asFile({ ...design, about: 'Rocks and waves' }, source)).locked, undefined);
+  for (const [what, more] of [['a name with spaces around it', { name: ' One ' }], ['one too long', { name: 'One that has far too many letters in its name' }], ['a description over two lines', { about: 'Rocks\nand waves' }],
+    ['the same move twice', { moves: { ...design.moves, travel: ['fly', 'fly'] } }]]) {
+    const got = open(asFile({ ...design, ...more }, source));
+    assert.deepEqual([what, got.problem, got.locked], [what, undefined, true]);
+  }
 });
 test('the file of the first version still opens and builds the same companion', () => {
   const text = readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8').trim(), file = JSON.parse(text), got = readMade(text, { id: file.design.id, source: true }), { id, group, ...design } = file.design;

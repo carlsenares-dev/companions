@@ -1,7 +1,8 @@
 // A drawing in the pixel editor, and everything that can be done to it. A source is plain data (its shape is
 // written down in engine/made-source.js); each function here gives a new one and leaves the one it got as it
 // was. What didn't change is the same object in both, so keeping many of them costs little (createHistory).
-// One that can't do what it was asked (no color left, a drawing too large) gives back the very source it got.
+// One that can't do what it was asked (no color left, a drawing too large), or that changes nothing, gives back the
+// very source it got: createHistory takes that for no step.
 //
 //   let source = emptySource('legs', 16, 16);
 //   source = paint(source, 'front', [[3, 4], [4, 4]], '#3db4f5');
@@ -13,12 +14,13 @@
 // squares are painted, and go along when the drawing is shifted or gets another edge. Painting never moves what
 // was found by itself either: foundAgain (guess.js) looks once more after a stroke.
 
-import { boxOf, cleanPart, cleanSource, headOf, mayPick, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST } from '../engine/made-source.js';
+import { boxOf, cleanPart, cleanSource, headOf, mayPick, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST, same } from '../engine/made-source.js';
 
 export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST };
 
 const EMPTY = '.', NONE = Object.freeze({ how: 'none' });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const changed = (source, next) => (same(source, next) ? source : next);
 
 // A new drawing of width x height with nothing on it. What can be found by itself is looked for as it's painted.
 export function emptySource(kind = 'legs', width = 16, height = 16) {
@@ -42,13 +44,16 @@ const grid = art => art.map(row => [...row]);
 const rowsOf = cells => cells.map(row => row.join(''));
 
 // ---------- its colors ----------
+// An added part can name a color by its letter: "@K", or "@~K" for a shade of it. "@main" is the drawing's main color,
+// whichever that is, and no letter's.
+const isTag = value => value[0] === '@' && !value.endsWith('main');
 const sameColor = (a, b) => a.toLowerCase() === b.toLowerCase();
 const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 // Every letter something is drawn in, also the parts that were added.
 function lettersUsed(source) {
   const used = new Set();
   const read = value => {
-    if (typeof value === 'string') { if (value[0] === '@') used.add(value.at(-1)); } else if (Array.isArray(value)) value.forEach(read);
+    if (typeof value === 'string') { if (isTag(value)) used.add(value.at(-1)); } else if (Array.isArray(value)) value.forEach(read);
     else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of inner.flat().join('')) used.add(ch); else read(inner);
   };
   for (const view of ['front', 'side']) if (viewOf(source, view)) read(source[view]);
@@ -68,7 +73,7 @@ export const hasRoomFor = (source, color) => letterFor(source, color) !== null;
 
 // A letter drawn as another, everywhere.
 function renamed(value, from, to) {
-  if (typeof value === 'string') return value[0] === '@' && value.at(-1) === from ? value.slice(0, -1) + to : value;
+  if (typeof value === 'string') return isTag(value) && value.at(-1) === from ? value.slice(0, -1) + to : value;
   if (Array.isArray(value)) return value.map(inner => renamed(inner, from, to));
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, /^(art|artR|sideArt)$/.test(key) ? swapRows(inner, from, to) : renamed(inner, from, to)]));
@@ -101,30 +106,34 @@ export function paint(source, view, squares, color) {
   const next = withArt(source, view, drawn.art.map((row, r) => (cells.has(r) ? cells.get(r).join('') : row)));
   return next === source || found.colors === source.colors ? next : { ...next, colors: found.colors };
 }
-// The square and all of its color that touch it side by side.
-export function fill(source, view, [c, r], color) {
-  const art = viewOf(source, view)?.art, of = art?.[r]?.[c];
-  if (of === undefined) return source;
-  const squares = [], seen = new Set(), next = [[c, r]];
-  while (next.length) {
-    const [x, y] = next.pop(), key = y * LARGEST + x;
-    if (art[y]?.[x] !== of || seen.has(key)) continue;
-    seen.add(key); squares.push([x, y]);
-    next.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]);
+// from: a square, [column, row], or a list of them (one and its mirror image). Each is filled with all of its color that
+// touch it side by side, as they are in the drawing before any of them is, and all of it is one change.
+export function fill(source, view, from, color) {
+  const art = viewOf(source, view)?.art, squares = [], seen = new Set();
+  if (!art) return source;
+  for (const [c, r] of Array.isArray(from[0]) ? from : [from]) {
+    const of = art[r]?.[c], next = of === undefined ? [] : [[c, r]];
+    while (next.length) {
+      const [x, y] = next.pop(), key = y * LARGEST + x;
+      if (art[y]?.[x] !== of || seen.has(key)) continue;
+      seen.add(key); squares.push([x, y]);
+      next.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]);
+    }
   }
   return paint(source, view, squares, color);
 }
 
 // ---------- moving the drawing ----------
 // A view's marks when its squares move by [dx, dy] in a drawing that is w by h then. What falls off is cut, and a
-// mark with nothing left goes.
+// mark with nothing left goes. What was added isn't one of the squares: arms and hanging parts can lie under the last
+// row and stay there.
 function movedMarks(view, dx, dy, w, h) {
-  const box = b => boxOf([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], w, h), marks = {};
-  for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h);
+  const box = b => boxOf([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], w, h), marks = {}, before = view.art[0].length;
+  for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h, before);
   const mouth = view.mouth && box(view.mouth), head = view.head && headOf({ cols: view.head.cols.map(c => c + dx), top: Math.max(0, view.head.top + dy) }, w, h);
   return { ...marks, mouth: mouth || undefined, head: head || undefined };
 }
-function movedPart(part, value, box, dx, dy, w, h) {
+function movedPart(part, value, box, dx, dy, w, h, before) {
   if (value.how === 'none') return value;
   if (value.how !== 'added') {
     const all = value.boxes.map(box), kept = all.map((b, i) => (b ? i : -1)).filter(i => i >= 0);
@@ -132,37 +141,51 @@ function movedPart(part, value, box, dx, dy, w, h) {
     const point = p => (p && p[0] + 2 * dx >= 0 && p[0] + 2 * dx <= 2 * w && p[1] + 2 * dy >= 0 && p[1] + 2 * dy <= 2 * h ? [p[0] + 2 * dx, p[1] + 2 * dy] : null);
     return { ...value, boxes: kept.map(i => all[i]), ...(value.turn && { turn: kept.map(i => point(value.turn[i])) }) };
   }
-  const inside = ([c, r]) => c >= 0 && c < w && r >= 0 && r < h;
   if (part === 'eyes') {
+    const inside = ([c, r]) => c >= 0 && c < w && r >= 0 && r < h;
     const at = value.at.map(([c, r]) => [c + dx, r + dy]).filter(inside);
     return at.length ? { ...value, at } : NONE;
   }
   if (part === 'legs') {
-    const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => (c >= 0 && c < w ? i : -1)).filter(i => i >= 0);
-    const each = Array.isArray(value.art?.[0]) && value.art.length === cols.length;
-    return kept.length ? { ...value, cols: kept.map(i => cols[i]), ...(each && { art: kept.map(i => value.art[i]) }) } : NONE;
+    // (One beside the drawing already isn't cut.)
+    const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => ((c >= 0 && c < w) || value.cols[i] < 0 || value.cols[i] >= before ? i : -1)).filter(i => i >= 0);
+    return kept.length === cols.length ? { ...value, cols } : kept.length ? withLegs({ ...value, cols }, kept) : NONE;
   }
-  if (part === 'arms') return value.row + dy >= 0 && value.row + dy < h ? { ...value, row: value.row + dy } : NONE;
+  if (part === 'arms') return value.row >= 0 && value.row + dy < 0 ? NONE : { ...value, row: value.row + dy };
   const parts = value.parts.flatMap(({ at: [c, r], art }) => {
     const x = c + dx, y = r + dy, rows = art.slice(Math.max(0, -y)).map(row => row.slice(Math.max(0, -x), Math.max(0, w - x)));
-    return y < h && rows.some(row => /[^.]/.test(row)) ? [{ at: [Math.max(0, x), Math.max(0, y)], art: rows }] : [];
+    return rows.some(row => /[^.]/.test(row)) ? [{ at: [Math.max(0, x), Math.max(0, y)], art: rows }] : [];
   });
   return parts.length ? { ...value, parts } : NONE;
+}
+// Added legs of which only these stay, each with the drawing it had: the engine takes a list of them in turn, and
+// draws a single one mirrored for the legs on the right half (a single one for the side view for all as it is).
+function withLegs({ cols, art, sideArt, ...value }, kept) {
+  const half = cols.length / 2, turned = rows => rows.map(row => [...row].reverse().join(''));
+  const own = Array.isArray(art?.[0]) ? cols.map((_, i) => art[i % art.length]) : art && cols.map((_, i) => (i >= half ? turned(art) : art));
+  const alike = art && !Array.isArray(art[0]) && kept.every((of, i) => same(own[of], i >= kept.length / 2 ? turned(art) : art));
+  return { ...value, cols: kept.map(i => cols[i]), ...(art && { art: alike ? art : kept.map(i => own[i]) }),
+    ...(sideArt && { sideArt: Array.isArray(sideArt[0]) ? kept.map(i => sideArt[i % sideArt.length]) : sideArt }) };
 }
 // Its squares, moved into a drawing of w by h.
 const movedArt = (art, dx, dy, w, h) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => art[r - dy]?.[c - dx] ?? EMPTY).join(''));
 
 function placed(source, view, dx, dy, w, h) {
   const drawn = viewOf(source, view);
-  const { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h), { mouth: a, head: b, ...rest } = drawn;
-  return { ...source, [view]: { ...rest, art: movedArt(drawn.art, dx, dy, w, h), ...marks, ...(mouth && { mouth }), ...(head && { head }) } };
+  const { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h), { mouth: a, head: b, ...rest } = drawn, art = movedArt(drawn.art, dx, dy, w, h);
+  // An added part that couldn't be kept where it goes to (a hanging one that ends further down than a drawing can)
+  // holds all of it where it is.
+  if (PARTS.some(part => marks[part].how === 'added' && !same(cleanPart(part, marks[part], art, source.colors), marks[part]))) return source;
+  return changed(source, { ...source, [view]: { ...rest, art, ...marks, ...(mouth && { mouth }), ...(head && { head }) } });
 }
-// The whole drawing by [dx, dy] squares; what goes over the edge is gone.
+// The whole drawing by [dx, dy] squares; what goes over the edge is gone. Nothing happens when an added part doesn't
+// fit there.
 export function shift(source, view, dx, dy) {
   const drawn = viewOf(source, view);
   return drawn && (dx || dy) ? placed(source, view, dx, dy, drawn.art[0].length, drawn.art.length) : source;
 }
-// More squares at its edges, or fewer (less than 0). Nothing happens when it would get too small or too large.
+// More squares at its edges, or fewer (less than 0). Nothing happens when it would get too small or too large, or an
+// added part doesn't fit then.
 export function resize(source, view, { left = 0, top = 0, right = 0, bottom = 0 }) {
   const drawn = viewOf(source, view);
   if (!drawn || !(left || top || right || bottom)) return source;
@@ -196,7 +219,7 @@ export function flip(source, view, area, way = 'across') {
   const [c0, r0, c1, r1] = box, across = way === 'across', cells = grid(drawn.art);
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r][c] = drawn.art[across ? r : r0 + r1 - r][across ? c0 + c1 - c : c];
   const place = ([a, b, c, d]) => (across ? [c0 + c1 - c, b, c0 + c1 - a, d] : [a, r0 + r1 - d, c, r0 + r1 - b]);
-  return withMarks(withArt(source, view, rowsOf(cells)), view, box, place, ([x, y]) => (across ? [2 * (c0 + c1 + 1) - x, y] : [x, 2 * (r0 + r1 + 1) - y]));
+  return changed(source, withMarks(withArt(source, view, rowsOf(cells)), view, box, place, ([x, y]) => (across ? [2 * (c0 + c1 + 1) - x, y] : [x, 2 * (r0 + r1 + 1) - y])));
 }
 // Lifted out and put down [dx, dy] squares further, over what is there; nothing goes over nothing.
 export function move(source, view, area, dx, dy) {
@@ -205,7 +228,7 @@ export function move(source, view, area, dx, dy) {
   const [c0, r0, c1, r1] = box, cells = grid(drawn.art);
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r][c] = EMPTY;
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drawn.art[r][c] !== EMPTY && cells[r + dy]?.[c + dx] !== undefined) cells[r + dy][c + dx] = drawn.art[r][c];
-  return withMarks(withArt(source, view, rowsOf(cells)), view, box, ([a, b, c, d]) => [a + dx, b + dy, c + dx, d + dy], ([x, y]) => [x + 2 * dx, y + 2 * dy]);
+  return changed(source, withMarks(withArt(source, view, rowsOf(cells)), view, box, ([a, b, c, d]) => [a + dx, b + dy, c + dx, d + dy], ([x, y]) => [x + 2 * dx, y + 2 * dy]));
 }
 
 // ---------- what a person says about it ----------
@@ -217,36 +240,37 @@ export function setPart(source, view, part, value) {
   const [w, h] = [drawn.art[0].length, drawn.art.length];
   if (part === 'mouth' || part === 'head') {
     const { [part]: was, ...rest } = drawn, got = value === null ? null : part === 'mouth' ? boxOf(value, w, h) : headOf(value, w, h);
-    return got ? withView(source, view, { [part]: got }) : value === null && was ? { ...source, [view]: rest } : source;
+    return got ? changed(source, withView(source, view, { [part]: got })) : value === null && was ? { ...source, [view]: rest } : source;
   }
   const got = PARTS.includes(part) ? cleanPart(part, value, drawn.art, source.colors) : null;
-  return got ? withView(source, view, { [part]: got }) : source;
+  return got ? changed(source, withView(source, view, { [part]: got })) : source;
 }
 // { from: "front" }: made from the front, { from: "plain" }: the same without a face, { from: "drawn", ...VIEW }: by
 // hand. Without a drawing that one starts as the side it had, or as the front.
 export function setSide(source, side) {
   const start = side?.from === 'drawn' && !side.art ? { from: 'drawn', ...(viewOf(source, 'side') || source.front) } : side;
   const got = source.faces ? null : cleanSource({ ...source, side: start })?.side;
-  return got && got.from === side?.from ? { ...source, side: got } : source;
+  return got && got.from === side?.from ? changed(source, { ...source, side: got }) : source;
 }
 // kind: "legs", "noLegs" or "floats", that one with its height above the ground (1 to 12 rows). Legs, or what hangs
-// from one that floats, are looked for from then on if there were none.
+// from one that floats, are looked for from then on if there were none (foundAgain in guess.js finds them at once). The
+// same kind again keeps what a person said about them, also with another height.
 export function setKind(source, kind, height = source.height ?? 2) {
   if (!KINDS.includes(kind)) return source;
   const { height: was, ...rest } = source, part = { legs: 'legs', floats: 'hanging' }[kind];
   let next = { ...rest, kind, ...(kind === 'floats' && { height: clamp(Math.round(height) || 1, 1, MOST.height) }) };
-  if (part) for (const view of ['front', 'side']) if (viewOf(next, view)?.[part].how === 'none') next = withView(next, view, { [part]: { how: 'auto', boxes: [] } });
-  return next;
+  if (part && kind !== source.kind) for (const view of ['front', 'side']) if (viewOf(next, view)?.[part].how === 'none') next = withView(next, view, { [part]: { how: 'auto', boxes: [] } });
+  return changed(source, next);
 }
 // Firm: it never squashes or stretches.
 export function setFirm(source, on) {
   const { firm, ...rest } = source;
-  return on ? { ...rest, firm: true } : rest;
+  return !!on === !!firm ? source : on ? { ...rest, firm: true } : rest;
 }
 // Whether the front is drawn looking to the right. Then there is no other side.
 export function setFacing(source, right) {
   const { faces, side, ...rest } = source;
-  return right ? { ...rest, faces: 'right' } : { ...rest, side: side || { from: 'front' } };
+  return !!right === !!faces ? source : right ? { ...rest, faces: 'right' } : { ...rest, side: side || { from: 'front' } };
 }
 // as: "walk", "hop", "sleep" or "attack" with a move's name, "travel", "idle" or "no" with a list of them; null
 // for what it does by itself.
@@ -255,7 +279,7 @@ export function pickMove(source, as, value) {
   if (value === null) return was === undefined ? source : { ...source, picks: rest };
   const ok = Array.isArray(value) ? value.every(name => mayPick(as, name)) : mayPick(as, value);
   const got = ok ? picksOf({ [as]: value })[as] : undefined;
-  return got === undefined ? source : { ...source, picks: { ...rest, [as]: got } };
+  return got === undefined || same(got, was) ? source : { ...source, picks: { ...rest, [as]: got } };
 }
 
 // ---------- undo ----------

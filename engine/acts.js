@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, seatX, resetPose, makeCompanion, morph, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, onScreen, seatX, resetPose, makeCompanion, morph, cast } from './companion.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, arrive, fallDown, baseOf } from './travel.js';
@@ -51,15 +51,16 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (l.kind === 'text' && only !== 'text' && !can(me, 'text')) continue;
     const g = l.geom();
     if (!g || !fits(me, l)) continue;
-    const s = Math.min(env.S, g.s ?? env.S), half = marginOn(me, g, spotScale(me, { ledge: l }));
+    const s = Math.min(env.S, g.s ?? env.S), own = spotScale(me, { ledge: l }), half = marginOn(me, g, own);
     let lo = g.x1 + half, hi = g.x2 - half;
     if (l === FLOOR) { lo = Math.max(lo, 10 * s); hi = Math.min(hi, castleLeft() - half - 8); }
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     // A few places along it before it's left out: one next to another companion doesn't mean the
-    // surface is full. (A seat, or the point closest to `near`, is one place.)
+    // surface is full. (A seat, or the point closest to `near`, is one place.) The last look is at all of it,
+    // also where a wide one is partly off the screen: better there than nowhere.
     let x = null;
-    for (let tries = g.at || near ? 1 : 4; tries > 0 && x === null; tries--) {
-      const at = g.at ? seatX(me, g, spotScale(me, { ledge: l })) : spotX(l, lo, hi, half, near);
+    for (let tries = g.at ? 1 : near ? 2 : 4; tries > 0 && x === null; tries--) {
+      const at = g.at ? seatX(me, g, own) : spotX(l, lo, hi, half, near, tries > 1 ? (a, b) => onScreen(me, own, a, b) : (a, b) => [a, b]);
       if (at === null) break;
       if (visibleOn(l, at, g.y, s, wins) && !crowded(at, g.y, s)) x = at;
     }
@@ -84,9 +85,11 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 
 // Where on [lo, hi] of a surface it would stand: anywhere, or as close as it gets to `near`. On the
 // floor only within the stretches where it may stay (floor.rest), keeping its margin from their ends.
-function spotX(l, lo, hi, half, near) {
-  const pieces = l === FLOOR && floorRest()
-    ? floorStretches(lo - half, hi + half, 2 * half).map(([a, b]) => [a + half, b - half]) : [[lo, hi]];
+// `within`: the part of such a stretch that will do.
+function spotX(l, lo, hi, half, near, within) {
+  const pieces = (l === FLOOR && floorRest()
+    ? floorStretches(lo - half, hi + half, 2 * half).map(([a, b]) => [a + half, b - half]) : [[lo, hi]])
+    .map(([a, b]) => within(a, b));
   if (!pieces.length) return null;
   if (near) return pieces.map(([a, b]) => clamp(near.x, a, b)).reduce((p, q) => (Math.abs(q - near.x) < Math.abs(p - near.x) ? q : p));
   const [a, b] = pieces.length === 1 ? pieces[0] : weighted(pieces, ([p, q]) => q - p + 1);
@@ -134,6 +137,8 @@ export async function shuffle(g) {
     lo = Math.max(lo, piece[0] + half); hi = Math.min(hi, piece[1] - half);
   }
   if (hi - lo < 12 * s) return lookAround(g);
+  [lo, hi] = onScreen(me, s, lo, hi);
+  if (hi - lo < 12 * s && me.x >= lo - 1 && me.x <= hi + 1) return lookAround(g);
   const x = clamp(geo.x1 + a.dx + (chance(0.5) ? 1 : -1) * rand(8 * s, 30 * s), lo, hi);
   if (!visibleOn(a.ledge, x, geo.y, s)) return;
   const rest = a.ledge === FLOOR || airborne(me.design) ? 'stand'   // (one that floats hovers over it)

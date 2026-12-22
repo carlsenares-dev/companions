@@ -972,6 +972,7 @@ mod tests {
         let free = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(100));
             fs::remove_file(&place).unwrap();
+            std::thread::sleep(Duration::from_millis(200));   // (for a moment there is nothing)
             fs::rename(&ready, &place).unwrap();
         });
         let made = config.open();

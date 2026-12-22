@@ -535,6 +535,24 @@ test('an answer that is lost, or says it failed when it did not, makes no second
 });
 
 // ---------- discarding, deleting, and undo ----------
+// The host brings back what went last. After Use that is what the companion shows already.
+test('a discarded drawing can not be brought back once the next one is used, and Undo says so', async () => {
+  const { start, draft, companion: shown, disk } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const { drafts } = await start();
+  await drafts.open(id);
+  const kept = drafts.keep(id, colored(2), 'Pebble');
+  await pass(800);
+  assert.equal((await kept).became, 'kept');
+  assert.deepEqual(await drafts.discard(id), { id });
+  await drafts.open(id);
+  const used = drafts.use(id, { design, source: colored(3), name: 'Pebble' });
+  await pass(800);
+  assert.equal((await used).became, 'kept');
+  refused(await drafts.undoDiscard(id), 'gone');
+  assert.deepEqual([draft(id), shown(id)], [null, 3]);
+});
+
 test('a discarded draft comes back with what had not been sent yet', async () => {
   const { start, disk, draft, companion: kept, files } = world(), [id, fresh] = [newMadeId(), newMadeId()];
   await disk.save(id, companion(id, 1), 0);

@@ -48,6 +48,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   const files = new Map();
   const left = new Set();                                      // the ids of files the host has left alone: locked, and never read
   const listeners = new Set();
+  const taken = new Map();                                     // id -> { by, file, held }: what discard or remove took away, for its undo
   let problems = [], stopped = false;
   const tell = (id, answer) => { for (const fn of [...listeners]) fn(id, answer); };
 
@@ -64,8 +65,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     const now = made.drawing(id);
     return !!(now?.source && source) && mark(now.source) === mark(source) && (name === null || name === now.name);
   }
-  // Takes one like that away, unless somebody has changed it since. (When it can't be done, it's tried at the next start.)
-  const clear = id => store.ask(host.drafts.remove(id, files.get(id).rev)).catch(() => {});
+  // Takes one away that isn't needed any more, if it's still this one. The host brings back only what went last, so a
+  // drawing that was discarded before under the same id can't come back after this.
+  const clear = (id, rev) => store.ask(host.drafts.remove(id, rev)).then(gone => { taken.delete(id); return gone; }, () => null);
 
   const ready = (async () => {
     await made.ready;
@@ -74,7 +76,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
       for (const { id, problem } of found) if (id && problem !== 'damaged' && !files.has(id)) left.add(id);
       problems = found.filter(({ id }) => !left.has(id));
     } catch (error) { problems = [{ id: null, problem: 'unreadable', error }]; }
-    for (const id of files.keys()) if (there(id) && !isLocked(id) && saysNothingNew(id, there(id))) clear(id);
+    for (const id of files.keys()) if (there(id) && !isLocked(id) && saysNothingNew(id, there(id))) clear(id, there(id).rev);   // (when it can't be done, at the next start)
   })();
 
   // ---------- what this page works on ----------
@@ -205,7 +207,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
 
   const open = id => inTurn(id, async () => {
     moved.delete(id);
-    if (there(id) && !isLocked(id) && !work.get(id)?.unsent && saysNothingNew(id, there(id))) await clear(id);
+    if (there(id) && !isLocked(id) && !work.get(id)?.unsent && saysNothingNew(id, there(id))) await clear(id, there(id).rev);
     const held = work.get(id), file = there(id), now = made.drawing(id);
     if (held?.unsent) return { source: held.state.source, name: held.state.name ?? held.named ?? held.called ?? null, from: 'draft' };
     if (isLocked(id)) return refuse('locked');
@@ -253,7 +255,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     const last = there(draft);
     let gone = null;
     if (last?.rev === rev && mark(last.source) === its && done.onScreen !== false) {
-      gone = await store.ask(host.drafts.remove(draft, rev)).catch(() => null);
+      gone = await clear(draft, rev);
     }
     if (work.get(draft) === w) {
       if (into !== draft) move(w, into);
@@ -267,7 +269,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   }
 
   // ---------- discarding, deleting, and undo ----------
-  const taken = new Map();                                     // id -> { by, file, held }: what discard or remove took away, for its undo
   // Takes the draft away, with what this page holds of it. Resolves to null, or to the code for why not.
   async function take(id, by) {
     let w = work.get(id);

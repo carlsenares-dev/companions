@@ -46,16 +46,18 @@ import { eyeAt, foundAgain } from './maker/guess.js';
 import { build } from './maker/plans/free.js';
 
 const history = createHistory(emptySource('legs', 16, 16));
-const change = next => history.push(foundAgain(next, 'front', history.now()));   // after each stroke
+// After each stroke, and after another kind of body, which is about both views:
+const change = next => history.push(['front', 'side'].reduce((source, view) => foundAgain(source, view, history.now()), next));
 change(paint(history.now(), 'front', [[4, 3], [11, 3]], '#1b2a40'));
 const eye = eyeAt(history.now().front.art, [4, 3]);                              // a tap on an eye: { box, twin, sure }
 change(setPart(history.now(), 'front', 'eyes', { how: 'painted', boxes: [eye.box, eye.twin].filter(Boolean) }));
 const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' });
 ```
 
-- A source never changes: every function gives a new one, or the same object when there is nothing to do or it can't be done. `cleanSource(json)` gives one from anywhere, or `null`.
-- What a person painted is never changed. Its limbs and eyes are painted into `art`; the parts only say where they are: `"auto"` (found, and looked for again after a stroke: `foundAgain`), `"painted"` (marked by the person), `"added"` (not in the drawing, in the engine's own fields) or `"none"`.
+- A source never changes: every function gives a new one, or the same object when nothing changes or it can't be done (moved further, an added part wouldn't fit any more). `cleanSource(json)` gives one from anywhere, or `null`, and never throws; it gives back what these functions made as it is. `fill` takes one square, or a list of them for one change (a square and its mirror image).
+- What a person painted is never changed. Its limbs and eyes are painted into `art`; the parts only say where they are: `"auto"` (found, and looked for again after a stroke, legs and hanging parts also after `setKind`: `foundAgain`), `"painted"` (marked by the person), `"added"` (not in the drawing, in the engine's own fields) or `"none"`.
 - `build` always answers for a source that `cleanSource` gave: with a design that `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)) gives back unchanged, or with a `problem`. The codes in `problem` and `notes`, and what `parts` has for the outlines, are at the top of `plans/free.js`.
+- At rest a companion shows every painted square where it was painted, in its color, from the front and from a side drawn by hand; what can't be shown like that has a note. The engine has one length for all legs and one kind of eyes for both views. So when the legs are longer in one view, there only their lowest rows move, as many as both views have (`legs-part`), and when a part is added in one view and painted in the other, `build` paints the added one in, as it looks at rest.
 - Five whole drawings are in [`tools/maker/`](../tools/maker), with a companion's file as the first version wrote it (`saved-free-1.json`): it always has to open and build the same design.
 
 ## Keeping it
@@ -65,7 +67,7 @@ const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' 
 - `writeMade({ design, source })` gives the text. The same companion always gives the same text, and the design's part of it stays the same whatever changes in the source.
 - `readMade(text, { id, source: true })` never throws. It gives `{ design, source }`, or `{ problem }`: `"damaged"` (not such a file), `"newer"` (from a later version) or `"refused"` (a design this app doesn't make, or not the one with this `id`). `source` is `null` when there is none, when it can't be used, and when it wasn't asked for. `locked: true` beside a design means that the file has something this version would lose by writing it again: the companion runs, but its file has to stay as it is.
 - A skin's design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused.
-- One that was drawn has no `"plan"` in its design and `"plan": "free"` in its source. Its design goes through `cleanDesign`, its source through `cleanSource`. What this version doesn't know in either is left out, the companion runs, and the file is `locked`.
+- One that was drawn has no `"plan"` in its design and `"plan": "free"` in its source. Its design goes through `cleanDesign`, its source through `cleanSource`. What this version doesn't know in either is left out, the companion runs, and the file is `locked`. So is one whose design comes out of the check any other way than it's in the file (a name that's too long, a description over two lines).
 - `newMadeId()` and `cleanName(text)` make its id and its name: at most 24 characters as a person counts them, nothing invisible, `""` when nothing is left.
 
 ## Making, changing and deleting them
@@ -103,7 +105,7 @@ Nothing that was confirmed as kept is lost, and a companion changes only by `use
 - `discard(id)` and `undoDiscard(id)`; `remove(id)` and `restore(id)` for a companion with its draft, the draft first each time. They answer `{ id }` or `{ refused }`, the last two like `createMade`'s. `restore` has `draft: { code, text }` when only the draft couldn't come back.
 - `all()`: `[{ id, name, new, locked, source }]` for a list, `on(fn)` for its changes, `problems()`, `ready`. `unsent()` is what this page holds and the host hasn't confirmed, and `flush()` sends it now: for a page that is hidden or closed.
 
-Known limits: a browser tab that is closed within 0.8 seconds of the last stroke can lose that stroke, since the browser doesn't wait for its storage (the desktop app's window does). A drawing that goes on as one of its own exists twice until one is discarded.
+Known limits: a browser tab that is closed within 0.8 seconds of the last stroke can lose that stroke, since the browser doesn't wait for its storage (the desktop app's window does). A drawing that goes on as one of its own exists twice until one is discarded. The host keeps the last thing it deleted under an id, so Undo brings back that one: a drawing that went with a companion can't come back once another one of the same companion has gone after it.
 
 ## Its own PNG reader, and the tests
 
@@ -118,7 +120,7 @@ To look at a skin as a companion: `node tools/skin-to-design.mjs skin.png`, then
 ```sh
 node --test --test-concurrency=2 tools/skin-to-design.test.mjs tools/skin-outside.test.mjs tools/plans.test.mjs tools/made-file.test.mjs tools/made-companions.test.mjs tools/made-orders.test.mjs tools/made-menu.test.mjs
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
-node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance (long)
+node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance, and more changes (long)
 node tools/lib/painted-companions.mjs -v                   # how often the guesses are right, and where they're wrong
 node tools/check-skin-decode.mjs    # the same pixels in Chrome, WebKit (on a Mac) and Node
 ```

@@ -16,7 +16,7 @@
 // a drawing from what the engine can draw (design-check.js).
 
 import { cleanDesign } from './design-check.js';
-import { cleanSource } from './made-source.js';
+import { cleanSource, same } from './made-source.js';
 import { PLANS } from './plans.js';
 
 const FORMAT = 'companion', VERSION = 1;
@@ -45,7 +45,7 @@ export function writeMade({ design, source = null }) {
 
 // ---------- reading ----------
 
-// text: the file's. Never throws. Returns { design, source } or { problem }:
+// text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
 //   "refused"  its design isn't one that can be made, or not the one it should be
@@ -55,17 +55,21 @@ export function writeMade({ design, source = null }) {
 // `locked: true` beside a design: the file has something that would be lost by writing it again, from a
 // newer version or not readable. The companion runs, but nothing may write over its file. (A skin's design
 // with something unknown is refused, a drawn one runs without it.)
-export function readMade(text, { id, source: wanted = false } = {}) {
+export function readMade(text, options) {
+  // (Refused, not damaged: nothing may write over a file that this version doesn't understand.)
+  try { return read(text, options); } catch { return { problem: 'refused' }; }
+}
+function read(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || text.length > MAX_FILE) return { problem: 'damaged' };
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
   if (file.version !== VERSION) return { problem: Number.isInteger(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
-  const read = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
-  if (!read || (id !== undefined && read.design.id !== id)) return { problem: 'refused' };
-  const whole = read.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
-  return { design: read.design, source: wanted ? read.source : null, ...(!whole && { locked: true }) };
+  const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
+  const whole = got.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
+  return { design: got.design, source: wanted ? got.source : null, ...(!whole && { locked: true }) };
 }
 
 // Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
@@ -111,9 +115,6 @@ const LETTERS = new Set(Array.from({ length: MOST_LETTERS + 2 }, (_, i) => Strin
 // places: [column, row, width, height].
 const HEAD = 8, AROUND = [[0, -1, 8, 1], [-1, 0, 1, 8], [8, 0, 1, 8]];
 
-const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
-  || (isObject(a) && isObject(b) && hasOnly(a, Object.keys(b)) && Object.keys(b).every(key => same(a[key], b[key])));
-
 // A design as it may run, or null. The given one is a player skin's: its id, its name and its body, with
 // nothing its plan adds. Every field is compared with what the import can write; one that's missing, one
 // that's too much and one with another value all refuse it. What comes back is a new object.
@@ -125,12 +126,13 @@ export function checkPlayer(design) {
 }
 
 // The same for one that was drawn: { design, left }, or null. The check of designs (cleanDesign) leaves out
-// what it doesn't know or can't be right; left says that it did.
+// what it doesn't know or can't be right, and puts some in order (a name that's too long, a description with
+// line breaks, a list of moves); left says that anything came out of it another way than it's in the file.
 function checkDrawn({ id, group = GROUP, ...design }) {
   if (!isMadeId(id) || group !== GROUP) return null;
   try {
     const { design: { name, ...checked }, notes } = cleanDesign(design, { made: true });
-    return { design: { id, name, group, ...checked }, left: notes.length > 0 };
+    return { design: { id, name, group, ...checked }, left: notes.length > 0 || !same({ name, ...checked }, design) };
   } catch { return null; }
 }
 

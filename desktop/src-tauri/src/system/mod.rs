@@ -138,6 +138,8 @@ pub use self::macos::{
 #[allow(unused_imports)]
 pub use self::macos::trusted;
 
+// (The Mac reads no pages and no boxes inside a window yet. Windows uses all of it, and says so when it doesn't.)
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod spots;
 #[cfg(test)]
 mod tests;
@@ -184,6 +186,7 @@ pub struct AppWindow {
 #[serde(rename_all = "lowercase")]
 pub enum Edge {
     Left,
+    #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has a taskbar there
     Top,
     Right,
     Bottom,
@@ -333,6 +336,7 @@ pub enum SpotKind {
     Edge,
     /// The inside of a round bar (a search box): it hops down inside and leans on its right end.
     /// `bar` the bar's rectangle; `x1..x2` its free part (right of its icon and placeholder).
+    #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has one
     Bar,
     /// A seat right after the end of a line of text (`x1` is just after the last letter), where
     /// its body covers no other line. `line` the line's height (the companion's size there
