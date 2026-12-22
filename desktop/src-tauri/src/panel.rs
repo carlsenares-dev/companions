@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-use crate::autostart::{self, Autostart};
+use crate::autostart::Autostart;
 use crate::identity::Identity;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Now, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
@@ -129,8 +129,6 @@ pub struct PanelConfig {
     /// The tray's Pause is on.
     paused: bool,
     start_with_windows: bool,
-    /// What the switch is called on this system.
-    start_label: &'static str,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
     /// companions of the first start.
     click_opens_by_default: &'static [&'static str],
@@ -390,6 +388,11 @@ impl PanelState {
 pub fn open(app: &AppHandle) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
+        // Opened a second time while an update took the place of a version that didn't start properly
+        // (`updater::repair`): this copy only ends, and has no settings to show.
+        if handle.try_state::<Settings>().is_none() {
+            return;
+        }
         // macOS: the app in front now gets the keyboard back when the window closes.
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();
@@ -624,7 +627,6 @@ pub async fn settings_attach(
         saves_settings: settings.saves(),
         paused: overlays.is_paused(),
         start_with_windows: autostart.is_on(),
-        start_label: autostart::LABEL,
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
         places: cfg!(any(windows, target_os = "macos")),
