@@ -15,6 +15,7 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { friendNear, nextTo } from './gentlefive.js';
+import { placeOn } from './footing.js';
 
 const AGAIN = 3 * 60000;                               // a friend at most once in this long (ms), at normal activity
 const ALONE = 4 * 60000;                               // and by itself
@@ -33,10 +34,10 @@ function still(c) {
 
 // Someone hangs there as they are: gray, no blinking, the dust still in the air under them. free() lets them go.
 function halt(o) {
-  const at = [-3, 0, 3].map(c => ({ x: o.x + (c + rand(-0.6, 0.6)) * o.s, y: o.y - rand(0.8, 3) * o.s }));
+  const at = [-3, 0, 3].map(c => placeOn(o.anchor && baseOf(o.anchor), o.x + (c + rand(-0.6, 0.6)) * o.s, o.y - rand(0.8, 3) * o.s));
   const dust = { kind: 'stillDust', owner: o, draw() {
     env.ctx.fillStyle = '#C9C2B6';
-    for (const q of at) env.ctx.fillRect(Math.round(q.x), Math.round(q.y), o.s, o.s);
+    for (const q of at.map(where => where())) env.ctx.fillRect(Math.round(q.x), Math.round(q.y), o.s, o.s);
   } };
   o.tint = still;
   o.nextBlink = Infinity;

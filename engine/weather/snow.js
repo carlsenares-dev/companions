@@ -72,7 +72,7 @@ export const SNOW_WEATHER = {
   without: { idle: 10 * MINUTE, companions: 20, slow: 12, over: 2 * SECOND },
 
   // A shower wakes one that naps, if somebody was there within `there`. Each companion notices the snow once, from a moment of its own within
-  // the first `within` of a shower until `until`.
+  // `within` after the first flake that can be seen, until `until` after it.
   noticing: { there: 5 * MINUTE, within: 20 * SECOND, until: 60 * SECOND },
 
   // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a glint. Flakes: what

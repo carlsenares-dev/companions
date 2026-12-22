@@ -33,6 +33,7 @@ test('pixels of one color in a row are one rectangle, from the left as from the 
   assert.deepEqual(painted(row.slice(0, 5).reverse()).boxes, boxes.slice(0, 2).reverse());
   assert.deepEqual(painted([[0, 0, '#11111180'], [0, 0, '#11111180'], [1, 0, '#11111180']]).boxes, [['#11111180', 10, 20, 4, 4], ['#11111180', 10, 20, 8, 4]], 'one on top of the other stays two');
   assert.deepEqual(painted([]).boxes, []);
+  assert.equal(painted([[0, 0, '#111111'], [1, 0, '#222222']], { tint: c => (c === '#111111' ? null : c) }).boxes.length, 2, 'a color the canvas makes nothing of is painted, too');
   assert.deepEqual(painted(row.slice(0, 3), { tint: () => '#333333' }).boxes, [['#333333', 10, 20, 12, 4]]);
 });
 

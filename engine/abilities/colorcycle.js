@@ -5,7 +5,7 @@
 // the settings meanwhile is kept.
 
 import { wait, animate, rand, pick } from '../core.js';
-import { lookFor } from '../skins.js';
+import { lookFor, ownLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { squish, wobble } from './bounce.js';
 
@@ -15,8 +15,8 @@ const SPARKLE = ['#FF5B5B', '#4CD964', '#4DA3FF', '#FFFFFF'];
 export default {
   label: 'Tries on colors',
   async idle(g) {
-    const me = g.me, p = me.pose, s = me.s, own = me.look, tried = new Set();
-    const back = () => { if (tried.has(me.look)) me.look = own; };   // (only from a color it tried on)
+    const me = g.me, p = me.pose, s = me.s, tried = new Set();
+    const back = () => { if (tried.has(me.look)) me.look = ownLook(me); };   // (only from a color it tried on)
     try {
       for (const key of [...STEPS, 'rainbow']) {
         // A blink, and it's that color.

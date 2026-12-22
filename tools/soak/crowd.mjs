@@ -16,10 +16,10 @@
 // The real runtime (runtime/index.js) runs in a headless Chrome, on a Full HD desktop with four windows, eight icons and a
 // taskbar (crowd-page.js). Time is pretended, 30 frames a second, and every random number comes from the seed, so the same
 // companions do the same again, however fast the machine is. The work of a frame is told apart by what it is:
-//   runtime    its loop: the world, blinking, following windows, who starts something with whom, hit regions
-//   moves      the companions' own actions, going on for one frame
-//   drawing    working out how everyone looks and telling the canvas
-//   painting   the canvas doing it, in software: a graphics chip takes most of this off the processor. (When there is
+//   runtime    its loop: the world, blinking, following windows, who starts something with whom
+//   moves      the companions' own actions, going on for one frame (with 100 empty waits of the measuring: about 0.01 ms)
+//   drawing    working out how everyone looks and telling the canvas, and where each can be clicked
+//   painting   how long it takes until the canvas has done it (one pixel is read back), in software: a graphics chip takes most of this off the processor. (When there is
 //              very much to paint, the canvas begins while it's still being told: that part counts as drawing.)
 // At 30 frames a second a frame has 33 ms, and the person's own programs need the machine too.
 //
@@ -111,7 +111,7 @@ async function measure(browser, base, ids, { parts, seconds, long, seed }, say) 
       await send('HeapProfiler.startSampling', { samplingInterval: 65536, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
       await play(5 * FPS);
       const { profile: { head } } = await send('HeapProfiler.stopSampling'), made = n => n.selfSize + sum(n.children.map(made));
-      say(`  garbage    ${mb(made(head) / (5 * FPS))} MB made and thrown away for each frame`);
+      say(`  garbage    ${mb(made(head) / (5 * FPS))} MB of JavaScript made and thrown away for each frame`);
     }
     if (parts.includes('together')) for (const what of TOGETHER) {
       const frames = await ask(`return __crowd.together(${JSON.stringify(what)});`);
@@ -120,7 +120,7 @@ async function measure(browser, base, ids, { parts, seconds, long, seed }, say) 
     if (parts.includes('memory')) {
       const sizes = [await heap()];
       for (let i = 1; i < LOOKS; i++) { await play(Math.round(long * FPS / (LOOKS - 1))); sizes.push(await heap()); }
-      say(`  memory     ${sizes.map(mb).join(', ')} MB in the page, over ${long} s of their time`);
+      say(`  memory     ${sizes.map(mb).join(', ')} MB of JavaScript in the page after a collection (not its canvas), over ${long} s of their time`);
     }
     for (const text of await ask('return __crowd.failed;')) say(`  TAKEN OFF  ${text}`);
     for (const { level, text } of logs) if (level === 'error') say(`  ERROR      ${text}`);
@@ -147,7 +147,7 @@ async function main() {
   for (const id of names) if (!everyone.includes(id)) refuse(`No companion called ${id}.`, USAGE);
   for (const n of steps) if (n !== 'all' && !/^[1-9]\d{0,3}$/.test(n)) refuse(`--steps ${n}: numbers, or all.`, USAGE);
   for (const p of parts) if (!PARTS.includes(p)) refuse(`--parts ${p}: there are ${PARTS.join(', ')}.`, USAGE);
-  const crowds = names.length ? [names] : [...new Set(steps.map(n => (n === 'all' ? everyone.length : Math.min(everyone.length, Number(n)))))].map(n => mix(everyone, n));
+  const crowds = names.length ? [[...new Set(names)]] : [...new Set(steps.map(n => (n === 'all' ? everyone.length : Math.min(everyone.length, Number(n)))))].map(n => mix(everyone, n));
   const other = against ? await treeOf(against) : null, trees = [...(other ? [{ name: `at ${against.slice(0, 10)}`, root: other.root }] : []), { name: 'this tree', root: ROOT }];
   const servers = [];
   let browser, wrong = false;

@@ -2,7 +2,7 @@
 // looks up and holds out a hand, a flake of its own sinks onto it, twinkles gold and is gone, and it hops for joy. About
 // two and a half seconds.
 //
-// Where it catches it goes by its body (catcher): on a hand with nothing in it; without one on its nose, if it has one; else
+// Where it catches it goes by its body (catcher): on a hand with nothing in it that isn't up already; without one on its nose, if it has one; else
 // on top of its head or of the hat it wears, stretching up to it. Upside down without hands it gets it in the face.
 //
 // Once begun it needs nothing of the weather's, so it ends as ever when the snow is switched off meanwhile.
@@ -10,18 +10,20 @@
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
 import { handPoint, pointOf, setShape, pulse } from '../companion.js';
-import { armOf, armsKind } from '../arms.js';
+import { armOf, armsKind, soleArm } from '../arms.js';
 import { props } from '../stage.js';
 import { happyHop } from '../acts.js';
 import { ownPart, mouthOf } from '../abilities/anybody.js';
 import { headPoint } from '../abilities/headglow.js';
 import { bodyPoint } from '../abilities/snooze.js';
+import { topAt } from '../abilities/ontop.js';
 import { speck } from '../abilities/twinkle.js';
 import { SPARKS } from '../abilities/gilded.js';
 import { SNOW_WEATHER } from './snow.js';
 
 const HIGH = 16, FALL = 1150;          // how far above where it lands the flake begins (its pixels), and how long it takes down (ms)
 const HELD_OUT = 1.2;                  // an arm that rests turned out this far (radians) or further is held out already
+const AT_HAND = new Set([undefined, 'side', 'down', 'crossed']);      // how an arm is that it can hold out: hanging down, or folded
 const OTHER_WAY = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
 // `report(error)` hears of an error in it; the companion goes on with its life as if nothing had been.
@@ -90,26 +92,29 @@ function catcher(me, over) {
   return { arm: null, sees: 'up', at: () => crown(me) };
 }
 
-// A hand it can hold out with nothing in it: 'L' or 'R' as its pose names them, or null. (From the front the left and the
-// right one, by chance; side-on the near one, which armR moves.)
+// A hand it can hold out with nothing in it, not up for something else (behind its head as it lounges) and not off the screen: 'L' or 'R' as its
+// pose names them, or null. (From the front the left and the right one, by chance; side-on the near one, which armR moves.)
 function freeHand(me, body, side) {
   if (armsKind(body) === 'none') return null;
   const { arms = {} } = body, p = me.pose, full = p.hold || p.grip ? p.holdArm || 'R' : null;
-  if (side) return full || arms.grip || arms.gripL ? null : 'R';
+  if (side) return full || arms.grip || arms.gripL || !AT_HAND.has(p.armR) ? null : 'R';
+  const reach = me.s * (me.shape.bw / 2 + (arms.style === 'block' ? arms.length ?? 4 : 3));
   const free = ['L', 'R'].filter(which => {
-    if (which === full || (arms.only ? arms.grip : arms[which === 'L' ? 'gripL' : 'grip'])) return false;
+    if (which === 'L' ? me.x - reach < 0 : me.x + reach > env.W) return false;
+    // (One arm alone holds whatever is held, and does what the missing one is told to.)
+    const pose = arms.only ? soleArm(p, which).pose : p['arm' + which], holds = arms.only ? full || arms.grip : which === full || arms[which === 'L' ? 'gripL' : 'grip'];
+    if (holds || !AT_HAND.has(pose)) return false;
     const { missing, rows } = arms.style === 'block' ? armOf(arms, which) : { missing: arms.only && arms.only[0].toUpperCase() !== which };
     return !missing && (!rows || rows.some(row => /[^. ]/.test(row)));      // (one can be drawn with nothing: the Lisp alien's left)
   });
-  if (free.length < 2) return free[0] ?? null;
-  const reach = me.s * (me.shape.bw / 2 + (arms.style === 'block' ? arms.length ?? 4 : 3));      // (not one that is off the screen)
-  return me.x - reach < 0 ? 'R' : me.x + reach > env.W || chance(0.5) ? 'L' : 'R';
+  return free.length < 2 ? free[0] ?? null : chance(0.5) ? 'L' : 'R';
 }
 
 // The top of its head, in the middle, as it is drawn now, with all it has on there: a crest, a pirate's hat of its skin's,
 // a hat it wears.
 function crown(me) {
   const { body } = me.look?.design || me.design, { art, head } = (me.view === 'side' && body.side?.art && body.side) || body;
+  if (!art) return topAt(me, 0);                           // (a plain block of a body, Clawd's, has no drawing in which to look for a place)
   const c = head ? (head.cols[0] + head.cols[1]) / 2 : (art[0].length - 1) / 2;
   const col = (pointOf(me, [c, 0]).x - me.x) / me.s - 0.5, { px, top } = me.rig;
   let row = Infinity;

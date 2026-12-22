@@ -304,6 +304,34 @@ test('for each column of the page it is known where a flake lands', () => {
   assert.deepEqual([at(200), at(1200)], [[H - 6, 'floor'], [H - 6, 'floor']]);
 });
 
+test('of two windows at the same height the one in front has the snow where they overlap, and nothing falls there from the one behind', () => {
+  const left = [100, 400, 700, 800], right = [500, 400, 1100, 800], covered = (heap, [l, , r]) => [...heap.h.keys()].filter(c => { const x = heap.x0 + (c + 0.5) * S; return x >= l && x < r; });
+  for (const [behind, front] of [['a', 'b'], ['b', 'a']]) {
+    const boxes = { a: left, b: right }, p = page({ [behind]: boxes[behind], [front]: boxes[front] }), under = p.heap(behind), over = p.heap(front), shared = covered(under, boxes[front]);
+    assert.ok(shared.length >= 39 && over.show.every(shows => shows === 1), `${front} in front`);
+    assert.ok(shared.every(c => !under.show[c]) && under.show.includes(1));
+    for (let x = 510; x < 690; x += S) assert.equal(p.field.landOwner[x / S], `win:${front}`);
+    fill(p.field);
+    assert.ok(shared.every(c => !under.h[c]) && shown(under) > 100 && shown(over) > 100);
+    // The one behind closes: only what lay beside the other one falls.
+    const beside = shown(under);
+    p.to({ [front]: boxes[front] });
+    const lumps = p.wait(250);
+    near(units(lumps), beside, 1e-6);
+    assert.ok(lumps.length > 5 && lumps.every(({ x }) => x < boxes[front][0] || x >= boxes[front][2]));
+  }
+  // The other one is brought to the front: what lay there on the one now behind isn't seen, but it is still there when that is in front again.
+  const p = page({ a: left, b: right }), before = fill(p.field) && p.heap('b').h.slice(), shared = covered(p.heap('b'), left);
+  p.to({ b: right, a: left });
+  assert.ok(shared.every(c => !p.heap('b').show[c]) && p.heap('a').show.every(Boolean));
+  same(p.heap('b').h, before);
+  p.to({ a: left, b: right });
+  assert.ok(p.heap('b').show.every(Boolean)); same(p.heap('b').h, before);
+  // The one in front only a little higher or lower: each has its snow where it can be seen.
+  p.to({ a: left, b: [500, 420, 1100, 800] });
+  assert.ok(p.heap('a').show.every(Boolean) && covered(p.heap('b'), left).every(c => p.heap('b').show[c]));
+});
+
 // ---------- what happens to the windows ----------
 test('while nothing changes a step makes nothing: the same empty list, no garbage', () => {
   const p = page(APART), { field } = p;
@@ -403,6 +431,26 @@ for (const [name, windows] of [['one window', { a: A }], ['three windows', APART
   });
 }
 
+test('of another width its snow stays where it is on the screen, whichever ends moved and however far each', () => {
+  const [l, t, r, b] = A;
+  for (const [what, next, falls = false] of [
+    ['the left end further than the right one, the same way', [l + 80, t, r + 20, b]], ['the right end further, the same way', [l + 20, t, r + 80, b]], ['both to the left', [l - 60, t, r - 25, b]],
+    ['the left end', [l + 80, t, r, b]], ['the right end', [l, t, r - 80, b]], ['both outwards', [l - 40, t, r + 90, b]],
+    ['the upper left corner', [l + 80, t + 30, r, b], true], ['the upper right corner', [l, t + 30, r + 80, b], true],
+  ]) {
+    const p = page({ a: A, b: [1000, 700, 1500, 900] }), heap = fill(p.field) && p.heap('a'), at = x => Math.floor((x - heap.x0) / S), xs = [300, 402, 555, 700];
+    for (const x of xs) heap.got[at(x)] = T0 - x;          // (each of these columns known by when it snowed there)
+    assert.equal(p.to({ a: next, b: [1000, 700, 1500, 900] }).length > 0, falls, what);
+    for (const x of xs) assert.equal(heap.got[at(x)], T0 - x, `${what}: the snow at ${x}`);
+    assert.ok(heap.x0 >= next[0] + INSET && heap.x0 < next[0] + INSET + S && heap.x0 + heap.n * S <= next[2] - INSET, `${what}: it fills the edge`);
+  }
+  // One that is pulled down over the page's right edge, where its right end can't be seen to go on, takes its snow along.
+  const p = page({ a: [1000, 400, 1700, 800], b: B }), heap = fill(p.field) && p.heap('a');
+  heap.got[20] = T0 - 7;
+  p.to({ a: [1040, 430, 1740, 830], b: B });
+  assert.deepEqual([heap.x0, heap.got[20]], [1044, T0 - 7]);
+});
+
 test('moved and of another width at once, it shakes and counts its columns from the left', () => {
   const p = page(APART);
   fill(p.field);
@@ -411,6 +459,46 @@ test('moved and of another width at once, it shakes and counts its columns from 
   const { h, cap, x0, n } = p.heap('a');
   assert.equal(x0, 24); assert.equal(n, Math.floor(472 / S));
   same(h, before.slice(0, n).map((v, c) => Math.min(v * 0.3 < 0.5 ? 0 : v * 0.3, cap[c])));
+});
+
+test('put somewhere else at the same height, narrower or wider, it takes its snow along', () => {
+  const next = [900, 400, 1500, 800];
+  let p = page({ a: A, b: B });
+  fill(p.field);
+  let before = p.heap('a').h.slice();
+  assert.ok(p.to({ a: next, b: B }).length > 0, 'it shakes');
+  let { h, cap, x0 } = p.heap('a');
+  assert.equal(x0, 904);
+  same(h, [...h].map((_, c) => { const v = (before[c] ?? 0) * 0.3; return Math.min(v < 0.5 ? 0 : v, cap[c]); }));
+  // Back from another Space it has all of it, wherever it is now.
+  p = page({ a: A });
+  fill(p.field);
+  before = p.heap('a').h.slice();
+  p.to({});
+  p.to({ a: [300, 400, 1100, 800] }, { ms: 5000 });
+  ({ h, cap, x0 } = p.heap('a'));
+  assert.equal(x0, 304);
+  same(h, [...h].map((_, c) => Math.min(before[c] ?? 0, cap[c])));
+});
+
+test('a window half a pixel wider than a whole number only moves, though its width goes up and down by one', () => {
+  for (const pace of [0.3, 1, 7.3]) {
+    const at = x => [Math.round(x), 400, Math.round(x + 500.5), 800], p = page({ a: at(100), b: [1300, 900, 1500, 1000] }), heap = fill(p.field) && p.heap('a');
+    const from = heap.x0, marked = [20, 50, 80];
+    for (const c of marked) heap.got[c] = T0 - c;
+    let x = 100, fell = 0;
+    for (let i = 0; i < 270 / pace; i++) { x += pace; fell += p.to({ a: at(x), b: [1300, 900, 1500, 1000] }).length > 0; }
+    assert.equal(fell, 1, `${pace} a step: it shakes once`);
+    assert.ok(Math.abs(heap.x0 - from - (at(x)[0] - 100)) < S, `${pace} a step: its first column went along`);
+    for (const c of marked) assert.equal(heap.got[c], T0 - c, `${pace} a step: column ${c} too`);
+    // And made wider afterwards it leaves its snow where it is, a pixel at a time and at once.
+    p.wait(600);
+    const there = heap.x0 + 50 * S, [l, t, r, b] = at(x), on = X => heap.got[Math.floor((X - heap.x0) / S)];
+    for (let i = 1; i <= 30; i++) p.to({ a: [l - i, t, r, b], b: [1300, 900, 1500, 1000] });
+    assert.ok([-S, 0, S].some(d => on(there + d + 1) === T0 - 50), `${pace}: a pixel at a time`);
+    p.to({ a: [l + 1, t, r, b], b: [1300, 900, 1500, 1000] });
+    assert.ok([-S, 0, S].some(d => on(there + d + 1) === T0 - 50), `${pace}: back in one go`);
+  }
 });
 
 test('of a covered part nothing is seen to fall: it is simply gone', () => {
@@ -467,6 +555,17 @@ test('several gone, one while another’s snow still hangs, or the last there wa
     for (const name of gone) same(p.heap(name).h, before[name], `${what}: ${name}`);
     for (const name of gone) assert.equal(p.away(name), undefined);
   }
+});
+
+test('one whose time to fall is over counts as gone, however late it is looked at', () => {
+  // (With no snow on it nobody asks for a frame, and the next one may come a third of a second later.)
+  const { b, c } = APART, p = page(APART);
+  fill(p.field); p.heap('a').h.fill(0);
+  const snow = shown(p.heap('b'));
+  assert.equal(p.to({ b, c }).length, 0);
+  assert.equal(p.to({ c }, { ms: 330 }).length, 0);
+  assert.equal(p.heap('a'), undefined); assert.equal(p.away('b'), undefined, 'the other one is the only one gone now');
+  near(units(p.wait(250)), snow, 1e-6);
 });
 
 test('a window whose top is pulled off the page counts as gone', () => {

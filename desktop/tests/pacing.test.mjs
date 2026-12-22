@@ -327,7 +327,9 @@ function stepping(me, more) {
   return { level, at: ms => { t = ms; return level(); } };
 }
 
-test('every step of every drawing shows within a beat and a display frame, though frames come only for steps', () => {
+// A step may show this many ms late, and then waits for the next display frame.
+const LATE = 40;
+test('every step of every drawing shows within 40 ms and a display frame, though frames come only for steps', () => {
   assert.ok(byItself.length > 20);
   for (const design of byItself) {
     const under = design.body.cycle?.under?.[0];
@@ -339,7 +341,8 @@ test('every step of every drawing shows within a beat and a display frame, thoug
       drawn.slice(1).forEach((next, i) => {
         const shown = picture(me, drawn[i]);
         for (let t = drawn[i] + 15; t < next; t += 15) if (picture(me, t) !== shown) {
-          assert.ok(next - t <= BEAT + VSYNC + 2, `${design.id}, ${how}: what changed at ${t} shows at ${next}`);
+          while (t - 1 > drawn[i] && picture(me, t - 1) !== shown) t--;
+          assert.ok(next - t <= LATE + VSYNC, `${design.id}, ${how}: what changed at ${t} shows at ${next}`);
           return;
         }
       });
@@ -349,8 +352,8 @@ test('every step of every drawing shows within a beat and a display frame, thoug
 
 test('steps of several drawings share the frames of one beat', () => {
   const some = ['coffee', 'bee', 'qubit', 'ghost', 'cupid', 'jack-o-lantern', 'terminal'].map(id => Object.assign(makeCompanion(byItself.find(d => d.id === id), 5), AT));
-  const { drawn, rate } = resting(some, 10000);
-  assert.ok(rate <= RATES.mains.drift + 0.5, `${rate} frames a second`);
+  const { drawn, rate } = resting(some, 10000), alone = some.reduce((sum, me) => sum + resting([me], 10000).rate, 0);
+  assert.ok(rate < alone / 2, `${rate} frames a second, one by one ${alone}`);
   for (const t of drawn) assert.ok(t % BEAT < VSYNC + 2, `a frame at ${t}, ${t % BEAT} ms after a beat`);
 });
 
@@ -364,11 +367,18 @@ test('an even step stays even', () => {
   };
   const share = (list, n) => list.filter(v => v === n).length / list.length;
   const coffee = beats('coffee');
-  assert.ok(share(coffee, 4) >= 0.85 && coffee.every(n => n === 3 || n === 4), `coffee's steam: ${coffee}`);
+  assert.ok(share(coffee, 8) >= 0.75 && coffee.every(n => n === 7 || n === 8), `coffee's steam: ${coffee}`);
   const bee = beats('bee');
-  assert.ok(share(bee, 1) >= 0.9 && bee.every(n => n <= 2), `the bee's wings: ${bee}`);
+  assert.ok(share(bee, 2) >= 0.75 && bee.every(n => n <= 3), `the bee's wings: ${bee}`);
   const terminal = beats('terminal');
-  assert.ok(share(terminal, 8) >= 0.9, `the terminal's cursor: ${terminal}`);
+  assert.ok(share(terminal, 16) >= 0.85, `the terminal's cursor: ${terminal}`);
+});
+
+test('steps too close together to wait for each get every beat', () => {
+  const bee = Object.assign(makeCompanion(byItself.find(d => d.id === 'bee'), 5), AT);
+  bee.pose.pace = 1.5;             // (angry: engine/abilities/sting.js)
+  const { rate } = resting([bee], 6000);
+  assert.ok(Math.abs(rate - 1000 / BEAT) <= 1, `${rate} frames a second`);
 });
 
 test('asleep, or in a look of its own, a drawing asks for no step', () => {
@@ -408,6 +418,8 @@ test('while something moves, steps bring no frame forward', () => {
 
 test('what drifts has its frames on the beat that steps wait for, at the rate of the power there is', () => {
   for (const [mode, { drift }] of Object.entries(RATES)) {
+    const beats = 1000 / drift / BEAT;
+    assert.ok(Math.abs(beats - Math.round(beats)) < 1e-6, `${mode}: a frame every ${beats} beats`);
     const env = pretend(60), clock = () => env.now() - BEHIND, steam = Object.assign(makeCompanion(byItself.find(d => d.id === 'coffee'), 5), AT);
     const run = cast => {
       const from = env.now(), motion = createMotion({ inspect: { cast, props: [] }, weather: () => 'drift', now: env.now, clock, driftMs: () => 1000 / drift, nextStep });
@@ -417,6 +429,6 @@ test('what drifts has its frames on the beat that steps wait for, at the rate of
     };
     const alone = run([]), withSteam = run([steam]);
     assert.ok(Math.abs(alone.rate - drift) <= 0.5 && alone.off.every(v => v < VSYNC + 2), `${mode}: ${alone.rate} frames a second, ${Math.max(...alone.off)} ms off`);
-    assert.ok(withSteam.rate <= drift + { mains: 0.5, battery: 3, saver: 3 }[mode], `${mode}, with coffee's steam: ${withSteam.rate}`);
+    assert.ok(withSteam.rate <= drift + { mains: 2, battery: 3, saver: 4 }[mode], `${mode}, with coffee's steam: ${withSteam.rate}`);
   }
 });

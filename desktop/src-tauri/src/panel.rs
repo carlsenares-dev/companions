@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 
 use crate::autostart::Autostart;
 use crate::identity::Identity;
-use crate::made::{asked_by_settings, on_disk, refused, Code, Now, Refused};
+use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::settings::Settings;
 use crate::Parts;
@@ -59,6 +59,9 @@ pub enum PanelEvent {
     MadeSaved { id: String, rev: u64, text: String },
     /// A made companion was deleted.
     MadeRemoved { id: String, rev: u64 },
+    /// The same for a draft (`drafts.rs`), with a number of the drafts' own.
+    DraftSaved { id: String, rev: u64, text: String },
+    DraftRemoved { id: String, rev: u64 },
     /// A companion stopped with an error on its overlay (`overlay::failed`).
     Failed(Failed),
     /// The window is about to close: the page sends what it hasn't sent yet, then answers with
@@ -121,8 +124,11 @@ pub struct PanelConfig {
     cast: Vec<String>,
     /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
     /// and the files found at start that couldn't be used.
-    made: crate::made::Listing,
-    made_problems: Vec<crate::made::Problem>,
+    made: Listing,
+    made_problems: Vec<Problem>,
+    /// The drawings somebody still works on (`drafts.rs`), in the same way.
+    drafts: Listing,
+    draft_problems: Vec<Problem>,
     /// Who stopped with an error in this run and wasn't tried again since (later ones come as `Failed`).
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
@@ -263,6 +269,15 @@ impl Panel {
 
     pub fn made_removed(&self, id: &str, rev: u64) {
         self.send(PanelEvent::MadeRemoved { id: id.to_string(), rev });
+    }
+
+    /// A draft was saved: its whole file.
+    pub fn draft_saved(&self, id: &str, rev: u64, text: &str) {
+        self.send(PanelEvent::DraftSaved { id: id.to_string(), rev, text: text.to_string() });
+    }
+
+    pub fn draft_removed(&self, id: &str, rev: u64) {
+        self.send(PanelEvent::DraftRemoved { id: id.to_string(), rev });
     }
 
     /// The window should close: asks the page to send what still waits there.
@@ -504,7 +519,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 /// The longest the closing window waits for its page. It answers in a moment, but on a slow computer it can be busy
 /// for a second or two after it opened, and what was typed there would be lost.
 const CLOSE_WAIT: Duration = Duration::from_secs(3);
-/// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion whose
+/// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion or draft whose
 /// change is still running and the settings share it. The last MOMENT of the four seconds is for the app's end
 /// (Windows gives an app five when its session ends).
 const QUIT_WAIT: Duration = Duration::from_millis(3800);
@@ -631,7 +646,8 @@ pub fn by_hand(app: &AppHandle, hand: Hand) -> Result<(), String> {
 
 /// The page is ready: every setting, who is on screen and whether the app starts with the system.
 /// The channel is in place before any of them is read, so nothing changed meanwhile is missed.
-/// The made companions come along, and none comes or goes meanwhile: everyone on screen is known.
+/// The made companions come along, and none comes or goes meanwhile: everyone on screen is known. The
+/// drafts are read after that, so neither waits for the other.
 #[tauri::command]
 pub async fn settings_attach(
     window: WebviewWindow,
@@ -640,36 +656,43 @@ pub async fn settings_attach(
     settings: tauri::State<'_, Settings>,
     autostart: tauri::State<'_, Autostart>,
     made: tauri::State<'_, crate::made::Made>,
+    drafts: tauri::State<'_, crate::drafts::Drafts>,
     events: Channel<PanelEvent>,
 ) -> Result<PanelConfig, String> {
     check(&window)?;
-    let _still = made.hold();
-    let (show, reveal) = {
-        let mut st = panel.lock();
-        st.events = Some(events);
-        (st.show.take(), st.reveal.take())
+    let mut config = {
+        let _still = made.hold();
+        let (show, reveal) = {
+            let mut st = panel.lock();
+            st.events = Some(events);
+            (st.show.take(), st.reveal.take())
+        };
+        PanelConfig {
+            store: settings.values(),
+            cast: overlays.cast(),
+            made: made.whole(),
+            made_problems: made.problems(),
+            drafts: Listing::default(),
+            draft_problems: Vec::new(),
+            failed: overlays.failures(),
+            saves_settings: settings.saves(),
+            paused: overlays.is_paused(),
+            start_with_windows: autostart.is_on(),
+            click_opens_by_default: crate::cast::DEFAULT_CAST,
+            over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+            places: cfg!(any(windows, target_os = "macos")),
+            dock: cfg!(target_os = "macos"),
+            #[cfg(target_os = "macos")]
+            accessibility: Some(crate::system::trusted()),
+            #[cfg(not(target_os = "macos"))]
+            accessibility: None,
+            show,
+            reveal,
+            debug: overlays.logging(),
+        }
     };
-    let config = PanelConfig {
-        store: settings.values(),
-        cast: overlays.cast(),
-        made: made.whole(),
-        made_problems: made.problems(),
-        failed: overlays.failures(),
-        saves_settings: settings.saves(),
-        paused: overlays.is_paused(),
-        start_with_windows: autostart.is_on(),
-        click_opens_by_default: crate::cast::DEFAULT_CAST,
-        over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
-        places: cfg!(any(windows, target_os = "macos")),
-        dock: cfg!(target_os = "macos"),
-        #[cfg(target_os = "macos")]
-        accessibility: Some(crate::system::trusted()),
-        #[cfg(not(target_os = "macos"))]
-        accessibility: None,
-        show,
-        reveal,
-        debug: overlays.logging(),
-    };
+    config.drafts = drafts.whole();
+    config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
         "reveal": config.reveal, "accessibility": config.accessibility,
@@ -1048,6 +1071,18 @@ mod tests {
             json!({ "type": "madeSaved", "id": "my-aaaaaaaaaaaa", "rev": 3, "text": r#"{"a":1}"# }),
             json!({ "type": "madeRemoved", "id": "my-aaaaaaaaaaaa", "rev": 4 }),
             json!({ "type": "cast", "rev": 5, "companions": ["bit"] }),
+        ]);
+    }
+
+    #[test]
+    fn the_page_hears_of_drafts() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        panel.draft_saved("my-aaaaaaaaaaaa", 3, r#"{"a":1}"#);
+        panel.draft_removed("my-aaaaaaaaaaaa", 4);
+        assert_eq!(*heard.lock().unwrap(), [
+            json!({ "type": "draftSaved", "id": "my-aaaaaaaaaaaa", "rev": 3, "text": r#"{"a":1}"# }),
+            json!({ "type": "draftRemoved", "id": "my-aaaaaaaaaaaa", "rev": 4 }),
         ]);
     }
 

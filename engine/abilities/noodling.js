@@ -20,6 +20,7 @@ import { popIn } from './badge.js';
 import { shove } from './weapons.js';
 import { coat } from './paintover.js';
 import { sized, inkUnit } from './crabparts.js';
+import { footing } from './footing.js';
 
 const BACK = '#26211E', EDGE = '#4A403A', INK = '#F0936F', BRIGHT = '#FFE1D2';
 const BIG = 0.18;                                    // how often it gets as big as that
@@ -144,16 +145,15 @@ async function simmer(g) {
 
 // Its claws up, it shakes from side to side.
 async function shimmy(g) {
-  const me = g.me, p = me.pose, s = me.s, x = me.x;
+  const me = g.me, p = me.pose, s = me.s, own = footing(me);
   p.eyes = 'closed';
-  me.moving = true;
   await animate(1700, g, t => {
     const beat = Math.floor(t * 12);
-    me.x = x + Math.round(Math.sin(t * Math.PI * 12) * 1.4) * s;
+    own.by(Math.round(Math.sin(t * Math.PI * 12) * 1.4) * s);
     p.armL = beat % 4 < 2 ? 'up' : 'side'; p.armR = beat % 4 < 2 ? 'side' : 'up';
     p.legs = beat % 2 ? 'walkA' : 'walkB';
   });
-  me.x = x; me.moving = false;
+  own.by(0);
 }
 
 export const WORDS = [
@@ -221,6 +221,7 @@ export async function thinking(g, { words = [...WORDS].sort(() => Math.random() 
     await say(g, 'Perfect.', 750);
   } finally {
     props.delete(word);
+    me.tint = null;                                          // (whoever takes it away: nothing else would cool it down)
     if (isCurrent(g)) { plain(me); me.moving = false; }
   }
 }

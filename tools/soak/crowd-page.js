@@ -93,8 +93,9 @@ export async function crowd({ ids, seed }) {
     'an evil one about': async () => { const me = cast[0]; commands.turnEvil(me); await play(300, () => me.evil); return me.evil && play(3000, () => !me.evil); },
     'everyone asleep': async () => {
       awake = false; input({ type: 'idle', ms: 60000 });
-      await play(3000, () => cast.every(me => me.sleeping));
-      const list = await play(600);
+      const asleep = () => cast.every(me => me.sleeping);
+      await play(3000, asleep);
+      const list = asleep() && await play(600, () => !asleep());        // (up to the first that wakes: a dream, an alarm)
       awake = true; input({ type: 'key' });
       return list;
     },

@@ -156,6 +156,20 @@ const rules = String.raw`
 & .empty { color: var(--muted); padding: 10px; }
 & .empty p { margin: 0 0 10px; overflow-wrap: break-word; }
 
+/* one somebody still colors: where the others have their switch, it says so */
+& .unready small { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); }
+& .row.unready.locked .pick { display: grid; grid-template-columns: 36px 1fr; align-content: center; gap: 0 10px; cursor: default; }
+& .row.unready.locked .thumb { grid-row: 1 / 3; }
+& .row.unready.locked small { margin: 0; line-height: 1.2; font-size: 11.5px; }
+& .tile.unready.locked .tile-pick { cursor: default; }
+& .tile.unready .tile-name { min-height: 0; }
+& .tile.unready small { margin: 0; font-size: 11px; line-height: 1.2; text-align: center; }
+
+/* the editor, over the list and the page: they stay as they are behind it, out of sight and out of reach */
+& .body { position: relative; }
+& .body[data-maker] > .side, & .body[data-maker] > .main { visibility: hidden; }
+& .companion-maker { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+
 /* the page */
 & .main { min-height: 0; overflow: auto; background: var(--page); border-top-left-radius: 18px; box-shadow: inset 1px 1px 0 var(--line);
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
@@ -227,6 +241,19 @@ const rules = String.raw`
 & .swatch.small { width: 20px; height: 20px; }
 & .swatch.on { box-shadow: inset 0 0 0 1px var(--swatch-ring), 0 0 0 2px var(--card), 0 0 0 4px var(--acc); }
 & .swatch.match { outline: 1px dashed var(--dim); outline-offset: 2px; }
+/* what takes the color: its pictures, a line around what the pointer or the arrow keys are at */
+& .recolor { margin: -3px 0 11px; }
+& .recolor > .hint { margin: 6px 0 0; }
+& .recolor .eyes-in { margin-bottom: 0; }
+& .recolor-pick { flex: none; display: flex; align-items: flex-end; gap: 20px; max-width: 100%; box-sizing: border-box; padding: 13px 14px; border-radius: 10px; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  background: var(--stage); box-shadow: 0 0 0 1px var(--line-2); }
+& .recolor-pick.on { cursor: pointer; }
+& .recolor-pic { position: relative; }
+& .recolor-pic canvas { display: block; }
+& .recolor-line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+& .recolor-line path { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: square; vector-effect: non-scaling-stroke; }
+& .recolor-line path + path { stroke: var(--acc); stroke-width: 2; }
+& .eyes-side .recolor-says { min-height: 1.45em; font-weight: 600; color: var(--ink); }
 & .pchip { width: 60px; height: 60px; padding: 0 0 2px; border: 0; border-radius: 12px; display: grid; place-items: end center; background: var(--well); color: var(--dim); }
 & .pchip:hover { box-shadow: 0 0 0 1px var(--line-2); }
 & .pchip .none { align-self: center; font-size: 18px; }
@@ -281,6 +308,25 @@ const rules = String.raw`
 & .note b { color: var(--ink); font-weight: 650; }
 & .note-does { display: flex; flex-wrap: wrap; gap: 8px; }
 & .card-head + .note { margin: 0 0 12px; }
+& .note.one-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+& .btn.edit { height: 30px; margin: -5px 0; padding: 0 12px 0 10px; gap: 6px; }
+
+/* "Make your own": coloring one, and those that aren't finished */
+& .color h2 { margin: 0; font-size: 15px; font-weight: 650; }
+& .color-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+& .color-start > div { flex: 1 1 260px; min-width: 0; }
+& .color-start p { margin: 3px 0 0; color: var(--ink-2); font-size: 13px; }
+& .unfinished { margin-top: 14px; }
+& .unfinished h3 { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+& .draft { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+& .unfinished h3 + .draft { border-top: 0; }
+& .draft:last-child { padding-bottom: 0; }
+& .draft-pic { flex: none; width: 48px; display: grid; place-items: end center; }
+& .draft-name { flex: 1 1 120px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+& .draft-name b { font-weight: 600; }
+& .draft-name small { display: block; font-size: 12.5px; color: var(--muted); }
+& p.draft-name { color: var(--muted); }
+& .draft-does { display: flex; gap: 4px; }
 
 /* "Make your own": the place to drop a file, and what came of the last ones */
 & .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 16px 28px; margin-bottom: 14px; border: 1.5px dashed var(--line-2); border-radius: 13px; background: var(--well); text-align: center; }
@@ -372,7 +418,8 @@ const rules = String.raw`
   & .hero { grid-template-columns: 96px 1fr; gap: 14px; padding: 14px; }
   & .portrait { height: 104px; padding-bottom: 12px; }
   & .who h1 { font-size: 22px; }
-  & .switches { flex-direction: column; gap: 8px; }
+  & .switches:not(:has(.edit)) { flex-direction: column; gap: 8px; }
+  & .notices { padding-top: 10px; }   /* (nothing is above them here) */
   & .tune { grid-template-columns: 1fr; gap: 6px; padding: 12px; }
   & .tune .hint { display: none; }
   & .tune .seg.levels { grid-column: auto; }

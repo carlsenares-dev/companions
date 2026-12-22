@@ -60,23 +60,23 @@ const pages = [];
 afterEach(() => { for (const page of pages.splice(0)) page.weather.destroy(); holdIdle(false); calmPage = false; canvases.length = 0; useClock(null); Math.random = random; });
 
 // windows: { name: [left, top, right, bottom] }, from the back to the front.
-function desk(windows) {
+function desk(windows, ceiling = 0) {
   const list = Object.entries(windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l, t, r, b }));
-  return { viewport: { width: W, height: H }, ceiling: 0, floor: { x1: 0, x2: W, y: FLOOR, z: 99 }, occluders: list,
+  return { viewport: { width: W, height: H }, ceiling, floor: { x1: 0, x2: W, y: FLOOR, z: 99 }, occluders: list,
     surfaces: list.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t })) };
 }
 const A = [100, 300, 700, 700], B = [800, 400, 1500, 750], APART = { a: A, b: B };
 
 // A page with these windows and the weather on it, `scale` pixels of the canvas to one of the page.
-function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = false, cast = [], busy = 1 } = {}) {
-  let snap = desk(windows), at = 1000, drawing = 0;
+function open(windows = APART, { scale = 1, wall = NOON, idle = 0, saving = false, cast = [], busy = 1, ceiling } = {}) {
+  let snap = desk(windows, ceiling), at = 1000, drawing = 0;
   Math.random = randomFrom(seedOf('snow'));
   useClock({ now: () => at + drawing, frame() {}, later() {} });
   world.initWorld({ snapshot: () => snap });
   const canvas = new Canvas(), ctx = canvas.ctx, errors = [];
   Object.assign(env, { ctx, S, W, H }); Object.assign(ctx.now, { scale, imageSmoothingEnabled: false });
   const page = { cast, idle, saving, busy, wall, errors, ctx, layers: {},
-    see(next) { windows = next; snap = desk(next); },
+    see(next) { windows = next; snap = desk(next, ceiling); },
     // One frame, `ms` after the last; the computer's clock may go another way.
     frame(ms = 33, wallMs = ms) {
       at += ms; page.wall += wallMs; drawing = 0;
@@ -303,6 +303,31 @@ test('when it is over the flakes fall on for 15 seconds, then fade within 2; fro
   assert.ok(page.heaps().length, 'the snow lies');
 });
 
+test('after a gap (the computer slept) nothing falls on from before it: the flakes are those of now, and what came off a window is down', () => {
+  const chunks = page => page.front().filter(one => one[6] === colors.shade).length;
+  const falling = () => {                                  // (in the middle of a shower, and a window was just dragged)
+    const page = open();
+    page.snow(); page.pass(30 * SECOND); page.play(SECOND);
+    const before = flakes(page);
+    page.see({ a: [140, 300, 740, 700], b: B }); page.play(200);
+    assert.ok(before > 20 && chunks(page) > 5);
+    return { page, before };
+  };
+  for (const away of [10 * MINUTE, 24 * 60 * MINUTE]) {
+    const { page } = falling();
+    page.frame(33, away);                                  // (dry by now)
+    assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still'); assert.equal(hooks.weather.falling(), false);
+    page.weather.destroy();
+  }
+  // It still snows, or again: flakes all over the page, coming softly like the first ones.
+  const { page, before } = falling();
+  page.frame(33, MINUTE);
+  assert.equal(chunks(page), 0); assert.ok(bright(page) < 0.1, `${bright(page)}`);
+  page.play(1100);
+  const there = heightsOf(page);
+  assert.ok(there.length > 0.6 * before && Math.min(...there) < H / 4 && Math.max(...there) > H / 2, `${there.length} flakes, before it ${before}`);
+});
+
 test('what the next frame needs: few while only flakes are in the air, more while snow comes off a window or is cleared away', () => {
   const page = open(), levels = ms => { const seen = new Set(); for (let t = 0; t < ms; t += 33) { page.frame(); seen.add(page.weather.level()); } return [...seen]; };
   page.frame();
@@ -355,6 +380,26 @@ test('no flake jitters: one that moves aside goes on that way for a while before
     for (let i = 1; i < ways.length; i++) if (ways[i][1] !== ways[i - 1][1]) { turns++; assert.ok(ways[i][0] - ways[i - 1][0] >= 330, `there and back within ${ways[i][0] - ways[i - 1][0]} ms`); }
   }
   assert.ok(turns > 20, `${turns} turns seen`);
+});
+
+test('a flake is always somewhere on the page: blown or swaying over an edge by a hair, and one that begins right at it', () => {
+  // (Where one is, is kept in 32 bits. There a hair left of the page comes out as the page's whole width, and so does the last bit before its right edge.)
+  const { flakes: rules } = SNOW_WEATHER, calm = { ...SNOW_WEATHER, flakes: { ...rules, sway: 0 } }, swaying = { ...SNOW_WEATHER, flakes: { ...rules, sway: 1e-7 } };
+  for (const wide of [W, 1707, 1536.4]) {
+    const last = Math.fround(wide) - 2 ** -13, ways = {
+      'blown over the left edge': [calm, -1e-9, 0], 'blown to the right edge': [calm, 1e-6, last], 'swaying at the left edge': [swaying, 0, 0], 'swaying at the right edge': [swaying, 0, last],
+      'beginning at the right edge': [calm, 0, null, 1 - 2 ** -53], 'beginning at the left edge': [calm, 0, null, 0],
+    };
+    for (const [how, [kind, wind, from, number]] of Object.entries(ways)) {
+      Math.random = number === undefined ? randomFrom(seedOf(how)) : () => number;
+      const field = createField(kind, S, wide, H, NOON), all = createFlakes(kind, S, wide, H);
+      const check = () => all.x.forEach((x, i) => assert.ok(x >= 0 && x < wide, `${how} of ${wide}: flake ${i} is at ${x}`));
+      startFlakes(all, wind, true);
+      check();
+      if (from !== null) all.x.fill(from);
+      for (let i = 0; i < 40; i++) { all.y.fill(H / 2); stepFlakes(all, field, [], 33, 1000 + i * 33); check(); }
+    }
+  }
 });
 
 test('they are never thicker in one place: as many come in when windows cover the page', () => {
@@ -460,6 +505,23 @@ test('the snow of a closed window hangs a moment, asking for frames, and falls; 
   }
 });
 
+test('a closed window without snow to be seen on it asks for no frames: it had none, or all of it was behind another one', () => {
+  const page = open(), levels = () => { const seen = new Set(); for (let i = 0; i < 20; i++) { page.frame(); seen.add(page.weather.level()); } return [...seen]; };
+  page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.frame();
+  page.see({ b: B });
+  assert.deepEqual(levels(), ['still'], 'nothing has fallen yet');
+  page.see({ a: A, b: B, c: [90, 200, 720, 720] }); page.frame();
+  page.see({ a: A, b: B }); page.snow(); page.pass(MINUTE);
+  page.weather.set({ kind: 'snow', often: ASKED, started: 0 }); page.play(20 * SECOND);      // (over, and the flakes gone)
+  const before = sum(page.tall(A[1]));
+  assert.ok(before > 100);
+  page.see({ a: A, b: B, c: [90, 200, 720, 720] }); page.frame();
+  assert.equal(sum(page.tall(A[1])), 0);
+  page.see({ b: B, c: [90, 200, 720, 720] });
+  assert.deepEqual(levels(), ['still'], 'nobody could see it fall');
+  assert.deepEqual(page.front(), []);
+});
+
 // ---------- the choices ----------
 test('"how often" changed in the middle of a shower neither loses nor adds snow that fell before', () => {
   let t = NOON;
@@ -555,6 +617,47 @@ test('the first flakes wake one that naps, once in a shower', () => {
   assert.equal(woken().length, 1, 'the next one');
 });
 
+test('a shower that begins by itself is told of once a flake can be seen, not while they are all above the page or the top of the screen', () => {
+  let t = NOON;
+  while (!shower(t, 'often', 0) || shower(t - SECOND, 'often', 0)) t += SECOND;
+  for (const ceiling of [0, 60]) {
+    let hidden = 0;
+    for (const seed of ['one', 'two', 'three', 'four', 'five']) {
+      const page = open({}, { wall: t - SECOND, cast: [napper('a')], ceiling }), watcher = someone('b');
+      Math.random = randomFrom(seedOf(seed));
+      page.weather.set({ kind: 'snow', often: 'often', started: 0 });
+      for (let i = 0, told = false; !told; i++) {
+        page.frame(); told = hooks.weather.falling();
+        const lowest = Math.max(-H, ...page.front().filter(one => one[5] > 0 && one[6] !== colors.under).map(([, , y]) => y)), what = `frame ${i}, the screen from ${ceiling}, the lowest flake at ${lowest}`;
+        assert.ok(told ? lowest >= ceiling : lowest <= ceiling, what);
+        assert.equal(page.cast[0].wakeRequest === true, told, what);
+        if (!told) { assert.equal(hooks.weather.notice(watcher), null); if (page.weather.level() === 'drift') hidden++; }
+      }
+      page.weather.destroy();
+    }
+    assert.ok(hidden > 5, `${hidden} frames with flakes in the air that nobody can see`);
+  }
+});
+
+test('flakes behind a window are not seen: who naps sleeps on, and noticing begins when it is out of the way', () => {
+  const { flakes: rules } = SNOW_WEATHER, { far } = rules;
+  rules.far = 1;                                           // (all of them behind the windows)
+  try {
+    const page = open({ all: [0, 0, W, H] }, { cast: [napper('a')] }), others = ['b', 'c', 'd', 'e'].map(id => someone(id));
+    page.snow();
+    for (let s = 0; s < 70; s++) {
+      page.play(SECOND);
+      assert.equal(page.weather.level(), 'drift');
+      assert.deepEqual([hooks.weather.falling(), page.cast[0].wakeRequest, hooks.weather.notice(others[0])], [false, undefined, null], `after ${s} seconds`);
+    }
+    page.see({}); page.frame();
+    assert.deepEqual([hooks.weather.falling(), page.cast[0].wakeRequest], [true, true]);
+    const early = others.filter(me => hooks.weather.notice(me)).length;
+    page.play(20 * SECOND);
+    assert.deepEqual([early, others.filter(me => hooks.weather.notice(me)).length], [0, 4], 'each at a moment of its own from then on');
+  } finally { rules.far = far; }
+});
+
 test('nobody is woken when nobody was there for 5 minutes, or where no flakes are drawn, nor one that is awake or sleeps in a way of its own', () => {
   for (const [change, why, how] of [[{ idle: 5 * MINUTE }, 'nobody there'], [{ saving: true }, 'no flakes'], [{}, 'awake', { sleeping: false }], [{}, 'no nap', { napping: false }]]) {
     const page = open(APART, { cast: [napper('a', how)] });
@@ -611,4 +714,31 @@ test('while snow only lies nothing is made that has to be cleaned up', () => {
   let each = Infinity;
   for (let i = 0; i < 40 && each >= 120; i++) { gc(); const before = process.memoryUsage().heapUsed; quiet(2000); each = Math.min(each, (process.memoryUsage().heapUsed - before) / 2000); }
   assert.ok(each < 120, `${each.toFixed(0)} bytes a frame`);
+});
+
+test('it reads the world once a frame at most: what the runtime has just read is enough, also for a host that tells everything anew each time', () => {
+  const page = open();
+  page.snow(); page.pass(MINUTE); page.play(20 * SECOND);
+  let asked = 0;
+  world.initWorld({ snapshot: () => { asked++; return desk(APART); } });   // (as the preview does, which measures its windows and lines of text for it)
+  asked = 0;
+  page.play(60 * 33);
+  assert.equal(asked, 60);
+});
+
+test('a window that is gone is forgotten: nothing of the hundreds that come and go stays in memory', async () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc'), page = open(), parts = [];
+  page.snow(); page.play(SECOND);
+  let id = 0;
+  world.initWorld({ snapshot: () => {
+    const now = desk({ [`w${id}`]: A });
+    for (const surface of now.surfaces) { surface.more = { of: surface.id }; parts.push(new WeakRef(surface.more)); }   // (whoever keeps the surface, or a copy of it, keeps this)
+    return now;
+  } });
+  for (id = 1; id <= 300; id++) page.frame();
+  await new Promise(done => setTimeout(done));             // (what a WeakRef was asked for in this turn stays until it is over)
+  gc();
+  const kept = parts.filter(part => part.deref()).length;
+  assert.ok(kept < 10, `${kept} of ${parts.length} are still there`);
 });

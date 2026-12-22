@@ -51,6 +51,8 @@ export function armOf(arms, which) {
 }
 // The arms it has from the front.
 export const eachArm = arms => ['L', 'R'].map(which => armOf(arms, which)).filter(arm => !arm.missing);
+// What is drawn of them there, for counting colors: a list of drawings. (Of two that are alike the one drawing once.)
+export const armDrawings = arms => (differ(arms) ? eachArm(arms).map(arm => arm.rows) : [arms?.art, arms?.artR]).filter(Boolean);
 // The painted one for the side view, or null.
 export function sideArm(arms) {
   const arm = arms.style === 'block' && arms.sideArt ? armOf(arms, 'side') : null;
@@ -58,12 +60,13 @@ export function sideArm(arms) {
 }
 
 // Whose arm each arm of a pose (armL, armR) moves: { L, R }. From the front the left and the right one's; turned, R is the
-// near one and L the one behind it. face: 1 right, -1 left.
+// near one and L the one behind it. face: 1 right, -1 left. of: whose hand the painted one's is there, 'L' or 'R'.
 export function armsInView(arms, side, face) {
   const L = armOf(arms, 'L'), R = armOf(arms, 'R');
   if (!side) return { L, R };
   const right = arms.only ? arms.only === 'right' : !arms.right || face < 0;
-  return { L: right ? L : R, R: sideArm(arms) || (right ? R : L) };
+  const [near, far] = right ? [R, L] : [L, R], painted = sideArm(arms);
+  return { L: far, R: painted ? { ...painted, of: near.which } : near };
 }
 // The row an arm starts at. armRow: where the side view says its arm is, if it does. The right one stays as much
 // higher or lower there as it is from the front.

@@ -42,6 +42,7 @@ import { skyWindowsFit } from '../engine/skywindows.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import { play as playWithPointer } from '../engine/pointer.js';
+import { canWander } from '../engine/wander.js';
 import { leaveOver } from './edges.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
@@ -257,7 +258,12 @@ export function createShowMe(rt) {
       if (me.anchor) { me.anchor.rest = 'lounge'; applyRest(me, me.anchor); }
       return true;                    // (it may lounge where it is, at once)
     },
-    wander: g => acts.flyAround(g),   // slowly through open air (engine/wander.js)
+    // Slowly through open air (engine/wander.js). Where there's none above it, it goes first to a place that has some.
+    async wander(g) {
+      const me = g.me;
+      if (!canWander(me)) await to(g, goal(me, [elsewhere], spot => standingAt(me, spot, () => canWander(me))));
+      await acts.flyAround(g);
+    },
     lean: g => to(g, acts.chooseSpot(g.me, { only: 'lean' })),
     text: g => to(g, acts.chooseSpot(g.me, { only: 'text' })),
     sunglasses: g => acts.sunglasses(g),

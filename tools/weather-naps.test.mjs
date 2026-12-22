@@ -7,6 +7,7 @@ import { makeStage, crooked, props, hooks, loadAbilities, Cancelled } from './li
 import { live, ids, designs } from './lib/live.mjs';
 import { aliveLoop, SLEEP_AFTER, SLEEP_AFTER_IN_SNOW } from '../engine/acts.js';
 import { ownIdle } from '../engine/catalog.js';
+import { setShape } from '../engine/companion.js';
 import { catchFlake } from '../engine/weather/moves.js';
 
 const weather = ({ falls = true, script = null } = {}) => { hooks.weather = { falls, asked: 0, falling() { return this.falls; }, notice(me) { this.asked++; return script?.(me) ?? null; } }; return hooks.weather; };
@@ -14,13 +15,12 @@ after(() => { delete hooks.weather; });
 
 // ---------- naps ----------
 // One companion with nothing to do but rest and nap, and nobody at the computer for `idle` ms (it goes on from there).
-const ONLY_NAPS = Object.fromEntries(['think', 'sunglasses', 'chair', 'pests', 'babies', 'wander', 'lounge', 'bed'].map(id => [id, false]));
+const ONLY_NAPS = Object.fromEntries(['think', 'sunglasses', 'chair', 'pests', 'babies', 'wander', 'lounge', 'bed', ...ownIdle(designs.clawd)].map(id => [id, false]));
 async function alone(idle, play, { activity } = {}) {
   const world = await live(['clawd']);
   try {
     const me = world.me('clawd'), from = world.now - idle, naps = [];
-    // (None of its own things either.)
-    world.runtime.setCompanion('clawd', { does: { ...ONLY_NAPS, ...Object.fromEntries(ownIdle(me.design).map(id => [id, false])) }, ...(activity && { activity }) });
+    world.runtime.setCompanion('clawd', { does: ONLY_NAPS, ...(activity && { activity }) });
     world.place('clawd', 'window', 800);
     const state = { alive: () => true, chatOpen: () => false, idleFor: () => world.now - from, wakeUp: () => { const wakes = !!me.wakeRequest; me.wakeRequest = false; return wakes; } };
     world.runtime.commands.run(me, g => aliveLoop(g, state));
@@ -144,8 +144,14 @@ const state = me => ({ ...Object.fromEntries(Object.entries(me.pose).filter(([k]
 const flakes = () => [...props].filter(p => p.kind === 'flake');
 const VARIED = ['clawd', 'chrome', 'bit', 'cat', 'tux', 'ghost', 'docker', 'slonik', 'snowman', 'baby-dragon', 'zeus', 'bat', 'duck', 'sloth'];
 
+const WIDE = 1.25;                                           // (how far a flake reaches from its middle)
+// How many of its pixels a flake is away from the nearest one of a companion.
+function away(me, flake) {
+  const q = flake.at(), x = (q.x - Math.round(me.x)) / me.s, y = (q.y - me.bbox.t) / me.s + Math.min(...me.rig.px.map(([, r]) => r));
+  return Math.min(...me.rig.px.map(([c, r]) => Math.hypot(Math.max(c - x, 0, x - c - 1), Math.max(r - y, 0, y - r - 1))));
+}
 test('everybody catches one, on something of its own, and is as before', async () => {
-  const off = [], WIDE = 1.25;                               // (how far a flake reaches from its middle)
+  const off = [];
   for (const id of ids) for (const seed of ['one', 'two', 'three']) {
     const { stage, me } = resting(id, 'stand', seed), t0 = stage.now();
     try {
@@ -153,11 +159,7 @@ test('everybody catches one, on something of its own, and is as before', async (
       stage.run(me, async g => { await catchFlake(g, e => stage.errors.push(e)); done = stage.now() - t0; });
       await stage.play(8000, () => {
         const [flake] = flakes(), t = stage.now() - t0;
-        if (flake && t > 1700 && t < 1850) {                 // (it lies there)
-          const q = flake.at(), x = (q.x - Math.round(me.x)) / me.s, y = (q.y - me.bbox.t) / me.s + Math.min(...me.rig.px.map(([, r]) => r));
-          seen++;
-          near = Math.min(...me.rig.px.map(([c, r]) => Math.hypot(Math.max(c - x, 0, x - c - 1), Math.max(r - y, 0, y - r - 1))));
-        }
+        if (flake && t > 1700 && t < 1850) { seen++; near = away(me, flake); }     // (it lies there)
         return done !== null;
       });
       assert.deepEqual([stage.errors, props.size, crooked(me)], [[], 0, []], id);
@@ -166,6 +168,38 @@ test('everybody catches one, on something of its own, and is as before', async (
     } finally { stage.done(); }
   }
   assert.deepEqual(off, [], 'how many of its pixels away from it the flake lies');
+});
+
+test('a hand that is up already is left where it is: the other one catches the flake, or without one the nose or the head', async () => {
+  const oneArm = (id, only) => ({ ...designs[id], body: { ...designs[id].body, arms: { ...designs[id].body.arms, only } } });
+  const UP = { armR: 'head' }, BOTH = { armL: 'up', armR: 'head' };
+  for (const [what, design, view, pose, catches, at = 100] of [
+    // (Zeus holds the lightning in his right hand.)
+    ...['clawd', 'chrome', 'tux', 'zeus', 'sloth'].flatMap(id => [[id, designs[id], 'front', UP, 'armL'], [id, designs[id], 'front', { armL: 'up' }, id === 'zeus' ? null : 'armR'],
+      [id, designs[id], 'front', BOTH, null], [id, designs[id], 'side', UP, null]]),
+    ['one with a left arm only', oneArm('tux', 'left'), 'front', UP, null],                       // (which does what the right one is told to)
+    ['one with a left arm only, holding something', oneArm('tux', 'left'), 'front', { hold: 'drink' }, null],
+    ['one with a left arm only', oneArm('tux', 'left'), 'front', {}, 'armL'],
+    ['one at the left edge of the screen, where the other hand is off it', designs.sloth, 'front', UP, null, 12],
+  ]) {
+    const stage = makeStage({ seed: `up:${what}`, w: 240, windows: [{ id: 'win', x1: at === 100 ? 20 : 0, x2: 220, rise: 40 }] }), me = stage.add(design, 'win', at), how = `${what}, ${view}, ${JSON.stringify(pose)}`;
+    try {
+      let before = null, done = false;
+      const seen = new Set(), t0 = stage.now();
+      let near = Infinity, lies = null;
+      stage.run(me, async g => { setShape(me, 'normal', view); Object.assign(me.pose, pose); before = state(me); await catchFlake(g, e => stage.errors.push(e)); done = true; });
+      await stage.play(8000, () => {
+        const [flake] = flakes(), t = stage.now() - t0;
+        if (flake) for (const arm of ['armL', 'armR']) if (me.pose[arm] !== before[arm]) seen.add(arm);
+        if (flake && t > 1700 && t < 1850) { near = away(me, flake); lies = flake.at().x; }
+        return done;
+      });
+      assert.deepEqual([stage.errors, done, [...seen]], [[], true, catches ? [catches] : []], how);
+      assert.deepEqual(state(me), before, how);
+      assert.ok(near <= WIDE, `${how}: the flake lies ${near.toFixed(1)} of its pixels away from it`);
+      assert.ok(lies > 0, `${how}: the flake lies at ${lies}`);
+    } finally { stage.done(); }
+  }
 });
 
 test('however it rests, it goes on resting that way', async () => {

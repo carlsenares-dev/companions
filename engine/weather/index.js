@@ -8,7 +8,7 @@ import { idleIsHeld } from '../companion.js';
 import * as world from '../world.js';
 import { SNOW_WEATHER } from './snow.js';
 import { showerAt } from './showers.js';
-import { createField, advance, clear, sync, land } from './field.js';
+import { createField, advance, clear, sync, hangs, land } from './field.js';
 import { drawHeaps, drawFeetRow } from './heaps.js';
 import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFlakes } from './flakes.js';
 import { catchFlake } from './moves.js';
@@ -26,13 +26,15 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
   let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
   let now = null, wall = null;                             // the last step's times
-  // `began`: when it began to snow. A shower that follows another without a dry moment is the same snowfall.
-  let shower = null, began = null, woken = null;
+  // `began`: when it began to snow. A shower that follows another without a dry moment is the same snowfall. `sighted`: the last snowfall of
+  // which a flake could be seen here, and `since` when. For the companions it begins with that.
+  let shower = null, began = null, sighted = null, since = 0;
   const noticed = new WeakMap();                           // a companion -> the snowfall it noticed
   const pace = { from: null, spent: 0, sum: 0, frames: 0, slow: null };   // how long the frames take; slow: in which snowfall they took too long
 
   const on = () => chosen.kind === kind.id;
-  const falling = () => flakes !== null && flakes.falling > 0;
+  const falling = () => flakes !== null && flakes.falling > 0;      // (in the air, also above the page and behind windows: they have to come down)
+  const seen = () => flakes !== null && flakes.seen > 0;
 
   // What fell until now fell with the old choice.
   function set(next) {
@@ -59,10 +61,11 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
       flakes = createFlakes(kind, env.S, env.W, env.H);
       endClumps(clumps);
     }
+    if (gap) { endFlakes(flakes); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     look();
     // The lying snow, now and then: what it does in a frame nobody could see.
-    const since = wall - field.at;
-    if (gap || since < 0 || since >= (shower || !on() ? steps.falling : steps.lying)) {
+    const late = wall - field.at;
+    if (gap || late < 0 || late >= (shower || !on() ? steps.falling : steps.lying)) {
       if (on()) advance(field, wall, chosen.often, chosen.started); else left = clear(field, wall);
     }
     const still = idleIsHeld() || calm?.matches, lumps = sync(field, world, now, gap);
@@ -72,7 +75,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
       if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
     }
     fall(still, dt);
-    if (shower && woken !== began && falling()) wake();
+    if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
     pace.start = start;
   }
 
@@ -83,7 +86,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     // One that begins by itself comes in from the top. One somebody asked for, or that was on already, is there at once.
     if (shower && !spared()) { if (!flakes.on) startFlakes(flakes, shower.wind, shower.start === chosen.started || wall - shower.start >= steps.gap); }
     else if (flakes.on || falling()) stopFlakes(flakes, now, on() && !shower ? after : 0, on() && !shower ? fades : clearing.flakes);
-    stepFlakes(flakes, field, world.windowList(), dt, now);
+    stepFlakes(flakes, field, world.windowList(), dt, now, world.ceiling() ?? 0);
   }
   // It snows, but no flakes are made for it: they would cost the battery or a page that is busy enough, or there is nobody to see them.
   const spared = () => saving() || idle() > without.idle || cast().length > without.companions || pace.slow === began;
@@ -100,15 +103,14 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
 
   // One that naps wakes up to see it: the first flakes of a snowfall wake it, if somebody is there. (Its nap takes the wish back when it ends.)
   function wake() {
-    woken = began;
     if (idle() >= notices.there) return;
     const asleep = cast().filter(me => me.napping && me.sleeping);
     if (asleep.length) pick(asleep).wakeRequest = true;
   }
   // Once in a snowfall, a script for this companion (for its run token); else null.
   function notice(me) {
-    if (!shower || !falling() || noticed.get(me) === began) return null;
-    const into = wall - began;
+    if (!shower || !seen() || noticed.get(me) === began) return null;
+    const into = wall - since;
     if (into < hash(numberOf(me), Math.floor(began / 1000), 4) * notices.within || into >= notices.until) return null;
     noticed.set(me, began);
     return g => catchFlake(g, report);
@@ -128,8 +130,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
   // frames. (Everything here moves by the time that went by, however many frames that were.)
   function level() {
     if (!field) return 'still';
-    const hangs = field.due < Infinity && [...field.heaps.values()].some(heap => heap.goneAt != null);
-    if (anyClumps(clumps) || hangs || (!on() && !over())) return 'active';
+    if (anyClumps(clumps) || hangs(field) || (!on() && !over())) return 'active';
     return flakes.on || falling() ? 'drift' : 'still';
   }
 
@@ -137,7 +138,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
   const counts = () => ({ flakes: flakes?.falling ?? 0, strips: field?.drawn ?? 0,
     heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0 });
 
-  const mine = { falling, notice };
+  const mine = { falling: seen, notice };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;

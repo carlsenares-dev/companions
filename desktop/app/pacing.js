@@ -33,12 +33,13 @@ export const LEVELS = ['still', 'calm', 'drift', 'active', 'fast'];
 // How many there are at a level in a power mode, never more than `cap`.
 export const rateOf = (mode, level, cap = Infinity, rates = RATES) => Math.max(1, Math.min(cap, (rates[mode] || rates.mains)[level]));
 
-// The beat that steps wait for, on the runtime's clock. Drifting has its frames on it too: each beat, on battery
-// every one and a half (so every second frame is on it), with battery saver every third.
-export const BEAT = 1000 / RATES.mains.drift;
+// The beat that steps wait for, on the runtime's clock: 1/30 s, so that nobody sees a step come late. Drifting has its
+// frames on it too, on every second beat (on battery every third, with battery saver every sixth).
+export const BEAT = 1000 / RATES.mains.drift / 2;
 // A frame may come this much before it's due (SLACK in createPacer): what needs the time to have come is due a bit later.
 const PAST = 1.5;
-// Steps this close together (the bee's wings) get every beat: a frame comes up to a display frame after its beat.
+// Steps this close together (the bee's wings when it's angry) get every beat: a frame comes up to a display frame
+// after its beat.
 const QUICK = BEAT + 20;
 
 // Moving faster than this (art pixels a second, at its own scale) asks for the fast rate: more
@@ -83,7 +84,7 @@ function propLooks(p) {
 // ran. `level.due()` is when the next frame must come at the latest (a blink ending, a step),
 // `level.reasons()` counts why frames were faster than still since it was last asked (diagnostics).
 export function createMotion({ inspect, effects = () => 0, weather = () => 'still', now = () => performance.now(), clock = now,
-  driftMs = () => BEAT, drawnAt = clock, nextStep = () => Infinity }) {
+  driftMs = () => 1000 / RATES.mains.drift, drawnAt = clock, nextStep = () => Infinity }) {
   let seen = new Map(), changedAt = -Infinity, propsSeen = '', settling = 'change', dueAt = Infinity;
   const reasons = new Map();
   function level() {

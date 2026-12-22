@@ -25,6 +25,7 @@ export function createMadeMenu(ctx) {
     asked: null,                             // { id, bytes }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
     deleted: new Map(),                      // id -> { id, rev, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
+    halfBack: new Set(),                     // ids: here without their unfinished drawing, which couldn't be brought back, said in their card until it's there too
   };
   const nameOf = id => companionName(all[id].design), isOn = id => runtime.getOptions().companions.includes(id);
 
@@ -174,7 +175,11 @@ export function createMadeMenu(ctx) {
     removing.add(id);
     const answer = await made.remove(id);
     removing.delete(id);
-    if (answer.refused) { changed(id, answer); return; }
+    if (answer.refused) {
+      if (answer.draft) tellDraft(id, answer);
+      changed(id, answer);
+      return;
+    }
     offerBack({ id, rev: answer.rev, name, wasOn, failed: null });
     ctx.leavePage(id);                       // (to the row with Undo)
     if (byKey) ctx.focus(`undo:${id}`);
@@ -192,12 +197,25 @@ export function createMadeMenu(ctx) {
       }
       state.deleted.delete(id);
       if (wasOn || back.unsaved) tellScreen(id, back);
+      const whole = tellDraft(id, back);
       ctx.show(id);
-      ctx.focus('hero:onScreen');
-      return true;
+      ctx.focus(whole ? 'hero:onScreen' : 'made:draftBack');
+      return whole;
     }), { key: `undo:${id}` });
     if (failed) undo.say(failed);
   }
+  // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted. Asked for again, only that
+  // is brought back.
+  function tellDraft(id, { draft }) {
+    if (draft) { state.halfBack.add(id); undo.say(t('made.draft.notBack')); } else state.halfBack.delete(id);
+    return !draft;
+  }
+  const draftBack = during(async id => {
+    const back = await made.restore(id);
+    if (back.refused) undo.say(back.refused.text); else if (tellDraft(id, back)) undo.say(t('undone'));
+    redraw();
+    ctx.focus(state.halfBack.has(id) ? 'made:draftBack' : 'hero:onScreen');
+  });
   // The rows in the places of the deleted ones, in order: [{ name, button, before(me), failed: what to say when it
   // couldn't be brought back }]. None for one that somebody else brought back.
   function deletedRows() {
@@ -221,9 +239,12 @@ export function createMadeMenu(ctx) {
     if (answer.refused) { state.offScreen.set(id, { text: answer.refused.text, on: isOn(id) }); undo.say(answer.refused.text); } else state.offScreen.delete(id);
     redraw();
   });
-  // Says it under its switch when one that came or came back should be on screen and isn't, or isn't for good.
+  // Says it under its switch when one that came or came back should be on screen and isn't, or isn't for good. (Its page
+  // can be open by then.)
   function tellScreen(id, { onScreen, unsaved }) {
-    if (isOn(id) === onScreen && (!onScreen || unsaved)) state.offScreen.set(id, { text: t(onScreen ? 'made.no.on-not-saved' : 'made.no.not-on-screen'), on: onScreen });
+    if (isOn(id) !== onScreen || (onScreen && !unsaved)) return;
+    state.offScreen.set(id, { text: t(onScreen ? 'made.no.on-not-saved' : 'made.no.not-on-screen'), on: onScreen });
+    redraw();
   }
   // What stands under its switch: it couldn't be put there, or everyone is paused.
   function underSwitch(me) {
@@ -240,10 +261,10 @@ export function createMadeMenu(ctx) {
     if (type === 'designs') state.answers = state.answers.filter(isHere);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, finish, unsaved, putOnScreen, underSwitch, deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
-    page: () => makePage({ state, problems: made.problems, chooseNew, confirm, dismiss, open: ctx.show, cameTo, setWhere: on => { state.where = on; } }),
-    card: me => madeCard({ state, made, change, pickEyes, useFile, remove, redraw, hold: ctx.hold, focus: ctx.focus,
+    page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, dismiss, open: ctx.show, cameTo, setWhere: on => { state.where = on; } }),
+    card: me => madeCard({ state, made, change, pickEyes, useFile, remove, draftBack, redraw, hold: ctx.hold, focus: ctx.focus,
       chooseOther: id => { otherFor = id; chooseOther(); } }, me),
     // The person opens "Make your own" anew: what came of earlier files is over.
     startOver() { if (!state.opening) Object.assign(state, { answers: [], tooMany: false }); },
