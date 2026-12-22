@@ -13,6 +13,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
+import { knowsLetters } from './fire.js';
 
 const PLAIN = { I: '#FFFFFF', O: '#FFF1C8', A: '#F49AC0', C: '#FFD54A', V: '#6CC46A', v: '#3E8A44', K: '#E8DDB8' };
 const LETTERS = Object.keys(PLAIN);
@@ -21,8 +22,8 @@ export const WITHERED = ['#8A6E46', '#6E5636', '#A8906A'];
 // Its blooms' colors, by letter: from the colors of the look it wears (or `look`: its own skin's,
 // or its drawing's palette; a winter look carries its own), else spring's.
 export function bloomOf(me, look = me.look) {
-  const d = look.design || me.design, own = d.skins?.[look.key]?.colors || {};
-  return Object.fromEntries(LETTERS.map(k => [k, own[k] || d.body.palette?.[k] ? look.color('@' + k, 0, 0, 0) : PLAIN[k]]));
+  const d = look.design || me.design, known = knowsLetters(me.design), own = d.skins?.[look.key]?.colors || {};
+  return Object.fromEntries(LETTERS.map(k => [k, known && (own[k] || d.body.palette?.[k]) ? look.color('@' + k, 0, 0, 0) : PLAIN[k]]));
 }
 // Its petals: light, main and the second flower's.
 export const petalsOf = me => { const b = bloomOf(me); return [b.I, b.O, b.A]; };

@@ -7,6 +7,9 @@
 // (past the edge of the screen, or of what it stands on), it stands up against the edge and
 // sharpens its claws on it.
 //
+// A drawing without the cat's looks chases it the same way; by a resting pointer it looks about, gives a big yawn
+// and nods off standing there.
+//
 // It keeps out of the way: while the person works with the pointer it sits and watches (or sleeps
 // on), and when they work on a while it goes back to its own life. Asleep by a pointer nobody moves,
 // it sleeps a good while, then gets up and goes about its day.
@@ -22,11 +25,15 @@ import { sitUp, wash } from './nekowash.js';
 import { scratch } from './nekoscratch.js';
 import { yawn } from './nekoyawn.js';
 import { curl, uncurl, breathe, zedsOf } from './nekonap.js';
+import { overHead } from './anybody.js';
 
 const MOVED = 10;                // its pixels: the pointer this far from where it settled has moved on
 const WORK_ON = 6000;            // ms of the person working before it goes back to its own life
 const LONG_NAP = [60, 150];      // seconds it sleeps by a pointer nobody moves before it gets up
 const SHOWN = 14000;             // ms a Show me plays at most (one round: off to it, the routine, a short nap)
+
+// Whether it has the cat's drawings (washing, scratching, curled up asleep, its claws on the edge).
+const isCat = me => Object.hasOwn(me.design.body.variants || {}, 'sleep1');
 
 // "!": it wakes with a start, eyes wide.
 async function startle(g) {
@@ -82,28 +89,46 @@ function edgeToward(me, p) {
   return 0;
 }
 
+// Any other drawing nods off as it stands: a look about, a big yawn, arms up, and its eyes fall shut.
+async function nodOff(g, shown) {
+  const me = g.me, p = me.pose;
+  for (const e of ['left', 'right', 'center']) { p.eyes = e; await wait(shown ? 350 : rand(400, 800), g); }
+  try {
+    Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
+    await wait(900, g);
+  } finally { Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' }); setShape(me, 'normal'); }
+  p.eyes = 'closed';
+  await wait(500, g);
+}
+
 // What it does by a resting pointer, each step until the pointer moves on (g is cut short then:
 // pointer.js stoppable): it sits and looks, washes, scratches, yawns and curls up asleep. True when
 // it slept its fill.
 async function routine(g, shown) {
-  const me = g.me;
+  const me = g.me, p = me.pose, cat = isCat(me);
   await sitUp(g);
   await watch(g, shown ? 500 : rand(900, 1700), shown);
-  await wash(g, shown ? 1 : 2);
-  await watch(g, rand(300, 700), shown);
-  await scratch(g, shown ? 800 : rand(1000, 1600));
-  await yawn(g);
-  await curl(g);
+  if (cat) {
+    await wash(g, shown ? 1 : 2);
+    await watch(g, rand(300, 700), shown);
+    await scratch(g, shown ? 800 : rand(1000, 1600));
+    await yawn(g);
+    await curl(g);
+  } else await nodOff(g, shown);
   const until = clockNow() + (shown ? 2500 : rand(...LONG_NAP) * 1000);
   me.sleeping = true;
+  if (!cat) p.eyes = 'sleep';
   try {
     for (let nextZ = 0; clockNow() < until && !me.wakeRequest;) {
       await tick(g);
       const now = clockNow();
-      breathe(me, now);
-      if (now > nextZ) { nextZ = now + 1700; const z = zedsOf(me); fx.zed(z.x, z.y, me.s); }
+      if (cat) breathe(me, now); else p.breath = Math.floor(now / 1800) % 2 === 1;
+      if (now > nextZ) { nextZ = now + 1700; const z = cat ? zedsOf(me) : overHead(me); fx.zed(z.x, z.y, me.s); }
     }
-  } finally { me.sleeping = false; me.wakeRequest = false; }
+  } finally {
+    me.sleeping = false; me.wakeRequest = false;
+    if (!cat) Object.assign(p, { breath: false, eyes: 'center' });
+  }
   await uncurl(g);
   return true;
 }
@@ -133,7 +158,7 @@ async function play(g, { shown }) {
     if (!p) break;
     // The pointer past the end of what it stands on (the edge of the screen), and it's there at
     // that end: its claws on the edge.
-    const edge = edgeToward(me, p);
+    const edge = isCat(me) && edgeToward(me, p);
     if (edge) {
       await claws(g, edge, rand(1400, 2400));
       await sitUp(g);

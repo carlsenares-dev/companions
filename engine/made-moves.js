@@ -18,6 +18,8 @@
 //              round      a round drawing
 //   letters  palette letters it reads, each with its color when the drawing has none
 //   partner  it needs another companion on screen
+//   more     true: the picker shows it only behind "More"
+//   mood     what it does while it rests: calm, funny or magic, to choose by
 //   ownSize  the looks above that may have a size of their own (the others are as big as the drawing
 //            they stand for)
 // Arms and legs move along in every move, if it has any: they're listed only where they matter.
@@ -25,7 +27,7 @@
 // No move here reads a palette letter, so no letter is taken from the people who paint. That stays so:
 // a new move uses the look's own colors, or letters from U+0240 to U+024F.
 //
-// Each kind of body sees at most six choices for each part. tools/made-moves.test.mjs plays every
+// Each kind of body sees at most six choices for each part at first, and the rest behind "More". tools/made-moves.test.mjs plays every
 // entry on plain drawings that have what it needs and nothing else.
 
 export const MADE_MOVES = {
@@ -37,10 +39,19 @@ export const MADE_MOVES = {
   scoot: { as: ['walk'], needs: { floats: false }, uses: { sized: true } },
   roll: { as: ['walk'], needs: { floats: false }, uses: { round: true } },
   none: { as: ['walk'], needs: { floats: true } },
+  dash: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  gambol: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  shamble: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  bloomwalk: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  pointertrail: { as: ['walk'], more: true, needs: { floats: false } },
 
   // Small jumps, and ways to get far.
   leap: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sideLooks: ['leap'], sized: true }, ownSize: ['leap'] },
   bounce: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sized: true } },
+  slowhop: { as: ['hop'], more: true, needs: { floats: false } },
+  squeak: { as: ['hop'], more: true, needs: { floats: false } },
+  slink: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
+  rubberband: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
   fly: { as: ['travel'], uses: { side: true } },
   teleport: { as: ['travel'] },
   burrow: { as: ['travel', 'attack'], needs: { floats: false } },
@@ -48,6 +59,13 @@ export const MADE_MOVES = {
   waft: { as: ['travel'], needs: { floats: true }, uses: { side: true } },
   swim: { as: ['travel'], needs: { floats: true } },
   driftdown: { as: ['travel'], down: true, needs: { floats: true }, uses: { side: true } },
+  scatter: { as: ['travel'], more: true },
+  bubble: { as: ['travel'], more: true },
+  rainbowslide: { as: ['travel'], more: true, uses: { side: true } },
+  shootingstar: { as: ['travel'], more: true, uses: { side: true } },
+  cranelift: { as: ['travel'], more: true },
+  lilypads: { as: ['travel'], more: true, needs: { floats: false }, uses: { side: true, sideLooks: ['leap'] }, ownSize: ['leap'] },
+  flowerlift: { as: ['travel'], more: true, down: true },
 
   // Asleep.
   bed: { as: ['sleep'] },
@@ -57,6 +75,12 @@ export const MADE_MOVES = {
   dig: { as: ['sleep'], uses: { looks: ['twitch'] } },
   dreamcloud: { as: ['sleep'], uses: { looks: ['curl', 'tuck'], sideLooks: ['curl'] } },
   hover: { as: ['sleep'], needs: { floats: true }, uses: { looks: ['doze'] } },
+  armchair: { as: ['sleep'], more: true, uses: { arms: 'block' } },
+  coinnap: { as: ['sleep'], more: true },
+  webhammock: { as: ['sleep'], more: true },
+  petalbed: { as: ['sleep'], more: true, uses: { looks: ['snug', 'pollen'] } },
+  moonnap: { as: ['sleep'], more: true },
+  boxnap: { as: ['sleep'], more: true, uses: { side: true, looks: ['snug'] } },
 
   // When a bug turns up.
   sword: { as: ['attack'], needs: { arms: true } },
@@ -65,14 +89,25 @@ export const MADE_MOVES = {
   bite: { as: ['attack'], uses: { side: true, sideLooks: ['bite'] }, ownSize: ['bite'] },
   timber: { as: ['attack'], needs: { floats: false } },
   sting: { as: ['attack'], needs: { floats: true }, uses: { side: true, looks: ['angry'], sideLooks: ['angry'] } },
+  triplefire: { as: ['attack'], more: true, uses: { side: true } },
+  stormcloud: { as: ['attack'], more: true, uses: { arms: 'block', side: true, items: ['weapon'] } },
+  bathwave: { as: ['attack'], more: true, uses: { side: true } },
+  giftwrap: { as: ['attack'], more: true, uses: { looks: ['cheer'] } },
+  bananapeel: { as: ['attack'], more: true, uses: { side: true } },
+  blownkiss: { as: ['attack'], more: true, uses: { arms: 'block', side: true } },
+
+  // With the person's pointer, while it's calm.
+  nekochase: { as: ['pointer'], more: true, uses: { arms: true } },
+  pointertag: { as: ['pointer'], more: true, uses: { arms: true } },
+  fetchball: { as: ['pointer'], more: true, uses: { side: true, marks: ['tail'] } },
 
   // Now and then, while it rests.
-  peekaboo: { as: ['idle'] },
-  topple: { as: ['idle'] },
-  tailchase: { as: ['idle'] },
-  popup: { as: ['idle'] },
-  colorcycle: { as: ['idle'], uses: { sized: true } },
-  camouflage: { as: ['idle'] },
+  peekaboo: { as: ['idle'], mood: 'funny' },
+  topple: { as: ['idle'], mood: 'funny' },
+  tailchase: { as: ['idle'], mood: 'funny' },
+  popup: { as: ['idle'], mood: 'funny' },
+  colorcycle: { as: ['idle'], mood: 'magic', uses: { sized: true } },
+  camouflage: { as: ['idle'], mood: 'magic' },
 };
 
 // What a made companion starts with, by its kind of body, as the "moves" of its design. Complete as
