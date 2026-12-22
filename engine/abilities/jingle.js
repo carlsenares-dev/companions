@@ -16,7 +16,7 @@ export const GOLD = ['#FFE27A', '#FFD23F', '#C9921A'];
 // Where its bell is on screen, front or side-on (turned with it); over its head without one, or
 // when another hat is on instead of its own.
 export function bellOf(me) {
-  const body = me.design.body, at = Object.hasOwn(body, 'bell') && (me.view === 'side' && body.side ? body.side.bell : body.bell);
+  const body = me.design.body, at = me.view === 'side' && body.side ? body.side.bell : body.bell;
   if (!at || (me.outfit.head && me.outfit.head !== 'none')) return { x: me.x, y: me.bbox ? me.bbox.t : me.y - 20 * me.s };
   return bodyPoint(me, at);
 }

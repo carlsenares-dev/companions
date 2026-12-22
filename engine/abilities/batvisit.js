@@ -12,17 +12,15 @@ import * as fx from '../particles.js';
 import { bodyPoint } from './snooze.js';
 import { batsProp } from './batlift.js';
 import { light } from './candlelight.js';
-import { ownLookOf, painted } from './anybody.js';
-import { headTop } from './ontop.js';
 
-// The top of its stem, where the bat sits (on top of its hat, when it wears one): of its head, without a stem.
+// The top of its stem, where the bat sits (on top of its hat, when it wears one).
 function stemTop(me) {
-  const { stem } = me.design.body, q = stem || !painted(me) ? bodyPoint(me, stem || [7, 0]) : headTop(me);
+  const q = bodyPoint(me, me.design.body.stem || [7, 0]);
   return { x: q.x, y: me.bbox ? Math.min(q.y, me.bbox.t + me.s / 2) : q.y };
 }
 
 export default {
-  label: 'A bat comes to visit',
+  label: 'A little bat comes to visit',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -44,12 +42,11 @@ export default {
       fx.burst(stemTop(me).x, stemTop(me).y, s, ['#E9E2D8'], 3, 3, 0, 200);
       // It beams up at it.
       p.variant = 'happy';
-      if (!ownLookOf(me, 'happy')) p.eyes = 'up';
       await animate(500, g, t => { me.rot = 0.05 * Math.sin(t * Math.PI * 2); });
       me.rot = 0;
       await wait(500, g);
       // The bat dozes off; it holds still, its candle low, rocking ever so gently.
-      Object.assign(p, { variant: null, eyes: 'center' });
+      p.variant = null;
       look = 'doze';
       candle = light(me, 'low');
       fx.zed(stemTop(me).x + 4 * s, stemTop(me).y - 6 * s, s);
@@ -71,7 +68,7 @@ export default {
     } finally {
       props.delete(bats);
       candle?.done();
-      Object.assign(p, { armR: 'side', variant: null, eyes: 'center' });
+      Object.assign(p, { armR: 'side', variant: null });
       me.rot = 0;
     }
   },

@@ -12,7 +12,6 @@ import { blendHex } from '../color.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { starlightOf, starProp } from './starlight.js';
-import { fitted } from './anybody.js';
 
 // Its rainbow, as soft as the rest of it: pink, peach, lemon, mint, sky, lilac; and brighter, for
 // its shooting star's tail.
@@ -78,12 +77,11 @@ export default {
       // The flash: a twinkle from its top point and then a side point, and a ring of rainbow sparkles.
       pulse(me, 'stretch');
       const [top, right, left] = pointsOf(me), side = chance(0.5) ? right : left, mid = middleOf(me);
-      const far = fitted(20, me.shapes.normal.bw, 13, 18);                       // (out past its sides)
       const first = shineAt(me, g, top, 6);
       first.catch(() => {});
       for (let k = 0; k < 18; k++) {
         const a = (k / 18) * Math.PI * 2;
-        fx.emit({ kind: 'square', x: mid.x, y: mid.y, vx: Math.cos(a) * far * s, vy: Math.sin(a) * far * s, life: 560, size: 0.65,
+        fx.emit({ kind: 'square', x: mid.x, y: mid.y, vx: Math.cos(a) * 20 * s, vy: Math.sin(a) * 20 * s, life: 560, size: 0.65,
           color: RAINBOW[k % RAINBOW.length], shrink: true, fade: 1 });
       }
       await wait(170, g);

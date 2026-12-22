@@ -11,7 +11,6 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { cellPoint } from './heads.js';
-import { ownPart } from './anybody.js';
 
 // A pebble, 4 wide, its middle at (0, 0): light on top, a shine, darker underneath.
 const PEBBLE = [[-1, -1, '#CFCAC3'], [0, -1, '#E6E2DC'], [-2, 0, '#B3AEA7'], [-1, 0, '#A29D96'], [0, 0, '#A29D96'], [1, 0, '#8A857E'], [-1, 1, '#79746D'], [0, 1, '#6B6660']];
@@ -26,7 +25,7 @@ export const SHELL_BITS = ['#E9D5C2', '#C9A98E', '#F2E2D2', '#9C7B62'];
 // both ([[col, row], [col, row]]): `which` (0 or 1) picks one, else it's between them.
 export function pawsOf(me, which = null) {
   const body = me.design.body, v = me.pose.variant, side = me.view === 'side';
-  const drawn = side ? body.side : body, at = ((v && drawn?.variants?.[v]?.paws) ?? ownPart(drawn, 'paws')) || [body.art[0].length / 2, body.art.length / 2];
+  const at = (side ? body.side?.variants?.[v]?.paws ?? body.side?.paws : body.variants?.[v]?.paws ?? body.paws) || [body.art[0].length / 2, body.art.length / 2];
   if (!Array.isArray(at[0])) return cellPoint(me, at);
   if (which !== null) return cellPoint(me, at[which]);
   const a = cellPoint(me, at[0]), b = cellPoint(me, at[1]);

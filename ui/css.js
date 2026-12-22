@@ -95,10 +95,15 @@ const rules = String.raw`
 & .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
 & .search input::placeholder { color: var(--dim); }
 & .search .count { color: var(--dim); }
-& .side-tools { display: flex; gap: 6px; margin-right: 4px; flex: none; }
-& .side-tools .filter { flex: 1; flex-wrap: nowrap; }
+/* (rows or pictures is beside the filter, as wide as it needs to be: 9999 to 1. Without room for both, in longer
+   languages or with more companions, it has a line of its own and fills that.) */
+& .side-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-right: 4px; flex: none; }
+& .side-tools .filter { flex: 9999 1 auto; }
+& .side-tools .icons { flex: 1 1 auto; }
 & .side-tools .seg { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 & .side-tools .seg button { padding: 5px 7px; }
+& .side-tools .filter button { padding: 5px 4px; }   /* (they share what room is left) */
+& .side-tools .icons button { flex: 1 0 auto; }
 & .appentry { width: calc(100% - 4px); display: flex; align-items: center; gap: 12px; padding: 9px 12px; text-align: left; border: 0; border-radius: 12px; color: var(--muted); background: transparent; }
 & .appentry:hover { background: var(--hover); }
 & .appentry > span { min-width: 0; }
@@ -227,11 +232,11 @@ const rules = String.raw`
 & .chute.on { color: var(--acc-text); background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .strip .show { margin-left: 6px; }
 
-/* actions: a switch, the name and Show me, in one or two columns */
-& .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-& .acts.one { grid-template-columns: 1fr; }
-& .act { position: relative; display: flex; align-items: center; gap: 11px; min-height: var(--act); padding: 5px 8px 5px 11px; border-radius: 11px; background: var(--well); min-width: 0; }
-& .act.wide { grid-column: 1 / -1; }
+/* actions: a switch, the name and Show me, in one or two columns. (No grid: beside a scroll bar that takes room, WebKit
+   leaves a grid's rows as high as they were without it, and a name that takes another line sticks out of its row.) */
+& .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+& .act { position: relative; flex: 0 0 calc(50% - 3px); display: flex; align-items: center; gap: 11px; min-height: var(--act); padding: 5px 8px 5px 11px; border-radius: 11px; background: var(--well); min-width: 0; }
+& .act.wide, & .acts.one .act { flex-basis: 100%; }
 & .act-text { flex: 1; min-width: 0; }
 & .act-label { font-size: 13.5px; overflow-wrap: break-word; }
 & .act.off .act-label { color: var(--muted); }
@@ -334,7 +339,7 @@ const rules = String.raw`
 @container menu (min-width: 700px) and (max-width: 900px) {
   & .index button { padding: 5px 9px; }
   & .index button .n { display: none; }
-  & .acts { grid-template-columns: 1fr; }
+  & .act { flex-basis: 100%; }
   & .tune .seg, & .tune .hint { grid-column: 2 / 4; }
   & .tune .seg button, & .look-body > .seg button { padding: 5px 8px; }
   & .tune .hint { margin-top: -6px; }
@@ -373,7 +378,7 @@ const rules = String.raw`
   & .card { padding: 12px 12px 14px; }
   & .look-row { grid-template-columns: 1fr; gap: 8px; }
   & .look-label { padding-top: 0; }
-  & .acts { grid-template-columns: 1fr; }
+  & .act { flex-basis: 100%; }
   & .act.wide { flex-wrap: wrap; }
   & .act.wide .shows { margin-left: 45px; max-width: none; }
   & .pop { width: auto; left: 6px; }

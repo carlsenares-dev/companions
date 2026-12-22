@@ -16,7 +16,6 @@ import * as fx from '../particles.js';
 import { cloud } from './lightning.js';
 import { rainbowProp } from './rainbowslide.js';
 import { plainLook } from './ownlook.js';
-import { fitted } from './anybody.js';
 
 const AGAIN = 60000;                 // a forecast at most once in this long (ms)
 const RUNGS = 4, RUNG = 4;           // its ladder: how many rungs, and how far apart (its pixels)
@@ -63,7 +62,7 @@ function sunProp(me, x, y) {
 function patter(me) {
   if (!me.bbox || Math.random() > 0.35) return;
   const s = me.s;
-  fx.emit({ kind: 'square', x: me.x + rand(-1, 1) * fitted(7, me.shape.bw, 13, 19) * s, y: me.bbox.t + rand(0, 2) * s, vx: rand(-7, 7) * s, vy: -rand(5, 10) * s, g: 70 * s, life: 280, size: rand(0.35, 0.55), color: pick(DROPS), fade: 1 });
+  fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.bbox.t + rand(0, 2) * s, vx: rand(-7, 7) * s, vy: -rand(5, 10) * s, g: 70 * s, life: 280, size: rand(0.35, 0.55), color: pick(DROPS), fade: 1 });
 }
 
 export async function forecast(g, said, comes) {
@@ -71,9 +70,9 @@ export async function forecast(g, said, comes) {
   standHere(me);
   if (!me.anchor) return;
   plainLook(me);
-  const ladder = ladderProp(me), ground = me.y, { bw, bh } = me.shapes.normal;
-  // Near the top of the screen it climbs fewer rungs, so the weather still fits in over its head; a small one, too.
-  const rungs = clamp(Math.floor((ground / s - bh - 15) / RUNG), 1, Math.max(1, Math.round(fitted(RUNGS, bh, 13, 100)))), up = rungs * RUNG;
+  const ladder = ladderProp(me), ground = me.y, bh = me.shapes.normal.bh;
+  // Near the top of the screen it climbs fewer rungs, so the weather still fits in over its head.
+  const rungs = clamp(Math.floor((ground / s - bh - 15) / RUNG), 1, RUNGS), up = rungs * RUNG;
   const top = ground - (up + bh) * s, high = Math.max(top - 7 * s, 8 * s);
   let sun = null, rain = null, bow = null;
   try {
@@ -99,11 +98,11 @@ export async function forecast(g, said, comes) {
     await wait(300, g);
     // And what really comes.
     if (comes !== 'rain') {
-      sun = sunProp(me, me.x + Math.max(12, bw / 2 + 3.5) * s, high - (comes === 'both' ? 3 : 0) * s);
+      sun = sunProp(me, me.x + 12 * s, high - (comes === 'both' ? 3 : 0) * s);
       animate(600, g, t => { sun.out = easeOut(t); }).catch(() => {});
     }
     if (comes !== 'sun') {
-      rain = cloud(me, { x: me.x - (comes === 'both' ? 5 : 0) * s, y: high, w: Math.round(fitted(22, bw, 13, 18)), h: 7, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
+      rain = cloud(me, { x: me.x - (comes === 'both' ? 5 : 0) * s, y: high, w: 22, h: 7, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
       animate(600, g, t => { rain.grow = easeOut(t); }).then(() => animate(300, g, t => { rain.rain = t; })).catch(() => {});
     }
     await wait(900, g);
@@ -111,8 +110,8 @@ export async function forecast(g, said, comes) {
     if (comes === 'both') {
       p.eyes = 'wide';
       await wet(500);
-      const y = ground - up * s, half = Math.round(Math.max(21, bw / 2 + 9)) * s;
-      bow = rainbowProp(me, { x: me.x - half, y: ground }, { x: me.x + half, y: ground }, Math.min(y - (bh + 4) * s, high + 1 * s), s);
+      const y = ground - up * s;
+      bow = rainbowProp(me, { x: me.x - 21 * s, y: ground }, { x: me.x + 21 * s, y: ground }, Math.min(y - 17 * s, high + 1 * s), s);
       Object.assign(p, { variant: 'beam', eyes: 'closed' });
       await animate(1000, g, t => { bow.shown = t; patter(me); });
       for (let k = 0; k < 3; k++) { fx.heart(me.x + (k - 1) * 6 * s, top - 3 * s, s); await wet(420); }
@@ -161,7 +160,7 @@ export async function forecast(g, said, comes) {
 }
 
 export default {
-  label: 'Tells the weather',
+  label: 'Climbs its ladder and tells the weather',
   async idle(g) {
     const me = g.me;
     if (me.idle && clockNow() - (me.forecastAt ?? -Infinity) < AGAIN) return lookAround(g);

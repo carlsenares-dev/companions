@@ -9,21 +9,18 @@ import { clockNow } from '../clock.js';
 import { wait, animate, rand, easeOut, easeInOut } from '../core.js';
 import { props } from '../stage.js';
 import { moonProp, glint } from './moonlight.js';
-import { fitted } from './anybody.js';
 
 export default {
   label: 'Watches the moon rise',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, side = Math.random() < 0.5 ? -1 : 1;
-    // Its middle comes up to the top of the head, and it's a good deal wider than that, for any size of body.
-    const { bw, bh, leg } = me.shapes.normal, up = fitted(19, bh + leg, 19, 23), r = Math.round(Math.min(fitted(10, bw, 13, 18), up));
-    const x = me.x + side * 3 * s, low = me.y - fitted(6, bh + leg, 19, 23) * s, high = me.y - up * s;
-    const moon = moonProp(me, { x, y: low, r, alpha: 0, glow: 0.8 });
+    const x = me.x + side * 3 * s, low = me.y - 6 * s, high = me.y - 19 * s;
+    const moon = moonProp(me, { x, y: low, r: 10, alpha: 0, glow: 0.8 });
     let next = 0;
     const stars = now => {
       if (now < next) return;
       next = now + rand(260, 520);
-      glint(me, x + rand(-2.2, 2.2) * r * s, high + rand(-1.2, 0.8) * r * s, { arm: 1, life: rand(600, 1000) });
+      glint(me, x + rand(-22, 22) * s, high + rand(-12, 8) * s, { arm: 1, life: rand(600, 1000) });
     };
     try {
       // Up it comes.

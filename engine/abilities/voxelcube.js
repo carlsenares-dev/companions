@@ -152,5 +152,5 @@ export function littleCube(me, n = 5) {
     bottom: at(Math.round(F / 2), D + F - 1) });
 }
 
-// A little cube in one color: its top lighter, its side and bottom darker (and a shine, white if not told).
-export const coloredCube = (n, hex, shine) => cubePixels(n, { shine, top: mixHex(hex, 1.35), front: hex, edge: mixHex(hex, 1.12), side: mixHex(hex, 0.78), bottom: mixHex(hex, 0.85) });
+// A little cube in one color: its top lighter, its side and bottom darker.
+export const coloredCube = (n, hex) => cubePixels(n, { top: mixHex(hex, 1.35), front: hex, edge: mixHex(hex, 1.12), side: mixHex(hex, 0.78), bottom: mixHex(hex, 0.85) });

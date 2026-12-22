@@ -20,15 +20,12 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
-import { knowsLetters } from './fire.js';
 
 export const BARS = ['R', 'Y', 'G', 'U'];                // its bars, from the top, in its palette's letters
 export const LIT = ['r', 'y', 'g', 'u'];                 // ...and lit up
 const CHIPS = ['#FFF9E8', '#EFE2C4', '#C9B68F'];
 
-const PLAIN = ['#F2668B', '#F2B134', '#4FB56B', '#4E9BE6'];   // the same for one without bars
-
-export const barColor = (me, k) => (knowsLetters(me.design) ? me.look.color('@' + BARS[k % 4], 0, 0, clockNow()) : PLAIN[k % 4]);
+export const barColor = (me, k) => me.look.color('@' + BARS[k % 4], 0, 0, clockNow());
 
 // A note in bar k's color, up from (x, y).
 export function note(me, k, x, y, { vx = rand(-3, 3), vy = -8, life = 1200 } = {}) {

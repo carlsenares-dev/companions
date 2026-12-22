@@ -17,7 +17,6 @@ import * as fx from '../particles.js';
 import { standHere } from '../acts.js';
 import { plantSpear, pullSpear } from './weapons.js';
 import { starlightOf, sparkle } from './starlight.js';
-import { painted } from './anybody.js';
 
 const COLORS = { K: '#4A3B2E', k: '#6E5A46', j: '#93806A', L: '#4E6B3A', l: '#7C9A5E', m: '#B7C9A2', O: '#3A2440' };
 export const LEAVES = ['#7C9A5E', '#B7C9A2', '#4E6B3A'];
@@ -100,29 +99,27 @@ export default {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     standHere(me);
-    const { bw, bh, leg } = me.shapes.normal, spot = besideHer(me, Math.max(12, bw / 2 + 4));
+    const spot = besideHer(me, 12);
     if (!spot) return;
     setShape(me, 'normal', 'front');
     await wait(200, g);
     let tree = null, stuck = null, drop = null;
-    const spear = !painted(me);                              // (it's hers; for anybody else the shoot comes up by itself)
     try {
       // Her spear strikes the ground, and where it struck a shoot comes up.
       p.eyes = spot.side > 0 ? 'right' : 'left';
-      if (spear) stuck = await plantSpear(g, spot.side * 9);
+      stuck = await plantSpear(g, spot.side * 9);
       tree = oliveTree(me, spot.where);
       sparkle(me, tree.x, tree.y - s, 6, 3);
       fx.burst(tree.x, tree.y, s, DIRT, 5, 5, 20, 300);
       await wait(400, g);
-      if (spear) await pullSpear(g, stuck);
-      stuck = null;
+      await pullSpear(g, stuck); stuck = null;
       // It grows, shimmering, into an olive tree.
       await grow(g, tree, GROWN, 520);
       p.eyes = 'up';
       pulse(me, 'stretch');
       await wait(700, g);
       // An olive drops into her hand, and she eats it, pleased.
-      const at = olive(tree, 0), hand = () => ({ x: me.x + spot.side * Math.max(9, bw / 2 + 2) * s, y: me.y - 5 * s });
+      const at = olive(tree, 0), hand = () => ({ x: me.x + spot.side * 9 * s, y: me.y - 5 * s });
       p.armR = spot.side > 0 ? 'hold' : 'side'; p.armL = spot.side < 0 ? 'hold' : 'side';
       p.eyes = spot.side > 0 ? 'right' : 'left';
       tree.picked = 1;
@@ -132,7 +129,7 @@ export default {
       props.delete(drop); drop = null;
       await wait(250, g);
       Object.assign(p, { armR: 'side', armL: 'side', eyes: 'closed' });
-      fx.heart(me.x, me.y - (bh + leg + 1) * s, s);
+      fx.heart(me.x, me.y - 22 * s, s);
       await wait(700, g);
       // A last look at it, and its leaves drift down.
       p.eyes = spot.side > 0 ? 'right' : 'left';
