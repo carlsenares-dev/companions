@@ -209,9 +209,11 @@ can come in any order, any number of times, and by any route.
 
 - `list()`: `{ rev, files: [{ id, rev, text }] }`.
 - `subscribe(fn)`: `fn` hears each change, the page's own too. Returns a function that ends it.
-- `save(id, text, on)`: `on` is the `rev` the page has for that id, 0 for none. Kept only if that is still
-  the newest, else refused with `changed`.
-- `remove(id)`, `restore(id)`: need no `on`; `restore` brings back what was deleted last.
+- `save(id, text, on)`, `remove(id, on)`: `on` is the `rev` the page has for that id, 0 for none. Done only if
+  that is still the newest, else refused with `changed`. So nothing goes over, or goes away, that the page
+  hasn't seen: the host looks at what is really there first, and tells of it as a change if somebody else wrote it.
+- `restore(id, on)`: `on` is the `rev` of the deletion that is undone, 0 for one from before the host started
+  counting. There is no default for it: with a later deletion since, it is `changed`.
 - Each is fulfilled with its change. A refusal is `{ code, message, now }`: `now` is the change that is
   kept, whenever the host knows it (always with `changed` and `list-not-saved`), and the page takes it.
 - `setOnScreen(id, on)`: puts it on the screen or takes it off, and keeps that. It's answered once that can
@@ -223,18 +225,24 @@ never stored by it. A host whose pages can outlive it (browser storage) keeps th
 gives numbers under one lock. Files changed from outside count from the next start, or as a change with a new
 `rev` if the host notices.
 
-The codes: `changed`, `bad-id`, `too-big`, `too-many` (`MOST_MADE`, 50), `not-a-companion`, `newer`,
+A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`), and what it doesn't know it
+leaves alone. Here only companions count: a file of another kind isn't shown, isn't counted and isn't named as a
+problem. `LIMITS`, beside it, says how long a file may be, how many a host keeps and how long all of them may be
+together, in bytes of UTF-8. The menu adds up to 50 companions (`MOST_MADE`).
+
+The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
 `write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
 who is on screen wasn't saved.
 
 `bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
 `kept(id)` (`{ rev, text, design, source, locked }` or null), `all()` (their ids), `shown(id)` (whether the runtime
-shows what is kept), `problems()` (`[{ id, problem, error }]`: the files left out, `damaged`, `newer`, `refused` or
-`not-shown`; with id null and `unreadable` there was no list), `settled(id)` (a promise: all that was heard of that
+shows what is kept), `rev(id)` (the number of its last change, also when it's gone), `problems()` (`[{ id, rev, problem,
+error }]`: the files left out, `damaged`, `newer`, `refused` or `not-shown`, which are there all the same and can be
+removed and restored; with id null and `unreadable` there was no list), `settled(id)` (a promise: all that was heard of that
 one so far has reached the runtime; it never rejects) and `stop()`. One that is here when its file turns out
 damaged stays as it was, and its next change makes the file whole again; what a newer version wrote is `locked`.
-For `maker/companions.js` there are `save(id, text, on)`, `remove(id)` and `restore(id)`, which ask the host,
-take its answer and resolve to its `rev` once the runtime follows, and `put(id, design)` (shown, not kept yet).
+For `maker/companions.js` there are `save(id, text, on)`, `remove(id, on)` (without `on`: the newest this page knows) and `restore(id, on)`, which
+ask the host, take its answer and resolve to its `rev` once the runtime follows, and `put(id, design)` (shown, not kept yet).
 A file whose design is shown already changes
 nothing, and one that can't be used costs the others nothing. It puts nobody on screen: at a start the host does
 that, once `ready`. `preview/kept.js` is a host that keeps them in the browser's storage,
@@ -267,7 +275,8 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
 
 A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
 it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
-its way, in a wormhole or behind sky windows, comes out first. A wall to lean on may be gone for a moment (a window being
+its way, in a wormhole or behind sky windows, comes out first; a way on which that takes longer shows it again itself
+(`goalOrShow` in `engine/travel.js`). A wall to lean on may be gone for a moment (a window being
 resized): only the surface below it counts on the way there. `node --test tools/closed-window.test.mjs` checks it.
 
 ### When one fails

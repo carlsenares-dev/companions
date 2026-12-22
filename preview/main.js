@@ -9,7 +9,7 @@ import { loadEveryone } from '../engine/designs.js';
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { createStorage } from '../runtime/storage.js';
-import { isMadeId } from '../engine/made-file.js';
+import { isMadeId, isOtherKind } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { takeDrops } from '../ui/files.js';
 import { mountSettings } from '../ui/panel.js';
@@ -35,7 +35,7 @@ try { local = localStorage; } catch { /* storage is optional */ }
 const store = createStorage(local);
 const kept = createKept({ storage: local, page: window, locks: navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
 // (Without a list the menu says so: runtime/made.js asks for it too.)
-const madeOnes = (await kept.list().catch(error => { console.error(error); return { files: [] }; })).files.map(({ id }) => id);
+const madeOnes = (await kept.list().catch(error => { console.error(error); return { files: [] }; })).files.filter(({ text }) => !isOtherKind(text)).map(({ id }) => id);
 function savedOnScreen() {
   try {
     const ids = JSON.parse(store.get('onScreen', 'null'));

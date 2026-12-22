@@ -48,8 +48,8 @@ export function createMadeHost({ made = { rev: 0, files: [] }, invoke, screen = 
   return {
     list: async () => made,
     save: (id, text, on) => inLine(id, async () => ({ ...await ask('made_save', { id, text, on }), text })),   // (the app doesn't send the text back)
-    remove: id => inLine(id, () => ask('made_delete', { id })),
-    restore: id => inLine(id, () => ask('made_restore', { id })),
+    remove: (id, on) => inLine(id, () => ask('made_delete', { id, on })),
+    restore: (id, on) => inLine(id, () => ask('made_restore', { id, on })),
     setOnScreen: (id, on) => inLine(id, async () => {
       try { onScreen(await ask('set_on_screen', { id, on })); } catch (error) {
         if (error?.code === LIST_NOT_SAVED) onScreen(error.now);

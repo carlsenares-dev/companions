@@ -5,10 +5,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { CARE_USES } from '../web/parts.mjs';
+import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
 test("a companion's file brings how far its idle animations reach, and the script takes them from there", async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
@@ -23,4 +26,27 @@ test("a companion's file brings how far its idle animations reach, and the scrip
     const text = await readFile(path.join(parts, files.find(name => name.startsWith(id + '-'))), 'utf8');
     assert.deepEqual(reachIn(text), Object.values(IDLE_REACH[id]).map(({ up, left, right }) => [up, left, right]), id);
   }
+});
+
+test('a companion drawn with care brings the code for it, and the script has only empty functions', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,almost', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8')), parts = path.join(folder, 'companions');
+  const inScript = map.sourcesContent[map.sources.findIndex(name => name.endsWith('engine/careful.js'))];
+  assert.match(inScript, /takeCare/);
+  assert.ok(inScript.length < 400, `the script's own is ${inScript.length} characters`);
+  assert.match(await readFile(path.join(folder, 'c.js'), 'utf8'), /\.care&&|if\([\w$]+\.care\)/, 'and takes what a file brings');
+  // The files take the engine from the script: here it's the real one.
+  const modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  const files = (await readdir(parts)).filter(name => name.endsWith('.js'));
+  for (const file of files) for (const m of (await readFile(path.join(parts, file), 'utf8')).matchAll(/\?\.\["(engine\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
+  assert.ok(!('engine/careful.js' in modules), 'no file asks the script for it');
+  const partOf = async id => import(pathToFileURL(path.join(parts, files.find(name => name.startsWith(id + '-')))));
+  assert.equal((await partOf('bit')).care, undefined);
+  for (const id of ['almost', 'designs']) assert.deepEqual(Object.keys((await partOf(id)).care).sort(), [...CARE_USES].sort(), id);
+  // Everything rig.js takes from it is there.
+  const used = (await readFile(path.join(ROOT, 'engine/rig.js'), 'utf8')).match(/import \{([^}]+)\} from '\.\/careful\.js'/)[1].split(',').map(name => name.trim());
+  assert.deepEqual(used.sort(), [...CARE_USES].sort());
 });

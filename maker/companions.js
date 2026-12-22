@@ -167,29 +167,33 @@ export function createMade({ runtime, host }) {
     });
   }
 
-  // (When it's refused, what is kept says how it is: somebody else may have done it already.)
+  // (When it's refused, what is kept says how it is: somebody else may have done it already.) rev: the number of the
+  // deletion, for its Undo.
   function remove(id) {
     return inTurn(id, async () => {
       if (!files.kept(id)) return refuse('gone');
       const wasOn = belongsOnScreen(id);
-      try { await files.remove(id); } catch (error) {
+      let rev;
+      try { rev = await files.remove(id); } catch (error) {
         console.error(error);
         if (files.kept(id)) return refuse('not-deleted');
+        rev = files.rev(id);
       }
       deleted.set(id, wasOn);
-      return { id };
+      return { id, rev };
     });
   }
   // As it was when it was deleted, on screen too if it was. (Its look and its switches are the runtime's settings,
-  // which stay.)
-  function restore(id) {
+  // which stay.) rev: the one `remove` gave.
+  function restore(id, rev) {
     return inTurn(id, async () => {
       if (!files.kept(id)) {
         if (!deleted.has(id)) return refuse('gone');
-        try { await files.restore(id); } catch (error) {
+        try { await files.restore(id, rev); } catch (error) {
           console.error(error);
-          // (not-found: somebody else had deleted it already, and only there it can be brought back)
-          if (!files.kept(id)) return refuse({ 'too-many': 'too-many', 'not-found': 'gone' }[codeOf(error)] ?? 'not-restored');
+          // (not-found: somebody else had deleted it already, and only there it can be brought back; changed: somebody
+          // else brought it back and deleted it again)
+          if (!files.kept(id)) return refuse({ 'too-many': 'too-many', 'not-found': 'gone', changed: 'gone' }[codeOf(error)] ?? 'not-restored');
         }
         if (!files.kept(id)) return refuse('gone');            // (deleted again already)
         if (!files.shown(id)) return refuse('not-shown');

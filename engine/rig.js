@@ -188,17 +188,22 @@ export function buildCompanion(design, p, now) {
   // Block limbs at right angles land on the pixel grid; the others are drawn turned. Either way
   // they're drawn in their order (a sword under the fist that grips it, an arm over the head).
   const limbLayer = limb => { const cells = exactCells(limb); return cells ? { px: cells } : { limb }; };
+  // What stays level however it's turned ("level" in its body: { "at": [x, y], "turns": letters }, the water in a
+  // goldfish bowl): everything but those letters and a hat, which go round the point `at` (measured in squares from
+  // the drawing's top left corner). A layer of its own, which drawTurned (companion.js) keeps upright.
+  const lv = design.body.level, turning = lv && new Set(lv.turns.map(k => '@' + k)), goesRound = q => turning.has(q[2]) || hatPx.has(q);
+  const level = lv && [(mirrored ? -1 : 1) * (L0 + lv.at[0]), top + lv.at[1]];
   let layers = [{ px: under }, ...limbs.filter(l => l.layer !== 'front').map(limbLayer),
-    { px: out }, ...limbs.filter(l => l.layer === 'front').map(limbLayer)];
+    ...(lv ? [{ px: out.filter(q => !goesRound(q)), level }, { px: out.filter(goesRound) }] : [{ px: out }]), ...limbs.filter(l => l.layer === 'front').map(limbLayer)];
   if (mirrored) {
-    layers = layers.map(layer => (layer.px ? { px: mirror(layer.px) } : { limb: mirrorLimb(layer.limb) }));
+    layers = layers.map(layer => (layer.px ? { ...layer, px: mirror(layer.px) } : { limb: mirrorLimb(layer.limb) }));
     for (const k of Object.keys(hand)) hand[k] = [-1 - hand[k][0], hand[k][1]];   // R stays the front claw
   }
   const swings = hanging.map(limb => widestTurn(mirrored ? mirrorLimb(limb) : limb));
   // All its pixels in one list (turned limbs roughly), for its size and for where to grab it.
   const px = layers.flatMap(layer => (layer.px ? layer.px : approxCells(layer.limb)));
   return { px, layers, hand, top, bottom, L0, R0, hatTop: Math.min(top, hatTop), seatTop: Math.min(top, clothed.seat ?? hatTop),   // (seatTop: where something sits on its head)
-    ...(swings.length && { swings }) };   // (swings: how far each part that hangs from it goes at its widest turn)
+    ...(level && { level }), ...(swings.length && { swings }) };   // (level: the point what stays level turns about; swings: how far each part that hangs from it goes at its widest turn)
 }
 
 // ---------- bodies ----------

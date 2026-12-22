@@ -24,8 +24,8 @@ test('it lists what the app had, and asks the app for each change', async () => 
   assert.deepEqual(await host.list(), START);
   for (const [ask, command, args, answer, result] of [
     [() => host.save(B, 'two', 0), 'made_save', { id: B, text: 'two', on: 0 }, { id: B, rev: 4 }, change(B, 4, 'two')],   // (the app doesn't send the text back)
-    [() => host.remove(A), 'made_delete', { id: A }, change(A, 5, null), change(A, 5, null)],
-    [() => host.restore(A), 'made_restore', { id: A }, change(A, 6, 'one'), change(A, 6, 'one')],
+    [() => host.remove(A, 2), 'made_delete', { id: A, on: 2 }, change(A, 5, null), change(A, 5, null)],
+    [() => host.restore(A, 5), 'made_restore', { id: A, on: 5 }, change(A, 6, 'one'), change(A, 6, 'one')],
     [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, undefined],
   ]) {
     const answered = ask();
@@ -46,7 +46,7 @@ test('every change the app tells of is passed on with its number, as it comes', 
 
 test('one request at a time for each companion, in order; the others go on meanwhile', async () => {
   const { host, asked } = setUp();
-  const all = [host.save(A, 'two', 2), host.setOnScreen(A, true), host.setOnScreen(A, false), host.remove(A), host.save(B, 'other', 0), host.setOnScreen('clippy', true)];
+  const all = [host.save(A, 'two', 2), host.setOnScreen(A, true), host.setOnScreen(A, false), host.remove(A, 2), host.save(B, 'other', 0), host.setOnScreen('clippy', true)];
   await turn();
   assert.deepEqual(asked.map(a => a.command + ' ' + a.args.id), [`made_save ${A}`, `made_save ${B}`, 'set_on_screen clippy']);
   asked[0].fail('write-failed');                             // the next goes on whatever became of this one
@@ -59,12 +59,12 @@ test('one request at a time for each companion, in order; the others go on meanw
   }
   await settled;
   assert.deepEqual((await Promise.allSettled(all)).map(r => r.status), ['rejected', ...Array(5).fill('fulfilled')]);
-  assert.deepEqual(asked.filter(a => a.args.id === A).map(a => [a.command, a.args.on]), [['made_save', 2], ['set_on_screen', true], ['set_on_screen', false], ['made_delete', undefined]]);
+  assert.deepEqual(asked.filter(a => a.args.id === A).map(a => [a.command, a.args.on]), [['made_save', 2], ['set_on_screen', true], ['set_on_screen', false], ['made_delete', 2]]);
 });
 
 test('what the app refuses rejects with its code and with what is kept', async () => {
   const { host, asked, heard } = setUp(), now = change(A, 9, 'newer');
-  for (const ask of [() => host.save(A, 'two', 2), () => host.remove(A), () => host.restore(A)]) {
+  for (const ask of [() => host.save(A, 'two', 2), () => host.remove(A, 2), () => host.restore(A, 2)]) {
     const answer = assert.rejects(ask(), { code: 'changed', now });
     await turn();
     asked.at(-1).fail('changed', now);
@@ -102,7 +102,7 @@ test('in a run that saves nothing, that is no failure of each request', async ()
   asked[0].fail('list-not-saved', { rev: 4, companions: [A] });
   await answer;
   assert.deepEqual(screens, [[A]]);
-  const back = host.restore(A);
+  const back = host.restore(A, 4);
   await turn();
   asked[1].fail('list-not-saved', change(A, 5, 'one'));
   assert.deepEqual(await back, change(A, 5, 'one'));

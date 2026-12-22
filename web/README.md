@@ -478,10 +478,9 @@ it made itself (it leaves a `.companions-build` file in it).
 The script's first line names it. The bundle holds only this repository's code: esbuild is a build
 tool, and nothing of another package goes in.
 
-The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: only companions
-people make in the app use these fields. The build puts empty functions in its place, and stops when a companion it packs
-has one of them. When the website can show companions people made, that module has to come with them (`WITHOUT_CARE` in
-`build.mjs`).
+The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
+use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
+with one of them brings the code along. When the website can show companions people made, it has to bring it for them too.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip

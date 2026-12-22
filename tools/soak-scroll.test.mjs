@@ -132,12 +132,15 @@ test('without the rule that ends such a move it counts none', async () => {
   assert.ok(trips > 10, `${trips} trips`);
   assert.deepEqual([right, wrong, midway.lost], [{}, {}, 0]);
 });
-// (A round in which the page replaces elements by their copies under those on the way: seed 1, round 3.)
+// (Which page a round gets, and who is where on it, changes with every new companion. So it looks for a round in which the
+// page replaces an element by its copy under somebody: one of the first twelve has to have it.)
 test('with a line that goes on in the element beside the right one it says that somebody jumped', async () => {
+  const more = [['/web/redraw.js', 'pairs.set(old, now); taken.add(now);', 'now = now.previousElementSibling ?? now.nextElementSibling ?? now; pairs.set(old, now); taken.add(now);'],
+    ['/web/page-world.js', 'if (ids.has(el)) { news.delete(old); continue; }', '']];
   const said = [];
-  const { found } = await soak({ seed: 1, round: 3, more: [['/web/redraw.js', 'pairs.set(old, now); taken.add(now);', 'now = now.previousElementSibling ?? now.nextElementSibling ?? now; pairs.set(old, now); taken.add(now);'],
-    ['/web/page-world.js', 'if (ids.has(el)) { news.delete(old); continue; }', '']] }, line => said.push(line));
-  assert.ok(found.jumped > 0, `${JSON.stringify(found)} ${said.join(' | ')}`);
+  let jumped = 0;
+  for (let round = 1; round <= 12 && !jumped; round++) jumped = (await soak({ seed: 1, round, more }, line => said.push(line))).found.jumped ?? 0;
+  assert.ok(jumped > 0, said.join(' | '));
 });
 // (Here only what the run sees of two of them is changed, not where they are: the page goes on as ever.)
 test('one that is off the page and one that nobody sees are found', async () => {
