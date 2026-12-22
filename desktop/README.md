@@ -912,7 +912,8 @@ it needs didn't come about on this computer (the window never went full screen, 
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check.
 
-The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
+The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
+the log in `tests/live/log.mjs`, who takes
 part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
@@ -923,6 +924,24 @@ with a good app and then with one thing after another going wrong.
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
+
+### How fast the settings window answers
+
+A measurement beside the live test, not a check: how long a click on an entry of the companion list takes, before
+and after a change. The time runs from the click until the companion's page is there with its name and
+its picture, has been drawn, and nothing holds the window up for more than a tenth of a second any more. It
+measures a companion with a big page (a player skin) and one with a small page, each opened for the first and
+for a second time, in three rounds with a fresh start each, and gives the median and the worst. By hand only:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=settings -f before=<commit> -f after=<commit>
+```
+
+It builds both commits and runs them by turns on the same machine, on macOS and on Windows, and writes the table
+into the run's summary. The commits need the live test's commands (`COMPANIONS_DEBUG_DO` with `drop` and `press`).
+`tests/live/answers.mjs` runs it and says how to do so on a computer of your own, `tests/live/answering.mjs` says what is
+clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
+app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
 
 ## Layout
 

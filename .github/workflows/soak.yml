@@ -1,14 +1,33 @@
-# Long random runs, started by hand (Actions > Long random runs > Run workflow): trips by sky window, moves cut
-# short at any moment (tools/soak/), and people's own companions, changed by several pages at once that hear of it in
-# any order (tools/made-contract-outside.test.mjs). They look for what stays behind; a finding makes the job red, and
-# its log says how to play it again. The same seed plays the same runs, so another one each time finds more.
+# Long runs, started by hand (Actions > Long random runs > Run workflow). Two kinds:
+#
+# random (without any choice): trips by sky window, moves cut short at any moment (tools/soak/), and people's own
+# companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs).
+# They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
+# plays the same runs, so another one each time finds more.
+#
+# settings: a measurement, not a check (desktop/tests/live/answers.mjs): how fast the settings window answers a click
+# on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
+# machine, on macOS and on Windows. The numbers are in the run's summary.
 name: Long random runs
 
 on:
   workflow_dispatch:
     inputs:
+      kind:
+        description: What to run (settings = how fast the settings window answers).
+        type: choice
+        options: [random, settings]
+        default: random
       seed:
-        description: A whole number. Empty = the number of this run.
+        description: random - a whole number. Empty = the number of this run.
+        type: string
+        default: ''
+      before:
+        description: settings - the commit before the change.
+        type: string
+        default: ''
+      after:
+        description: settings - the commit with it. Empty = the one this runs at.
         type: string
         default: ''
 
@@ -19,7 +38,7 @@ jobs:
   soak:
     name: ${{ matrix.name }}
     # (Only where these machines are free, as in test.yml.)
-    if: toJSON(github.event.repository.private) == 'false'
+    if: inputs.kind != 'settings' && toJSON(github.event.repository.private) == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -55,3 +74,80 @@ jobs:
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           echo "seed $SEED"
           ${{ matrix.run }}
+
+  settings:
+    name: How fast the settings window answers (${{ matrix.name }})
+    if: inputs.kind == 'settings' && toJSON(github.event.repository.private) == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      BEFORE: ${{ inputs.before }}
+      AFTER: ${{ inputs.after || github.sha }}
+    steps:
+      - name: The two commits
+        run: |
+          for commit in "$BEFORE" "$AFTER"; do
+            [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::'$commit' is no commit: before and after are 7 to 40 of its digits."; exit 2; }
+          done
+      # (With every branch: the two commits can be on any.)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      # Each from a checkout of its own that measures (--into), and otherwise as the live test's app is built
+      # (test.yml). They share what cargo has compiled, so the second one takes a few minutes.
+      - name: Build both
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          build() {
+            git worktree add --detach "$RUNNER_TEMP/$1" "$2"
+            node desktop/tests/live/answers.mjs --into "$RUNNER_TEMP/$1"
+            mkdir -p "$RUNNER_TEMP/apps/$1"
+            pushd "$RUNNER_TEMP/$1/desktop"
+            npm ci
+            if [ "$RUNNER_OS" = macOS ]; then
+              npx tauri build --bundles app --config tests/live/build.json
+              ditto "$CARGO_TARGET_DIR/release/bundle/macos/Companions.app" "$RUNNER_TEMP/apps/$1/Companions.app"
+            else
+              npx tauri build --no-bundle --config tests/live/build.json
+              cp "$CARGO_TARGET_DIR/release/companions.exe" "$RUNNER_TEMP/apps/$1/"
+            fi
+            popd
+          }
+          build before "$BEFORE"
+          build after "$AFTER"
+      - name: WebView2 and the screen
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\desktop\tests\live\windows-screen.ps1
+      - name: Measure
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then program=Companions.app; else program=companions.exe; fi
+          node desktop/tests/live/answers.mjs --before "$RUNNER_TEMP/apps/before/$program" --after "$RUNNER_TEMP/apps/after/$program" \
+            --out "$RUNNER_TEMP/answers" --note "Before: $BEFORE, after: $AFTER"
+      - name: Keep the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: settings-window-${{ matrix.name }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: ignore
+          retention-days: 7
