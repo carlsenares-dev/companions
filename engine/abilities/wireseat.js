@@ -10,7 +10,7 @@
 // "stool", "sagging" and "flat" looks.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, easeInOut, easeOut, isCurrent, lerp } from '../core.js';
+import { wait, animate, chance, easeInOut, easeOut, isCurrent } from '../core.js';
 import { cast, setShape, snapShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -23,6 +23,7 @@ import { raiseBrows } from './brows.js';
 import { free, beside, sameSurface } from './company.js';
 import { sizeTo } from './glyphlooks.js';
 import { rearrange } from './lookalikes.js';
+import { footing } from './footing.js';
 
 const AGAIN = 4 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far it goes for one (its pixels)
@@ -62,8 +63,9 @@ export async function seated([g, gF]) {
   if (!me.anchor || !F.anchor) return;
   await travelTo(beside(F, Math.sign(me.x - F.x) || 1, me), g);
   if (!sameSurface(me, F)) return;
-  const f0 = F.x, dir = Math.sign(f0 - me.x) || 1, toward = dir > 0 ? 'right' : 'left', back = dir > 0 ? 'left' : 'right';
-  const seat = () => me.shape.bh * s;
+  const stood = footing(F), dir = Math.sign(F.x - me.x) || 1, toward = dir > 0 ? 'right' : 'left', back = dir > 0 ? 'left' : 'right';
+  // Up on it, k of the way there from where it stood.
+  const seat = () => me.shape.bh * s, over = k => stood.by((me.x - stood.at().x) * k);
   try {
     setShape(me, 'normal', 'front'); setShape(F, 'normal', 'front');
     p.eyes = toward; f.eyes = back;
@@ -76,13 +78,12 @@ export async function seated([g, gF]) {
     f.eyes = back;
     await wait(300, g);
     // Up it gets.
-    F.moving = true;
     pulse(F, 'squash');
     await wait(110, g);
-    await animate(430, g, t => { F.x = lerp(f0, me.x, t); F.jump = seat() * t + 4 * 6 * s * t * (1 - t); });
+    await animate(430, g, t => { over(t); F.jump = seat() * t + 4 * 6 * s * t * (1 - t); });
     pulse(F, 'squash');
     f.eyes = 'closed'; p.eyes = 'up';
-    const sits = () => { F.x = me.x; F.jump = seat(); };
+    const sits = () => { over(1); F.jump = seat(); };
     sits();
     await wait(850, g);
     // The wire gives.
@@ -109,23 +110,23 @@ export async function seated([g, gF]) {
     f.eyes = 'wide';
     F.rotAround = 'center';
     await animate(900, g, t => {
-      F.x = lerp(me.x, f0, easeInOut(t)); F.jump = low * (1 - t) + 4 * 26 * s * t * (1 - t); F.rot = dir * 2 * Math.PI * easeInOut(t);
+      over(1 - easeInOut(t)); F.jump = low * (1 - t) + 4 * 26 * s * t * (1 - t); F.rot = dir * 2 * Math.PI * easeInOut(t);
       p.eyes = t < 0.65 ? 'up' : toward;
     });
-    Object.assign(F, { x: f0, jump: 0, rot: 0, rotAround: 'feet', moving: false });
+    Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet' });
     pulse(F, 'squash');
-    fx.burst(f0, F.y, F.s, ['#EDE7DF', '#D8CFC2'], 7, 6, 0, 300);
+    fx.burst(F.x, F.y, F.s, ['#EDE7DF', '#D8CFC2'], 7, 6, 0, 300);
     await wait(420, g);
     f.eyes = back;
     await raiseBrows(g, 420);
     f.eyes = 'closed';
-    fx.heart(f0, F.y - (F.shape.bh + F.shape.leg + 2) * F.s, s);
+    fx.heart(F.x, F.y - (F.shape.bh + F.shape.leg + 2) * F.s, s);
     await animate(440, g, t => { F.jump = Math.abs(Math.sin(t * Math.PI * 2)) * 2 * s; });
     F.jump = 0;
     await wait(400, g);
   } finally {
     if (isCurrent(g)) putBack(me);
-    if (isCurrent(gF)) { Object.assign(F, { x: f0, jump: 0, rot: 0, rotAround: 'feet', moving: false }); f.eyes = 'center'; }
+    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { jump: 0, rot: 0, rotAround: 'feet' }); f.eyes = 'center'; }
   }
 }
 

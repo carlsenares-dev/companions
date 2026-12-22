@@ -76,7 +76,7 @@ export default {
         mite.alpha = 1;
         label = { kind: 'fileLabel', owner: me, drawFront() {
           const b = mite.foe.bbox;                              // (as they were last drawn, tumbling or not)
-          if (!b || mite.foe.alpha <= 0) return;
+          if (!b || mite.foe.alpha <= 0 || mite.mode !== 'held') return;       // (nobody it has missed has been in there)
           const ctx = env.ctx, u = Math.max(1, Math.round(mite.foe.s * 0.8)), x = (b.l + b.r) / 2, y = (b.t + b.b) / 2;
           ctx.fillStyle = '#FFF6E0'; ctx.fillRect(Math.round(x - 2.5 * u), Math.round(y - 3.5 * u), 5 * u, 7 * u);
           ctx.fillStyle = '#2C62AB';                            // (its divider's blue)

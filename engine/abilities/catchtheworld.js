@@ -12,6 +12,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { FIRE } from './fireroll.js';
 import { apart, embers, foxLeaps, foxProp, inABlaze } from './foxparts.js';
+import { keptAt, placeOn, settingOff } from './footing.js';
 
 const PAW = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, -1], [0.5, -2], [2, -1]];
 const STAYS = 900;               // how long a paw burns (ms)
@@ -35,8 +36,8 @@ function pawsProp(me) {
 
 export default {
   label: 'Is thrown over, and caught',
-  async travel(spot, g) {
-    const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y;
+  async travel(spot, g, start) {
+    const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, from = placeOn(start, x0, y0);
     let end = spotPoint(me, spot);
     if (!end) return;
     const goal = () => (end = spotPoint(me, spot) || end), s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || me.face || 1;
@@ -44,38 +45,41 @@ export default {
     try {
       setShape(me, 'normal', 'front');
       p.eyes = dir > 0 ? 'right' : 'left';
-      // The fox gets down, on the side the world isn't going to.
-      await inABlaze(g, () => { apart(me, true); fox = foxProp(me, x0 - dir * 3 * s, y0 - 2 * s); fox.dir = dir; }, 380);
-      await foxLeaps(g, fox, () => ({ x: x0 - dir * 13 * s, y: y0 }), 220, 3, 'stand');
-      p.eyes = 'center';
-      // It turns its back on it...
-      fox.dir = -dir; fox.frame = 'stand';
-      await wait(360, g);
-      p.eyes = dir > 0 ? 'left' : 'right';
-      await wait(260, g);
+      const beside = () => ({ x: from().x - dir * 13 * s, y: from().y }), waits = () => Object.assign(fox, beside());
+      await settingOff(g, start, from, async g => {
+        // The fox gets down, on the side the world isn't going to.
+        await inABlaze(g, () => { apart(me, true); fox = foxProp(me, from().x - dir * 3 * s, from().y - 2 * s); fox.dir = dir; }, 380);
+        await foxLeaps(g, fox, beside, 220, 3, 'stand');
+        p.eyes = 'center';
+        // It turns its back on it...
+        fox.dir = -dir; fox.frame = 'stand';
+        await animate(360, g, waits);
+        p.eyes = dir > 0 ? 'left' : 'right';
+        await animate(260, g, waits);
+      });
       // ...and that's what for.
       fox.frame = 'kick';
       p.eyes = 'wide';
-      fx.burst(x0 - dir * 5 * s, y0 - 7 * s, s, FIRE, 9, 12, 0, 300);
+      fx.burst(me.x - dir * 5 * s, me.y - 7 * s, s, FIRE, 9, 12, 0, 300);
       paws = pawsProp(me);
-      const from = { x: x0, y: y0 }, dist = Math.hypot(end.x - x0, end.y - y0) / s, ms = clamp(1900 + dist * 5, 2100, 2900) * (me.hurry ? 0.7 : 1);
+      const dist = Math.hypot(end.x - x0, end.y - y0) / s, ms = clamp(1900 + dist * 5, 2100, 2900) * (me.hurry ? 0.7 : 1);
       const high = Math.max(4 * s, Math.min(Math.min(y0, end.y) - 18 * s, (30 + dist * 0.12) * s)), turns = dir * 2 * Math.PI * Math.max(1, Math.round(ms / 1000));
-      const run = { x: fox.x, y: fox.y, from: 260 / ms, to: 0.5 };              // (when the fox sets off, and when it's there)
+      const run = { from: 260 / ms, to: 0.5 };                                  // (when the fox sets off, and when it's there)
       me.rotAround = 'center';
       let steps = 0;
       await animate(ms, g, t => {
         goal();
         // The world: up, over, and down.
-        me.x = lerp(from.x, end.x, t);
-        me.y = lerp(from.y, end.y, t) - 4 * high * t * (1 - t);
+        me.x = lerp(from().x, end.x, t);
+        me.y = lerp(from().y, end.y, t) - 4 * high * t * (1 - t);
         me.s = Math.abs(t - 0.5) < 0.03 ? s1 : me.s;
         me.rot = turns * easeInOut(t);
         // The fox, underneath.
         const k = clamp((t - run.from) / (run.to - run.from), 0, 1);
-        if (t < run.from) return;
+        if (t < run.from) { waits(); return; }
         if (k < 1) {
           fox.dir = dir; fox.frame = 'run';
-          fox.x = lerp(run.x, end.x, k); fox.y = lerp(run.y, end.y, k) - Math.sin(k * Math.PI) * 5 * s;
+          fox.x = lerp(beside().x, end.x, k); fox.y = lerp(beside().y, end.y, k) - Math.sin(k * Math.PI) * 5 * s;
           const n = Math.floor(k * dist / 9);
           if (n > steps) { steps = n; paws.list.push({ x: fox.x, y: fox.y - s, at: clockNow() }); embers(me, fox.x - dir * 8 * s, fox.y - 6 * s); }
           return;
@@ -89,10 +93,10 @@ export default {
       Object.assign(me, { x: end.x, y: end.y, s: s1, rot: 0 });
       p.eyes = 'closed';
       pulse(me, 'squash');
-      await inABlaze(g, () => { props.delete(fox); apart(me, false); }, 420);
-      me.x = goal().x; me.y = end.y;
+      const there = keptAt(g, goal);
+      await inABlaze(there, () => { props.delete(fox); apart(me, false); }, 420);
       p.eyes = 'wide';
-      await wait(420, g);
+      await wait(420, there);
     } finally {
       for (const prop of [fox, paws]) if (prop) props.delete(prop);
       apart(me, false);

@@ -22,6 +22,7 @@ import { free, beside, sameSurface } from './company.js';
 import { sizeTo } from './glyphlooks.js';
 import { rearrange } from './lookalikes.js';
 import { CHECK } from './quickfix.js';
+import { footing } from './footing.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far it goes for one (its pixels)
@@ -77,8 +78,8 @@ export async function straightened([g, gF]) {
   await travelTo(beside(F, Math.sign(me.x - F.x) || 1, me), g);
   if (!sameSurface(me, F)) return;
   const dir = Math.sign(F.x - me.x) || 1, toward = dir > 0 ? 'right' : 'left', back = dir > 0 ? 'left' : 'right', arm = dir > 0 ? 'armR' : 'armL';
-  const x0 = F.x, high = (F.shape.bh + F.shape.leg) * F.s / s + 5;
-  const guide = guideProp(me, () => ({ x: x0, y: me.y }), high);
+  const stood = footing(F), high = (F.shape.bh + F.shape.leg) * F.s / s + 5;
+  const guide = guideProp(me, stood.at, high);
   let lid = null;
   const upright = ms => { const a = F.rot; return animate(ms, gF, t => tip(F, a * (1 - t))); };
   try {
@@ -88,21 +89,19 @@ export async function straightened([g, gF]) {
     await animate(380, g, t => { guide.k = easeOut(t); });
     lid = lidProp(me, dir > 0 ? 0 : 1);
     await wait(520, g);
-    F.moving = true;
     for (const to of [dir, 0]) {
       p[arm] = 'reach';
       await wait(110, g);
-      F.x = x0 + to * s;
+      stood.by(to * s);
       fx.burst(F.x - dir * 4 * s, F.y, s, DUST, 3, 4, 0, 240);
       f.eyes = 'wide';
       await wait(140, g);
       p[arm] = 'side'; f.eyes = back;
       await wait(to ? 400 : 220, g);
     }
-    F.x = x0;
     props.delete(lid); lid = null;
     guide.ok = true;
-    check(me, x0, topOf(F) - 7 * s);
+    check(me, F.x, topOf(F) - 7 * s);
     p.eyes = 'closed';
     await animate(420, g, t => { me.jump = Math.abs(Math.sin(t * Math.PI * 2)) * 1.5 * s; });
     me.jump = 0;
@@ -142,10 +141,10 @@ export async function straightened([g, gF]) {
     await wait(250, g);
     await animate(420, g, t => { tip(me, dir * TIPPED * easeInOut(t)); guide.lean = dir * TIPPED * easeInOut(t); });
     guide.ok = true;
-    check(me, x0 + dir * 4 * s, topOf(F) - 6 * s);
+    check(me, F.x + dir * 4 * s, topOf(F) - 6 * s);
     p.eyes = 'closed'; f.eyes = back;
     await wait(700, g);
-    fx.heart((me.x + x0) / 2, Math.min(topOf(me), topOf(F)) - 2 * s, s);
+    fx.heart((me.x + F.x) / 2, Math.min(topOf(me), topOf(F)) - 2 * s, s);
     f.eyes = 'closed';
     await wait(950, g);
     const a = me.rot;
@@ -156,25 +155,25 @@ export async function straightened([g, gF]) {
     props.delete(guide);
     if (lid) props.delete(lid);
     if (isCurrent(g)) { Object.assign(me, { rot: 0, jump: 0 }); Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' }); setShape(me, 'normal', 'front'); }
-    if (isCurrent(gF)) { Object.assign(F, { rot: 0, jump: 0, moving: false }); f.eyes = 'center'; }
+    if (isCurrent(gF)) { stood.by(0); Object.assign(F, { rot: 0, jump: 0 }); f.eyes = 'center'; }
   }
 }
 
 // By itself: the line held to its bar, straight; held to its ribbon, not at all.
 async function tidied(g) {
-  const me = g.me, p = me.pose, s = me.s, look = me.design.body.variants?.tidy, x0 = me.x;
-  const col = c => pointOf(me, [c, 0]).x, line = { x: col(12) };
-  const guide = guideProp(me, () => ({ x: line.x, y: me.y }), me.shape.bh + me.shape.leg + 4);
+  const me = g.me, p = me.pose, s = me.s, look = me.design.body.variants?.tidy, stood = footing(me);
+  const col = c => pointOf(me, [c, 0]).x - me.x, line = { dx: col(12) };
+  const guide = guideProp(me, () => ({ x: me.x + line.dx, y: me.y }), me.shape.bh + me.shape.leg + 4);
   try {
     setShape(me, 'normal', 'front');
     p.eyes = 'right';
     await animate(350, g, t => { guide.k = easeOut(t); });
     guide.ok = true;
     await wait(600, g);
-    const from = line.x, to = col(4);
+    const from = line.dx, to = col(4);
     p.eyes = 'left';
     guide.ok = false;
-    await animate(420, g, t => { line.x = from + (to - from) * easeInOut(t); });
+    await animate(420, g, t => { line.dx = from + (to - from) * easeInOut(t); });
     await wait(500, g);
     p.eyes = 'wide';
     await wait(650, g);
@@ -182,9 +181,8 @@ async function tidied(g) {
     if (!look) return;
     // Everything into rows.
     p.eyes = 'closed';
-    me.moving = true;
-    await animate(300, g, t => { me.x = x0 + (Math.floor(t * 9) % 2 ? 0.5 : -0.5) * s; });
-    me.x = x0; me.moving = false;
+    await animate(300, g, t => { stood.by((Math.floor(t * 9) % 2 ? 0.5 : -0.5) * s); });
+    stood.by(0);
     await rearrange(g, () => { p.variant = 'tidy'; sizeTo(me, look.art[0].length, look.art.length); });
     fx.star(me.x + 6 * s, me.y - 11 * s, 500);
     await wait(350, g);
@@ -195,9 +193,8 @@ async function tidied(g) {
     await wait(1300, g);
     // It can't last.
     p.eyes = 'center';
-    me.moving = true;
-    await animate(950, g, t => { me.x = x0 + (Math.floor(t * 16) % 2 ? 1 : -1) * (t < 0.4 ? 0.34 : t < 0.75 ? 0.67 : 1) * s; if (t > 0.5) p.eyes = 'wide'; });
-    me.x = x0; me.moving = false;
+    await animate(950, g, t => { stood.by((Math.floor(t * 16) % 2 ? 1 : -1) * (t < 0.4 ? 0.34 : t < 0.75 ? 0.67 : 1) * s); if (t > 0.5) p.eyes = 'wide'; });
+    stood.by(0);
     p.variant = null;
     setShape(me, 'normal', 'front'); snapShape(me);
     pulse(me, 'stretch');
@@ -210,7 +207,7 @@ async function tidied(g) {
     p.eyes = 'closed'; await wait(500, g);
   } finally {
     props.delete(guide);
-    if (isCurrent(g)) { Object.assign(me, { x: x0, moving: false, jump: 0 }); Object.assign(p, { variant: null, eyes: 'center' }); setShape(me, 'normal', 'front'); snapShape(me); }
+    if (isCurrent(g)) { stood.by(0); me.jump = 0; Object.assign(p, { variant: null, eyes: 'center' }); setShape(me, 'normal', 'front'); snapShape(me); }
   }
 }
 

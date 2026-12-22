@@ -9,6 +9,7 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
+import { onSpot, placeOn, settingOff } from './footing.js';
 
 const TALL = 5;                  // how thick the floe is, its pixels
 const SNOW = '#FFFFFF', ICE = ['#E9F6FD', '#C6E4F5', '#9CCDEB', '#7DB9DF'], LINE = '#4E93C4';
@@ -71,20 +72,21 @@ const splash = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'sq
 
 export default {
   label: 'Drifts over on an ice floe',
-  async travel(spot, g) {
+  async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || 1, s1 = spotScale(me, spot), floe = floeProp(me);
+    const x0 = me.x, y0 = me.y, shore = placeOn(start, x0, y0), dir = Math.sign(end.x - x0) || 1, s1 = spotScale(me, spot), floe = floeProp(me);
     try {
       // The sea comes up under its feet, with a floe on it.
       setShape(me, 'normal', 'front');
       p.eyes = 'down';
       Object.assign(floe, { ground: y0, y: y0 });
-      await animate(520, g, t => {
-        const up = TALL * s0 * easeOut(t);
-        me.y = floe.y = y0 - up; floe.sea = t; me.rot = floe.turn = 0.06 * Math.sin(t * Math.PI * 2) * (1 - t);
-      });
+      await settingOff(g, start, shore, g => animate(520, g, t => {
+        const q = shore();
+        floe.ground = q.y; floe.x = me.x;
+        me.y = floe.y = q.y - TALL * s0 * easeOut(t); floe.sea = t; me.rot = floe.turn = 0.06 * Math.sin(t * Math.PI * 2) * (1 - t);
+      }));
       floe.ground = null;
       setShape(me, 'side', 'side', dir);
       p.eyes = 'center';
@@ -138,13 +140,13 @@ export default {
       Object.assign(me, { x: end.x, y: end.y, s: s1, rot: 0 });
       p.eyes = 'center';
       // Plop.
-      const top = floe.y;
-      await animate(300, g, t => { floe.y = top + (TALL + 2) * s1 * t * t; floe.turn = 0.25 + 0.5 * t; floe.sea = 1 - t; });
+      const top = floe.y, there = onSpot(g, spot);
+      await animate(300, there, t => { floe.y = top + (TALL + 2) * s1 * t * t; floe.turn = 0.25 + 0.5 * t; floe.sea = 1 - t; });
       floe.show = 0;
       splash(floe.x, q.y + TALL * s1, s1, 9);
       setShape(me, 'normal', 'front');
       p.eyes = 'closed';
-      await wait(380, g);
+      await wait(380, there);
     } finally {
       props.delete(floe);
       if (isCurrent(g)) { me.rot = 0; Object.assign(p, { eyes: 'center', armR: 'side', legs: 'stand', stride: 0 }); setShape(me, 'normal', 'front'); }

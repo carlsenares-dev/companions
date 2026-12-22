@@ -13,14 +13,15 @@ import { PAPER_BITS } from './burp.js';
 import { popIn } from './badge.js';
 import { drawCopy } from './superposition.js';
 import { BALL, thing } from './binparts.js';
+import { keptAt, placeOn, settingOff } from './footing.js';
 
 const RIM = 15.5;                // how far its rim is above its feet, its squares (its drawing's rim and its legs)
 const ROUND = 4;                 // how far the ball is from the middle of the rim on its way round
 
 export default {
   label: 'Throws itself over there',
-  async travel(spot, g) {
-    const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y;
+  async travel(spot, g, start) {
+    const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, stood = placeOn(start, x0, y0);
     let end = spotPoint(me, spot);
     if (!end) return;
     const goal = () => (end = spotPoint(me, spot) || end), s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || me.face || 1, quick = me.hurry ? 0.6 : 1;
@@ -36,36 +37,38 @@ export default {
       ctx.restore();
     } };
     try {
-      setShape(me, 'normal', 'front');
-      p.eyes = dir > 0 ? 'right' : 'left';
-      await wait(260 * quick, g);
-      // It crumples up: smaller, and smaller, and a ball.
-      p.eyes = 'closed';
       const n = me.shapes.normal;
-      await animate(420 * quick, g, t => {
-        const k = Math.min(1, t * 1.05);
-        me.shape = { bw: Math.round(lerp(n.bw, 8, k)), bh: Math.round(lerp(n.bh, 7, k)), leg: Math.round(n.leg * (1 - k)) };
-        me.target = { ...me.shape, view: 'front', face: me.face };
-        me.rot = 0.12 * Math.sin(t * 9 * Math.PI) * (1 - t);
-        if (Math.random() < 0.3) fx.burst(me.x, me.y - 8 * s, s, PAPER_BITS, 2, 8, 30, 300);
+      await settingOff(g, start, stood, async g => {
+        setShape(me, 'normal', 'front');
+        p.eyes = dir > 0 ? 'right' : 'left';
+        await wait(260 * quick, g);
+        // It crumples up: smaller, and smaller, and a ball.
+        p.eyes = 'closed';
+        await animate(420 * quick, g, t => {
+          const k = Math.min(1, t * 1.05);
+          me.shape = { bw: Math.round(lerp(n.bw, 8, k)), bh: Math.round(lerp(n.bh, 7, k)), leg: Math.round(n.leg * (1 - k)) };
+          me.target = { ...me.shape, view: 'front', face: me.face };
+          me.rot = 0.12 * Math.sin(t * 9 * Math.PI) * (1 - t);
+          if (Math.random() < 0.3) fx.burst(me.x, me.y - 8 * s, s, PAPER_BITS, 2, 8, 30, 300);
+        });
+        me.rot = 0;
+        ball = thing(me, BALL, me.x, me.y);
+        ball.dir = dir;
+        me.alpha = 0;
+        props.add(bin);
+        // It ducks, and it's off.
+        await animate(300 * quick, g, t => { ball.x = me.x; ball.y = me.y - Math.round(1.5 * Math.sin(t * Math.PI)) * s; bin.up = popIn(t); goal(); });
       });
-      me.rot = 0;
-      ball = thing(me, BALL, x0, y0);
-      ball.dir = dir;
-      me.alpha = 0;
-      props.add(bin);
-      // It ducks, and it's off.
-      await animate(300 * quick, g, t => { ball.y = y0 - Math.round(1.5 * Math.sin(t * Math.PI)) * s; bin.up = popIn(t); goal(); });
       bin.up = 1;
       const top = () => ({ x: goal().x, y: end.y - RIM * s1 }), dist = Math.hypot(end.x - x0, end.y - y0) / s;
       const high = Math.max(4 * s, Math.min(Math.min(y0, end.y - RIM * s1) - 9 * s, (20 + dist * 0.14) * s));
       const ms = clamp(900 + dist * 5, 1000, 1700) * quick;
       await animate(ms, g, t => {
-        const to = top(), k = t * 0.96 + 0.04 * t * t;
-        ball.x = lerp(x0, to.x - dir * ROUND * s1, k); ball.y = lerp(y0, to.y, k) - 4 * high * t * (1 - t);
+        const to = top(), k = t * 0.96 + 0.04 * t * t, q = stood();
+        ball.x = lerp(q.x, to.x - dir * ROUND * s1, k); ball.y = lerp(q.y, to.y, k) - 4 * high * t * (1 - t);
         ball.s = t < 0.5 ? s : s1;
         ball.turn = dir * 2 * Math.PI * Math.round(ms / 420) * t;
-        me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t);
+        me.x = lerp(q.x, end.x, t); me.y = lerp(q.y, end.y, t);
       });
       ball.turn = 0;
       Object.assign(me, { x: end.x, y: end.y, s: s1 });
@@ -103,12 +106,13 @@ export default {
       setShape(me, 'normal', 'front');
       p.eyes = 'closed';
       pulse(me, 'squash');
-      await wait(260 * quick, g);
+      const there = keptAt(g, goal);
+      await wait(260 * quick, there);
       p.eyes = 'wide'; p.armL = p.armR = 'up';
       pulse(me, 'stretch');
       fx.burst(me.x, me.y - (RIM + 2) * s1, s1, ['#FFE38A', '#3BAA4A', '#7FD98A', '#FFFFFF'], 12, 12, 26, 600);
       const t0 = clockNow();
-      await animate(420 * quick, g, () => { me.jump = Math.abs(Math.sin((clockNow() - t0) / 140)) * 1.5 * s1; });
+      await animate(420 * quick, there, () => { me.jump = Math.abs(Math.sin((clockNow() - t0) / 140)) * 1.5 * s1; });
       me.jump = 0;
     } finally {
       if (ball) props.delete(ball);

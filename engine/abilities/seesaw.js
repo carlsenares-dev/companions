@@ -14,6 +14,7 @@ import * as fx from '../particles.js';
 import { moundOf, crumbs } from './burrow.js';
 import { drawTurned } from './weapons.js';
 import { folkOf, leapTo, POP } from './gopherfolk.js';
+import { onSpot, placeOn, settingOff } from './footing.js';
 
 const ARM = 15;                  // from the middle of the plank to where each of them stands on it (its pixels)
 const HALF = 20;                 // half the plank
@@ -45,6 +46,8 @@ export default {
     let tilt = 0, up = 0, gone = false;
     // The middle on the ground, where the surface is now (null when it's gone).
     const mid = () => { const q = start.geom(); return q ? { x: q.x1 + dx, y: q.y } : null; };
+    // Where it stands itself: at its end of the plank once it's up there.
+    const stood = placeOn(start, me.x, me.y), stands = () => { const m = riders.has(me) && mid(); return m ? { x: m.x + side * ARM * s, y: m.y } : stood(); };
     // How high the plank is at x pixels from its middle, over the ground.
     const plankAt = x => (HIGH + 1) * up - Math.sin(tilt) * x;
     const mound = moundOf(me), folk = folkOf(g, { at: mid });
@@ -64,37 +67,39 @@ export default {
       const m = mid();
       if (!m) return;
       for (const r of riders) {
-        if (r === me) { me.x = m.x + side * ARM * s; me.y = m.y; me.jump = plankAt(side * ARM) * s; }
+        if (r === me) Object.assign(me, stands(), { jump: plankAt(side * ARM) * s });
         else r.up = plankAt(r.x);
       }
     };
     try {
-      // Earth, a plank, and up on it.
-      const x0 = me.x;
-      setShape(me, 'normal', 'front');
-      p.eyes = side < 0 ? 'right' : 'left';
-      crumbs(mid().x, mid().y, s, 8, 0.8);
-      tilt = low;
-      await animate(260, g, t => { up = easeOut(t); });
-      await animate(280, g, t => { const m = mid(); if (m) { me.x = lerp(x0, m.x + side * ARM * s, t); me.y = m.y; } me.jump = (plankAt(side * ARM) * t + 4 * 4 * t * (1 - t)) * s; });
-      riders.add(me); seated();
-      // One more of it hops off it, onto the other end.
-      const two = folk.add({ x: side * ARM, up: plankAt(side * ARM), on: false });
-      folk.pop(two);
-      two.c.pose.eyes = side > 0 ? 'left' : 'right';
-      const goal = { x: -side * ARM, up: 2 * (HIGH + 1) - plankAt(side * ARM) };
-      await leapTo(g, two, goal, { high: 9, ms: 460 });
-      two.c.pose.eyes = side < 0 ? 'left' : 'right';
-      riders.add(two);
-      // Level. That's one too few.
-      await animate(520, g, t => { tilt = low * (1 - easeInOut(Math.min(1, t * 1.6))) + low * 0.25 * Math.sin(t * Math.PI * 3) * (1 - t); seated(); });
-      await animate(420, g, seated);
-      p.eyes = two.c.pose.eyes = 'up';
-      await animate(260, g, seated);
-      // Here it comes, from above.
-      const three = folk.add({ x: -side * ARM, up: 62, eyes: 'down', on: true });
-      Object.assign(three.c.pose, { armL: 'up', armR: 'up', legs: 'spread' });
-      await animate(430, g, t => { three.up = lerp(62, plankAt(-side * ARM) + 18, t * t); seated(); });
+      let two = null, three = null;
+      await settingOff(g, start, stands, async g => {
+        // Earth, a plank, and up on it.
+        setShape(me, 'normal', 'front');
+        p.eyes = side < 0 ? 'right' : 'left';
+        crumbs(mid().x, mid().y, s, 8, 0.8);
+        tilt = low;
+        await animate(260, g, t => { up = easeOut(t); });
+        await animate(280, g, t => { const m = mid(); if (m) me.x = lerp(stood().x, m.x + side * ARM * s, t); me.jump = (plankAt(side * ARM) * t + 4 * 4 * t * (1 - t)) * s; });
+        riders.add(me); seated();
+        // One more of it hops off it, onto the other end.
+        two = folk.add({ x: side * ARM, up: plankAt(side * ARM), on: false });
+        folk.pop(two);
+        two.c.pose.eyes = side > 0 ? 'left' : 'right';
+        const goal = { x: -side * ARM, up: 2 * (HIGH + 1) - plankAt(side * ARM) };
+        await leapTo(g, two, goal, { high: 9, ms: 460 });
+        two.c.pose.eyes = side < 0 ? 'left' : 'right';
+        riders.add(two);
+        // Level. That's one too few.
+        await animate(520, g, t => { tilt = low * (1 - easeInOut(Math.min(1, t * 1.6))) + low * 0.25 * Math.sin(t * Math.PI * 3) * (1 - t); seated(); });
+        await animate(420, g, seated);
+        p.eyes = two.c.pose.eyes = 'up';
+        await animate(260, g, seated);
+        // Here it comes, from above.
+        three = folk.add({ x: -side * ARM, up: 62, eyes: 'down', on: true });
+        Object.assign(three.c.pose, { armL: 'up', armR: 'up', legs: 'spread' });
+        await animate(430, g, t => { three.up = lerp(62, plankAt(-side * ARM) + 18, t * t); seated(); });
+      });
       // Off!
       p.eyes = 'wide'; two.c.pose.eyes = 'closed';
       riders.delete(me);
@@ -107,7 +112,7 @@ export default {
       end = spotPoint(me, spot) || end;
       const far = Math.hypot(end.x - a.x, end.y - a.y), turns = clamp(Math.round(far / (110 * s)), 1, 3), ms = clamp(far / s * 5, 760, 1500);
       const rest = left(g, folk, two, three, () => { gone = true; });
-      rest.catch(() => {});
+      rest.catch(() => { gone = true; });
       const t0 = clockNow();
       await animate(ms, g, t => {
         end = spotPoint(me, spot) || end;
@@ -124,11 +129,13 @@ export default {
       Object.assign(p, { legs: 'stand', eyes: 'closed' });
       fx.burst(me.x, me.y, me.s, DUST, 8, 6, 0, 340);
       setShape(me, 'squash');
-      await wait(160, g);
+      const there = onSpot(g, spot);
+      await wait(160, there);
       setShape(me, 'normal');
       // There! It waves to them.
       p.eyes = dir > 0 ? 'left' : 'right'; p.armL = 'side'; p.armR = 'up';
-      await wait(420, g);
+      await wait(420, there);
+      while (!gone) await tick(there);
       await rest;
     } finally {
       folk.done();

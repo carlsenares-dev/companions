@@ -86,6 +86,7 @@ function crownOn(F, s) {
   Object.assign(crown, { kind: 'papercrown', owner: null, wearer: F, until: clockNow() + KEEPS });
   for (const o of [...props]) if (o !== crown && o.kind === 'papercrown' && o.wearer === F) props.delete(o);     // (one at a time)
   crown.drawFront = now => {
+    if (!cast.includes(F)) props.delete(crown);                                    // (off the screen: it goes along)
     if (!cast.includes(F) || F.alpha < 0.5) return;
     const at = seat(F);
     crown.s = s; crown.x = at.x; crown.y = at.y + F.s; crown.turn = F.rot;

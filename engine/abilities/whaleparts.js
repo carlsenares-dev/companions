@@ -24,10 +24,14 @@ export function placeOf(me, { at: [c, r] }) {
 }
 
 // A container w by h squares, from the middle of its lower edge: small ones as in the drawing, larger ones with a rail
-// along the top and ribs.
+// along the top and ribs. (Each made once: they're drawn every frame.)
+const MADE = new Map();
 export function boxPx(w, h, light, dark) {
+  const key = [w, h, light, dark].join(), known = MADE.get(key);
+  if (known) return known;
   const px = [], left = -Math.floor(w / 2);
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) px.push([left + c, r - h, h < 3 ? (r ? dark : light) : r === 0 ? light : r === h - 1 || c % 2 ? dark : light]);
+  MADE.set(key, px);
   return px;
 }
 // One drawn at x, y (the middle of its lower edge), turned about its own middle.
@@ -37,19 +41,21 @@ export function drawBox(box, s, now, look) {
 }
 
 // Whatever paint(x, y) draws round the point (x, y), up to `reach` screen pixels away from it, turned about that point:
-// drawn upright first and then turned as a whole, so no lines show between its squares.
+// drawn upright first and then turned as a whole, so no lines show between its squares. (The canvas for that only ever
+// grows.)
 const spare = document.createElement('canvas'), its = spare.getContext('2d');
 export function turnedAbout(x, y, reach, turn, paint) {
   if (Math.abs(turn) < 0.001) { paint(Math.round(x), Math.round(y)); return; }
   const ctx = env.ctx, R = Math.ceil(reach), dpr = window.devicePixelRatio || 1;
-  spare.width = spare.height = Math.ceil(2 * R * dpr);
-  its.setTransform(dpr, 0, 0, dpr, 0, 0); its.clearRect(0, 0, 2 * R, 2 * R);
+  const size = Math.ceil(2 * R * dpr);
+  if (Math.min(spare.width, spare.height) < size) spare.width = spare.height = size;
+  its.setTransform(dpr, 0, 0, dpr, 0, 0); its.clearRect(0, 0, spare.width / dpr, spare.height / dpr);
   env.ctx = its;
   try { paint(R, R); } finally { env.ctx = ctx; }
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(turn);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(spare, -R, -R, 2 * R, 2 * R);
+  ctx.drawImage(spare, -R, -R, spare.width / dpr, spare.height / dpr);
   ctx.restore();
 }
 

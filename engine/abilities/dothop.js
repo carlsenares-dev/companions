@@ -9,6 +9,7 @@ import { spotPoint, setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { popIn } from './badge.js';
+import { keptAt, placeOn, settingOff } from './footing.js';
 
 const REST = '#9A9DA8', SHADE = '#747784', LIT = ['#5865F2', '#57F287', '#FEE75C', '#EB459E', '#3FA9F5', '#ED4245'];
 const DOT = ['.####.', '######', '######', '######', '######', '.####.'];
@@ -17,17 +18,17 @@ const LONGEST = 2500;                        // ms for all the hops
 
 export default {
   label: 'Hops along the three dots',
-  async travel(spot, g) {
+  async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || 1;
+    const x0 = me.x, y0 = me.y, from = placeOn(start, x0, y0), dir = Math.sign(end.x - x0) || 1;
     const hops = clamp(Math.round(Math.hypot(end.x - x0, end.y - y0) / (STEP * s)), 4, 11), ms = clamp(LONGEST / hops, 210, 400);
     // Where its feet are after `i` hops: the dots make a low bow over a straight line from here to there, wherever that is now.
     const at = i => {
       end = spotPoint(me, spot) || end;
-      const t = i / hops;
-      return { x: lerp(x0, end.x, t), y: lerp(y0, end.y, t) - (i > 0 && i < hops ? 5 + 7 * Math.sin(Math.PI * t) : 0) * s };
+      const t = i / hops, a = from();
+      return { x: lerp(a.x, end.x, t), y: lerp(a.y, end.y, t) - (i > 0 && i < hops ? 5 + 7 * Math.sin(Math.PI * t) : 0) * s };
     };
     // Each dot: the hop it's for (`i`), where it flies from, since when, and how lit it is.
     const dots = [1, 2, 3].map(i => ({ i, from: null, since: 0, size: 0, lit: 0, color: LIT[0], sink: 0 }));
@@ -51,12 +52,14 @@ export default {
     } };
     props.add(line);
     try {
-      // "..."
-      setShape(me, 'normal', 'front');
-      p.eyes = dir > 0 ? 'right' : 'left';
-      await animate(640, g, t => { dots.forEach((d, n) => { d.size = popIn(clamp(t * 4 - n * 0.7, 0, 1)); }); });
-      pulse(me, 'squash');
-      await wait(110, g);
+      await settingOff(g, start, from, async g => {
+        // "..."
+        setShape(me, 'normal', 'front');
+        p.eyes = dir > 0 ? 'right' : 'left';
+        await animate(640, g, t => { dots.forEach((d, n) => { d.size = popIn(clamp(t * 4 - n * 0.7, 0, 1)); }); });
+        pulse(me, 'squash');
+        await wait(110, g);
+      });
       line.typing = 0;
       for (let i = 0; i < hops; i++) {
         const last = i === hops - 1, under = dots.find(d => d.i === i), next = dots.find(d => d.i === i + 1), color = LIT[i % LIT.length];
@@ -86,6 +89,6 @@ export default {
       p.armL = p.armR = 'side'; p.eyes = 'center';
     }
     fx.burst(me.x, me.y, s, LIT, 8, 7, 0, 340);
-    await wait(180, g);
+    await wait(180, keptAt(g, () => at(hops)));
   },
 };

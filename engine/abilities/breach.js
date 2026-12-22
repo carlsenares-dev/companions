@@ -15,6 +15,7 @@ import * as fx from '../particles.js';
 import { bubble } from './swim.js';
 import { splash } from './water.js';
 import { CARGO, DUST, SEA, boxesProp, placeOf, seaProp, spray } from './whaleparts.js';
+import { keptAt, placeOn, settingOff } from './footing.js';
 
 const DEEP = 27;                 // how far down it is when nothing of it shows, its squares
 const HIGH = 15;                 // how high it leaps, as far as there's room
@@ -24,45 +25,47 @@ const ABOVE = 0.0001;            // (me.sink above 0: it's cut off where the sur
 export default {
   label: 'Dives in, and breaches over there',
   async travel(spot, g, start) {
-    const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y;
+    const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, from = placeOn(start, x0, me.y);
     let end = spotPoint(me, spot);
     if (!end) return;
-    const s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || me.face || 1, from = start?.geom(), dx = from ? x0 - from.x1 : 0;
-    if (dir !== me.face) { setShape(me, 'normal', 'front', dir); await wait(320, g); }
+    const s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || me.face || 1;
     const goal = () => (end = spotPoint(me, spot) || end);
     // The sea here, on what it's leaving, and the one over there.
-    const here = () => { const q = start?.geom(); return q ? { x: q.x1 + dx, y: q.y, lo: q.x1, hi: q.x2 } : from ? null : { x: x0, y: y0, lo: -1e5, hi: 1e5 }; };
+    const here = () => { const q = start?.geom(); return q ? { ...from(), lo: q.x1, hi: q.x2 } : start ? null : { ...from(), lo: -1e5, hi: 1e5 }; };
     const there = () => { const q = baseOf(spot).geom(), e = goal(); return q ? { ...e, lo: q.x1, hi: q.x2 } : null; };
     const boxes = CARGO.map(box => ({ ...box, hidden: true }));
     let sea = null, cargo = null;
     // Where the i-th container floats: side by side, as far as the surface goes.
     const float = (q, i, s) => { const lo = Math.max(q.lo + 2 * s, q.x - 13 * s), hi = Math.min(q.hi - 2 * s, q.x + 13 * s); return lerp(lo, Math.max(lo, hi), ((i * 4) % 9) / 8); };
     try {
-      // A breath, up on its flukes, and down.
-      sea = seaProp(me, here);
-      cargo = boxesProp(me, boxes, { front: true, clip: () => (here() || {}).y ?? null });
-      p.eyes = 'closed';
-      me.rotAround = 'center';
-      await animate(420, g, t => { const k = easeOut(t); sea.w = HALF * k; me.jump = 5 * s0 * k; me.rot = -dir * 0.22 * k; });
-      p.eyes = 'center';
-      for (const box of boxes) Object.assign(box, placeOf(me, box), { hidden: false });
-      p.variant = 'bare';
-      const air = boxes.map(b => ({ x: b.x, y: b.y }));
-      me.sink = ABOVE;
       const fall = (i, q, now) => ({ x: float(q, i, s0), y: q.y + (0.6 + 0.5 * Math.sin(now / 240 + i * 1.7)) * s0 });
-      let slapped = false;
-      await animate(1150, g, t => {
-        const k = clamp(t / 0.62, 0, 1), q = here(), now = clockNow();
-        me.x = x0 + dir * 7 * s0 * k;
-        me.jump = lerp(5, -DEEP, k * k) * s0;
-        me.rot = dir * lerp(-0.22, 1.1, easeOut(Math.min(1, k * 1.6)));
-        if (k > 0.35 && k < 1 && Math.random() < 0.6) spray(me, me.x, y0, 2, 18);
-        if (!slapped && k > 0.9) { slapped = true; splash(me, me.x, y0, SEA, 1.6); spray(me, me.x, y0, 14, 24); }
-        // The containers: nothing, and then they fall.
-        if (q) boxes.forEach((b, i) => {
-          const d = clamp((t - 0.3 - (i % 3) * 0.05) / 0.42, 0, 1), f = fall(i, q, now);
-          b.x = lerp(air[i].x, f.x, d); b.y = lerp(air[i].y, f.y, d * d); b.turn = d < 1 ? 0 : 0.09 * Math.sin(now / 260 + i);
-          if (d > 0.97 && !b.wet) { b.wet = true; spray(me, b.x, q.y, 3, 14); }
+      await settingOff(g, start, from, async g => {
+        if (dir !== me.face) { setShape(me, 'normal', 'front', dir); await wait(320, g); }
+        // A breath, up on its flukes, and down.
+        sea = seaProp(me, here);
+        cargo = boxesProp(me, boxes, { front: true, clip: () => (here() || {}).y ?? null });
+        p.eyes = 'closed';
+        me.rotAround = 'center';
+        await animate(420, g, t => { const k = easeOut(t); sea.w = HALF * k; me.jump = 5 * s0 * k; me.rot = -dir * 0.22 * k; });
+        p.eyes = 'center';
+        const air = boxes.map(box => { const q = placeOf(me, box); return { x: q.x - me.x, y: q.y - me.y }; });
+        boxes.forEach((b, i) => Object.assign(b, { x: me.x + air[i].x, y: me.y + air[i].y, hidden: false }));
+        p.variant = 'bare';
+        me.sink = ABOVE;
+        let slapped = false;
+        await animate(1150, g, t => {
+          const k = clamp(t / 0.62, 0, 1), q = from(), sea0 = here(), now = clockNow();
+          me.x = q.x + dir * 7 * s0 * k;
+          me.jump = lerp(5, -DEEP, k * k) * s0;
+          me.rot = dir * lerp(-0.22, 1.1, easeOut(Math.min(1, k * 1.6)));
+          if (k > 0.35 && k < 1 && Math.random() < 0.6) spray(me, me.x, q.y, 2, 18);
+          if (!slapped && k > 0.9) { slapped = true; splash(me, me.x, q.y, SEA, 1.6); spray(me, me.x, q.y, 14, 24); }
+          // The containers: nothing, and then they fall.
+          if (sea0) boxes.forEach((b, i) => {
+            const d = clamp((t - 0.3 - (i % 3) * 0.05) / 0.42, 0, 1), f = fall(i, sea0, now);
+            b.x = lerp(q.x + air[i].x, f.x, d); b.y = lerp(q.y + air[i].y, f.y, d * d); b.turn = d < 1 ? 0 : 0.09 * Math.sin(now / 260 + i);
+            if (d > 0.97 && !b.wet) { b.wet = true; spray(me, b.x, q.y, 3, 14); }
+          });
         });
       });
       me.alpha = 0;
@@ -136,7 +139,7 @@ export default {
       props.delete(cargo);
       p.variant = null;
       p.eyes = 'closed';
-      await animate(320, g, t => { me.jump = -Math.sin(t * Math.PI) * s1; sea.w = HALF * (1 - easeInOut(t)); });
+      await animate(320, keptAt(g, goal), t => { me.jump = -Math.sin(t * Math.PI) * s1; sea.w = HALF * (1 - easeInOut(t)); });
       p.eyes = 'center';
     } finally {
       if (sea) props.delete(sea);
