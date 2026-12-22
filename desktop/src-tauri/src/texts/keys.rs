@@ -32,6 +32,9 @@ texts! {
     MOVE_NO = "menu.move.no";
     MOVE_FAILED = "menu.move.failed";
     MOVE_BY_HAND = "menu.move.byHand";
+    MOVE_NO_RIGHTS = "menu.move.noRights";
+    MOVE_NO_SPACE = "menu.move.noSpace";
+    MOVE_GONE = "menu.move.gone";
     MOVE_ANOTHER_APP = "menu.move.anotherApp";
     MOVE_UNREADABLE = "menu.move.unreadable";
     MOVE_RUNNING = "menu.move.running";
@@ -40,4 +43,19 @@ texts! {
     MOVE_NOT_STARTED = "menu.move.notStarted";
     MOVE_OPEN_IT = "menu.move.openIt";
     OK = "menu.ok";
+    // The Mac app's own menu.
+    MAC_ABOUT = "menu.mac.about";
+    MAC_HIDE = "menu.mac.hide";
+    MAC_HIDE_OTHERS = "menu.mac.hideOthers";
+    MAC_EDIT = "menu.mac.edit";
+    MAC_UNDO = "menu.mac.undo";
+    MAC_REDO = "menu.mac.redo";
+    MAC_CUT = "menu.mac.cut";
+    MAC_COPY = "menu.mac.copy";
+    MAC_PASTE = "menu.mac.paste";
+    MAC_SELECT_ALL = "menu.mac.selectAll";
+    MAC_WINDOW = "menu.mac.window";
+    MAC_MINIMIZE = "menu.mac.minimize";
+    MAC_ZOOM = "menu.mac.zoom";
+    MAC_CLOSE = "menu.mac.close";
 }

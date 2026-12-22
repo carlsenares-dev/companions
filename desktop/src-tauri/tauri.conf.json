@@ -36,7 +36,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English"],
+        "languages": ["English", "German", "Spanish", "French", "Italian", "Japanese", "Korean", "PortugueseBR", "Russian", "SimpChinese"],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "installerHooks": "windows/hooks.nsh"

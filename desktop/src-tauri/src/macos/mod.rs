@@ -1,7 +1,8 @@
 //! The app's macOS pieces outside the overlays (`overlay/macos.rs`): where the app bundle is
 //! (`place.rs`, for `identity.rs` and `autostart.rs`), moving it into Applications
 //! (`moving.rs`, with `installing.rs` and `handover.rs`), giving the keyboard back when the settings window closes (`panel.rs`), the
-//! menu bar icon (`tray.rs`), the app's own menu, and asking for the Accessibility permission (`accessibility.rs`).
+//! menu bar icon (`tray.rs`), the app's own menu (`menu.rs`), and asking for the Accessibility permission
+//! (`accessibility.rs`).
 
 mod handover;
 mod installing;
@@ -9,6 +10,7 @@ mod installing;
 mod installing_outside;
 mod place;
 pub mod accessibility;
+pub mod menu;
 pub mod moving;
 
 pub use place::{app_bundle, bundle_identifier, is_build_output, replacing_needs_password, Place};
@@ -18,10 +20,6 @@ use std::sync::Mutex;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationOptions, NSRunningApplication, NSWorkspace};
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
-use tauri::{AppHandle, Wry};
-
-use crate::texts::{self, Language};
 
 /// The app that was in front when the settings window was asked for (its process id), to give
 /// the keyboard back to when the window closes.
@@ -85,28 +83,6 @@ const BIT: [&str; 16] = [
 ];
 /// Pixels per art pixel: 1 point, so 2 pixels on a Retina screen and exactly 1 on any other.
 const ART: usize = 2;
-/// The menu at the top of the screen while the settings window is in front: Tauri's usual one, but with the
-/// tray's Quit (Cmd+Q). The system's own would end the app before the settings page can save what is typed.
-/// It is made before the settings are read, so in the system's language; `tray::create` writes it again.
-pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let menu = Menu::default(app)?;
-    let items = menu.items()?;
-    if let Some(ours) = items.first().and_then(|item| item.as_submenu()) {
-        ours.remove_at(ours.items()?.len().saturating_sub(1))?; // Quit is its last one
-        let quit = Language::of_the_system().say(texts::QUIT, &[]);
-        ours.append(&MenuItem::with_id(app, crate::tray::QUIT, quit, true, Some("CmdOrCtrl+Q"))?)?;
-    }
-    Ok(menu)
-}
-
-/// Writes the Quit of that menu.
-pub fn write_quit(app: &AppHandle, text: &str) {
-    let ours = app.menu().and_then(|menu| menu.items().ok()?.into_iter().next());
-    if let Some(quit) = ours.as_ref().and_then(|item| item.as_submenu()?.get(crate::tray::QUIT)) {
-        let _ = quit.as_menuitem().map(|quit| quit.set_text(text));
-    }
-}
-
 /// The menu bar draws its icons 18 points high (36 pixels at 2x).
 const ICON_HEIGHT: usize = 36;
 

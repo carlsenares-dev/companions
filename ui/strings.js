@@ -262,7 +262,7 @@ export const STRINGS = {
   'access.change': 'Change in System Settings…',
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
-  // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications
+  // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
   'tray.settings': 'Settings…',
   'tray.update': 'Install update {version}',
   'tray.updating': 'Installing update {version}…',
@@ -274,6 +274,9 @@ export const STRINGS = {
   'move.failed': '{name} could not be moved to Applications',
   // (under move.failed: "it" is the Applications folder)
   'move.byHand': 'This copy keeps running from where it is. You can drag it into Applications yourself.',
+  'move.noRights': 'This account isn’t allowed to put anything there. This copy keeps running from where it is. You can drag it into Applications yourself: the Mac then asks for an administrator’s password.',
+  'move.noSpace': 'There isn’t enough free space on the disk. This copy keeps running from where it is. Make some space, then quit it and open it again.',
+  'move.gone': 'This copy can’t be read any more: its disk image was ejected, or it was moved or deleted. Quit it, then open {name} again from where it is now.',
   'move.anotherApp': 'There is another app called {name} in it, which was left alone. This copy keeps running from where it is.',
   'move.unreadable': 'There is a {name} in it that can’t be read, which was left alone. This copy keeps running from where it is.',
   'move.running': 'The {name} in it is older, but it is open, maybe in another account. Quit it there, then open this one again. This copy keeps running from where it is.',
@@ -281,6 +284,21 @@ export const STRINGS = {
   'move.newerOpens': 'Version {version} is there. It opens now.',
   'move.notStarted': '{name} didn’t start from Applications',
   'move.openIt': 'This copy keeps running from where it is. Quit it before you try the one in Applications. If that one doesn’t open, move it to the Bin and open this copy again.',
+  // (the words macOS itself has for these, in every language: SwiftUI's MainMenu.loctable)
+  'mac.about': 'About Companions',
+  'mac.hide': 'Hide Companions',
+  'mac.hideOthers': 'Hide Others',
+  'mac.edit': 'Edit',                        // (the menu's title)
+  'mac.undo': 'Undo',
+  'mac.redo': 'Redo',
+  'mac.cut': 'Cut',
+  'mac.copy': 'Copy',
+  'mac.paste': 'Paste',
+  'mac.selectAll': 'Select All',
+  'mac.window': 'Window',                    // (the menu's title)
+  'mac.minimize': 'Minimize',
+  'mac.zoom': 'Zoom',
+  'mac.close': 'Close',
 
   // the preview's own row (preview/main.js)
   chatsWithYou: 'Chats with you',

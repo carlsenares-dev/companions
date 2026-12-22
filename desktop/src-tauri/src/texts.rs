@@ -1,5 +1,5 @@
 //! What the app writes itself, without a page: the tray's menu, and on a Mac the messages about moving
-//! to Applications. (What companions say for it, `tray::HINT` and the like, the pages translate:
+//! to Applications and the app's own menu. (What companions say for it, `tray::HINT` and the like, the pages translate:
 //! `engine/speech.js`.)
 //!
 //! The texts are where all the others are: the English in `ui/strings.js`, the other languages in
@@ -9,7 +9,7 @@
 //! The language is the one the pages speak: the choice in the settings (`language`), and for "auto" what the
 //! system prefers, matched to a language there is by the rule of `engine/i18n.js` (`closest`). Of the system's
 //! languages only the first counts, because it is the only one a page hears of on macOS. It is looked up
-//! whenever a text is written, so a change counts at once; the tray's menu is written again then
+//! whenever a text is written, so a change counts at once; the menus are written again then
 //! (`tray::write_again`).
 
 use std::collections::BTreeMap;

@@ -1,5 +1,5 @@
 ; Additions to Tauri's NSIS installer (bundle.windows.nsis.installerHooks in tauri.conf.json).
-; Tauri's template inserts these macros; PRODUCTNAME, MAINBINARYNAME and $UpdateMode are its own,
+; Tauri's template inserts these macros; PRODUCTNAME, MANUPRODUCTKEY, MAINBINARYNAME and $UpdateMode are its own,
 ; RestartManager_ShutdownFile comes with NSIS (Win\RestartManager.nsh, included by the template).
 
 ; Closes a running Companions before its files are replaced or removed, without asking.
@@ -16,6 +16,13 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro CompanionsCloseRunningApp
+!macroend
+
+; Writes down which language the installer spoke. The uninstaller speaks the same one, and where none is written
+; down it asks for one. Tauri's installer writes it when its progress page goes, but a silent installation (/S)
+; has no pages.
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
 !macroend
 
 ; Uninstalling (not updating): Tauri removes the Start with Windows value from the current

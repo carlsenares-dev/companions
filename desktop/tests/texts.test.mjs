@@ -1,5 +1,6 @@
 // What the app writes itself, without a page (src-tauri/src/texts.rs): its language is found by the pages' rule,
-// and its texts are among everybody's, in every language.
+// and its texts are among everybody's, in every language. And what others write for it: macOS and the Windows
+// installer know the same languages.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -31,4 +32,27 @@ test('every text the app writes itself is in every table', () => {
     const table = read(file);
     for (const key of keys) assert.ok(typeof table[key] === 'string' && table[key].trim(), `${code} lacks ${key}`);
   }
+});
+
+test('macOS knows which languages the app has', () => {
+  const plist = readFileSync(join(desktop, 'src-tauri/Info.plist'), 'utf8');
+  const listed = plist.match(/<key>CFBundleLocalizations<\/key>\s*<array>(.*?)<\/array>/s)?.[1] ?? '';
+  assert.deepEqual([...listed.matchAll(/<string>(.*?)<\/string>/g)].map(m => m[1]).sort(), Object.keys(LANGUAGES).sort());
+});
+
+test("the Windows installer has the app's languages, English for any other, and asks nobody for one", () => {
+  // By NSIS's names for them. Tauri has its installer's sentences in each of these.
+  const names = { en: 'English', de: 'German', es: 'Spanish', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean', 'pt-BR': 'PortugueseBR',
+    ru: 'Russian', 'zh-Hans': 'SimpChinese' };
+  const { languages, displayLanguageSelector } = read(join(desktop, 'src-tauri/tauri.conf.json')).bundle.windows.nsis;
+  assert.deepEqual([...languages].sort(), Object.keys(LANGUAGES).map(code => names[code]).sort());
+  assert.equal(languages[0], 'English', 'the first one is for a Windows in any other language');
+  assert.equal(displayLanguageSelector, false);
+});
+
+test("the app's additions to the Windows installer say nothing, and keep its language for the uninstaller", () => {
+  const hooks = readFileSync(join(desktop, 'src-tauri/windows/hooks.nsh'), 'utf8').replace(/^\s*;.*$/gm, '');
+  assert.doesNotMatch(hooks, /MessageBox|DetailPrint|LangString|Abort/, 'a sentence would need every language');
+  // Without it the uninstaller of a silently installed copy asks for a language first (MUI_UNGETLANGUAGE).
+  assert.match(hooks, /!macro NSIS_HOOK_POSTINSTALL\s+WriteRegStr HKCU "\$\{MANUPRODUCTKEY\}" "Installer Language" \$LANGUAGE\s+!macroend/);
 });

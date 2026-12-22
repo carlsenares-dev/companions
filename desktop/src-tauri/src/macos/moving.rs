@@ -31,7 +31,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
 use super::handover::{self, Handover, Part};
-use super::installing::{self, Hands, Mac, Outcome, Why};
+use super::installing::{self, Hands, Mac, Outcome, Problem, Reason, Why};
 use super::place::{home, in_applications, Place};
 use crate::identity::Identity;
 use crate::overlay::Overlays;
@@ -106,9 +106,9 @@ fn move_into_applications(mtm: MainThreadMarker, says: &Says, place: &Place, hom
     let folders: Vec<PathBuf> = [Some(PathBuf::from("/Applications")), home.map(|home| home.join("Applications"))].into_iter().flatten().collect();
     let (app, outcome) = match installing::install(&Mac, &place.bundle, &format!("{}.app", says.name), &folders) {
         Ok(done) => done,
-        Err(problem) => {
-            failed(&problem);
-            return tell(mtm, &says.failed(&problem));
+        Err(Problem { reason, said }) => {
+            failed(&said);
+            return tell(mtm, &says.failed(reason));
         }
     };
     log(json!({ "kind": "move", "event": "in place", "app": app, "outcome": format!("{outcome:?}") }));
@@ -213,10 +213,15 @@ impl Says<'_> {
         self.message(texts::MOVE_ASK, texts::MOVE_WHY)
     }
 
-    /// `problem` is the system's or the log's word for it, in English.
-    fn failed(&self, problem: &str) -> Message {
-        let message = self.message(texts::MOVE_FAILED, texts::MOVE_BY_HAND);
-        Message { text: format!("{}\n\n{problem}", message.text), ..message }
+    /// (What the system says of it is in the log: it is in English.)
+    fn failed(&self, reason: Reason) -> Message {
+        let text = match reason {
+            Reason::NoRights => texts::MOVE_NO_RIGHTS,
+            Reason::NoSpace => texts::MOVE_NO_SPACE,
+            Reason::Gone => texts::MOVE_GONE,
+            Reason::Other => texts::MOVE_BY_HAND,
+        };
+        self.message(texts::MOVE_FAILED, text)
     }
 
     /// Why what is in Applications was left alone.
@@ -268,7 +273,8 @@ mod tests {
 
     fn messages(says: &Says) -> Vec<Message> {
         let left = [Why::AnotherApp, Why::Unreadable, Why::Running].map(|why| says.left(why));
-        [says.question(), says.failed("disk full"), says.newer("1.2.3"), says.not_started()].into_iter().chain(left).collect()
+        let failed = [Reason::NoRights, Reason::NoSpace, Reason::Gone, Reason::Other].map(|reason| says.failed(reason));
+        [says.question(), says.newer("1.2.3"), says.not_started()].into_iter().chain(left).chain(failed).collect()
     }
 
     #[test]
@@ -282,7 +288,6 @@ mod tests {
                 assert!(!message.title.contains('{') && !message.text.contains('{'), "{language:?}: {message:?}");
                 assert!(language == crate::texts::testing::language("en") || message.text != english[n], "{language:?} says it in English: {message:?}");
             }
-            assert!(says.failed("disk full").text.ends_with("\n\ndisk full"));
             assert!(says.newer("1.2.3").text.contains("1.2.3"));
         }
     }

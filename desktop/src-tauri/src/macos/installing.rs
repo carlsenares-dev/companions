@@ -121,6 +121,46 @@ pub enum Outcome {
     Left(Why),
 }
 
+/// What went wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub reason: Reason,
+    /// In the system's words, for the log.
+    pub said: String,
+}
+
+/// What a person can do something about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// This account may not write there, or macOS doesn't let the app.
+    NoRights,
+    NoSpace,
+    /// The copy to be moved can't be read any more: its disk image is gone, or it was moved or deleted.
+    Gone,
+    /// Nothing a person can do something about.
+    Other,
+}
+
+impl Reason {
+    /// By the system's own words for an error. Whoever ran into it says them: Rust, or a tool, which gives nothing
+    /// but a text (`ditto: …/Companions.app: No space left on device`).
+    fn of(said: &str) -> Reason {
+        let is = |codes: &[i32]| {
+            codes.iter().any(|code| {
+                let words = io::Error::from_raw_os_error(*code).to_string(); // "… (os error 28)"
+                words.split(" (os error").next().is_some_and(|words| said.contains(words))
+            })
+        };
+        if is(&[libc::ENOSPC, libc::EDQUOT]) {
+            Reason::NoSpace
+        } else if is(&[libc::EACCES, libc::EPERM, libc::EROFS]) {
+            Reason::NoRights
+        } else {
+            Reason::Other
+        }
+    }
+}
+
 /// What it takes to do it. The tests make every step fail once.
 pub trait Hands {
     /// A whole copy of the bundle `from` at `to`, where nothing is.
@@ -140,7 +180,14 @@ pub trait Hands {
 /// Brings `source` into the first of `folders` that this person can write to, as `name`; the last one is
 /// made if it isn't there. The same version or a newer one in any of them will do. Returns where the app
 /// is or would be. On an error everything is as it was.
-pub fn install(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), String> {
+pub fn install(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), Problem> {
+    bring(hands, source, name, folders).map_err(|said| {
+        let there = matches!(look(source), Found::App(_));
+        Problem { reason: if there { Reason::of(&said) } else { Reason::Gone }, said }
+    })
+}
+
+fn bring(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), String> {
     let Found::App(ours) = look(source) else { return Err("this copy can't be read".into()) };
     for (i, folder) in folders.iter().enumerate() {
         let app = folder.join(name);
@@ -438,7 +485,7 @@ mod tests {
             self.did.borrow_mut().push(step);
             if self.fails.contains(&step) { Err(format!("{step:?} fails")) } else { Ok(()) }
         }
-        fn install(&self) -> Result<(PathBuf, Outcome), String> {
+        fn install(&self) -> Result<(PathBuf, Outcome), Problem> {
             install(self, &self.place.source(), NAME, &self.place.folders())
         }
     }
@@ -599,6 +646,50 @@ mod tests {
                 assert!(Trying::new(&place, &[]).install().is_ok(), "{step:?}");
             }
         }
+    }
+
+    #[test]
+    fn why_it_failed_is_told_by_the_systems_own_words() {
+        // What `ditto` says, as seen on a full disk image.
+        assert_eq!(Reason::of("ditto: /Volumes/x/Companions.app/Contents/MacOS/companions: No space left on device"), Reason::NoSpace);
+        for (code, reason) in [
+            (libc::ENOSPC, Reason::NoSpace),
+            (libc::EDQUOT, Reason::NoSpace),
+            (libc::EACCES, Reason::NoRights),
+            (libc::EPERM, Reason::NoRights),
+            (libc::EROFS, Reason::NoRights),
+            (libc::EIO, Reason::Other),
+        ] {
+            assert_eq!(Reason::of(&format!("/Applications: {}", io::Error::from_raw_os_error(code))), reason, "{code}");
+        }
+        assert_eq!(Reason::of(""), Reason::Other);
+    }
+
+    #[test]
+    fn a_folder_nobody_may_write_to_and_a_source_that_is_gone_are_told_apart() {
+        // SAFETY: it only returns a number.
+        if unsafe { libc::geteuid() } == 0 {
+            return; // (root can write everywhere)
+        }
+        let reason = |hands: Trying<'_>| hands.install().unwrap_err().reason;
+        let place = Place::new("rights");
+        bundle(&place.source(), ID, "0.2.0");
+        std::fs::set_permissions(place.at("Applications"), std::fs::Permissions::from_mode(0o555)).unwrap();
+        assert_eq!(reason(Trying::new(&place, &[])), Reason::NoRights);
+        std::fs::set_permissions(place.at("Applications"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The disk image goes while the copy is made.
+        let hands = Trying::new(&place, &[]);
+        *hands.meanwhile.borrow_mut() = Some(Box::new(|| std::fs::remove_dir_all(place.source()).unwrap()));
+        assert_eq!(reason(hands), Reason::Gone);
+        assert_eq!(place.applications(), [""; 0]);
+        // And before.
+        assert_eq!(reason(Trying::new(&place, &[])), Reason::Gone);
+        // Anything else has no reason a person could do something about.
+        let place = Place::new("other");
+        bundle(&place.source(), ID, "0.2.0");
+        let problem = Trying::new(&place, &[Step::Signature]).install().unwrap_err();
+        assert_eq!(problem.reason, Reason::Other);
+        assert!(problem.said.contains("Signature fails"), "the log hears all of it: {}", problem.said);
     }
 
     #[test]

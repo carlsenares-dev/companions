@@ -432,7 +432,7 @@ impl Fixture {
         }
     }
 
-    fn run(&self, tools: &Tools<'_>) -> Result<(PathBuf, Outcome), String> {
+    fn run(&self, tools: &Tools<'_>) -> Result<(PathBuf, Outcome), Problem> {
         install(tools, &self.source, NAME, &self.folders)
     }
 
@@ -475,7 +475,7 @@ impl Fixture {
         }
     }
 
-    fn check_result(&self, result: &Result<(PathBuf, Outcome), String>, context: &str) {
+    fn check_result(&self, result: &Result<(PathBuf, Outcome), Problem>, context: &str) {
         self.check_result_from(result, &self.original, context);
     }
 
@@ -488,7 +488,7 @@ impl Fixture {
 
     fn check_result_from(
         &self,
-        result: &Result<(PathBuf, Outcome), String>,
+        result: &Result<(PathBuf, Outcome), Problem>,
         before: &Option<Entry>,
         context: &str,
     ) {
@@ -533,7 +533,7 @@ impl Fixture {
 fn run_with_cut(
     fixture: &Fixture,
     tools: &Tools<'_>,
-) -> Option<Result<(PathBuf, Outcome), String>> {
+) -> Option<Result<(PathBuf, Outcome), Problem>> {
     match catch_unwind(AssertUnwindSafe(|| fixture.run(tools))) {
         Ok(result) => Some(result),
         Err(payload) if payload.is::<PowerCut>() => None,

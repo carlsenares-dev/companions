@@ -230,14 +230,22 @@ Known limits of what is kept:
   `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).
   The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
   What the app writes itself, without a page (the tray's menu, the Mac's messages about moving to
-  Applications), follows the same choice (`texts.rs`): `build.rs` takes the texts listed in
+  Applications and the Mac app's own menu), follows the same choice (`texts.rs`): `build.rs` takes the texts listed in
   `texts/keys.rs` out of the same tables and builds them into the program, so a new one gets its
   English in `ui/strings.js` like any other (then `node tools/strings.mjs`). For "Like the system" the app
   asks the system for its first language and picks by the pages' rule (`tests/language-cases.json` holds
-  both to it). A text that is missing or damaged is English. The tray's menu changes at once with the
-  setting. Not translated: the technical reason under "could not be moved to Applications", the rest of
-  the app's own menu on macOS (Tauri's), and the Windows installer (English only: `languages` in
-  `tauri.conf.json`).
+  both to it). A text that is missing or damaged is English. The menus change at once with the
+  setting.
+
+  What the system writes for the app follows the system and not the choice in the settings. On a Mac that is the
+  window to choose a file, the right-click menu in text, the About window and what macOS adds to the app's
+  menu (dictation, emoji, Close All). `CFBundleLocalizations` in `Info.plist` lists the languages there are, and
+  macOS takes the person's first one of them, or the one chosen for Companions in System Settings > General >
+  Language & Region, which "Like the system" follows too. So with Japanese chosen in the app on a French Mac, the
+  menus are Japanese and the window to choose a file is French. (The app could tell macOS another language only
+  when it starts, and then a page couldn't find out any more what "Like the system" is.) The Windows installer is
+  in Windows' display language, English if there is no such translation (`languages` in `tauri.conf.json`, with
+  Tauri's own translations of its sentences); it runs before there is a setting.
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
@@ -294,7 +302,8 @@ Known limits of what is kept:
   dragging a companion, never takes the keyboard from the app you are in: each overlay is a
   panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
   while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
-  had it.
+  had it. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
+  without a Dock icon.
 - **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
   (the same level) come in front when they appear. On every Space; hidden while Mission Control
@@ -685,7 +694,9 @@ location, Apple events to other apps).
   where it is missing, the installer downloads it. Over a running copy, the copy is closed first
   without asking (Restart Manager, as at sign-out, so it saves its settings:
   `src-tauri/windows/hooks.nsh`). Over an older version, the wizard offers to uninstall that
-  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off.
+  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off. It is in
+  Windows' language without asking (Languages, above), an update's progress bar too, and the uninstaller is in
+  the language of the last installation or update.
 - **Uninstalling** (Settings > Apps) closes the app and removes it, its shortcuts and Start with
   Windows (the Run value and Task Manager's StartupApproved entry). Settings stay unless "Delete
   the application data" is ticked (Tauri's choice).
@@ -706,7 +717,9 @@ location, Apple events to other apps).
   is there, it is this app in this version, and `codesign --verify` accepts its signature (a build
   made with `--no-sign` has none for the whole app, so it can't be moved this way). Then it gets to
   its place in one step, as `Companions.app`. When something fails, everything is as it was,
-  the person is told, and the app goes on running where it is. What is in Applications already:
+  the person is told, and the app goes on running where it is. The message has a reason where a person can do
+  something about it (this account may not write there, the disk is full, the copy or its disk image is gone);
+  the system's own words for it are in the log only. What is in Applications already:
   - an older Companions is swapped with the copy and then goes to the Bin;
   - the same version stays, and that one starts;
   - a newer one stays, the person is told, and that one starts;
@@ -1099,12 +1112,12 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
-  back when the settings window closes (`mod.rs`), where the app bundle is (`place.rs`: the build
+  back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
   output, Applications, a read-only volume, translocation), moving it into Applications
   (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
   to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
   for it, the offer). `src-tauri/Info.plist` (no
-  Dock icon) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
+  Dock icon, the app's languages) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one
   module per system behind the same functions (`mod.rs` documents them; `windows.rs` and
@@ -1133,8 +1146,8 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   network). `starts.rs`: whether the last starts went well (tested).
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.
-- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
-  Windows on uninstall).
+- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for
+  the uninstaller, Start with Windows on uninstall).
 - `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
   among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
   build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without

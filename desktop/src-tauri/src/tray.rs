@@ -120,13 +120,10 @@ pub fn write_again(app: &AppHandle) {
     let writing = app.clone();
     let _ = app.run_on_main_thread(move || {
         let Some(tray) = writing.try_state::<Tray>() else { return };
-        Now::of(&writing).write(|item, text| {
-            tray.write(item, text);
-            #[cfg(target_os = "macos")]
-            if item == Item::Quit {
-                crate::macos::write_quit(&writing, text);
-            }
-        });
+        let now = Now::of(&writing);
+        now.write(|item, text| tray.write(item, text));
+        #[cfg(target_os = "macos")]
+        crate::macos::menu::write(&writing, now.language);
     });
 }
 
@@ -208,7 +205,7 @@ pub fn switch_pause(app: &AppHandle) {
     app.state::<panel::Panel>().paused(paused);
 }
 
-/// Quit Companions, from the tray's menu or with Cmd+Q (`macos::app_menu`). What is typed in the open settings
+/// Quit Companions, from the tray's menu or with Cmd+Q (`macos::menu`). What is typed in the open settings
 /// window is saved first (`panel::quit_waits`); asked a second time, the app quits at once.
 pub fn quit_app(app: &AppHandle) {
     if !panel::quit_waits(app) {
