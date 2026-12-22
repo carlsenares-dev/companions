@@ -35,7 +35,7 @@ export function makeCompanion(design, s) {
     rot: 0, rotAround: 'feet',
     view: 'front', face: 1, shape: { ...shapes.normal }, target: { ...shapes.normal, view: 'front', face: 1 }, nextMorph: 0,
     pose: restPose(),
-    anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
+    anchor: null, dest: null, moving: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
@@ -249,7 +249,7 @@ export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
-  me.moving = me.steady = false; me.dest = null; me.anchor = spot;
+  me.moving = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);
   if (pt) { me.x = pt.x; me.y = pt.y; }
@@ -358,11 +358,10 @@ export function holdIdle(on) { idleHeld = !!on; }
 export const idleIsHeld = () => idleHeld;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
-// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
-// it `steady` (a tower on its back).
+// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried.
 export function hoverBob(me, now) {
   const b = me.design.body.bob;
-  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
+  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.dancing || me.held) return 0;
   return Math.round(Math.sin(now * 2 * Math.PI / b[1]) * b[0]) * me.s;
 }
 

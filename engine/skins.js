@@ -277,13 +277,17 @@ function makeLook(design, key) {
     return c;
   };
 
+  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
+  const plain = k => pal.keep.has(k) || !!features?.has(k);
+  // What a tag says, and the color it always has (`still`; null when the skin moves on it).
   const tags = new Map();
   const parse = tag => {
     let p = tags.get(tag);
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
       const k = tag.slice(1 + role.length);
-      p = { role, key: k === 'main' ? main : RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : k };   // (a right arm only its skin has)
+      const key = k === 'main' ? main : RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : k;   // (a right arm only its skin has)
+      p = { role, key, still: !kind || plain(key) ? staticColor(key, role) : null };
       tags.set(tag, p);
     }
     return p;
@@ -292,14 +296,12 @@ function makeLook(design, key) {
   // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
   look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
-  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
-  const plain = k => pal.keep.has(k) || !!features?.has(k);
   const painted = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
-    const { role, key: k } = parse(tag);
-    if (plain(k)) return staticColor(k, role);
+    const { role, key: k, still } = parse(tag);
+    if (still) return still;
     if (kind === 'rainbow') {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = k === main ? 60 : Math.round((rainbowAt.get(pal.colors[k]) ?? 0.6) * 100);

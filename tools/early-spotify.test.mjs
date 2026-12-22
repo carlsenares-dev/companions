@@ -207,30 +207,3 @@ test('something long waits its turn by itself, and is always due when asked to',
     assert.equal(itsTurn(me, 'song', 5, 10), true);
   } finally { await world.close(); }
 });
-
-// Painty paints its door on a window that is moved while it does: it goes on painting that door and leaves by it, and
-// when the window is closed it falls.
-test('paint paintdoor: the window it leaves moves, or closes, while it paints', async () => {
-  for (const change of ['side', 'up', 'gone']) {
-    const world = await live(['paint'], { surfaces: [WINDOW, SHORT], seed: `door ${change}` });
-    try {
-      await world.play(1200);
-      const me = world.me('paint'), q = world.screen.surfaces[0], goal = discoverLedges().find(l => l.id === 'short');
-      world.place('paint', 'window', 1000);
-      world.runtime.commands.run(me, g => travelTo({ ledge: goal, dx: 60, rest: 'stand' }, g, 'paintdoor'));
-      await world.until(() => [...props].some(p => p.kind === 'door'), 5000);
-      await world.play(400);
-      if (change === 'side') { q.x1 -= 90; q.x2 -= 90; } else if (change === 'up') q.y -= 140; else world.screen.surfaces.shift();
-      let last = null;
-      await world.until(() => {
-        const door = [...props].find(p => p.kind === 'door'), at = door?.at();
-        if (at && me.alpha === 1 && at.y === q.y) last = Math.hypot(me.x - at.x, me.y - at.y);
-        return me.idle && me.anchor && !me.moving;
-      }, 15000);
-      if (change === 'gone') assert.equal(me.anchor.ledge.id, 'floor');
-      else { assert.equal(me.anchor.ledge.id, 'short'); assert.ok(last < 3 * me.s, `${last} from its door when it goes through it`); }
-      plain(me, change);
-      assert.deepEqual(world.errors, []);
-    } finally { await world.close(); }
-  }
-});

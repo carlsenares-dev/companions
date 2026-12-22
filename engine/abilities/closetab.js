@@ -2,15 +2,13 @@
 // glass. Chromie jumps up to the little cross and pushes it with its hand. Click! The tab folds up into a line, and
 // the line into a dot, and that's that.
 
-import { env, wait, animate, lerp, isCurrent, easeOut } from '../core.js';
+import { env, wait, animate, lerp, clamp, isCurrent, easeOut } from '../core.js';
 import { setShape, handPoint, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { killMite } from '../acts.js';
 import * as fx from '../particles.js';
 import { drawTab, half, TAB, EDGE, OPEN } from './chromeparts.js';
-import { placeOn } from './footing.js';
-import { shove } from './weapons.js';
 
 const WIDE = 14, HIGH = 10;                    // the tab over a pest, in the pest's pixels
 const TOP = 17, CROSS = 3.5;                   // how wide its top is, and how far from the near end the cross is (half pixels)
@@ -28,7 +26,7 @@ export default {
     const color = (mite.colors || [EDGE])[0], pic = { color, px: [[1, 0, color], [3, 0, color], ...[1, 2, 3].flatMap(r => [0, 1, 2, 3, 4].map(c => [c, r, color])), [0, 4, color], [2, 4, color], [4, 4, color]] };
     let shut = null;
     const tab = { kind: 'shutTab', owner: me, up: 1, kw: 1, kh: 1, tilt: 0, alpha: 1, inside: null, pushed: false, drawFront(now) {
-      const ctx = env.ctx, u = half(), { x, y, w, h } = shut?.() || size(), a = ctx.globalAlpha;
+      const ctx = env.ctx, u = half(), { x, y, w, h } = shut || size(), a = ctx.globalAlpha;
       ctx.save();
       ctx.translate(Math.round(x), Math.round(y - h / 2 - tab.up * 26 * me.s)); ctx.rotate(tab.tilt); ctx.scale(tab.kw, tab.kh);
       const L = -Math.round(w / 2), T = -Math.round(h / 2), W = Math.round(w), H = Math.round(h), at = dir > 0 ? 0 : W - TOP * u;
@@ -47,7 +45,7 @@ export default {
       if (tab.pushed) { const s = me.s, q = handPoint(me, arm === 'armR' ? 'R' : 'L'); ctx.fillStyle = me.look.color('@arms', 0, 0, now); for (const k of [0, 1]) ctx.fillRect(Math.round(q.x - (k * dir + 0.5) * s), Math.round(q.y - s / 2), s, s); }
     } };
     // The middle of its little cross.
-    const cross = () => { const u = half(), { x, y, w, h } = shut?.() || size(); return { x: x - dir * (w / 2 - CROSS * u), y: y - h - (TAB - 5.5) * u }; };
+    const cross = () => { const u = half(), { x, y, w, h } = shut || size(); return { x: x - dir * (w / 2 - CROSS * u), y: y - h - (TAB - 5.5) * u }; };
     try {
       p.eyes = dir > 0 ? 'right' : 'left'; p[arm] = 'up';
       await wait(200 * quick, g);
@@ -66,15 +64,21 @@ export default {
       // Up to the cross, its hand out in front.
       p[arm] = 'reach';
       await wait(duel ? 60 : 240, g);
-      const hand = handPoint(me, dir > 0 ? 'R' : 'L'), out = hand.x - me.x, high = me.y - hand.y;
+      const hand = handPoint(me, dir > 0 ? 'R' : 'L'), out = hand.x - me.x, high = me.y - hand.y, x0 = me.x;
       pulse(me, 'squash');
       await wait(90 * quick, g);
+      me.moving = true;
       const lift = () => Math.max(0, me.y - cross().y - high);
       // (With the pest right beside it that is a hop back: never past the end of what it stands on.)
-      await shove(g, () => cross().x - out, 360 * quick, t => t, t => { me.jump = lift() * easeOut(t); });
+      const ground = () => me.anchor && baseOf(me.anchor)?.geom();
+      const beside = () => {
+        const x = cross().x - out, q = ground();
+        return q ? clamp(x, Math.min(x0, q.x1 + me.shape.bw / 2 * me.s), Math.max(x0, q.x2 - me.shape.bw / 2 * me.s)) : x;
+      };
+      await animate(360 * quick, g, t => { me.x = lerp(x0, beside(), t); me.jump = lift() * easeOut(t); });
       // Click.
-      const click = cross(), last = size(), on = placeOn(me.anchor && baseOf(me.anchor), last.x, last.y);
-      shut = () => ({ ...last, ...on() });
+      const click = cross();
+      shut = size();
       fx.star(click.x, click.y, 300, { color: '#5F6368' });
       const jump = me.jump;
       tab.pushed = true;
@@ -91,16 +95,19 @@ export default {
       tab.inside = null;
       await animate(170 * quick, g, t => { tab.kh = 0.05; tab.kw = lerp(1, 0.04, t); });
       props.delete(tab);
-      fx.star(shut().x, shut().y - last.h / 2, 420);
+      fx.star(shut.x, shut.y - shut.h / 2, 420);
       await down;
       me.jump = 0;
+      const q = ground();
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      me.moving = false;
       pulse(me, 'squash');
       if (duel) return;
       p.eyes = 'closed';
       await wait(420, g);
     } finally {
       props.delete(tab);
-      if (isCurrent(g)) { p.armL = p.armR = 'side'; p.eyes = 'center'; me.jump = 0; }
+      if (isCurrent(g)) { p.armL = p.armR = 'side'; p.eyes = 'center'; me.jump = 0; me.moving = false; }
     }
   },
 };

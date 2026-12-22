@@ -9,7 +9,6 @@ import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import { arcHeight } from './bounce.js';
 import * as fx from '../particles.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 const DOT = sprite(`
 .rrr.
@@ -44,23 +43,22 @@ const STOPS = [
 
 export default {
   label: 'Stops at every red dot',
-  async travel(spot, g, start) {
+  async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     const goal = spotPoint(me, spot);
     if (!goal) return;
     let end = goal;
-    const x0 = me.x, y0 = me.y, stood = placeOn(start, x0, y0), toScale = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
+    const x0 = me.x, y0 = me.y, toScale = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
     const tall = (me.shape.bh + me.shape.leg) * s0, dist = Math.hypot(end.x - x0, end.y - y0);
     // Over the higher end, but with its head on the screen.
     const over = clamp(Math.min(clamp(dist * 0.25, 9 * s0, 17 * s0), Math.min(y0, end.y) - tall - 9 * s0), 2 * s0, 17 * s0);
     const height = arcHeight(end.y - y0, over);
-    // Its feet on the way, t of it (0..1), without the jump, and its middle.
-    const feet = t => { const q = stood(); return { x: lerp(q.x, end.x, t), y: lerp(q.y, end.y, t) }; };
-    const middle = t => { const { x, y } = feet(t); return { x, y: y - 4 * height * t * (1 - t) - tall / 2 }; };
+    // Its middle on the way, t of it (0..1).
+    const middle = t => ({ x: lerp(x0, end.x, t), y: lerp(y0, end.y, t) - 4 * height * t * (1 - t) - tall / 2 });
     const go = (from, to, turn0, turn1, ms) => animate(ms, g, k => {
       end = spotPoint(me, spot) || end;
       const t = lerp(from, to, k);
-      Object.assign(me, feet(t));
+      me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t);
       me.jump = 4 * height * t * (1 - t);
       me.rot = dir * lerp(turn0, turn1, k);
       me.s = Math.round(lerp(s0, toScale, clamp((t - 0.35) / 0.3, 0, 1)));
@@ -81,14 +79,12 @@ export default {
     } };
     props.add(dots);
     try {
-      await settingOff(g, start, stood, async g => {
-        // The dots, one after another, all the way over there.
-        p.eyes = dir > 0 ? 'right' : 'left';
-        for (let i = 0; i < STOPS.length; i++) { dots.shown = i + 1; await wait(130, g); }
-        await wait(160, g);
-        pulse(me, 'squash');
-        await wait(110, g);
-      });
+      // The dots, one after another, all the way over there.
+      p.eyes = dir > 0 ? 'right' : 'left';
+      for (let i = 0; i < STOPS.length; i++) { dots.shown = i + 1; await wait(130, g); }
+      await wait(160, g);
+      pulse(me, 'squash');
+      await wait(110, g);
       me.rotAround = 'center';
       let from = 0, turn = 0;
       for (const [i, stop] of STOPS.entries()) {
@@ -109,7 +105,7 @@ export default {
       Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', eyes: 'center' });
       pulse(me, 'squash');
       fx.burst(me.x, me.y, me.s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 300);
-      await wait(420, onSpot(g, spot));
+      await wait(420, g);
     } finally {
       props.delete(dots);
       Object.assign(me, { rot: 0, rotAround: 'feet' });

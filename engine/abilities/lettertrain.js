@@ -12,7 +12,6 @@ import { hopTo } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { commandLine, putAway, letterPx } from './commandline.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 // The engine and the wagon, going right: * is where a wheel turns. A letter stands on a tile of dark screen, 4 by 6
 // of its font's pixels.
@@ -59,12 +58,12 @@ export function lay(a, b, s) {
 
 export default {
   label: 'Takes the letter train',
-  async travel(spot, g, start) {
+  async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, u = Math.max(1, Math.round(s0 * 0.45));
     let end = spotPoint(me, spot);
     if (!end) return;
-    const from = placeOn(start, me.x, me.y), route = () => lay({ x: laid.x, y: laid.y - 3 * u }, { x: end.x, y: end.y - 3 * u }, s0);
-    let laid = from(), line = route();
+    const a = { x: me.x, y: me.y - 3 * u };
+    let line = lay(a, { x: end.x, y: end.y - 3 * u }, s0);
     // Where the ride is: on which stretch, how far along it; the rails that are there (from, to: 0..1 of all of
     // them); how many letters of the train there are; those that have fallen off.
     const ride = { leg: 0, d: 0, laid: 0, gone: 0, typed: 0, rolled: 0, fallen: new Set() };
@@ -127,27 +126,25 @@ export default {
       const [puff, scale] = Math.random() < 0.5 ? [BIG_O, 2 * u] : [SMALL_O, Math.ceil(1.5 * u)];
       fx.emit({ kind: 'sprite', art: puff, x: q.x, y: q.y, vx: -line.dir * rand(1, 5) * s0, vy: -rand(6, 10) * s0, life: rand(700, 1100), scale, wobble: true });
     };
-    // Termi on its wagon; and where it comes from and where it's going, which may have moved.
+    // Termi on its wagon, and where it's going, which may have moved.
     const aboard = (up = 1) => {
       const q = at(0), f = point(q, 0, -RIDE * u * up);
       me.x = f.x; me.y = f.y; me.rot = q.angle * up;
     };
     const look = () => {
-      const to = spotPoint(me, spot) || end, off = from();
-      if (Math.max(Math.abs(to.x - end.x), Math.abs(to.y - end.y), Math.abs(off.x - laid.x), Math.abs(off.y - laid.y)) < 0.5) return;
-      end = to; laid = off;
-      const next = route();
+      const now = spotPoint(me, spot);
+      if (!now || (Math.abs(now.x - end.x) < 0.5 && Math.abs(now.y - end.y) < 0.5)) return;
+      end = now;
+      const next = lay(a, { x: end.x, y: end.y - 3 * u }, s0);
       if (next.dir === line.dir && next.legs.length === line.legs.length) line = next;
     };
-    const typing = commandLine(me), there = onSpot(g, spot);
+    const typing = commandLine(me);
     try {
-      await settingOff(g, start, from, async g => {
-        p.eyes = 'up';
-        await typing.open(g);
-        await typing.type(g, 'SL', 150);
-        await wait(150, g);
-        await typing.enter(g);
-      });
+      p.eyes = 'up';
+      await typing.open(g);
+      await typing.type(g, 'SL', 150);
+      await wait(150, g);
+      await typing.enter(g);
       p.eyes = 'wide';
       props.add(rails); props.add(train);
       // The rails lay themselves, the train is typed: first the wagon, right under its feet.
@@ -163,7 +160,7 @@ export default {
       ride.laid = 1; ride.typed = count;
       typing.done();
       p.eyes = line.dir > 0 ? 'right' : 'left';
-      await animate(120, g, () => { look(); aboard(); });
+      await wait(120, g);
 
       // Off it goes, chuff by chuff.
       const all = line.legs.reduce((w, l) => w + l.len, 0), time = clamp(all / (48 * s0) * 1000, 1900, 3800);
@@ -199,13 +196,13 @@ export default {
       await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
       pulse(me, 'squash');
       p.eyes = 'closed';
-      await wait(280, there);
+      await wait(280, g);
     } finally {
       props.delete(rails); props.delete(train);
       putAway(g, typing);
       if (isCurrent(g)) { me.rot = 0; Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' }); }
     }
     setShape(me, 'normal', 'front');
-    await wait(100, there);
+    await wait(100, g);
   },
 };

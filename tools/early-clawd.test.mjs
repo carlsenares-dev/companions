@@ -7,14 +7,13 @@ import { ability } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
 import { travelTo } from '../engine/travel.js';
 import { can, ownTravel } from '../engine/catalog.js';
-import { env, clockNow } from '../engine/core.js';
+import { env } from '../engine/core.js';
 import { hooks } from '../engine/acts.js';
 import { discoverLedges } from '../engine/world.js';
 import { lookFor } from '../engine/skins.js';
 import { sentOut } from '../engine/abilities/littlehelpers.js';
 import { asking } from '../engine/abilities/mayi.js';
 import { peekaboo } from '../engine/abilities/nobodyatall.js';
-import { coat } from '../engine/abilities/paintover.js';
 import { thinking, WORDS } from '../engine/abilities/noodling.js';
 
 const MOVES = ['clawd', 'chrome'].flatMap(id => designs[id].moves.idle.map(key => [id, key]));
@@ -147,24 +146,6 @@ test('the friend is brought beside Clawd, and set down there', async () => {
   } finally { await world.close(); }
 });
 
-// The host can put it on another window meanwhile: it stays there, and Clawd's helpers go home.
-test('a friend that is put somewhere else while it is carried stays there', async () => {
-  const world = await live(['clawd', 'gopher'], { surfaces: [WINDOW, NARROW], seed: 'brought' });
-  try {
-    await world.play(500);
-    const me = world.me('clawd'), F = world.me('gopher');
-    world.place('clawd', 'window', 700); world.place('gopher', 'window', 1080);
-    assert.ok(world.runtime.showMe.run('clawd', 'littlehelpers'));
-    await world.until(() => F.moving, 15000);
-    await world.play(400);
-    world.place('gopher', 'narrow', 642);
-    await world.until(() => { assert.deepEqual([F.x, F.y, F.moving], [642, 300, false]); return me.idle && F.idle; }, 20000);
-    asBefore(me, 'Clawd'); asBefore(F, 'the friend');
-    assert.equal(F.anchor.ledge.id, 'narrow');
-    assert.deepEqual(world.errors, []);
-  } finally { await world.close(); }
-});
-
 // A skin chosen while it's nobody at all is the one it has afterwards.
 test('Chromie takes off its disguise and wears the skin chosen meanwhile', async () => {
   const world = await live(['chrome'], { seed: 'skin' });
@@ -186,23 +167,6 @@ test('Chromie takes off its disguise and wears the skin chosen meanwhile', async
     assert.equal(me.look.wear, null);
     await world.until(() => me.idle, 15000);
     assert.equal(me.look, dark);
-    assert.deepEqual(world.errors, []);
-  } finally { await world.close(); }
-});
-
-// A coat of paint that fades off under the disguise is gone when it takes that off.
-test('Chromie does not come back with paint on that was gone long ago', async () => {
-  const world = await live(['chrome'], { seed: 'paint' });
-  try {
-    await world.play(500);
-    const me = world.me('chrome'), own = me.look, painted = coat(me, 'blue', 800);
-    painted.progress = 1;
-    world.runtime.commands.run(me, g => peekaboo([g]));
-    let hidden = false;
-    await world.until(() => { if (clockNow() >= painted.until) hidden ||= !me.look.coat && me.look !== own; return me.idle; }, 15000);
-    assert.ok(hidden, 'the paint was gone while it was disguised');
-    await world.play(500);
-    assert.equal(me.look, own);
     assert.deepEqual(world.errors, []);
   } finally { await world.close(); }
 });

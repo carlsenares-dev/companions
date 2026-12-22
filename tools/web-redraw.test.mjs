@@ -1,64 +1,14 @@
 // Which new element stands for which old one when a page draws a part of itself anew (web/redraw.js). Without a browser: a
-// few lines below do what the DOM does with children, and write down each change as a MutationObserver would.
+// few lines (tools/lib/small-dom.mjs) do what the DOM does with children, and write down each change as a MutationObserver would.
 // (What the companions make of it, in Chrome: the page "redraw" of web/check-world.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redrawn, reading } from '../web/redraw.js';
+import { redrawn } from '../web/redraw.js';
+import { reading } from '../web/dom.js';
+import { deep, make, pageOf, state } from './lib/small-dom.mjs';
 
-// ---------- a small DOM ----------
-// What a node is lies where only the DOM's own getters reach it, as in a browser: a page can hang a "parentNode" of its
-// own on an element (a form with a field of that name does), and the getter of the prototype still tells the truth.
-let records = [], serial = 0, compared = 0, page;
-class Node {
-  #kids = []; #parent = null; #shadow = null; #host = null; #type; #name; #data; #attrs;
-  id = ++serial;
-  constructor(name, data = null, attrs = {}) { this.#name = name; this.#data = data; this.#attrs = attrs; this.#type = name === '#text' ? 3 : name === '#shadow' ? 11 : 1; }
-  get nodeType() { return this.#type; }
-  get nodeName() { return this.#name; }
-  get nodeValue() { return this.#data; }
-  get parentNode() { return this.#parent; }
-  get firstChild() { return this.#kids[0] ?? null; }
-  get nextSibling() { const list = this.#parent?.#kids ?? []; return list[list.indexOf(this) + 1] ?? null; }
-  get isConnected() { return this.#onPage(); }
-  #onPage() { for (let n = this; n; n = n.#parent ?? n.#host) if (n === page) return true; return false; }
-  #place() { return this.#parent.#kids.indexOf(this); }
-  get localName() { return this.#name; }
-  get namespaceURI() { return 'html'; }
-  get prefix() { return null; }
-  get attributes() {
-    compared++;
-    const list = Object.entries(this.#attrs).map(([localName, value]) => ({ namespaceURI: null, localName, value }));
-    return Object.assign(list, { getNamedItemNS: (space, name) => list.find(a => a.localName === name) ?? null });
-  }
-  get shadowRoot() { return this.#shadow; }
-  get host() { if (!this.#host) throw new TypeError('Illegal invocation'); return this.#host; }
-  // For the tests' own use (redraw.js reads none of these).
-  get childNodes() { return [...this.#kids]; }
-  get children() { return this.#kids.filter(n => n.#type === 1); }
-  get outerHTML() { return this.#type === 3 ? this.#data : `<${this.#name}${Object.entries(this.#attrs).map(([k, v]) => ` ${k}="${v}"`).join('')}>${this.#kids.map(n => n.outerHTML).join('')}</>`; }
-  set(name, value) { this.#attrs[name] = value; return this; }
-  // Puts `fresh` in the place of the `count` children from `at` on, in one change. Only changes on the page are written down.
-  #splice(at, count, fresh) {
-    const previousSibling = this.#kids[at - 1] ?? null, nextSibling = this.#kids[at + count] ?? null;
-    const removedNodes = this.#kids.splice(at, count, ...fresh);
-    for (const n of removedNodes) n.#parent = null;
-    for (const n of fresh) n.#parent = this;
-    if (this.#onPage()) records.push({ type: 'childList', target: this, addedNodes: fresh, removedNodes, previousSibling, nextSibling });
-  }
-  remove() { this.#parent?.#splice(this.#place(), 1, []); }
-  before(...fresh) { for (const n of fresh) n.remove(); this.#parent.#splice(this.#place(), 0, fresh); }
-  append(...fresh) { for (const n of fresh) n.remove(); this.#splice(this.#kids.length, 0, fresh); }
-  replaceWith(...fresh) { for (const n of fresh) n.remove(); this.#parent.#splice(this.#place(), 1, fresh); }
-  replaceChildren(...fresh) { for (const n of fresh) n.remove(); this.#splice(0, this.#kids.length, fresh); }
-  put(child) { child.#parent = this; this.#kids.push(child); return child; }   // (for building off the page: no questions asked)
-  attachShadow(...inner) { this.#shadow = make('#shadow', ...inner); this.#shadow.#host = this; return this; }
-  copy() { const c = new Node(this.#name, this.#data, { ...this.#attrs }); c.#kids = this.#kids.map(n => { const q = n.copy(); q.#parent = c; return q; }); return c; }
-}
-const prototype = (...names) => ({ prototype: Object.defineProperties({}, Object.fromEntries(names.map(name => [name, Object.getOwnPropertyDescriptor(Node.prototype, name)]))) });
-const win = { Node: prototype('nodeType', 'nodeName', 'nodeValue', 'parentNode', 'firstChild', 'nextSibling', 'isConnected'),
-  Element: prototype('localName', 'namespaceURI', 'prefix', 'attributes', 'shadowRoot'), ShadowRoot: prototype('host') };
-const dom = reading(win);
-const make = (name, ...inner) => { const el = new Node(name); el.append(...inner.map(n => (typeof n === 'string' ? new Node('#text', n) : n))); return el; };
+// ---------- a page ----------
+const dom = reading(pageOf());
 const li = text => make('li', text), copy = n => n.copy();
 const shadow = (host, ...inner) => host.attachShadow(...inner);
 
@@ -66,11 +16,11 @@ const shadow = (host, ...inner) => host.attachShadow(...inner);
 // words of are() below. Known is all that was on the page, unless it's told otherwise. (As text: comparing the elements
 // themselves would walk through the whole page, and find copies equal.)
 function open(...inner) {
-  page = make('body', ...inner);
+  state.page = make('body', ...inner);
   return (act, { known, most } = {}) => {
-    known ??= all(page);
-    records = []; act();
-    const pairs = redrawn(records, () => new Set(known), dom, most);
+    known ??= all(state.page);
+    state.records = []; act();
+    const pairs = redrawn(state.records, () => new Set(known), dom, most);
     assert.equal(new Set(pairs.values()).size, pairs.size, 'no new element stands for two old ones');
     return [...pairs].map(([old, now]) => told(old, now)).sort();
   };
@@ -138,15 +88,19 @@ test('nothing is told across one that stayed, so nobody jumps to the other side 
   // The staying ones in another order: no stretch between them is what it was.
   const [p, q, r] = ['p', 'x', 'r'].map(li), third = make('ul', p, q, r), swap = open(third), x = li('x');
   assert.deepEqual(swap(() => { q.replaceWith(x); third.append(p); }), []);
+  // (Also where the new one is between two again, only the other way round.)
+  const [s, t, u] = ['s', 'x', 'u'].map(li), fourth = make('ul', s, t, u), around = open(fourth), y = li('x');
+  assert.deepEqual(around(() => { t.replaceWith(y); fourth.append(s); y.before(u); }), []);
+  assert.deepEqual(fourth.children, [u, y, s]);
 });
 
 test('one that differs stands for nothing, and one that is equal elsewhere neither', () => {
   const old = li('one'), other = make('ul', li('two')), change = open(make('ul', old, li('three')), other);
   assert.deepEqual(change(() => old.replaceWith(li('One'))), []);
   const two = other.children[0];
-  assert.deepEqual(change(() => { two.remove(); page.children[0].append(li('two')); }), [], 'under another parent');
-  const three = page.children[0].children[1];
-  assert.deepEqual(change(() => page.append(three)), [], 'the element itself, moved');
+  assert.deepEqual(change(() => { two.remove(); state.page.children[0].append(li('two')); }), [], 'under another parent');
+  const three = state.page.children[0].children[1];
+  assert.deepEqual(change(() => state.page.append(three)), [], 'the element itself, moved');
 });
 
 test('equal means node by node: attributes, and how a text is cut into nodes', () => {
@@ -190,7 +144,7 @@ test('only what is known counts, and a new element that is known already is itse
   const card = make('div', make('p', 'one'), make('p', 'two')), change = open(card), again = copy(card), two = card.children[1];
   assert.deepEqual(change(() => card.replaceWith(again), { known: [two] }), are([two], [again.children[1]]));
   assert.deepEqual(change(() => again.replaceWith(copy(again)), { known: [] }), []);
-  const third = page.children[0], fourth = copy(third);
+  const third = state.page.children[0], fourth = copy(third);
   // (Known: all of the old one, and the first in the new one.)
   assert.deepEqual(change(() => third.replaceWith(fourth), { known: [...all(third), fourth.children[0]] }), are([third, third.children[1]], [fourth, fourth.children[1]]));
 });
@@ -208,47 +162,50 @@ test('what a page hangs on its elements changes nothing: the DOM\'s own getters 
 });
 
 test('it never throws: when the page\'s nodes can\'t be read, or anything else goes wrong, nobody stands for anybody', () => {
-  assert.equal(reading({}), null);
-  assert.equal(reading({ Node: { prototype: {} }, Element: { prototype: {} }, ShadowRoot: { prototype: {} } }), null);
   const old = li('one'), change = open(old), now = li('one');
   old.replaceWith(now);
-  assert.equal(redrawn(records, () => new Set([old]), null).size, 0);
-  assert.equal(redrawn(records, () => { throw new Error('no'); }, dom).size, 0);
-  assert.equal(redrawn([{ type: 'childList', target: page, removedNodes: [old], addedNodes: [now] }, { type: 'childList' }], () => new Set([old]), dom).size, 0, 'a record that is none');
-  assert.equal(redrawn(records, () => new Set([old]), { ...dom, attributes: () => { throw new Error('no'); } }).size, 0);
-  assert.equal(redrawn(records, () => new Set([old]), dom).size, 1);
+  assert.equal(redrawn(state.records, () => new Set([old]), null).size, 0);
+  assert.equal(redrawn(state.records, () => { throw new Error('no'); }, dom).size, 0);
+  assert.equal(redrawn([{ type: 'childList', target: state.page, removedNodes: [old], addedNodes: [now] }, { type: 'childList' }], () => new Set([old]), dom).size, 0, 'a record that is none');
+  assert.equal(redrawn(state.records, () => new Set([old]), { ...dom, attributes: () => { throw new Error('no'); } }).size, 0);
+  assert.equal(redrawn(state.records, () => new Set([old]), dom).size, 1);
   assert.deepEqual(change(() => {}), []);
 });
 
-// A chain of elements this deep, each in the one before, with a text at the bottom. (Built and read without recursion.)
-function deep(levels) {
-  const top = make('div'), within = [top];
-  for (let i = 1; i < levels; i++) within.push(within.at(-1).put(new Node('div')));
-  within.at(-1).put(new Node('#text', 'at the bottom'));
-  return within;
-}
 test('a very deep part of the page is walked without recursion, and one too deep for a look is left alone', () => {
   const old = deep(30000), now = deep(30000);
-  page = make('body', old[0]); records = [];
+  state.page = make('body', old[0]); state.records = [];
   old[0].replaceWith(now[0]);
-  const pairs = redrawn(records, () => new Set([old.at(-1)]), dom, 1e6);
+  const pairs = redrawn(state.records, () => new Set([old.at(-1)]), dom, 1e6);
   assert.deepEqual([...pairs], [[old.at(-1), now.at(-1)]]);
-  assert.equal(redrawn(records, () => new Set([old.at(-1)]), dom).size, 0, 'more than a look may touch');
+  assert.equal(redrawn(state.records, () => new Set([old.at(-1)]), dom).size, 0, 'more than a look may touch');
 });
 
 test('a list of 10,000 equal rows drawn anew: only the rows somebody is on are compared, and a look has a limit', () => {
   const rows = n => Array.from({ length: n }, () => make('li', make('a', 'A row'), ' like the others'));
   const old = rows(10000), list = make('ul', ...old), change = open(list), again = rows(10000), known = [old[17], old[5000], old[9999]];
-  compared = 0;
+  state.compared = 0;
   assert.deepEqual(change(() => list.replaceChildren(...again), { known, most: 1e6 }), are(known, [again[17], again[5000], again[9999]]));
-  assert.ok(compared <= 12, `${compared} elements compared for three rows of two elements`);
-  // One row less: every row up to the one somebody is on has to be compared. That is too much for one look.
+  assert.ok(state.compared <= 12, `${state.compared} elements compared for three rows of two elements`);
+  // With the limit a look has, that many are given up before any node is read.
+  let read = 0;
+  const counting = Object.fromEntries(Object.entries(dom).map(([name, ask]) => [name, (...args) => { read++; return ask(...args); }]));
+  assert.equal(redrawn(state.records, () => new Set(known), counting).size, 0);
+  assert.equal(read, 0, `${read} reads of a node`);
+  // One row less: every row up to the one somebody is on has to be compared. That is too much for a look with
+  // this limit, and it's over in the middle of comparing.
   const third = rows(9999), on = [again[9000]];
-  compared = 0;
-  assert.deepEqual(change(() => list.replaceChildren(...third), { known: on, most: 30000 }), []);
-  assert.ok(compared <= 30000, `${compared} elements compared`);
-  // And a look that is cut short gives nothing at all, not the part it got to.
-  const [a, b] = rows(2), small = make('ul', a, b), both = open(small), [c, d] = rows(2);
-  assert.deepEqual(both(() => small.replaceChildren(c, d), { most: 12 }), []);
-  assert.deepEqual(both(() => small.replaceChildren(a, b), { known: [c, d, ...all(c), ...all(d)], most: 100 }).length, 4);
+  state.compared = 0;
+  assert.deepEqual(change(() => list.replaceChildren(...third), { known: on, most: 45000 }), []);
+  assert.ok(state.compared > 1000 && state.compared <= 45000, `${state.compared} elements compared`);
+});
+
+test('a look that is cut short gives nothing at all, not the part it got to', () => {
+  let nothing = 0, everything = 0;
+  for (let most = 1; most <= 100; most++) {
+    const old = [li('one'), li('two')], list = make('ul', ...old), change = open(list), now = old.map(copy);
+    const pairs = change(() => list.replaceChildren(...now), { most });
+    if (pairs.length) { everything++; assert.deepEqual(pairs, are(old, now), `a look of ${most} nodes`); } else nothing++;
+  }
+  assert.ok(nothing > 10 && everything > 10, `${nothing} looks too small, ${everything} big enough`);
 });

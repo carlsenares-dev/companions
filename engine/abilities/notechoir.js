@@ -24,7 +24,7 @@ const SINGERS = ROWS.flatMap((n, row) => Array.from({ length: n }, (_, i) => ({ 
 function choirProp(me) {
   const notes = SINGERS.map(({ row, at }, i) => ({ row, at, x: at * WIDE, y: -row * TALL, art: NOTES[(i + row) % 2], color: SCALE[clamp(Math.round((at + 2) / 4 * 6), 0, 6)],
     up: 0, lit: 0, drop: 1, aside: 0, still: 0, phase: i * 1.7 }));
-  const prop = { kind: 'choir', owner: me, notes, alpha: 1, get x() { const half = Math.min((WIDE * 2 + 3) * me.s, env.W / 2); return clamp(me.x, half, env.W - half); }, drawFront(now) {      // (all of them on the screen)
+  const prop = { kind: 'choir', owner: me, notes, x: me.x, alpha: 1, drawFront(now) {
     const s = me.s, u = Math.max(1, Math.round(s * 0.7)), ctx = env.ctx, X = prop.x, Y = me.y - (me.shapes.normal.bh + me.shapes.normal.leg + 5) * s;
     for (const n of notes) {
       if (n.drop >= 1) continue;
@@ -78,6 +78,8 @@ export default {
     });
     try {
       choir = choirProp(me);
+      const half = (WIDE * 2 + 3) * s;                                     // (all of them on the screen)
+      choir.x = clamp(me.x, Math.min(half, env.W / 2), Math.max(env.W - half, env.W / 2));
       p.eyes = 'up';
       await animate(1150, g, t => { for (const [i, n] of choir.notes.entries()) n.drop = 1 - easeOut(clamp((t * 1.5 - i * 0.042), 0, 1)); });
       p.armR = 'up';

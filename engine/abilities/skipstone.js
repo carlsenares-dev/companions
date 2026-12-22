@@ -9,7 +9,6 @@ import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { ringAt, ringColors, ringHome } from './chromeparts.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 // Its skips: how much of the way each covers, how high it goes (its pixels), and how long it takes.
 const SKIPS = [[0.34, 9, 430], [0.25, 7, 370], [0.18, 5, 310], [0.12, 3.4, 250], [0.06, 2, 180], [0.03, 1.2, 130], [0.02, 0.7, 100]];
@@ -49,11 +48,11 @@ const drops = (x, y, s, color, n, power) => {
 
 export default {
   label: 'Skips across like a flat stone',
-  async travel(spot, g, start) {
+  async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const x0 = me.x, y0 = me.y, stood = placeOn(start, x0, y0), s0 = me.s, s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
+    const x0 = me.x, y0 = me.y, s0 = me.s, s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
     const far = clamp(Math.hypot(end.x - x0, end.y - y0) / (70 * s0), 0.8, 2.2), n = me.shapes.normal;
     const water = ripples(me), flat = (bw, bh) => { me.shape = { bw, bh, leg: 0 }; me.target = { ...me.shape, view: 'front', face: me.face }; };
     let turn = 0;
@@ -62,7 +61,7 @@ export default {
       me.rotAround = 'center';
       p.eyes = dir > 0 ? 'right' : 'left';
       p.armL = p.armR = 'none';
-      await settingOff(g, start, stood, g => animate(240, g, t => { me.rot = -dir * 0.32 * t; me.x = stood().x - dir * 2 * s0 * t; }));
+      await animate(240, g, t => { me.rot = -dir * 0.32 * t; me.x = x0 - dir * 2 * s0 * t; });
       p.legs = 'none';
       flat(n.bw + 2, n.bh - 4);
       let done = 0;
@@ -71,9 +70,9 @@ export default {
         done = i === SKIPS.length - 1 ? 1 : done + part;
         await animate(ms * (i < 4 ? Math.sqrt(far) : 1), g, t => {
           end = spotPoint(me, spot) || end;
-          const k = lerp(from, done, t), q = stood();
-          me.x = i ? lerp(q.x, end.x, k) : lerp(x, lerp(q.x, end.x, done), t);
-          me.y = lerp(q.y, end.y, k);
+          const k = lerp(from, done, t);
+          me.x = i ? lerp(x0, end.x, k) : lerp(x, lerp(x0, end.x, done), t);
+          me.y = lerp(y0, end.y, k);
           me.jump = 4 * lift * t * (1 - t);
           me.rot = dir * lerp(-0.24, 0.12, t) * (i < 5 ? 1 : 0.4);
           me.s = Math.round(lerp(s0, s1, clamp((k - 0.6) / 0.3, 0, 1)));
@@ -92,12 +91,11 @@ export default {
       ringColors(me).forEach((color, i) => { water.touch(end.x, end.y, s1, color, 8 + 3 * i, i * 70); drops(end.x, end.y, s1, color, 3, 16); });
       ringHome(me);
       p.eyes = 'closed';
-      const there = onSpot(g, spot);
-      await wait(120, there);
+      await wait(120, g);
       Object.assign(p, { legs: 'stand', armL: 'up', armR: 'up', eyes: 'wide' });
       me.shape = { ...me.shapes.stretch };
       setShape(me, 'normal', 'front');
-      await wait(300, there);
+      await wait(300, g);
     } finally {
       water.done = true;
       ringHome(me);

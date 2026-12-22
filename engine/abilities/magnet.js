@@ -12,7 +12,6 @@ import { blit, sprite, mirror } from '../pixels.js';
 import * as fx from '../particles.js';
 import { raiseBrows } from './brows.js';
 import { tip } from './straighten.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 // The magnet, the ends it pulls with at the bottom: (0, 0) is between them, on their lower edge.
 const MAGNET = sprite(`
@@ -45,11 +44,11 @@ const CLIPS = [{ c: -6, r: 2, from: [-34, 10], off: 120 }, { c: 7, r: 3, from: [
 
 export default {
   label: 'Is pulled over by a magnet',
-  async travel(spot, g, start) {
+  async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const x0 = me.x, y0 = me.y, stood = placeOn(start, x0, y0), S = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
+    const x0 = me.x, y0 = me.y, S = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
     const tall = (me.shapes.normal.bh + me.shapes.normal.leg) * S, tall0 = (me.shapes.normal.bh + me.shapes.normal.leg) * s0;
     const gap = clamp(end.y - tall - 9 * S, 2 * S, 9 * S);              // how far over the ground it hangs, with some of the magnet still on the screen
     const small = CLIPS.map(clip => ({ ...clip }));
@@ -80,26 +79,24 @@ export default {
     };
     const lines = () => { if (Math.random() < 0.35) fx.emit({ kind: 'square', x: me.x + dir * 7 * s0, y: me.y - me.jump - tall0 * Math.random(), vx: dir * 26 * s0, vy: 0, life: 240, size: 0.5, color: PULL[Math.random() < 0.5 ? 0 : 1], shrink: true, fade: 0.7 }); };
     try {
-      await settingOff(g, start, stood, async g => {
-        setShape(me, 'normal', 'front'); snapShape(me);
-        p.eyes = dir > 0 ? 'right' : 'left';
-        await animate(420, g, t => { magnet.up = 1 - easeOut(t); });
-        magnet.up = 0;
-        await raiseBrows(g, 200);
-        // It leans, it slides, it holds out.
-        p.eyes = 'wide';
-        const slide = Math.min(4 * s0, Math.abs(end.x - x0) / 3), slid = t => { me.x = stood().x + dir * slide * t * t; };
-        await animate(400, g, t => { tip(me, dir * 0.3 * easeOut(t)); slid(t); lines(); if (t > 0.4 && Math.random() < 0.4) fx.burst(me.x, me.y, s0, ['#EDE7DF', '#D8CFC2'], 1, 5, 0, 260); });
-        p.eyes = 'closed';
-        await animate(380, g, t => { tip(me, dir * (0.3 - 0.42 * Math.sin(t * Math.PI))); slid(1); lines(); });
-        p.eyes = 'wide';
-      });
+      setShape(me, 'normal', 'front'); snapShape(me);
+      p.eyes = dir > 0 ? 'right' : 'left';
+      await animate(420, g, t => { magnet.up = 1 - easeOut(t); });
+      magnet.up = 0;
+      await raiseBrows(g, 200);
+      // It leans, it slides, it holds out.
+      p.eyes = 'wide';
+      const slide = Math.min(4 * s0, Math.abs(end.x - x0) / 3);
+      await animate(400, g, t => { tip(me, dir * 0.3 * easeOut(t)); me.x = x0 + dir * slide * t * t; lines(); if (t > 0.4 && Math.random() < 0.4) fx.burst(me.x, me.y, s0, ['#EDE7DF', '#D8CFC2'], 1, 5, 0, 260); });
+      p.eyes = 'closed';
+      await animate(380, g, t => { tip(me, dir * (0.3 - 0.42 * Math.sin(t * Math.PI))); lines(); });
+      p.eyes = 'wide';
       // Off its feet.
-      const y1 = me.y, from = { x: me.x, y: y1 - me.jump - tall0 / 2, rot: me.rot }, dist = Math.hypot(end.x - x0, end.y - y0);
+      const from = { x: me.x, y: me.y - me.jump - tall0 / 2, rot: me.rot }, dist = Math.hypot(end.x - x0, end.y - y0);
       const hangs = () => ({ x: end.x, y: end.y - gap - tall / 2 });
       await animate(clamp(dist * 1.1, 300, 620), g, t => {
         const k = t * t, to = hangs();
-        me.s = Math.round(lerp(s0, S, k)); me.y = lerp(y1, end.y, k);
+        me.s = Math.round(lerp(s0, S, k)); me.y = lerp(y0, end.y, k);
         middle(lerp(from.x, to.x, k), lerp(from.y, to.y, k), lerp(from.rot, dir * Math.PI, k));
         magnet.clips = t * 0.6;
       });
@@ -121,18 +118,17 @@ export default {
       Object.assign(me, { x: end.x, y: end.y, rot: 0, rotAround: 'feet', jump: 0 });
       pulse(me, 'squash');
       fx.burst(me.x, me.y, S, ['#EDE7DF', '#D8CFC2'], 6, 5, 0, 280);
-      const there = onSpot(g, spot);
       p.eyes = 'up';
-      await wait(200, there);
+      await wait(200, g);
       magnet.off = clockNow();
-      await wait(420, there);
+      await wait(420, g);
       p.eyes = 'center';
-      await wait(420, there);
+      await wait(420, g);
       p.eyes = 'up';
-      for (let k = 0; k < 25 && !magnet.tock; k++) await wait(40, there);
+      for (let k = 0; k < 25 && !magnet.tock; k++) await wait(40, g);
       p.eyes = 'closed';
       pulse(me, 'squash');
-      await animate(420, there, t => { magnet.up = t; if (t > 0.6) p.eyes = 'up'; });
+      await animate(420, g, t => { magnet.up = t; if (t > 0.6) p.eyes = 'up'; });
     } finally {
       props.delete(magnet);
       Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
