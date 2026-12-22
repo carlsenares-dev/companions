@@ -245,7 +245,10 @@ Known limits of what is kept:
   menus are Japanese and the window to choose a file is French. (The app could tell macOS another language only
   when it starts, and then a page couldn't find out any more what "Like the system" is.) The Windows installer is
   in Windows' display language, English if there is no such translation (`languages` in `tauri.conf.json`, with
-  Tauri's own translations of its sentences); it runs before there is a setting.
+  Tauri's own translations of its sentences); it runs before there is a setting. Known limits:
+  - A Windows in Traditional Chinese gets the installer in Simplified Chinese: NSIS goes by the main language.
+  - On a Mac whose first language isn't among the app's but whose second one is, macOS's own parts are in the
+    second and the app is in English: a page hears of the first one only.
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
@@ -718,7 +721,7 @@ location, Apple events to other apps).
   made with `--no-sign` has none for the whole app, so it can't be moved this way). Then it gets to
   its place in one step, as `Companions.app`. When something fails, everything is as it was,
   the person is told, and the app goes on running where it is. The message has a reason where a person can do
-  something about it (this account may not write there, the disk is full, the copy or its disk image is gone);
+  something about it (this account may not write there, the disk is full, the copy is gone with its disk image);
   the system's own words for it are in the log only. What is in Applications already:
   - an older Companions is swapped with the copy and then goes to the Bin;
   - the same version stays, and that one starts;

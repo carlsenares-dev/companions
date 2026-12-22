@@ -276,7 +276,7 @@ export const STRINGS = {
   'move.byHand': 'This copy keeps running from where it is. You can drag it into Applications yourself.',
   'move.noRights': 'This account isn’t allowed to put anything there. This copy keeps running from where it is. You can drag it into Applications yourself: the Mac then asks for an administrator’s password.',
   'move.noSpace': 'There isn’t enough free space on the disk. This copy keeps running from where it is. Make some space, then quit it and open it again.',
-  'move.gone': 'This copy can’t be read any more: its disk image was ejected, or it was moved or deleted. Quit it, then open {name} again from where it is now.',
+  'move.gone': 'This copy isn’t there any more: its disk image was ejected, or it was moved or deleted. Quit it, then open the disk image you downloaded again and start {name} from there. If you don’t have it any more, download it again.',
   'move.anotherApp': 'There is another app called {name} in it, which was left alone. This copy keeps running from where it is.',
   'move.unreadable': 'There is a {name} in it that can’t be read, which was left alone. This copy keeps running from where it is.',
   'move.running': 'The {name} in it is older, but it is open, maybe in another account. Quit it there, then open this one again. This copy keeps running from where it is.',
@@ -286,6 +286,7 @@ export const STRINGS = {
   'move.openIt': 'This copy keeps running from where it is. Quit it before you try the one in Applications. If that one doesn’t open, move it to the Bin and open this copy again.',
   // (the words macOS itself has for these, in every language: SwiftUI's MainMenu.loctable)
   'mac.about': 'About Companions',
+  'mac.services': 'Services',
   'mac.hide': 'Hide Companions',
   'mac.hideOthers': 'Hide Others',
   'mac.edit': 'Edit',                        // (the menu's title)

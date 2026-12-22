@@ -1,6 +1,8 @@
 //! The app's own menu. An app without a Dock icon has no menu bar to show it in (Apple says so of
 //! `NSApplicationActivationPolicyAccessory`), but the shortcuts in the settings window come from it: Cmd+W, Cmd+Q,
-//! undo, copy and paste, and macOS's own for emoji and dictation. So only what that window needs is in it.
+//! undo, copy and paste, those of the services, and macOS's own for emoji and dictation. So only what that window
+//! needs is in it. Not Enter Full Screen: a window of an app without a Dock icon can't, unless it is told to
+//! (`NSWindowCollectionBehaviorFullScreenPrimary`), and Tauri doesn't tell it.
 //!
 //! The words are macOS's own for these, in the app's language (`texts.rs`), and written again when that changes.
 //! What macOS adds by itself (dictation, emoji, the window's places, Close All) is in macOS's language for this
@@ -27,6 +29,8 @@ enum Entry {
 /// Under the app's name.
 const APP: &[Entry] = &[
     Entry::About,
+    Entry::Line,
+    Entry::Usual(PredefinedMenuItem::services, texts::MAC_SERVICES),
     Entry::Line,
     Entry::Usual(PredefinedMenuItem::hide, texts::MAC_HIDE),
     Entry::Usual(PredefinedMenuItem::hide_others, texts::MAC_HIDE_OTHERS),
@@ -155,7 +159,7 @@ mod tests {
     #[test]
     fn it_is_in_macos_own_words() {
         let german = language("de");
-        assert_eq!(said(APP, german), ["Über Companions", "Companions ausblenden", "Andere ausblenden", "Companions beenden"]);
+        assert_eq!(said(APP, german), ["Über Companions", "Dienste", "Companions ausblenden", "Andere ausblenden", "Companions beenden"]);
         assert_eq!(said(EDIT, german), ["Widerrufen", "Wiederholen", "Ausschneiden", "Kopieren", "Einsetzen", "Alles auswählen"]);
         assert_eq!(said(WINDOW, german), ["Im Dock ablegen", "Zoomen", "Schließen"]);
         assert_eq!(said(WINDOW, language("en")), ["Minimize", "Zoom", "Close"]);

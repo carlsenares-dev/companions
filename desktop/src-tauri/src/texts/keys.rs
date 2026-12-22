@@ -45,6 +45,7 @@ texts! {
     OK = "menu.ok";
     // The Mac app's own menu.
     MAC_ABOUT = "menu.mac.about";
+    MAC_SERVICES = "menu.mac.services";
     MAC_HIDE = "menu.mac.hide";
     MAC_HIDE_OTHERS = "menu.mac.hideOthers";
     MAC_EDIT = "menu.mac.edit";

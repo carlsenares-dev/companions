@@ -132,32 +132,52 @@ pub struct Problem {
 /// What a person can do something about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
-    /// This account may not write there, or macOS doesn't let the app.
+    /// This account may not write there; an administrator may.
     NoRights,
     NoSpace,
-    /// The copy to be moved can't be read any more: its disk image is gone, or it was moved or deleted.
+    /// The copy to be moved isn't there any more: its disk image is gone, or it was moved or deleted.
     Gone,
-    /// Nothing a person can do something about.
+    /// Everything else: what the system says of it is in the log.
     Other,
 }
 
 impl Reason {
     /// By the system's own words for an error. Whoever ran into it says them: Rust, or a tool, which gives nothing
-    /// but a text (`ditto: …/Companions.app: No space left on device`).
+    /// but a text (`ditto: …/Companions.app: No space left on device`). Only the two whose advice helps: an
+    /// administrator can't write to a read-only volume (EROFS) or move a locked app (EPERM) either, and a full
+    /// quota (EDQUOT) isn't a full disk.
     fn of(said: &str) -> Reason {
-        let is = |codes: &[i32]| {
-            codes.iter().any(|code| {
-                let words = io::Error::from_raw_os_error(*code).to_string(); // "… (os error 28)"
-                words.split(" (os error").next().is_some_and(|words| said.contains(words))
-            })
+        let is = |code: i32| {
+            let words = io::Error::from_raw_os_error(code).to_string(); // "… (os error 28)"
+            words.split(" (os error").next().is_some_and(|words| said.contains(words))
         };
-        if is(&[libc::ENOSPC, libc::EDQUOT]) {
+        if is(libc::ENOSPC) {
             Reason::NoSpace
-        } else if is(&[libc::EACCES, libc::EPERM, libc::EROFS]) {
+        } else if is(libc::EACCES) {
             Reason::NoRights
         } else {
             Reason::Other
         }
+    }
+}
+
+impl Problem {
+    /// At a step that writes into the folder the app goes to. Only there the system's words tell a reason.
+    fn writing(said: String) -> Problem {
+        Problem { reason: Reason::of(&said), said }
+    }
+}
+
+/// At any other step.
+impl From<String> for Problem {
+    fn from(said: String) -> Problem {
+        Problem { reason: Reason::Other, said }
+    }
+}
+
+impl From<&str> for Problem {
+    fn from(said: &str) -> Problem {
+        said.to_string().into()
     }
 }
 
@@ -181,13 +201,13 @@ pub trait Hands {
 /// made if it isn't there. The same version or a newer one in any of them will do. Returns where the app
 /// is or would be. On an error everything is as it was.
 pub fn install(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), Problem> {
-    bring(hands, source, name, folders).map_err(|said| {
-        let there = matches!(look(source), Found::App(_));
-        Problem { reason: if there { Reason::of(&said) } else { Reason::Gone }, said }
+    bring(hands, source, name, folders).map_err(|problem| match look(source) {
+        Found::Nothing => Problem { reason: Reason::Gone, ..problem },
+        _ => problem,
     })
 }
 
-fn bring(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), String> {
+fn bring(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> Result<(PathBuf, Outcome), Problem> {
     let Found::App(ours) = look(source) else { return Err("this copy can't be read".into()) };
     for (i, folder) in folders.iter().enumerate() {
         let app = folder.join(name);
@@ -204,7 +224,7 @@ fn bring(hands: &dyn Hands, source: &Path, name: &str, folders: &[PathBuf]) -> R
             Plan::Replace => true,
         };
         if last {
-            std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+            std::fs::create_dir_all(folder).map_err(|e| Problem::writing(format!("{}: {e}", folder.display())))?;
         }
         let kept = place(hands, source, &ours, &app, replaces)?;
         return Ok((app, if replaces { Outcome::Replaced { kept } } else { Outcome::Put }));
@@ -225,24 +245,25 @@ fn staging(app: &Path) -> PathBuf {
 }
 
 /// Steps 2 to 4 (see the top of this file). Returns where the older one still is, if it is stuck there.
-fn place(hands: &dyn Hands, source: &Path, ours: &Bundle, app: &Path, replaces: bool) -> Result<Option<PathBuf>, String> {
+fn place(hands: &dyn Hands, source: &Path, ours: &Bundle, app: &Path, replaces: bool) -> Result<Option<PathBuf>, Problem> {
     let staging = staging(app);
-    clear(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
+    clear(&staging).map_err(|e| Problem::writing(format!("{}: {e}", staging.display())))?;
     let copy = staging.join(app.file_name().ok_or("the app has no name")?);
     let placed = make_copy(hands, source, ours, &copy).and_then(|()| {
         // Making the copy took a moment: somebody else may have put something there or started the app.
         let expected = if replaces { Plan::Replace } else { Plan::Put };
         if plan_for(hands, ours, app) != expected {
-            return Err(format!("{} changed meanwhile", app.display()));
+            return Err(format!("{} changed meanwhile", app.display()).into());
         }
         if !replaces {
-            return hands.put(&copy, app).map(|()| None).map_err(|e| format!("{} could not be put there: {e}", app.display()));
+            let put = hands.put(&copy, app).map(|()| None);
+            return put.map_err(|e| Problem::writing(format!("{} could not be put there: {e}", app.display())));
         }
-        hands.swap(&copy, app).map_err(|e| format!("{} could not be replaced: {e}", app.display()))?;
+        hands.swap(&copy, app).map_err(|e| Problem::writing(format!("{} could not be replaced: {e}", app.display())))?;
         // From here on the older one is where the copy was made.
         let Err(problem) = hands.bin(&copy) else { return Ok(None) };
         match hands.swap(&copy, app) {
-            Ok(()) => Err(format!("the older copy could not go to the Bin: {problem}")),
+            Ok(()) => Err(format!("the older copy could not go to the Bin: {problem}").into()),
             Err(_) => Ok(copy.exists().then(|| copy.clone())),
         }
     });
@@ -253,14 +274,14 @@ fn place(hands: &dyn Hands, source: &Path, ours: &Bundle, app: &Path, replaces: 
     placed
 }
 
-fn make_copy(hands: &dyn Hands, source: &Path, ours: &Bundle, copy: &Path) -> Result<(), String> {
+fn make_copy(hands: &dyn Hands, source: &Path, ours: &Bundle, copy: &Path) -> Result<(), Problem> {
     let folder = copy.parent().ok_or("no folder to copy to")?;
-    std::fs::create_dir(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    hands.copy(source, copy)?;
+    std::fs::create_dir(folder).map_err(|e| Problem::writing(format!("{}: {e}", folder.display())))?;
+    hands.copy(source, copy).map_err(Problem::writing)?;
     if look(copy) != Found::App(ours.clone()) || contents(source).ok() != contents(copy).ok() {
         return Err("the copy isn't complete".into());
     }
-    hands.check_signature(copy).map_err(|e| format!("the copy's signature isn't valid: {e}"))
+    hands.check_signature(copy).map_err(|e| format!("the copy's signature isn't valid: {e}").into())
 }
 
 /// Removes our own hidden folder; a link in its place is removed, never followed.
@@ -483,7 +504,7 @@ mod tests {
         }
         fn does(&self, step: Step) -> Result<(), String> {
             self.did.borrow_mut().push(step);
-            if self.fails.contains(&step) { Err(format!("{step:?} fails")) } else { Ok(()) }
+            if self.fails.contains(&step) { Err(format!("{step:?} fails: Permission denied")) } else { Ok(()) }
         }
         fn install(&self) -> Result<(PathBuf, Outcome), Problem> {
             install(self, &self.place.source(), NAME, &self.place.folders())
@@ -654,10 +675,10 @@ mod tests {
         assert_eq!(Reason::of("ditto: /Volumes/x/Companions.app/Contents/MacOS/companions: No space left on device"), Reason::NoSpace);
         for (code, reason) in [
             (libc::ENOSPC, Reason::NoSpace),
-            (libc::EDQUOT, Reason::NoSpace),
             (libc::EACCES, Reason::NoRights),
-            (libc::EPERM, Reason::NoRights),
-            (libc::EROFS, Reason::NoRights),
+            (libc::EDQUOT, Reason::Other),
+            (libc::EPERM, Reason::Other),
+            (libc::EROFS, Reason::Other),
             (libc::EIO, Reason::Other),
         ] {
             assert_eq!(Reason::of(&format!("/Applications: {}", io::Error::from_raw_os_error(code))), reason, "{code}");
@@ -684,12 +705,35 @@ mod tests {
         assert_eq!(place.applications(), [""; 0]);
         // And before.
         assert_eq!(reason(Trying::new(&place, &[])), Reason::Gone);
-        // Anything else has no reason a person could do something about.
-        let place = Place::new("other");
+        // Still there but not whole is something else, before and while the copy is made.
+        let place = Place::new("not-whole");
         bundle(&place.source(), ID, "0.2.0");
-        let problem = Trying::new(&place, &[Step::Signature]).install().unwrap_err();
-        assert_eq!(problem.reason, Reason::Other);
-        assert!(problem.said.contains("Signature fails"), "the log hears all of it: {}", problem.said);
+        let break_it = || std::fs::remove_file(place.source().join("Contents/Info.plist")).unwrap();
+        let hands = Trying::new(&place, &[]);
+        *hands.meanwhile.borrow_mut() = Some(Box::new(break_it));
+        assert_eq!(reason(hands), Reason::Other);
+        assert_eq!(reason(Trying::new(&place, &[])), Reason::Other);
+    }
+
+    #[test]
+    fn only_a_step_that_writes_into_the_folder_tells_of_rights() {
+        // (Every step fails with the system's "Permission denied".)
+        for (step, older, reason) in [
+            (Step::Copy, false, Reason::NoRights),
+            (Step::Put, false, Reason::NoRights),
+            (Step::Swap, true, Reason::NoRights),
+            (Step::Signature, false, Reason::Other),
+            (Step::Bin, true, Reason::Other),
+        ] {
+            let place = Place::new("steps");
+            bundle(&place.source(), ID, "0.2.0");
+            if older {
+                bundle(&place.app(), ID, "0.1.0");
+            }
+            let problem = Trying::new(&place, &[step]).install().unwrap_err();
+            assert_eq!(problem.reason, reason, "{step:?}");
+            assert!(problem.said.contains(&format!("{step:?} fails: Permission denied")), "the log hears all of it: {}", problem.said);
+        }
     }
 
     #[test]
