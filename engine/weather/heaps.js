@@ -38,8 +38,11 @@ function measure(heap, { mounds: { even, lumps, wide, more, slope } }) {
   if (strip.tall.length !== n) strip.tall = new Uint8Array(n);
   strip.bare = true;
   const { tall } = strip;
-  for (let c = 0, from = 0, to = 0; c < n; c++) {
-    if (trod[c] && c >= to) { from = to = c; while (to < n && trod[to]) to++; }      // (the print it is in: columns from `from` to before `to`)
+  for (let c = 0, from = 0, to = 0, edge = 0; c < n; c++) {
+    if (trod[c] && c >= to) {                              // (the print it is in: columns from `from` to before `to`, and the lower one of its edges)
+      from = to = c; while (to < n && trod[to]) to++;
+      edge = Math.min(from ? h[from - 1] : Infinity, to < n ? h[to] : Infinity) + more;
+    }
     let lies = 0, may = 0, of = 0;
     if (show[c] && h[c]) for (let d = -even; d <= even; d++) {
       const k = c + d, weight = even + 1 - Math.abs(d), there = k >= 0 && k < n;
@@ -47,7 +50,7 @@ function measure(heap, { mounds: { even, lumps, wide, more, slope } }) {
       of += weight; if (there) { lies += weight * h[k]; may += weight * limit[k]; } else may += weight * max;
     }
     const around = of ? (lies / of + (lump(seed, (first + c) / wide) - 0.5) * 2 * lumps) * may / (of * max) + 0.35 : 0;
-    const units = trod[c] ? Math.max(h[c] + more, around - Math.min(c - from + 1, to - c) * slope) : Math.min(h[c] + more, around);
+    const units = trod[c] ? Math.max(h[c] + more, Math.min(edge, around) - Math.min(c - from + 1, to - c) * slope) : Math.min(h[c] + more, around);
     tall[c] = Math.max(0, Math.min(limit[c], Math.floor(units)));
     if (c > 1 && tall[c] === tall[c - 2] && show[c - 1] && !trod[c - 1] && tall[c] <= limit[c - 1]) tall[c - 1] = tall[c];     // (no single tooth or gap)
     if (c > 1 && !trod[c - 1] && trod[c] !== trod[c - 2]) {                                                                  // (nor one at a print's edge)

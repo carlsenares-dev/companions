@@ -42,7 +42,8 @@ function follow({ kind, trails }, field, me, fresh, ready) {
 
 // One foot on its way from `from` to `at`: a print at each of its places that it came past. (The one it stood on was passed as it came there.)
 function steps(field, heap, from, at, foot, width, widest, s, ready) {
-  const { S, kind: { prints: { stride, apart, wide } } } = field, each = Math.max(stride * s, Math.max(wide * S, widest) + apart * S), a = (from + foot) / each, b = (at + foot) / each;
+  const { S, kind: { prints: { stride, apart, wide } } } = field, one = Math.max(wide * S, widest), each = Math.max(stride * s, one + Math.max(apart * S, one));
+  const a = (from + foot) / each, b = (at + foot) / each;
   if (b > a) for (let k = Math.floor(a) + 1; k <= b; k++) print(field, heap, k * each, width, ready);
   else for (let k = Math.ceil(a) - 1; k >= b; k--) print(field, heap, k * each, width, ready);
 }

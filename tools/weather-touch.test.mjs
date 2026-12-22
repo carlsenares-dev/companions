@@ -7,11 +7,12 @@ import { runInNewContext } from 'node:vm';
 import { open, close, bring, runsOf, hooks, world, env, cast, startRun, S, W, H, FLOOR_Y, SECOND, MINUTE } from './lib/snow-stage.mjs';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { createField, grow, melt, sync, heapOn, depthAt, ageAt, press, take, put } from '../engine/weather/field.js';
+import { drawHeaps } from '../engine/weather/heaps.js';
 import { scoop } from '../engine/abilities/snowball.js';
 import { travelTo } from '../engine/travel.js';
 
 const { prints: { deep, wide, apart, filled }, melting: { lies, melts }, heights } = SNOW_WEATHER;
-await bring('fox', 'zeus', 'cow', 'snowman', 'snail', 'chrome', 'ghost', 'terminal', 'duck');
+await bring('tux', 'fox', 'zeus', 'cow', 'snowman', 'snail', 'chrome', 'ghost', 'terminal', 'duck');
 after(close);
 
 const sum = list => list.reduce((a, b) => a + b, 0), near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what ?? ''} ${a} is not ${b}`);
@@ -158,7 +159,7 @@ async function trail(id, { on = 'floor', size = 0, from = 200, to = 1000, each =
 }
 
 test('a walker leaves a row of prints, on a window and on the floor, a small one and a huge one', async () => {
-  for (const [id, size] of [['fox', 0], ['zeus', -2], ['zeus', 2], ['cow', 2], ['terminal', 0]]) for (const on of ['floor', ON]) {
+  for (const [id, size] of [['fox', 0], ['zeus', -2], ['zeus', 2], ['cow', 2], ['terminal', 0], ['tux', 0]]) for (const on of ['floor', ON]) {
     const { columns, before, me } = await trail(id, { on, size }), what = `${id} ${size} on ${on}`;
     const all = runsOf(columns);
     for (let i = 1; i < all.length; i++) assert.ok(all[i][0] - all[i - 1][1] > wide || before.slice(all[i - 1][1], all[i][0]).some(h => h <= deep + 0.3), `${what}: a thin ridge at ${all[i][0]}`);
@@ -166,7 +167,7 @@ test('a walker leaves a row of prints, on a window and on the floor, a small one
     assert.ok(runs.length >= 8, `${what}: ${runs.length} prints`);
     for (const [a, b] of runs) assert.ok(b - a >= wide && b - a <= 6, `${what}: a print of ${b - a}`);
     for (let i = 1; i < runs.length; i++) assert.ok(runs[i][0] - runs[i - 1][1] >= apart, `${what}: ${runs[i][0] - runs[i - 1][1]} columns between two`);
-    assert.ok(sum(runs.map(([a, b]) => b - a)) < 0.55 * (runs.at(-1)[1] - runs[0][0]), `${what}: more snow stays than goes`);
+    assert.ok(sum(runs.map(([a, b]) => b - a)) < 0.55 * (runs.at(-1)[1] - runs[0][0]), `${what}: more is trodden than is left`);
   }
 });
 
@@ -269,6 +270,33 @@ test('new snow fills the prints, and what is as high as that again is no print a
   put(field, a, a.x0 + middle(40), 0.2, T0); assert.equal(a.trod[40], a.h[40] < filled ? 1 : 0);
   grow(field, T0, T0 + 5 * MINUTE); assert.equal(sum(a.trod), 0);
   press(field, a, a.x0 + middle(41)); take(field, a, a.x0 + middle(41), 99); assert.equal(a.trod[41], 0, 'the bare edge is no print:');
+});
+
+test('a print is seen: lower than the snow on both sides of it, which stays as high as it was and has no single column standing up', () => {
+  const p = lying({ a: A }), { field } = p, a = p.heap('a'), painted = new Map(), { colors } = SNOW_WEATHER;
+  a.seed = 3; field.mark = -1; p.wait(16); grow(field, T0, T0 + 30 * MINUTE);
+  env.ctx = { save() {}, restore() {}, drawImage() {}, fillRect() {} };
+  drawHeaps(field, 0, 0);
+  const { strip } = a, was = [...strip.tall], fill = strip.ctx.fillRect;
+  strip.ctx.fillRect = (x, y, w) => { for (let c = x; c < x + w; c++) painted.set(`${c},${a.max - y}`, strip.ctx.fillStyle); };
+  for (let c = 20; c < 120; c += 10) for (const k of [0, 1]) press(field, a, a.x0 + middle(c + k));
+  drawHeaps(field, 100, 100); assert.deepEqual([...strip.tall], was, 'a tenth of a second later it is the old picture still:');
+  drawHeaps(field, 300, 300);
+  let seen = 0;
+  for (let c = 20; c < 120; c += 10) {
+    const { tall } = strip, beside = Math.min(was[c - 1], was[c + 2]);
+    if (beside < 3) continue;
+    seen++;
+    assert.ok(Math.max(tall[c], tall[c + 1]) <= beside - 2 && Math.min(tall[c], tall[c + 1]) >= deep, `${tall[c]} and ${tall[c + 1]} beside ${beside}`);
+    for (const k of [c, c + 1]) assert.equal(painted.get(`${k},${tall[k]}`), colors.print);
+    if (beside > 3) assert.ok(Math.max(tall[c], tall[c + 1]) > deep, `a small foot goes down to the ground at ${c}`);
+    for (const k of [c - 1, c + 2]) assert.ok(Math.abs(tall[k] - was[k]) <= 1, `${tall[k]} instead of ${was[k]}`);
+    assert.ok(tall[c - 1] <= tall[c - 2] && tall[c + 2] <= tall[c + 3], `an edge stands up at ${c}`);
+  }
+  assert.ok(seen >= 5, `${seen}`);
+  const beside = tall => sum([...tall].filter((_, c) => !a.trod[c]));
+  assert.ok(beside(strip.tall) >= 0.97 * beside(was), `${beside(was)} units of it were beside the prints, now ${beside(strip.tall)}`);
+  strip.ctx.fillRect = fill;
 });
 
 // ---------- what it costs ----------

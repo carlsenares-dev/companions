@@ -45,7 +45,7 @@ export const SNOW_WEATHER = {
   lumps: { most: 24, wide: 3, gravity: 300, leaves: 0.5, spread: [0.04, 0.07, 0.11, 0.16, 0.24, 0.16, 0.11, 0.07, 0.04] },
 
   // Where feet come down the snow is pressed to `deep` units; snowed in up to `filled` it is no print any more. Somebody with feet leaves one every
-  // `stride` pixels of its own, about where they come down as it walks, but with `apart` units or more between two and each `wide` units
+  // `stride` pixels of its own, about where they come down as it walks, but with `apart` units or more between two (and as much as one is wide), each `wide` units
   // or more, so that a small one's are prints, too; snow no wider than that between two is trodden down with them. Whoever slides along on its body leaves a groove; one that rolls stands on `ball` of its width.
   // In one step nobody walks further than `leap` of its own pixels (further, it was put there).
   prints: { deep: 1, filled: 3, stride: 7, apart: 3, wide: 2, ball: 0.3, leap: 40 },
