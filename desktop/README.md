@@ -975,14 +975,20 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind,measure`: `log` prints pointer events, hit regions,
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
   input); `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
-  settings window opens behind all others, and the app asks no question (the companions still show).
+  settings window opens behind all others, and the app asks no question (the companions still show);
+  `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
+  frame began, the pace it was planned at, how many ms its parts took (moving, drawing, hit regions, the companions'
+  scripts, deciding on the next one), and when each world and each move of the pointer reached the page, and
+  `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
+  left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
+  that would cost more than what is measured. Without the switch nothing is timed.
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
@@ -1188,13 +1194,57 @@ matters of the log. The day and its playing are `tests/live/day.mjs`, the compar
 `tests/live/growth.mjs`, whose processes are the app's `tests/live/processes.mjs`; `tests/live-long.test.mjs` tests
 them with made-up numbers and with whole days on the made-up desktop, where one thing after another goes wrong.
 
+### With many companions
+
+What the app needs with more and more companions, and what somebody at the computer would notice of it:
+`tests/live/many.mjs` starts the built app with 1, 5, 20, 50 and all of them, about five minutes each. The same number
+is always the same companions, spread over the whole list (every so-manieth of `companions/index.json`), so a few are
+of many kinds already; `tools/soak/crowd.mjs`, which measures the page alone, takes the same. Once everybody is there
+and 20 s have passed, three minutes are measured in which nobody touches the computer, and one in which the pointer
+moves about and then a window is dragged around with it. The same is done before that without the app. At GitHub, on
+macOS and Windows, or on a computer nobody uses meanwhile (it moves the pointer and takes the keyboard):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f commit=<40 digits> [-f steps=1,5,20,50,all]
+node tests/live/many.mjs --app <the app built for the live test> --steps 1,5,20,50,all --take-the-screen
+```
+
+The run's summary is one table for each system, with what each companion more adds from one number to the next:
+- memory and processor time, by kind of process, read as in the long run;
+- the same of the system's own compositor (WindowServer on macOS, dwm.exe on Windows), which puts all windows together into
+  one picture: what a transparent window over the whole screen costs is often its work, in none of the app's processes. It
+  works for every program, so it stands apart, is never added to the app's, and is there without the app too. macOS says of
+  its memory only what is resident. Where it can't be read, the table says so;
+- the frames that came of those that were wanted. How many are wanted depends on what goes on (`app/pacing.js`), so it is
+  counted from one frame to the next, from the pace each was planned at;
+- for each pace (60, 30, 5 and 3 a second) its share of the time, the frames that came at it and the page's work then, as one
+  companion that moves fast has all of them drawn 60 times a second; and how many frames less it would be if 30 were the most;
+- how much later than planned a frame came, and how long the page's scripts worked on one, by part. What the system does with
+  the picture after that is not in it, but in the processes' time;
+- how late a move of the pointer and of a window reached the page, from the moment the test made it;
+- what another program notices: the test's own window wants to be drawn anew every 33 ms, and notes how late its turn comes
+  and when it is drawn (on Windows: when the picture is on the screen, which even without the app takes up to a frame).
+
+Compare the numbers of one run with each other, and with the column without the app: a runner is a virtual machine with
+few processors. A page's clock counts in whole milliseconds on macOS, so there one frame's work is
+rough and only the average is right. The debug log is on. In it where everybody is comes once a second, which
+is more to say the more there are.
+
+No number is too much yet. Red is only what is wrong with any number of companions: one that never comes (in two minutes) or
+goes missing, an error, a page that starts again or says nothing for a minute, an app that is gone or doesn't quit
+cleanly. The artifact has the numbers (`results.json`), for each number of companions all that was noted
+(`with-5.json`) and what matters of the log with every frame's times (`with-5.log.jsonl`). The playing is
+`tests/live/steps.mjs`, the numbers and the table `tests/live/lag.mjs`; `tests/live-many.test.mjs` tests both with made-up
+numbers and on the made-up desktop. What it has in common with the long run is `tests/live/unattended.mjs`.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
   idle), hit regions, the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
-- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
+- `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it;
+  `app/timing.js`: what each frame costs, for measurements (tested in `tests/timing.test.mjs`).
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).

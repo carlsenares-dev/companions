@@ -586,6 +586,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         } catch (e) { fail(me, e); }
       }
       try { director(now); showMe.frame(now); } catch (e) { report(e); }
+      emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 1; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }

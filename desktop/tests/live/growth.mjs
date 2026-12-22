@@ -49,8 +49,8 @@ export function compare(values, { hours, limit }) {
 }
 
 // ---------- the quiet stretches ----------
-const sum = (list, of) => list.reduce((all, one) => all + of(one), 0);
-const memoryOf = (processes, only = () => true) => sum(processes.filter(only), p => p.memory ?? 0);
+export const sum = (list, of) => list.reduce((all, one) => all + of(one), 0);
+export const memoryOf = (processes, only = () => true) => sum(processes.filter(only), p => p.memory ?? 0);
 // Processor time used between two samples, in seconds, by all processes or only some: the exact one where both have it.
 // (One by one: what a process that ended had used is not taken back.)
 export const usedBetween = (a, b, only = () => true) => sum(b.processes.filter(only), p => {
@@ -58,7 +58,7 @@ export const usedBetween = (a, b, only = () => true) => sum(b.processes.filter(o
   return p.exact != null && (!before || before.exact != null) ? p.exact - (before?.exact ?? 0) : p.seconds - (before?.seconds ?? 0);
 });
 // The same in percent of a core.
-const loadBetween = (a, b, only) => usedBetween(a, b, only) / ((b.t - a.t) / 1000) * 100;
+export const loadBetween = (a, b, only) => usedBetween(a, b, only) / ((b.t - a.t) / 1000) * 100;
 // The load of each pause.
 export function pausedLoads(samples) {
   const pauses = [];
@@ -102,9 +102,9 @@ export function quietNumbers({ samples, stretches, entries, regulars }) {
 }
 
 // ---------- everything that is wrong ----------
-const at = t => `after ${Math.round(t / MINUTE)} min`;
-const lasts = s => { const ms = s.to - s.from; return ms < 2 * MINUTE ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / MINUTE)} min`; };
-const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFixed(1)}`;
+export const at = t => `after ${Math.round(t / MINUTE)} min`;
+export const lasts = s => { const ms = s.to - s.from; return ms < 2 * MINUTE ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / MINUTE)} min`; };
+export const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFixed(1)}`;
 
 // The overlays' own page processes: those that had worked most at the first sample, before the settings window was open
 // for the first time (a system may keep an empty one ready). On macOS each web view has one of its own; WebView2 has
@@ -112,6 +112,29 @@ const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFixed(1)}`
 function overlayPages([first], entries, system) {
   const overlays = new Set(entries.filter(e => e.kind === 'overlay' && e.t <= first.t).map(e => e.overlay)).size;
   return first.processes.filter(p => p.kind === 'page').sort((a, b) => b.seconds - a.seconds).slice(0, system === 'macOS' ? Math.max(1, overlays) : 1);
+}
+
+// What is wrong with the app itself in any run of it, with samples that begin before a settings window was open:
+// { findings, notes }, as judge() has them. A process that ended, a page that started again or said nothing, and errors.
+export function wrongWithTheApp({ samples, entries, system }) {
+  const findings = [], notes = [], find = (t, what) => findings.push({ t, what });
+  if (samples.length) {
+    const pages = overlayPages(samples, entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
+    for (const p of samples[0].processes) if (['gpu', 'network'].includes(p.kind)) {
+      const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
+      if (gone) notes.push(`The ${p.kind} process that was there at the start is gone ${at(gone.t)}${gone.processes.some(x => x.kind === p.kind) ? ', another one is there' : ''}.`);
+    }
+    for (const p of watched) {
+      const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
+      if (gone) find(gone.t, `the ${p.kind === 'page' ? "overlay's page" : p.kind} process ended`);
+    }
+  }
+  for (const r of restarts(entries)) find(r.t, `the page of ${r.overlay} started again`);
+  for (const s of silences(entries)) find(s.from, `the page of ${s.overlay} said nothing for ${lasts(s)}`);
+  if (system === 'Windows' && !samples.every(s => s.processes.some(p => p.exact != null))) notes.push('Windows did not say exactly how much processor time was used. Counted in its ticks, much of it may be missing.');
+  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => (e.kind === 'failed' ? `${e.id} stopped with an error: ` : 'an error: ') + String(e.message ?? e.text).split('\n')[0]);
+  for (const [what, all] of errors) find(all[0].t, all.length > 1 ? `${what} (${all.length} times)` : what);
+  return { findings, notes };
 }
 
 // day.mjs liveDay()'s result, `regulars` and `system` ('macOS' or 'Windows'). Returns { rounds, compared, paused, findings, notes }:
@@ -137,20 +160,9 @@ export function judge({ samples, stretches, expected, problems, entries, regular
     find(null, `${c.name}: from ${c.show(c.from)} in the first quiet stretches to ${c.show(c.to)} in the last ones, ${c.show(c.middle)} in between${drawn}`);
   }
 
-  // ---------- the processes ----------
-  if (samples.length) {
-    const pages = overlayPages(samples, entries, system), watched = [...samples[0].processes.filter(p => p.kind === 'browser'), ...pages];
-    for (const p of samples[0].processes) if (['gpu', 'network'].includes(p.kind)) {
-      const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
-      if (gone) notes.push(`The ${p.kind} process that was there at the start is gone ${at(gone.t)}${gone.processes.some(x => x.kind === p.kind) ? ', another one is there' : ''}.`);
-    }
-    for (const p of watched) {
-      const gone = samples.find(s => !s.processes.some(x => x.key === p.key));
-      if (gone) find(gone.t, `the ${p.kind === 'page' ? "overlay's page" : p.kind} process ended`);
-    }
-  }
-  for (const r of restarts(entries)) find(r.t, `the page of ${r.overlay} started again`);
-  for (const s of silences(entries)) find(s.from, `the page of ${s.overlay} said nothing for ${lasts(s)}`);
+  const app = wrongWithTheApp({ samples, entries, system });
+  findings.push(...app.findings);
+  notes.push(...app.notes);
 
   // ---------- the companions ----------
   const WHAT = { gone: () => 'is gone', hidden: () => 'is not drawn', still: s => `does not move from its spot (${s.where.split(' ')[0]})`, moving: s => `is on its way and never arrives (${s.where ?? 'nowhere'})` };
@@ -165,20 +177,17 @@ export function judge({ samples, stretches, expected, problems, entries, regular
   if (beside.length) notes.push(`Beside the edge of the screen a part of a companion was past it for a moment: ${beside.map(s => `${s.id} ${at(s.from)} (${s.outside} px, ${Math.round(100 * s.share)} % of it, for ${lasts(s)})`).join(', ')}.`);
   for (const s of unanswered(entries)) find(s.t, `Show me ${s.key} (${s.id}) was never answered`);
 
-  // ---------- errors ----------
-  const errors = Map.groupBy(entries.filter(e => e.kind === 'error' || e.kind === 'failed'), e => (e.kind === 'failed' ? `${e.id} stopped with an error: ` : 'an error: ') + String(e.message ?? e.text).split('\n')[0]);
-  for (const [what, all] of errors) find(all[0].t, all.length > 1 ? `${what} (${all.length} times)` : what);
-
-  if (system === 'Windows' && !samples.every(s => s.processes.some(p => p.exact != null))) notes.push('Windows did not say exactly how much processor time was used. Counted in its ticks, much of it may be missing.');
   findings.sort((a, b) => (a.t ?? -1) - (b.t ?? -1));
   return { rounds, compared, paused: pausedLoads(samples), findings, notes };
 }
 
 // ---------- the report ----------
+const cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
+// A row of a table in Markdown.
+export const row = list => `| ${list.map(cell).join(' | ')} |`;
 const VERDICTS = { grown: '❌ grown', level: '✅ no growth', unclear: '⚠️ can not be told: the numbers go up and down too much', 'too short': '⚠️ the run is too short for that' };
 // In Markdown. `about`: lines on what ran, and where.
 export function report({ title, about, rounds, compared, paused, findings, notes, broke }) {
-  const cell = text => String(text).replaceAll('|', '\\|').replaceAll('\n', ' '), row = list => `| ${list.map(cell).join(' | ')} |`;
   const windows = rounds.some(r => r.handles != null), measured = rounds.filter(r => r.kinds), minutes = r => `${Math.round(r.from / MINUTE)}–${Math.round(r.to / MINUTE)}`;
   const kinds = [...new Set(measured.flatMap(r => r.kinds.map(k => k.kind)))];
   const of = (r, kind) => { const k = r.kinds.find(x => x.kind === kind); return k ? `${mb(k.memory)}, ${one(k.cpu)} %` : '–'; };

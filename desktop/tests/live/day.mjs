@@ -23,6 +23,11 @@ export function seeded(seed) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// The frame of a window in the middle of the work area ({ x, y, width, height }), with room around it on all sides.
+export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Math.round(work.y + work.height * 0.42), width: Math.round(work.width * 0.4), height: Math.round(work.height * 0.33) });
+// What the app's settings hold at the start of a run: what it asks once has been asked.
+export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
+
 // ---------- the day ----------
 // `work`: the part of the screen windows have ({ x, y, width, height }). Returns { cast, desk, rounds }: cast.mjs
 // dayCast(), the frame of the window that is there all day, and for each round its blocks, [{ name, steps }]. A step is
@@ -72,8 +77,7 @@ export function dayOf({ seed, rounds, designs, work }) {
   const showMe = () => [1, 2].flatMap(() => (cast.ways.length ? [{ do: 'showMe', ...one(cast.ways), wait: wait(12, 16) }] : []));
 
   const BLOCKS = { windows, settings, pause, 'Show me': showMe };
-  const desk = { x: Math.round(work.x + work.width * 0.3), y: Math.round(work.y + work.height * 0.42), width: Math.round(work.width * 0.4), height: Math.round(work.height * 0.33) };
-  return { cast, desk, rounds: Array.from({ length: rounds }, () => shuffled(Object.keys(BLOCKS)).map(name => ({ name, steps: BLOCKS[name]() }))) };
+  return { cast, desk: deskOf(work), rounds: Array.from({ length: rounds }, () => shuffled(Object.keys(BLOCKS)).map(name => ({ name, steps: BLOCKS[name]() }))) };
 }
 
 // ---------- playing it ----------
@@ -93,7 +97,7 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
   const { now, sleep } = clock, { regulars } = day.cast;
   const samples = [], stretches = [], problems = [], expected = [], open = new Map();
   const started = now(), time = () => now() - started, minutes = (t = time()) => Math.round(t / MINUTE);
-  const app = startApp({ settings: { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' }, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
+  const app = startApp({ settings: SETTINGS, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
   const { until, ask, openSettings, byHand, quit } = driving({ clock, running: () => app });
   const { log } = app;
   let round = 0, quiet = false, paused = false, due = 0, broke = null;

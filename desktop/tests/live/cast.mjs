@@ -49,6 +49,10 @@ export function dayCast(designs, random, { regulars = 6, visitors = 2 } = {}) {
     ways: walkers.flatMap(d => general.filter(key => possible(d, key)).map(key => ({ id: d.id, key }))) };
 }
 
+// `n` of them, for runs with more and more (many.mjs): spread over the whole list of companions/index.json, so a few are
+// of many kinds already. tools/soak/crowd.mjs, which measures only the page, takes the same ones for the same number.
+export const mix = (ids, n) => Array.from({ length: Math.min(n, ids.length) }, (_, i) => ids[Math.floor(i * ids.length / Math.min(n, ids.length))]);
+
 // The companion with the least on its page in the settings, apart from Bit, whose page is open there at the start:
 // the fewest skins of its own, hats and clothes, which are pictures there, and switches for what it does.
 export function smallOf(designs) {

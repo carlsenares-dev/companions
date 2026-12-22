@@ -146,7 +146,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   last failure with `last: true`: an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
   `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
-  logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
+  logical canvas pixels after drawing. `draw` comes in each frame when everyone has moved and before anything is
+  drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).

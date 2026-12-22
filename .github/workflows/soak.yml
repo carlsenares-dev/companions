@@ -1,4 +1,4 @@
-# Runs started by hand (Actions > Long random runs > Run workflow). Four kinds:
+# Runs started by hand (Actions > Long random runs > Run workflow). Five kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment, web pages that scroll and change
 # under whoever is on the way (tools/soak/), and people's own companions, changed by several pages at once that hear of
@@ -14,18 +14,22 @@
 # load grows, and whether its companions get stuck or lost. A finding makes the job red; the numbers are in the run's
 # summary. A run of 120 minutes takes about two and a half hours with the build.
 #
+# many: a measurement of the same app with 1, 5, 20, 50 and all companions (desktop/tests/live/many.mjs), on macOS and on
+# Windows: what it needs, whether its frames come in time, and what somebody at the computer would notice of it. The
+# numbers are in the run's summary; only what is wrong with any number of them makes the job red. About an hour.
+#
 # tests: only some test files, and one script of ours with its arguments, on Linux; or only some of the desktop app's own
 # tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
 name: Long random runs
-run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || 'Long random runs' }}
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: What to run (settings = how fast the settings window answers, app = the built app over hours, tests = only some test files).
+        description: What to run (settings = how fast the settings window answers, app = the built app over hours, many = the built app with more and more companions, tests = only some test files).
         type: choice
-        options: [random, settings, app, tests]
+        options: [random, settings, app, many, tests]
         default: random
       seed:
         description: random, app - a whole number. Empty = the number of this run.
@@ -40,7 +44,7 @@ on:
         type: string
         default: ''
       commit:
-        description: tests, app - the commit to test, all 40 digits. Empty = the one this runs at.
+        description: tests, app, many - the commit to test, all 40 digits. Empty = the one this runs at.
         type: string
         default: ''
       minutes:
@@ -48,6 +52,10 @@ on:
         type: choice
         options: ['20', '60', '120', '180', '240']
         default: '120'
+      steps:
+        description: many - with how many companions, one after the other.
+        type: string
+        default: '1,5,20,50,all'
       files:
         description: tests - the test files, with spaces between them (tools/rig.test.mjs).
         type: string
@@ -189,8 +197,8 @@ jobs:
           retention-days: 7
 
   app:
-    name: The app over hours (${{ matrix.name }})
-    if: inputs.kind == 'app' && toJSON(github.event.repository.private) == 'false'
+    name: ${{ inputs.kind == 'many' && 'The app with many companions' || 'The app over hours' }} (${{ matrix.name }})
+    if: (inputs.kind == 'app' || inputs.kind == 'many') && toJSON(github.event.repository.private) == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -198,20 +206,24 @@ jobs:
           - { name: macOS, os: macos-latest }
           - { name: Windows, os: windows-latest }
     runs-on: ${{ matrix.os }}
-    # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine.)
-    timeout-minutes: ${{ fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
+    # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
+    # companions takes five or six minutes.)
+    timeout-minutes: ${{ inputs.kind == 'many' && 120 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
     defaults:
       run:
         shell: bash
     env:
       COMMIT: ${{ inputs.commit || github.sha }}
+      KIND: ${{ inputs.kind }}
       SEED: ${{ inputs.seed || github.run_number }}
       MINUTES: ${{ inputs.minutes }}
+      STEPS: ${{ inputs.steps }}
     steps:
-      - name: The commit and the seed
+      - name: What to run
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
+          [[ "$KIND" != many || "$STEPS" =~ ^(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them."; exit 2; }
       # (With every branch: the commit can be on any.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -246,13 +258,17 @@ jobs:
       - name: Live through it
         run: |
           if [ "$RUNNER_OS" = macOS ]; then app=bundle/macos/Companions.app; else app=companions.exe; fi
-          node desktop/tests/live/long.mjs --app "$RUNNER_TEMP/target/release/$app" --for "$MINUTES" --seed "$SEED" --out "$RUNNER_TEMP/long"
+          case "$KIND" in
+            many) run=(many.mjs --steps "$STEPS") ;;
+            *) run=(long.mjs --for "$MINUTES" --seed "$SEED") ;;
+          esac
+          node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/target/release/$app" --out "$RUNNER_TEMP/numbers"
       - name: Keep the numbers and the log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app-over-hours-${{ matrix.name }}
-          path: ${{ runner.temp }}/long
+          name: ${{ inputs.kind == 'many' && 'app-with-many' || 'app-over-hours' }}-${{ matrix.name }}
+          path: ${{ runner.temp }}/numbers
           if-no-files-found: ignore
           retention-days: 7
 
