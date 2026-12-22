@@ -65,6 +65,14 @@ test('the last job passes only when every job passed or had nothing to test', ()
   assert.ok(failed.includes('changes: failure') && failed.length === 1 + Object.keys(JOBS).length);
 });
 
+test('only a draft runs without macOS, and it runs with it once it is ready', () => {
+  const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8');
+  const [, draft, others] = text.match(/include: \$\{\{ fromJSON\(github\.event\.pull_request\.draft\s+&& '(.*)'\s+\|\| '(.*)'\) \}\}/);
+  assert.deepEqual(JSON.parse(draft).map(s => s.name), ['Windows']);
+  assert.deepEqual(JSON.parse(others).map(s => s.name), ['macOS', 'Windows']);
+  assert.match(text, /^ {2}pull_request:\n {4}types: \[.*\bready_for_review\b.*\]$/m);
+});
+
 test('the workflow has the jobs ci.mjs knows, each for its area, and the last one waits for all', () => {
   const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8').split('\njobs:\n')[1];
   const jobs = Object.fromEntries(text.split(/^ {2}(?=[\w-]+:$)/m).slice(1).map(job => [job.match(/^[\w-]+/)[0], job]));

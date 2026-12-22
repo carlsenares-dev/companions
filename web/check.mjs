@@ -189,11 +189,22 @@ async function settled(page, ms = 4000) {             // regions that stay put f
 // Where each companion stands: on a page spot (its feet above the floor, on one of the page's own
 // elements) or on the floor (the bottom of the visible page, above the home indicator).
 const SPOTS = `const probe = document.querySelector('companions-probe'), safe = probe ? parseFloat(getComputedStyle(probe).paddingBottom) || 0 : 0;
-  const floor = visualViewport.offsetTop + visualViewport.height - safe - 6, S = Companions.getOptions().size;
-  return Companions.regions().map(r => {
+  const floor = visualViewport.offsetTop + visualViewport.height - safe - 6, S = Companions.getOptions().size, all = Companions.regions();
+  const low = r => r.y + r.height - 4 >= floor - 3 * S - 2;
+  // One this low may stand on the page all the same (a heading just above the screen's edge): then it goes along
+  // when the page scrolls a little, and one on the floor stays.
+  let along = () => false;
+  if (all.some(low)) {
+    const from = scrollY, moment = () => new Promise(resolve => setTimeout(resolve, 200));
+    scrollBy(0, 8); await moment();
+    const by = scrollY - from, then = new Map(Companions.regions().map(r => [r.id, r]));
+    along = r => by > 0 && then.has(r.id) && Math.abs(r.y - then.get(r.id).y - by) < by / 2;
+    scrollTo(0, from); await moment();
+  }
+  return all.map(r => {
     const feet = r.y + r.height - 4, under = document.elementsFromPoint(r.x + r.width / 2, Math.min(innerHeight - 1, feet + 2)).find(el => el.localName !== 'companions-overlay');
     const element = under && under !== document.documentElement && under !== document.body;
-    return { id: r.id, feet: Math.round(feet), floor: Math.round(floor), onPage: feet < floor - 3 * S - 2 && element, under: under?.localName };
+    return { id: r.id, feet: Math.round(feet), floor: Math.round(floor), onPage: low(r) ? along(r) : Boolean(element), under: under?.localName };
   });`;
 // A point on the page `gap` pixels beside a companion (nothing of ours there), and its middle.
 const BESIDE = `for (const r of Companions.regions()) {

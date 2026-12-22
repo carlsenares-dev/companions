@@ -787,8 +787,8 @@ the windows has tests without a desktop: `tests/live-log.test.mjs` on made-up li
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
 with a good app and then with one thing after another going wrong.
 
-`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app,
-and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
+`.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
+(for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
