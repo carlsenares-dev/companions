@@ -35,7 +35,7 @@
 
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
-import { mixHex, hslToHex, lightness, ramp } from './color.js';
+import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
 import * as fx from './particles.js';
 
 export const SKINS = {
@@ -275,12 +275,14 @@ function makeLook(design, key) {
   // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
   look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
-  look.color = (tag, c, r, now) => {
+  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
+  const plain = k => pal.keep.has(k) || (BUSY.has(kind) && features.has(k));
+  const painted = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
     const { role, key: k } = parse(tag);
-    if (pal.keep.has(k) || (BUSY.has(kind) && features.has(k))) return staticColor(k, role);
+    if (plain(k)) return staticColor(k, role);
     if (kind === 'rainbow') {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = k === main ? 60 : Math.round((rainbowAt.get(pal.colors[k]) ?? 0.6) * 100);
@@ -338,13 +340,18 @@ function makeLook(design, key) {
   // that opaque, in whatever color the skin gives them. Its own skin can say otherwise
   // ("opacity": {} in the skin: all solid).
   const opacity = forBoth(own?.opacity || design.body.opacity);
-  if (opacity) {
-    const solid = look.color;
-    look.color = (tag, c, r, now) => {
-      const color = solid(tag, c, r, now), a = tag[0] === '@' ? opacity[parse(tag).key] : undefined;
-      return a === undefined ? color : seeThrough(color, a);
-    };
-  }
+  const through = (tag, color) => {
+    const a = tag[0] === '@' ? opacity[parse(tag).key] : undefined;
+    return a === undefined ? color : seeThrough(color, a);
+  };
+  look.color = opacity ? (tag, c, r, now) => through(tag, painted(tag, c, r, now)) : painted;
+  // How opaque what's tagged so is drawn (of 255) where and when it is at its faintest. What a moving skin paints over
+  // a color is solid, but only rainbow and aurora are everywhere and always.
+  look.faintest = tag => {
+    const { role, key: k } = parse(tag), all = tag[0] !== '@' || ((kind === 'rainbow' || kind === 'aurora') && !plain(k));
+    const color = all ? painted(tag, 0, 0, 0) : staticColor(k, role);
+    return opaque(opacity ? through(tag, color) : color);
+  };
   return look;
 }
 

@@ -8,22 +8,25 @@
 // when it's gone, rev higher than that of every change before it, for all companions together.
 //   list()                 -> { rev, files: [change] }, or a promise for it
 //   subscribe(fn)          -> a function that ends it; fn hears each change, the page's own too
-//   save(id, text, on)     -> a promise for its change; refused with "changed" unless `on` is still the newest rev
-//   remove(id), restore(id), setOnScreen(id, on)
-//                          -> promises, the first two for their change; refused with { code, message, now }: now is the
-//                             change that is kept, when the host knows it
+//   save(id, text, on), remove(id, on), restore(id, on)
+//                          -> a promise for its change; refused with "changed" unless `on` is still the newest rev (for
+//                             restore: that of the deletion). A refusal is { code, message, now }: now is the change
+//                             that is kept, when the host knows it
+//   setOnScreen(id, on)    -> a promise; `on` is true or false there
 //
 // So there is one rule for everything that comes from the host, in any order and any number of times (hear): a change
 // counts when its rev is higher than what is known. Answers and refusals are changes like the ones it tells.
 //
 // A file is read, its design gets what its plan adds, and the runtime gets it: added, in the place of the one
 // before, or taken away; one after the other for each companion. A file whose design it already shows changes
-// nothing. One that can't be read or shown is left out, and problems() names it; the others go on.
+// nothing. One that can't be read or shown is left out, and problems() names it; the others go on. A host keeps
+// other things a person made too (KINDS in engine/made-file.js): a file of another kind is no companion, so there is
+// none of that id here, and nothing to say about it.
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { isMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { isMadeId, isOtherKind, readMade, writeMade } from '../engine/made-file.js';
 
-export const MOST_MADE = 50;                                    // companions of their own a person can have
+export const MOST_MADE = 50;                                    // companions of their own a person can add (how many files a host keeps: LIMITS)
 
 const bindings = new WeakMap();                                // runtime -> { host, made }: asked again, the same one
 
@@ -74,7 +77,8 @@ export function bindMade(runtime, host) {
   function hear({ id, rev, text }) {
     const was = known.get(id);
     if (!(rev > (was?.rev ?? listed))) return;
-    const read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
+    let read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
+    if (read.problem === 'damaged' && isOtherKind(text)) read = { design: null };
     if (read.problem) known.set(id, { ...(was ?? { text, design: null }), rev, locked: read.problem !== 'damaged', problem: read.problem });
     else {
       known.set(id, { rev, text, design: read.design, source: read.source ?? null, locked: !!read.locked });
@@ -113,14 +117,16 @@ export function bindMade(runtime, host) {
     kept: id => (known.get(id)?.design ? known.get(id) : null),   // its file as it's kept: { rev, text, design, source, locked }, or null
     all: () => [...known.keys()].filter(made.kept),
     shown: id => !stopped && !unshown.has(id),                 // whether the runtime shows what is kept
-    // The ones left out, [{ id, problem, error }]: "damaged", "newer" or "refused" (readMade), "not-shown" (its design
-    // can't be loaded), and with id null "unreadable": there was no list.
-    problems: () => [...noList ? [noList] : [], ...[...known].flatMap(([id, { problem }]) => (problem ? [{ id, problem }]
-      : unshown.has(id) ? [{ id, problem: 'not-shown', error: unshown.get(id) }] : []))],
+    rev: id => known.get(id)?.rev ?? 0,                        // the number of its last change, also when it's gone
+    // The ones left out, [{ id, rev, problem, error }]: "damaged", "newer" or "refused" (readMade), "not-shown" (its
+    // design can't be loaded), and with id null "unreadable": there was no list. Their files are there: remove and
+    // restore work for them too.
+    problems: () => [...noList ? [noList] : [], ...[...known].flatMap(([id, { rev, problem }]) => (problem ? [{ id, rev, problem }]
+      : unshown.has(id) ? [{ id, rev, problem: 'not-shown', error: unshown.get(id) }] : []))],
     settled,                                                   // resolves once all that was heard of it so far has reached the runtime; never rejects
     save: (id, text, on) => ask(id, host.save(id, text, on)),
-    remove: id => ask(id, host.remove(id)),
-    restore: id => ask(id, host.restore(id)),
+    remove: (id, on = made.rev(id)) => ask(id, host.remove(id, on)),
+    restore: (id, on) => ask(id, host.restore(id, on)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded
     stop() { stopped = true; off?.(); bindings.delete(runtime); },
   };

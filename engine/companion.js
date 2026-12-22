@@ -429,10 +429,11 @@ function roundOf(me, look) {
   return Math.max(500, me.sleeping ? 4000 : 0, 2 * ((bob?.[1] ?? 0) + (cycle ? cycle.every * cycle.variants.length : 0)));
 }
 
-// Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround).
+// Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround): its
+// top, its feet, or its middle, which is the point that stays where it is when something in it stays level.
 function putAt(me, rig, X, Y) {
   const y = Math.round(Y), s = me.s;
-  return { x: Math.round(X), y, pivot: me.rotAround === 'top' ? y + rig.top * s : me.rotAround === 'center' ? y + (rig.top + rig.bottom + 1) * s / 2 : y };
+  return { x: Math.round(X), y, pivot: me.rotAround === 'top' ? y + rig.top * s : me.rotAround === 'center' ? y + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : y };
 }
 
 // Turned more than a quarter turn (hanging upside down), its box is where the turned drawing is
@@ -481,8 +482,13 @@ function drawTurned(layers, at, s, now, look, me, rig) {
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   offCtx.clearRect(0, 0, w, h);
-  paintLayers(offCtx, layers, -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
+  paintLayers(offCtx, layers.filter(l => !l.level), -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
   const ctx = env.ctx;
+  // What stays level ("level" in its body) goes where its middle turns to, upright.
+  for (const { px: upright, level } of layers) if (level) {
+    const cos = Math.cos(me.rot), sin = Math.sin(me.rot), x = level[0] * s, y = at.y + level[1] * s - at.pivot;
+    blit(upright, at.x + x * cos - y * sin - x, at.pivot + x * sin + y * cos - level[1] * s, s, now, look, me.tint, ctx);
+  }
   ctx.save();
   ctx.translate(at.x, at.pivot); ctx.rotate(me.rot); ctx.translate(-at.x, -at.pivot);
   ctx.imageSmoothingEnabled = true;

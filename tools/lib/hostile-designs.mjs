@@ -89,7 +89,7 @@ export const HARMFUL = [
   ['no rows', { 'body.art': [] }, 'drawing'], ['a drawing that is a text', { 'body.art': 'KKKK' }, 'drawing'], ['no body', { body: undefined }, 'drawing'],
   ['rows of different length', { 'body.art': ['KKKK', 'KK', 'KKKK'] }, 'drawing'], ['a drawing of dots', { 'body.art': ['....', '....'] }, 'drawing'], ['too wide', { 'body.art': art(49, 4) }, 'drawing'],
   ['a color that is a number', { 'body.palette.K': 5 }, 'color'], ['a color by name', { 'body.palette.K': 'red' }, 'color'], ['a letter without a color', { 'body.palette.K': undefined }, 'color'],
-  ['nothing to see', { 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
+  ['nothing to see', { 'body.opacity': undefined, 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.opacity': undefined, 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
   ['a player skin\'s plan', { plan: 'player' }, 'plan'], ['too many drawings', { 'body.variants': Object.fromEntries(Array.from({ length: 48 }, (_, i) => [`look${i}`, { art: art(48, 48) }])) }, 'big'],
   // The start, and a frame of everybody's.
   ['an outfit nobody has', { outfits: ['x'] }, ['outfits']], ['a move nobody has', { 'moves.attack': 'nothere' }, []], ['a file outside of the moves', { 'moves.travel': ['../../runtime/clock'] }, ['moves.travel']],

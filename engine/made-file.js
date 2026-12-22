@@ -18,8 +18,19 @@ import { cleanDesign } from './design-check.js';
 import { cleanSource, same } from './made-source.js';
 import { PLANS } from './plans.js';
 
-const FORMAT = 'companion', VERSION = 1;
-const MAX_FILE = 256 * 1024;            // a longer text isn't read
+// The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
+// whether one can be on screen. The desktop app has the same table (KINDS in src-tauri/src/made.rs;
+// desktop/tests/kinds.test.mjs compares them) and leaves files of any other kind alone. This module reads companions.
+export const KINDS = {
+  companion: { version: 1, onScreen: true },
+  'companion-skin': { version: 1, onScreen: false },
+  'companion-animation': { version: 1, onScreen: false },
+};
+// How long a file may be, how many there may be, and how long all of them together: in bytes of UTF-8 (bytesIn).
+export const LIMITS = { file: 256 * 1024, count: 200, together: 16 * 1024 * 1024 };
+export const bytesIn = text => new TextEncoder().encode(text).length;
+
+const FORMAT = 'companion', VERSION = KINDS[FORMAT].version;
 const GROUP = 'Yours';                  // where the menu lists every made companion
 // The newest import this version knows ("by" in a source): SKIN_BY in maker/skin/index.js.
 const SOURCE_BY = 1;
@@ -44,6 +55,18 @@ export function writeMade({ design, source = null }) {
 
 // ---------- reading ----------
 
+// Whether this is a version: a whole number from 1 on. One too high to count with (1e400) is one too.
+const wholeFromOne = version => typeof version === 'number' && version >= 1 && (Number.isInteger(version) || version === Infinity);
+
+// The kind of file a text says it is, known here or not, or null when it's none (as `examine` in made.rs).
+export function kindOf(text) {
+  let file;
+  try { file = JSON.parse(text); } catch { return null; }
+  return isObject(file) && typeof file.format === 'string' && /^[a-z-]{1,32}$/.test(file.format) && wholeFromOne(file.version) ? file.format : null;
+}
+// (One that says nothing of the kind counts as a companion that is damaged.)
+export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
+
 // text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
@@ -59,11 +82,11 @@ export function readMade(text, options) {
   try { return read(text, options); } catch { return { problem: 'refused' }; }
 }
 function read(text, { id, source: wanted = false } = {}) {
-  if (typeof text !== 'string' || text.length > MAX_FILE) return { problem: 'damaged' };
+  if (typeof text !== 'string' || text.length > LIMITS.file || bytesIn(text) > LIMITS.file) return { problem: 'damaged' };
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
-  if (file.version !== VERSION) return { problem: Number.isInteger(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
+  if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
   const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
   if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };

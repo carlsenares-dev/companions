@@ -151,6 +151,22 @@ test('each deleted one has its own Undo in its place, and one that fails leaves 
   assert.deepEqual([m.rows(), m.shown], [[['a', 'No.']], ['b', 'c']]);
 });
 
+test('an Undo brings back what its own delete took away, also when it is tried again', async t => {
+  const asked = [], numbers = { a: 7, b: 9 };
+  const m = start(t, {
+    remove: async id => { m.gone(id); return { id, rev: numbers[id] }; },
+    restore: async (id, rev) => { asked.push([id, rev]); return asked.length === 1 ? { refused: { code: 'not-restored', text: 'No.' } } : m.on(id); },
+  });
+  for (const id of ['a', 'b']) { m.on(id); await m.remove(id); }
+  for (const id of ['a', 'a', 'b']) await m.undo(id);
+  assert.deepEqual(asked, [['a', 7], ['a', 7], ['b', 9]]);
+  // Deleted once more, it is another deletion.
+  numbers.a = 12;
+  await m.remove('a');
+  await m.undo('a');
+  assert.deepEqual(asked.at(-1), ['a', 12]);
+});
+
 test('one that can not be brought back says so in its row, without an Undo that can not work', async t => {
   const m = start(t, { restore: async () => ({ refused: { code: 'gone', text: 'Gone.' } }) });
   m.on('a', 'Nova');

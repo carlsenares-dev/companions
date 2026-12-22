@@ -85,6 +85,15 @@ export const wayBack = spot => spot && { ...spot, back: true };
 // One of its own ways to travel, with the pictures somebody drew for it in the air, if there are any (plays.js).
 export const ownTrip = (way, spot, g, from) => flying(g.me, () => ability(way).travel(spot, g, from));
 
+// For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
+// to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
+// seen (the runtime's groundGone).
+export function goalOrShow(me, spot) {
+  const at = spotPoint(me, spot);
+  if (!at) me.alpha = 1;
+  return at;
+}
+
 // The general ways and how likely each is, going up, down or across. The order is also the order
 // a companion prefers them in (generalWay).
 const GENERAL_WAYS = {

@@ -140,9 +140,10 @@ test('one page adds, changes, deletes, undoes: the same whenever each change is 
     is('Kim'); await told(0); is('Kim');
     assert.deepEqual(await made.change(id, { name: 'Ada' }), { id });
     is('Ada'); await told(1); is('Ada');
-    assert.deepEqual(await made.remove(id), { id });
+    const gone = await made.remove(id);
+    assert.deepEqual(gone, { id, rev: 3 });
     is(null); await told(2); is(null);
-    assert.deepEqual(await made.restore(id), { id, onScreen: true });
+    assert.deepEqual(await made.restore(id, gone.rev), { id, onScreen: true });
     is('Ada'); await told(3); is('Ada');
     assert.deepEqual([all.length, readMade(await textIn(kept, id)).design.name], [4, 'Ada']);
     n++;
@@ -181,31 +182,50 @@ both('both change something else about it: both changes are kept', async ({ a, b
   await end('Ada', 'slim');
 });
 both('deleted by one while the other changes it: it stays deleted, until it is brought back', async ({ a, b, id, end }) => {
-  a.meanwhile('save', async () => assert.deepEqual(await b.made.remove(id), { id }));
+  let gone;
+  a.meanwhile('save', async () => { gone = await b.made.remove(id); assert.equal(gone.id, id); });
   refused(await a.made.change(id, { name: 'Ada' }), 'gone');
   await end(null);
-  assert.deepEqual(await b.made.restore(id), { id, onScreen: false });
+  assert.deepEqual(await b.made.restore(id, gone.rev), { id, onScreen: false });
   await end('Kim');
 });
 both('deleted and brought back by one while the other changes it: the change is made on what is back', async ({ a, b, id, end }) => {
-  a.meanwhile('save', async () => { await b.made.remove(id); await b.made.restore(id); });
+  a.meanwhile('save', async () => b.made.restore(id, (await b.made.remove(id)).rev));
   assert.deepEqual(await a.made.change(id, { name: 'Ada' }), { id });
   await end('Ada');
 });
 both('deleted by both: once, and either Undo finds it', async ({ a, b, id, end }) => {
-  a.meanwhile('remove', () => b.made.remove(id));
-  assert.deepEqual(await quietly(() => a.made.remove(id)), { id });
+  let first;
+  a.meanwhile('remove', async () => { first = await b.made.remove(id); });
+  const second = await quietly(() => a.made.remove(id));
+  assert.deepEqual([first.id, second], [id, first], 'both know the one deletion');
   await end(null);
-  assert.deepEqual(await a.made.restore(id), { id, onScreen: true });
-  assert.equal((await b.made.restore(id)).id, id);
+  assert.deepEqual(await a.made.restore(id, second.rev), { id, onScreen: true });
+  assert.equal((await b.made.restore(id, first.rev)).id, id);
   await end('Kim');
 });
-both('an Undo brings back what was deleted, not what this page knew of it', async ({ a, b, id, end }) => {
+both('changed by one while the other deletes it: it stays, and the next delete and its Undo are about what is kept now', async ({ a, b, id, end }) => {
   a.meanwhile('remove', () => b.made.change(id, { name: 'Ada' }));
-  assert.deepEqual(await a.made.remove(id), { id });
-  await end(null);
-  assert.deepEqual(await a.made.restore(id), { id, onScreen: true });
+  refused(await quietly(() => a.made.remove(id)), 'not-deleted');
   await end('Ada');
+  const gone = await a.made.remove(id);
+  assert.equal(gone.id, id);
+  await end(null);
+  assert.deepEqual(await a.made.restore(id, gone.rev), { id, onScreen: true });
+  await end('Ada');
+});
+both('deleted, brought back and deleted again: an Undo is for its own deletion only', async ({ a, b, id, end }) => {
+  const first = await a.made.remove(id);
+  await b.files.settled(id);
+  await b.files.restore(id, first.rev);
+  await b.files.settled(id);
+  const second = await b.made.remove(id);
+  assert.ok(second.rev > first.rev);
+  await end(null);
+  refused(await quietly(() => a.made.restore(id, first.rev)), 'gone');
+  await end(null);
+  assert.equal((await b.made.restore(id, second.rev)).id, id);
+  await end('Kim');
 });
 both('one that can not be shown is taken back, unless somebody has changed or deleted it since', async ({ a, b, id, end }) => {
   a.runtime.refuses.add('Broken');

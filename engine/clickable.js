@@ -11,18 +11,17 @@
 // goes under a still cursor would flicker. While a companion stays in its place, a cell goes on taking clicks for a
 // while after it was last seen (`hold`), unless nothing near it shows any more.
 
+import { opaque } from './color.js';
 import { colorOf } from './pixels.js';
 
 const N = 160;                // cells to a side of the grid: 160 squares from its feet to every side, further out nothing takes clicks
-const SEEN = 64;              // how opaque a square is, of 255, that can be seen
+export const SEEN = 64;       // how opaque a square is, of 255, that can be seen
 const GAP = 3, GAP_PX = 12;   // the widest gap that is closed: so many cells (8 squares), or so many pixels on the screen if that's more
 const MOST = 24;              // rectangles for one companion: the largest stay
 const ROOM = 4;               // pixels on the screen
 const NEAR = 4;               // a cell seen a moment ago takes clicks no further than so many cells from what is seen now
 
 const grid = new Uint8Array(N * N);   // 1: seen now, 2: a little ago, or in a gap. Empty between two companions
-// (All colors a companion is drawn in are hex.)
-const opaque = color => (color.length === 9 ? parseInt(color.slice(7), 16) : 255);
 
 // What takes clicks of a companion drawn with these squares ([column, row, tag]) at `place`:
 //   x, y    where its own (0, 0) was put on the screen, and `lift` how many squares further down it was drawn than that (its bob)

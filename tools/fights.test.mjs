@@ -160,3 +160,28 @@ for (const [name, ...sizes] of [['covers it', 4], ['covers a bigger one', 3, 7]]
   }, ...sizes);
   assert.ok(high !== null, 'it came down over the pest');
 });
+
+// A real duel in which nobody gets beaten: how many blows of each attack of `id` land on the other one.
+async function blowsOf(id, foe = 'bit') {
+  const attacks = new Map();
+  await play([id, foe], [130, 160], ([a, b]) => {
+    const over = fights.duel(a, b, { hits: [99, 99], ledges: () => [FLOOR] }), duel = fights.duelOn(), hit = b.me;
+    let tint = hit.tint;
+    // (Whoever is hit lights up, once for every blow that lands.)
+    Object.defineProperty(hit, 'tint', { configurable: true, enumerable: true, get: () => tint, set(v) {
+      tint = v;
+      const S = v && duel.f.get(a.me).attack;
+      if (S) attacks.set(S, (attacks.get(S) || 0) + 1);
+    } });
+    return over;
+  });
+  return [...attacks.values()];
+}
+
+test('one that is knocked flying in a duel is hit once, not again as it comes down', async () => {
+  const throwers = ['goldfish', 'mantis-shrimp', 'ahuizotl', 'bee', 'cow', 'hedgehog', 'odd-sock', 'coffee', 'yoyo'];
+  for (const id of throwers) {
+    const blows = await blowsOf(id);
+    assert.ok(blows.length > 0 && blows.every(n => n === 1), `${id}: its attacks that hit land ${blows.join(', ') || 'no'} blows`);
+  }
+});

@@ -24,7 +24,7 @@ export function createMadeMenu(ctx) {
     draft: null,                             // { id, box }: its eyes, changed but not kept yet
     asked: null,                             // { id, bytes }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
-    deleted: new Map(),                      // id -> { id, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
+    deleted: new Map(),                      // id -> { id, rev, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
   };
   const nameOf = id => companionName(all[id].design), isOn = id => runtime.getOptions().companions.includes(id);
 
@@ -175,15 +175,15 @@ export function createMadeMenu(ctx) {
     const answer = await made.remove(id);
     removing.delete(id);
     if (answer.refused) { changed(id, answer); return; }
-    offerBack({ id, name, wasOn, failed: null });
+    offerBack({ id, rev: answer.rev, name, wasOn, failed: null });
     ctx.leavePage(id);                       // (to the row with Undo)
     if (byKey) ctx.focus(`undo:${id}`);
   });
   function offerBack(gone) {
-    const { id, name, wasOn, failed, over } = gone;
+    const { id, rev, name, wasOn, failed, over } = gone;
     state.deleted.set(id, gone);
     undo.offer(`deleted:${id}`, failed ?? t('made.deleted', { name }), over ? null : during(async () => {
-      const back = await made.restore(id);
+      const back = await made.restore(id, rev);
       if (back.refused) {                    // its row says so, and Undo can be tried again unless there is nothing to bring back
         const over = back.refused.code === 'gone';
         offerBack({ ...gone, failed: back.refused.text, over });

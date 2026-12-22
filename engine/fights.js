@@ -246,6 +246,8 @@ function standIn(D, A, B) {
     get alive() { return alive; },
     set alive(v) { if (v || !alive) return; alive = false; blow(true); },
     die() { S.struck = true; },
+    // Over without another blow: it comes down from a throw that hit it as it began (knockback.js).
+    down() { alive = false; },
   };
   return S;
 }

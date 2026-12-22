@@ -8,7 +8,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { cleanDesign, DesignError, LIMITS, NAMES, NEEDS, COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS } from '../engine/design-check.js';
 import { MADE_MOVES, MADE_DEFAULTS } from '../engine/made-moves.js';
 import { ACTIONS } from '../engine/catalog.js';
+import { clickable } from '../engine/clickable.js';
 import { OUTFITS } from '../engine/outfits.js';
+import { lookFor } from '../engine/skins.js';
 import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, WALK, art, change, frozen, get, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
 
 const companions = new URL('../companions/', import.meta.url);
@@ -32,10 +34,20 @@ test('every design of ours comes out as it is, without a note', () => {
 test('one of ours, cleaned as if somebody had made it, is clean', () => {
   for (const design of ours) {
     let once;
-    try { once = clean(design).design; } catch (e) { assert.ok(e instanceof DesignError, `${design.id}: ${e.stack}`); continue; }   // (Clawd has no drawing, one uses Greek letters)
+    try { once = clean(design).design; } catch (e) { assert.ok(e instanceof DesignError, `${design.id}: ${e.stack}`); continue; }   // (Clawd has no drawing, two use letters only ours have, one has too many drawings)
     const { design: twice, notes } = clean(once);
     assert.deepEqual([twice, notes], [once, []], design.id);
   }
+});
+
+test('what only our own designs can have: signs as letters, a part that stays level, more drawings than a file may hold', () => {
+  const design = plain(), look = design.body.art, letter = look.join('').match(/[^.]/)[0], signs = look.map(row => row.replaceAll(letter, '['));
+  refuses({ ...design, body: { ...design.body, art: signs, palette: { ...design.body.palette, '[': '#112233' } } }, 'drawing');
+  const level = { at: [1, 1], turns: [letter] }, one = { ...design, body: { ...design.body, level } };
+  assert.deepEqual([clean(one).design.body.level, cleanDesign(one, { made: false }).design.body.level], [undefined, level]);
+  const many = { ...design, skins: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`s${i}`, { label: 'S', body: { variants: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`l${k}`, { art: look.map(row => row) }])) } }])) };
+  refuses(many, 'big');
+  assert.deepEqual(cleanDesign(many, { made: false }).notes, []);
 });
 
 test('nothing that comes out belongs to what went in', () => {
@@ -470,13 +482,39 @@ for (const [how, more] of Object.entries(hiding)) test(`a picture that can vanis
   assert.deepEqual([kept(vanishes, {}, worn), kept(stays, {}, worn)], [0, steady], 'in a skin');
 });
 
+// All of the picture is q, and what `more` and `skins` add decides how opaque that is drawn.
+const keeps = (more, skins) => {
+  const design = playing('attack', 'side', [10, 10], { letter: 'q', more: { palette: HIDES, eyes: NONE_DRAWN, ...more }, skins });
+  return (clean(design).design.plays?.length ?? 0) === 1;
+};
+const fades = { label: 'Fades', body: { blink: { letter: 'q', off: 't', period: 10000 } } };
+
+test('a see-through letter that a shared skin leaves as it is hides a picture there, one that it colors does not', () => {
+  assert.equal(keeps({}, { red: fades }), true, 'red paints it');
+  assert.equal(keeps({ keep: ['t'] }, { red: fades }), false, 'every skin keeps it');
+  assert.equal(keeps({ paint: ['K', 'q'] }, { red: fades }), false, 'it is not among what is painted');
+});
+
+test('a picture shows if it is opaque enough to be clicked', () => {
+  const place = { x: 0, y: 0, lift: 0, s: 4, rot: 0, pivot: 0, floor: Infinity, reach: Infinity, hold: 0 }, shown = [0.1, 0.2, 0.24, 0.25, 0.26, 0.8, 1];
+  const clicked = q => clickable([[0, 0, '@q']], lookFor(plain({ more: { palette: HIDES, opacity: { q } } })), 0, place).parts.length > 0;
+  assert.deepEqual(shown.map(q => keeps({ opacity: { q } })), shown.map(clicked));
+  assert.deepEqual(shown.map(clicked), [false, false, false, true, true, true, true]);
+  assert.deepEqual([keeps({}, { mist: { label: 'Mist', opacity: { q: 0.2 } } }), keeps({ opacity: { q: 0.2 } }, { solid: { label: 'Solid', opacity: {} } })], [false, false], 'in the design and in each skin');
+});
+
+test('how opaque a letter is said to be counts in place of what its own color says', () => {
+  assert.equal(keeps({ blink: fades.body.blink }), false);
+  assert.equal(keeps({ blink: fades.body.blink, opacity: { t: 0.8 } }), true);
+});
+
 test('one of ours keeps its own drawing as a picture, whatever its eyes and lights do', () => {
   let some = 0;
   for (const { plan, ...design } of ours) {
     if (!design.body.art) continue;
     const look = 'my-000000000001-0', body = { ...design.body, variants: { ...design.body.variants, [look]: { art: design.body.art, arms: false, legs: [], hanging: false } } };
     let got;
-    try { got = clean({ ...design, body, plays: [{ id: look.slice(0, -2), label: 'One', as: 'sleep', view: 'front', steps: [[look, 100]] }] }).design; } catch (e) { assert.equal(e.code, 'drawing', design.id); continue; }
+    try { got = clean({ ...design, body, plays: [{ id: look.slice(0, -2), label: 'One', as: 'sleep', view: 'front', steps: [[look, 100]] }] }).design; } catch (e) { assert.ok(['drawing', 'big'].includes(e.code), `${design.id}: ${e.stack}`); continue; }
     assert.equal(got.plays?.length, 1, design.id);
     some++;
   }

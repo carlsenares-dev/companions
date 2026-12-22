@@ -24,6 +24,8 @@ import { MADE_MOVES, MADE_DEFAULTS } from './made-moves.js';
 import { isPicture, roundMs } from './play-pictures.js';
 import { cleanName, isMadeId } from './made-file.js';
 import { armOf, armsKind, eachArm, fitsArm } from './arms.js';
+import { SEEN } from './clickable.js';
+import { lookFor } from './skins.js';
 
 export class DesignError extends Error {
   constructor(code, message) { super(message); this.name = 'DesignError'; this.code = code; }
@@ -32,7 +34,7 @@ export class DesignError extends Error {
 // ---------- how much there may be ----------
 export const LIMITS = {
   notes: 50,
-  drawings: 128, cells: 100000,   // in the whole design, its skins' too
+  drawings: 128, cells: 100000,   // in the whole design, its skins' too (ours can have more)
   side: 48,                       // a drawing's width and height
   looks: 48, skins: 24, letters: 256, items: 8,
   plays: 16, pictures: 24,        // animations of its own, and the pictures of one; those are looks too, and count as such
@@ -66,10 +68,10 @@ export const NAMES = {
 const LIMBS = ['arms', 'hands', 'legs', 'feet', 'armsR', 'handsR'];   // the colors of limbs, beside the letters (arms.js: the right arm's own)
 
 // ---------- letters, keys, colors ----------
-// By their code: 1 for a letter a color can have, 2 for one only our own designs may use (Greek).
+// By their code: 1 for a letter a color can have, 2 for one only our own designs may use (Greek, some signs).
 const LETTERS = new Uint8Array(0x3CA);
 for (const [from, to, kind] of [[0x30, 0x39, 1], [0x41, 0x5A, 1], [0x61, 0x7A, 1], [0xC0, 0x24F, 1], [0x391, 0x3C9, 2]]) LETTERS.fill(kind, from, to + 1);
-LETTERS[0xD7] = LETTERS[0xF7] = 0;                                              // (the signs × and ÷)
+for (const sign of '×÷[]{}') LETTERS[sign.charCodeAt(0)] = 2;
 // For whoever gives a drawing's colors their letters. All that a made companion can have: 0-9, A-Z, a-z and
 // U+00C0 to U+024F. The last 16 are kept for moves and plans, so leave them out, and any a move reads.
 export const COLOR_LETTERS = Array.from(LETTERS, (kind, code) => (kind === 1 ? String.fromCharCode(code) : '')).join('');
@@ -209,7 +211,7 @@ const object = (table, { drawn = false, then } = {}) => {
 // aren't empty), count (letter -> how often) }, or null if it isn't a drawing.
 const tally = new Uint16Array(LETTERS.length);
 function spend(cells, c) {
-  if (c.free) return;                                                            // (see cleanPlays)
+  if (c.free || !c.made) return;                                                 // (free: see cleanPlays)
   if (++c.drawings > LIMITS.drawings || (c.cells += cells) > LIMITS.cells) throw new DesignError('big', 'Too many drawings, or too much in them');
 }
 function readDrawing(rows, c) {
@@ -309,7 +311,7 @@ const SIDE = object({
   back: part(object({ col: need(COL), rows: need(row(ROW, ROW)) })), behind: part(PATCHES(4)), sized: part(SIZED), variants: part(looks(SIDE_LOOK)),
   tail: part(object({ at: need(POINT), art: need(TAIL_ART), angle: DEGREES, tip: object({ art: need(TAIL_ART), angle: DEGREES }) })),
   hanging: part(object({ parts: HANGING })),
-  left: part(object({ art: core(ART), behind: PATCHES(4), hanging: object({ parts: HANGING }), arm: LIMB_ART, leg: LIMB_ART, sized: SIZED, variants: looks(SIDE_LOOK) })),
+  left: part(object({ art: core(ART), eyes: ours(EYE_PLACES), behind: PATCHES(4), hanging: object({ parts: HANGING }), arm: LIMB_ART, leg: LIMB_ART, sized: SIZED, variants: looks(SIDE_LOOK) })),
   ...points('basket', 'bell', 'bells', 'chimney', 'horn', 'jets', 'lunge', 'mouth', 'mouths', 'nose', 'paws', 'sack', 'shield', 'snakes', 'stem', 'tips', 'tongue', 'wick'), belt: ours(ROW),
 }, { drawn: true, then: fitSide });
 const AURA = some(object({
@@ -332,6 +334,7 @@ const BODY = object({
   reads: part(readable), hands: part(object({ at: need(row(COL, ROW)), letter: need(letter), hour: need(number(1, 24)), minute: need(number(1, 24)) })),
   flicker: part(object({ every: need(number(60, 2000)), frames: need(list(SWAP, 32, 1)) })),
   blink: part(object({ letter: need(letter), off: need(letter), period: need(number(200, 10000)) })), aura: part(AURA),
+  level: ours(object({ at: need(row(COL, ROW)), turns: need(list(letter, 16, 1)) })),
   mane: ours(letters), heads: ours(map(isKey, list(POINT, 8), 8)), edges: ours(EDGES()), glass: ours(row(ROW, ROW, ROW, ROW)),
   gold: ours(object({ as: letter, ...Object.fromEntries(['tl', 'tr', 'bl', 'br'].map(corner => [corner, list(letter, 8)])) })),
   ...points('basket', 'beak', 'bell', 'bells', 'blowhole', 'cargo', 'chimney', 'gill', 'horn', 'jets', 'mouth', 'mouths', 'nose', 'paws', 'sack', 'seal', 'snakes', 'stem', 'tips', 'wick'), belt: ours(ROW),
@@ -662,13 +665,11 @@ function colorsOf(body) {
 }
 const keysOf = value => (isObject(value) && Object.keys(value).length <= LIMITS.items ? Object.keys(value).filter(isKey) : []);
 
-// Whether there is anything to see: four squares of the drawing that aren't (nearly) see-through.
+// Whether there is anything to see: four squares of the drawing that can be clicked, too (clickable.js), in a look of it
+// (lookFor in skins.js: nothing here works out a color by itself).
 // as: what a letter can be drawn as (drawnAs), where that counts. A square is seen if it is in all of these.
-function shows(art, colorOf, opacity, c, as = letter => [letter]) {
-  const visible = ch => {
-    const hex = colorOf(ch) || '#00000000';
-    return (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255) * (opacity && Object.hasOwn(opacity, ch) ? opacity[ch] : 1) >= 40;
-  };
+function shows(art, look, c, as = letter => [letter]) {
+  const visible = ch => look.faintest('@' + ch) >= SEEN;
   let seen = 0;
   for (const [ch, n] of c.drawing(art).count) { const all = as(ch); if (all.length && all.every(visible)) seen += n; }
   return seen >= 4;
@@ -721,8 +722,8 @@ function cleanBody(input, c) {
   const body = settle(start, c);
   if (body === WRONG) throw new DesignError('drawing', 'Its body can\'t be read');
   if (!made) return body;
-  if (!shows(body.art, ch => c.colors.get(ch), body.opacity, c)) throw new DesignError('drawing', 'There is nothing to see of it');
   body.eyes ??= { style: 'none', at: [] };
+  if (!shows(body.art, lookFor({ body }), c)) throw new DesignError('drawing', 'There is nothing to see of it');
   return body;
 }
 
@@ -807,19 +808,19 @@ function cleanSkin(input, key, { body: base, items, moves, shapes }, rest, c) {
   }
   if (!c.made) return { skin, turn: 0 };
 
-  const { colors } = c, known = ch => skin.colors?.[ch] ?? (shared && key !== 'original' ? '#000000' : colors.get(ch));
-  if (!shows(body.art, known, skin.opacity || base.opacity, c)) return WRONG;
+  const look = lookFor({ body: base, items, skins: { [key]: skin } }, key);
+  if (!shows(body.art, look, c)) return WRONG;
   if ([moves.walk, moves.hop, moves.sleep, moves.attack, moves.pointer, ...(moves.travel || []), ...(moves.idle || [])].some(id => id && !hasNeeds(id, body))) return WRONG;
   const { most, turn, picture } = countSquares(body, { base, shapes, extra: skin.extra, items: { ...items, ...skin.items }, weapon: moves.weapon }, c);
   if (most > LIMITS.squares || turn > rest) return null;
-  const has = drawn(picture, known, skin.opacity || base.opacity, body, c);
+  const has = drawn(picture, look, body, c);
   return { skin, turn, draws: one => !!(one.play.view === 'side' ? skin.body?.side : skin.body)?.variants || has(one) };
 }
 // Whether there is something to see in each picture of a play all the while it shows (a nap has its eyes shut), and not
 // too much to draw at once.
-function drawn(picture, colorOf, opacity, body, c) {
+function drawn(picture, look, body, c) {
   const as = drawnAs(body);
-  return ({ play, looks }) => Object.values(looks).every(look => shows(look.art, colorOf, opacity, c, as) && picture(look, play.view) <= LIMITS.squares);
+  return ({ play, looks }) => Object.values(looks).every(one => shows(one.art, look, c, as) && picture(one, play.view) <= LIMITS.squares);
 }
 
 // ---------- all of it ----------
@@ -863,8 +864,7 @@ export function cleanDesign(input, { made = true } = {}) {
     const shared = turn * NAMES.shared.length;
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
     plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
-    const { colors } = c;
-    seen.push(drawn(picture, ch => colors.get(ch), body.opacity, body, c));
+    seen.push(drawn(picture, lookFor({ body }), body, c));
   }
 
   if (Object.hasOwn(input, 'skins')) {

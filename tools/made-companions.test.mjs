@@ -160,8 +160,8 @@ test('put on screen by a host that can not save it: the answer says that it is t
   const { id, ...rest } = await made.addSkin(pngs.gardener, 'nova.png');
   assert.deepEqual(rest, { onScreen: true, unsaved: true });
   refused(await made.setOnScreen(id, true), 'on-not-saved');
-  await made.remove(id);
-  assert.deepEqual(await made.restore(id), { id, onScreen: true, unsaved: true });
+  const { rev } = await made.remove(id);
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: true, unsaved: true });
   refused(await made.setOnScreen(id, false), 'not-on-screen');
   back();
   assert.deepEqual(await made.setOnScreen(id, true), { id, onScreen: true });
@@ -184,9 +184,10 @@ test('fifty at most, also when several come at once', async () => {
   refused(await made.addSkin(pngs.gardener, 'nova.png'), 'too-many');
   assert.equal(ids().length, 50);
   const { id } = answers.find(a => a.id);
-  await made.remove(id);
+  const { rev } = await made.remove(id);
   await add();
-  refused(await made.restore(id), 'too-many');
+  refused(await made.addSkin(pngs.gardener, 'nova.png'), 'too-many');
+  assert.equal((await made.restore(id, rev)).id, id, 'an Undo is not one more: only the limit of the files is in its way');
 });
 
 test('every reason a skin is refused for has its words in the menu', async () => {
@@ -329,8 +330,8 @@ test('a file from a newer version runs, and is never written over', async () => 
   assert.equal(made.get(id).locked, true);
   for (const answer of [await made.change(id, { name: 'Ada' }), await made.useFile(id, pngs.courier)]) refused(answer, 'newer');
   assert.equal((await files())[id], text);
-  assert.deepEqual(await made.remove(id), { id });
-  assert.ok((await made.restore(id)).id);
+  const { rev } = await made.remove(id);
+  assert.ok((await made.restore(id, rev)).id);
   assert.equal((await files())[id], text);
 });
 
@@ -359,7 +360,8 @@ test('one that was drawn comes on screen, keeps its drawing when it gets a name,
   refused(await made.change(id, { eyes: 'none' }), 'failed');
   refused(await made.useFile(id, pngs.keeper), 'failed');
   assert.equal((await files())[id], text);
-  assert.deepEqual([await made.remove(id), await made.restore(id)].map(answer => answer.id), [id, id]);
+  const gone = await made.remove(id);
+  assert.deepEqual([gone.id, (await made.restore(id, gone.rev)).id], [id, id]);
   assert.deepEqual((await kept(id)).source, source);
 });
 
@@ -379,9 +381,10 @@ test('what its picture says is found again after a start', async () => {
 test('a delete and its undo bring everything back', async () => {
   const id = await add(), text = (await files())[id];
   live.runtime.setCompanion(id, { outfit: { head: 'tophat' }, does: { 'dance.wave': false } });
-  assert.deepEqual(await made.remove(id), { id });
+  const { rev, ...gone } = await made.remove(id);
+  assert.deepEqual([gone, rev], [{ id }, (await host.kept.list()).rev], 'with its number, for the Undo');
   assert.deepEqual([ids(), await files(), made.isMade(id), made.get(id)], [[], {}, false, null]);
-  assert.deepEqual(await made.restore(id), { id, onScreen: true });
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: true });
   assert.equal((await files())[id], text);
   assert.ok(isOn(id));
   assert.equal(live.runtime.getCompanion(id).outfit.head, 'tophat');
@@ -391,8 +394,8 @@ test('a delete and its undo bring everything back', async () => {
 test('one that was off comes back off', async () => {
   const id = await add();
   await made.setOnScreen(id, false);
-  await made.remove(id);
-  assert.deepEqual(await made.restore(id), { id, onScreen: false });
+  const { rev } = await made.remove(id);
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: false });
   assert.ok(live.all[id] && !isOn(id));
 });
 
@@ -401,14 +404,14 @@ test('a delete or an undo that fails', async () => {
   fails.remove = 1;
   refused(await made.remove(id), 'not-deleted');
   assert.ok(isOn(id) && (await files())[id]);
-  await made.remove(id);
+  const { rev } = await made.remove(id);
   fails.restore = 1;
-  refused(await made.restore(id), 'not-restored');
+  refused(await made.restore(id, rev), 'not-restored');
   assert.deepEqual(ids(), []);
-  assert.deepEqual(await made.restore(id), { id, onScreen: true }, 'it can be tried again');
-  await made.remove(id);
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: true }, 'it can be tried again');
+  const again = await made.remove(id);
   fails.setOnScreen = 1;
-  assert.deepEqual(await made.restore(id), { id, onScreen: false });
+  assert.deepEqual(await made.restore(id, again.rev), { id, onScreen: false });
 });
 
 test('nothing is saved after a delete: a change under way ends first, later ones find nothing', async () => {
@@ -416,11 +419,13 @@ test('nothing is saved after a delete: a change under way ends first, later ones
   let go;
   host.waits.save = new Promise(done => { go = done; });
   calls = [];
-  const change = made.change(id, { name: 'Ada' }), gone = made.remove(id), late = made.change(id, { arms: 'slim' }), back = made.restore(id), after = made.change(id, { arms: 'wide' });
+  const change = made.change(id, { name: 'Ada' }), gone = made.remove(id), late = made.change(id, { arms: 'slim' });
   await live.until(() => calls.length);
   go();
-  assert.deepEqual([await change, await gone], [{ id }, { id }]);
+  const { rev } = await gone;
+  assert.deepEqual([await change, await gone], [{ id }, { id, rev }]);
   refused(await late, 'gone');
+  const back = made.restore(id, rev), after = made.change(id, { arms: 'wide' });
   assert.equal((await back).id, id);
   assert.deepEqual(await after, { id });
   assert.deepEqual(calls.map(([name]) => name), ['save', 'remove', 'restore', 'setOnScreen', 'save']);
@@ -430,9 +435,9 @@ test('nothing is saved after a delete: a change under way ends first, later ones
 
 test('back, only the list of who is on screen was not saved: it is back', async () => {
   const id = await add(), { restore } = host.kept;
-  await made.remove(id);
-  host.restore = async id => { throw Object.assign(new Error('no room'), { code: 'list-not-saved', now: await restore(id) }); };
-  assert.deepEqual(await made.restore(id), { id, onScreen: true });
+  const { rev } = await made.remove(id);
+  host.restore = async (...args) => { throw Object.assign(new Error('no room'), { code: 'list-not-saved', now: await restore(...args) }); };
+  assert.deepEqual(await made.restore(id, rev), { id, onScreen: true });
   assert.ok(isOn(id) && (await files())[id]);
 });
 
@@ -450,7 +455,7 @@ test('files that come, change and go from elsewhere are followed', async () => {
   assert.deepEqual(live.changes, [], 'the same file changes nothing');
   await keep(id, writeMade({ design: { ...design, id, name: 'Ada' }, source }));
   assert.ok(await live.until(() => live.all[id].design.name === 'Ada'));
-  await host.kept.remove(id);
+  await host.kept.remove(id, bindMade(live.runtime, host).rev(id));
   assert.ok(await live.until(() => !live.all[id]));
 });
 
@@ -478,6 +483,48 @@ test('at the start, files that can not be used are named and the others come', a
   heard[0]({ id: wrong, rev: 10, text: text(wrong) });
   assert.ok(await live.until(() => live.all[wrong]));
   assert.equal(bound.problems().some(({ id }) => id === wrong), false);
+});
+
+test('a file of another kind is no companion: not shown, not counted, and nothing is said about it', async () => {
+  const { design, source } = await openSkin(pngs.keeper), bound = bindMade(live.runtime, host), text = id => writeMade({ design: { ...design, id, name: 'Kim' }, source });
+  const others = ['companion-skin', 'companion-animation', 'companion-song'].map(format => JSON.stringify({ format, version: 1, design: { ...design, name: 'No' }, for: 'bit' }));
+  for (const other of others) await keep(newMadeId(), other);
+  assert.deepEqual([ids(), bound.all(), bound.problems(), made.problems()], [[], [], [], []]);
+  // It can come in the place of a companion, and the other way round.
+  const id = await add();
+  await keep(id, others[0]);
+  await bound.settled(id);
+  assert.deepEqual([ids(), made.isMade(id), made.problems()], [[], false, []]);
+  await keep(id, text(id));
+  await bound.settled(id);
+  assert.deepEqual([ids(), nameOf(id), made.isMade(id)], [[id], 'Kim', true]);
+  // None of its text is lost by that: it can be deleted and brought back like any other.
+  await keep(id, others[1]);
+  const rev = await bound.remove(id);
+  assert.equal((await files())[id], undefined);
+  await bound.restore(id, rev);
+  assert.deepEqual([(await files())[id], bound.problems()], [others[1], []]);
+  // What says no kind is damaged, and that is said.
+  const broken = newMadeId();
+  await keep(broken, '{ "format": "Companion", "version": 1 }');
+  assert.deepEqual(bound.problems().map(({ id, problem }) => [id, problem]), [[broken, 'damaged']]);
+});
+
+test('a companion that can not be used is named with its number, and can be deleted and brought back', async () => {
+  const bound = bindMade(live.runtime, host);
+  for (const text of ['{ "format": "companion", "version": 1 }', '{ "format": "companion", "version": 1, "design": { "hello": 1 } }', '{ "format": "companion", "version": 2 }']) {
+    const id = newMadeId(), { rev } = await keep(id, text);
+    const [{ id: named, rev: number }] = bound.problems();
+    assert.deepEqual([named, number], [id, rev], text);
+    await assert.rejects(bound.remove(id, rev - 1), { code: 'changed' });
+    const gone = await bound.remove(id, number);
+    assert.deepEqual([bound.problems(), (await files())[id]], [[], undefined]);
+    await assert.rejects(bound.restore(id), { code: 'changed' }, 'an Undo says which deletion it is for');
+    const back = await bound.restore(id, gone);
+    assert.deepEqual([bound.problems().map(p => [p.id, p.rev]), (await files())[id]], [[[id, back]], text]);
+    // Without a number a delete is about what this page heard last.
+    await bound.remove(id);
+  }
 });
 
 test('ready waits for what was told while the list was read', async () => {
@@ -513,7 +560,7 @@ test('settled: once all that was heard of it so far has reached the runtime', as
   assert.equal(await bound.settled(id).then(() => 'done'), 'done');
   undo();
   assert.deepEqual(bound.problems().map(p => [p.id, p.problem]), [[id, 'not-shown']]);
-  await host.kept.remove(id);
+  await host.kept.remove(id, bindMade(live.runtime, host).rev(id));
   await bound.settled(id);
   assert.equal(live.all[id], undefined);
 });
