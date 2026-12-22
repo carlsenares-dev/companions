@@ -2,6 +2,7 @@
 // node tools/livecheck.mjs [milliseconds=180000] [natural|exercise|contract] [ids]
 // `ids` (comma-separated) puts only those companions on screen, which is much quicker and lighter
 // than everyone; the ones the exercise (check-preview.js) uses by name always come along.
+// Every random number on the page comes from one seed, which it prints: SEED=<that> plays the same again.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -22,7 +23,21 @@ if (only) {
   const exercised = [...script.matchAll(/\ball(?:\.([\w$]+)|\['([\w-]+)'\])/g)].map(m => m[1] || m[2]);
   ids = everyone.filter(id => only.includes(id) || exercised.includes(id));
 }
+const seed = /^\d{1,9}$/.test(process.env.SEED ?? '') ? Number(process.env.SEED) : Math.floor(Math.random() * 1e9);
+// What goes wrong, with where in the code (Chrome's log keeps one line of each message) and for whom.
 const inject = `<script>
+{
+  let a = ${seed};   // mulberry32
+  Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const { error } = console;
+  console.error = (...list) => error.call(console, ...list.map(v => (v instanceof Error ? String(v.stack || v).replaceAll(location.origin, '').replace(/\\s*\\n\\s*/g, ' | ') : v)));
+  const watch = setInterval(() => {
+    const runtime = window.__companion?.runtime;
+    if (!runtime) return;
+    clearInterval(watch);
+    runtime.on('change', change => { if (change.type === 'failed') console.error('TAKEN OFF', change.id); });
+  }, 50);
+}
 addEventListener('error', e => console.error('PAGE ERROR', e.message, e.filename, e.lineno));
 addEventListener('unhandledrejection', e => console.error('PAGE REJECTION', String(e.reason?.stack || e.reason)));
 localStorage.setItem('onScreen', JSON.stringify(${JSON.stringify(ids)}));
@@ -63,7 +78,7 @@ try {
   const failures = consoleLines.filter(l => !/HEARTBEAT|EXERCISE|CONTRACT PASS/.test(l));
   const count = Number(dom.match(/data-on-screen="(\d+)"/)?.[1] ?? 0);
   const passed = mode === 'contract' ? dom.includes('data-check="pass"') : count === ids.length;
-  console.log(`${mode}: ${budget} ms; ${mode === 'contract' ? (passed ? 'contract passed' : 'contract failed') : `${count}/${ids.length} on screen`}`);
+  console.log(`${mode}: ${budget} ms; ${mode === 'contract' ? (passed ? 'contract passed' : 'contract failed') : `${count}/${ids.length} on screen, seed ${seed}`}`);
   console.log(consoleLines.join('\n') || 'no page console output');
   console.log(failures.length ? `${failures.length} page errors` : 'no JavaScript console errors');
   if (!passed || failures.length) { process.exitCode = 1; if (mode === 'contract') console.log(dom.match(/<pre>[\s\S]*?<\/pre>/)?.[0] || dom.slice(-1000)); }
