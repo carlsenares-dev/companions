@@ -3,11 +3,10 @@
 // node --test tools/kept.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, MAX_FILE, writeDraft } from '../engine/made-file.js';
+import { LIMITS, MAX_FILE, MOST_MADE, writeDraft } from '../engine/made-file.js';
 import { emptySource, paint } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
 import { follow } from '../runtime/follow.js';
-import { MOST_MADE } from '../runtime/made.js';
 
 const id = n => `my-${String(n).padStart(12, '0')}`;
 

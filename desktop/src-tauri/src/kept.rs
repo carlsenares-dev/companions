@@ -12,8 +12,6 @@
 //!   never deleted. That is about the folder itself: in `deleted/`, below, a newer version's file can be replaced
 //!   by the next one deleted with its id, and goes after 30 days like any other. Files with other names are none
 //!   of ours.
-//! - One of this version that wasn't loaded at the start (the folder couldn't be listed then, or there were too many
-//!   files) isn't written over either: the first save with its id finds it, and the page gets it instead.
 //! - A deleted one goes to the folder `deleted/` in it, from where `restore` brings it back. If its file was damaged
 //!   or taken away while the app ran, the text in memory goes there: what is deleted can always be brought back. At
 //!   start, those that were deleted more than 30 days ago are removed.
@@ -25,6 +23,10 @@
 //! takes only what has a higher number than what it has. So it doesn't matter in which order an answer and an event
 //! reach it: a long text's event comes well after its short answer. `save` names the number it builds on, and is
 //! refused with `changed` if that isn't the newest.
+//!
+//! Other programs can write there too. So `save` and `delete` look at the file first: when it isn't what was read or
+//! written here last, it is loaded and told as a change like any other, and what was asked for is refused with `changed`.
+//! The same for one that is there and wasn't loaded at the start, because the folder couldn't be listed then.
 //!
 //! Changes come one at a time, and the page is told of each before the next one starts (`tell`). Who holds
 //! `Store::hold` keeps them from coming. The list in memory is locked last and only for a moment.
@@ -43,7 +45,7 @@ use crate::made::{DELETED, KEEP_DELETED, TEMPORARY};
 use crate::settings::{patiently, read_bounded, write_atomic, Log};
 
 /// Its bounds: a file's length in bytes (as in `engine/made-file.js`), and how many files there may be: as many as a
-/// person can add companions (`MOST_MADE` in `runtime/made.js`).
+/// person can add companions (`MOST_MADE` in `engine/made-file.js`).
 pub const MAX_FILE: usize = 256 * 1024;
 pub const MAX_COUNT: usize = 50;
 
@@ -186,6 +188,11 @@ impl Files {
     fn rev_of(&self, id: &str) -> u64 {
         self.revs.get(id).copied().unwrap_or(0)
     }
+
+    /// Whether its file was not read at the start because there was no room for it.
+    fn had_no_room(&self, id: &Id) -> bool {
+        self.problems.iter().any(|p| p.id == id.as_str() && p.problem == Trouble::TooMany)
+    }
 }
 
 fn load(dir: &Path, kind: Kind, log: &Log) -> Files {
@@ -272,9 +279,9 @@ impl Store {
     }
 
     /// Saves `text` as the file of `id`. `on` is the number of what it builds on: that of its last change, 0 for
-    /// one there never was. Ok once the file is in place and `tell` has been called with the change; on an error
-    /// nothing has changed and `tell` isn't called. One exception: a file that is there and wasn't loaded yet is
-    /// loaded now. `tell` is called with that one, and the save is refused with `changed`.
+    /// one there never was. Ok once the file is in place and `tell` has been called with the change. Refused, nothing on
+    /// the disk has changed but a damaged file that was kept aside, and `tell` isn't called, unless the file there was
+    /// another one than the one known here (`take_in`).
     pub fn save(&self, id: &str, text: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Saved, Refused> {
         let id = Id::of(id)?;
         if text.len() > MAX_FILE {
@@ -286,44 +293,59 @@ impl Store {
             Content::Damaged(why) => return Err(refused(self.kind.wrong, why)),
         }
         let _order = self.hold();
-        if let Some(there) = self.not_loaded(&id) {
-            self.arrived(&id, &there, tell);
-            return Err(self.as_it_is(&id, refused(Code::Changed, "there is a file that wasn't loaded at the start")));
-        }
-        self.put_in_place(&id, text, on).map_err(|e| self.as_it_is(&id, e))?;
+        let there = match self.look_again(&id) {
+            Found::Good(other) if !self.is_known(&id, &other) => return Err(self.take_in(&id, &other, tell)),
+            there => there,
+        };
+        self.builds_on(&id, on).and_then(|()| self.put_in_place(&id, text, there)).map_err(|e| self.as_it_is(&id, e))?;
         let rev = self.arrived(&id, text, tell);
         Ok(Saved { id: id.as_str().to_string(), rev })
     }
 
-    /// The text of a good file that is in the folder, but not in memory.
-    fn not_loaded(&self, id: &Id) -> Option<String> {
-        if self.files().texts.contains_key(id.as_str()) {
-            return None;
-        }
-        match self.look(&self.dir.join(id.file())) {
-            Found::Good(text) => Some(text),
-            _ => None,
-        }
+    /// What is at its place now decides, not what was there at start: a newer app may have been here, or somebody else.
+    fn look_again(&self, id: &Id) -> Found {
+        self.look(&self.dir.join(id.file()))
     }
 
-    /// Refuses a change that doesn't build on the newest one.
+    /// Whether this is the file as it was read or written here last.
+    fn is_known(&self, id: &Id, there: &str) -> bool {
+        self.files().texts.get(id.as_str()).is_some_and(|known| known == there)
+    }
+
+    /// Somebody else put this file there, or changed it. It is loaded like those at the start, the page is told,
+    /// and what was asked for is refused: it was meant for what was there before. If there is no room for it, it stays
+    /// unread.
+    fn take_in(&self, id: &Id, there: &str, tell: impl FnOnce(Change<'_>)) -> Refused {
+        let room = if self.files().texts.contains_key(id.as_str()) { Ok(()) } else { self.room_for(id) };
+        let refusal = match room {
+            Ok(()) => {
+                self.arrived(id, there, tell);
+                refused(Code::Changed, "somebody else has changed the file")
+            }
+            Err(no_room) => no_room,
+        };
+        self.as_it_is(id, refusal)
+    }
+
+    /// Whether `on` is the number of its last change.
     fn builds_on(&self, id: &Id, on: u64) -> Result<(), Refused> {
         let newest = self.files().rev_of(id.as_str());
-        if newest != on {
-            return Err(refused(Code::Changed, format!("this builds on change {on}, and the newest is {newest}")));
+        if newest == on {
+            return Ok(());
         }
-        Ok(())
+        Err(refused(Code::Changed, format!("this builds on change {on}, and the newest is {newest}")))
     }
 
-    /// Writes the file, if it may be written.
-    fn put_in_place(&self, id: &Id, text: &str, on: u64) -> Result<(), Refused> {
-        self.builds_on(id, on)?;
-        // What is there now decides, not what was there at start: a newer app may have been here.
-        match self.look(&self.dir.join(id.file())) {
+    /// Writes its file, if that may take the place of what is `there`.
+    fn put_in_place(&self, id: &Id, text: &str, there: Found) -> Result<(), Refused> {
+        match there {
             Found::Good(_) => {}
-            Found::Nothing => self.room_for_one()?,
+            Found::Nothing => self.room_for(id)?,
             Found::Newer | Found::TooBig => return Err(newer_there()),
-            Found::Damaged(why) => self.keep_aside(id, &why)?,
+            Found::Damaged(why) => {
+                self.room_for(id)?;
+                self.keep_aside(id, &why)?;
+            }
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
         }
         self.write(&self.dir, id, text)
@@ -353,12 +375,17 @@ impl Store {
 
     /// Moves the file to `deleted/`, over an older one of the same id there. If that file was damaged or taken away
     /// since it was loaded, what is in memory goes there. With `on`, only if that is still the number of its last
-    /// change. Ok once that is done and `tell` has been called (also for one that wasn't loaded); on an error it is
-    /// still there.
+    /// change; one that wasn't loaded because there was no room for it has 0. Ok once that is done and `tell` has been
+    /// called; refused, it is still there. Like a save, it is refused when the file is another one than the one known
+    /// here, also without `on`.
     pub fn delete(&self, id: &str, on: Option<u64>, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
         let id = Id::of(id)?;
         let _order = self.hold();
-        on.map_or(Ok(()), |on| self.builds_on(&id, on)).and_then(|()| self.take_away(&id)).map_err(|e| self.as_it_is(&id, e))?;
+        let there = match self.look_again(&id) {
+            Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, &other, tell)),
+            there => there,
+        };
+        on.map_or(Ok(()), |on| self.builds_on(&id, on)).and_then(|()| self.take_away(&id, there)).map_err(|e| self.as_it_is(&id, e))?;
         let rev = {
             let mut files = self.files();
             files.texts.remove(id.as_str());
@@ -369,20 +396,20 @@ impl Store {
         Ok(Kept { id: id.as_str().to_string(), rev, text: None })
     }
 
-    fn take_away(&self, id: &Id) -> Result<(), Refused> {
+    fn take_away(&self, id: &Id, there: Found) -> Result<(), Refused> {
         let loaded = self.files().texts.get(id.as_str()).cloned();
         let deleted = self.dir.join(DELETED);
-        match (self.look(&self.dir.join(id.file())), loaded) {
+        match (there, loaded) {
+            (Found::Newer | Found::TooBig, _) => Err(newer_there()),
+            (Found::Unreadable { why, .. }, _) => Err(self.failed(id, &why)),
+            (Found::Nothing, None) => Err(refused(Code::NotFound, "there is nothing with this id")),
+            // Somebody took the file away already: then it goes to the deleted ones too.
+            (Found::Nothing, Some(text)) => self.write(&deleted, id, &text),
             (Found::Damaged(why), Some(text)) => {
                 self.write(&deleted, id, &text)?;
                 self.keep_aside(id, &why)
             }
-            // Somebody took the file away already: then it goes here too.
-            (Found::Nothing, Some(text)) => self.write(&deleted, id, &text),
-            (Found::Nothing, None) => Err(refused(Code::NotFound, "there is nothing with this id")),
             (Found::Good(_) | Found::Damaged(_), _) => self.move_to_deleted(id).map_err(|e| self.failed(id, &e.to_string())),
-            (Found::Newer | Found::TooBig, _) => Err(newer_there()),
-            (Found::Unreadable { why, .. }, _) => Err(self.failed(id, &why)),
         }
     }
 
@@ -398,7 +425,8 @@ impl Store {
 
     fn bring_back(&self, id: &Id) -> Result<String, Refused> {
         let (from, to) = (self.dir.join(DELETED).join(id.file()), self.dir.join(id.file()));
-        if !is_free(&to) {
+        // (Also one whose file somebody took away: it is still in memory, and wasn't deleted here.)
+        if self.files().texts.contains_key(id.as_str()) || !is_free(&to) {
             return Err(refused(Code::NotFound, "it is there, so nothing was brought back"));
         }
         let text = match self.look(&from) {
@@ -408,13 +436,13 @@ impl Store {
             Found::Damaged(why) => return Err(refused(self.kind.wrong, why)),
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
         };
-        self.room_for_one()?;
+        self.room_for(id)?;
         fs::rename(&from, &to).map_err(|e| self.failed(id, &e.to_string()))?;
         Ok(text)
     }
 
-    /// A refusal with what is kept for `id`, which hasn't changed. Not when a newer version's file is
-    /// there: what that says isn't known here.
+    /// A refusal with what is kept for `id`, as it is by now. Not when a newer version's file is there: what that says
+    /// isn't known here.
     fn as_it_is(&self, id: &Id, refused: Refused) -> Refused {
         if refused.code == Code::Newer {
             return refused;
@@ -422,14 +450,15 @@ impl Store {
         Refused { now: Some(Now::Companion(self.now(id.as_str()))), ..refused }
     }
 
-    /// Whether one more file may come: every file of ours in the folder counts, also those that
-    /// weren't loaded, so all of them are read at the next start.
-    fn room_for_one(&self) -> Result<(), Refused> {
-        match ids_in(&self.dir) {
-            Ok(ids) if ids.len() >= MAX_COUNT => Err(refused(Code::TooMany, format!("there are {} already", ids.len()))),
-            Ok(_) => Ok(()),
-            Err(e) => Err(refused(Code::WriteFailed, e.to_string())),
+    /// Whether the folder has room for a file of `id` that isn't there yet. Every file of ours in it counts, also those
+    /// that weren't loaded, so all of them are read at the next start.
+    fn room_for(&self, id: &Id) -> Result<(), Refused> {
+        let mut others = ids_in(&self.dir).map_err(|e| refused(Code::WriteFailed, e.to_string()))?;
+        others.retain(|other| other != id);
+        if others.len() >= MAX_COUNT {
+            return Err(refused(Code::TooMany, format!("there are {} already", others.len())));
         }
+        Ok(())
     }
 
     fn move_to_deleted(&self, id: &Id) -> io::Result<()> {

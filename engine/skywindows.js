@@ -17,9 +17,8 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, chance, rand, lerp, easeInOut, easeOut, hash, tick, wait, animate } from './core.js';
-import { setShape, pulse, spotPoint, spotScale, heightOf, reachOf, handPoint, drawCompanion } from './companion.js';
+import { setShape, pulse, spotPoint, spotScale, heightOf, reachOf, seenBox, handPoint, drawCompanion } from './companion.js';
 import { props } from './stage.js';
-import { bounds } from './pixels.js';
 import { floorY } from './world.js';
 import { mixHex, blendHex } from './color.js';
 import * as fx from './particles.js';
@@ -172,7 +171,7 @@ const FLAT = 9;                                     // one up to this tall (Claw
 // room for a hop (a flat one hops higher).
 function windowSize(me) {
   // (As it was drawn last, not where: a run that was cut short may have moved it since.)
-  const b = me.rig ? bounds(me.rig.px) : { c0: 0, c1: 0, r0: 0 };
+  const b = me.rig ? seenBox(me.rig.px, me.look, clockNow()) : { c0: 0, c1: 0, r0: 0 };
   const tall = Math.ceil(Math.max(heightOf(me, 1) - 2, -b.r0));
   return { w: 2 * Math.ceil(Math.max(reachOf(me), -b.c0, b.c1 + 1) + 2), h: tall + (tall < FLAT ? 8 : 5), tall };
 }

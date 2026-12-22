@@ -1,4 +1,4 @@
-// What a person says about the companion: what kind of body it has, what is known of its eyes, arms, legs and what
+// What a person says about the companion: what kind of body it has, what is known of its eyes, mouth, arms, legs and what
 // dangles (a row each, one of them open), and whether it squashes. While its side is looked at, where that comes from.
 // Before a side somebody colored is thrown away, it says so and asks.
 import { labeledSwitch, seg } from '../../ui/dom.js';
@@ -23,8 +23,8 @@ export function createPanel(parent, { t, on }) {
     const does = open && h('div', { class: 'ed-known-does' },
       h('div', { class: 'ed-known-ways' },
         part === 'eyes' && press('click', t('clickThem'), () => on.aim('eye'), aim === 'eye'),
-        press('frame', t('frameThem'), () => on.aim('frame'), aim === 'frame'),
-        finds && press('find', t('findThem'), () => on.find()),
+        press('frame', t(part === 'mouth' ? 'frameIt' : 'frameThem'), () => on.aim('frame'), aim === 'frame'),
+        finds && press('find', t(part === 'mouth' ? 'findIt' : 'findThem'), () => on.find()),
         press('none', t('noneOf'), () => on.none(), none)),
       READY[part] && h('div', { class: 'ed-ready', role: 'group', 'aria-label': t('addThem') }, h('span', { class: 'ed-label' }, t('addThem')),
         Object.keys(READY[part]).map(one => button({ name: `${part}-${one}`, label: t(`ready.${part}.${one}`), cls: 'ed-small ed-kindof', focus: `ready:${part}:${one}`, on: kind === one, press: () => on.ready(one) })),

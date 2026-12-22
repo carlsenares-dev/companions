@@ -390,6 +390,7 @@ const checks = {
         const input = specimen();
         if (path === 'body.arms.width') for (const key of ['art', 'artR', 'sideArt']) delete input.body.arms[key];
         if (path === 'body.legs.width') for (const key of ['art', 'sideArt']) delete input.body.legs[key];
+        if (path === 'body.opacity.B') delete input.body.eyes.gaze;   // (its whole body turns into B as it looks aside)
         put(input, path, value);
         assert.equal(get(cleanDesign(input, made).design, path), value, String(value));
       }

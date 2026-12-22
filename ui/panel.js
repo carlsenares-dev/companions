@@ -290,14 +290,13 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     if (state.view !== 'maker') renderPage();   // (behind the editor it waits)
     putBack();
     // (On a phone the list and a page hide one another. An entry of the list can be hidden by a search.)
-    const control = key => (key ? ours(`[data-focus="${CSS.escape(key)}"]`).find(node => node.getClientRects().length) ?? null : null);
     const other = () => instead.map(control).find(Boolean) ?? (instead.some(key => key.startsWith('roster:')) ? roster.landing() : null);
     const kept = control(focusKey), next = kept ?? control(opener) ?? (had ? other() : null);
     next?.focus({ preventScroll: true });
     if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
     if (caret && next === at) at.setSelectionRange(...caret);
     lost = had && !container.contains(focused());
-    instead = [];
+    if (!container.inert) instead = [];                        // (while it's locked nothing takes the focus: lock)
     requestAnimationFrame(fit);
   }
   // Scrolls something back into view, on the page also from under the section buttons at its top.
@@ -310,7 +309,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const focused = () => (root.getRootNode?.() ?? document).activeElement;
   // Where the keyboard's focus goes when the control it was on is gone. When it is elsewhere on the host's page
   // by then, it stays there.
-  let lost = false, instead = [], lockedAt = null;
+  let lost = false, instead = [], lockedAt = null;             // lockedAt: { node, key, inMaker }
+  const control = key => (key ? ours(`[data-focus="${CSS.escape(key)}"]`).find(node => node.getClientRects().length) ?? null : null);
   const isFree = () => [null, document.body, container.getRootNode().host].includes(document.activeElement);
   function focusLost(...keys) { instead = keys; queue(); }   // (the first of them that is there to be seen)
   // Remembers how far the list, the page, the page's rows and a popover's names are scrolled; the
@@ -500,14 +500,18 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     refresh: queue,     // the host's parts changed (the desktop's list of apps)
     // One of them stopped in another page of the host (last: it stays off until the next start).
     stopped: (id, { last = false } = {}) => { stopped.set(id, { last, elsewhere: true }); queue(); },
-    // While it's locked nothing can be changed. Afterwards the keyboard's focus is where it was.
+    // While it's locked nothing can be changed. Afterwards the keyboard's focus is where it was, or where it goes when
+    // that is gone ("Use it" was through meanwhile, and the editor closed).
     lock(on) {
       if (on === container.inert) return;
       const at = focused();
-      if (on) lockedAt = inMaker(at) ? at : at?.closest?.('[data-focus]')?.dataset.focus ?? null;
+      if (on) lockedAt = container.contains(at) ? { node: at, key: at.closest('[data-focus]')?.dataset.focus, inMaker: inMaker(at) } : null;
       container.inert = on;
       if (on || !lockedAt) return;
-      (typeof lockedAt === 'string' ? ours(`[data-focus="${CSS.escape(lockedAt)}"]`)[0] : lockedAt)?.focus({ preventScroll: true });
+      const was = lockedAt.node.isConnected ? lockedAt.node : lockedAt.inMaker ? null : control(lockedAt.key);
+      if (was) was.focus({ preventScroll: true });
+      else if (lockedAt.inMaker && maker.isOpen) maker.focus();
+      else { lost = true; if (!instead.length) instead = [`roster:${state.chosen.design.id}`]; queue(); }
     },
     takeFiles: files => mine?.takeFiles(files),   // files that were dropped before the menu was there
     // Before the host closes it: takes over what is typed or picked but not kept yet, and resolves once nothing is

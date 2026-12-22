@@ -107,6 +107,16 @@ await part('the pictures', async () => {
 });
 
 await part('with the mouse', async () => {
+  // An eye is nothing to click, also where a square of it is in the color of the coat around it.
+  if (companions.neko) {
+    await open('neko', 'red');
+    const { x, y, w, at } = seenOn(companions.neko.design)[0], groupAt = (c, r) => at[(r - y) * w + c - x], eye = [-3, -10];
+    await click(spot('neko', eye));
+    check('a click on the highlight of Neko\'s eye changes nothing, and one beside it does', `${groupAt(...eye)}, ${groupAt(eye[0] - 1, eye[1])}, ${JSON.stringify(paintOf('neko'))}`,
+      groupAt(...eye) === -1 && groupAt(eye[0] - 1, eye[1]) >= 0 && !Object.keys(paintOf('neko')).length);
+    await click(spot('neko', [eye[0] - 1, eye[1]]));
+    check('(its coat beside it takes the click)', JSON.stringify(paintOf('neko')), Object.keys(paintOf('neko')).length > 0);
+  }
   await open(SKIN, 'red');
   const hair = groupWith(SKIN, HAIR), before = colorsNow(SKIN), was = pictures(SKIN);
   send('pointermove', on(SKIN, hair));

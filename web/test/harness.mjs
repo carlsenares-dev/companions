@@ -1,13 +1,14 @@
 // What the web checks share (web/check.mjs, web/check-world.mjs, web/test/floor.mjs): a web server
 // for the repository that sends a Content-Security-Policy with every response, a headless Chrome
-// with a throwaway profile, and a minimal DevTools protocol client. Needs Node 22+ and Chrome, Edge or Chromium (CHROME selects one); no packages.
+// with a throwaway profile, and a minimal DevTools protocol client. Needs Node 22+ and Chrome, Edge or Chromium
+// (which one: browser.mjs); no packages.
 import http from 'node:http';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from './browser.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -49,20 +50,6 @@ export function withBundle(html, attributes = {}, src = '/web/dist/companions.mi
 }
 
 // ---------- the browser ----------
-function findBrowser() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const env = process.env, candidates = {
-    win32: [`${env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`, `${env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`],
-    darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-  }[process.platform] || (env.PATH || '').split(path.delimiter).flatMap(dir =>
-    ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(name => path.join(dir, name)));
-  const found = candidates.find(p => p && fs.existsSync(p));
-  if (!found) throw new Error('No Chrome, Edge or Chromium found. Set CHROME to its path.');
-  return found;
-}
-
 const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: several checks can run on one computer)
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
 // the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).

@@ -7,11 +7,13 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { wearAll, LARGEST, MISSING } from './lib/wear-design.mjs';
 import { startLive, design as ours } from './live-runtime.mjs';
-import { CAREFUL, FAR_OUT, FULL, HARMFUL, art, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
+import { CAREFUL, FAR_OUT, FULL, HARMFUL, PLAYED, art, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
 import { cleanDesign, COLOR_LETTERS, LIMITS } from '../engine/design-check.js';
 
 const { lookFor, skinsFor } = await import('../engine/skins.js');
-const { FARTHEST, makeCompanion, reachOf } = await import('../engine/companion.js');
+const { fits, groundLift, heightOf, makeCompanion, onScreen, reachOf } = await import('../engine/companion.js');
+const { env } = await import('../engine/core.js');
+const { FARTHEST } = await import('../engine/rig.js');
 const { coat } = await import('../engine/abilities/paintover.js');
 const { headTop } = await import('../engine/abilities/ontop.js');
 
@@ -19,7 +21,7 @@ const clean = design => cleanDesign(design, { made: true }).design;
 const passes = HARMFUL.filter(([, , comes]) => typeof comes !== 'string');
 const bodies = {
   'one with legs': plain(), 'one without': plain({ more: { legs: undefined } }), 'one that floats': plain({ more: { legs: { style: 'none', length: 4 } } }), 'one of a single row': plain({ more: { art: ['KKKKKK'], legs: undefined } }),
-  'one of a single column': plain({ more: { art: art(1, 6), legs: { cols: [0], color: '#123456' } } }), 'the biggest drawing': plain({ more: { art: art(48, 48) } }), 'one with everything': FULL,
+  'one of a single column': plain({ more: { art: art(1, 6), legs: { cols: [0], color: '#123456' } } }), 'the biggest drawing': plain({ more: { art: art(48, 48) } }), 'one with everything': FULL, 'with animations of its own': PLAYED,
 };
 
 // In the runtime, one after the other in the place of the last, so Bit sees them all. (Only once wearAll is
@@ -69,7 +71,7 @@ function worn(what, design, options) {
 }
 
 test('without the check the same values do harm', () => {
-  const raw = [{ 'body.legs.splay.reach': [0, 0] }, { 'items.sword.art': ['...', '...'] }, { 'shapes.lean': [NaN, 10, 3], 'body.fit': undefined }, { 'body.eyes.iris': '@+constructor' }, { 'body.side.tail.at': ['x', 0] }, { 'body.arms.grip': 'constructor' }];
+  const raw = [{ 'body.legs.splay.reach': [0, 0] }, { 'items.sword.art': ['...', '...'] }, { 'shapes.lean': [NaN, 10, 3], 'body.fit': undefined }, { 'body.eyes.iris': '@+constructor' }, { 'body.side.tail.at': ['x', 0] }, { 'body.arms.gripL': 'constructor' }];
   worn('all fields', FULL, { quick: false });
   for (const changes of raw) assert.throws(() => wearAll(harm(changes)), Error, JSON.stringify(changes));
 });
@@ -106,6 +108,26 @@ test('its box for clicks and the canvas it turns on have an end, whatever is dra
     assert.ok(r - l <= most && b - t <= most, `${r - l} x ${b - t}, turned by ${rot}`);
     assert.deepEqual([live.failed(), live.errors], [[], []]);                                      // (a canvas over LARGEST throws)
   }
+});
+
+test('how much room it takes has the same end, and what can\'t be seen takes none', async () => {
+  await start();
+  const { runtime, all } = live, S = 4;
+  const worn = async more => {
+    await runtime.replaceDesign('made', { ...clean(plain({ more: { art: art(48, 48), palette: { K: '#123456', g: '#123456' }, opacity: { g: 0.1 }, ...more } })), id: 'made' });
+    await live.step(4);
+    const me = all.made;
+    await live.until(() => me.rig, 'it is drawn');
+    return { side: reachOf(me), up: heightOf(me, 1), lift: Math.max(...[0.5, 1.5, 3].map(turn => groundLift(me, turn))), where: onScreen(me, S, 0, env.W), low: fits(me, { kind: 'top', geom: () => ({ room: 120 * S, y: 700, x1: 0, x2: env.W }) }, S) };
+  };
+  const alone = await worn({});
+  // A look of one square, so what's 16 squares outside the drawing is hundreds outside of it.
+  const small = far => ({ variants: { a: { art: ['K'], behind: [[-16, 0, [far]], [0, -16, [far]]] } }, cycle: { variants: ['a'], every: 5000 } });
+  assert.deepEqual(await worn({ behind: [[-16, 0, ['g']], [0, -16, ['g']], [0, 63, ['g']]] }), alone, 'what can\'t be seen');
+  assert.deepEqual(await worn(small('g')), await worn({ variants: { a: { art: ['K'] } }, cycle: { variants: ['a'], every: 5000 } }), 'nor beside a small look');
+  const far = await worn(small('K'));
+  assert.deepEqual([far.side, far.up, far.low], [FARTHEST, FARTHEST, true]);
+  assert.deepEqual(far.where, [FARTHEST * S, env.W - FARTHEST * S], 'it can go to and fro');
 });
 
 test('the top of its head is a place, also of a head that doesn\'t say how high it is', () => {

@@ -1,15 +1,17 @@
-// What can be found in a painted drawing without asking: its eyes from one tap, its legs, arms and hanging
-// parts, and where a hat sits. Each says whether it's sure; an editor only asks when it isn't, and everything
+// What can be found in a painted drawing without asking: its eyes from one tap, its mouth, its legs, arms and
+// hanging parts, and where a hat sits. Each says whether it's sure; an editor only asks when it isn't, and everything
 // can be corrected (source.js). Boxes are [first column, first row, last column, last row], both ends included.
 // Pure: an art is a list of rows of letters, "." is nothing.
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 112: 67 right, 32 near, 13 wrong. Sure 102 times, 96 of them right or near
-//   legs                of 81: 75 right, 6 wrong. Always sure. (Of 41 without legs 10 have something that looks like
+//   eyes from one tap   of 123: 74 right, 35 near, 14 wrong. Sure 113 times, 106 of them right or near
+//   mouth               of 76 with two eyes: 16 right, none wrong, 60 not found. Of 40 with two eyes and no mouth none gets
+//                       one. (It says nothing rather than something wrong: a nose and a mouth look alike.)
+//   legs                of 90: 83 right, 7 wrong. Always sure. (Of 44 without legs 10 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
-//   arms                of 43: 16 right, 7 near, 1 wrong, 19 not found. Of 79 without arms at their sides 3 get some
-//   where a hat sits    of 111: 50 right, 46 near, 15 wrong (its middle and its row). Sure 60 times, 55 right or near
+//   arms                of 46: 17 right, 8 near, 1 wrong, 20 not found. Of 88 without arms at their sides 3 get some
+//   where a hat sits    of 123: 53 right, 51 near, 19 wrong (its middle and its row). Sure 69 times, 62 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';
@@ -92,6 +94,43 @@ function eyeIn({ W, H, squares, small }, c, r) {
     colors.add(more);
   }
   return pair ? { ...pair, sure: true } : { ...alone, box: single ?? alone.box };
+}
+
+// ---------- mouth ----------
+const UNDER = 0.4;                                             // how far under its eyes it's looked for, for each column they reach over
+const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+// Its mouth, one box, or null when that isn't certain. eyes: their boxes. It is the one spot of a color that covers little
+// of the drawing right in the middle under two eyes: wider than one square and not higher than wide, with nothing but the
+// large colors around it. Null when a second spot is in the middle too, or another one close under it: then it may be a nose.
+export function mouthIn(art, eyes) {
+  if (eyes.length !== 2) return null;
+  const [left, right] = [...eyes].sort((a, b) => a[0] - b[0]), low = Math.max(left[3], right[3]), twice = left[0] + right[2];   // (twice the column in their middle)
+  if (left[2] >= right[0] || left[1] > right[3] || right[1] > left[3]) return null;
+  const { W, H, squares, small } = readEyes(art), spots = [], seen = new Set(), wide = right[2] - left[0] + 1;
+  const isEye = (c, r) => eyes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1);
+  const at = (c, r) => (c < 0 || c >= W || r < 0 || r >= H ? '.' : isEye(c, r) ? null : squares[r * W + c]);
+  for (const r of range(Math.min(left[1], right[1]), Math.min(H - 1, low + 1 + Math.round(UNDER * wide)))) for (const c of range(left[0], right[2])) {
+    const ch = at(c, r);
+    if (!small.has(ch) || seen.has(r * W + c)) continue;
+    const box = [c, r, c, r], all = [[c, r]];
+    let plain = true, inside = true;                           // whether only large colors are around it; whether it's away from the drawing's outside
+    seen.add(r * W + c);
+    for (const [x, y] of all) {
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+      for (const [dx, dy] of AROUND) {
+        const next = at(x + dx, y + dy), key = (y + dy) * W + x + dx;
+        if (next === '.') inside = false; else if (next !== ch) plain &&= !small.has(next);
+        else if (!seen.has(key)) { seen.add(key); all.push([x + dx, y + dy]); }
+      }
+    }
+    if (inside) spots.push({ box, plain });                    // (a stripe across it, or what is at its edge, is no mouth and no nose)
+  }
+  const [mouth, second] = spots.filter(({ box }) => 2 * box[0] <= twice && 2 * box[2] >= twice);
+  if (!mouth?.plain || second) return null;
+  const [c0, r0, c1, r1] = mouth.box, under = [c0 - 1, r1 + 1, c1 + 1, r1 + 2];
+  if (c0 + c1 !== twice || c0 < left[0] || r0 <= low || c0 === c1 || r1 - r0 > c1 - c0 || r1 - r0 >= Math.max(2, wide / 5)) return null;
+  return spots.some(({ box }) => box !== mouth.box && touches([box[0], box[2]], [under[0], under[2]]) && touches([box[1], box[3]], [under[1], under[3]])) ? null : mouth.box;
 }
 
 // ---------- what hangs down ----------

@@ -1,7 +1,8 @@
 // Uses a design as the app does, for tests of designs from outside: in every skin and look, from the front
 // and both sides, in the poses the engine has. The canvas is as strict as a browser's or stricter: it throws
 // when an empty one is drawn, for a place or a size that isn't a number, a color that isn't one, and for one
-// of more than LARGEST pixels a side. And it throws for a letter without a color, and for a part to click that
+// of more than LARGEST pixels a side; wearAll also for one larger than all of a companion that's drawn turned gets
+// (FARTHEST in engine/rig.js to every side). And it throws for a letter without a color, and for a part to click that
 // isn't a number or is one of more than 24.
 import '../live-runtime.mjs';            // (sets up a page without a browser)
 import { clickBoxes } from '../../engine/clickable.js';
@@ -26,6 +27,7 @@ const { env } = await import('../../engine/core.js');
 const { useClock } = await import('../../engine/clock.js');
 const { makeCompanion, drawCompanion, resetPose, snapShape, setShape, reachOf, heightOf, pointOf, aboveHead } = await import('../../engine/companion.js');
 const { lookFor, skinsFor, skinEffects } = await import('../../engine/skins.js');
+const { FARTHEST } = await import('../../engine/rig.js');
 const { itemPx, reachOf: lengthOf } = await import('../../engine/abilities/weapons.js');
 const fx = await import('../../engine/particles.js');
 
@@ -88,7 +90,7 @@ export function wearAll(design, { quick = false, scale = 4 } = {}) {
     if (weapon && ![lengthOf(itemPx(me, weapon))].every(Number.isFinite)) throw new Error('How long its weapon is isn\'t a number');
     if (key !== 'original' && !own) continue;                                        // (a shared skin only has other colors)
     for (const pose of quick ? POSES.slice(0, 1) : POSES) for (const way of WAYS) draw(pose, way);
-    for (const variant of new Set([...names(body), ...names(body.side), ...names(body.side?.left)])) for (const way of WAYS.slice(0, 3)) for (const shape of own ? ['largest'] : ['normal', 'largest']) draw({ variant, shape }, way);
+    for (const variant of new Set([...names(body), ...names(body.side), ...names(body.side?.left)])) for (const way of WAYS.slice(0, 3)) for (const shape of own ? ['largest'] : ['normal', 'largest']) for (const nod of [0, 1]) draw({ variant, shape, nod }, way);
     // A size it has a drawing for, if it ever gets that big, and that of a look, which it still has after a move with it.
     const { normal, largest } = me.shapes, sizes = [...Object.keys(body.sized || {}), ...Object.keys(body.side?.sized || {})].map(size => size.split('x').map(Number)).filter(([bw, bh]) => bw <= largest.bw && bh <= largest.bh);
     const looks = [body, body.side, body.side?.left].flatMap(view => Object.values(view?.variants || {})).filter(look => look.art).map(({ art }) => [art[0].length, art.length]);
@@ -103,5 +105,7 @@ export function wearAll(design, { quick = false, scale = 4 } = {}) {
   me.evil = null;
   for (let i = 0; i < 40; i++) { now += 100; skinEffects(me, now); fx.draw(now); }
   useClock(null);
+  const end = (2 * FARTHEST + 2) * scale;                                            // (what it's drawn on turned, with a square to spare around it)
+  if (seen.side > end) throw new Error(`A canvas of ${seen.side}, further than ${end}`);
   return { side: seen.side, squares, sparks: fx.count() };
 }

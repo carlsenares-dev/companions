@@ -164,6 +164,14 @@ test('every field in turn: missing, of another type, too long, too short, out of
   assert.deepEqual(Object.keys(HARMLESS).filter(name => !passed.has(name)), [], 'no longer let through');
 });
 
+// (Stretched, only some skins have a drawing of their own.)
+test('stretched, a row of the head is doubled, and none of the jacket is in the face', () => {
+  const design = firstByChance(({ body: { art, sized } }) => sized['7x14'] && art[7] !== art[8] && art[0] !== art[1]), stretched = change => { const d = copy(design); change(d.body.sized['7x14'].art); return checkPlayer(d); };
+  assert.ok(stretched(() => {}));
+  assert.equal(stretched(rows => { rows[8] = rows[9]; }), null, 'the jacket over the chin');
+  assert.equal(stretched(rows => { rows[1] = rows[2] = rows[0]; }), null, 'its first row three times');
+});
+
 test('without its plan a design is no player\'s any more: it runs as a drawn one, and its file stays as it is', async () => {
   const { plan, ...design } = player('courier'), { source } = await openSkin(await encodePng(TEST_SKINS.courier.draw()), { confirmed: true });
   assert.equal(checkPlayer(design), null);
@@ -198,7 +206,8 @@ test('what no import writes is refused, also when each field by itself is right'
     'eyes of the engine': b => { b.eyes = { style: 'pupil', at: [[1, 4], [5, 4]] }; }, 'an eye in the other half': b => { b.eyes.at = [[4, 4], [3, 4]]; }, 'eyes that aren\'t mirrored': b => { b.eyes.at = [[1, 4], [5, 4]]; }, 'eyes on the body': b => { b.eyes.at = [[1, 9], [6, 9]]; },
     'eyes that look but never shut': b => { delete b.eyes.closed; }, 'something else that moves with the eyes': b => { b.eyes.gaze = { left: { [b.art[0][0]]: b.art[1][1] }, right: {} }; },
     'a cape': b => { b.behind = [[-2, 6, ['xx', 'xx']]]; }, 'a tall hat': b => { b.behind = [[0, -2, [b.art[0], b.art[0]]]]; }, 'the same place twice': b => { b.behind = [b.behind[0], b.behind[0]]; }, 'places in another order': b => { b.behind.reverse(); }, 'a place with nothing in it': b => { b.behind[0][2] = ['........']; }, 'nothing around the head, as a list': b => { b.behind = []; },
-    'a row of the body among those of the head, landing': b => { const { art } = b.sized['9x12']; art[2] = art[10]; }, 'the head\'s rows in another order, lying': b => { b.sized['9x11'].art.splice(0, 7, ...b.sized['9x11'].art.slice(0, 7).reverse()); }, 'a pixel of its own, landing': b => { const { art } = b.sized['9x12']; swapIn(art, 1, 1, [...b.art.slice(0, 8).join('')].find(ch => ch !== art[1][1])); },
+    'a row of the body among those of the head, landing': b => { const { art } = b.sized['9x12']; art[2] = art[10]; }, 'the head\'s rows in another order, lying': b => { b.sized['9x11'].art.splice(0, 7, ...b.sized['9x11'].art.slice(0, 7).reverse()); }, 'a row of the jacket over the chin, landing': b => { const { art } = b.sized['9x12']; art[6] = art[7]; }, 'the same, lying': b => { const { art } = b.sized['9x11']; art[6] = art[7]; }, 'the jacket\'s rows a row higher, lying': b => { const { art } = b.sized['9x11']; art.splice(6, 5, ...b.sized['9x12'].art.slice(7)); },
+    'a row of the face three times, landing': b => { const { art } = b.sized['9x12']; art[1] = art[2] = art[3]; }, 'a pixel of its own, landing': b => { const { art } = b.sized['9x12']; swapIn(art, 1, 1, [...b.art.slice(0, 8).join('')].find(ch => ch !== art[1][1])); },
     'another size': b => { b.sized['10x10'] = { art: Array(10).fill(letter(b).repeat(10)) }; }, 'only one size': b => { delete b.sized['9x11']; },
     'the plan\'s letters painted': b => { b.paint.unshift('\u0240'); }, 'one letter on the body and the legs': b => { for (const rows of [...b.legs.art, b.legs.sideArt]) swapIn(rows, 0, 0, b.main); }, 'a letter of the body on the head': b => swapIn(b.art, 0, 0, b.main), 'a letter of the head on an arm': b => swapIn(b.arms.art, 0, 0, b.art[0][0]),
     'a letter of the legs around the head': b => { const at = b.behind[0][2]; swapIn(at, 0, at[0].search(/[^.]/), b.legs.art[0][0][0]); }, 'eyes that shut in a color of the body': b => { b.eyes.closed[Object.keys(b.eyes.closed)[0]] = b.main; }, 'legs in the picture for lying': b => swapIn(b.sized['9x11'].art, 7, 5, b.legs.art[0][0][0]),

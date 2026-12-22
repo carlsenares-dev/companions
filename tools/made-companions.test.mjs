@@ -375,7 +375,8 @@ test('one that was drawn comes on screen, keeps its drawing when it gets a name,
   refused(await made.change(id, { eyes: 'none' }), 'failed');
   refused(await made.useFile(id, pngs.keeper), 'failed');
   assert.equal((await files())[id], text);
-  assert.equal((await made.restore(id, (await made.remove(id)).rev)).id, id);
+  const gone = await made.remove(id);
+  assert.deepEqual([gone.id, (await made.restore(id, gone.rev)).id], [id, id]);
   assert.deepEqual((await kept(id)).source, source);
 });
 

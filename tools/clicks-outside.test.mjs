@@ -325,7 +325,7 @@ test('moving an eight-square gap by one square changes whether it closes', async
   assert.equal(results.filter(id => id === 'plate').length, 1, 'only one alignment closes');
 });
 
-test('the 24-part limit keeps the large island and leaves clear space between islands', async t => {
+test('more than 24 islands: each takes clicks, in 24 parts at most, and the space beside them none', async t => {
   const patches = Array.from({ length: 25 }, (_, i) => [11 * (i % 5), 11 * Math.floor(i / 5), i === 24 ? art(4, 4, 'W') : ['K']]);
   const raw = drawing('plate', picture(48, 48, patches));
   const { design, notes } = cleanDesign(raw, { made: true });
@@ -334,9 +334,10 @@ test('the 24-part limit keeps the large island and leaves clear space between is
   const small = bodyColor(s, green).map(middle), big = bodyColor(s, white).map(middle);
   assert.equal(small.length, 24);
   assert.ok(big.every(p => s.hit(p) === 'plate'), 'largest island takes clicks');
-  assert.equal(small.filter(p => s.hit(p) === 'plate').length, 23, 'one small island is skipped');
-  assert.equal(assertEntry(s, 'plate').parts.length, 24);
-  assertPress(s, midpoint(small[0], small[1]), false, 'empty space between islands');
+  assert.equal(small.filter(p => s.hit(p) === 'plate').length, 24, 'and so does each small one');
+  assertEntry(s, 'plate');
+  const left = Math.min(...small.map(p => p.x));
+  assertPress(s, { x: left - 9 * s.all.plate.s, y: small[0].y }, false, 'beside them');
   let ms = 0, count = 0;
   s.rt.on('frame', () => { count++; });
   const start = performance.now();
@@ -493,17 +494,17 @@ for (const asleep of [false, true]) {
     assert.equal(s.marks(white).length, 0, 'edge is no longer painted');
     assert.equal(s.marks('#3E8E5A40').length, 0, 'distant part is no longer painted');
     assert.ok(!covering(regionFor(s, 'plate'), far), 'too far from remaining paint for history');
-    await s.step(asleep ? 116 : 13);
+    await s.step(355);
     assert.equal(s.marks(white).length, 0);
     assert.equal(point(me), at, 'feet have stayed put');
     assert.equal(Boolean(me.sleeping), asleep);
     const toPaint = Math.min(...bodyColor(s, green).map(mark => distance(mark, near)));
     assert.ok(toPaint > 4 && toPaint < 8 * me.s, `old point is ${toPaint} pixels from visible paint`);
-    assertPress(s, near, 'plate', asleep ? 'about 3.9 seconds after the last paint' : 'about 0.47 seconds after the last paint');
+    assertPress(s, near, 'plate', 'about 11.9 seconds after the last paint');
     me.pose.variant = 'tucked';
-    await s.step(300);
+    await s.step(8);
     assert.equal(s.marks(white).length, 0);
-    assertPress(s, near, false, 'history expires');
+    assertPress(s, near, false, 'about 12.1 seconds after the last paint');
   });
 }
 

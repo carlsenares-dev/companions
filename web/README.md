@@ -4,11 +4,12 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (109.9 kB gzip) and
-the files of those on screen (0.4–56.7 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (23.3 kB gzip) and, opening
-them, every design, for the pictures and descriptions (190.4 kB gzip). These sizes were measured
-with all 127 companions.
+build step on your side, no account, no cookies. A page loads only the script (114.5 kB gzip) and
+the files of those on screen (0.4–58.8 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (44.6 kB gzip) and, opening
+them, every design, for the pictures and descriptions (236.4 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (15.8 kB gzip, including
+shared parts). These sizes were measured with all 135 companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -483,6 +484,13 @@ The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) s
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along. When the website can show companions people made, it has to bring it for them too.
 
+The fights (`engine/fights.js`) are a file of their own, `fights-<hash>.js`: the build replaces `runtime/fights-source.js`
+with a function that loads it, and the runtime asks for it when a duel or an evil spell is due, or for a Show me of one
+(`runtime/README.md`, Fights a host brings later). A page with one companion never loads it on its own, and where it can't be had there
+are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
+with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
+looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
+
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
@@ -495,7 +503,9 @@ that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 
 ### Checks
 
-They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found). On a Mac they take the test Chrome
+(`npx playwright install chromium`) when there is one: while a hidden run of your own Chrome is open, a click on its icon
+opens nothing.
 
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP

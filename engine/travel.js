@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
@@ -12,10 +12,10 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, walkStyle, ownTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
+import { flying, playNow, walkIn } from './plays.js';
 import { skyWindowsTo, skyBusy } from './skywindows.js';
 
-// The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
-export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
+export { arrive, baseOf } from './companion.js';
 
 // ---------- the main entry ----------
 // A seat (a surface with `at`: the end of a line of text) holds one companion, right at its end,
@@ -68,7 +68,7 @@ export async function travelTo(spot, g, how) {
   if (way === 'walk') ok = await walkOn(target, spotPoint(me, spot)?.x ?? me.x, g);
   else if (way.route) ok = await followRoute(way.route, spot, g);
   else if (WAYS[way]) await WAYS[way](spot, g, start);
-  else if (ability(way)?.travel) await ability(way).travel(spot, g, start);
+  else if (ability(way)?.travel) await ownTrip(way, spot, g, start);
   else await WAYS.hop(spot, g, start);
   if (!ok) { await fallDown(g); return; }
   // A spot below its surface (inside the search bar) takes a last small hop down.
@@ -82,6 +82,9 @@ export async function travelTo(spot, g, how) {
 // runtime's groundGone).
 export const wayBack = spot => spot && { ...spot, back: true };
 
+// One of its own ways to travel, with the pictures somebody drew for it in the air, if there are any (plays.js).
+export const ownTrip = (way, spot, g, from) => flying(g.me, () => ability(way).travel(spot, g, from));
+
 // For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
 // to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
 // seen (the runtime's groundGone).
@@ -89,16 +92,6 @@ export function goalOrShow(me, spot) {
   const at = spotPoint(me, spot);
   if (!at) me.alpha = 1;
   return at;
-}
-
-export function arrive(me, spot) {
-  if (spot.back) { spot = { ...spot }; delete spot.back; }
-  me.moving = false; me.dest = null; me.anchor = spot;
-  me.s = spotScale(me, spot);
-  const pt = spotPoint(me, spot);
-  if (pt) { me.x = pt.x; me.y = pt.y; }
-  me.jump = 0; me.bob = 0;
-  applyRest(me, spot);
 }
 
 // The general ways and how likely each is, going up, down or across. The order is also the order
@@ -152,11 +145,14 @@ async function movingOn(me, ledge, move) {
 // profile with their legs swinging, rollers roll, fliers glide, hoppers hop, and one that can't walk
 // goes its own way.
 // style: a walk style to use instead of its design's (its own way of walking can walk an engine
-// style with something of its own added: Persephone's flowers).
+// style with something of its own added: Persephone's flowers), and instead of a walk somebody drew
+// for it (plays.js), which comes before all of these.
 // stayTurned: it doesn't turn back to face you.
 export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, () => walk(ledge, toX, g, options));
-async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.design) } = {}) {
-  const me = g.me;
+async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
+  const me = g.me, play = style ? null : playNow(me, 'walk');
+  if (play) return walkIn(play, ledge, toX, g, { stayTurned });
+  style ??= walkStyle(me.design);
   let geo = ledge.geom();
   if (!geo) return false;
   let dx = me.x - geo.x1;
@@ -225,7 +221,7 @@ async function hopAlong(ledge, goal, g) {
 // One that can't walk goes its own way even for a short move along its surface.
 async function blinkTo(ledge, goal, g) {
   const me = g.me, own = ownTravel(me.design).find(w => ability(w)?.travel);
-  if (own) await ability(own).travel({ ledge, dx: goal, rest: 'stand' }, g);
+  if (own) await ownTrip(own, { ledge, dx: goal, rest: 'stand' }, g);
   else { const geo = ledge.geom(); if (!geo) return false; me.x = geo.x1 + goal; }
   return true;
 }
@@ -308,8 +304,8 @@ export async function fallDown(g, { dropped = false } = {}) {
   const own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = ownTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  if (h > 4 * s && down) await ability(down).travel(spot, g);
-  else if (h > 30 * s && own && (style === 'fly' || style === 'none')) await ability(own).travel(spot, g);
+  if (h > 4 * s && down) await ownTrip(down, spot, g);
+  else if (h > 30 * s && own && (style === 'fly' || style === 'none')) await ownTrip(own, spot, g);
   else if (h > 30 * s && can(me, 'parachute')) await WAYS.parachute(spot, g);
   else if (h > 1) {
     const p = me.pose;
@@ -517,7 +513,7 @@ export async function hookTo(spot, g) {
   gun.sag = 0;
   if (down) {
     // Lowered down to it: a hop off, out and down along the rope, and a soft landing on the hook.
-    Object.assign(p, { ...(!me.design.body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
+    Object.assign(p, { ...(!(me.look.design || me.design).body.arms?.only && { [otherKey]: 'up' }), legs: 'spread' });   // (one arm has the gun)
     pulse(me, 'squash'); await wait(90, g);
     setShape(me, 'stretch');
     me.rotAround = 'center';

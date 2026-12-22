@@ -2,9 +2,9 @@
 // its jacket or its shoes (colorgroups.js) switches that one on or off (the setting `paint`: engine/paint.js).
 // With the keyboard the arrow keys go from one to the next, and the space bar or Enter switches it.
 import { colorGroups } from './colorgroups.js';
-import { choose } from '../engine/paint.js';
+import { choose, eyesApart } from '../engine/paint.js';
 import { settingsOf } from '../engine/settings.js';
-import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
+import { SKINS, choicesOf, lookFor, ownLook, usualIn } from '../engine/skins.js';
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
 import { sprites, picture } from './portrait.js';
@@ -29,7 +29,7 @@ export function seenOn(design) {
 function readPictures(design) {
   const { groups, views } = figureOf(design), { main } = choicesOf(design), usual = lookFor(design), groupOf = new Map();
   groups.forEach((g, i) => { for (const letter of [...g.letters, ...g.hidden]) groupOf.set(letter, i); });
-  const telling = from => ({ ...usual, id: `groups:${from}`, color(tag, c, r, now) {
+  const telling = from => ({ ...usual, id: `groups:${from}`, eyes: { ...usual.eyes, ...eyesApart(design.body) }, color(tag, c, r, now) {
     const letter = tag.replace(/^@[~^_+]?/, ''), color = usual.color(tag, c, r, now);
     return (tag[0] === '@' && TELLING[groupOf.get(letter === 'main' ? main : letter) - from] || '#000000') + color.slice(7);   // (as see-through as it is)
   } });
@@ -78,7 +78,7 @@ export function recolorRow(ctx, me) {
   if (figureOf(me.design).groups.length < 2) return null;
   const line = h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(state.open), 'data-focus': 'recolor', onclick: () => { state.open = !state.open; ctx.rerender(); } },
     icon('down'), h('span', {}, t('recolor.open')));
-  return h('div', { class: 'recolor' }, line, !state.open ? null : SKINS[me.look.key]?.color ? picker(ctx, me) : h('p', { class: 'hint' }, t('recolor.pickFirst')));
+  return h('div', { class: 'recolor' }, line, !state.open ? null : SKINS[me.skin]?.color ? picker(ctx, me) : h('p', { class: 'hint' }, t('recolor.pickFirst')));
 }
 
 // What is said of one: "Head: takes the color". What the parts of ours are has no name, so there it's only what it does.
@@ -91,7 +91,7 @@ const wordsFor = ({ part }, takes) => (part ? t(DOES[takes][1], { part: t(PARTS[
 const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {
-  const { design, look } = me, { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
+  const { design } = me, look = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
   const takesOf = ({ letters }) => { const stay = letters.filter(letter => look.keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
   // (Some take the color in part, as their design says: a click makes all of it take it.)
   function toggle(g) {

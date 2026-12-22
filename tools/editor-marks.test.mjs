@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import { anySource, atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import * as M from '../maker/editor/marks.js';
 import { emptied, moved, painted } from '../maker/editor/tools.js';
+import { known, noteAt } from '../maker/editor/words.js';
 import { createWork } from '../maker/editor/work.js';
 import { eyeAt } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
-import { cleanSource, setPart, viewOf } from '../maker/source.js';
+import { cleanSource, partIn, resize, setPart, shift, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const MANY = Math.max(300, Number(process.env.DRAWINGS) || 0);
@@ -52,6 +53,71 @@ test('one more, in order from left to right, as many as there can be', () => {
   assert.deepEqual(boxesOf(arms, 'arms'), [[2, 3, 3, 5], [8, 3, 9, 5]]);
   assert.equal(M.framed(arms, 'front', 'arms', [5, 3, 5, 5], false), null, 'no third arm');
   assert.deepEqual(boxesOf(M.framed(arms, 'front', 'arms', [2, 4, 4, 6], false), 'arms'), [[2, 4, 4, 6], [8, 3, 9, 5]], 'it takes the place of what it lies on');
+});
+
+// ---------- its mouth ----------
+const FACE = BODY.map((row, r) => (r === 4 ? '..BBBPPBBB..' : row)), MOUTH = [5, 4, 6, 4];
+test('there is one mouth: another frame takes its place, and moved, larger or taken away it is what a person said', () => {
+  const source = freeze(drawing(FACE, { kind: 'legs', eyes: EYES })), one = M.framed(source, 'front', 'mouth', [4, 4, 7, 5], true);
+  assert.deepEqual([one.front.mouth, M.framed(one, 'front', 'mouth', MOUTH, true).front.mouth], [[4, 4, 7, 5], MOUTH]);
+  assert.equal(M.framed(one, 'front', 'mouth', [4, 4, 7, 5], false), one, 'the same again is nothing new');
+  const found = M.mouthAgain(source);
+  assert.deepEqual([found.front.mouth, boxesOf(found, 'mouth')], [auto(MOUTH), [MOUTH]]);
+  assert.deepEqual(M.markMoved(found, 'front', 'mouth:0', [1, 1], true).front.mouth, [6, 5, 7, 5], 'with or without its other half');
+  assert.deepEqual(M.markSized(found, 'front', 'mouth:0', [1, 1], [1, 1], false).front.mouth, [5, 4, 7, 5]);
+  const gone = M.markGone(found, 'front', 'mouth:0', true);
+  assert.deepEqual([gone.front.mouth, boxesOf(gone, 'mouth'), M.mouthAgain(gone)], [NONE, [], gone], 'nobody looks for one that isn\'t there');
+  assert.deepEqual(M.mouthAgain(M.lookedFor(gone, 'front', 'mouth')).front.mouth, auto(MOUTH));
+  assert.deepEqual([M.canBeFound(gone, 'front', 'mouth'), M.canBeFound(of({ eyes: EYES }), 'front', 'mouth')], [true, false]);
+});
+test('a mouth goes by its eyes: found with colored ones and ready ones, in each view by itself, gone when nothing tells any more', () => {
+  const face = freeze(drawing(FACE, { kind: 'legs', side: { art: FACE, eyes: EYES } })), low = drawing(BODY.map((row, r) => (r === 5 ? '..BBBPPBBB..' : row)), { kind: 'legs' });
+  assert.equal(M.mouthAgain(face).front.mouth, undefined, 'no eyes, no mouth');
+  assert.deepEqual([M.mouthAgain(face).side.mouth, M.mouthAgain(M.added(low, 'front', 'eyes', 'round')).front.mouth], [auto(MOUTH), auto([5, 5, 6, 5])]);
+  const mine = M.framed(face, 'side', 'mouth', [5, 5, 6, 5], false);
+  assert.deepEqual([mine.front, M.mouthAgain(mine).side.mouth], [face.front, [5, 5, 6, 5]]);
+  const seen = M.mouthAgain(freeze(drawing(FACE, { kind: 'legs', eyes: EYES })));
+  assert.deepEqual([M.mouthAgain(M.markMoved(seen, 'front', 'eyes:0', [2, 0], false)).front.mouth, M.mouthAgain(shift(seen, 'front', 1, 1)).front.mouth], [undefined, auto([6, 5, 7, 5])]);
+});
+const editing = source => { const steps = [], work = createWork({ source }, { kept: about => steps.push(about.source) }); return { work, steps, mouth: view => viewOf(work.now().source, view).mouth, drag: (from, to) => { work.down(from); work.move([to]); work.up(); } }; };
+test('its row opens with the next press framing it, one frame is enough, and then it is taken hold of', () => {
+  const { work, steps, mouth, drag } = editing(drawing(BODY, { kind: 'legs', eyes: EYES }));
+  work.known('mouth');
+  assert.deepEqual([work.state().about, work.state().aim], ['mouth', 'frame']);
+  drag([4.5, 4.5], [7.5, 5.5]);
+  assert.deepEqual([mouth('front'), steps.length, work.state().aim, work.state().mark], [[4, 4, 7, 5], 1, null, 'mouth:0']);
+  work.nudge([0, -1]); work.confirm(null);
+  assert.deepEqual(mouth('front'), [4, 3, 7, 4]);
+  work.none();
+  assert.deepEqual([mouth('front'), known(work.now().source, 'front', 'mouth')], [NONE, { key: 'has.none' }]);
+  work.known('mouth'); work.known('mouth');
+  assert.equal(work.state().aim, null, 'it has none: a press colors again');
+  work.undo();
+  assert.deepEqual(mouth('front'), [4, 3, 7, 4]);
+});
+test('while it is colored a mouth is found once it is there, and stays with what somebody says about its eyes', () => {
+  const { work, steps, mouth, drag } = editing(drawing(BODY, { kind: 'legs', eyes: EYES }));
+  assert.deepEqual(known(work.now().source, 'front', 'mouth'), { key: 'has.notYet' });
+  work.mirror(); work.choose('#ff8fb0'); drag([5.5, 4.5], [6.5, 4.5]);
+  assert.deepEqual([mouth('front'), steps.length, known(work.now().source, 'front', 'mouth')], [auto(MOUTH), 1, { key: 'has.found', n: 1 }], 'in the same step as the stroke');
+  work.known('mouth');
+  assert.equal(work.state().aim, null, 'one is there to be taken hold of');
+  work.side('drawn');
+  const aside = mouth('side');
+  assert.deepEqual([aside.length, work.now().source.side.art[aside[1]].slice(aside[0], aside[2] + 1)], [4, 'AA'], 'and it comes along to the side');
+  work.look('front'); work.none('eyes');
+  assert.deepEqual([mouth('front'), mouth('side')], [undefined, aside]);
+  work.undo();
+  assert.deepEqual(mouth('front'), auto(MOUTH));
+});
+test('a frame over nothing says so, and an edge that takes its mouth asks first', () => {
+  const { work, mouth, drag } = editing(drawing(FACE, { kind: 'legs', eyes: EYES, mouth: [5, 4, 6, 4] }));
+  work.aim('frame', 'mouth'); drag([0.5, 0.5], [1.5, 0.5]);
+  assert.deepEqual([work.state().message.key, mouth('front')], ['nothingThere', MOUTH]);
+  const cut = resize(work.now().source, 'front', { bottom: -4 });
+  assert.equal(M.marksCut(work.now().source, cut, 'front'), 'mouth');
+  work.known('mouth'); drag([5.5, 3.5], [6.5, 3.5]);           // (coloring closes it)
+  assert.equal(noteAt({ notes: [] }, setPart(work.now().source, 'front', 'mouth', [0, 0, 1, 0]), 'front', 'mouth'), 'blankMouth');
 });
 
 test('an arm turns where its dot is, that goes along with it, and it can be put back', () => {
@@ -189,8 +255,8 @@ test('whatever is done to drawings made by chance, they stay clean and ready one
     let source = anySource(seed);
     for (const view of ['front', 'side']) for (const part of ['eyes', 'arms', 'legs']) if (viewOf(source, view)?.[part].how === 'added') source = setPart(source, view, part, NONE);
     freeze(source);
-    for (let i = 0; i < 8; i++) {
-      const view = viewOf(source, 'side') ? one(['front', 'side']) : 'front', part = one(['eyes', 'arms', 'legs', 'hanging', 'head']), marks = M.marksOf(source, view, part), id = marks.length ? one(marks).id : 'eyes:0', mirror = random() < 0.5, by = [whole(-6, 6), whole(-6, 6)];
+    for (let i = 0; i < 10; i++) {
+      const view = viewOf(source, 'side') ? one(['front', 'side']) : 'front', part = one(['eyes', 'mouth', 'arms', 'legs', 'hanging', 'head']), marks = M.marksOf(source, view, part), id = marks.length ? one(marks).id : 'eyes:0', mirror = random() < 0.5, by = [whole(-6, 6), whole(-6, 6)];
       const { art } = viewOf(source, view), c = whole(0, art[0].length - 1), r = whole(0, art.length - 1), box = [c, r, Math.min(art[0].length - 1, c + whole(0, 4)), Math.min(art.length - 1, r + whole(0, 4))];
       const DO = { move: () => M.markMoved(source, view, id, by, mirror), size: () => M.markSized(source, view, id, one([[1, 1], [-1, 0], [0, -1], [-1, 1]]), by, mirror), away: () => M.markGone(source, view, id, mirror),
         ...(part !== 'head' && { frame: () => M.framed(source, view, part, box, mirror) ?? source, none: () => M.without(source, view, part), find: () => M.lookedFor(source, view, part) }),
@@ -199,6 +265,9 @@ test('whatever is done to drawings made by chance, they stay clean and ready one
       if (next !== source) done[does] = (done[does] ?? 0) + 1;
       assert.deepEqual(cleanSource(next), next, what);
       assert.equal(mixed(next), undefined, what);
+      const looked = M.mouthAgain(next), said = partIn(viewOf(next, view), 'mouth');
+      assert.deepEqual([cleanSource(looked), M.mouthAgain(looked)], [looked, looked], `${what}: looking for its mouth`);
+      if (said.how !== 'auto') assert.deepEqual(partIn(viewOf(looked, view), 'mouth'), said, `${what}: what a person said of its mouth stays`);
       if (does !== 'add') assert.deepEqual([next.front.art, next.side?.art], [source.front.art, source.side?.art], `${what}: no square changes`);
       M.readyOn(next, view);
       source = next;

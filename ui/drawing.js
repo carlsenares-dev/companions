@@ -8,9 +8,12 @@
 // no focus.
 import { newMadeId } from '../engine/made-file.js';
 import { makeCompanion } from '../engine/companion.js';
+import { lookFor } from '../engine/skins.js';
 import { t } from './strings.js';
 import { h, icon, note } from './dom.js';
 import { lazyPicture } from './portrait.js';
+import { companionName } from './content.js';
+import { colorsOf } from './swatches.js';
 
 // ctx: { drafts (maker/drafts.js), open(root, options) (createEditor), check (maker/stage-check.js), build (maker/plans/free.js),
 //   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
@@ -20,14 +23,16 @@ export function createDrawingMenu(ctx) {
   const { drafts, made, runtime, undo, redraw } = ctx;
   let visit = null;                          // { id, el, editor, isNew, last: { source, name } the last step it told, isOut (it's a companion by now), refused, note, off() }
   let turn = 0;                              // counts what is opened and left: an opening that was overtaken doesn't come any more
+  const clipboard = { piece: null };         // what was copied in the editor: for the next drawing too
   const uses = new Set();                    // the visits whose "Use it" is under way, also one that was left meanwhile
   const said = [];                           // what stays above the menu until it's closed: { text }
   const gone = new Map();                    // id -> { id, name, new, source }: discarded, while there is an Undo or something to say
   const failed = new Map();                  // id -> why it couldn't be discarded
   const places = new Map();                  // id -> its place in the lists: the order they came in
   const unnamed = () => t('made.myDrawing');
-  // Every "Use it", Discard and Undo until it's answered, also when the editor was left meanwhile (finish).
-  const underWay = new Set();
+  // Every "Use it", Discard and Undo until it's answered, also when the editor was left meanwhile (finish). The one that
+  // is still being checked in the editor counts from the press on.
+  const underWay = new Set(), isBusy = () => underWay.size > 0 || !!visit?.editor.using();
   function during(work) {
     const done = work.then(() => {}, () => {});
     underWay.add(done);
@@ -74,7 +79,7 @@ export function createDrawingMenu(ctx) {
     v.el = h('section', { class: 'companion-maker', 'aria-label': source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
     visit = v;
     ctx.opened(v.el);
-    try { v.editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check,
+    try { v.editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, others: () => onScreen(v.id), clipboard,
       onChange: (now, called) => { v.last = { source: now, name: called }; return drafts.keep(v.id, now, called).then(inBar); },
       onDone: about => during(use(v, about)),
       onBack: () => { if (visit === v) back(); } }); } catch (error) {
@@ -108,6 +113,10 @@ export function createDrawingMenu(ctx) {
     v.el.addEventListener('keydown', escape);
     v.off = () => { page.removeEventListener('visibilitychange', hidden); view.removeEventListener('pagehide', send); page.removeEventListener('keydown', keys); };
   }
+  // Whose colors somebody may want too: the companions on screen, in the skin that was chosen for each (it can wear
+  // another for a moment, trying on colors), but for the one that is being colored.
+  const onScreen = id => runtime.getOptions().companions.filter(one => one !== id).map(one => runtime.inspect.all[one]).filter(Boolean)
+    .map(({ design, skin }) => ({ name: companionName(design), colors: colorsOf(design, lookFor(design, skin)) }));
   // What is open is kept (it's told as a step), and so is a ready shape that has a name: choosing it was no step.
   function takeOver(v) {
     const { source, name } = v.editor.now();
@@ -309,13 +318,14 @@ export function createDrawingMenu(ctx) {
     async finish() {
       if (visit) takeOver(visit);
       const sent = drafts.flush();
-      if (underWay.size) {
-        while (underWay.size) await Promise.all(underWay);
+      if (isBusy()) {
+        while (isBusy()) await Promise.allSettled([...underWay, visit?.editor.using()]);
         await drafts.flush({ refused: false });
       }
       await sent;
     },
-    unsaved: () => underWay.size > 0,
+    unsaved: isBusy,
+    focus() { visit?.editor.focus(); },
     destroy() { leave(); offDrafts(); },
   };
 }

@@ -103,10 +103,10 @@ await part("a page's own companion", async () => {
 
 await part('a picture that can not be drawn', async () => {
   const { lazyPicture, sprites } = await import('/ui/portrait.js'), { all: companions } = runtime.inspect, { design } = companions.tux;
-  const looks = ['red', 'blue'].map(key => ({ ...companions.tux.look, key: `check ${key}` })), broken = { key: 'check broken', get color() { throw new Error('This one is broken on purpose'); } };
+  const looks = ['red', 'blue'].map(key => ({ ...companions.tux.look, id: `check ${key}` })), broken = { id: 'check broken', get color() { throw new Error('This one is broken on purpose'); } };
   const [first, , last] = sprites([[design, looks[0]], [design, broken], [design, looks[1]]]);
   check('the others are there all the same', [first, last].map(({ w, h }) => `${w} x ${h}`).join(', '), [first, last].every(({ w, h }) => w > 5 && h > 5));
-  const four = document.createElement('canvas'), ready = { canvas: four, w: 4, h: 4 }, never = { key: 'check never', get color() { throw new Error('This one too'); } };
+  const four = document.createElement('canvas'), ready = { canvas: four, w: 4, h: 4 }, never = { id: 'check never', get color() { throw new Error('This one too'); } };
   four.width = four.height = 4; four.getContext('2d').fillRect(0, 0, 4, 4);
   const [same, other, plain] = sprites([ready, [design, never, undefined, undefined, undefined, () => ready], [design, looks[0]]]);
   check('one that is a picture already stays, and it can stand in for one that can not be drawn', `${other.w} x ${other.h}`, same === ready && other.w === 4 && other.h === 4 && plain === first);

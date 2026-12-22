@@ -94,7 +94,7 @@ test('after it stayed open, the app hears once nothing is unsaved any more, and 
   save.end({ id: 'a' });
   await some();
   assert.deepEqual(done, ['finish', 'lock', 'stay 1', 'unlock', 'close 1'], 'once');
-  assert.equal(said.at(-1), words, 'what is said stays there');
+  assert.deepEqual([words, said.at(-1)], [`A setting could not be saved.${AGAIN}`, null], 'what is said is not true any more');
   await quiet('it was said');
   // The same again, with its own ticket.
   wrong = ['A setting could not be saved.'];
@@ -102,6 +102,20 @@ test('after it stayed open, the app hears once nothing is unsaved any more, and 
   wrong = [];
   await some();
   assert.deepEqual(done.slice(5), ['finish', 'lock', 'stay 2', 'unlock', 'close 2']);
+});
+
+test('what was refused stays said when everything else is saved, but not what was only the same thing twice', async () => {
+  for (const [why, last] of [['It is gone.', `Alex: It is gone. My companion: Full.${AGAIN}`], ['Full.', null]]) {
+    let wrong = ['My companion: Full.'];
+    const { closing, done, said } = setUp({ settled: async () => wrong, every: 5 }), save = later();
+    closing.track(last ? 'Alex' : 'My companion', save.promise);
+    const closed = closing.close(1);
+    save.end({ refused: { text: why } });
+    await closed;
+    wrong = [];
+    await new Promise(resolve => setTimeout(resolve, 40));
+    assert.deepEqual([done.slice(2), said.at(-1)], [['stay 1', 'unlock', 'close 1'], last]);
+  }
 });
 
 test('what takes too long is named; once it is through, that is taken back or says what became of it', async () => {

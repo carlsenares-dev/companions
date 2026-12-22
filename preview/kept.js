@@ -18,8 +18,7 @@
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, MAX_FILE, readDraft } from '../engine/made-file.js';
-import { MOST_MADE } from '../runtime/made.js';
+import { LIMITS, bytesIn, isMadeId, MAX_FILE, MOST_MADE, readDraft } from '../engine/made-file.js';
 
 const MOST_ASIDE = 20;                                         // damaged entries kept for one id. One more stays where it is
 const write = ({ rev, text }) => (text === null ? String(rev) : `${rev} ${text}`);

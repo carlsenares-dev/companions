@@ -1,14 +1,17 @@
 // Our own chooser for a color, the same in every browser: how strong and how light on a field, the hue on a bar under
-// it, its code, and the last ones used. It takes the panel's place, so it never covers the drawing or the preview.
-//   const chooser = openChooser(parent, { t, title, sub, color, last, on: { input(color, picked), done(), cancel() } })
+// it, its code, and the colors at hand: one click takes one. It takes the panel's place, so it never covers the drawing or
+// the preview.
+//   groups: [{ name, colors: ['#rrggbb'] }], what is at hand
+//   const chooser = openChooser(parent, { t, title, sub, color, groups, on: { input(color, picked), take(color), done(), cancel() } })
 //     picked: false when nobody has picked one (the system broke the first drag off): it's the color it began with
 //   chooser.close()
+import { oneStop } from '../../ui/dom.js';
 import { fromHsv, readHex, toHsv } from './colors.js';
 import { colorName, h, icon } from './kit.js';
 
 const clamp = v => Math.min(1, Math.max(0, v));
 
-export function openChooser(parent, { t, title, sub, color, last, on }) {
+export function openChooser(parent, { t, title, sub, color, groups, on }) {
   let hsv = toHsv(color), told = color, picked = false;        // told: the color as it was last given
   let entered = false;                                         // whether the click that comes now is the one that went into the code
   const tell = (hex, was = true) => { told = hex; picked = was; on.input(hex, was); };
@@ -20,12 +23,13 @@ export function openChooser(parent, { t, title, sub, color, last, on }) {
     // The first click takes all of it, so that another code can be typed: it's full, and nothing goes in beside the caret.
     onfocus: () => { entered = true; }, onclick: () => { if (entered && code.selectionStart === code.selectionEnd) code.select(); entered = false; } });
   const now = h('i', { class: 'ed-now' });
-  const used = last.length ? h('div', { class: 'ed-last', role: 'group', 'aria-label': t('lastUsed') }, last.map(one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one),
-    onclick: () => set(toHsv(one)) }, h('i', { style: { backgroundColor: one } })))) : null;
+  const swatch = one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one), onclick: () => on.take(one) }, h('i', { style: { backgroundColor: one } }));
+  const hand = groups.length ? oneStop(h('div', { class: 'ed-hand', role: 'group', 'aria-label': t('atHand'), 'data-focus': 'hand' },
+    groups.map(({ name, colors }) => h('div', { class: 'ed-hand-of', role: 'group', 'aria-label': name }, h('b', { dir: 'auto', title: name }, name), h('div', {}, colors.map(swatch)))))) : null;
   const el = h('section', { class: 'card ed-chooser', 'aria-label': title },
     h('header', { class: 'ed-chooser-head' }, now, h('div', {}, h('h2', {}, title), sub ? h('p', { class: 'hint' }, sub) : null),
       h('button', { type: 'button', class: 'ed-small', 'data-focus': 'chooser:cancel', 'aria-label': t('cancel'), title: t('cancel'), onclick: () => on.cancel() }, icon('close')), h('button', { type: 'button', class: 'btn', 'data-focus': 'chooser:done', onclick: () => on.done() }, t('done'))),
-    field, bar, h('div', { class: 'ed-chooser-foot' }, code, used));
+    field, h('div', { class: 'ed-chooser-row' }, bar, code), hand);
 
   function paint(typed = false) {
     const hex = fromHsv(hsv), [hue, strong, light] = hsv;

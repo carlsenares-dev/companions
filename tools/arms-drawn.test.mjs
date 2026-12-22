@@ -107,11 +107,48 @@ test('an arm painted for the side has a size and a height of its own', () => {
   const forward = put(BODY, ...block(12, 6, 5, 2, 'P')), held = armed(claw, [[5, 4, 5, 6], [16, 3, 20, 10]], { side: { art: forward, arms: marked([12, 6, 16, 7]) } });
   assert.deepEqual([[...atRest(held.design, 'side')], held.design.body.arms.side.rest], [[...asPainted(forward, COLORS)], 'hold']);
 });
-test('the side that is made from them, to go on with by hand, looks the same', () => {
+test('an arm of the side stays where it was painted, also behind the body and in front of it', () => {
+  const claws = [...block(4, 4, 2, 4, 'A'), ...block(16, 4, 2, 4, 'A')], both = [[4, 4, 5, 7], [16, 4, 17, 7]];
+  const seen = (c, w, h, more = {}) => {
+    // (What is over the body or beside it, and nothing between.)
+    const art = put(BODY, ...block(c, 5, w, h, 'P')), got = armed(claws, both, { side: { art, arms: marked([c, 5, c + w - 1, 4 + h]), ...more.side }, ...more.front });
+    return { ...got, art, what: `${w} by ${h} from column ${c}` };
+  };
+  for (const [w, h] of [[2, 4], [3, 5], [5, 2]]) for (let c = 0; c + w <= WIDE; c++) {
+    const { design, notes, art, what } = seen(c, w, h);
+    assert.deepEqual([[...atRest(design, 'side')], notes], [[...asPainted(art, COLORS)], []], what);
+  }
+  // Where a person put its joint further in than its edge.
+  const { design, notes, art } = seen(6, 2, 4, { side: { arms: { ...marked([6, 5, 7, 8]), turn: [[17, 12]] } } });
+  assert.deepEqual([[...atRest(design, 'side')], notes], [[...asPainted(art, COLORS)], []]);
+  // Nobody marked them: the first one that is found is the arm there, the other one is part of the body.
+  const aside = drawing(put(BODY, ...claws), { colors: COLORS, arms: marked(...both), side: { art: put(BODY, ...claws), arms: { how: 'auto', boxes: [] } } }), found = foundAgain(aside, 'side');
+  assert.deepEqual(found.side.arms, { how: 'auto', boxes: both });
+  assert.deepEqual([[...atRest(made(found).design, 'side')], made(found).notes], [[...asPainted(found.side.art, COLORS)], []]);
+});
+test('legs that nobody drew from the side stand under the body there, wherever its arm is', () => {
+  const rows = put(BODY, [8, 12, 'KK'], [12, 12, 'KK']), more = { kind: 'legs', legs: marked([8, 12, 9, 12], [12, 12, 13, 12]) }, claws = [...block(4, 4, 2, 4, 'A'), ...block(16, 4, 2, 4, 'A')];
+  const under = c => { const { design } = armed([...claws, [8, 12, 'KK'], [12, 12, 'KK']], [[4, 4, 5, 7], [16, 4, 17, 7]], { ...more, side: { art: put(BODY, ...block(c, 5, 3, 4, 'P')), legs: { how: 'auto', boxes: [] }, arms: marked([c, 5, c + 2, 8]) } }), { side } = design.body; return side.legs.map(at => at - side.art[0].search(/[^.]/)); };
+  assert.equal(rows.length, 14);
+  for (const c of [3, 9, 15, 17]) assert.deepEqual(under(c), [2, 6], String(c));
+});
+test('what an arm of the side cannot do has a note', () => {
+  // In the largest drawing there is no room for a joint outside it.
+  const row = `.${'B'.repeat(47)}`, art = Array(12).fill(row), full = drawing(art, { colors: COLORS, arms: marked([1, 3, 2, 6]), side: { art: art.map((text, r) => (r > 2 && r < 7 ? `PP${text.slice(2)}` : text)), arms: { ...marked([0, 3, 1, 6]), turn: [[1, 12]] } } }), far = made(full);
+  assert.ok(far.notes.includes('side-far'), String(far.notes));
+  // One that begins under the body of one with legs goes up to its end.
+  const legs = { kind: 'legs', legs: marked([8, 12, 8, 13]) }, low = armed([...block(4, 4, 2, 4, 'A'), ...block(16, 4, 2, 4, 'A'), ...block(8, 12, 1, 2, 'K')], [[4, 4, 5, 7], [16, 4, 17, 7]], { ...legs, side: { art: put(BODY, ...block(8, 12, 1, 2, 'K'), ...block(17, 12, 2, 2, 'P')), legs: marked([8, 12, 8, 13]), arms: marked([17, 12, 18, 13]) } });
+  assert.deepEqual(low.notes, ['side-height']);
+});
+test('the side that is made from them, to go on with by hand, looks the same facing right, and facing left it has the left arm too', () => {
   for (const [what, squares, boxes] of [['different', [...block(5, 4, 1, 3, 'A'), ...block(16, 3, 5, 8, 'D')], [[5, 4, 5, 6], [16, 3, 20, 10]]], ['only right', block(16, 5, 2, 4, 'A'), [[16, 5, 17, 8]]], ['held out', [...block(2, 5, 4, 2, 'A'), ...block(16, 5, 4, 2, 'A')], [[2, 5, 5, 6], [16, 5, 19, 6]]],
     ['held out on the left', [...block(2, 4, 4, 3, 'A'), ...block(16, 5, 2, 4, 'A')], [[2, 4, 5, 6], [16, 5, 17, 8]]]]) {
     const { source, design } = armed(squares, boxes), next = setSide(source, { from: 'drawn', ...sideToPaint(source) });
     assert.deepEqual([[...atRest(made(next).design, 'side')], [...atRest(made(next).design)]], [[...atRest(design, 'side')], [...atRest(design)]], what);
+    // Facing left the side made from the front shows the right arm. A drawn one has one arm in it, for both ways.
+    const left = one => [...atRest(one, 'side', -1)], isSame = design.body.arms.only || !design.body.arms.right, turned = new Map(left(made(next).design)), wide = Math.max(...[...turned.keys()].map(at => parseInt(at)));
+    if (isSame) assert.deepEqual([...turned], left(design), what); else assert.notDeepEqual([...turned], left(design), what);
+    assert.deepEqual(new Map([...turned].map(([at, color]) => [at.replace(/^\d+/, c => wide - c), color])), atRest(design, 'side'), what);
   }
 });
 test('ready arms that differ, or one: in the companion and over the drawing', () => {

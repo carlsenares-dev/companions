@@ -12,7 +12,7 @@ import { rand } from '../core.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
 import { toLab } from '../color.js';
-import { duelOn } from '../fights.js';
+import { duelOn } from '../duel.js';
 import { idleIsHeld } from '../companion.js';
 import { bringClothes } from '../outfits.js';
 import { baseOf } from '../travel.js';

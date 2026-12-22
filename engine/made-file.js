@@ -29,6 +29,8 @@ export const KINDS = {
 };
 // How long a file may be, how many there may be, and how long all of them together: in bytes of UTF-8 (bytesIn).
 export const LIMITS = { file: 256 * 1024, count: 200, together: 16 * 1024 * 1024 };
+// How many companions of their own a person can add, and how many drafts there may be.
+export const MOST_MADE = 50;
 export const bytesIn = text => new TextEncoder().encode(text).length;
 
 const FORMAT = 'companion', VERSION = KINDS[FORMAT].version;
@@ -261,10 +263,16 @@ function checkBody(body, plan) {
     return { paint: [...each(body.paint.slice(0, -2)), 'arms', 'legs'] };
   };
   // The front in other sizes: landing and lying always, stretched only for eyes the engine would spoil. Each is the
-  // front's own rows in their order, some left out or doubled, with one and the same column left out or doubled.
+  // front's own rows in their order: smaller, one row of the head is left out and up to one of the body, larger, one of
+  // the head is doubled (so the body never reaches into the face). And one and the same column is left out or doubled.
   const sizes = sized => {
-    const isResized = (rows, w) => Array.from({ length: W }, (_, c) => body.art.map(row => row.slice(0, c) + (w > W ? row[c] + row[c] : '') + row.slice(c + 1)))
-      .some(front => { let at = 0; return rows.every(row => (at = front.indexOf(row, at)) >= 0); });
+    const isFrom = (rows, own) => (rows.length === own.length ? same(rows, own)
+      : own.some((_, r) => same(rows, own.flatMap((row, i) => (i !== r ? [row] : rows.length > own.length ? [row, row] : [])))));
+    const isResized = (rows, w) => {
+      const head = ARMS.row + (w > W ? -1 : 1);
+      return Array.from({ length: W }, (_, c) => body.art.map(row => row.slice(0, c) + (w > W ? row[c] + row[c] : '') + row.slice(c + 1)))
+        .some(front => isFrom(rows.slice(0, head), front.slice(0, ARMS.row)) && isFrom(rows.slice(head), front.slice(ARMS.row)));
+    };
     need(hasOnly(sized, SIZES.slice(0, 2), SIZES.slice(2)));
     return Object.fromEntries(Object.keys(sized).map(size => {
       const [w, h] = size.split('x').map(Number), { art } = sized[size];
@@ -335,7 +343,7 @@ export function cleanName(text) {
 const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
 
 // How long a draft's text may be, in bytes as in the app (src-tauri/src/kept.rs), not in letters. (How many there may
-// be: as many as companions, MOST_MADE in runtime/made.js. LIMITS above isn't about drafts.)
+// be: MOST_MADE. LIMITS above isn't about drafts.)
 export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 

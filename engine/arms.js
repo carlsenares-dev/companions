@@ -60,12 +60,13 @@ export function sideArm(arms) {
 }
 
 // Whose arm each arm of a pose (armL, armR) moves: { L, R }. From the front the left and the right one's; turned, R is the
-// near one and L the one behind it. face: 1 right, -1 left.
+// near one and L the one behind it. face: 1 right, -1 left. of: whose hand the painted one's is there, 'L' or 'R'.
 export function armsInView(arms, side, face) {
   const L = armOf(arms, 'L'), R = armOf(arms, 'R');
   if (!side) return { L, R };
   const right = arms.only ? arms.only === 'right' : !arms.right || face < 0;
-  return { L: right ? L : R, R: sideArm(arms) || (right ? R : L) };
+  const [near, far] = right ? [R, L] : [L, R], painted = sideArm(arms);
+  return { L: far, R: painted ? { ...painted, of: near.which } : near };
 }
 // The row an arm starts at. armRow: where the side view says its arm is, if it does. The right one stays as much
 // higher or lower there as it is from the front.

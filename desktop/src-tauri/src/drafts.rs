@@ -324,6 +324,63 @@ mod tests {
     }
 
     #[test]
+    fn what_another_program_wrote_is_told_and_the_next_change_builds_on_it() {
+        let config = Config::new("others");
+        let (drafts, panel) = (config.open(), Panel::default());
+        let now = |rev, more| Some(Now::Companion(Kept { id: A.into(), rev, text: Some(text(more)) }));
+        save(&drafts, &panel, A, &text("1"), 0).unwrap();
+        // The same text again is no change.
+        config.write(&file(A), &text("1"));
+        assert_eq!(save(&drafts, &panel, A, &text("2"), 1).unwrap().rev, 2);
+
+        let heard = panel.listen();
+        config.write(&file(A), &text("theirs"));
+        let refused = save(&drafts, &panel, A, &text("3"), 2).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, now(3, "theirs")));
+        config.write(&file(A), &text("theirs again"));
+        let refused = delete(&drafts, &panel, A, Some(3)).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, now(4, "theirs again")));
+        // Also when the page takes any.
+        config.write(&file(A), &text("and again"));
+        let refused = delete(&drafts, &panel, A, None).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, now(5, "and again")));
+        assert_eq!(*heard.lock().unwrap(), [
+            json!({ "type": "draftSaved", "id": A, "rev": 3, "text": text("theirs") }),
+            json!({ "type": "draftSaved", "id": A, "rev": 4, "text": text("theirs again") }),
+            json!({ "type": "draftSaved", "id": A, "rev": 5, "text": text("and again") }),
+        ]);
+        assert_eq!(config.read(&file(A)), Some(text("and again")), "nothing was written over");
+        assert!(!config.at(DELETED).exists());
+        // An old number is refused with what is really there, too.
+        config.write(&file(A), &text("newest"));
+        assert_eq!(save(&drafts, &panel, A, &text("3"), 1).unwrap_err().now, now(6, "newest"));
+        assert_eq!(delete(&drafts, &panel, A, Some(6)).unwrap().rev, 7);
+        assert_eq!(config.read(&format!("{DELETED}/{}", file(A))), Some(text("newest")));
+    }
+
+    #[test]
+    fn what_is_deleted_comes_back_also_when_its_file_was_damaged_or_taken_away_meanwhile() {
+        let config = Config::new("delete-from-memory");
+        let (drafts, panel) = (config.open(), Panel::default());
+        let deleted = format!("{DELETED}/{}", file(A));
+        for (n, damage) in [None, Some("{ half of it"), None, Some("")].into_iter().enumerate() {
+            let whole = text(&n.to_string());
+            save(&drafts, &panel, A, &whole, drafts.0.now(A).rev).unwrap();
+            // An older one that was deleted before never comes in its place, also while only its file is gone.
+            config.write(&deleted, &text("older"));
+            match damage {
+                Some(damage) => config.write(&file(A), damage),
+                None => fs::remove_file(config.at(&file(A))).unwrap(),
+            }
+            assert_eq!(code(restore(&drafts, &panel, A)), Err(Code::NotFound), "it is there");
+            assert_eq!(drafts.0.now(A).text.as_ref(), Some(&whole));
+            assert_eq!(code(delete(&drafts, &panel, A, None)), Ok(()));
+            assert_eq!((config.read(&file(A)), config.read(&deleted)), (None, Some(whole.clone())));
+            assert_eq!(restore(&drafts, &panel, A).unwrap().text, Some(whole));
+        }
+    }
+
+    #[test]
     fn what_a_newer_version_wrote_stays_as_it_is_and_what_is_damaged_goes_aside() {
         let config = Config::new("problems");
         let panel = Panel::default();
@@ -370,6 +427,19 @@ mod tests {
         assert_eq!(code(save(&drafts, &panel, "my-000000000002", &text(&"x".repeat(room + 1)), 3)), Err(Code::TooBig));
         assert_eq!(code(save(&drafts, &panel, "my-000000000002", &text(&"ä".repeat(room / 2 + 1)), 3)), Err(Code::TooBig), "in bytes");
         assert_eq!(config.read("my-000000000002.json"), Some(text("")), "the last one that was kept stays");
+
+        // One more that somebody put there isn't read, and is left alone. It can be deleted.
+        config.write(&file(A), &text("theirs"));
+        let drafts = config.open();
+        assert_eq!(drafts.whole().files.len(), MAX_COUNT);
+        assert_eq!(drafts.problems(), [Problem { id: A.into(), problem: Trouble::TooMany, file: file(A) }]);
+        assert_eq!(code(save(&drafts, &panel, A, &text("mine"), 0)), Err(Code::TooMany), "its id is taken");
+        assert_eq!(config.read(&file(A)), Some(text("theirs")));
+        assert_eq!(code(delete(&drafts, &panel, A, Some(0))), Ok(()));
+        assert!(drafts.problems().is_empty());
+        assert_eq!(code(restore(&drafts, &panel, A)), Err(Code::TooMany));
+        assert_eq!(code(delete(&drafts, &panel, "my-000000000000", None)), Ok(()));
+        assert_eq!(restore(&drafts, &panel, A).unwrap().text, Some(text("theirs")), "and it is back once there is room");
     }
 
     #[test]

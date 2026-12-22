@@ -20,7 +20,7 @@ const icon = (n, x, y) => ({ id: `desktop:icon${n}:top`, ownerId: 'desktop', kin
 function desktop({ windows = [], icons = [], floor = {} } = {}) {
   const f = { x1: 0, x2: W, y: DOCK, z: DOCK_Z, weight: 0.4, ...floor };
   const dock = { id: 'taskbar:dock', z: f.z, l: f.x1, t: f.y + 2, r: f.x2, b: H };
-  return { viewport: { width: W, height: H, dpr: 1 }, floor: f,
+  return { viewport: { width: W, height: H, dpr: 1 }, ceiling: MENU_BAR, floor: f,
     surfaces: [...windows.map(w => w.surface), ...icons],
     occluders: [...windows.map(w => w.occluder), dock, ...(icons.length ? [{ id: 'desktop', z: 0, l: 0, t: 0, r: 0, b: 0 }] : [])] };
 }

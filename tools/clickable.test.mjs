@@ -7,13 +7,15 @@
 //   CLICKS=bee,ghost node --test ...                    these of ours
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { nearest, middles, painted } from './lib/painted.mjs';
 import { startLive, design as ours, PaintedCanvas } from './live-runtime.mjs';
 import { CAREFUL, FAR_OUT, FULL, art, plain, tallest } from './lib/hostile-designs.mjs';
 import { randomDesign } from './lib/random-designs.mjs';
 import { randomFrom } from '../preview/gallery/random.js';
 import { cleanDesign } from '../engine/design-check.js';
+import { readMade } from '../engine/made-file.js';
+import { CORNERS, RIBBONS } from '../desktop/tests/live/cast.mjs';
 
 const { env } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
@@ -36,7 +38,7 @@ const drawn = (art, more = {}, palette = NOTHING) => ({ name: 'Made', body: { ki
 const hollow = letter => ({ art: Array(12).fill(letter.repeat(12)), behind: [[-16, 0, [letter]], [27, 0, [letter]], [0, -16, [letter]], [0, 27, [letter]]] });
 const BAD = [
   ['a see-through body with a square in each corner', drawn(rows(48, 48, { '0,0': 'K', '47,0': 'K', '0,47': 'K', '47,47': 'K' }))],
-  ['the same, and the corners can hardly be seen', drawn(rows(48, 48, { '0,0': 'f', '47,0': 'f', '0,47': 'f', '47,47': 'f' }))],
+  ['the same in a look of it, and the corners can hardly be seen', drawn(art(48, 48), { variants: { a: { art: rows(48, 48, { '0,0': 'f', '47,0': 'f', '0,47': 'f', '47,47': 'f' }) } }, cycle: { variants: ['a'], every: 5000 } })],
   ['a see-through look with squares far out', drawn(art(48, 48), { variants: { a: hollow('z') }, cycle: { variants: ['a'], every: 5000 } })],
   ['a look of one square, with things behind the body', plain({ more: { art: art(48, 48), variants: { a: { art: ['K'] } }, cycle: { variants: ['a'], every: 5000 }, behind: [[-16, -16, ['K']], [63, 63, ['K']]] } })],
 ];
@@ -58,9 +60,15 @@ function draw(me) {
   return painted(ctx, SEEN);
 }
 const takes = (me, { x, y }) => takesClick(me.hit, x, y);
+// The cells of 2 x 2 squares to a side of what its rectangles are made of: 1, or 2 or 4 of one that would need too many.
+const blockOf = me => [4, 2, 1].find(n => me.hit.parts.every(part => part.every(v => v % (2 * n) === 0)));
 // How far a click may be from what is seen: ROOM beside it, or in the middle of a gap of 8 squares between two parts
-// (of 12 pixels, for small ones) and just as much beside that.
-const within = me => Math.max(4 * me.s, 6) + ROOM + 0.01;
+// (of 12 pixels, for small ones) and just as much beside that; further by the rest of a larger block.
+const within = me => gap(me) + besides(me);
+const gap = me => Math.max(4 * me.s, 6), besides = me => ROOM + 0.01 + (2 * blockOf(me) - 2) * Math.SQRT2 * me.s;
+// Where many small parts lie side by side and one above the other, a gap can be closed along the columns between two that
+// were closed along the rows: as far from what is seen down as across.
+const amongMany = me => gap(me) * Math.SQRT2 + besides(me);
 // Points in and around it: anywhere in a box well over all of it, and at the edges of what it says it takes.
 function* points(me, seen, random, n) {
   const box = me.bbox, w = box.r - box.l + 80, h = box.b - box.t + 80;
@@ -124,9 +132,9 @@ test('drawings that show almost nothing block no clicks', () => {
 test('nor do those with something far out, and those made by chance', () => {
   const random = randomFrom(11), far = [...FAR_OUT.map(([what, more, skins]) => [what, clean(plain({ more: { art: art(48, 48), ...more }, ...(skins && { skins }) }))]), ['resized with care', clean(CAREFUL)], ['the tallest', clean(tallest())], ['with every field', clean(FULL)]];
   let tried = 0, taken = 0;
-  const check = (what, design) => {
+  const check = (what, design, byChance = false) => {
     for (const me of every(design, { skins: Object.keys(design.skins || {}).slice(0, 2).concat('original') })) {
-      const seen = draw(me), got = blocked(me, seen, random, { n: 25 });
+      const seen = draw(me), got = blocked(me, seen, random, { n: 25, ...(byChance && { limit: amongMany(me) }) });
       assert.deepEqual(got.wrong, [], `${what}: turned ${me.rot}, size ${me.s}, ${me.view} ${me.face}`);
       tried++; taken += got.taken;
     }
@@ -135,26 +143,37 @@ test('nor do those with something far out, and those made by chance', () => {
   for (let seed = START; seed < START + CHANCE; seed++) {
     let design;
     try { design = clean(randomDesign(seed)); } catch { continue; }                  // (nothing left of it: no design)
-    check(`made by chance ${seed}`, design);
+    check(`made by chance ${seed}`, design, true);
   }
   assert.ok(taken > tried, `${taken} clicks taken in ${tried} frames`);
 });
 
 test('each of our companions takes a click on all that can be seen of it, turned or not', t => {
   const random = randomFrom(3);
-  let squares = 0, missed = 0, parts = 0, frames = 0;
+  let squares = 0, missed = 0, frames = 0;
   for (const id of cast) {
     const design = ours(id);
     for (const me of every(design, { skins: ['original', ...Object.keys(design.skins || {}).slice(0, ALL ? Infinity : 1)] })) {
       const seen = draw(me), { wrong } = blocked(me, seen, random, { n: 10 });
       assert.deepEqual(wrong, [], `${id}: turned ${me.rot}, size ${me.s}`);
       const lost = middles(seen).filter(at => !takes(me, at)).length;
-      squares += seen.length; missed += lost; frames++; parts = Math.max(parts, clickBoxes(me.hit).length);
+      squares += seen.length; missed += lost; frames++;
       assert.ok(lost <= seen.length * 0.005, `${id}, ${me.look.key}, turned ${me.rot}, size ${me.s}: ${lost} of ${seen.length} squares take no click`);
     }
   }
-  t.diagnostic(`${squares - missed} of ${squares} squares take a click, in ${frames} frames, at most ${parts} parts`);
-  assert.ok(parts <= 24);
+  t.diagnostic(`${squares - missed} of ${squares} squares take a click, in ${frames} frames`);
+});
+
+test('what a block arm holds takes clicks where it can be seen, what is only put in a hand takes none', () => {
+  const ares = ours('ares'), { grip, gripL, ...arms } = ares.body.arms, me = one(ares), bare = one({ ...ares, body: { ...ares.body, arms } });
+  assert.ok(grip && gripL);
+  draw(bare);
+  const held = middles(draw(me)).filter(at => !takes(bare, at));
+  assert.ok(held.length > 10 && held.every(at => takes(me, at)), `${held.length} squares of his spear and shield are away from his body`);
+  const bit = one(ours('bit')), alone = draw(bit).length, { parts } = bit.hit;
+  bit.pose.hold = 'drink'; bit.hit = null;
+  assert.ok(draw(bit).length > alone, 'the drink is drawn');
+  assert.deepEqual(bit.hit.parts, parts);
 });
 
 test('a click aimed at one of ours, up to 8 pixels off, gets it as often as in the box around it', t => {
@@ -198,67 +217,290 @@ test('the parts a host gets cover the same as a click on the page, turned ones a
   }
 });
 
-test('one resting in its place doesn\'t switch on and off under a pointer at its edge', t => {
-  // 20 seconds, each point around it: as often as it changes between taking a click and not.
+// ---------- while it stays put ----------
+// What the desktop's page sends of it, in whole pixels, whenever that changes (sendRegions in desktop/app/overlay.js).
+const sent = me => JSON.stringify(clickBoxes(me.hit).map(({ x, y, width, height }) => [Math.floor(x), Math.floor(y), Math.ceil(x + width), Math.ceil(y + height)]));
+// So many seconds in its place, `each(ms)` milliseconds from one frame to the next: how often any one point around it
+// changes between taking a click and not (worst), and how often what is sent changes, after 12 seconds too (late).
+// forgets: each frame by itself, as if nothing had been there before.
+function rest(me, seconds, each = () => 33, { forgets = false } = {}) {
+  drawCompanion(me, now);
+  const { l, r, t: top, b } = me.bbox, spots = [], last = [], count = [];
+  for (let y = top - 60; y <= b + 60; y += 5) for (let x = l - 60; x <= r + 60; x += 5) spots.push({ x: x + 0.5, y: y + 0.5 });
+  let before = null, changes = 0, late = 0;
+  for (let ms = 0; ms < seconds * 1000;) {
+    const step = each(ms);
+    ms += step; now += step;
+    ctx.clearRect(0, 0, 1200, 800);
+    if (forgets) me.hit = null;
+    drawCompanion(me, now);
+    const what = sent(me);
+    if (what === before) continue;
+    if (before !== null) { changes++; if (ms > 12100) late++; }
+    before = what;
+    for (const [i, at] of spots.entries()) { const on = takes(me, at); if (last[i] !== undefined && last[i] !== on) count[i] = (count[i] ?? 0) + 1; last[i] = on; }
+  }
+  return { worst: Math.max(0, ...count.filter(Boolean)), changes, late };
+}
+// Squares of one letter in a drawing of w x h, otherwise see-through: [letter, column, row, columns, rows].
+const picture = (w, h, ...blocks) => rows(w, h, Object.fromEntries(blocks.flatMap(([ch, c, r, n, m]) => Array.from({ length: n * m }, (_, i) => [`${c + i % n},${r + Math.floor(i / n)}`, ch]))));
+const TWO = { ...NOTHING, w: '#C05030' }, BODY = ['K', 4, 0, 12, 8], ribbons = more => ({ hanging: { parts: [{ at: [5, 8], art: art(2, 8) }, { at: [12, 8], art: art(2, 8) }], ...more } });
+const EDGE = picture(28, 16, ['K', 10, 7, 8, 8], ['w', 19, 3, 4, 4]);
+const MOVES_AT_REST = {
+  'ribbons that swing in 2.4 seconds': [picture(20, 20, BODY), ribbons()],
+  'ribbons that swing in 10 seconds': [picture(20, 20, BODY), ribbons({ every: 10000 })],
+  'a part at its edge that goes for 10 seconds at a time': [EDGE, { blink: { letter: 'w', off: 'z', period: 10000 } }],
+  'a part at its edge that flickers': [EDGE, { flicker: { every: 500, frames: [{}, { w: 'z' }] } }],
+  'a gap that is closed in one of its two looks only': [picture(30, 12, ['K', 0, 0, 6, 12], ['K', 12, 0, 6, 12]), { variants: { wide: { art: picture(30, 12, ['K', 0, 0, 6, 12], ['K', 16, 0, 6, 12]) } }, cycle: { variants: ['', 'wide'], every: 1000 } }],
+};
+function steady(t, design) {
+  const { worst, late } = rest(one(design), 32), bare = rest(one(design), 32, () => 33, { forgets: true });
+  assert.ok(worst <= 1, `a point switches ${worst} times`);
+  assert.equal(late, 0, 'what is sent changes after 12 seconds');
+  assert.ok(bare.late > 0, 'its edge does come and go');
+  t.diagnostic(`frame by frame ${bare.changes} changes in 32 s, and a point switches ${bare.worst} times`);
+}
+for (const [what, [front, more]] of Object.entries(MOVES_AT_REST)) test(`a still pointer at its edge: ${what}`, t => {
+  const { design, notes } = cleanDesign(drawn(front, more, TWO), { made: true });
+  assert.deepEqual(notes, []);
+  steady(t, design);
+});
+test('a still pointer at its edge: the companion with ribbons that the desktop\'s live test takes', t => {
+  const { design, locked } = readMade(readFileSync(new URL('../desktop/tests/live/ribbons.json', import.meta.url), 'utf8'), { id: 'my-ribbons00001' });
+  assert.ok(design && !locked, 'the app opens the file');
+  steady(t, design);
+});
+test('the places where the desktop\'s live test clicks: a gap, something seen, and an edge that comes and goes', () => {
+  const at = (me, [right, down]) => takes(me, { x: me.x + right * me.s, y: me.y + down * me.s });
+  const live = ({ id, file }) => one(readMade(readFileSync(file, 'utf8'), { id }).design, 3);
+  const after = (me, seconds, look) => { for (let ms = 0; ms < seconds * 1000; ms += 33) { now += 33; drawCompanion(me, now); look?.(); } };
+  const corners = live(CORNERS);
+  after(corners, 13);
+  assert.deepEqual([at(corners, CORNERS.gap), at(corners, CORNERS.seen), corners.hit.parts.length], [false, true, 4]);
+  // The edge: frame by frame a still pointer would switch again and again there. Beside it nothing ever is.
+  let last = null, bare = 0;
+  const ribbons = live(RIBBONS);
+  after(ribbons, 20, () => { const on = at(ribbons, RIBBONS.edge); if (last !== null && on !== last) bare++; last = on; ribbons.hit = null; });
+  assert.ok(bare > 10, `${bare} times`);
+  after(ribbons, 13);
+  after(ribbons, 20, () => assert.deepEqual([at(ribbons, RIBBONS.edge), at(ribbons, RIBBONS.beside)], [true, false]));
+});
+
+test('one of ours that stays put: no point around it switches twice, and nothing new is sent after 12 seconds', t => {
   // (Drawn as the desktop does at rest, desktop/app/pacing.js: three times a second, thirty for a moment after
   // anything changed and while it bobs or has a quick animation.)
   let changes = 0;
-  const wrong = [];
-  for (const id of cast) for (const rest of ['stand', 'sit', 'asleep']) {
+  const wrong = [], seconds = ALL ? 60 : 32;
+  for (const id of cast) for (const how of ['stand', 'sit', 'asleep']) {
     const me = one(ours(id));
-    pose(me, { sit: rest !== 'stand', ...(rest === 'asleep' && { eyes: 'sleep' }) }, ['front', 1]);
-    me.sleeping = rest === 'asleep';
-    draw(me);
-    const { l, r, t: top, b } = me.bbox, spots = [], last = [], count = [];
-    for (let y = top - 20; y <= b + 20; y += 5) for (let x = l - 20; x <= r + 20; x += 5) spots.push({ x: x + 0.5, y: y + 0.5 });
-    const { bob, cycle } = me.design.body, quick = (bob && rest === 'stand') || cycle?.every < 300;
-    let parts = '', shown = 0, changed = 0;
-    for (let ms = 0, step = 33; ms < 20000; ms += step) {
-      now += step;
-      me.pose.blink = ms % 3500 < 130;
-      if (me.sleeping) me.pose.breath = Math.floor(ms / 1800) % 2 === 1;
-      drawCompanion(me, now);
+    pose(me, { sit: how !== 'stand', ...(how === 'asleep' && { eyes: 'sleep' }) }, ['front', 1]);
+    me.sleeping = how === 'asleep';
+    const { bob, cycle, hanging } = me.design.body, quick = (bob && how === 'stand') || hanging || cycle?.every < 300;
+    let shown = 0, changed = 0;
+    const got = rest(me, seconds, ms => {
       const shows = me.rig.px.reduce((sum, [c, r, tag]) => (sum * 31 + c * 7 + r * 13 + tag.charCodeAt(tag.length - 1)) | 0, me.hit.lift);
       if (shows !== shown) changed = ms;
-      shown = shows; step = quick || ms - changed < 120 ? 33 : 333;
-      const sent = JSON.stringify(clickBoxes(me.hit));
-      if (sent === parts) continue;
-      if (parts) changes++;
-      parts = sent;
-      for (const [i, at] of spots.entries()) { const on = takes(me, at); if (last[i] !== undefined && last[i] !== on) count[i] = (count[i] ?? 0) + 1; last[i] = on; }
-    }
-    const worst = Math.max(0, ...count.filter(Boolean));
-    if (worst > 1) wrong.push(`${id}, ${rest}: ${worst} times`);
+      shown = shows;
+      me.pose.blink = ms % 3500 < 130;
+      if (me.sleeping) me.pose.breath = Math.floor(ms / 1800) % 2 === 1;
+      return quick || ms - changed < 120 ? 33 : 333;
+    });
+    changes += got.changes;
+    if (got.worst > 1 || got.late) wrong.push(`${id}, ${how}: a point switches ${got.worst} times, ${got.late} changes after 12 seconds`);
   }
   assert.deepEqual(wrong, []);
-  t.diagnostic(`${changes} changes of the parts in 20 s, of ${cast.length} companions standing, sitting and asleep`);
+  t.diagnostic(`${changes} changes of what is sent in ${seconds} s, of ${cast.length} companions standing, sitting and asleep`);
 });
 
-test('what it showed a moment ago takes clicks a little longer, near what it shows now, until it moves', () => {
-  const K = '#3E8E5A', look = more => drawn(rows(30, 30, { '14,15': 'K', '15,15': 'K', '14,16': 'K', '15,16': 'K' }), { variants: { a: { art: rows(30, 30, more) } }, cycle: { variants: ['a', ''], every: 1000 } }, { K, z: '#00000000' });
-  const near = one(clean(look({ '14,15': 'K', '15,15': 'K', '14,16': 'K', '15,16': 'K', '20,15': 'K' }))), far = one(clean(look({ '14,15': 'K', '15,15': 'K', '14,16': 'K', '15,16': 'K', '29,15': 'K' })));
-  for (const [me, kept] of [[near, true], [far, false]]) {
-    now = 100000;
-    const at = middles(draw(me)).sort((p, q) => q.x - p.x)[0];
-    assert.ok(takes(me, at));
-    now += 1000; draw(me);
+// The cells of 2 x 2 squares that may take clicks, worked out from what was painted: with something seen in them, in a
+// gap between two of those (along a row, then down a column), or at most 4 cells from one. Gives those that do and
+// aren't, of the blocks of n x n of them its rectangles are made of.
+function mayTake(me, seen, n = blockOf(me)) {
+  const { x, y, s } = me.hit, most = Math.max(3, Math.ceil(12 / s / 2) - 1), on = new Set(), at = (i, j) => i * 1000 + j, may = new Set();
+  for (const p of middles(seen)) on.add(at(Math.floor((p.y - y) / s / 2), Math.floor((p.x - x) / s / 2)));
+  const closed = new Set(on), close = step => { for (const from of [...closed]) for (let n = most; n > 0; n--) if (closed.has(from + (n + 1) * step)) for (let k = 1; k <= n; k++) closed.add(from + k * step); };
+  close(1); close(1000);
+  for (const cell of closed) may.add(cell);
+  for (const cell of on) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) may.add(cell + at(i, j));
+  const wrong = [];
+  for (const [l, t, r, b] of me.hit.parts) for (let i = t / 2; i < b / 2; i += n) for (let j = l / 2; j < r / 2; j += n) {
+    if (!Array.from({ length: n * n }, (_, k) => may.has(at(i + Math.floor(k / n), j + k % n))).some(Boolean)) wrong.push([i, j]);
+  }
+  return wrong;
+}
+test('a spot that took clicks before is never far from what is seen now, whatever comes and goes', () => {
+  // Two squares that stay, and two between and below them that come and go: the gap between those two is far from the
+  // ones that stay. Then drawings made by chance that change what they look like in their place.
+  const stay = [['K', 0, 0, 2, 2], ['K', 24, 0, 2, 2]], bridge = clean(drawn(picture(26, 12, ...stay, ['K', 8, 8, 2, 2], ['K', 16, 8, 2, 2]), { variants: { less: { art: picture(26, 12, ...stay) } }, cycle: { variants: ['', 'less'], every: 1000 } }));
+  const check = (what, design) => {
+    const me = one(design), looks = [null, ...Object.keys(design.body.variants || {}).slice(0, 4)];
+    pose(me, {}, WAYS[0]);
+    for (let i = 0; i < 24; i++) {
+      now += 700;
+      if (i % 4 === 3 && design !== bridge) Object.assign(me.pose, POSES[(i >> 2) % POSES.length], { variant: looks[(i >> 2) % looks.length] });
+      const wrong = mayTake(me, draw(me));
+      assert.deepEqual(wrong, [], `${what}, frame ${i}: ${me.hit.parts.length} parts`);
+    }
+  };
+  check('the bridge', bridge);
+  for (let seed = START; seed < START + CHANCE; seed++) {
+    let design;
+    try { design = clean(randomDesign(seed)); } catch { continue; }
+    check(`made by chance ${seed}`, design);
+  }
+});
+
+test('what it showed takes clicks for 12 seconds more, near what it shows now, until it moves', () => {
+  const four = ['K', 14, 15, 2, 2], look = c => drawn(picture(30, 30, four), { variants: { a: { art: picture(30, 30, four, ['K', c, 15, 1, 1]) } } });
+  for (const [c, kept] of [[20, true], [29, false]]) {
+    const me = one(clean(look(c)));
+    const show = () => { me.pose.variant = 'a'; const at = middles(draw(me)).sort((p, q) => q.x - p.x)[0]; assert.ok(takes(me, at)); me.pose.variant = null; return at; };
+    const at = show();
+    now += 11900; draw(me);
+    assert.equal(takes(me, at), kept, 'after 11.9 seconds');
+    now += 200; draw(me);
+    assert.equal(takes(me, at), false, 'after 12.1 seconds');
+    show(); draw(me);
     assert.equal(takes(me, at), kept);
     me.x += 200; draw(me); me.x -= 200; draw(me);
     assert.equal(takes(me, at), false, 'it has moved');
   }
 });
 
-test('a drawing in a thousand pieces has 24 parts, its largest', t => {
+test('turned to its other side in its place, the old one lets clicks through after 12 seconds', () => {
+  const me = one(clean(drawn(picture(20, 12, ['K', 5, 0, 10, 12]), { side: { art: picture(20, 12, ['K', 5, 0, 10, 12], ['K', 16, 5, 3, 3]) } })));
+  pose(me, {}, ['side', 1]);
+  const at = middles(draw(me)).reduce((p, q) => (q.x > p.x ? q : p));
+  me.face = -1;
+  for (const [ms, kept] of [[33, true], [11800, true], [300, false]]) { now += ms; const seen = draw(me); assert.ok(nearest(seen, at) > 2 * me.s, 'nothing of it is there now'); assert.equal(takes(me, at), kept); }
+});
+
+test('a flash of 5 seconds in 4 minutes takes clicks for 12 seconds more, not until the next one', () => {
+  const dots = picture(30, 12, ['K', 0, 0, 2, 2], ['K', 14, 0, 2, 2], ['K', 28, 0, 2, 2]), names = Array.from({ length: 47 }, (_, i) => `a${i}`);
+  const { design, notes } = cleanDesign(drawn(dots, { variants: Object.fromEntries(names.map((name, i) => [name, i ? { arms: false } : { art: art(30, 12) }])), cycle: { variants: ['', ...names], every: 5000 } }), { made: true });
+  assert.deepEqual(notes, []);
+  const me = one(design), at = { x: 600 - 5 * me.s, y: 700 - 6 * me.s };
+  let last = -Infinity, flashes = 0;
+  for (let i = 0; i < 600; i++) {
+    now += 500;
+    const shows = nearest(draw(me), at) === 0;
+    if (shows && now - last > 1000) flashes++;
+    if (shows) last = now;
+    assert.equal(takes(me, at), now - last < 12000, `${(now - last) / 1000} seconds after it was seen`);
+  }
+  assert.ok(flashes, 'there was one');
+});
+
+// ---------- more rectangles than a host takes ----------
+const lost = (me, seen) => middles(seen).filter(at => !takes(me, at)).length;
+// Slanted from corner to corner, 7 squares thick: in cells of 2 x 2 its edges take a rectangle for every two rows.
+const slanted = is => Array.from({ length: 48 }, (_, r) => Array.from({ length: 48 }, (_, c) => (is(c, r) ? 'K' : 'z')).join(''));
+const cross = thick => slanted((c, r) => Math.abs(c - r) <= thick || Math.abs(47 - c - r) <= thick), X = cross(3), DIAMOND = slanted((c, r) => Math.abs(Math.abs(c - 23.5) + Math.abs(r - 23.5) - 20) <= 3);
+
+test('a large X takes a click on all that can be seen of it, with a hat on and with what it showed before too', () => {
+  const showing = look => clean(drawn(X, { head: { cols: [12, 35] }, variants: { look: { art: look } }, cycle: { variants: ['', 'look'], every: 1000 } }));
+  const me = one(showing(DIAMOND)), random = randomFrom(4);
+  for (const head of ['none', 'tophat', 'nightcap']) for (const [i, place] of PLACES.entries()) {
+    pose(me, {}, ['front', 1], place);
+    me.outfit = { head, body: 'none' };
+    for (let k = 0; k < 4; k++) {                        // (first by itself, then with the look before it)
+      const seen = draw(me), what = `${head}, place ${i}, look ${k}`, none = lost(me, seen);
+      assert.equal(none, 0, `${what}: ${none} of ${seen.length} squares take no click`);
+      assert.ok(me.hit.parts.length <= 24, `${what}: ${me.hit.parts.length} parts`);
+      if (!k) assert.deepEqual(blocked(me, seen, random).wrong, [], what);
+      now += 1000;
+    }
+  }
+  const { worst, late } = rest(one(showing(cross(1))), 20);
+  assert.deepEqual([worst <= 1, late], [true, 0], 'as it gets thinner and thicker in its place, nothing changes once it has shown both');
+});
+
+test('ours need no larger cells, with a hat on and right after another look or side of theirs', t => {
+  let most = 0;
+  for (const id of cast) {
+    const design = ours(id), me = one(design), looks = [null, ...new Set([design.body, design.body.side].flatMap(view => Object.keys(view?.variants || {})))];
+    for (const head of ['tophat', 'nightcap']) {
+      pose(me, {}, ['front', 1]);
+      for (const variant of looks.slice(0, ALL ? Infinity : 8)) for (const way of WAYS) {
+        resetPose(me); me.pose.variant = variant; me.outfit = { head, body: 'none' };
+        setShape(me, way[0] === 'side' ? 'side' : 'normal', ...way); snapShape(me);
+        now += 200;
+        const seen = draw(me), what = `${id}, ${head}, ${variant}, ${way}`;
+        assert.ok(lost(me, seen) <= seen.length * 0.005, `${what}: ${lost(me, seen)} of ${seen.length} squares take no click`);
+        assert.deepEqual(mayTake(me, seen, 1), [], what);
+        most = Math.max(most, me.hit.parts.length);
+      }
+    }
+  }
+  t.diagnostic(`at most ${most} parts`);
+});
+
+test('a drawing in 25 pieces takes a click on each, in 24 parts at most', t => {
   const dots = {};
   for (let r = 0; r < 48; r += 10) for (let c = 0; c < 48; c += 10) dots[`${c},${r}`] = 'K';
   for (let r = 20; r < 26; r++) for (let c = 20; c < 26; c++) dots[`${c},${r}`] = 'K';
-  const patches = Array.from({ length: 16 }, (_, i) => [((i % 4) - 1.5) * 9 | 0, (Math.floor(i / 4) - 1.5) * 9 | 0, rows(48, 48, dots)]);
-  const me = one(clean(drawn(rows(48, 48, dots), { behind: patches }))), seen = draw(me);
-  assert.equal(clickBoxes(me.hit).length, 24);
+  const me = one(clean(drawn(rows(48, 48, dots)))), seen = draw(me);
+  assert.ok(clickBoxes(me.hit).length <= 24);
+  assert.equal(lost(me, seen), 0);
   assert.deepEqual(blocked(me, seen, randomFrom(2)).wrong, []);
   const start = performance.now();
   for (let i = 0; i < 50; i++) { now += 33; drawCompanion(me, now); }
   t.diagnostic(`${((performance.now() - start) / 50).toFixed(2)} ms to draw it once`);
+});
+
+test('in 25 pieces of which one comes and goes, the others keep where they take clicks', () => {
+  // (With 24 of them small cells would do, with 25 they don't.)
+  const dots = {};
+  for (let r = 0; r < 48; r += 10) for (let c = 0; c < 48; c += 10) dots[`${c},${r}`] = 'K';
+  const all = rows(48, 48, dots), less = rows(48, 48, { ...dots, '40,40': 'z' });
+  const me = one(clean(drawn(all, { variants: { less: { art: less } }, cycle: { variants: ['', 'less'], every: 1000 } })));
+  // Every square around it that is more than 9 from the piece that comes and goes: whether it takes a click.
+  const around = Array.from({ length: 60 * 60 }, (_, i) => [i % 60 - 30, Math.floor(i / 60) - 54]).filter(([c, r]) => Math.max(Math.abs(c - 16), Math.abs(r + 8)) > 9);
+  const others = () => around.map(([c, r]) => +takes(me, { x: me.hit.x + (c + 0.5) * me.hit.s, y: me.hit.y + (r + 0.5) * me.hit.s })).join('');
+  const shown = new Set(), kept = new Set();
+  for (let i = 0; i < 150; i++) { now += 200; const seen = draw(me); shown.add(seen.length); if (i > 10) kept.add(others()); }
+  assert.deepEqual([...shown].sort((a, b) => a - b), [24, 25], 'one comes and goes');
+  assert.equal(kept.size, 1, 'the others stay as they are');
+  // Once the piece stays away, it takes 12 seconds until small cells do again.
+  me.pose.variant = 'less';
+  draw(me);
+  const coarse = me.hit.block;
+  for (let i = 0; i < 65; i++) { now += 200; draw(me); }
+  assert.ok(coarse > 1 && me.hit.block === 1, `${coarse} cells to a side, then ${me.hit.block}`);
+});
+
+test('the larger cells of the look before are not kept where they would be too many', () => {
+  // Nine times the same picture, 24 squares apart across and 32 down: small squares that need cells of 8 x 8 at first, then
+  // blocks of 3 x 17 with one square beside them, 18 rectangles in small cells and 27 in large ones.
+  const motif = (x, y, first) => {
+    const col = Math.floor(x / 24), row = Math.floor(y / 32), c = x % 24, r = y % 32;
+    if (col > 2 || row > 2 || (first && col === 2 && row === 2)) return '.';
+    return (first ? (c === 0 && (r === 0 || r === 16)) || (r === 8 && (c === 2 || c === 12)) : (c <= 2 && r <= 16) || (c === 12 && r === 8)) ? 'K' : '.';
+  };
+  const picture = first => {
+    const patch = (x, y) => Array.from({ length: 48 }, (_, r) => Array.from({ length: 48 }, (_, c) => motif(x + c, y + r, first)).join(''));
+    return { art: patch(0, 0), behind: [[48, 0, patch(48, 0)], [0, 48, patch(0, 48)], [48, 48, patch(48, 48)]] };
+  };
+  const { art, behind } = picture(true), { design } = cleanDesign(drawn(art, { behind, variants: { other: picture(false) } }), { made: true });
+  const me = one(design);
+  assert.equal(lost(me, draw(me)), 0);
+  const before = me.hit.block;
+  me.pose.variant = 'other';
+  now += 100;
+  const seen = draw(me);
+  assert.deepEqual([before, me.hit.block, seen.length, lost(me, seen)], [4, 1, 468, 0]);
+});
+
+test('in more than 24 pieces so far apart that no larger cells help, the largest take clicks', () => {
+  // Like a chessboard of 8 x 8 squares, one square seen in the middle of each dark field: 18 in its drawing, 6 on either side of it.
+  const board = w => Object.fromEntries(Array.from({ length: 6 }, (_, r) => Array.from({ length: w }, (_, c) => c).filter(c => c % 16 === (r % 2) * 8 + 4).map(c => [`${c},${r * 8 + 4}`, 'K'])).flat());
+  const big = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [`${18 + i % 6},${18 + Math.floor(i / 6)}`, 'K']));
+  const { design, notes } = cleanDesign(drawn(rows(48, 48, { ...board(48), ...big }), { behind: [[-16, 0, rows(13, 48, board(13))], [48, 0, rows(13, 48, board(13))]] }), { made: true });
+  assert.deepEqual(notes, []);
+  const me = one(design), seen = draw(me);
+  assert.equal(seen.length, 29 + 36);
+  assert.equal(clickBoxes(me.hit).length, 24);
+  assert.equal(lost(me, seen), 6, 'six of one square each');
 });
 
 // ---------- through the runtime ----------

@@ -29,14 +29,18 @@ export function checkPaint(paint) {
 
 // ---------- parts and names ----------
 // The letters of its eyes: those that become others while they shut or look to a side, for eyes that are part of the
-// drawing, and those the engine draws eyes with (rig.js: drawEyes), unless the drawing has them anywhere else: then
-// it's a color of its body, and the eyes go along with that.
+// drawing, and those the engine draws eyes with (rig.js: drawEyes), unless the drawing or a limb has them anywhere else:
+// then it's a color of its body, and the eyes go along with that.
 const eyesOf = body => {
-  const { eyes, art, side } = body, letters = new Set([eyes?.closed, eyes?.gaze?.left, eyes?.gaze?.right].flatMap(map => Object.keys(map || {})));
-  const isElsewhere = ch => [[art, eyes.at], [side?.art, side?.eyes]].some(([rows, at = []]) => rows?.some((row, r) => [...row].some((its, c) => its === ch && !at.some(([ec, er]) => c >= ec - 1 && c <= ec + (eyes.w || 2) && r >= er - 1 && r <= er + 2))));
+  const { eyes, art, side, arms, legs } = body, limbs = [arms, legs].map(limb => [limb?.art ?? '', limb?.artR ?? '', limb?.sideArt ?? '']).flat(Infinity).join(''), letters = new Set([eyes?.closed, eyes?.gaze?.left, eyes?.gaze?.right].flatMap(map => Object.keys(map || {})));
+  const isElsewhere = ch => !!limbPart(ch) || limbs.includes(ch) || [[art, eyes.at], [side?.art, side?.eyes]].some(([rows, at = []]) => rows?.some((row, r) => [...row].some((its, c) => its === ch && !at.some(([ec, er]) => c >= ec - 1 && c <= ec + (eyes.w || 2) && r >= er - 1 && r <= er + 2))));
   for (const def of [eyes, side?.eye]) for (const tag of [def?.white, def?.iris, def?.glow]) if (tag?.[0] === '@' && !isElsewhere(tag.replace(/^@[~^_+]?/, ''))) letters.add(tag.replace(/^@[~^_+]?/, ''));
   return letters;
 };
+// For what somebody clicks on (ui/colorgroups.js, ui/recolor.js): the engine's eyes in no letter's color, as a pose or a
+// look takes them ("eyeColors", "eyes"). A square of an eye is never one to choose, also where it's in a color of its
+// body and goes along with that (Neko's highlight).
+export const eyesApart = ({ eyes, side }) => Object.fromEntries(['white', 'iris', 'glow'].filter(of => [eyes, side?.eye].some(def => def?.[of]?.[0] === '@')).map(of => [of, '#000000']));
 
 // Which part of a player skin each letter it's drawn with is on (one: made-file.js), and what each letter of its
 // shut eyes goes along with: the color beside its eyes that is most like it. Null for every other design.

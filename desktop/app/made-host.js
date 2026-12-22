@@ -80,7 +80,7 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     drafts: {
       list: async () => ({ ...drafts, problems: draftProblems }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
-      remove: (id, on = null) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on })),   // (null: whatever its number is)
+      remove: (id, on = null) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on })),   // (null: any that was told)
       restore: id => ofDrafts.inLine(id, () => invoke('draft_restore', { id })),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },
     },

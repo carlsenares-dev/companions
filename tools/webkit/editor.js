@@ -18,8 +18,8 @@ function open({ size = [1040, 782], host = async () => {}, ...options } = {}) {
   const editor = createEditor(place, { check: checkDesign, onChange: (source, name) => { told.push({ source, name }); return host(source, name); }, onDone: got => done.push(got), onBack: () => { outs++; }, ...options });
   const one = selector => place.querySelector(selector), all = selector => [...place.querySelectorAll(selector)], paper = () => one('.ed-paper');
   const at = ([c, r]) => { const b = paper().getBoundingClientRect(), sq = parseFloat(paper().style.getPropertyValue('--sq')); return { clientX: b.left + (c + 0.5) * sq, clientY: b.top + (r + 0.5) * sq }; };
-  const send = (type, square, { id = 1, pointer = 'mouse', button = type === 'pointermove' ? -1 : 0, buttons = type === 'pointerup' ? 0 : 1, primary = true, spot = at(square) } = {}) =>
-    paper().dispatchEvent(new PointerEvent(type, { ...spot, pointerId: id, pointerType: pointer, button, buttons, isPrimary: primary, bubbles: true, cancelable: true }));
+  const send = (type, square, { id = 1, pointer = 'mouse', button = type === 'pointermove' ? -1 : 0, buttons = type === 'pointerup' ? 0 : 1, primary = true, alt = false, spot = at(square) } = {}) =>
+    paper().dispatchEvent(new PointerEvent(type, { ...spot, pointerId: id, pointerType: pointer, button, buttons, isPrimary: primary, altKey: alt, bubbles: true, cancelable: true }));
   const me = {
     editor, told, done, one, all, paper, send, at, outs: () => outs, now: () => editor.now(), art: (view = 'front') => editor.now().source[view].art, on: () => place.getRootNode().activeElement,
     async stroke(squares, more) { send('pointerdown', squares[0], more); for (const square of squares.slice(1)) send('pointermove', square, more); send('pointerup', squares.at(-1), more); await frame(); },
@@ -62,6 +62,7 @@ const ready = me => until(() => me.one('.ed-cover').hidden && !me.one('[data-foc
 // What the grid's canvas has in the middle of a square: "r,g,b", or "" for nothing. (It doesn't ask the editor for the
 // drawing: that would end what is open.)
 const seen = (me, [c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), [red, green, blue, a] = canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data; return a ? `${red},${green},${blue}` : ''; };
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
 const drawingOf = me => me.one('.ed-squares').toDataURL();
 
 const PARTS = {
@@ -228,6 +229,33 @@ const PARTS = {
     me.close();
   },
 
+  // Its mouth: found, framed, one at most, and in the side that is made from the front.
+  async mouth() {
+    const withMouth = FIGURE.map((row, r) => (r === 8 ? '....BBBKKBBB....' : row)), me = open({ source: lettersSource(withMouth, { eyes: { how: 'painted', boxes: [[5, 5, 5, 6], [10, 5, 10, 6]] } }) });
+    const mouth = () => JSON.stringify(me.now().source.front.mouth), row = () => me.one('[data-focus="known:mouth"]'), marks = () => me.all('.ed-mark'), says = () => row().textContent, frame1 = () => me.one('[data-focus="known:mouth:frame"]');
+    await ready(me);
+    const unknown = says();
+    await me.click(row());
+    check('while nothing is known of it, its row says so, and the next press frames it', unknown.endsWith('Not known yet') && frame1().getAttribute('aria-pressed') === 'true', { unknown });
+    await me.stroke([[6, 7], [9, 8]]);
+    check('a frame around it is one mouth, in one step', mouth() === '[6,7,9,8]' && marks().length === 1 && marks()[0].querySelector('b').textContent === 'Mouth' && me.told.length === 1, { mouth: mouth(), marks: marks().length });
+    await me.click(frame1());
+    await me.stroke([[7, 9], [8, 8]]); await me.click(frame1()); await me.stroke([[7, 8], [8, 8.1]]);
+    check('another one takes its place', mouth() === '[7,8,8,8]' && marks().length === 1, { mouth: mouth(), marks: marks().length });
+    check('it is one alone: no switch for both sides', !me.one('[data-focus^="both:"]'));
+    await me.click('[data-focus="view:side"]');
+    const line = r => me.now().source.front.art[r].replace(/./g, (_, c) => ({ [rgb(BLUE)]: 'B', [rgb(DARK)]: 'K', '': '.' })[seen(me, [c, r])] ?? '?'), drawn = [5, 8].map(line), [left, right] = [drawn[0].indexOf('K'), drawn[0].lastIndexOf('K')], at = drawn[1].indexOf('KK');
+    check('the side that is made from the front has all of it, between its eyes', await ready(me) && at >= left && at + 1 <= right && drawn[1].split('K').length === 3, { drawn });
+    await me.click('[data-focus="view:front"]');
+    if (!me.one('.ed-known.open[data-part="mouth"]')) await me.click(row());
+    marks()[0].focus(); await me.key('Delete');
+    check('taken away it has none, and says so', mouth() === '{"how":"none"}' && !marks().length && says().endsWith('None'), { mouth: mouth(), says: says() });
+    await me.key('z', { metaKey: true });
+    check('and Undo brings it back', mouth() === '[7,8,8,8]', { mouth: mouth() });
+    check('no square has changed in all of this', same(letters(me), withMouth));
+    me.close();
+  },
+
   // Ready ones, and the line its hat sits on.
   async ready() {
     const me = open({ source: { ...lettersSource(FIGURE.map(row => row.replace(/K/g, 'B')).slice(0, 10)), kind: 'legs' } }), front = () => me.now().source.front, bad = [];
@@ -300,7 +328,7 @@ const PARTS = {
   },
 
   // The five drawings of tools/maker/, made from an empty grid with a mouse, and one of each kind with the keyboard: the same squares and
-  // the same eyes, arms, legs and dangling things. (Bit's mouth and picked moves aren't compared.)
+  // the same eyes, mouth, arms, legs and dangling things. (Picked moves aren't compared.)
   async figures() {
     const colorsOf = (source, view = 'front') => source[view].art.map(row => [...row].map(ch => source.colors[ch]?.toLowerCase() ?? '').join()).join('/');
     for (const [name, keys] of [['bit'], ['clawd'], ['lamp'], ['dachshund'], ['jellyfish'], ['bit', true], ['clawd', true], ['jellyfish', true]]) {
@@ -342,18 +370,19 @@ const PARTS = {
         }
       }
       if (want.faces) await press('about:faces');
-      for (const part of ['eyes', 'arms', 'legs', 'hanging']) if (me.one(`[data-focus="known:${part}"]`)) {
+      const PARTS = ['eyes', 'mouth', 'arms', 'legs', 'hanging'].filter(part => want.front[part]), boxesOf = part => (part === 'mouth' ? [want.front.mouth] : want.front[part].boxes);
+      for (const part of PARTS) if (me.one(`[data-focus="known:${part}"]`)) {
         await press(`known:${part}`);
         if (want.front[part].how === 'none') { await press(`known:${part}:none`); continue; }
         await press(`known:${part}:frame`);
         // (Whatever was found by itself is taken away first, so that it's all said by hand.)
         for (let i = 0; i < 12 && me.one('.ed-mark:not(.turn)'); i++) { me.one('.ed-mark:not(.turn)').focus(); await me.key('Delete'); }
         if (me.one(`[data-focus="known:${part}:frame"]`).getAttribute('aria-pressed') !== 'true') await press(`known:${part}:frame`);
-        for (const [c0, r0, c1, r1] of want.front[part].boxes) { if (keys) { await go([c0, r0]); await me.key(' '); await go([c1, r1]); await me.key('Enter'); } else await me.stroke([[c0, r0], [c1, r1]]); }
+        for (const [c0, r0, c1, r1] of boxesOf(part)) { if (keys) { await go([c0, r0]); await me.key(' '); await go([c1, r1]); await me.key('Enter'); } else await me.stroke([[c0, r0], [c1, r1]]); }
       }
       const got = me.now().source;
       if (colorsOf(got) !== colorsOf(want)) bad.push(`squares: ${got.front.art.join('/')}`);
-      for (const part of ['eyes', 'arms', 'legs', 'hanging']) if (JSON.stringify(got.front[part]) !== JSON.stringify(want.front[part])) bad.push(`${part}: ${JSON.stringify(got.front[part])}`);
+      for (const part of PARTS) if (JSON.stringify(got.front[part]) !== JSON.stringify(want.front[part])) bad.push(`${part}: ${JSON.stringify(got.front[part])}`);
       for (const key of ['kind', 'faces', 'side', 'height']) if (JSON.stringify(got[key]) !== JSON.stringify(want[key])) bad.push(`${key}: ${JSON.stringify(got[key])}`);
       check(`${name} from an empty grid${keys ? ', with the keyboard alone' : ''}: the same squares and the same parts, and it moves`, !bad.length && await ready(me), { bad });
       me.close();
@@ -510,6 +539,42 @@ const PARTS = {
     me.close();
   },
 
+  // Copying a selection: with the keys, the buttons over the grid and Alt, to the side and to another drawing.
+  async copying() {
+    const clipboard = { piece: null }, me = open({ source: lettersSource(FIGURE), clipboard }), does = () => me.all('.ed-top .ed-small').map(b => b.dataset.focus.slice(3)).join(), key = (name, more) => me.key(name, { metaKey: true, ...more });
+    const field = me.one('.ed-name');
+    await me.key('s');
+    check('before anything is copied there is nothing to paste', does() === '' && me.one('.ed-top .ed-hint'), { does: does() });
+    await me.stroke([[4, 10], [5, 12]]);
+    check('a selection has its buttons', does() === 'across,over,copy,cut,trash', { does: does() });
+    field.focus(); await key('c'); await key('x');
+    check('while somebody types the keys are for the text', !clipboard.piece && !me.told.length && same(letters(me), FIGURE));
+    me.paper().focus();
+    const event = new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true, composed: true }); me.paper().dispatchEvent(event); await frame();
+    check('Ctrl+C copies, and the browser doesn’t', clipboard.piece?.cells.length === 6 && event.defaultPrevented && does().includes('paste'), { does: does() });
+    await key('v'); await me.key('ArrowRight'); await me.key('ArrowRight'); await me.key('ArrowRight');
+    check('Cmd+V: it floats where it was, and the arrows move it', !me.told.length && seen(me, [7, 11]) && seen(me, [4, 11]) && !me.one('.ed-frame').hidden);
+    await me.key('Enter');
+    check('put down, it is one step', me.told.length === 1 && letters(me)[11] === '....BB.BB.BB....', { row: letters(me)[11] });
+    await key('z');
+    await me.stroke([[4, 10], [5, 12]]); await me.stroke([[4, 11], [7, 11]], { alt: true }); await me.key('Enter');
+    check('dragged with Alt held, what was there stays', me.told.length === 3 && letters(me)[11] === '....BB.BB.BB....', { row: letters(me)[11], told: me.told.length });
+    await key('z');
+    await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:cut"]');
+    check('Cut takes it out', letters(me)[11] === '..........BB....', { row: letters(me)[11] });
+    await me.click('[data-focus="do:paste"]');
+    check('Paste brings it back to where it was, and the keyboard goes to the grid', seen(me, [4, 11]) && me.on() === me.paper(), { on: me.on()?.dataset.focus });
+    await me.key('Escape');
+    check('Escape calls it off', !seen(me, [4, 11]) && letters(me)[11] === '..........BB....');
+    await me.click('[data-focus="view:side"]'); await me.click('[data-focus="side:drawn"]'); await key('v'); await me.key('Enter');
+    check('it can be pasted on the side', letters(me, 'side')[11].startsWith('....BB'), { row: letters(me, 'side')[11] });
+    me.close();
+    const next = open({ source: emptySource('noLegs', 8, 8), clipboard });
+    await next.key('v', { ctrlKey: true });
+    check('and in the next drawing, there in the middle', seen(next, [3, 2]) === rgb(BLUE) && seen(next, [4, 4]) === rgb(BLUE) && !seen(next, [2, 2]) && next.one('[data-focus="tool:select"]').getAttribute('aria-pressed') === 'true');
+    next.close();
+  },
+
   async colors() {
     const me = open();
     await me.start();
@@ -554,6 +619,26 @@ const PARTS = {
     await me.stroke([[0, 0]]);
     check('a new color is there and drawn with', Object.values(me.now().source.colors).includes('#123456') && painted(me));
     me.close();
+
+    // The colors at hand: this drawing's and those of others, one click for one of them.
+    const others = [{ name: 'Clay', colors: ['#d77757', '#211a16'] }, { name: 'Nobody', colors: [] }, { name: 'Bit', colors: [BLUE, '#8fdcff'] }], it = open({ source: lettersSource(FIGURE), others: () => others }), hand = () => it.all('.ed-hand-of').map(of => [of.querySelector('b').textContent, ...[...of.querySelectorAll('button')].map(b => b.dataset.color)].join(' '));
+    const order = JSON.stringify(it.now().source.colors), inPalette = () => it.all('.ed-colors [data-color]').map(b => b.dataset.color);
+    await it.color(BLUE); await it.click('.ed-plus');
+    check('at hand are the colors of this drawing and of the others, by whose they are', hand().join('; ') === `This drawing ${DARK}; Clay #d77757 #211a16; Bit ${BLUE} #8fdcff`, { hand: hand() });
+    await it.click('.ed-hand [data-color="#d77757"]');
+    check('one click takes one: the chooser is over, and it is the color to draw with', !it.one('.ed-chooser') && it.one('.ed-color.on').dataset.color === '#d77757' && !it.told.length && it.on() === it.paper(), { on: it.one('.ed-color.on')?.dataset.color });
+    await it.stroke([[0, 0]]);
+    check('drawn with, it comes after the drawing’s own, whose order stays', JSON.stringify(it.now().source.colors).startsWith(order.slice(0, -1)) && inPalette().slice(0, 3).join() === [BLUE, DARK, '#d77757'].join(), { palette: inPalette().slice(0, 3) });
+    await it.click('.ed-plus');
+    const buttons = it.all('.ed-hand button'), stops = buttons.filter(b => b.tabIndex === 0);
+    buttons[0].focus(); await it.key('ArrowRight');
+    check('with the keyboard they are one stop, and the arrows go along them', stops.length === 1 && it.on() === buttons[1], { stops: stops.length });
+    await it.key('Escape');
+    await it.color(BLUE); await it.click('.ed-color.on'); await it.click('.ed-hand [data-color="#8fdcff"]');
+    check('while a color is changed, a click changes every square with it, as one step', it.told.length === 2 && inPalette()[0] === '#8fdcff' && !Object.values(it.now().source.colors).includes(BLUE) && !it.one('.ed-chooser'), { told: it.told.length, palette: inPalette().slice(0, 3) });
+    await it.key('z', { metaKey: true });
+    check('and one Undo brings the old one back', Object.values(it.now().source.colors).includes(BLUE));
+    it.close();
 
     let source = emptySource('noLegs', 8, 8);
     for (let i = 0; i < 64; i++) source = paint(source, 'front', [[i % 8, Math.floor(i / 8)]], `#0000${(i + 16).toString(16)}`);
@@ -820,8 +905,11 @@ const PARTS = {
     use().click(); await frame();
     me.send('pointerdown', [1, 1]); me.send('pointermove', [1, 3]);
     const busy = use().getAttribute('aria-busy') === 'true' && use().getAttribute('aria-disabled') === 'true';
+    const using = me.editor.using(); let over = false; using?.then(() => { over = true; });
     use().click();                                             // (pressed twice)
-    slow = false; await answer(); await until(() => me.done.length, 1000);
+    await pause(50); const isTold = !!using && !over && me.editor.using() === using;
+    slow = false; await answer(); await until(() => me.done.length, 1000); await using;
+    check('until then the host is told that it’s under way', isTold && over && !me.editor.using(), { isTold, over });
     check('“Use it” hands over what was there when it was pressed, once, and can’t be pressed meanwhile', busy && me.done.length === 1 && me.done[0].source === pressed, { busy, done: me.done.length });
     me.send('pointermove', [1, 5]); me.send('pointerup', [1, 5]); await frame();
     check('a stroke that was begun while it was checked goes on, and is a step like any other', me.told.length === 1 && [1, 2, 3, 4, 5].every(r => me.told[0].source.front.art[r][1] !== '.'), { told: me.told.length });
@@ -994,17 +1082,18 @@ const PARTS = {
     const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
     for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]]) {
       applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
-      let me = open({ size }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
+      const others = () => ['Clay', 'A name of twenty-four le', 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
+      let me = open({ size, others }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
       try {
         const look = when => {
           const name = `${size.join('x')} ${theme} ${when}`, box = place.getBoundingClientRect(), body = me.one('.ed-body');
           for (const el of [place.firstElementChild, ...me.all('*')]) {
             const { overflowY, overflowX } = getComputedStyle(el);
-            if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
-            if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work, .ed-about'))) && !el.matches('.ed-colors, .ed-about')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
+            if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-hand-of b')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
+            if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work, .ed-about'))) && !el.matches('.ed-colors, .ed-about, .ed-hand')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
           }
           for (const el of me.all('button, input, [role="slider"]')) {
-            if (el.closest('.ed-about')) el.scrollIntoView({ block: 'nearest' });   // (what is known of it can be longer than its place, and scrolls there)
+            if (el.closest('.ed-about, .ed-hand')) el.scrollIntoView({ block: 'nearest' });   // (what is known of it, and the colors at hand, can be longer than their place, and scroll there)
             const b = el.getBoundingClientRect();
             if (!b.width || el.closest('.ed-colors')) continue;
             const what = el.dataset.focus || el.className || el.type;
@@ -1015,7 +1104,8 @@ const PARTS = {
             const c = el.getBoundingClientRect(), there = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
             if (!(el.closest('label') ?? el).contains(there) && !there?.contains(el)) bad.push(`${name}: ${what} is under ${there?.className}`);
           }
-          const panel = me.one('.ed-about:not([hidden])');
+          const panel = me.one('.ed-about:not([hidden])'), hand = me.one('.ed-hand');
+          if (hand && hand.clientHeight < 60) bad.push(`${name}: only ${hand.clientHeight} px are left for the colors at hand`);
           if (panel && panel.clientHeight < Math.min(size[1] < 456 ? 96 : 120, panel.scrollHeight)) bad.push(`${name}: only ${panel.clientHeight} px are left for what is known of it`);
           if (panel) panel.scrollTop = 0;
           const paper = me.paper()?.getBoundingClientRect(), room = me.one('.ed-grid')?.getBoundingClientRect(), sq = parseFloat(me.paper()?.style.getPropertyValue('--sq'));
@@ -1036,6 +1126,7 @@ const PARTS = {
         await figure(me); await frame(); look('with a figure');
         for (const part of ['eyes', 'arms', 'legs']) { await me.click(`[data-focus="known:${part}"]`); look(`its ${part}`); }
         await me.click('[data-focus="known:arms"]'); await me.click('[data-focus="ready:arms:block"]'); look('arms that are added'); await me.click('[data-focus="both:arms"]'); look('one side alone'); await me.click('[data-focus="both:arms"]'); await me.key('z', { metaKey: true }); await me.key('b');
+        await me.click('[data-focus="tool:select"]'); await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:copy"]'); look('a selection'); await me.key('Escape'); look('something to paste');
         await me.click('[data-focus="tool:size"]'); look('its size');
         for (let i = 0; i < 5; i++) await me.click('[data-edge="top"][data-way="less"]');
         look('asking'); await me.click('[data-focus="answer:no"]');

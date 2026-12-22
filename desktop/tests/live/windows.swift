@@ -1,13 +1,29 @@
 // Ordinary windows for the live test on macOS (tests/live/windows.mjs starts it): it reads one JSON
 // command a line and answers each with one JSON line. Coordinates are points from the main
 // screen's top-left corner, y down, as in the app. Its windows are plain titled ones filled with
-// one color, so a screenshot can tell them.
+// one color, so a screenshot can tell them. It also moves the real pointer and presses its button, and
+// counts the presses its windows get.
 import AppKit
 
 final class Windows: NSObject, NSWindowDelegate {
     var open: [Int: NSWindow] = [:]
     var fullScreenDone: ((_ why: String?) -> Void)?
     var screen: NSScreen { NSScreen.screens[0] }
+    var downs: [Int: Int] = [:], ups: [Int: Int] = [:]   // of the left button, for each window
+    var pointer = CGPoint.zero, holding = false          // where the test put the pointer, and whether it holds the button
+
+    // (Seen on its way into the app, so the click that makes a window the active one counts too.)
+    func countClicks() {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [unowned self] event in
+            if event.type == .leftMouseDown { self.downs[event.windowNumber, default: 0] += 1 } else { self.ups[event.windowNumber, default: 0] += 1 }
+            return event
+        }
+    }
+
+    // As the mouse itself does it: the system decides which window gets it.
+    func post(_ type: CGEventType) {
+        CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type, mouseCursorPosition: pointer, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
 
     func rect(_ c: [String: Any]) -> NSRect {
         let v = { (key: String) in CGFloat((c[key] as? NSNumber)?.doubleValue ?? 0) }
@@ -43,6 +59,21 @@ final class Windows: NSObject, NSWindowDelegate {
         case "hasKeyboard":
             guard let w = window else { return answer(["error": "no such window"]) }
             answer(["keyboard": NSApp.isActive && w.isKeyWindow])
+        case "point":
+            pointer = CGPoint(x: (c["x"] as? NSNumber)?.doubleValue ?? 0, y: (c["y"] as? NSNumber)?.doubleValue ?? 0)
+            post(holding ? .leftMouseDragged : .mouseMoved)
+            answer([:])
+        case "button":
+            holding = (c["down"] as? NSNumber)?.boolValue ?? false
+            post(holding ? .leftMouseDown : .leftMouseUp)
+            answer([:])
+        case "pointer":
+            // Where it is, whoever moved it. (macOS lets only programs that are allowed to do so move it, and ignores others.)
+            let at = CGEvent(source: nil)?.location ?? .zero
+            answer(["x": at.x, "y": at.y].merging(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it"]) { a, _ in a })
+        case "clicks":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            answer(["down": downs[w.windowNumber] ?? 0, "up": ups[w.windowNumber] ?? 0])
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)
@@ -84,6 +115,7 @@ func say(_ answer: [String: Any]) {
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 let windows = Windows()
+windows.countClicks()
 Thread.detachNewThread {
     while let line = readLine() {
         guard let command = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }

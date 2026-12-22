@@ -17,6 +17,7 @@
 // Columns count from its middle and rows from its feet, as the engine draws it (engine/rig.js), so the row above its feet is
 // -1. Its left side is only there when it shows something that the others don't.
 import { ALIKE, farApart, toLab } from '../engine/color.js';
+import { eyesApart } from '../engine/paint.js';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
 import { choicesOf } from '../engine/skins.js';
 
@@ -81,7 +82,7 @@ const REST = { sit: false, tilt: 0, legs: 'stand', armL: 'side', armR: 'side', e
 
 // What is on each square: { on: Map("column,row" -> its letter, or null for what can't be chosen) }, row by row.
 function standing(design, view, { colors, names, main }) {
-  const shape = shapesOf(design)[view === 'front' ? 'normal' : 'side'], pose = { ...REST, ...shape, view: view === 'front' ? 'front' : 'side', face: view === 'left' ? -1 : 1 };
+  const shape = shapesOf(design)[view === 'front' ? 'normal' : 'side'], pose = { ...REST, ...shape, eyeColors: eyesApart(design.body), view: view === 'front' ? 'front' : 'side', face: view === 'left' ? -1 : 1 };
   const rig = buildCompanion(design, pose, 0), on = new Map();
   const put = (c, r, tag) => {
     const name = tag[0] === '@' ? tag.replace(/^@[~^_+]?/, '') : null, letter = name === 'main' ? main : name;

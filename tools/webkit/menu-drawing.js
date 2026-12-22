@@ -257,6 +257,15 @@ await part('answers that come late', async () => {
   me.panel.openApp(); me.one('.search input').focus();
   await until(() => hasSquare(drawingOf(me, id), [9, 13]), 'the companion'); await pause(600);
   check('left meanwhile: no page opens and the focus stays, but it was used', `${me.title()}; ${me.d.activeElement.type}`, me.title() === STRINGS.lookAndLanguage && me.d.activeElement === me.one('.search input') && !me.editor());
+  // The window begins to close and stays open after all, and by then the editor is gone.
+  me.panel.choose(id); await pause(60);
+  await me.click('made:edit'); await until(() => me.one('.ed-paper'), 'the grid');
+  await me.stroke([8, 14]); await me.canUse(); await me.click('use');
+  const finished = me.panel.finish();
+  me.panel.lock(true);
+  await finished; await until(() => !me.editor(), 'its page');
+  me.panel.lock(false); await pause(60);
+  check('used while the menu was locked: afterwards the keyboard is on its page', me.focus(), me.focus() === 'hero:onScreen');
   ends();
 });
 
@@ -452,11 +461,17 @@ await part('eyes, arms and legs', async () => {
 });
 
 // Two of ours from an empty grid, the way somebody colors: an outline and a fill with both halves at once, then what is only
-// on one side, colors by their code, and what the editor finds or adds by itself. (The figures of tools/check-editor.mjs are
+// on one side, Bit's colors from Bit, who is on screen, the others by their code, and what the editor finds or adds by itself. (The figures of tools/check-editor.mjs are
 // colored row by row, with everything marked by hand and outside the menu.)
 await part('Bit and Clawd', async () => {
   const [bit, clawd] = await Promise.all(['bit', 'clawd'].map(async name => (await fetch(`/companions/${name}/design.json`)).json()));
-  const color = async code => { await me.click('color:+'); const field = me.on('code'); field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); await me.click('chooser:done'); };
+  let fromHand = 0;
+  const color = async code => {
+    await me.click('color:+');
+    const swatch = me.one(`.ed-hand [aria-label="Bit"] [data-color="${code.toLowerCase()}"]`), field = me.on('code');
+    if (swatch) { fromHand++; await me.click(swatch); if (me.one('.ed-chooser')) throw new Error('one click takes a color'); return; }
+    field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); await me.click('chooser:done');
+  };
   const start = async kind => { await me.click('makeentry'); await me.click('made:color'); await me.click(`start:${kind}`); await me.click('start:empty'); };
   const name = async text => { const field = me.one('.ed-name'); field.value = text; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await pause(40); };
   const use = async () => { await me.canUse(); await me.click('use'); await me.gone(); await pause(200); };
@@ -479,6 +494,8 @@ await part('Bit and Clawd', async () => {
     ['#1B2A40', [[7, 9], [8, 9]]],
   ]) { await color(code); for (const squares of strokes) await me.stroke(...squares); }
   await me.click('known:eyes'); await me.click('ready:eyes:bead');
+  await until(() => me.on('known:mouth').textContent.endsWith('1 found'), 'its mouth, found by itself');
+  check('all of Bit’s colors were at hand, one click each', fromHand, fromHand === 6);
   await name('Pixel'); await use();
 
   await start('legs');
@@ -492,6 +509,9 @@ await part('Bit and Clawd', async () => {
   const ids = [idOf('Pixel'), idOf('Clay')], [pixel, clay] = ids.map(one => me.runtime.inspect.all[one]?.design.body), files = ids.map(fileOf);
   check('Bit has its squares and its eyes where Bit has them, from the front and its eyes also from the side', { eyes: pixel?.eyes, side: pixel?.side.eyes },
     inColors(pixel) === inColors(bit.body) && pixel.eyes.style === bit.body.eyes.style && String(pixel.eyes.at) === String(bit.body.eyes.at) && String(pixel.side.eyes) === String(bit.body.side.eyes));
+  const dark = [...pixel.side.art[8]].flatMap((ch, c) => (pixel.palette[ch]?.toLowerCase() === '#1b2a40' ? [c] : [])), [near, far] = pixel.side.eyes.map(([c]) => c);
+  check('and its mouth, found by itself: from the side it’s whole and between its eyes', { mouths: [pixel.mouths, pixel.side.mouths], dark, near, far },
+    String(pixel.mouths) === '6.5,8' && dark.length === 2 && dark[1] === dark[0] + 1 && dark[0] > near && dark[1] < far && String(pixel.side.mouths) === `${dark[0] + 0.5},8`);
   check('Clawd has its size, two eyes, two arms and four legs, all found by themselves', { eyes: clay?.eyes, arms: clay?.arms, legs: clay?.legs },
     [clay.art[0].length, clay.art.length].join() === clawd.shapes.normal.slice(0, 2).join() && clay.eyes.style === clawd.body.eyes.style && clay.eyes.at.length === 2 && clay.arms?.row === 2 && clay.legs.cols.length === 4);
 

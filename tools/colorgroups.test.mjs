@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { colorGroups } from '../ui/colorgroups.js';
 import { choicesOf } from '../engine/skins.js';
+import { eyeSquares } from './lib/eye-squares.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 import { testDesign } from './skin/test-design.mjs';
 
@@ -83,6 +84,21 @@ test('its eyes are in no group, and nor is what can\'t be seen', () => {
   const { groups } = colorGroups(testDesign('gardener')), isIn = (c, r) => groups.some(g => g.squares.front.some(square => square.join() === `${c},${r}`));
   assert.deepEqual([isIn(-3, -13), isIn(-3, -12), isIn(-6, -16)], [true, false, false]);
   assert.deepEqual(lettersOf(small(['aac', 'ccc'], { a: '#3060C000', c: '#C03030' })), ['c']);
+});
+
+// Its squares, whatever they are drawn with: Neko's highlight is in the color of its coat.
+test('no square of an eye is in a group, also where it\'s in a color of the body', () => {
+  const wrong = [], shared = new Set();
+  for (const design of [...ours, ...skins]) {
+    const { groups, views } = colorGroups(design), { names } = choicesOf(design);
+    for (const view of views) {
+      const its = eyeSquares(design, view === 'front' ? {} : { view: 'side', face: view === 'left' ? -1 : 1 }), list = groups.flatMap(g => g.squares[view]).filter(square => its.has(square.join()));
+      for (const tag of its.values()) if (names.has(tag.replace(/^@[~^_+]?/, ''))) shared.add(design.id);
+      if (list.length) wrong.push(`${design.id} ${view}: ${list.join(' ')}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(shared.has('neko'), `${[...shared]}`);
 });
 
 test('what shows in no view goes along with the nearest color that is treated alike', () => {

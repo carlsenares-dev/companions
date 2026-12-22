@@ -7,10 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchBrowser, ROOT, sleep } from '../../web/test/harness.mjs';
-import { MAX_FILE, newMadeId, readDraft, writeDraft } from '../../engine/made-file.js';
+import { MAX_FILE, MOST_MADE, newMadeId, readDraft, writeDraft } from '../../engine/made-file.js';
 import { FREE_BY } from '../../engine/made-source.js';
 import { build } from '../../maker/plans/free.js';
-import { MOST_MADE } from '../../runtime/made.js';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
 

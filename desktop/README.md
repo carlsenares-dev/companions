@@ -102,7 +102,8 @@ version: whether a design can be used is for the pages to say.
 **Drawings somebody still works on** are kept in `made/drafts/`, deleted ones in `made/drafts/deleted/`
 (`src-tauri/src/drafts.rs`, and the folder's rules in `src-tauri/src/kept.rs`), in much the same way: whole files, damaged
 ones aside, a number for each change, 30 days for a deleted one. A draft has the id of its companion. They have limits of
-their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. A draft with a
+their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. What another
+program wrote there is told before anything takes its place, and the drawing goes on beside it. A draft with a
 field this version doesn't know is one from a newer version. Their delete can leave out the number it builds on, and
 their Undo has none.
 
@@ -206,7 +207,7 @@ Known limits of what is kept:
     last change is there; pausing and the windows' places never wait.
 - **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
   of them, and nothing about them changes who is on screen or what they look like. The commands are
-  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: whatever its number is) and
+  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: any that was told) and
   `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
   starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
@@ -1096,6 +1097,18 @@ saved then has to be named there, in front, but without taking the keyboard or p
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
 never got out of sight.
 
+The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
+somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
+front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
+has rested for 13 seconds (a spot that took clicks goes on taking them for 12), a click between them has to reach the
+window behind and no companion, a click on one of them the companion and not the window, and a drag that starts there
+carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
+16 squares left of its middle and 8 above its feet, an edge that swings back and forth, and stays there for 20 seconds:
+the log may have one `accept` line in that time, not more, and a click there goes to one place only. A check that fails
+says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a minute.
+On macOS a program needs the permission to move the pointer (Accessibility, for whatever started the test); without it
+these checks are not tested.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -1106,7 +1119,7 @@ wherever it lies (`identity.rs`): it never asks to move to Applications, never u
 neither meets an installed copy nor another development copy. `run.mjs` starts no other bundle, and no
 installed copy. The app gets settings of its own too.
 
-It takes the screen and the keyboard focus for some minutes, so away from a test runner it only
+It takes the screen, the keyboard focus and the pointer for some minutes, so away from a test runner it only
 starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out <folder>` (a new or an
 empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
@@ -1116,11 +1129,12 @@ runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
 the log in `tests/live/log.mjs`, who takes
-part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
+part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
-with a good app and then with one thing after another going wrong.
+with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
+engine what is at the places that are clicked.
 
 `.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a

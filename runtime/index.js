@@ -11,7 +11,7 @@ import * as fx from '../engine/particles.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
-import * as fights from '../engine/fights.js';
+import { duelOn } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -24,6 +24,8 @@ import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledB
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';
 import { createClock, report } from './clock.js';
+import theFights from './fights-source.js';
+import { createFights } from './fights.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
@@ -42,7 +44,7 @@ async function loadEach(designs, missed) {
 }
 
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
-export async function createRuntime({ canvas, designs, catalog = null, load = null, world, input, storage, clock, languages = {}, options = {} }) {
+export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, world, input, storage, clock, languages = {}, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
   if (!canvas || !world?.snapshot || !designs || !(Object.keys(designs).length || (catalog?.length && load))) {
     throw new Error('A canvas, designs (or a catalog and load) and world.snapshot() are required.');
@@ -51,7 +53,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
   try {
     const missed = new Map();                                  // id -> why it couldn't be loaded
     designs = await loadEach(designs, missed);
-    const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set();
+    const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom);
     let destroyed = false, started = false, initializing = true, loopFrame = null;
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is
     // in before the runtime is (so a menu draws in it at once), unless it takes longer than
@@ -387,7 +389,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Show me (showme.js): what it needs of the runtime. A visitor comes on screen like a newcomer
     // but isn't a member: the menu's On screen, the saved list and the host's list stay as they were.
     const showMe = createShowMe({
-      all, cast, companion, ready, joins, free, emit, barred,
+      all, cast, companion, ready, fights, joins, free, emit, barred,
       order: () => listed.map(c => c.id).filter(id => !barred(id)),
       known: id => known.has(id),
       started: () => started && !destroyed,
@@ -420,12 +422,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
 
     // Fights (fights.js): two that fight have a duel. One turned evil goes after the others one by one:
-    // those that fight have a duel with it, the rest run away.
-    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.duel(gA, gB));
-    const turnEvil = me => run(me, async g => { await acts.comeOut(g); await fights.turnEvil(g); });
+    // those that fight have a duel with it, the rest run away. Both only begin once the fights are here (runtime/fights.js).
+    const startDuel = (A, B) => runPair(A, B, (gA, gB) => fights.code.duel(gA, gB));
+    const turnEvil = me => run(me, async g => { await acts.comeOut(g); await fights.code.turnEvil(g); });
+    // A host's command may come before they are: then it begins once they're here, if those it's for still are.
+    const onceHere = begin => (...members) => {
+      if (fights.code) begin(...members);
+      else fights.bring().then(here => { if (here && members.every(me => cast.includes(me))) begin(...members); });
+    };
     const hunting = {
       duelWith: (E, T) => { if (joins(T, E)) startDuel(E, T); },
-      scare: (T, E) => { if (joins(T, E)) run(T, g => fights.runFrom(g, E)); },
+      scare: (T, E) => { if (joins(T, E)) run(T, g => fights.code.runFrom(g, E)); },
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else
@@ -453,7 +460,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable and not in a duel. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
-      const duel = fights.duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o)
+      const duel = duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
       runGroup([me, ...others], shared(others, script, alone));
@@ -663,15 +670,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!alive) for (const me of cast) if (me.evil && !showMe.of(me)) me.evil = null;
       const evil = cast.filter(me => me.evil);
       if (!alive && !evil.length) return false;
-      const D = fights.duelOn();
-      if (D) { if (alive) for (const me of cast) if (joins(me) && !D.fighters.includes(me)) run(me, g => fights.watch(g, D)); return true; }
+      const D = duelOn();
+      if (D) { if (alive) for (const me of cast) if (joins(me) && !D.fighters.includes(me)) run(me, g => fights.code.watch(g, D)); return true; }
       if (chatOpen) return evil.length > 0;
       for (const E of evil) {
-        if (free(E) && (own(E) || showMe.of(E))) run(E, g => fights.hunt(g, { victims: cast.filter(o => o !== E && joins(o, E)), ...hunting }));
+        if (free(E) && (own(E) || showMe.of(E))) run(E, g => fights.code.hunt(g, { victims: cast.filter(o => o !== E && joins(o, E)), ...hunting }));
         if (!alive) continue;
         for (const me of cast) {
           if (me === E || me === E.evil?.target || !joins(me) || now < (me.waryAt || 0)) continue;
-          if (Math.abs(me.x - E.x) < 30 * env.S && Math.abs(me.y - E.y) < 12 * env.S) { me.waryAt = now + 5000; run(me, g => fights.keepAway(g, E)); }
+          if (Math.abs(me.x - E.x) < 30 * env.S && Math.abs(me.y - E.y) < 12 * env.S) { me.waryAt = now + 5000; run(me, g => fights.code.keepAway(g, E)); }
         }
       }
       if (!alive) return true;
@@ -681,7 +688,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const level = activity().fights;
       if (clocks.fight >= clocks.fightDue * level) {
         const ready = fighters.filter(me => joins(me));
-        if (ready.length >= 2) {
+        if (ready.length >= 2 && fights.ready()) {
           const A = pick(ready);
           Object.assign(clocks, { fight: 0, fightDue: minutes(FIGHT_EVERY) });
           startDuel(A, pick(ready.filter(o => o !== A)));
@@ -690,7 +697,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (clocks.evil >= clocks.evilDue * level && !evil.length) {
         const ready = cast.filter(me => joins(me) && can(me, 'fight.evil'));
-        if (ready.length) {
+        if (ready.length && fights.ready()) {
           Object.assign(clocks, { evil: 0, evilDue: minutes(EVIL_EVERY) });
           turnEvil(pick(ready));
           return true;
@@ -1078,7 +1085,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // A host with one runtime per screen (the desktop app, one per monitor) moves companions
     // between them: one leaves over an edge here and comes in over an edge there, or is handed
     // over while held. Settings are the host's to carry along (getCompanion / setCompanion).
-    const freeToGo = me => free(me) && own(me) && !showMe.of(me) && !busy.has(me) && !me.babies.length && !me.evil && !together.partyOn() && !fights.duelOn();
+    const freeToGo = me => free(me) && own(me) && !showMe.of(me) && !busy.has(me) && !me.babies.length && !me.evil && !together.partyOn() && !duelOn();
     // It goes off screen over `side` ('left', 'right', 'top', 'bottom') its own way and is then
     // off this runtime. Resolves to where it left ({ x, y }), or null when it stays: it is busy
     // (a game, a party, held, asleep), or something interrupts it on the way.
@@ -1174,7 +1181,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getCompanion: id => settingsOf(companion(id)), getCompanions: () => [...known],
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty, startDuel, turnEvil, setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove },
+      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove },
       inspect: { all, cast, state, clocks, props, free },   // free(me): on screen, idle, awake, not held or at home
     };
   } catch (e) {

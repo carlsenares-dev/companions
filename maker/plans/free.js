@@ -43,6 +43,7 @@
 //               person said that it has none there, it has none
 //   side-arms   seen from the side it has the front's arm (none is known there; or it's a thin pair, which the engine always
 //               shows, also where a person said that it has none there)
+//   side-far, side-height   as arms-far and arms-height, for the arm of a side that's drawn
 //   side-only   an arm marked in the side view stays part of the body: in front none is painted, or a thin pair
 //   pick-<as>   a move that was picked ("walk", "travel" ...) doesn't work with this body
 //
@@ -58,7 +59,7 @@
 import { cleanName } from '../../engine/made-file.js';
 import { COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS, NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
-import { LARGEST, PAINT_LETTERS, same } from '../../engine/made-source.js';
+import { LARGEST, PAINT_LETTERS, partIn, same } from '../../engine/made-source.js';
 import { armOf, armsInView, eachArm, rowOfArm } from '../../engine/arms.js';
 import { partsOn, pickLines } from '../../engine/careful.js';
 import { buildCompanion } from '../../engine/rig.js';
@@ -103,11 +104,12 @@ function made(source, name) {
   const { front, drawn, walks } = cutUp(views, kind, letters, notes);
 
   const arms = armsOf(front, drawn, letters, notes);
-  if (drawn) trim(drawn, arms?.near && { rows: rowsAtRest(arms.near) }, walks, notes);
+  if (drawn) trim(drawn, arms?.near && { rows: rowsAtRest(arms.near), column: arms.near.edge }, walks, notes);
   trim(front, arms, walks, notes);
   const eyes = eyesOf(front, drawn, views, letters, notes);
   const legs = walks ? legsOf(front, drawn, letters, notes) : { style: 'none', length: kind === 'floats' ? source.height : 0 };
-  const side = source.faces ? turnedAsItIs(front, eyes) : drawn ? drawnSide(drawn, eyes) : source.side?.from === 'plain' ? plainSide(front, source.front) : sideFromFront(front, source.front, eyes, legs);
+  const mouth = mouthOn(front, source.front);
+  const side = source.faces ? turnedAsItIs(front, eyes, mouth) : drawn ? drawnSide(drawn, eyes, mouthOn(drawn, source.side)) : source.side?.from === 'plain' ? plainSide(front, mouth) : sideFromFront(front, mouth, eyes, legs);
 
   const body = { kind: 'art', art: rowsOf(front.art), palette: {}, eyes: eyes.fields, legs: legs.fields || legs, fit: 'careful', side: { art: rowsOf(side.art) } };
   if (source.faces) body.faces = 'right';
@@ -116,7 +118,8 @@ function made(source, name) {
   if (drawn?.none.arms && body.arms?.style === 'block') body.arms.sideArt = Array(body.arms.length ?? 4).fill(EMPTY.repeat(body.arms.width ?? 2));
   const head = headIn(front, front.boxes);
   if (!isWhole(head, front)) body.head = head;
-  Object.assign(body.side, sideMarks(side, { front, drawn, near: arms?.near, arms: body.arms, legs, walks }));
+  if (mouth) body.mouths = [middleOf(mouth.box)];
+  Object.assign(body.side, sideMarks(side, { front, drawn, near: arms?.near, arms: body.arms, legs, walks, notes }));
   const hanging = hangingFields(front, drawn);
   if (hanging.front) body.hanging = hanging.front;
   if (hanging.side) body.side.hanging = hanging.side;
@@ -195,14 +198,16 @@ function asAdded(view, part, turned, low, letters, mainColor) {
   return { squares: squares.map(([c, r, tag]) => [c, r, tag[0] === '#' ? tag : look.color(tag, 0, 0, 0)]), boxes: places.map(([c, r]) => [c, r - above, c + ew - 1, r + eh - 1]) };
 }
 // What was added to a view, for an editor that shows it over the drawing: { squares: [[column, row, color]], boxes: { eyes, legs,
-// arms: [box] } }, in squares of the drawing, also beyond its edges. Arms begin at the edges of the body that is built; got:
-// what build gave for this source. (In front the left one first; from the side the one that is seen.)
+// arms: [box] } }, in squares of the drawing, also beyond its edges. Arms begin at the edges of the body that is built, on one of
+// its rows (stands: the first and the last of them); got: what build gave for this source. (In front the left one first; from
+// the side the one that is seen.)
 export function addedIn(source, name, got = null) {
-  const view = name === 'front' ? source.front : source.side, boxes = {}, squares = [], main = () => mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors });
+  const view = name === 'front' ? source.front : source.side, boxes = {}, squares = [], more = {}, main = () => mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors });
   const body = got?.design?.body, isOn = (c, r) => (view.art[r]?.[c] ?? EMPTY) !== EMPTY;
   if (view.arms.how === 'added' && body?.arms) {
     const { arms } = body, block = arms.style === 'block', aside = name === 'side', seen = aside ? body.side : body, wide = seen.art[0].length, thick = arm => (block ? arm.width : 2);
     const was = got.parts[name].head, { cols, top } = seen.head || { cols: [0], top: 0 }, dx = cols[0] - was.cols[0], dy = top - was.top;   // (how far it was moved)
+    more.stands = [-dy, seen.art.length - 1 - dy];
     boxes.arms = (aside ? [armsInView(arms, true, 1).R] : eachArm(arms)).map(arm => {
       const c0 = (aside ? (block ? nearColumn(seen.armCol, arms, arm) : wide) : arm.which === 'L' ? (arm.at ?? 0) - thick(arm) : wide - (arm.at ?? 0)) - dx, r0 = rowOfArm(arms, arm, aside ? seen.armRow : undefined) - dy, long = block ? arm.length : 1;
       // (From the front they're behind the body.)
@@ -215,7 +220,7 @@ export function addedIn(source, name, got = null) {
     boxes[part] = own.boxes;
     squares.push(...new Map(own.squares.map(one => [`${one[0]},${one[1]}`, one])).values());   // (the last one drawn there)
   }
-  return { squares, boxes };
+  return { squares, boxes, ...more };
 }
 // The column an arm begins at from the side: one that isn't as wide as the first has the same middle, on whole squares.
 const nearColumn = (armCol, { width = 2 }, arm) => armCol + (arm.which === 'side' ? 0 : Math.floor((width - arm.width) / 2));
@@ -361,6 +366,11 @@ function trim(view, arms, walks, notes) {
   // The engine draws nothing narrower than 4 columns.
   const more = Math.max(0, 4 - (box[2] - box[0] + 1));
   hold(box[0] - Math.floor(more / 2), box[1], box[2] + Math.ceil(more / 2), box[3]);
+  // The arm of a side view begins inside its drawing, so one that begins behind the body or in front of it gets empty columns up
+  // to there, as many as there is room for. (stands: where legs that nobody drew there go, the first column and how many.)
+  const [from, till] = [box[0], box[2]];
+  if (arms?.column !== undefined) { const c0 = Math.max(Math.min(from, arms.column), till - LARGEST + 1); hold(c0, box[1], Math.min(Math.max(till, arms.column), c0 + LARGEST - 1), box[3]); }
+  view.stands = [from - box[0], till - from + 1];
   const wide = box[2] - box[0] + 1, high = box[3] - box[1] + 1;
   const cut = rows => range(box[1], box[3] + 1).map(r => range(box[0], box[2] + 1).map(c => rows[r]?.[c] ?? EMPTY));
   const moved = ([c0, r0, c1, r1]) => [c0 - box[0], r0 - box[1], c1 - box[0], r1 - box[1]];
@@ -644,26 +654,30 @@ function paintedEyes(views, letters) {
 }
 
 // ---------- 6: the side view ----------
-// Each gives { art, eyes: places, boxes, legs, head, high, top }: squares of its own drawing.
-const turnedAsItIs = (front, eyes) => ({ ...front, eyes: eyes.fields.at, legs: null, head: headIn(front, front.boxes) });
-const drawnSide = (drawn, eyes) => ({ ...drawn, eyes: eyes.side, eye: eyes.eye, legs: null, head: headIn(drawn, drawn.boxes) });
-// The mouth's squares that aren't what is around it, in a view that was trimmed: { box, cells: [{ c, r, ch }], base: the face without it }.
-function mouthOf(front, view) {
-  if (!view.mouth) return null;
-  const [c0, r0, c1, r1] = view.mouth.map((v, i) => v + (i % 2 ? front.dy : front.dx)), base = front.base.map(row => [...row]), was = [];
+// Each gives { art, eyes: places, boxes, mouth: its box or missing, legs, head, high, top }: squares of its own drawing.
+const turnedAsItIs = (front, eyes, mouth) => ({ ...front, eyes: eyes.fields.at, mouth: mouth?.box, legs: null, head: headIn(front, front.boxes) });
+const drawnSide = (drawn, eyes, mouth) => ({ ...drawn, eyes: eyes.side, eye: eyes.eye, mouth: mouth?.box, legs: null, head: headIn(drawn, drawn.boxes) });
+// The mouth in a view that was trimmed, null where none is known or nothing is painted. source: that view as it was painted.
+//   { box, cells: [{ c, r, ch }], those of its squares that aren't what is around it, base: the face without it }
+function mouthOn(view, source) {
+  const said = partIn(source, 'mouth').boxes?.[0];
+  if (!said) return null;
+  const [c0, r0, c1, r1] = said.map((v, i) => v + (i % 2 ? view.dy : view.dx)), base = view.base.map(row => [...row]), was = [];
   for (let r = Math.max(0, r0); r <= Math.min(r1, base.length - 1); r++) for (let c = Math.max(0, c0); c <= Math.min(c1, base[0].length - 1); c++) if (base[r][c] !== EMPTY) { was.push({ c, r, ch: base[r][c] }); base[r][c] = HOLE; }
   if (!was.length) return null;
   fillHoles(base);
-  const cells = was.filter(q => q.ch !== base[q.r][q.c]), cs = cells.map(q => q.c), rs = cells.map(q => q.r);
-  return { base, cells, box: cells.length ? [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)] : [c0, r0, c1, r1] };
+  const cells = was.filter(q => q.ch !== base[q.r][q.c]);
+  return { base, cells, box: around((cells.length ? cells : was).map(q => [q.c, q.r])) };
 }
-function plainSide(front, view) {
-  return { ...front, art: (mouthOf(front, view)?.base ?? front.base).map(row => [...row]), eyes: [], boxes: [], legs: null, head: headIn(front, front.boxes) };
+// Where moves find it (a bite that is passed on, a smile): the middle of its box, between two squares too.
+const middleOf = ([c0, r0, c1, r1]) => [(c0 + c1) / 2, (r0 + r1) / 2];
+function plainSide(front, mouth) {
+  return { ...front, art: (mouth?.base ?? front.base).map(row => [...row]), eyes: [], boxes: [], legs: null, head: headIn(front, front.boxes) };
 }
 // A side for a body that's about the same all round: a little narrower, its eyes closer together and near the front, its
 // mouth between them as before, a gap between its legs.
-function sideFromFront(front, view, eyes, legs) {
-  const W = front.art[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? mouthOf(front, view) : null, face = mouth?.base ?? front.base;
+function sideFromFront(front, itsMouth, eyes, legs) {
+  const W = front.art[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? itsMouth : null, face = mouth?.base ?? front.base;
   const cols = pickLines(range(0, W).map(c => face.map(row => row[c])), w), art = face.map(row => cols.map(c => row[c]));
   // How far a row's last square is from the drawing's edge, over the rows of an eye.
   const room = (rows, wide, r0, r1) => { const last = range(Math.max(0, r0), Math.min(rows.length, r1 + 1)).map(r => rows[r].findLastIndex(ch => ch !== EMPTY)).filter(c => c >= 0); return last.length ? wide - 1 - Math.min(...last) : 0; };
@@ -682,14 +696,16 @@ function sideFromFront(front, view, eyes, legs) {
     const to = places[i][0] - c0;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= Math.min(c1, w - 1 - to); c++) if (front.art[r][c] !== front.base[r][c]) art[r][c + to] = front.art[r][c];
   });
+  let lips;
   if (mouth?.cells.length) {
     const middle = list => (Math.min(...list.map(b => b[0])) + Math.max(...list.map(b => b[2])) + 1) / 2, [m0, , m1] = mouth.box, wide = m1 - m0 + 1;
     const c = clamp(Math.round(middle(places) + (m0 + m1 + 1) / 2 - middle(boxes) - wide / 2), 0, Math.max(0, w - 1 - wide));
     for (const q of mouth.cells) if (art[q.r][c + q.c - m0] !== undefined) art[q.r][c + q.c - m0] = q.ch;
+    lips = [c, mouth.box[1], c + wide - 1, mouth.box[3]];
   }
   const at = eyes.fields.at.map(([c, r], i) => [clamp(places[i][0] + c - boxes[i][0], 0, w - 1), r]);
   const head = front.head && { cols: [cols.findIndex(c => c >= front.head.cols[0]), cols.findLastIndex(c => c <= front.head.cols[1])], top: front.head.top };
-  const side = { ...front, art, eyes: at, boxes: places, legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
+  const side = { ...front, art, eyes: at, boxes: places, mouth: lips, legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
   return { ...side, head: headIn(side, places) };
 }
 
@@ -702,22 +718,25 @@ function headIn(view, eyes) {
 const isWhole = ({ cols, top }, view) => top === 0 && cols[0] === 0 && cols[1] === view.art[0].length - 1;
 
 // The marks of the side view that differ from what the engine takes without them.
-function sideMarks(side, { front, drawn, near, arms, legs, walks }) {
+function sideMarks(side, { front, drawn, near, arms, legs, walks, notes }) {
   const out = {}, w = side.art[0].length, h = side.art.length;
   if (side.eyes.length) out.eyes = side.eyes;
   if (side.eye && Object.keys(side.eye).length) out.eye = side.eye;
-  if (walks) out.legs = drawn?.none.legs ? [] : side.legs || (drawn && !legs.side ? legsAside(legs.cols, legs.width, front.art[0].length, w) : legs.side) || legs.cols;
+  if (walks) out.legs = drawn?.none.legs ? [] : side.legs || (drawn && !legs.side ? legsAside(legs.cols, legs.width, front.art[0].length, drawn.stands[1]).map(c => c + drawn.stands[0]) : legs.side) || legs.cols;
   if (!isWhole(side.head, side)) out.head = side.head;
+  if (side.mouth) out.mouths = [middleOf(side.mouth)];
   // A pack sits from a quarter down, at most nine rows of the body high, at its back edge there.
   const { high, top } = side, first = top + Math.round(high / 4), rows = high < 7 ? [top, top + high - 1] : [first, first + Math.min(9, Math.max(2, Math.round(high * 0.6))) - 1];
   // (Of the row in the middle its widest stretch: a tail behind it isn't its back.)
   const col = runs(rowsOf(side.art)[Math.round((rows[0] + rows[1]) / 2)]).reduce((best, run) => (!best || run[1] - run[0] > best[1] - best[0] ? run : best), null)?.[0] ?? 0;
   if (col || rows[0] || rows[1] !== h - 1) out.back = { col, rows };
   if (!arms) return out;
-  const own = front.added.arms && drawn?.added.arms, armRow = near || own ? clamp((near ?? own).row + drawn.dy, 0, h - 1) : drawn ? clamp(Math.round(arms.row * h / front.art.length), 0, h - 1) : arms.row;
+  const own = front.added.arms && drawn?.added.arms, wanted = (near ?? own)?.row + drawn?.dy, armRow = near || own ? clamp(wanted, 0, h - 1) : drawn ? clamp(Math.round(arms.row * h / front.art.length), 0, h - 1) : arms.row;
+  if (near && armRow !== wanted) notes.add('side-height');
   if (armRow !== arms.row) out.armRow = armRow;
   if (arms.style !== 'block') return out;
   const wide = arms.width ?? 2, at = runs(rowsOf(side.art)[armRow]);
+  if (near && (near.edge + drawn.dx < 0 || near.edge + drawn.dx >= w)) notes.add('side-far');
   out.armCol = clamp(near ? near.edge + drawn.dx : (at.length ? Math.round((at[0][0] + at.at(-1)[1] + 1 - wide) / 2) : Math.round((w - wide) / 2)) + (own?.at ?? 0), 0, w - 1);
   return out;
 }
@@ -781,6 +800,8 @@ function squaresOf({ art, side, arms, legs, eyes, hanging }, shapes) {
 //   source = setSide(source, { from: 'drawn', ...side });
 //
 // What is built from that looks the same standing still, in front and from the side. What can't be the same:
+//   - Of two painted arms that differ, the made side shows the left one facing right and the right one facing left. A drawn
+//     side has one arm in it, the left one, and shows that both ways.
 //   - An arm lies over the body, so the squares under it aren't painted. When it swings, what's around it shows there;
 //     an eye, a leg or an edge of the body that it covers as a whole is gone. (Where nothing would be left of the
 //     body, the arm isn't painted.)
@@ -870,6 +891,9 @@ function sidePainted(source, { design: { body }, parts }, withArm) {
   if (isAdded('legs') && side.legs) view.legs = { ...source.front.legs, cols: side.legs.map(c => c + at[0]) };
   if (isAdded('arms')) view.arms = asideOf(source.front.arms, { row: (side.armRow ?? arms.row) + at[1] });
   if (isAdded('hanging')) view.hanging = { ...source.front.hanging, parts: partsOn(body, side, w, h).map(q => ({ at: q.at.map((v, i) => v + at[i]), art: q.art })) };
+  // (Its mouth went as far aside as its middle. "None" is said of the whole companion.)
+  const lips = partIn(source.front, 'mouth'), aside = side.mouths && side.mouths[0][0] - body.mouths[0][0];
+  if (aside !== undefined) view.mouth = place(lips.boxes[0].map((v, i) => v + (i % 2 ? dy : dx + aside))).map((v, i) => clamp(v, 0, long[i % 2] - 1)); else if (lips.how === 'none') view.mouth = lips;
   if (source.front.head) { const { cols, top } = side.head || { cols: [0, w - 1], top: 0 }; view.head = { cols: cols.map(c => c + at[0]), top: top + at[1] }; }
   return view;
 }

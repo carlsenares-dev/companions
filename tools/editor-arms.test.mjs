@@ -50,6 +50,21 @@ test('both at once: each goes as far as the other, also when they differ, within
   assert.deepEqual(ok(M.tinted(source, 'front', 'arms', RED)).front.arms.right.color, undefined, 'one color for both again');
   assert.deepEqual(ok(M.markGone(source, 'front', 'arms:0', true)).front.arms, NONE);
 });
+test('a ready arm goes no further up or down than its body, and nothing further out is kept', () => {
+  for (const view of ['front', 'side']) {
+    const source = ready({ aside: true }), [c0, r0, c1, r1] = boxes(source, view)[0], long = r1 - r0, move = (from, by) => ok(M.markMoved(from, view, 'arms:0', [0, by], false));
+    const up = move(source, -40), down = move(source, 40);
+    assert.deepEqual([boxes(up, view)[0], boxes(down, view)[0]], [[c0, 2, c1, 2 + long], [c0, 9, c1, 9 + long]], view);
+    assert.deepEqual([move(up, -1) === up, move(down, 1) === down], [true, true], `${view}: that is no step any more`);
+    assert.deepEqual([boxes(move(up, 1), view)[0][1], boxes(move(down, -1), view)[0][1]], [3, 8], `${view}: and it comes back at once`);
+    // Its upper edge too: the lower one stays where it is.
+    const size = (from, by) => boxes(ok(M.markSized(from, view, 'arms:0', [0, -1], [0, by], false)), view)[0];
+    assert.deepEqual([size(source, -40), size(up, -3), size(M.markSized(down, view, 'arms:0', [0, 1], [0, 5], false), 3)], [[c0, 2, c1, r1], [c0, 2, c1, 2 + long], [c0, 9, c1, 9 + long + 5]], view);
+  }
+  // Something painted higher up afterwards leaves it where it is.
+  const up = M.markMoved(ready(), 'front', 'arms:0', [0, -40], false), tuft = { ...up, front: { ...up.front, art: put(up.front.art, [7, 0, 'BB'], [7, 1, 'BB']) } };
+  assert.deepEqual(boxes(tuft), boxes(up));
+});
 test('from the side: its place is that view\'s, its size is the arm\'s, or that of both', () => {
   const source = M.markSized(ready({ aside: true }), 'front', 'arms:1', [1, 0], [2, 0], false), sized = mirror => ok(M.markSized(source, 'side', 'arms:0', [1, 1], [1, 1], mirror)), widths = ({ front: { arms } }) => [arms.width, arms.right.width, arms.length, arms.right.length ?? arms.length];
   const [w, wr, n] = widths(source);
@@ -204,4 +219,33 @@ test('from the side the arm that is seen gets the size alone or with the other o
     assert.equal(viewOf(source(), 'side').arms.width, width + 2);
     assert.ok(c0 >= 0);
   }
+});
+test('two arms that differ and a mouth: each is changed without the other, one Undo a step, and a copied arm is one alone', () => {
+  const face = put(BODY, [5, 4, 'K'], [10, 4, 'K'], [7, 6, 'PP']), first = freeze(M.mouthAgain(M.markMoved(M.added(drawing(face, { eyes: marked([5, 4, 5, 4], [10, 4, 10, 4]) }), 'front', 'arms', 'block'), 'front', 'arms:1', [2, 1], false)));
+  const lips = { how: 'auto', boxes: [[7, 6, 8, 6]] }, { work, steps, source } = start(first), was = boxes(first);
+  assert.deepEqual([first.front.mouth, was[0][1] === was[1][1]], [lips, false]);
+  const undone = what => { assert.equal(steps.length, 1, `${what}: one step`); work.undo(); assert.equal(source(), first, `${what}: one Undo`); steps.length = 0; };
+  work.mirror();
+  work.known('arms'); work.hold('arms:1'); work.tint(); work.mix(RED); work.end();
+  assert.deepEqual([[0, 1].map(i => M.colorOf(source().front.arms, i) === RED), source().front.mouth, boxes(source())], [[false, true], lips, was]);
+  undone('one arm in another color');
+  work.known('mouth'); work.hold('mouth:0'); work.nudge([0, 1]); work.confirm(null);
+  assert.deepEqual([source().front.mouth, source().front.arms], [[7, 7, 8, 7], first.front.arms]);
+  undone('the mouth moved');
+  work.tool('eraser'); work.down([7.5, 6.5]); work.move([[8.5, 6.5]]); work.up();
+  assert.deepEqual([source().front.mouth, source().front.arms, source().front.eyes], [undefined, first.front.arms, first.front.eyes], 'gone with its squares');
+  undone('the mouth rubbed out');
+
+  // Colored arms, a short and a long one, each in its frame. The long one is cut, and pasted on the other side.
+  const rows = put(face, ...block(2, 3, 2, 3, 'A'), ...block(12, 5, 2, 4, 'A')), painted = freeze(M.mouthAgain(drawing(rows, { eyes: marked([5, 4, 5, 4], [10, 4, 10, 4]), arms: marked([2, 3, 3, 5], [12, 5, 13, 8]) }))), two = start(painted);
+  two.work.mirror(); two.work.tool('select');
+  two.work.down([12.5, 5.5]); two.work.move([[13.5, 8.5]]); two.work.up();
+  two.work.copy();
+  assert.equal(two.source(), painted, 'copying changes nothing');
+  two.work.copy(true);
+  assert.deepEqual([boxes(two.source()), two.source().front.mouth, two.steps.length], [[[2, 3, 3, 5]], lips, 1], 'cut out, its frame goes too; the other arm and the mouth stay');
+  two.work.paste(); two.work.nudge([-12, 0]); two.work.confirm([0, 0]);
+  assert.deepEqual([two.source().front.art.slice(5, 9).map(row => row.slice(0, 2)), two.source().front.mouth, two.steps.length], [Array(4).fill('AA'), lips, 2]);
+  two.work.undo(); two.work.undo();
+  assert.equal(two.source(), painted);
 });

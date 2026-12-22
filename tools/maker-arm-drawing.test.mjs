@@ -191,11 +191,15 @@ test('the finder leaves a lone protrusion for the painter to mark', () => {
 const fixture = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 // Designs produced by the public builder before per-arm fields were introduced.
 const earlier = JSON.parse(fixture('./lib/maker-kept-designs.json'));
+// (They don't say yet where a mouth that was marked is.)
+const withoutMouth = ({ body: { mouths, side: { mouths: aside, ...side }, ...body }, ...design }) => ({ ...design, body: { ...body, side } });
 for (const [name, expected] of Object.entries(earlier)) {
   test(`${name} still builds the design from its kept drawing`, () => {
     const source = cleanSource(JSON.parse(fixture(`./maker/${name}.json`)));
-    assert.deepEqual(built(source, name).design, expected);
-    checkedInPoses(expected);
+    const { design } = built(source, name);
+    assert.equal(!!design.body.mouths, !!source.front.mouth);
+    assert.deepEqual(withoutMouth(design), expected);
+    checkedInPoses(design);
   });
 }
 
@@ -207,7 +211,7 @@ test('the saved companion reopens and rebuilds with its original arm joints and 
   const { source } = reopened;
   const { id, group, ...bodyAndMoves } = saved.design;
   const rebuilt = built(source, bodyAndMoves.name).design;
-  assert.deepEqual(rebuilt, bodyAndMoves);
+  assert.deepEqual(withoutMouth(rebuilt), bodyAndMoves);
   checkedInPoses(rebuilt);
 });
 

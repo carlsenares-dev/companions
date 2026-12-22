@@ -14,10 +14,10 @@ import { normalize, readSkin } from '../maker/skin/index.js';
 import { applyPlan } from '../engine/plans.js';
 import { apart } from '../engine/color.js';
 import { checkPaint, choose, namesOf } from '../engine/paint.js';
-import { buildCompanion, shapesOf } from '../engine/rig.js';
 import { colorGroups } from '../ui/colorgroups.js';
 import { SKINS, choicesOf, evilLook, lookFor, skinsFor, usualIn } from '../engine/skins.js';
 import { createStore } from '../desktop/app/store.js';
+import { eyeSquares } from './lib/eye-squares.mjs';
 
 const MANY = Number(process.env.SKINS ?? 40), COLORS = Object.keys(SKINS).filter(key => SKINS[key].color);
 const ours = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url), 'utf8')).map(design);
@@ -221,6 +221,8 @@ test('"arms" means both arms until the right one is named', () => {
   }
   const clear = armed({ right: RIGHT }, { opacity: { arms: 0.5 } }, { skins: { gold: { opacity: {} } } });
   assert.deepEqual(limbs(clear, 'gold', click(clear, {}, ['armsR'], false)).map(hex => hex.length), [7, 7, 9, 7], 'what stays is as clear as it was drawn');
+  // (faintest: for what a click finds, engine/clickable.js.)
+  assert.deepEqual(['arms', 'armsR'].map(name => lookFor(clear, 'gold', click(clear, {}, ['armsR'], false)).faintest(`@${name}`)), [255, 128]);
 });
 test('a right arm that only one of its skins has stays along with the left one', () => {
   const d = armed({}, {}, { skins: { gold: { colors: { arms: '#FFD700' }, body: { arms: { right: { row: 3, length: 2 } } } } } });
@@ -233,6 +235,17 @@ test('a drawing of a right arm that isn\'t there counts for nothing', () => {
   const art = ['rr', 'rr', 'rr', 'ww'], long = Array(16).fill('ss'), of = more => armed({ color: undefined, hand: undefined, art, artR: long, ...more }, INK), red = d => lookFor(d, 'red', click(d, {}, ['B'], false));
   assert.equal(red(of({ right: { length: 16 } })).color('@s', 0, 0, 0), SKINS.red.color, 'of two arms the longer one is in the picked color itself');
   assert.equal(red(of({ only: 'left', right: { length: 16 } })).color('@r', 0, 0, 0), SKINS.red.color);
+});
+
+test('eyes in the color of an arm go along with that arm, which is still one to choose', () => {
+  const pupil = iris => ({ eyes: { style: 'pupil', w: 1, h: 2, at: [[2, 1], [5, 1]], white: '#FFFFFF', iris } });
+  for (const [iris, name, d] of [['@arms', 'arms', armed({}, pupil('@arms'))], ['@armsR', 'armsR', armed({ right: RIGHT }, pupil('@armsR'))], ['@hands', 'hands', armed({ only: 'left' }, pupil('@hands'))], ['@s', 's', armed({ color: undefined, hand: undefined, art: ['ss', 'ss', 'ss', 'ww'] }, { ...INK, ...pupil('@s') })]]) {
+    const { names, colors } = choicesOf(d);
+    assert.ok([...names.values()].includes(name), `${iris}: ${[...names.values()]}`);
+    assert.equal(lookFor(d, 'red', click(d, {}, [name], false)).color(iris, 0, 0, 0), colors[name], iris);
+    assert.notEqual(lookFor(d, 'red', click(d, {}, [name], true)).color(iris, 0, 0, 0), colors[name], iris);
+  }
+  assert.ok(![...choicesOf(armed({}, { ...INK, ...pupil('@w') })).names.values()].includes('w'), 'a color only its eyes have is none to choose');
 });
 
 test('its eyes never take the color, have no name to choose, and always show', () => {
@@ -266,22 +279,43 @@ test('its eyes never take the color, have no name to choose, and always show', (
 });
 function clearlyDrawn(d) { const { closed } = d.body.eyes, { palette } = d.body; return Object.entries(closed).every(([eye, lid]) => palette[eye] && palette[lid] && apart(palette[eye], palette[lid]) >= 0.15); }
 
-// However they are drawn: with letters of the drawing, by the engine, or by the engine in a letter of the palette (the
-// whites of Notion's). Every square of them, from each side, looking about. (Shut, they are the face around them.)
+// What a body's colors are and where a skin places them is worked out once and remembered (skins.js: paletteOf). No choice may
+// get into that: here one is asked in between, and compared with a copy that never had one.
+test('a choice never shows on another one with the same body, nor once it\'s taken back', () => {
+  const fresh = d => structuredClone(d), all = (d, look) => Object.keys(choicesOf(d).colors).map(ch => seen(look, ch)).join('|');
+  let tried = 0;
+  for (const id of ['tux', 'ares', 'bit', 'neko', 'duo', 'santa']) {
+    const d = fresh(ours.find(its => its.id === id)), { names, main } = choicesOf(d), twin = { ...d, id: 'twin' };   // (the same body: two of a kind)
+    const others = [...names.values()].filter(name => name !== names.get(main)), on = Object.fromEntries([...names.values()].map(name => [name, true]));
+    const choices = [{ [names.get(main)]: false }, on, Object.fromEntries(others.slice(0, 2).map(name => [name, true])), { ...on, [names.get(main)]: false }];
+    for (const key of ['red', 'white', 'gold', 'rainbow', 'galaxy'].filter(key => skinsFor(d).includes(key))) {
+      const usual = all(d, lookFor(fresh(d), key)), keep = [...lookFor(fresh(d), key).keep].join();
+      choices.forEach((paint, i) => {
+        const next = choices[(i + 1) % choices.length];
+        const its = [all(d, lookFor(d, key, paint)), all(d, lookFor(twin, key, next)), all(d, lookFor(d, key, next)), all(d, lookFor(twin, key, {}))];
+        assert.deepEqual(its, [all(d, lookFor(fresh(d), key, paint)), all(d, lookFor(fresh(d), key, next)), all(d, lookFor(fresh(d), key, next)), usual], `${id} ${key}, choice ${i}`);
+        // Another body made from the same one later, and the choice taken back.
+        assert.equal(all(d, lookFor({ ...d, id: 'later' }, key)), usual, `${id} ${key} after choice ${i}`);
+        assert.equal([...lookFor({ ...d, id: 'later' }, key).keep].join(), keep);
+        tried++;
+      });
+    }
+  }
+  assert.ok(tried > 80, `${tried} tried`);
+});
+
+// However they are drawn: with letters of the drawing, by the engine, by the engine in a letter of the palette (the
+// whites of Notion's) or in one of its body (Neko's highlight). Every square of them, from each side, looking about.
+// (Shut, they are the face around them.)
 test('with everything switched on every square of the eyes is as without a choice', () => {
-  const rest = { sit: false, tilt: 0, legs: 'stand', armL: 'side', armR: 'side', nod: 0, tail: 0, pace: 0, holdArm: 'R', wrist: 0, outfit: { head: 'none', body: 'none' } };
-  const squares = new Set();
+  const squares = new Set(), who = new Set();
   for (const d of [...ours, ...Object.keys(TEST_SKINS).map(testDesign)]) {
-    const { names } = choicesOf(d), { eyes, side } = d.body, all = Object.fromEntries([...names.values()].map(name => [name, true])), drawn = new Set(Object.keys(eyes?.closed || {}));
-    const isDrawn = eyes?.style === 'none' || d.body.kind !== 'art';
-    const blind = { ...d, body: { ...d.body, eyes: { ...eyes, at: [] }, ...(side && { side: { ...side, eyes: [], ...(side.left && { left: { ...side.left, eyes: [] } }) } }) } };
+    const { names } = choicesOf(d), { side } = d.body, all = Object.fromEntries([...names.values()].map(name => [name, true]));
     // What its eyes are drawn with: "tag" -> a square that has it. (Some skins have other eyes.)
     const seenWith = eyeColors => {
       const at = new Map();
-      for (const [view, face] of [['front', 1], ...(side?.art ? [['side', 1], ['side', -1]] : [])]) for (const look of ['center', 'left', 'right', 'up', 'down', 'wide']) {
-        const pose = { ...rest, eyes: look, eyeColors, ...shapesOf(d)[view === 'front' ? 'normal' : 'side'], view, face }, map = of => new Map(buildCompanion(of, pose, 0).px.map(([c, r, tag]) => [`${c},${r}`, tag]));
-        const without = isDrawn ? null : map(blind);
-        for (const [square, tag] of map(d)) if (tag[0] === '@' && (without ? without.get(square) !== tag : drawn.has(tag.replace(/^@[~^_+]?/, '')))) { at.set(tag, square); squares.add(`${d.id} ${view} ${face} ${square}`); }
+      for (const [view, face] of [['front', 1], ...(side?.art ? [['side', 1], ['side', -1]] : [])]) for (const eyes of ['center', 'left', 'right', 'up', 'down', 'wide']) {
+        for (const [square, tag] of eyeSquares(d, { view, face, eyes, eyeColors })) if (tag[0] === '@') { at.set(tag, square); squares.add(`${d.id} ${view} ${face} ${square}`); who.add(d.id); }
       }
       return at;
     };
@@ -295,6 +329,7 @@ test('with everything switched on every square of the eyes is as without a choic
     }
   }
   assert.ok(squares.size > 100, `${squares.size} squares`);
+  for (const id of ['notion', 'neko', 'tardigrade']) assert.ok(who.has(id), id);
 });
 
 test('a companion that turned evil has its red eyes in a chosen look too', () => {

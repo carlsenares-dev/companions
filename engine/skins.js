@@ -36,7 +36,7 @@
 
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
-import { mixHex, hslToHex, lightness, ramp } from './color.js';
+import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
 import { clearEyes, middles, namesOf, staysWith } from './paint.js';
 import * as fx from './particles.js';
 
@@ -100,24 +100,31 @@ function letterCounts(art) {
 }
 
 // The palette: every color the body is drawn with, by key, which key is the main color, which ones the shared
-// skins leave as they are (keep), and what the others are placed around: [[key in the middle, keys], …].
+// skins leave as they are (keep), what the others are placed around (around: [[key in the middle, keys], …]), and where
+// they were placed so far (placed: see place). Worked out once for a body: all its skins start from it, and so does every
+// choice a person makes, which gets one of its own (chosenPalette).
+const palettes = new WeakMap();
 function paletteOf(design) {
   const body = design.body;
-  if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set(), places: [['body', ['body']]] };
+  if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set(), around: [['body', ['body']]], placed: new Map() };
+  if (!palettes.has(body)) palettes.set(body, readPalette(body));
+  return palettes.get(body);
+}
+function readPalette(body) {
   const colors = { ...body.palette, ...limbColors(body) };
   // (Everything erased, in an editor: its first color counts as the main one, or a gray.)
   const main = body.main || [...letterCounts(body.art)].sort((a, b) => b[1] - a[1])[0]?.[0] || Object.keys(colors)[0] || 'main';
   colors[main] ??= '#808080';
   const keep = new Set(body.keep || []), named = (list, k) => list.includes(k) || list.includes(RIGHT_COLORS[k]);
   for (const k of Object.keys(colors)) if (named(body.keep || [], k) || (body.paint && !named(body.paint, k))) keep.add(k);
-  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep, places: [[main, Object.keys(colors)]] };
+  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep, around: [[main, Object.keys(colors)]], placed: new Map() };
 }
 
 // The same with a person's choice over it (paint.js). held: what stays because the person wants it to,
 // wanted: what takes the color only because of that.
 function chosenPalette(design, paint) {
   const pal = paletteOf(design), { stays, held, wanted } = staysWith(design, pal.colors, pal.keep, paint);
-  return { ...pal, keep: stays, held, wanted, places: held.has(pal.main) && !pal.keep.has(pal.main) ? middles(design, pal.colors, pal.main) : pal.places };
+  return { ...pal, keep: stays, held, wanted, around: held.has(pal.main) && !pal.keep.has(pal.main) ? middles(design, pal.colors, pal.main) : pal.around, placed: new Map() };
 }
 // For the menu, what there is to choose: its colors by key, their names (Map(key -> name)), which keys its design keeps
 // as they are, and its main one.
@@ -176,7 +183,11 @@ const shadeIn = ({ colors, main, tones }, ref = lightness(colors[main])) => k =>
 // white in red as before, and a click on it look like nothing.
 const NEARER = 0.6;
 function place(design, pal, La) {
-  return new Map(pal.places.flatMap(([middle, letters]) => { const at = placeAround(design, pal, La, middle, letters); return letters.map(k => { const L = at.get(pal.colors[k]); return [k, pal.wanted?.has(k) ? La + (L - La) * NEARER : L]; }); }));
+  if (!pal.placed.has(La)) pal.placed.set(La, placeAll(design, pal, La));
+  return pal.placed.get(La);
+}
+function placeAll(design, pal, La) {
+  return new Map(pal.around.flatMap(([middle, letters]) => { const at = placeAround(design, pal, La, middle, letters); return letters.map(k => { const L = at.get(pal.colors[k]); return [k, pal.wanted?.has(k) ? La + (L - La) * NEARER : L]; }); }));
 }
 function placeAround(design, pal, La, main, letters) {
   const { colors } = pal, shade = shadeIn(pal), gap = design.body.gap ?? GAP;
@@ -213,6 +224,9 @@ export function lookFor(design, key = 'original', paint = null) {
   if (!byKey.has(key)) byKey.set(key, makeLook(design, key));
   return byKey.get(key);
 }
+
+// The look that was chosen for one, whatever it wears for a moment (a color it tries on, a coat of paint).
+export const ownLook = me => lookFor(me.design, me.skin, me.paint);
 
 // There can be one for every click, so only the newest few are kept. `id` tells them apart (pictures are kept by it);
 // `key` stays the skin's.
@@ -261,12 +275,17 @@ function colorsIn(design, skin, pal, own) {
   const colors = { ...pal.colors };
   if (skin.color) {
     const tones = skin.stops ? ramp(skin.stops) : ramp(['#000000', skin.color, '#FFFFFF']), at = place(design, pal, lightness(skin.color));
-    for (const [middle, letters] of pal.places) for (const k of letters) if (!pal.keep.has(k)) colors[k] = colors[k] === pal.colors[middle] ? skin.color : tones.at(at.get(k));
+    for (const [middle, letters] of pal.around) for (const k of letters) if (!pal.keep.has(k)) colors[k] = colors[k] === pal.colors[middle] ? skin.color : tones.at(at.get(k));
   }
   Object.assign(colors, forBoth(own?.colors));
   for (const k of pal.held ?? []) colors[k] = pal.colors[k];      // (what a person wants to stay stays, whatever its design says for this skin)
   for (const [right, both] of Object.entries(RIGHT_COLORS)) if (pal.held?.has(both) && !pal.colors[right]) delete colors[right];   // (a right arm that only its skin has goes along with the left one)
   return colors;
+}
+// The colors a busy skin leaves plain (FEATURE), by key.
+function featuresOf(pal) {
+  const shade = shadeIn(pal);
+  return new Set(pal.around.flatMap(([middle, letters]) => letters.filter(k => Math.abs(shade(k) - shade(middle)) > FEATURE)));
 }
 
 function makeLook(design, key, paint = null) {
@@ -283,14 +302,15 @@ function makeLook(design, key, paint = null) {
   // Rainbow and aurora keep each color's place in light and dark too, as an offset from its middle lightness.
   const kind = own?.fx || skin.fx || null;
   const rainbowAt = kind === 'rainbow' || kind === 'aurora' ? place(design, pal, 0.6) : null;
-  const shade = shadeIn(pal), features = new Set(pal.places.flatMap(([middle, letters]) => letters.filter(k => Math.abs(shade(k) - shade(middle)) > FEATURE)));
+  const features = BUSY.has(kind) ? featuresOf(pal) : null;
   const bodyEye = design.body.eyes?.style === 'pupil' ? pal.eye : (own?.eye || skin.eye || pal.eye);
+  let shares = null;
   const look = {
     key, id: key, label: own?.label || skin.label, fx: kind,
     main: colors[main],
     // A shared color skin's own color (for its swatch); null for the design's own colors and its own skins.
     skinColor: SKINS[key] && skin.color ? skin.color : null,
-    shares: sharesOf(drawn || design, colors, main),
+    get shares() { return shares ??= sharesOf(drawn || design, colors, main); },
     eye: bodyEye,
     closed: mixHex(colors[main], skinOf(main).closed ?? 0.6),
     wear: own?.wear || null,
@@ -322,8 +342,8 @@ function makeLook(design, key, paint = null) {
     let p = tags.get(tag);
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
-      const k = tag.slice(1 + role.length);
-      p = { role, key: k === 'main' ? main : RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : k };   // (a right arm only its skin has)
+      const k = tag.slice(1 + role.length), name = k === 'main' ? main : k;
+      p = { role, name, key: RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : name };   // (a right arm only its skin has)
       tags.set(tag, p);
     }
     return p;
@@ -332,12 +352,14 @@ function makeLook(design, key, paint = null) {
   // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
   look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
-  look.color = (tag, c, r, now) => {
+  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
+  const plain = k => pal.keep.has(k) || !!features?.has(k);
+  const painted = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
     const { role, key: k } = parse(tag);
-    if (pal.keep.has(k) || (BUSY.has(kind) && features.has(k))) return staticColor(k, role);
+    if (plain(k)) return staticColor(k, role);
     if (kind === 'rainbow') {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = isMain(k) ? 60 : Math.round((rainbowAt.get(k) ?? 0.6) * 100);
@@ -395,13 +417,18 @@ function makeLook(design, key, paint = null) {
   // that opaque, in whatever color the skin gives them. Its own skin can say otherwise
   // ("opacity": {} in the skin: all solid), but not for what a person wants to stay.
   const usual = forBoth(design.body.opacity), opacity = forBoth(own?.opacity) || usual;
-  if (opacity) {
-    const solid = look.color;
-    look.color = (tag, c, r, now) => {
-      const color = solid(tag, c, r, now), k = tag[0] === '@' ? parse(tag).key : null, a = (pal.held?.has(k) ? usual : opacity)?.[k];
-      return a === undefined ? color : seeThrough(color, a);
-    };
-  }
+  const through = (tag, color) => {
+    const { key, name } = tag[0] === '@' ? parse(tag) : {}, a = (pal.held?.has(key) ? usual : opacity)?.[name];
+    return a === undefined ? color : seeThrough(color, a);
+  };
+  look.color = opacity ? (tag, c, r, now) => through(tag, painted(tag, c, r, now)) : painted;
+  // How opaque what's tagged so is drawn (of 255) where and when it is at its faintest. What a moving skin paints over
+  // a color is solid, but only rainbow and aurora are everywhere and always.
+  look.faintest = tag => {
+    const { role, key: k } = parse(tag), all = tag[0] !== '@' || ((kind === 'rainbow' || kind === 'aurora') && !plain(k));
+    const color = all ? painted(tag, 0, 0, 0) : staticColor(k, role);
+    return opaque(opacity ? through(tag, color) : color);
+  };
   if (paint) clearEyes(design, look, pal, colors, colorsIn(design, skin, paletteOf(design), own));
   return look;
 }

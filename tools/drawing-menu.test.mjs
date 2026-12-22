@@ -20,9 +20,11 @@ globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hi
   createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) });
 globalThis.CSS = { escape: String };
 const { createDrawingMenu } = await import('../ui/drawing.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
+const { designs } = await import('./lib/live.mjs'), { lookFor } = await import('../engine/skins.js'), { colorsOf } = await import('../ui/swatches.js');
 const tick = () => new Promise(done => setImmediate(done));
 const A = { source: 'A', name: 'Nova' }, B = { source: 'B', name: 'Nova' };
 
+const me = (id, name = designs[id].name) => ({ design: { ...designs[id], id: `${id}-here`, name }, skin: 'original', look: lookFor(designs[id]) });
 function start(t, own = {}) {
   const log = [], listeners = new Set(), unsent = [], places = [], redraws = [], container = new Node('div');
   const undo = createUndo({ container, redraw() {} });
@@ -33,18 +35,21 @@ function start(t, own = {}) {
     use(id, { source }) { log.push(`use ${id} ${source}`); return Promise.resolve({ id, became: 'kept', onScreen: true }); },
     async flush() { log.push('flush'); return unsent; }, ...own,
   };
-  let options = null, state = null;
+  let options = null, state = null, using = null;
+  const worn = { 'my-1': me('bit'), clawd: me('clawd'), 'my-2': me('bit', 'My own') };
   const editor = {
-    now() { log.push('now'); return state; }, kept: value => log.push(`kept ${value}`), focus: () => log.push('focus'), destroy: () => log.push('destroy'),
+    now() { log.push('now'); return state; }, using: () => using, kept: value => log.push(`kept ${value}`), focus: () => log.push('focus'), destroy: () => log.push('destroy'),
   };
   const menu = createDrawingMenu({ drafts, undo, check() {}, build: () => ({}), redraw: () => redraws.push(1), focus: (...keys) => log.push(`focus ${keys[0]}`), show: id => log.push(`show ${id}`),
     open: (el, given) => { options = given; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
-    made: { drawing: () => null, isMade: () => true }, runtime: { getOptions: () => ({ companions: ['my-1', 'my-2'] }) },
+    made: { drawing: () => null, isMade: () => true }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   return {
-    menu, log, places, unsent, redraws, state: about => { state = about; },
+    menu, log, places, unsent, redraws, worn, state: about => { state = about; },
+    // "Use it" is pressed, and what the editor hands over is still being checked.
+    checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
     on: key => [...nodes(menu.card())].find(node => node.attributes?.['data-focus'] === key), card: () => menu.card().textContent,
     press(key) { this.on(key).dispatchEvent(new Event('click')); },
@@ -52,7 +57,7 @@ function start(t, own = {}) {
     tell(answer) { for (const fn of listeners) fn(answer.id, answer); },
     words: theirs => menu.notices(theirs).map(({ text }) => text),
     async open(id = 'my-1') { await menu.openDraft(id); log.length = 0; },
-    did: () => log.splice(0),
+    did: () => log.splice(0), others: () => options.others(),
   };
 }
 
@@ -148,6 +153,19 @@ test('what an answer means for the bar, and that a later try is told too', async
   assert.deepEqual([m.did(), m.words()], [['kept true'], []]);
 });
 
+test('the editor gets the colors of the companions on screen, by their names, without the one that is being colored', async t => {
+  const m = start(t);
+  await m.open('my-1');
+  assert.deepEqual(m.others().map(({ name, colors }) => [name, colors.length]), [['Clawd', 2], ['My own', 7]]);
+  await m.open('my-2');
+  assert.deepEqual(m.others().map(({ name }) => name), ['Bit', 'Clawd']);
+  const colors = () => m.others()[0].colors, own = colors();
+  m.worn['my-1'].look = lookFor(designs.bit, 'red');
+  assert.deepEqual(colors(), own, 'one that tries on another color for a moment');
+  m.worn['my-1'].skin = 'gold';
+  assert.deepEqual(colors(), colorsOf(designs.bit, lookFor(designs.bit, 'gold')), 'in the skin that was chosen');
+});
+
 test('strokes that are kept do not have the menu drawn again', async t => {
   const m = start(t);
   await m.open();
@@ -172,6 +190,22 @@ test('finish takes over what is open before it returns, and sends once more afte
   ends.resolve({ id: 'my-1', became: 'refused', refused: { text: 'No.' } });
   await finished;
   assert.deepEqual([m.did().at(-1), m.places.length, m.menu.unsaved()], ['flush', 1, false]);
+});
+
+test('finish also waits for a "Use it" that the editor is still checking', async t => {
+  const m = start(t), check = Promise.withResolvers();
+  await m.open();
+  assert.equal(m.menu.unsaved(), false);
+  m.checking(check.promise.then(() => m.done(A)));
+  assert.equal(m.menu.unsaved(), true);
+  let over = false;
+  const finished = m.menu.finish().then(() => { over = true; });
+  await tick();
+  assert.deepEqual([over, m.did()], [false, ['now', 'flush']]);
+  check.resolve();
+  await finished;
+  const did = m.did();
+  assert.deepEqual([did.filter(what => what.startsWith('use')).length, did.at(-1), m.menu.unsaved()], [1, 'flush', false], 'used, and what came of it is sent');
 });
 
 test('a ready shape with a name is kept when somebody leaves, whichever way; one without a name was only tried', async t => {

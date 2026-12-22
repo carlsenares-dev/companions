@@ -6,15 +6,16 @@ import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brin
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { markOf, newMadeId, readDraft, readMade, writeDraft, writeMade } from '../engine/made-file.js';
+import { MOST_MADE, markOf, newMadeId, readDraft, readMade, writeDraft, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { emptySource } from '../maker/source.js';
 import { encodePng } from '../maker/skin/index.js';
 import { createKept } from '../preview/kept.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
-import { bindMade, MOST_MADE } from '../runtime/made.js';
+import { bindMade } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
@@ -189,6 +190,29 @@ test('open gives the drawing of a companion, or its draft, or says why not', asy
   refused(await drafts.open(odd), 'locked');
   assert.deepEqual(files.drafts.size, 1, 'opening alone keeps nothing');
   assert.equal(draft(b), 3);
+});
+
+test('a companion kept before anything was known of mouths opens as it was, and has its mouth once it is changed', async () => {
+  const saved = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), { start, disk, files } = world();
+  const { mouth, ...front } = bit.front, { body: { mouths, side: { mouths: aside, ...side }, ...body } } = design;
+  assert.ok(mouth && mouths && aside && saved.source.front.mouth && !saved.design.body.mouths);
+  // In one somebody has said where its mouth is, in the other nobody has. The design of neither says anything.
+  const without = { design: { ...design, body: { ...body, side }, id: newMadeId(), name: 'Pebble', group: 'Yours' }, source: { ...bit, front } }, both = [saved, without];
+  for (const file of both) await disk.save(file.design.id, writeMade(file), 0);
+  const { made, drafts, runtime } = await start();
+  for (const { design: { id, name }, source } of both) {
+    const text = files.made.get(id), steps = [], first = source.front.art.findIndex(row => /[^.]/.test(row));
+    assert.ok(runtime.inspect.all[id] && !made.get(id).locked, 'it is there, and can be changed');
+    assert.deepEqual(await drafts.open(id), { source, name, from: 'companion' });
+    const work = createWork({ source, name }, { kept: now => steps.push(now) });
+    assert.deepEqual([work.now().source, steps, drafts.all(), files.drafts.size, files.made.get(id)], [source, [], [], 0, text], 'opened, it is no change');
+    // One square is rubbed out at its top, in front.
+    work.tool('eraser'); work.down([source.front.art[first].search(/[^.]/), first]); work.up();
+    const next = work.now().source;
+    assert.deepEqual([steps.length, next.front.mouth], [1, name === 'Pebble' ? { how: 'auto', boxes: [mouth] } : source.front.mouth]);
+    assert.equal((await drafts.use(id, { design: build(next).design, source: next, name })).became, 'kept');
+    assert.deepEqual([JSON.parse(files.made.get(id)).design.body.mouths?.length, made.drawing(id), drafts.all()], [1, { name, source: next, locked: false }, []]);
+  }
 });
 
 test('a draft that says the same as its companion goes away: at the start, or when it is opened', async () => {
@@ -481,13 +505,67 @@ test('used and colored on while its companion was changed elsewhere: what is new
 });
 
 test('a page that is closed right after "Use it" sends what was colored since then too', async () => {
-  const { start, draft } = world(), { drafts } = await start(), id = newMadeId();
+  const { start, draft, companion: kept } = world(), window = await start(), { drafts } = window, id = newMadeId();
   drafts.keep(id, colored(1));
   await drafts.flush();
-  drafts.use(id, { design, source: colored(2), name: '' });
+  const used = drafts.use(id, { design, source: colored(2), name: '' });
   drafts.keep(id, colored(3));
   assert.deepEqual(await drafts.flush(), []);
-  assert.equal(draft(id), 3);
+  assert.deepEqual([saves(window), draft(id)], [[1, 2, 3], 3], 'the drawing that was pressed goes first');
+  assert.deepEqual([(await used).became, kept(id)], ['kept', 2]);
+});
+
+// Pressed, colored on and left, all while the first save is on its way: what becomes of the later one is its own matter.
+test('a later drawing that is refused does not stop a "Use it" whose own drawing was kept', async () => {
+  for (const isNew of [true, false]) {
+    const { start, disk, draft, companion: kept } = world(), id = newMadeId();
+    if (!isNew) await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    if (!isNew) await drafts.open(id);
+    let go;
+    window.hook = async (ask, name, args) => {
+      if (name === 'drafts.save' && inDraft(args[1]) === 3) throw refusal('write-failed');
+      if (name === 'drafts.save') await new Promise(resolve => { go = resolve; });
+      return ask();
+    };
+    const used = drafts.use(id, { design, source: colored(2), name: 'Pebble' });
+    drafts.keep(id, colored(3), 'Pebble');
+    await settle();
+    const flushed = drafts.flush();
+    go();
+    assert.deepEqual([(await used).became, kept(id)], ['kept', 2]);
+    assert.deepEqual((await flushed).map(one => one.id), [id], 'the later one is still only here');
+    window.hook = null;
+    await pass(5000);
+    assert.deepEqual([draft(id), drafts.unsent()], [3, []], 'and kept as soon as that works');
+  }
+});
+
+test('a later drawing that was kept before "Use it" made a companion of its own is a draft of that one only', async () => {
+  for (const fails of [false, true]) {
+    const { start, disk, files, draft, companion: kept } = world(), id = newMadeId();
+    await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    await drafts.open(id);
+    await disk.save(id, companion(id, 7), 1);
+    let go;
+    window.hook = async (ask, name, args) => {
+      if (name === 'drafts.save' && args[0] === id && inDraft(args[1]) === 2) await new Promise(resolve => { go = resolve; });
+      if (name === 'drafts.save' && args[0] !== id && fails) throw refusal('write-failed');
+      return ask();
+    };
+    const used = drafts.use(id, { design, source: colored(2), name: 'Pebble' });
+    drafts.keep(id, colored(3), 'Pebble');
+    await settle();
+    drafts.flush();
+    go();
+    const { id: own, became } = await used;
+    assert.deepEqual([became, kept(id), kept(own)], ['as-new', 7, 2]);
+    if (fails) assert.deepEqual([draft(id), draft(own)], [3, null], 'it stays where it is until the new place has it');
+    window.hook = null;
+    await pass(5000); await pass(5000);
+    assert.deepEqual([draft(own), [...files.drafts.keys()]], [3, [own]]);
+  }
 });
 
 test('used twice at once, it is one companion', async () => {
@@ -549,6 +627,95 @@ test('a draft this window has not read is never written over', async () => {
   await other.drafts.flush();
   assert.equal((await answer).became, 'as-new');
   assert.equal(draft(id), 1);
+});
+
+// The app looks at the file before it changes it. What another program wrote there is told then, and the request refused.
+test('a draft that another program changed stays, and this drawing goes on as one of its own', async () => {
+  const { start, disk, draft, files, companion: kept } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const window = await start(), { drafts } = window;
+  const changedBefore = (what, n) => { window.hook = async (go, name) => {
+    if (name !== what) return go();
+    window.hook = null;
+    const { rev } = (await disk.drafts.list()).files.find(file => file.id === id);
+    throw refusal('changed', await disk.drafts.save(id, writeDraft({ source: colored(n) }), rev));
+  }; };
+  await drafts.open(id);
+  drafts.keep(id, colored(2));
+  await drafts.flush();
+  changedBefore('drafts.save', 7);
+  const answer = drafts.keep(id, colored(3));
+  await drafts.flush();
+  const { id: own, became } = await answer;
+  assert.deepEqual([became, draft(id), draft(own), drafts.unsent()], ['as-new', 7, 3, []]);
+  // Discarded: only the one that was seen.
+  await drafts.open(id);
+  changedBefore('drafts.remove', 8);
+  refused(await drafts.discard(id), 'changed');
+  assert.deepEqual([draft(id), files.drafts.size], [8, 2]);
+  // Deleted with its companion: that goes at once, whatever it is, and what this page still held stays.
+  await drafts.open(id);
+  drafts.keep(id, colored(9));
+  await drafts.flush();
+  drafts.keep(id, colored(10));
+  changedBefore('drafts.remove', 11);
+  assert.equal((await drafts.remove(id)).id, id);
+  await drafts.flush();
+  assert.deepEqual([kept(id), [...files.drafts.values()].map(inDraft).sort((a, b) => a - b)], [null, [3, 10]]);
+  assert.equal((await drafts.restore(id)).id, id);
+  assert.deepEqual([kept(id), draft(id)], [1, 11]);
+});
+
+test('deleted with a draft another program changed: the drawing that was kept there goes on as one of its own', async () => {
+  for (const n of [5, 2]) {                                    // (2: the other program wrote what was there already)
+    const { start, disk, draft, files, companion: kept } = world(), id = newMadeId(), all = () => [...files.drafts.values()].map(inDraft).sort((a, b) => a - b);
+    await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    await drafts.open(id);
+    drafts.keep(id, colored(2));
+    await drafts.flush();
+    window.hook = async (go, name) => {
+      if (name !== 'drafts.remove') return go();
+      window.hook = null;
+      const { rev } = (await disk.drafts.list()).files.find(file => file.id === id);
+      throw refusal('changed', await disk.drafts.save(id, writeDraft({ source: colored(n) }), rev));
+    };
+    assert.equal((await drafts.remove(id)).id, id);
+    await drafts.flush();
+    const own = n === 2 ? [] : [2];
+    assert.deepEqual([kept(id), draft(id), all(), drafts.unsent()], [null, null, own, []], 'the companion and what the other program wrote are gone');
+    assert.equal((await drafts.restore(id)).id, id);
+    await drafts.flush();
+    assert.deepEqual([kept(id), draft(id), all(), drafts.unsent()], [1, n, [...own, n], []]);
+    // Its own goes on by itself, and what is colored since then isn't mixed up with the other one.
+    if (!own.length) continue;
+    const mine = [...files.drafts.keys()].find(key => key !== id);
+    await drafts.open(mine);
+    drafts.keep(mine, colored(3));
+    await drafts.flush();
+    assert.deepEqual([draft(mine), draft(id)], [3, n]);
+  }
+});
+
+test('a draft another window has kept since, and then another program changed, brings back nothing older', async () => {
+  const { start, disk, files } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const window = await start(), { drafts } = window, other = (await start()).drafts;
+  await drafts.open(id);
+  drafts.keep(id, colored(2));
+  await drafts.flush();
+  await other.open(id);
+  other.keep(id, colored(4));
+  await other.flush();
+  window.hook = async (go, name) => {
+    if (name !== 'drafts.remove') return go();
+    window.hook = null;
+    const { rev } = (await disk.drafts.list()).files.find(file => file.id === id);
+    throw refusal('changed', await disk.drafts.save(id, writeDraft({ source: colored(5) }), rev));
+  };
+  assert.equal((await drafts.remove(id)).id, id);
+  await drafts.flush();
+  assert.deepEqual([...files.drafts.values()].map(inDraft).filter(n => n === 2), [], 'the older one stays gone');
 });
 
 test('discarded or used in another window, this drawing goes on as one of its own', async () => {

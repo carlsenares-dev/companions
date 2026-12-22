@@ -24,8 +24,9 @@ import { travelTo, arrive, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
-import { loadDesigns } from '../../engine/designs.js';
+import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
+import { playNow, withPlays } from '../../engine/plays.js';
 import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
@@ -173,6 +174,11 @@ import { cheese } from '../../engine/abilities/tailears.js';
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
 let shelf = null;
 initWorld({ ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER });
+
+// Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
+async function loadDesigns(ids) {
+  return Object.fromEntries(Object.entries(await load(ids)).map(([id, design]) => [id, withPlays(design)]));
+}
 
 // ---------- the look of a sheet ----------
 const INK = '#2B2420', MUTED = '#7A6E64', PAPER = '#F3EFE8', CELLS = ['#F8F5F0', '#ECE6DD'];
@@ -786,7 +792,7 @@ const STRIPS = [
     } },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
-    hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: true }) },
+    hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
   { ...ACT, id: 'bug', own: true, title: 'Bug', about: 'A bug crawls out from behind the edge: it fights it its own way.', w: 56, start: ['floor', 16],
     run: g => acts.pestFight(g, g.me.anchor, 'bug') },
   // A few companions with different attacks, each meeting a glitch.
@@ -1093,7 +1099,7 @@ const STRIPS = [
       const id = a.me.design.id;
       if (id === 'aphrodite') return cupidHug(g, a);
       if (id === 'ares') return fights.duel(g, a, { hits: [5, 3], area: pictureOf(w), ledges: () => [FLOOR] });
-      a.me.evil = { until: Infinity, chased: new Set() };   // (evil, for him to cure)
+      a.me.evil = { until: Infinity, chased: new Set(), calmDown: fights.calmDown };   // (evil, for him to cure)
       return cure(g, a);
     } },
   // The Unicorn's horn magic on a friend (abilities/hornmagic.js).

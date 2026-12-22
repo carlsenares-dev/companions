@@ -15,8 +15,8 @@
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
-import { bindMade, MOST_MADE } from '../runtime/made.js';
-import { cleanName, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { bindMade } from '../runtime/made.js';
+import { MOST_MADE, cleanName, newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, skinBytes } from './skin/index.js';

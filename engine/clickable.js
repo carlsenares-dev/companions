@@ -5,57 +5,76 @@
 //
 // The squares go into cells of 2 x 2 on a grid around its feet. A cell takes clicks while a square in it can be
 // seen, and so do the cells in a small gap between two of those, first along the rows, then along the columns.
-// Cells side by side become rectangles, about five for a companion.
+// Cells side by side become rectangles, about five for a companion. One that would need more than MOST of them (a
+// large X, dots all over) gets them from coarser cells, 4 x 4 squares or 8 x 8, so all that can be seen of it still
+// takes clicks, with more beside it.
 //
 // On the desktop each edge between a part and the rest is a switch of the whole window, so an edge that comes and
-// goes under a still cursor would flicker. While a companion stays in its place, a cell goes on taking clicks for a
-// while after it was last seen (`hold`), unless nothing near it shows any more.
+// goes under a still cursor would flicker. So while a companion stays put, a cell that took clicks goes on taking them
+// for HOLD, as long as it is near something that can be seen now. (That holds whatever made it go: what it does by
+// itself, or a change of its look, side or pose.)
 
+import { opaque } from './color.js';
 import { colorOf } from './pixels.js';
 
 const N = 160;                // cells to a side of the grid: 160 squares from its feet to every side, further out nothing takes clicks
-const SEEN = 64;              // how opaque a square is, of 255, that can be seen
+export const SEEN = 64;       // how opaque a square is, of 255, that can be seen
 const GAP = 3, GAP_PX = 12;   // the widest gap that is closed: so many cells (8 squares), or so many pixels on the screen if that's more
-const MOST = 24;              // rectangles for one companion: the largest stay
+const MOST = 24;              // rectangles for one companion
+const BLOCKS = [1, 2, 4];     // the cells to a side of what they are made of: the first with which they are no more than that
 const ROOM = 4;               // pixels on the screen
-const NEAR = 4;               // a cell seen a moment ago takes clicks no further than so many cells from what is seen now
+const HOLD = 12000;           // ms: what one of ours does in its place shows a cell again after 10.5 seconds at the latest
+const NEAR = 4;               // a cell that took clicks before takes them no further than so many cells from what is seen now
 
-const grid = new Uint8Array(N * N);   // 1: seen now, 2: a little ago, or in a gap. Empty between two companions
-// (All colors a companion is drawn in are hex.)
-const opaque = color => (color.length === 9 ? parseInt(color.slice(7), 16) : 255);
+// Whether a square ([column, row, tag]) can be seen in this look.
+export const canSee = (look, now) => ([c, r, tag]) => opaque(colorOf(tag, c, r, now, look)) >= SEEN;
+
+const grid = new Uint8Array(N * N);   // 1: seen now, 2: in a gap, or it took clicks before. Empty between two companions
 
 // What takes clicks of a companion drawn with these squares ([column, row, tag]) at `place`:
 //   x, y    where its own (0, 0) was put on the screen, and `lift` how many squares further down it was drawn than that (its bob)
 //   s, rot, pivot   how large its squares are, how far it was turned, and how far down the screen the point is it was turned around (at x)
 //   floor   below this nothing of it was painted (dug into the ground)
 //   reach   further out than so many squares nothing of it was painted
-//   hold    how long (ms) a cell goes on taking clicks after it was last seen, while all of the above but `lift` stays as it is
-// `was`: what this gave for the frame before. Gives { ...place, parts, seen }: `parts` are rectangles
-// [left, top, right, bottom] in squares from (x, y), before it's turned, `seen` when each cell was seen last.
+// `was`: what this gave for the frame before; it stays put while all of the above but `lift` and `reach` is the same. Gives
+// { ...place, parts, took, block, needed }: `parts` are rectangles [left, top, right, bottom] in squares from (x, y),
+// before it's turned, `took` when each cell last took clicks by itself: seen, or in a gap between two that were,
+// `block` how many cells to a side the parts are made of, and `needed` when it last had to be that many.
 export function clickable(px, look, now, place, was) {
-  const { x, y, lift, s, rot, pivot, floor, reach, hold } = place, cos = Math.cos(rot), sin = Math.sin(rot), high = (Math.abs(cos) + Math.abs(sin)) * s / 2;
-  const stays = was && ['x', 'y', 's', 'rot', 'pivot', 'floor'].every(key => was[key] === place[key]), seen = stays ? was.seen : new Map();
+  const { x, y, lift, s, rot, pivot, floor, reach } = place, cos = Math.cos(rot), sin = Math.sin(rot), high = (Math.abs(cos) + Math.abs(sin)) * s / 2;
+  const stays = was && ['x', 'y', 's', 'rot', 'pivot', 'floor'].every(key => was[key] === place[key]), took = stays ? was.took : new Map();
+  const seen = canSee(look, now);
   let i0 = N, i1 = -1, j0 = N, j1 = -1;
   const mark = (at, as) => {
     const i = Math.floor(at / N), j = at % N;
     grid[at] = as; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
   };
-  for (const [c, r, tag] of px) {
-    const i = (r + lift + N) >> 1, j = (c + N) >> 1, at = i * N + j;
+  for (const square of px) {
+    const [c, r] = square, i = (r + lift + N) >> 1, j = (c + N) >> 1, at = i * N + j;
     if (i < 0 || i >= N || j < 0 || j >= N || grid[at] || Math.max(-c, c + 1, -r, r + 1) > reach) continue;
     if (pivot + (c + 0.5) * s * sin + (y + (r + lift + 0.5) * s - pivot) * cos - high >= floor) continue;
-    if (opaque(colorOf(tag, c, r, now, look)) >= SEEN) { mark(at, 1); seen.set(at, now); }
-  }
-  for (const [at, then] of seen) {
-    if (grid[at]) continue;
-    if (!(now >= then && now - then < hold)) seen.delete(at); else if (nearSeen(at)) mark(at, 2);
+    if (seen(square)) mark(at, 1);
   }
   const most = Math.max(GAP, Math.ceil(GAP_PX / s / 2) - 1);
   for (let i = i0; i <= i1; i++) closeGaps(i * N + j0, 1, j1 - j0, most);
   for (let j = j0; j <= j1; j++) closeGaps(i0 * N + j, N, i1 - i0, most);
-  const parts = rectangles(i0, i1, j0, j1);
+  for (let i = i0; i <= i1; i++) for (let at = i * N + j0; at <= i * N + j1; at++) if (grid[at]) took.set(at, now);
+  // (After the gaps: a cell held from before is never the end of one.)
+  for (const [at, then] of took) {
+    if (grid[at]) continue;
+    if (!(now >= then && now - then < HOLD)) took.delete(at); else if (nearSeen(at)) mark(at, 2);
+  }
+  let parts, block, needed = now;
+  for (block of BLOCKS) { parts = rectangles(i0, i1, j0, j1, block); if (parts.length <= MOST) break; }
+  // Larger blocks stay as long as a cell does, where they do for this picture as well: with a piece that comes and goes,
+  // what is taken around all the others would change too.
+  if (stays && block < was.block && now >= was.needed && now - was.needed < HOLD) {
+    const larger = rectangles(i0, i1, j0, j1, was.block);
+    if (larger.length <= MOST) { parts = larger; ({ block, needed } = was); }
+  }
+  if (parts.length > MOST) parts = parts.sort((a, b) => area(b) - area(a)).slice(0, MOST);   // (only a drawing in pieces far apart)
   for (let i = i0; i <= i1; i++) grid.fill(0, i * N + j0, i * N + j1 + 1);
-  return { ...place, seen, parts };
+  return { ...place, took, parts, block, needed };
 }
 function nearSeen(at) {
   const i = Math.floor(at / N), j = at % N;
@@ -70,25 +89,31 @@ function closeGaps(from, step, n, most) {
     last = k;
   }
 }
-// The cells that are set, as rectangles: runs along the rows, one with the run just as wide above it.
-function rectangles(i0, i1, j0, j1) {
+// The blocks of n x n cells with one in them that is set, as rectangles: runs along the rows, one with the run just as
+// wide above it.
+function rectangles(i0, i1, j0, j1, n) {
   const parts = [];
   let above = [];
-  for (let i = i0; i <= i1; i++) {
+  for (let i = i0 - i0 % n; i <= i1; i += n) {
     const here = [];
-    for (let j = j0; j <= j1; j++) {
-      if (!grid[i * N + j]) continue;
-      const left = j;
-      while (j < j1 && grid[i * N + j + 1]) j++;
-      let part = above.find(q => q[0] === 2 * left - N && q[2] === 2 * j + 2 - N);
-      if (part) part[3] += 2; else parts.push(part = [2 * left - N, 2 * i - N, 2 * j + 2 - N, 2 * i + 2 - N]);
+    for (let j = j0 - j0 % n; j <= j1; j += n) {
+      if (!anySet(i, j, n)) continue;
+      const left = 2 * j - N;
+      while (j + n <= j1 && anySet(i, j + n, n)) j += n;
+      const right = 2 * (j + n) - N;
+      let part = above.find(q => q[0] === left && q[2] === right);
+      if (part) part[3] += 2 * n; else parts.push(part = [left, 2 * i - N, right, 2 * (i + n) - N]);
       here.push(part);
     }
     above = here;
   }
-  const area = ([l, t, r, b]) => (r - l) * (b - t);
-  return parts.length > MOST ? parts.sort((a, b) => area(b) - area(a)).slice(0, MOST) : parts;
+  return parts;
 }
+function anySet(i, j, n) {
+  for (let q = i; q < i + n; q++) for (let k = j; k < j + n; k++) if (grid[q * N + k]) return true;
+  return false;
+}
+const area = ([l, t, r, b]) => (r - l) * (b - t);
 
 // Whether what clickable() gave takes a click at a point of the screen: turned back as far as it was turned, it lies
 // in one of the parts or up to ROOM pixels beside it.

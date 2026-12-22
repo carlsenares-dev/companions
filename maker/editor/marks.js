@@ -1,10 +1,10 @@
-// What somebody says about a drawing by pointing at it: where its eyes, arms, legs and what dangles are, ready ones that
+// What somebody says about a drawing by pointing at it: where its eyes, mouth, arms, legs and what dangles are, ready ones that
 // lie over it, the dot an arm turns at, and where its hat sits. All of these can be taken hold of, moved and made
 // larger or smaller in the same way. Pure, like tools.js: a source in, another one out, or the very same one when
 // nothing changed.
 //
 //   marksOf(source, view, part)   what there is to take hold of: [{ id, part, i, box, how, sizes, goes }]
-//     part    "eyes", "arms", "legs", "hanging" (with the dots of its arms), or "head" (the line its hat sits on)
+//     part    "eyes", "mouth", "arms", "legs", "hanging" (with the dots of its arms), or "head" (the line its hat sits on)
 //     id      "eyes:0", "turn:1" (an arm's dot), "head". Ready arms in front: "arms:0" is the left one, "arms:1" the right one
 //     box     [first column, first row, last column, last row]; a dot has `at` instead, [x, y] in half squares
 //     how     "auto", "painted", "added" (as in the source), "turn" or "head"
@@ -12,12 +12,13 @@
 //   markMoved(source, view, id, by, mirror)         moved by [columns, rows], a dot by half squares
 //   markSized(source, view, id, way, by, mirror)    way: the sides that move, [-1 left | 0 | 1 right, -1 top | 0 | 1 bottom]
 //   markGone(source, view, id, mirror)              without it; the hat sits where it looks right again
-//   framed(source, view, part, box, mirror)         one more, over colored squares
+//   framed(source, view, part, box, mirror)         one more, over colored squares (of its mouth: that one and no other)
 //   added(source, view, part, kind)                 ready ones: a kind of READY
 //   tinted(source, view, part, color, i)            ready ones in another color; i: only that arm
 //   eyeTaken(source, view, eye)                     what eyeAt (../guess.js) found under a click
 //   without(source, view, part), lookedFor(source, view, part)      none, and found by itself again
 //   unmixed(source)                                 without what may not be beside each other, see below
+//   mouthAgain(source)                              its mouth found by itself, in both views, where a person hasn't said anything
 // mirror: its other half goes along, by as much as it goes itself. Of two arms that's the other one, whatever each looks like; of
 // eyes and legs the one that lies as far on the other side, or nearest to that. Nothing gets a new place because mirror is
 // switched. Without mirror each is changed alone. Ready eyes and ready legs have one size and color for all of them, ready arms
@@ -28,11 +29,11 @@
 // all (../README.md, "Known limits of that mix"). So adding some takes the marks off the colored ones in both views, and
 // marking colored ones takes the ready ones out of both. What was colored stays colored. Those see to it themselves, because what
 // is done says which of them go; unmixed sees to it after everything else (work.js keeps no step without it).
-import { armsIn, foundAgain, hangingIn, legsIn, runs } from '../guess.js';
+import { armsIn, foundAgain, hangingIn, legsIn, mouthIn, runs } from '../guess.js';
 import { eachArm } from '../../engine/arms.js';
 import { alone, apart, asideOf, together } from '../arms.js';
 import { addedIn, build, turnOf } from '../plans/free.js';
-import { LARGEST, MOST, PARTS, resize, setPart, viewOf } from '../source.js';
+import { LARGEST, MOST, partIn, PARTS, resize, setPart, viewOf } from '../source.js';
 import { isBlank } from './tools.js';
 
 export { isBlank };
@@ -89,7 +90,7 @@ export function marksOf(source, name, part) {
   const view = viewOf(source, name);
   if (!view) return [];
   if (part === 'head') { const head = headAt(source, name); return head ? [{ id: 'head', part, i: 0, box: [head.cols[0], head.top, head.cols[1], head.top], how: 'head', sizes: [true, false], goes: !!view.head }] : []; }
-  const { how, boxes, style } = view[part];
+  const { how, boxes, style } = partIn(view, part);
   if (how === 'added') {
     if (!READY[part]) return [];                               // (what dangles can only be framed, not added)
     const block = style === 'block', sizes = { eyes: [block || style === 'bead', style === 'bead'], legs: [block, true], arms: [block, block] }[part];
@@ -122,9 +123,9 @@ function changed(source, name, id, way, by, mirror) {
     return equal(at, mark.at) ? source : setPart(source, name, 'arms', { ...view.arms, how: 'painted', turn: boxes.map((_, k) => (k === i ? at : k === j ? put(k, turnAt(view, k, name), -by[0]) : turn?.[k] ?? null)) });
   }
   if (how === 'added') return part === 'arms' ? armsChanged(source, name, mark, way, by, mirror) : readyChanged(source, name, mark, way, by, mirror);
-  const { boxes, turn } = view[part], j = twinOf(boxes, i, w, mirror, part), next = boxes.map((box, k) => (k === i ? boxAfter(box, way, by, size) : k === j ? boxAfter(box, ...turned(way, by), size) : box));
+  const value = partIn(view, part), { boxes, turn } = value, j = twinOf(boxes, i, w, mirror, part), next = boxes.map((box, k) => (k === i ? boxAfter(box, way, by, size) : k === j ? boxAfter(box, ...turned(way, by), size) : box));
   if (next.every((box, k) => equal(box, boxes[k]))) return source;
-  return setPart(source, name, part, { ...view[part], how: 'painted', boxes: next, ...(turn && { turn: turn.map((p, k) => p && (way ? p : p.map((v, x) => v + 2 * (next[k][x] - boxes[k][x])))) }) });
+  return setPart(source, name, part, { ...value, how: 'painted', boxes: next, ...(turn && { turn: turn.map((p, k) => p && (way ? p : p.map((v, x) => v + 2 * (next[k][x] - boxes[k][x])))) }) });
 }
 // The same as it's done on the other half.
 const turned = (way, [dx, dy]) => [way && [-way[0], way[1]], [-dx, dy]];
@@ -157,14 +158,16 @@ function readyChanged(source, name, { part, i, box }, way, by, mirror) {
 }
 // Ready arms: each has its own place in front, its own size and color, and the side view has the same ones in a place of its own.
 function armsChanged(source, name, { i }, way, by, mirror) {
-  const [, h] = sizeOf(viewOf(source, name)), own = viewOf(source, name).arms, arms = readyArms(source, name), block = arms.style === 'block', aside = name === 'side', { left, right } = apart(arms);
+  const own = viewOf(source, name).arms, arms = readyArms(source, name), block = arms.style === 'block', aside = name === 'side', { left, right } = apart(arms);
   if (way && !block) return source;
+  // (It begins on a row of the body: no further out than that.)
+  const [first, last] = readyOn(source, name).stands;
   // One of them, whose outer edge is on the right (out 1) or on the left (-1), after that; what it is from the side is said by `out` 1.
   const after = (arm, out, way, by) => {
-    const { row, at = 0, width, length } = arm;
-    if (!way) return { ...arm, row: clamp(row + by[1], 0, h - 1), ...((block || !aside) && { at: clamp(at + (aside ? by[0] : -out * by[0]), -INSET, INSET) }) };
+    const { at = 0, width, length } = arm, row = clamp(arm.row, first, last);
+    if (!way) return { ...arm, row: clamp(row + by[1], first, last), ...((block || !aside) && { at: clamp(at + (aside ? by[0] : -out * by[0]), -INSET, INSET) }) };
     const wide = way[0] ? clamp(width + way[0] * by[0], 1, WIDEST.arms) : width, more = wide - width;
-    const long = way[1] ? clamp(length + way[1] * by[1], 1, Math.min(LONGEST, way[1] < 0 ? length + row : LONGEST)) : length;
+    const long = way[1] ? clamp(length + way[1] * by[1], way[1] < 0 ? Math.max(1, length + row - last) : 1, Math.min(LONGEST, way[1] < 0 ? length + row - first : LONGEST)) : length;
     // (An arm's place is its inner edge; from the side its left one.)
     const inner = aside ? (way[0] < 0 ? -more : 0) : way[0] === out ? 0 : more;
     return { ...arm, width: wide, length: long, row: way[1] < 0 ? row - (long - length) : row, at: clamp(at + inner, -INSET, INSET) };
@@ -201,7 +204,7 @@ function withReady(source, name, part, value) {
 export function markGone(source, name, id, mirror) {
   const view = viewOf(source, name), mark = view && marksOf(source, name, partOf(id)).find(one => one.id === id);
   if (!mark?.goes) return source;
-  const { part, i, how } = mark, [w] = sizeOf(view), value = view[part];
+  const { part, i, how } = mark, [w] = sizeOf(view), value = partIn(view, part);
   if (how === 'head') return setPart(source, name, 'head', null);
   if (how === 'turn') return withTurns(source, name, value.turn.map((p, k) => (k === i || k === twinOf(value.boxes, i, w, mirror, part) ? null : p)));
   if (how === 'added' && part === 'arms') {
@@ -221,6 +224,7 @@ function withTurns(source, name, turn) {
 }
 // It takes the place of those it lies on. Null when there are as many as there can be.
 export function framed(source, name, part, box, mirror) {
+  if (part === 'mouth') return setPart(source, name, part, box);   // (there is one)
   const view = viewOf(source, name), [w] = sizeOf(view), value = view[part], own = value.how === 'auto' || value.how === 'painted' ? value : { boxes: [] };
   const twin = mirrored(box, w), pair = mirror && !equal(twin, box) && (twin[0] > box[2] || twin[2] < box[0]) ? [box, twin] : [box];
   if (own.how === 'painted' && pair.every(one => own.boxes.some(old => equal(old, one)))) return source;
@@ -229,10 +233,11 @@ export function framed(source, name, part, box, mirror) {
   const all = [...stays, ...pair.map(one => ({ box: one, turn: null }))].sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
   return setPart(withoutReady(source, name, part), name, part, { ...own, how: 'painted', boxes: all.map(q => q.box), ...(own.turn && { turn: all.map(q => q.turn) }) });
 }
+const addedAt = (source, name, part) => { const view = viewOf(source, name); return !!view && partIn(view, part).how === 'added'; };
 // Ready ones taken out of the other view: what is colored there is looked for instead.
 function withoutReady(source, name, part) {
   const other = otherOf(name);
-  return viewOf(source, other)?.[part].how === 'added' ? lookedForIn(source, other, part) : source;
+  return addedAt(source, other, part) ? lookedForIn(source, other, part) : source;
 }
 const lookedForIn = (source, name, part) => foundAgain(setPart(source, name, part, FOUND), name);
 export const lookedFor = (source, name, part) => lookedForIn(withoutReady(source, name, part), name, part);
@@ -242,13 +247,23 @@ export function unmixed(source) {
   const { front } = source, side = viewOf(source, 'side');
   return Object.keys(READY).filter(part => side && side[part].how !== 'none' && (side[part].how === 'added') !== (front[part].how === 'added')).reduce((next, part) => setPart(next, 'side', part, NONE), source);
 }
+// Its mouth goes by its eyes, whatever is said of those or happens to them, so this is asked after every step (work.js).
+export function mouthAgain(source) {
+  return ['front', 'side'].filter(name => viewOf(source, name)).reduce((next, name) => {
+    if (partIn(viewOf(next, name), 'mouth').how !== 'auto') return next;
+    const box = mouthOf(next, name);
+    return setPart(next, name, 'mouth', box && { how: 'auto', boxes: [box] });
+  }, source);
+}
+const mouthOf = (source, name) => { const { art, eyes } = viewOf(source, name); return mouthIn(art, (eyes.how === 'added' ? readyOn(source, name).boxes.eyes : eyes.boxes) ?? []); };
 // Whether something would be found by itself. (Eyes need a click to begin with.)
 export function canBeFound(source, name, part) {
+  if (part === 'mouth') return !!mouthOf(source, name);
   const { art } = viewOf(source, name), look = { legs: source.kind === 'legs' && legsIn, hanging: source.kind === 'floats' && hangingIn, arms: name === 'front' && armsIn }[part];
   return !!look && look(art).boxes.length > 0;
 }
 // (One that is ready in front and not there from the side is fine. The other way round it would be mixed.)
-export const without = (source, name, part) => setPart(name === 'front' && viewOf(source, 'side')?.[part].how === 'added' ? setPart(source, 'side', part, NONE) : source, name, part, NONE);
+export const without = (source, name, part) => setPart(name === 'front' && addedAt(source, 'side', part) ? setPart(source, 'side', part, NONE) : source, name, part, NONE);
 
 const touch = ([a0, b0, a1, b1], [c0, d0, c1, d1]) => a0 <= c1 && c0 <= a1 && b0 <= d1 && d0 <= b1;
 // An eye the finder is sure about is looked for again when it's colored anew; one a person said yes to stays where it is.
@@ -344,5 +359,5 @@ function withRoom(source, name, part) {
 export function marksCut(source, next, name) {
   const count = (part, value) => ({ painted: value.boxes, added: part === 'arms' ? value.how === 'added' && eachArm(value) : value.cols ?? value.parts ?? value.at })[value.how]?.length ?? 0;
   const [was, is] = [source, next].map(one => viewOf(one, name));
-  return PARTS.find(part => count(part, is[part]) < count(part, was[part])) ?? null;
+  return [...PARTS, 'mouth'].find(part => count(part, partIn(is, part)) < count(part, partIn(was, part))) ?? null;
 }

@@ -15,7 +15,7 @@
 // applySettings checks everything against what exists, so old or broken settings fall back to
 // the defaults instead of breaking the companion.
 
-import { lookFor, skinsFor } from './skins.js';
+import { ownLook, skinsFor } from './skins.js';
 import { checkPaint } from './paint.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
@@ -27,14 +27,15 @@ import { OWN_LEVELS } from './activity.js';
 const firstBlock = design => Object.keys(design.blocks)[0];
 export function settingsOf(me) {
   const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
-  return { skin: me.look.key, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute },
+  return { skin: me.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute },
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), does: { ...me.does } };
 }
 
 export function applySettings(me, s = {}) {
   const design = me.design, skins = skinsFor(design);
   me.paint = checkPaint(s.paint);
-  me.look = lookFor(design, skins.includes(s.skin) ? s.skin : 'original', me.paint);
+  me.skin = skins.includes(s.skin) ? s.skin : 'original';
+  me.look = ownLook(me);
   for (const b of me.babies) b.c.look = me.look;
   const outfit = { body: 'none', head: 'none' };
   for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];

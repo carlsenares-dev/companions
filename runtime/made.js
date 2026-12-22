@@ -23,10 +23,9 @@
 // other things a person made too (KINDS in engine/made-file.js): a file of another kind is no companion, so there is
 // none of that id here, and nothing to say about it.
 import { applyPlan } from '../engine/plans.js';
+import { withPlays } from '../engine/plays.js';
 import { isMadeId, isOtherKind, readMade, writeMade } from '../engine/made-file.js';
 import { follow } from './follow.js';
-
-export const MOST_MADE = 50;                                    // companions of their own a person can add (how many files a host keeps: LIMITS)
 
 const bindings = new WeakMap();                                // runtime -> { host, made }: asked again, the same one
 
@@ -60,7 +59,7 @@ export function bindMade(runtime, host) {
       try { runtime.removeDesign(id); } catch (e) { if (all[id]) throw e; }   // (it isn't there: fine)
       return !all[id];
     }
-    const whole = applyPlan(design), shown = () => !!all[id] && same(all[id].design, whole);
+    const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(all[id].design, whole);
     if (!shown()) await (all[id] ? runtime.replaceDesign(id, whole) : runtime.addDesign(whole));
     return shown();
   }

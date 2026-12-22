@@ -1,4 +1,5 @@
 // DRAFT_RUNS=200 tries more schedules. DRAFT_SEED=17 replays one schedule.
+import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -9,7 +10,6 @@ import { createDrafts } from '../maker/drafts.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, emptySource, paint, setPart, setSide } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
-import { pretendRuntime } from './lib/pretend-runtime.mjs';
 
 const id = n => `my-${String(n).padStart(12, '0')}`;
 const first = id(1), limit = 256 * 1024;

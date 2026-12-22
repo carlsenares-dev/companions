@@ -86,8 +86,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   })();
 
   // ---------- what this page works on ----------
-  // id -> { id, state, unsent, ... }. state { source, name }: how the drawing is on this page (name null: none was given,
-  // "": it was taken away). unsent: the host hasn't confirmed that yet; the page still holds it.
+  // id -> { id, state, unsent, ... }. state { source, name, base }: how the drawing is on this page (name null: none was
+  // given, "": it was taken away; base: the draft it was kept as, once it was). unsent: the host hasn't confirmed that
+  // yet; the page still holds it.
   //   base { rev, text }: the draft it was painted on (text null: there was none), and the number the next save builds
   //   on. Both are what this page has read or written itself, never only heard of
   //   was, called, named: for its file; the name whoever has it open knows its companion by; the name its file has
@@ -95,12 +96,13 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   //   from: the id it had, until it's said that it goes on as a new one (beside)
   //   sending: the save under way, one at a time, of the state `sent`; soon: another one right after it; timer: when the
   //   next one is due; first: the state "Use it" was pressed with, which goes before anything newer
+  //   old: { id, rev } the draft it still has under the id it had, which goes once it's kept under its new one
   //   retry: that is only because the last one was refused; waiting: who waits for an answer
   //   tried: the texts that were sent and never confirmed; paused: nothing is sent while it's being taken away
   const work = new Map();
   const moved = new Map();                                     // id -> the one this page's drawing goes on under
   const turns = new Map();                                     // id -> the last thing asked for it (inTurn)
-  const blank = id => ({ id, from: null, state: null, unsent: false, base: null, sending: null, sent: null, first: null, soon: false, timer: null, retry: false, waiting: [], tried: new Set(), refused: null, paused: false });
+  const blank = id => ({ id, from: null, state: null, unsent: false, base: null, sending: null, sent: null, first: null, soon: false, timer: null, retry: false, old: null, waiting: [], tried: new Set(), refused: null, paused: false });
   function at(id) {
     while (moved.has(id)) id = moved.get(id);
     if (!work.has(id)) work.set(id, blank(id));
@@ -189,6 +191,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
         w.soon = false;
         const answer = await save(w, state).catch(error => { console.error(error); return refused(w, 'failed'); });
         w.refused = answer.refused ?? null;
+        if (!w.refused) state.base = w.base;
+        if (!w.refused && w.old) { const { id, rev } = w.old; w.old = null; await clear(id, rev); }
         if (!w.refused && w.state === state) w.unsent = false;
         for (const resolve of asked) resolve(answer);
         tell(w.id, answer);
@@ -257,8 +261,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   }
   async function useNow(id, w, state, { design, source }) {
     await send(w);
-    if (w.refused) return refused(w, w.refused.code);
-    const draft = w.id, { rev, text } = w.base ?? {};
+    if (w.refused && !state.base) return refused(w, w.refused.code);   // (what became of a newer one is its own matter)
+    const draft = w.id, { rev, text } = state.base ?? w.base ?? {};
     if (!text || work.get(draft) !== w) return refused(w, 'failed');   // (nothing was drawn, or it was discarded)
     const its = mark(source), called = nameIn(w, state.name);
     const isHere = one => { const now = made.drawing(one); return !!now?.source && mark(now.source) === its; };
@@ -285,6 +289,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
       gone = await clear(draft, rev);
     }
     if (work.get(draft) === w) {
+      if (into !== draft && last && last.rev === w.base.rev && !gone) w.old = { id: draft, rev: last.rev };   // (a newer one, kept meanwhile)
       if (into !== draft) move(w, into);
       if (into !== draft || gone) w.base = { rev: gone && into === draft ? gone.rev : 0, text: null };
       // (Given the same name again, the companion keeps the one it has by now.)
@@ -321,6 +326,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     if (!file && !w?.unsent) return no('gone');
     if (file) {
       try { await store.ask(host.drafts.remove(id, by === 'discard' ? file.rev : undefined)); } catch (error) {
+        // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
+        if (by === 'remove' && error?.code === 'changed' && w?.base?.text && there(id) && mark(there(id).source) !== mark(w.state.source)) w.unsent = true;
         if (there(id)) return no(error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
       }
     }
@@ -379,7 +386,10 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   // draft in an answer: why the draft couldn't come back, when the companion is there. restore tries it again.
   // rev: the number of the companion's deletion, as remove gave it; without it, that of the last one here.
   const remove = id => inTurn(id, async () => {
-    const why = isLocked(id) ? 'gone' : await take(id, 'remove');
+    const away = () => (isLocked(id) ? 'gone' : take(id, 'remove'));
+    let why = await away();
+    // (The host has just found another one there. That one goes too, and what this page still had goes on beside it.)
+    if (why === 'changed') why = await away();
     if (why && why !== 'gone') return refuse('not-deleted');
     const answer = await made.remove(id), back = answer.refused && !why ? await bringBack(id) : null;
     if (answer.id) deletions.set(id, answer.rev);

@@ -21,7 +21,7 @@ export const plain = ({ letter = 'K', more = {}, ...rest } = {}) => ({ name: 'Pl
   body: { kind: 'art', art: art(10, 10, letter), palette: { [letter]: '#3E8E5A' }, eyes: { style: 'none', at: [] }, legs: { cols: [2, 7], color: '#3E8E5A' }, ...more } });
 
 const HEAD = { cols: [1, 8], top: 1 }, NECK = { head: [[5, 9, 4]], pivot: [5.5, 4], turn: 28, drop: 1 }, PATCH = [[-3, 2, ['K.', 'wK']]];
-const LOOK = { art: art(10, 10, 'w'), eyes: [[2, 3]], arms: false, legs: [2, 6], head: HEAD, hat: { head: HEAD }, behind: PATCH, neck: NECK };
+const LOOK = { art: art(10, 10, 'w'), eyes: [[2, 3]], arms: false, legs: [2, 6], head: HEAD, hat: { head: HEAD }, behind: PATCH, neck: NECK, hanging: false };
 const SIDE_LOOK = { ...LOOK, tail: { at: [0.5, 5], art: ['KK', 'KK'], angle: 45, tip: { art: ['w'], angle: 20 } } };
 
 // What goes in it with its legs: a look and a side view only say where they are.
@@ -46,12 +46,12 @@ export const FULL = JSON.parse(JSON.stringify({
       right: { row: 4, at: 2, width: 3, length: 4, sleeve: 1, color: '#101010', hand: '#8C5063', rest: 0.2 }, side: { row: 4, at: 1, width: 3, length: 4, sleeve: 1, color: '#101010', hand: '#8C5063', rest: 'forward' } },
     legs: { style: 'block', cols: [1, 6], width: 3, length: 3, color: '#8C5063', foot: '#101010', footRows: 1, art: art(3, 3), sideArt: art(3, 3, 'b'), splay: { hip: 8, reach: [-4, 4] }, give: 1 },
     side: {
-      art: art(10, 10), eyes: [[7, 3]], eye: { w: 1, h: 2, white: '#FFFFFF', iris: '@b', look: 'out' }, legs: [2, 6], armRow: 5, armCol: 4, clothesRow: 5, head: HEAD, hat: { head: HEAD }, neck: NECK,
+      art: art(10, 10), eyes: [[7, 3]], eye: { w: 1, h: 2, white: '#FFFFFF', iris: '@b', look: 'out' }, legs: [2, 6], armRow: 5, armCol: 4, clothesRow: 5, mouths: [[6.5, 6]], head: HEAD, hat: { head: HEAD }, neck: NECK,
       splay: { hip: 8, reach: [-3, 3] }, back: { col: 1, rows: [3, 8] }, behind: PATCH, sized: { '11x9': { art: art(11, 9), eyes: [[7, 3]] } }, variants: { flap: SIDE_LOOK, duck: { art: art(12, 6) } },
       tail: { at: [0, 6.5], art: ['KK', 'KK', 'Kw'], angle: 120, tip: { art: ['ww'], angle: -30 } }, hanging: { parts: [{ at: [4, 7], art: ['wK', 'K.'] }] },
       left: { art: art(10, 10, 'w'), behind: PATCH, arm: art(3, 4, 'w'), leg: art(3, 3, 'w'), hanging: { parts: [] }, sized: { '11x9': { art: art(11, 9, 'w'), eyes: [[7, 3]] } }, variants: { flap: SIDE_LOOK } },
     },
-    head: HEAD, neck: NECK, clothesRow: 5, variants: { flap: LOOK, duck: { art: art(12, 6) } }, sized: { '11x9': { art: art(11, 9), eyes: [[2, 3], [7, 3]] } }, behind: PATCH,
+    head: HEAD, neck: NECK, clothesRow: 5, mouths: [[4.5, 6]], variants: { flap: LOOK, duck: { art: art(12, 6) } }, sized: { '11x9': { art: art(11, 9), eyes: [[2, 3], [7, 3]] } }, behind: PATCH,
     cycle: { variants: ['', 'flap'], every: 200, under: ['duck'] }, hat: { letters: ['y'], head: HEAD }, dress: ['K'], overHat: ['w'], reads: ['Kw', 'yb'],
     hands: { at: [5, 5], letter: 'b', hour: 2, minute: 3.5 }, flicker: { every: 120, frames: [{}, { w: 'y' }] }, blink: { letter: 'w', off: 'K', period: 600 },
     fit: 'careful', hanging: { parts: [{ at: [1, 6], art: ['KK', 'Kw', '.w'] }, { at: [7, 7], art: ['K', 'w'] }], turn: 12, every: 1800 },
@@ -67,6 +67,19 @@ export const FULL = JSON.parse(JSON.stringify({
   },
 }));                                      // (each part its own, so changing one changes no other)
 
+// The same with animations of its own (plays.js), and the looks that are their pictures.
+export const WALK = 'my-walk00000001', DANCE = 'my-dance0000001', BITE = 'my-bite00000001';
+const picture = (w, h, more) => ({ art: art(w, h), arms: false, legs: [], hanging: false, ...more });
+const PLAYS = [
+  { id: WALK, label: 'Long steps', as: 'walk', view: 'side', stride: 4.5, steps: [[`${WALK}-0`, 80], [`${WALK}-1`, 5000]] },
+  { id: DANCE, label: 'Wing dance', as: 'idle', view: 'front', back: true, times: 3, steps: [[`${DANCE}-0`, 130], [`${DANCE}-1`, 200], [`${DANCE}-0`, 130]] },
+  { id: BITE, label: 'Bite', as: 'attack', view: 'side', hit: 1, steps: [[`${BITE}-0`, 100], [`${BITE}-1`, 100]] },
+];
+const FRONT_PICTURES = { [`${DANCE}-0`]: picture(12, 11), [`${DANCE}-1`]: picture(12, 11, { eyes: [[2, 3], [7, 3]], head: HEAD }) };
+const SIDE_PICTURES = Object.fromEntries([[WALK, 10], [BITE, 20]].flatMap(([id, w]) => [0, 1].map(i => [`${id}-${i}`, picture(w, 10, { tail: false })])));
+
+export const PLAYED = change(change(change(FULL, 'plays', PLAYS), 'body.variants', { ...FULL.body.variants, ...FRONT_PICTURES }), 'body.side.variants', { ...FULL.body.side.variants, ...SIDE_PICTURES });
+
 // What the check of a design has to stand up to: each a change to Robin that did harm before there was one, or
 // would. [what, { path: value }, what it comes to: the error's code, or which parts are
 // gone, what is there instead ({ path: value }), or null (it does nothing)].
@@ -76,7 +89,7 @@ export const HARMFUL = [
   ['no rows', { 'body.art': [] }, 'drawing'], ['a drawing that is a text', { 'body.art': 'KKKK' }, 'drawing'], ['no body', { body: undefined }, 'drawing'],
   ['rows of different length', { 'body.art': ['KKKK', 'KK', 'KKKK'] }, 'drawing'], ['a drawing of dots', { 'body.art': ['....', '....'] }, 'drawing'], ['too wide', { 'body.art': art(49, 4) }, 'drawing'],
   ['a color that is a number', { 'body.palette.K': 5 }, 'color'], ['a color by name', { 'body.palette.K': 'red' }, 'color'], ['a letter without a color', { 'body.palette.K': undefined }, 'color'],
-  ['nothing to see', { 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
+  ['nothing to see', { 'body.opacity': undefined, 'body.palette': { K: '#8C506300', w: '#FFFFFF00', y: '#FFC93C', b: '#101010' } }, 'drawing'], ['too faint to see', { 'body.opacity': undefined, 'body.art': [...art(10, 9, 'w'), 'wwwwwwwwwK'], 'body.palette.w': '#FFFFFF20' }, 'drawing'],
   ['a player skin\'s plan', { plan: 'player' }, 'plan'], ['too many drawings', { 'body.variants': Object.fromEntries(Array.from({ length: 48 }, (_, i) => [`look${i}`, { art: art(48, 48) }])) }, 'big'],
   // The start, and a frame of everybody's.
   ['an outfit nobody has', { outfits: ['x'] }, ['outfits']], ['a move nobody has', { 'moves.attack': 'nothere' }, []], ['a file outside of the moves', { 'moves.travel': ['../../runtime/clock'] }, ['moves.travel']],
@@ -124,6 +137,7 @@ export const FAR_OUT = [
   ['eyes of the body on a small look', { eyes: { at: [[40, 40]], style: 'pupil' }, variants: { a: { art: art(4, 4) }, b: { art: art(4, 4), eyes: [[1, 1]] } } }],
   ['a hat on a small side view', { side: { ...small, head: { cols: [0, 1], top: -16 }, hat: { head: { cols: [0, 1], top: -16 } }, armRow: 1 } }],
   ['a neck around a joint far away', { neck: { head: [[0, 47, 47]], pivot: [-16, 63], turn: 90, drop: 16 } }],
+  ['a neck on a side look of one square, and what a skin adds above and below it', { neck: { head: [[0, 47, 63]], pivot: [24, 24], turn: 30, drop: 1 }, side: { art: art(48, 48), neck: { head: [[0, 47, 63]], pivot: [24, 24], turn: 30, drop: 1 }, variants: { a: { art: K } }, armCol: 0 }, variants: { a: { art: art(48, 48) } }, cycle: { variants: ['a'], every: 5000 } }, { one: { label: 'One', extra: { side: [[0, -16, K], [0, 63, K]] } } }],
   ['a tail on a small side view', { side: { ...small, tail: { at: [-10, 0], art: K }, armRow: 1 } }],
   ['a back on a small side view', { side: { ...small, back: { col: 0, rows: [-9, 1] }, armRow: 1 } }],
   ['hips on a small side view', { side: { ...small, splay: { hip: -9, reach: [16] }, armRow: 1 } }],
