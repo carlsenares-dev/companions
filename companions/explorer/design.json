@@ -2,7 +2,7 @@
   "id": "explorer",
   "name": "Foldi",
   "group": "Apps",
-  "about": "The File Explorer, brought to life. It catches files.",
+  "about": "The File Explorer, brought to life. There's room for everything in Foldi: files it catches, a lamp, a ladder, a giraffe, now and then a friend. Finding it again is another matter. It zips itself up to travel, and it files bugs under B.",
   "body": {
     "kind": "art",
     "art": [
@@ -80,6 +80,18 @@
     "head",
     "body"
   ],
+  "moves": {
+    "idle": ["bottomless", "secondcopy", "filefriend"],
+    "travel": ["zipparcel"],
+    "attack": "filedunder"
+  },
+  "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true
+  },
   "skins": {
     "black": {
       "colors": {

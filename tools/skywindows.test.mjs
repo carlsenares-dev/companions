@@ -199,7 +199,7 @@ test('too close for two windows it hops', async () => {
 });
 
 test('while someone is at it, another picks another way, unless it has none', async () => {
-  const only = { hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
+  const only = { todosteps: false, hook: false, wormhole: false, parachute: false, jetpack: false }, both = { ...only, jetpack: true };
   const picks = async (does, seed) => {
     let used = false;
     await play([{ id: 'clawd', from: 150, to: 1200, how: 'skywindows' }, { id: 'clawd', does, from: 700, to: 950, at: 900, stopAt: 1700 }], SCREENS.usual,
