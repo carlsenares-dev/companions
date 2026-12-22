@@ -975,7 +975,8 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions (by
+  companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
@@ -1077,6 +1078,18 @@ saved then has to be named there, in front, but without taking the keyboard or p
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
 never got out of sight.
 
+The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
+somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
+front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
+has rested for 13 seconds (a spot that took clicks goes on taking them for 12), a click between them has to reach the
+window behind and no companion, a click on one of them the companion and not the window, and a drag that starts there
+carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
+16 squares left of its middle and 8 above its feet, an edge that swings back and forth, and stays there for 20 seconds:
+the log may have one `accept` line in that time, not more, and a click there goes to one place only. A check that fails
+says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a minute.
+On macOS a program needs the permission to move the pointer (Accessibility, for whatever started the test); without it
+these checks are not tested.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -1087,7 +1100,7 @@ wherever it lies (`identity.rs`): it never asks to move to Applications, never u
 neither meets an installed copy nor another development copy. `run.mjs` starts no other bundle, and no
 installed copy. The app gets settings of its own too.
 
-It takes the screen and the keyboard focus for some minutes, so away from a test runner it only
+It takes the screen, the keyboard focus and the pointer for some minutes, so away from a test runner it only
 starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out <folder>` (a new or an
 empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
@@ -1097,11 +1110,12 @@ runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
 the log in `tests/live/log.mjs`, who takes
-part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
+part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
-with a good app and then with one thing after another going wrong.
+with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
+engine what is at the places that are clicked.
 
 `.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
@@ -1130,7 +1144,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
-  idle), hit regions, the moves between monitors, a click that opens the settings and the
+  idle), hit regions (the parts of each companion that take clicks, sent when they change; Clicks in
+  `runtime/README.md`), the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.

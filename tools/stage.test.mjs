@@ -258,6 +258,21 @@ test('many designs at once: the last one counts', async t => {
   assert.deepEqual(told.filter(m => m.type === 'shown').map(m => m.design), [1, n]);
 });
 
+test('asked to blink, its eyes are shut for a moment, long enough to be seen, and then open', async t => {
+  const { show, put, shown, me, step } = await open(t);
+  show.blink();                                                // (nobody is there yet)
+  show.tour(false);
+  await shown(put(named('First')));
+  await step(40);
+  me().nextBlink = Infinity;                                   // (not by itself meanwhile)
+  me().pose.blink = false;
+  show.blink();
+  let shut = 0;
+  for (let i = 0; i < 60; i++) { await step(1); if (me().pose.blink) shut++; if (!me().pose.blink && shut) break; }
+  assert.ok(shut >= 8 && shut <= 16, `${shut} frames`);
+  assert.equal(me().pose.blink, false);
+});
+
 test('a hat, a skin and another size of the frame: worked out again, and kept for the next design', async t => {
   const { show, put, shown, me, fit, space, step } = await open(t, [340, 120]);
   await shown(put(named('First')));

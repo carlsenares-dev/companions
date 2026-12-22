@@ -105,7 +105,7 @@ export default {
         if (set) set.x = q.x1 + barDx;
       }
       p.legs = 'stand'; me.bob = 0; p.eyes = 'center';
-      me.anchor = { ...me.anchor, dx: to };
+      if (me.anchor) me.anchor = { ...me.anchor, dx: to };
       me.moving = false;
     };
     // The pipe goes over it, or back.

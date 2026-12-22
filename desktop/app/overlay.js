@@ -78,8 +78,6 @@ let feed = null;             // the runtime's input handler while it listens
 const moves = { native: 0, browser: 0 };   // counted for the debug log only
 let grabbedPointer = null;   // the browser pointer holding a companion
 let inHand = null;           // the companion held here: grabbed here or dragged in from another monitor
-let regions = [];            // the latest hit regions, to tell who was grabbed
-const regionAt = (x, y) => regions.findLast(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)?.id ?? null;
 
 function hostInput(browser) {
   return {
@@ -92,10 +90,10 @@ function hostInput(browser) {
         if (e.type === 'down') pacer.boost(GRAB_BOOST);
         else if (e.type === 'move') cursorAt(e.x, e.y);
         else pacer.wake();
-        const hit = handle(e);
+        const hit = handle(e);                                 // (of a press: who takes it)
         if (e.type === 'down' && hit) {
           grabbed.add(e.pointerId); grabbedPointer = e.pointerId;
-          if (grabbed.size === 1) capture(true, inHand = regionAt(e.x, e.y));
+          if (grabbed.size === 1) capture(true, inHand = hit);
         } else if ((e.type === 'up' || e.type === 'cancel') && grabbed.delete(e.pointerId)) {
           if (grabbedPointer === e.pointerId) grabbedPointer = null;
           if (!grabbed.size) { inHand = null; capture(false); }
@@ -116,19 +114,19 @@ function hostInput(browser) {
 }
 const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
 
-// Hit regions go to the host only when they change, rounded outwards to whole pixels. Requests
-// can overtake each other, so each carries a number and the host ignores older ones.
+// The host gets the parts of everyone that take clicks, in one list, only when they change, rounded
+// outwards to whole pixels. Requests can overtake each other, so each carries a number and the host
+// ignores older ones.
 let sentRegions = null, seq = 0;
 function sendRegions(list) {
-  regions = list;
-  const rounded = list.map(({ id, x, y, width, height }) => {
+  const regions = list.flatMap(({ id, parts }) => parts.map(({ x, y, width, height }) => {
     const left = Math.floor(x), top = Math.floor(y);
     return { id, x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top };
-  });
-  const key = JSON.stringify(rounded);
+  }));
+  const key = JSON.stringify(regions);
   if (key === sentRegions) return;
   sentRegions = key;
-  invoke('set_hit_regions', { regions: rounded, seq: ++seq }).catch(report);
+  invoke('set_hit_regions', { regions, seq: ++seq }).catch(report);
 }
 
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves

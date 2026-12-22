@@ -58,6 +58,15 @@ export async function writeSkin(folder) {
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
 }
 
+// Two that somebody made and whose files lie here, for where clicks go, with the places on them the test clicks at: in
+// squares right of their middle and below their feet (tools/clickable.test.mjs checks what is at each).
+//   CORNERS   four small squares far apart: `gap` is between them, `seen` is on the one at the top right
+//   RIBBONS   ribbons that swing all the while it stands still: `edge` is where the edge of one comes and goes, `beside`
+//             is next to that, where nothing of it ever is
+const made = (name, places) => ({ id: `my-${name}00001`, file: path.join(import.meta.dirname, `${name}.json`), ...places });
+export const CORNERS = made('corners', { gap: [0, -24], seen: [22, -46] });
+export const RIBBONS = made('ribbons', { edge: [-16, -8], beside: [-30, -8] });
+
 // The companions somebody made whose files are in the app's `folder`: [{ id, name, looks }], or { id, problem }
 // for a file that can't be read.
 export function madeIn(folder) {

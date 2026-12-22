@@ -2,17 +2,14 @@
 // stomp, a bite, a nap) use these, so each works on a plain drawing too. Not an ability itself.
 
 import { clamp } from '../core.js';
+import { armsKind } from '../arms.js';
 import { aboveHead, pointOf, reachOf } from '../companion.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
 import { knowsLetters } from './fire.js';
 
 // Its arms: 'block' (they turn to any angle), 'stick' (they only have drawn poses) or 'none'.
-export function armsOf(me) {
-  const { kind, arms } = me.design.body;
-  if (kind !== 'art') return 'stick';                  // a plain block of a body (Clawd) has stick arms
-  return !arms || arms.style === 'none' ? 'none' : arms.style === 'block' ? 'block' : 'stick';
-}
+export const armsOf = me => armsKind(me.design.body);
 
 // Whether it hovers above the ground (legs of style "none" with a length).
 export const floats = me => me.design.body.legs?.style === 'none' && (me.design.body.legs.length || 0) > 0;

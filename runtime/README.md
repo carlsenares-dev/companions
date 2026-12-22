@@ -43,6 +43,16 @@ per companion at a time), and `runtime.isReady(id, { moves })` says whether they
 before it mounts the menu; a companion's page in the menu loads its moves before it shows its
 switches. Without `catalog` and `load`, `designs` is everyone and nothing of this applies.
 
+**Fights a host brings later.** Duels and evil spells (`engine/fights.js`) are here from the start. A host for which
+that is a lot to load for something this rare passes `fights`, a function that returns a promise of that module; the
+website's build puts one in the place of `runtime/fights-source.js`, which is what the runtime uses without the option.
+The runtime calls it when a duel or an evil spell is due and somebody is there for it, for a Show me of one, or for a
+host's `startDuel` or `turnEvil`, and only once while it loads. Nobody waits for it but that Show me or command: the
+companions go on, and the duel begins once it's here. When it can't be had (it rejects, or brings nothing), the console
+gets one warning, there are no duels, that Show me answers `failed`, and it's asked for again after ten minutes at the
+earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
+any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
+
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas
 transparent and arrange pointer acceptance in the host. `createBrowserInput` defaults to
@@ -145,8 +155,11 @@ different origins. The preview listens on its scene, so empty areas still reach 
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below) or `designs` (`{ id, how }`:
   `added`, `replaced` or `removed`; Companions that come and go, below) changes. `showMe` supplies
-  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies `{ id, x, y, width, height }[]` in
-  logical canvas pixels after drawing. `frame` supplies animation time. `destroy` fires once.
+  `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
+  `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
+  rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). `frame` supplies animation
+  time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -494,7 +507,7 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 `cancel` (with `x`, `y`, `pointerId`), `key`, `activity`, `idle` (with `ms`) and `out` (the
 pointer left this page or screen: none here until it moves again). A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
-`down` handler returns true when it hits a companion; a browser/native adapter should then prevent
+`down` handler returns the companion's id when it hits one (else false); a browser/native adapter should then prevent
 the host click and retain capture until release or cancellation. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
@@ -537,6 +550,47 @@ The preview keeps its `window.__companion` console handle. Bundling, page discov
 visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
 regions belong to the desktop host.
 
+## Clicks
+
+A companion takes a click on a part of it that can be seen, up to 4 pixels beside it, or in a gap of
+up to 8 of its own squares between two such parts. Where nothing of it shows, it takes none, whatever
+its drawing says: a companion somebody made never blocks clicks on what is under it.
+
+`engine/clickable.js` works that out for each frame from the squares it was drawn with (those at least a
+quarter opaque), in cells of 2 x 2 squares: at most 24 rectangles, usually about five. A drawing that
+would need more (a large X) gets cells of 4 x 4 squares, or of 8 x 8, so that all of it that can be seen
+still takes clicks, and up to three or seven squares more beside it; it goes back to smaller ones once they
+would have done for 12 seconds. `drawCompanion` keeps them in
+`me.hit`, turned as it is. `runtime.input` asks them for the companion under a press, the one in front
+first, and a `down` returns its id (or false); `hitRegions` sends the same parts to a host that has to
+know beforehand. `me.bbox`, the box around all of its body, is for everything else (particles, where a
+bubble goes) and says nothing about clicks.
+
+While a companion stays put, a spot that took clicks goes on taking them for 12 seconds, as long as it is at
+most 8 squares from something of it that can be seen now. So an edge that comes and goes, whatever makes it do
+that, doesn't switch on and off under a still pointer. That ends as soon as it moves or is turned.
+
+Known limits:
+
+- A square in the color of the background counts as seen, and so does one with a light tint on it.
+- Dots that can be seen up to 8 squares apart take clicks like a filled area, as the gaps between them
+  are closed. A cell can take in one square more than what can be seen.
+- Nothing further than 160 squares from its feet takes clicks (112 while it's turned: it isn't drawn
+  further out then). Of a drawing in more than 24 pieces so far apart that cells of 8 x 8 squares don't
+  bring them together either, the smallest take none.
+- An arm or leg at an angle counts as the squares it covers, roughly. Of a turned companion the parts sent
+  to a host are the boxes around the turned ones, so on the website and the desktop it takes the corners
+  of those boxes too, where nothing of it is.
+- An edge that stays away for longer than 12 seconds, or swings further than 8 squares from everything that can be
+  seen, does switch under a still pointer each time it goes and comes back. (None of ours does.)
+- The check of a design looks at its drawing from the front. One that is see-through from the side, or in a picture of its
+  idle animation, passes and can't be seen then; it takes no clicks either.
+- Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
+  clicks for up to 12 seconds.
+- What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
+  thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
+  be seen.
+
 ## Show me
 
 `runtime.showMe` makes a companion do one of its moves now, once, so the person can see what it
@@ -567,8 +621,10 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
-  over before it began: nothing came of it), `replaced` (a newer Show me took it over) or `failed`
-  (an error in it or its partner ended it, or it failed too often and stays off). It throws for an
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
+  for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
+  (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
+  couldn't bring the fights). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),

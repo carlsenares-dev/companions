@@ -231,6 +231,7 @@ function install() {
       if (next === motion) return;
       motion = next;
       visit.set('motion', next);
+      for (const show of showing) if (!show.begun) showing.delete(show);   // still loading: this is the newer wish
       motionHolds();
       applyAlive();
       if (next === 'still') still.enter();
@@ -271,28 +272,33 @@ function install() {
       pageRun(me, g => waveAct(g));
       return true;
     }
-    const regionOf = r => { const me = all[r.id]; return { ...r, asleep: !!me.sleeping, free: free(me), onHold: onHold(me) }; };
+    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, asleep: !!me.sleeping, free: free(me), onHold: onHold(me) }; };
 
     // Show me from the sheet (runtime/showme.js). Moving: it plays. Still: it plays, with the
     // moving skins and the drawings' own motion let go for it; then they hold still again, each
     // where it can stay (still.js places any that can't). Hidden: they show for it (the others
     // hold still meanwhile, as in Still) and are hidden again after. Outside Moving a visitor
-    // leaves in a puff instead of walking off.
-    let showing = 0;
+    // leaves in a puff instead of walking off. One that is still loading when the visitor picks another motion holds
+    // that up no longer: in Hidden it doesn't play any more, else it counts again once it begins.
+    const showing = new Set();
     function motionHolds() {
-      holdStill(motion !== 'moving' && !showing);
-      overlay.setHidden(motion === 'hidden' && !showing);
-      pauseFor('hidden', motion === 'hidden' && !showing);
+      holdStill(motion !== 'moving' && !showing.size);
+      overlay.setHidden(motion === 'hidden' && !showing.size);
+      pauseFor('hidden', motion === 'hidden' && !showing.size);
     }
     async function showMe(id, key, { with: partner = null } = {}) {
-      showing++;
-      motionHolds();
+      const show = { begun: false }, count = () => { showing.add(show); motionHolds(); };
+      const off = runtime.on('showMe', e => { if (e.playing && e.id === id && e.key === key) { show.begun = true; count(); } });
+      count();
       try {
         return await runtime.showMe.run(id, key, { with: partner, puff: motion !== 'moving' });
       } finally {
-        showing--;
-        motionHolds();
-        if (!showing && motion === 'still') still.enter();
+        off();
+        showing.delete(show);
+        if (!gone) {                                    // (destroyed while it loaded: nothing here is its to change any more)
+          motionHolds();
+          if (!showing.size && motion === 'still') still.enter();
+        }
       }
     }
 
@@ -314,7 +320,7 @@ function install() {
         emit('change', change);
         if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
-      runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(regions); emit('hitRegions', regions); }),
+      runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(list); emit('hitRegions', regions); }),
       runtime.on('frame', now => {
         for (const me of kept) if (!ours(me)) kept.delete(me);   // something else moved it: the hold is over
         still.frame(now);

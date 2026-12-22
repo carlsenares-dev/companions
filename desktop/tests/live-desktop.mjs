@@ -3,12 +3,19 @@
 // app should do, except for what `wrong` names (each is something the live test has to notice, or must
 // not blame on the app).
 import { STRINGS } from '../../ui/strings.js';
+import { CORNERS, RIBBONS } from './live/cast.mjs';
 import { Log } from './live/log.mjs';
 
 const W = 1200, H = 800, TALL = 39;
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
   ways: ['bit', 'robot'].flatMap(id => ['jetpack', 'hook', 'wormhole', 'parachute'].map(key => ({ id, key }))) };
 const OWN = { key: 'win:5e7', x: 300, y: 200, width: 500, height: 400 };   // the settings window
+// The two companions the pointer clicks at: where they stand, how wide and tall they are, and their parts that take
+// clicks ([left, top, right, bottom] from the feet), all in pixels. Everyone else takes them on all of the body.
+const SHAPES = {
+  [CORNERS.id]: { x: 300, half: 72, tall: 147, parts: [[-76, -154, -56, -128], [56, -154, 76, -128], [-76, -22, -56, 4], [56, -22, 76, 4]] },
+  [RIBBONS.id]: { x: 800, half: 48, tall: 60, parts: [[-52, -64, 52, 4]] },
+};
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 
@@ -36,10 +43,21 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
   let app = null, next = 30;
   const changed = () => at(20, () => app?.changed());
   if (is('another window')) { open.set('win:7', { x: 700, y: 200, width: 400, height: 300 }); front('win:7'); }
-  const held = new Set();
+  const held = new Set(), pointer = { x: 600, y: 100, down: false }, clicks = new Map();
+  const got = w => { if (!clicks.has(w)) clicks.set(w, { down: 0, up: 0 }); return clicks.get(w); };
+  const inside = (f, { x, y }) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
   const windows = {
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
+    // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
+    async point({ x, y }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y }); app.pointed(); } },
+    async pointer() { return { ...pointer, ...(is('the pointer can not be moved') && { why: 'made up' }) }; },
+    async button(down) {
+      pointer.down = down;
+      const mine = [...held].findLast(w => stack.includes(w.key) && inside(open.get(w.key), pointer)), over = app.pressed(down);
+      if (mine && over !== true) got(mine)[down ? 'down' : 'up']++;
+    },
+    async clicks(w) { return { ...got(w) }; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
     async close(w) { if (held.delete(w)) { open.delete(w.key); if (wholeScreen === w.key) wholeScreen = null; changed(); } },
     async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
@@ -62,7 +80,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
   // ---------- the app ----------
   // What it keeps on the disk, for each part: a later start finds what the one before left.
   const disks = new Map();
-  function startApp(part, { settings, env = {}, start = 1 }) {
+  function startApp(part, { settings, made = [], env = {}, start = 1 }) {
     if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), values: { ...settings } });
     const disk = disks.get(part);
     if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
@@ -73,8 +91,10 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     log.read = () => log.entries.length;
     const label = 'overlay-0', FLOOR = { id: 'floor', ownerId: null, kind: 'edge', x1: 0, x2: W, y: 780 };
     const say = e => log.entries.push(JSON.parse(JSON.stringify({ t: time - t0, overlay: label, ...e })));
-    const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'));
-    const placed = (id, i) => ({ id, on: 'floor', dx: 200 + i * 60, x: 200 + i * 60, y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
+    const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'))
+      .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
+    const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : SHAPES[id]?.x ?? 200 + i * 60);
+    const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
     const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, tickets = 0, silent = false, asks = 0;
@@ -85,9 +105,9 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     function where() {
       if (silent) return;
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
-        const s = c.on && surface(c.on), body = { l: c.x - 20, t: c.y - TALL, r: c.x + 20, b: c.y };
+        const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
-          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, shown: true, held: false,
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held),
           ...(c.looks && { name: c.name, looks: c.looks }) };
       }) });
     }
@@ -103,7 +123,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         later(ms / 2, () => {
           if (c.trip === mine) {
             const s = surface(to.id) ?? FLOOR;
-            c.dx = 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
+            c.dx = SHAPES[c.id]?.x ?? 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
             Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
             where();
           }
@@ -125,6 +145,47 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       where();
       dark = Boolean(own) && (dark || (is('never drawn again') && !inView()));
       if (inView() && !dark) for (const fn of pictures.splice(0)) at(16, fn);
+    };
+    // Where clicks go: the parts of everyone that take them, whether the overlay's window takes clicks now (while the
+    // pointer is over a part, or its button holds somebody), and what comes to its page.
+    const inHand = { id: null, from: null };
+    let accepting = false, flickers = false, sent = '';
+    const partsOf = c => {
+      if (is('nothing takes clicks')) return [];
+      const { half, tall, parts } = SHAPES[c.id] ?? { half: 20, tall: TALL }, whole = [[-half - 4, -tall - 4, half + 4, 4]];
+      return (is('the whole box takes clicks') ? whole : parts ?? whole).map(([l, t, r, b]) => ({ left: c.x + l, top: c.y + t, right: c.x + r, bottom: c.y + b }));
+    };
+    const under = id => cast.find(c => (!id || c.id === id) && partsOf(c).some(p => pointer.x >= p.left && pointer.x < p.right && pointer.y >= p.top && pointer.y < p.bottom));
+    function decide() {
+      const by = Object.fromEntries(cast.map(c => [c.id, partsOf(c)]).filter(([, parts]) => parts.length));
+      if (JSON.stringify(by) !== sent) { sent = JSON.stringify(by); say({ kind: 'regions', by_id: by }); }
+      const want = !paused && Boolean(inHand.id || (under() && !flickers) || (is('a gap takes clicks for nobody') && inBox(CORNERS.id)));
+      if (want !== accepting) { accepting = want; say({ kind: 'accept', accepting, x: pointer.x, y: pointer.y }); }
+    }
+    const inBox = id => { const c = cast.find(o => o.id === id), { half, tall } = SHAPES[id]; return Boolean(c) && Math.abs(pointer.x - c.x) < half && pointer.y < c.y && pointer.y > c.y - tall; };
+    the.pointed = () => {
+      const c = cast.find(o => o.id === inHand.id);
+      if (c && !c.held && Math.hypot(pointer.x - inHand.from.x, pointer.y - inHand.from.y) > 5 && !is('a drag leaves it behind')) Object.assign(c, { held: true, on: null, to: null, trip: c.trip + 1 });
+      if (c?.held) { Object.assign(c, { x: pointer.x, y: pointer.y + SHAPES[c.id].tall }); where(); }
+      decide();
+    };
+    // Whether the overlay gets it: true, false, or 'both'.
+    the.pressed = down => {
+      if (down) {
+        if (!accepting) return false;
+        const c = under();
+        say({ kind: 'pointer', type: 'down', x: pointer.x, y: pointer.y, hit: Boolean(c) });
+        if (c) { Object.assign(inHand, { id: c.id, from: { ...pointer } }); say({ kind: 'capture', active: true, companion: c.id }); }
+      } else {
+        const c = cast.find(o => o.id === inHand.id);
+        if (!c) return accepting;
+        Object.assign(inHand, { id: null, from: null });
+        say({ kind: 'pointer', type: 'up', x: pointer.x, y: pointer.y });
+        if (c.held) { c.held = false; trip(c, FLOOR, { up: 0, sideways: 0 }); } else say({ kind: 'click', id: c.id, opens: false });
+        say({ kind: 'capture', active: false, companion: null });
+        decide();
+      }
+      return is(under(RIBBONS.id) ? 'a click at an edge goes to both' : 'a click on a companion goes to both') ? 'both' : true;
     };
     the.full = on => {
       if (on === full) return;
@@ -289,12 +350,14 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     app = the;
     the.changed();
     say({ kind: 'started', companions: ids });
-    const beat = () => { if (!the.exit) { where(); at(1000, beat); } };
+    const beat = () => { if (!the.exit) { where(); decide(); at(1000, beat); } };
     at(1000, beat);
+    if (is('the window flickers')) (function swing() { if (the.exit) return; flickers = Boolean(under(RIBBONS.id)) && !flickers; decide(); at(600, swing); })();
+    if (is('does not stay where it is') && made.length) (function strolls() { if (the.exit) return; cast[0].x += 5; where(); at(4000, strolls); })();
     if (!settings) at(3000, () => say({ kind: 'hint', id: 'bit', text: 'Click me' }));
     if (settings?.activity === 'lively') at(9000, () => { if (!is('never a window')) trip(cast[0], world.surfaces.at(-1) ?? FLOOR); });
     return the;
   }
-  return { system, cast: CAST, skin: SKIN, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

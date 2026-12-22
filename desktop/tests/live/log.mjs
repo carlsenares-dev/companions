@@ -11,6 +11,10 @@
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
 //   host                      an overlay's page was told something (`event`)
+//   regions                   where the companions on that overlay take clicks: each one's parts, in desktop units
+//   accept                    that overlay's window begins to take clicks, or lets them through again (`accepting`)
+//   pointer, capture, click   a press came to that overlay's page (`type: "down"`, `hit`: on somebody), who was taken
+//                             hold of (`companion`, `active`), and who was clicked
 //   command                   a test's command was done (src-tauri/src/test_commands.rs), and what came of it:
 //   go, show_me, shown, settings_did
 import fs from 'node:fs';
@@ -121,6 +125,31 @@ export function offScreenSpells(entries, { rest = 1500, moving = 2500 } = {}) {
 export function absent(entries, ids) {
   const last = new Map(entries.filter(e => e.kind === 'where').map(e => [e.overlay, e]));
   return ids.filter(id => ![...last.values()].some(line => companionIn(line, id)));
+}
+
+// How many ms a companion has been resting in the same place by the last of these lines (one overlay's `where`).
+export function restedFor(lines, id) {
+  const end = lines.at(-1), last = companionIn(end, id);
+  const same = c => settled(c) && c.idle && c.x === last.x && c.y === last.y;
+  const since = lines[lines.findLastIndex(line => line.paused || !same(companionIn(line, id))) + 1];
+  return since ? end.t - since.t : 0;
+}
+
+// ---------- clicks ----------
+// What takes clicks at a point (desktop units) by a `regions` line, in words, and whose parts it is in (`ids`).
+export function drawnAt(regions, { x, y }) {
+  const away = p => Math.hypot(Math.max(p.left - x, 0, x - p.right + 1), Math.max(p.top - y, 0, y - p.bottom + 1));
+  const all = Object.entries(regions?.by_id ?? {}).map(([id, parts]) => ({ id, parts: parts.length, far: Math.round(Math.min(...parts.map(away))), there: parts.some(p => away(p) === 0) }));
+  const ids = all.filter(c => c.there).map(c => c.id);
+  return { ids, text: ids.length ? `by the log a part of ${ids.join(' and one of ')} is there`
+    : `by the log nothing of anyone is there (${all.map(c => `${c.id} has ${c.parts} ${c.parts === 1 ? 'part' : 'parts'}, ${c.far} away`).join(', ') || 'nobody takes clicks anywhere'})` };
+}
+// Who got a press, by the lines since: `ids` the companions that were taken hold of or clicked, `clicked` those of them
+// that were clicked, `lost` when it came to an overlay's page and was on nobody there.
+export function pressedIn(entries) {
+  const ids = kinds => [...new Set(entries.filter(kinds).map(e => e.companion ?? e.id))], clicked = e => e.kind === 'click';
+  const downs = entries.filter(e => e.kind === 'pointer' && e.type === 'down');
+  return { ids: ids(e => clicked(e) || (e.kind === 'capture' && e.active && e.companion)), clicked: ids(clicked), lost: downs.some(e => !e.hit) };
 }
 
 // ---------- Show me ----------

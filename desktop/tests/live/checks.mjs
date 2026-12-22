@@ -9,9 +9,9 @@
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
 import { driving } from './driving.mjs';
-import { absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'windows', 'screen', 'travel', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'windows', 'screen', 'travel', 'clicks', 'life', 'rest'];
 export class NotTested extends Error {}
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
@@ -23,15 +23,16 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 //   system        'macOS' or 'Windows'
 //   cast          cast.mjs castOf()
 //   skin          cast.mjs writeSkin(): a player skin's file, and the name and looks of its companion
+//   clicked       cast.mjs CORNERS and RIBBONS: two companions somebody made, and where to click at them
 //   windows       windows.mjs openHelper(), and `screen` what it says about the screen
-//   startApp      (part, { settings, env, start }) → app.mjs startApp()
+//   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
 //   clock         { now(), sleep(ms) }
 //   cpuLimit      percent of one processor core at rest
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, windows, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {} }) {
+export async function liveTest({ system, cast, skin, clicked, windows, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
@@ -637,6 +638,148 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
     await every('nothing but the floor to stand on', { room: false });
     if (!await check('a window opens', async () => { await openMiddle(); })) return;
     await every('with a window', { room: true });
+  });
+
+  // ---------- where clicks go ----------
+  // The overlay is a window over the whole screen, and takes clicks only where something of a companion can be seen
+  // (Clicks in runtime/README.md). Here the real pointer clicks, with one window of the test's behind two companions
+  // somebody made. (The one that is picked up comes last.)
+  const { corners: CORNERS, ribbons: RIBBONS } = clicked, MADE = [CORNERS, RIBBONS].map(c => c.id);
+  await run('clicks', MADE, { made: [CORNERS, RIBBONS], settings: { ...QUIET, ...Object.fromEntries(MADE.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) },
+    env: { COMPANIONS_DEBUG_COMPANIONS: MADE.join(), COMPANIONS_DEBUG_APPS: '0' } }, async () => {
+    const RESTED = 13000;   // ms: a spot that took clicks goes on taking them for 12 seconds
+    let behind = null, before = null, pressing = false;   // the test's window; where the pointer was before; its button is down
+    const say = ({ x, y }) => `${x},${y}`;
+    // A place on a companion ([right, down] in its squares, from its feet) in desktop units.
+    const placeOn = ({ id }, [right, down]) => {
+      const { bounds, unit } = page(), c = here(id);
+      return { x: u(bounds.left + (c.x + right * c.size) * unit), y: u(bounds.top + (c.y + down * c.size) * unit) };
+    };
+    const thereNow = at => drawnAt(app.log.last('regions', e => e.overlay === label()), at);
+
+    // The pointer is at a place now. (Whether a program may move it is up to the system, so that's no failure of the app.)
+    async function isAt(to) {
+      for (const end = now() + 2000; ; await sleep(50)) {
+        const is = await windows.pointer();
+        if (Math.abs(is.x - to.x) <= 1 && Math.abs(is.y - to.y) <= 1) return;
+        if (now() > end) throw new NotTested(`the pointer was put at ${say(to)} but is at ${say(is)}${is.why ? `: ${is.why}` : ''}`);
+      }
+    }
+    // There at once, or on a way as a hand takes it.
+    async function point(to, from = to) {
+      for (let k = 1; k <= 15 && from !== to; k++) {
+        await windows.point({ x: u(from.x + (to.x - from.x) * k / 15), y: u(from.y + (to.y - from.y) * k / 15) });
+        await sleep(16);
+      }
+      await windows.point(to);
+      await isAt(to);
+    }
+    const button = async down => { pressing = down; await windows.button(down); };
+    // Goes to a place and presses the button there. What comes back is for after it was let go: it waits until somebody has
+    // got the click (`dragged`: was picked up) and says who. `window` is how often the button went down and up on the test's
+    // window, `ids`, `clicked` and `lost` are as in log.mjs pressedIn(), `who` is all of them in words, and `text` has the
+    // place and what is there by the log too.
+    async function press(at) {
+      await point(at);
+      await sleep(300);                      // (as a hand does; the app looks 125 times a second where the pointer is)
+      app.log.read();
+      const there = thereNow(at).text, had = await windows.clicks(behind), from = app.log.read();
+      await button(true);
+      await sleep(100);
+      const sofar = async () => {
+        app.log.read();
+        const has = await windows.clicks(behind);
+        return { window: { down: has.down - had.down, up: has.up - had.up }, ...pressedIn(app.log.since(from)) };
+      };
+      return async ({ dragged = false } = {}) => {
+        const over = got => got.window.up || got.lost || (dragged ? got.ids : got.clicked).length;
+        for (const end = now() + 5000; !over(await sofar()) && now() < end;) await sleep(50);
+        await sleep(1000);                   // (and whoever else gets it)
+        const got = await sofar(), { window: { down, up }, ids, lost } = got;
+        const who = [down || up ? `the window behind (${down} down, ${up} up)` : null, ...ids, lost ? "the app's window, which had nobody there" : null].filter(Boolean);
+        return { ...got, who, text: `at ${say(at)}, where ${there}, it went to ${who.join(' and ') || 'nobody'}` };
+      };
+    }
+    async function click(at) {
+      const got = await press(at);
+      await button(false);
+      return got();
+    }
+
+    try {
+      if (!await check('two companions somebody made rest in front of an ordinary window', async () => {
+        for (const id of MADE) await home(id);
+        // (Next to the ribbons there is room for the pointer, with nothing of the other one there.)
+        const room = () => { const { x, size } = here(RIBBONS.id); return x > 35 * size && Math.abs(x - here(CORNERS.id).x) > 60 * size; };
+        for (let times = 1; !room(); times++) {
+          if (times > 10) throw new NotTested('there is no room for both next to each other');
+          await go(RIBBONS.id, 'floor');
+        }
+        const { bounds, unit } = page(), top = Math.min(...MADE.map(id => here(id).body.t)), y = Math.max(work.y, u(bounds.top + top * unit) - 160);
+        behind = await windows.open({ x: work.x, y, width: work.width, height: work.y + work.height - y });
+        await until("the app's world has the test's window", () => (inWorld(behind.key) ? null : `${behind.key} is not in it`), 5000);
+        const lines = () => app.log.entries.filter(e => e.kind === 'where' && e.overlay === label());
+        for (const id of MADE) await until(`${id} stays where it is`, () => {
+          const ms = restedFor(lines(), id);
+          return ms >= RESTED ? null : `it has rested for ${(ms / 1000).toFixed(1)} s only`;
+        }, 40000);
+        before = await windows.pointer();
+        return MADE.map(id => `${id} at ${here(id).x},${here(id).y}`).join(', ');
+      })) return;
+
+      const edge = placeOn(RIBBONS, RIBBONS.edge);
+      await check('under a still pointer at the edge of something that swings, the window does not go back and forth between taking clicks and letting them through', async () => {
+        const beside = placeOn(RIBBONS, RIBBONS.beside);
+        await point(beside);
+        await sleep(500);
+        const from = app.log.read(), start = now();
+        await point(edge, beside);
+        await sleep(20000);
+        await isAt(edge);
+        app.log.read();
+        const switches = app.log.since(from).filter(e => e.kind === 'accept' && e.overlay === label()), there = `at ${say(edge)}, where ${thereNow(edge).text}`;
+        if (switches.length > 1) throw new Error(`${there}, it changed ${switches.length} times in ${u((now() - start) / 1000)} s, after ${switches.slice(0, 6).map(e => ((e.t - switches[0].t) / 1000).toFixed(1)).join(', ')} s`);
+        if (!switches.length) throw new NotTested(`${there}, it took no clicks all the time, so there was no edge`);
+        return `${there}, it takes clicks since the pointer came`;
+      });
+      await check('a click there goes to one place only', async () => {
+        const got = await click(edge);
+        if (got.who.length !== 1 || got.lost) throw new Error(got.text);
+        return got.text;
+      });
+
+      await check('a click in a gap of a drawing goes to the window behind it, and the companion hears nothing of it', async () => {
+        const got = await click(placeOn(CORNERS, CORNERS.gap));
+        if (got.who.length !== 1 || got.window.down !== 1 || got.window.up !== 1) throw new Error(got.text);
+        return got.text;
+      });
+      const takesIt = await check('a click on what can be seen of it goes to it, and the window behind hears nothing of it', async () => {
+        const got = await click(placeOn(CORNERS, CORNERS.seen));
+        if (got.who.length !== 1 || got.clicked[0] !== CORNERS.id) throw new Error(got.text);
+        return got.text;
+      });
+      await check('a drag that starts there carries it along', async () => {
+        if (!takesIt) throw new NotTested('it did not get the click there, or not alone');
+        await until('it has heard the click', () => notResting(here(CORNERS.id), where()) || (here(CORNERS.id).idle ? null : 'it still hops'), 10000);
+        // (Towards the middle of the screen, and up.)
+        const { bounds, unit } = page(), from = placeOn(CORNERS, CORNERS.seen), way = here(CORNERS.id).x < where().width / 2 ? 1 : -1;
+        const to = { x: from.x + u(way * 160 * unit), y: from.y - u(60 * unit) }, x = (to.x - bounds.left) / unit;
+        const who = await press(from);
+        let problem = null;
+        try {
+          await point(to, from);
+          await until('it goes with the pointer', () => { const c = here(CORNERS.id); return !c?.held ? 'nobody holds it' : Math.abs(c.x - x) > 10 ? `it is at x ${c.x}, the pointer at ${u(x)}` : null; }, 5000);
+        } catch (e) { if (e instanceof NotTested) throw e; problem = e.message; } finally { await button(false); }
+        const got = await who({ dragged: true });
+        if (problem || got.who.length !== 1) throw new Error(`${problem ? `${problem}. ` : ''}The press ${got.text}`);
+        await until('it was let go', () => notResting(here(CORNERS.id), where()), 15000);
+        return `${way * 160} px, and it landed on ${here(CORNERS.id).on}`;
+      });
+    } finally {
+      // (The other parts find the pointer where it was.)
+      if (pressing) await button(false).catch(() => {});
+      if (before) await windows.point(before).catch(() => {});
+    }
   });
 
   // ---------- a life of their own ----------
