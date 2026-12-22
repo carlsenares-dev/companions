@@ -32,6 +32,30 @@ test('recorder transforms offscreen ink, clips, and ignores transparent pixels',
   assert.deepEqual(ctx.bounds.map(Math.round), [-2, -10, 2, 10]);
 });
 
+test('recorder measures lines with their width, and recoloring adds nothing', () => {
+  const ctx = new BoundsCanvas().getContext('2d'), seen = () => ctx.bounds.map(v => Math.round(v * 10) / 10);
+  const line = (...points) => { ctx.beginPath(); points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
+  ctx.lineWidth = 4;
+  line([0, 0], [10, 0]); ctx.stroke();                          // (a flat line has no height but its width)
+  assert.deepEqual(seen(), [-2, -2, 12, 2]);
+  ctx.reset(); ctx.scale(3, 3); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, 10, 5); ctx.stroke();
+  assert.deepEqual(seen(), [-33, -18, 33, 18]);
+  ctx.reset(); ctx.lineWidth = 2; line([0, 0], [10, 0], [10, 10]); ctx.stroke();
+  assert.equal(seen()[2], 11.4, 'a pointed corner sticks out');
+  ctx.reset(); ctx.lineWidth = 2; ctx.lineJoin = 'round'; line([0, 0], [10, 0], [10, 10]); ctx.stroke();
+  assert.equal(seen()[2], 11);
+  ctx.reset(); line([0, 0], [10, 0], [5, 9]); ctx.closePath(); ctx.lineWidth = 2; ctx.stroke();
+  assert.ok(seen()[0] < -1.5, 'so does the one where it closes');
+  ctx.reset(); ctx.strokeStyle = 'transparent'; line([0, 0], [10, 0]); ctx.stroke();
+  assert.deepEqual(ctx.bounds, [Infinity, Infinity, -Infinity, -Infinity]);
+  ctx.reset(); ctx.save(); ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'source-in'; ctx.restore();
+  assert.deepEqual([ctx.lineWidth, ctx.lineJoin, ctx.globalCompositeOperation], [1, 'miter', 'source-over']);
+  ctx.fillRect(2, 2, 5, 5); ctx.globalCompositeOperation = 'source-in'; ctx.fillRect(0, 0, 100, 100);
+  assert.deepEqual(ctx.bounds, [2, 2, 7, 7]);
+  ctx.globalCompositeOperation = 'lighter';
+  assert.throws(() => ctx.fillRect(0, 0, 1, 1), /Unmeasured way of painting: lighter/);
+});
+
 test('shared PRNG is identical to the gallery original', () => {
   let state = seedOf('hamster:hamsterwheel');
   const random = randomFrom(state);

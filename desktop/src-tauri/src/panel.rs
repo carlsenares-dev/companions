@@ -198,9 +198,12 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
+    // Made at the size it keeps: on macOS a change of size waits for the event loop, so
+    // `place_on_primary` would still measure the window as it was, and put it too high.
+    let (width, height) = app.primary_monitor().ok().flatten().map_or((WIDTH, HEIGHT), |monitor| size_on(&monitor));
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
         .title(app.state::<Identity>().name())
-        .inner_size(WIDTH, HEIGHT)
+        .inner_size(width, height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(BACKGROUND_LIGHT)
         .additional_browser_args(crate::BROWSER_ARGS)
@@ -233,13 +236,13 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
-/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so the
-/// second pass places the final size.
+/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so it
+/// gets its size again there and the second pass places the final one.
 fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
     let Ok(Some(monitor)) = app.primary_monitor() else { return };
     let work = *monitor.work_area();
     let scale = monitor.scale_factor();
-    let (w, h) = size_in(f64::from(work.size.width) / scale, f64::from(work.size.height) / scale);
+    let (w, h) = size_on(&monitor);
     let _ = window.set_size(tauri::LogicalSize::new(w, h));
     for _ in 0..2 {
         let Ok(outer) = window.outer_size() else { return };
@@ -247,6 +250,12 @@ fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
         let y = work.position.y + room_above(work.size.height as i32 - outer.height as i32, scale);
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
+}
+
+/// The page's size on this monitor, in logical pixels.
+fn size_on(monitor: &tauri::Monitor) -> (f64, f64) {
+    let (area, scale) = (monitor.work_area().size, monitor.scale_factor());
+    size_in(f64::from(area.width) / scale, f64::from(area.height) / scale)
 }
 
 /// The page's size in a work area (all in logical pixels). 48: the title bar and a little space around.
