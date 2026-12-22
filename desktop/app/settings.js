@@ -304,7 +304,7 @@ onEvent = event => {
     // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.
     else if (event.type === 'tryShowMe') showMe(event.id, event.key).then(answer => debug?.({ kind: 'settings_shown', id: event.id, key: event.key, ...answer }));
     // The same: what a person does in this window.
-    else if (event.type === 'byHand' && debug) byHand(event, debug);
+    else if (event.type === 'byHand') debug?.(byHand(event));
   } catch (e) { report(e); }
 };
 for (const event of waiting.splice(0)) onEvent(event);

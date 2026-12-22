@@ -4,7 +4,6 @@
 //! system's real state, also when it was changed in the settings window (`show_autostart`).
 //! While a downloaded update waits for a quiet moment, "Install update" heads the menu
 //! (`offer_update`), and Quit installs it without starting the app again.
-//! The texts are in the app's language (`texts.rs`), and written again when that changes (`write_again`).
 
 use std::sync::Mutex;
 
@@ -16,10 +15,7 @@ use crate::autostart::{self, Autostart};
 use crate::identity::Identity;
 use crate::overlay::Overlays;
 use crate::panel;
-use crate::settings::Settings;
-use crate::texts::{self, Language};
-use crate::updater;
-use crate::updates::Shown;
+use crate::updater::{self, When};
 
 /// What a companion says once at the first start when no one's click opens the settings
 /// (`overlay::Hint`), so the icon can be found: Windows 11 hides new tray icons behind the ^ next
@@ -35,108 +31,28 @@ pub const HINT: &str = "Find me up in the menu bar";
 const MENU_ON_CLICK: bool = cfg!(target_os = "macos");
 
 /// Quit: the item's id, for the tray's menu and the app's own on macOS (what is chosen in either comes to the
-/// same place, below).
+/// same place, below), and its text.
 pub const QUIT: &str = "quit";
+pub const QUIT_LABEL: &str = "Quit Companions";
 
-/// The menu, its items, and what it says of an update.
+/// The menu and the items whose state changes.
 pub struct Tray {
     menu: Menu<Wry>,
-    settings: MenuItem<Wry>,
     /// "Pause", or "Resume" while everyone is paused from here.
     pause: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
-    quit: MenuItem<Wry>,
     /// "Install update" and the separator under it, while an update waits.
     update: Mutex<Option<(MenuItem<Wry>, PredefinedMenuItem<Wry>)>>,
-    shown: Mutex<Shown>,
-}
-
-/// An item with a text of its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Item {
-    Settings,
-    Pause,
-    Autostart,
-    Update,
-    Quit,
-}
-
-/// What the items' texts depend on.
-struct Now {
-    language: Language,
-    paused: bool,
-    update: Shown,
-}
-
-impl Now {
-    fn of(app: &AppHandle) -> Now {
-        let update = app.try_state::<Tray>().map_or(Shown::Nothing, |tray| tray.shown.lock().unwrap_or_else(|e| e.into_inner()).clone());
-        Now { language: Language::now(&app.state::<Settings>()), paused: app.state::<Overlays>().is_paused(), update }
-    }
-
-    /// The item's text; none for an update there isn't.
-    fn text(&self, item: Item) -> Option<String> {
-        let (text, version) = match (item, &self.update) {
-            (Item::Settings, _) => (texts::SETTINGS, None),
-            (Item::Pause, _) if self.paused => (texts::RESUME, None),
-            (Item::Pause, _) => (texts::PAUSE, None),
-            (Item::Autostart, _) => (autostart::LABEL, None),
-            (Item::Quit, _) => (texts::QUIT, None),
-            (Item::Update, Shown::Nothing) => return None,
-            (Item::Update, Shown::Waits(version)) => (texts::UPDATE, Some(version)),
-            (Item::Update, Shown::Works(version)) => (texts::UPDATING, Some(version)),
-        };
-        Some(self.language.say(text, version.map(|version| ("version", version.as_str())).as_slice()))
-    }
-
-    /// Every item's text, for `write`.
-    fn write(&self, mut write: impl FnMut(Item, &str)) {
-        for item in [Item::Settings, Item::Pause, Item::Autostart, Item::Update, Item::Quit] {
-            if let Some(text) = self.text(item) {
-                write(item, &text);
-            }
-        }
-    }
-}
-
-impl Tray {
-    fn write(&self, item: Item, text: &str) {
-        // (The menu's calls may wait for the UI thread: never under the lock.)
-        let update = self.update.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(item, _)| item.clone());
-        let _ = match item {
-            Item::Settings => self.settings.set_text(text),
-            Item::Pause => self.pause.set_text(text),
-            Item::Autostart => self.autostart.set_text(text),
-            Item::Quit => self.quit.set_text(text),
-            Item::Update => update.map_or(Ok(()), |update| update.set_text(text)),
-        };
-    }
-}
-
-/// Writes the menu's texts as they are now: after another language was chosen, or Pause or an update changed one.
-/// From any thread. All of it happens on the UI thread, one after the other, so the last change is what the
-/// menu says in the end.
-pub fn write_again(app: &AppHandle) {
-    let writing = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        let Some(tray) = writing.try_state::<Tray>() else { return };
-        let now = Now::of(&writing);
-        now.write(|item, text| tray.write(item, text));
-        #[cfg(target_os = "macos")]
-        crate::macos::menu::write(&writing, now.language);
-    });
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let now = Now::of(app);
-    let text = |item| now.text(item).unwrap_or_default();
-    let settings = MenuItem::with_id(app, "settings", text(Item::Settings), true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", text(Item::Pause), true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", "Pause", true, None::<&str>)?;
     let on = app.state::<Autostart>().is_on();
-    let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), true, on, None::<&str>)?;
-    let quit = MenuItem::with_id(app, QUIT, text(Item::Quit), true, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(app, "autostart", autostart::LABEL, true, on, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT, QUIT_LABEL, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &pause, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), settings, pause, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing) });
+    app.manage(Tray { menu: menu.clone(), pause, autostart: autostart.clone(), update: Mutex::new(None) });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -168,10 +84,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 });
             }
             "update" => {
-                // Off the UI thread: asking whether it is still offered and writing the installer take a
-                // moment. Ends the app.
+                // Off the UI thread: writing the installer takes a moment. Ends the app.
                 let app = app.clone();
-                std::thread::spawn(move || updater::install_from_tray(&app));
+                std::thread::spawn(move || updater::install(&app, When::Tray));
             }
             QUIT => quit_app(app),
             _ => {}
@@ -191,7 +106,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
-    write_again(app); // the app's own menu on macOS, too
     Ok(())
 }
 
@@ -201,11 +115,13 @@ pub fn switch_pause(app: &AppHandle) {
     let overlays = app.state::<Overlays>();
     let paused = !overlays.is_paused();
     overlays.set_paused(paused);
-    write_again(app);
+    if let Some(tray) = app.try_state::<Tray>() {
+        let _ = tray.pause.set_text(if paused { "Resume" } else { "Pause" });
+    }
     app.state::<panel::Panel>().paused(paused);
 }
 
-/// Quit Companions, from the tray's menu or with Cmd+Q (`macos::menu`). What is typed in the open settings
+/// Quit Companions, from the tray's menu or with Cmd+Q (`macos::app_menu`). What is typed in the open settings
 /// window is saved first (`panel::quit_waits`); asked a second time, the app quits at once.
 pub fn quit_app(app: &AppHandle) {
     if !panel::quit_waits(app) {
@@ -213,14 +129,12 @@ pub fn quit_app(app: &AppHandle) {
     }
 }
 
-/// The app quits, and waits for no page any more, only for what is still being written (`save_all`) and for a
-/// word about the update that waits. From any thread. It waits on one of its own, so Quit can be asked for a
-/// second time meanwhile.
+/// The app quits, and waits for no page any more, only for what is still being written (`save_all`). From any
+/// thread. It waits on one of its own, so Quit can be asked for a second time meanwhile.
 pub fn quit_now(app: &AppHandle) {
     let quitting = app.clone();
     let waiting = std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
         crate::save_all(&quitting);
-        updater::ask_for_quit(&quitting);
         end(&quitting);
     });
     if waiting.is_err() {
@@ -237,7 +151,7 @@ fn end(app: &AppHandle) {
 fn leave(app: &AppHandle) {
     // A waiting update installs now (the app stays closed); on Windows that ends the app here,
     // after saving the settings.
-    updater::install_at_quit(app);
+    updater::install(app, When::Quit);
     app.exit(0);
 }
 
@@ -276,104 +190,26 @@ fn show_autostart(app: &AppHandle, on: bool) -> Option<bool> {
     tray.autostart.is_checked().ok()
 }
 
-/// What the menu says of an update: "Install update <version>" heads it while one waits.
-pub fn show_update(app: &AppHandle, shown: Shown) {
-    let Some(tray) = app.try_state::<Tray>() else { return };
-    // Asking whether it is still offered can take a moment: the item says that it was chosen, and can't be again.
-    let enabled = matches!(shown, Shown::Waits(_));
-    *tray.shown.lock().unwrap_or_else(|e| e.into_inner()) = shown;
-    match Now::of(app).text(Item::Update) {
-        None => withdraw_update(app),
-        Some(text) => offer_update(app, &text, enabled),
-    }
-}
-
-fn offer_update(app: &AppHandle, label: &str, enabled: bool) {
+/// A downloaded update waits for a quiet moment: "Install update <version>" heads the menu.
+pub fn offer_update(app: &AppHandle, version: &str) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     withdraw_update(app);
-    let (Ok(item), Ok(separator)) = (MenuItem::with_id(app, "update", label, enabled, None::<&str>), PredefinedMenuItem::separator(app)) else {
+    let label = format!("Install update {version}");
+    let (Ok(item), Ok(separator)) = (MenuItem::with_id(app, "update", label, true, None::<&str>), PredefinedMenuItem::separator(app)) else {
         return;
     };
     if tray.menu.insert_items(&[&item, &separator], 0).is_ok() {
         *tray.update.lock().unwrap_or_else(|e| e.into_inner()) = Some((item, separator));
     }
-    write_again(app); // the language may have changed since `label`
 }
 
 /// The update is installing or gone: the item goes.
-fn withdraw_update(app: &AppHandle) {
+pub fn withdraw_update(app: &AppHandle) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     // Taken out first: the menu calls below wait for the UI thread, never under the lock.
     let taken = tray.update.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some((item, separator)) = taken {
         let _ = tray.menu.remove(&item);
         let _ = tray.menu.remove(&separator);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::settings::{follow, Timing};
-    use crate::texts::testing::{language, languages};
-    use std::collections::BTreeMap;
-    use std::sync::Arc;
-
-    /// A menu without a window: its items' texts.
-    #[derive(Default)]
-    struct Said(BTreeMap<Item, String>);
-
-    impl Said {
-        fn write(&mut self, now: &Now) {
-            now.write(|item, text| drop(self.0.insert(item, text.to_string())));
-        }
-        fn all(&self) -> Vec<&str> {
-            self.0.values().map(String::as_str).collect()
-        }
-    }
-
-    const LOGIN: [&str; 2] = if cfg!(target_os = "macos") { ["Open at login", "Beim Anmelden öffnen"] } else { ["Start with Windows", "Mit Windows starten"] };
-
-    #[test]
-    fn the_menu_says_what_is_going_on_in_its_language() {
-        let mut said = Said::default();
-        said.write(&Now { language: language("en"), paused: false, update: Shown::Nothing });
-        assert_eq!(said.all(), ["Settings…", "Pause", LOGIN[0], "Quit Companions"]);
-        said.write(&Now { language: language("en"), paused: true, update: Shown::Waits("1.2.3".into()) });
-        assert_eq!(said.all(), ["Settings…", "Resume", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
-        said.write(&Now { language: language("de"), paused: true, update: Shown::Works("1.2.3".into()) });
-        assert_eq!(said.all(), ["Einstellungen …", "Fortsetzen", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
-        for language in languages() {
-            let mut said = Said::default();
-            said.write(&Now { language, paused: false, update: Shown::Waits("1.2.3".into()) });
-            assert_eq!(said.0.len(), 5);
-            assert!(said.all().iter().all(|text| !text.trim().is_empty() && !text.contains('{')), "{language:?}: {said:?}", said = said.all());
-        }
-    }
-
-    #[test]
-    fn a_language_chosen_in_the_settings_reaches_the_open_menu() {
-        let dir = std::env::temp_dir().join(format!("companions-tray-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let settings = Settings::open(&dir, Timing::default(), Arc::new(|_| {})).settings;
-        let mut said = Said::default();
-        // What `store_set` does with a page's change, the app's part of it.
-        let mut choose = |key: &str, value: &str| {
-            assert_eq!(settings.set_from_page(key, value), Ok(true));
-            let mut written = false;
-            follow(key, || {}, || {
-                written = true;
-                said.write(&Now { language: Language::now(&settings), paused: false, update: Shown::Waits("1.2.3".into()) });
-            });
-            (written, said.0.get(&Item::Quit).cloned())
-        };
-        assert_eq!(choose("language", "de"), (true, Some("Companions beenden".into())));
-        assert_eq!(choose("activity", "calm"), (false, Some("Companions beenden".into())), "no other setting writes it again");
-        assert_eq!(choose("language", "ru"), (true, Some("Завершить Companions".into())));
-        assert_eq!(choose("language", "en"), (true, Some("Quit Companions".into())));
-        let system = Language::of_the_system().say(texts::QUIT, &[]);
-        assert_eq!(choose("language", "auto"), (true, Some(system)));
-        settings.close();
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

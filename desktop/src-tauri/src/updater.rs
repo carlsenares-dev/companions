@@ -3,11 +3,9 @@
 //! downloaded in the background and its signature checked against the public key there: an
 //! installer that isn't signed with the release key, or signed for another version, is refused.
 //! It installs at a quiet moment: nobody has used the computer for a few minutes, nothing is full
-//! screen (unless "Show over full-screen apps" keeps the companions there), the settings window is
-//! closed, the tray's Pause is off and the session isn't locked. Or at Quit, or when the user
-//! picks the tray's "Install update" item, which appears once it is ready. While it waits, the
-//! app goes on looking, and before it installs it is still what the feed offers (`updates.rs`).
-//! On Windows Tauri's
+//! screen (unless "Show over full-screen apps" keeps the companions there), the tray's Pause is
+//! off and the session isn't locked. Or at Quit, or when the user
+//! picks the tray's "Install update" item, which appears once it is ready. On Windows Tauri's
 //! installer then runs in passive mode (a progress bar, no questions) and starts the app again
 //! (not after Quit). On macOS the plugin puts the new app bundle in place of this one (from
 //! memory: nothing is downloaded to a file) and this copy starts the new one (not after Quit).
@@ -23,39 +21,34 @@
 //! Test switches (environment variables):
 //! - `COMPANIONS_DEBUG_UPDATER=<url>`: read this `latest.json` instead, from any copy. Plain http
 //!   only on this computer (127.0.0.1, ::1 or localhost). The signature is checked the same way.
-//!   A copy that isn't an installed one looks and downloads, but doesn't install (`may_replace`).
 //!   An address that can't be used turns updates off for the run (never the real releases).
 //! - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle (default 5 minutes).
 
 use std::net::IpAddr;
-use std::path::Path;
-use std::sync::mpsc;
-use std::time::{Duration, Instant, SystemTime};
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_updater::{Error, Update, Updater, UpdaterExt};
 
-use crate::identity::{self, Identity};
-use crate::overlay::{self, Overlays};
-use crate::panel;
-use crate::starts::{self, Starts};
+use crate::identity::Identity;
+use crate::overlay::{Moment, Overlays};
 use crate::tray;
-use crate::updates::{Feed, Look, Moment, Offer, Outside, Shown, Updates, When, ASK_AT_QUIT};
 
 /// The first look: a minute after start, so the companions come first.
 const FIRST_LOOK: Duration = Duration::from_secs(60);
 /// Then every few hours.
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
-/// After a look that failed (offline, nothing published yet, a bad signature), and after an install
-/// that did: sooner.
+/// After a look that failed (offline, nothing published yet, a bad signature): sooner.
 const RETRY: Duration = Duration::from_secs(60 * 60);
 /// How long nobody must have used the computer before an update installs on its own.
 const QUIET: Duration = Duration::from_secs(5 * 60);
 /// How often a ready update looks for its quiet moment.
 const QUIET_POLL: Duration = Duration::from_secs(10);
-/// A look or a download has failed when nothing has come for this long.
-const STALLED: Duration = Duration::from_secs(20);
+/// A look or a download that takes longer has failed.
+const TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 const ENDPOINT_SWITCH: &str = "COMPANIONS_DEBUG_UPDATER";
 const QUIET_SWITCH: &str = "COMPANIONS_DEBUG_QUIET";
@@ -117,201 +110,49 @@ fn is_loopback(url: &Url) -> bool {
         || host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// Whether an update may install now: nobody has used the computer for `quiet`, the settings window is
-/// closed (what is half typed there would be lost), nothing fills a
+/// Whether an update may install now: nobody has used the computer for `quiet`, nothing fills a
 /// monitor (unless the companions stay over full-screen apps: then they are on screen anyway,
 /// and someone who always works in full screen would otherwise only get updates at Quit), the
 /// user hasn't paused the companions, the session isn't locked (the app that starts again
 /// wouldn't know) and the computer isn't going to sleep.
-pub fn is_quiet(moment: &overlay::Moment, settings_open: bool, quiet: Duration) -> bool {
-    if settings_open {
-        return false;
-    }
+pub fn is_quiet(moment: &Moment, quiet: Duration) -> bool {
     let full_screen = moment.full_screen && !moment.over_full_screen;
     u128::from(moment.idle_ms) >= quiet.as_millis() && !full_screen && !moment.paused && !moment.locked && !moment.asleep
 }
 
-/// The real outside of `Updates`: the plugin, the tray and the computer's clocks.
-pub struct Real {
-    app: AppHandle,
-    started: Instant,
-    /// The updates come from the test address (COMPANIONS_DEBUG_UPDATER).
-    redirected: bool,
+/// A downloaded update whose signature checked out, waiting for its moment.
+struct Ready {
+    update: Update,
+    bytes: Vec<u8>,
 }
 
-impl Real {
-    fn updater(&self, limit: Duration) -> Result<Updater, Error> {
-        let saver = self.app.clone();
-        self.app
-            .updater_builder()
-            .timeout(limit)
-            .configure_client(|client| client.read_timeout(STALLED))
-            // The plugin exits the app right after starting the installer: save first (only save, so the
-            // settings keep working if the installer can't start).
-            .on_before_exit(move || {
-                started_well(&saver);
-                crate::save_all(&saver);
-            })
-            .build()
-    }
+/// The updater's state, managed by the app.
+pub struct Updates {
+    quiet: Duration,
+    ready: Mutex<Option<Ready>>,
+}
 
-    fn failed(&self, event: &str, e: &Error) {
-        report(&self.app, json!({ "kind": "update", "event": event, "problem": e.to_string() }));
+impl Updates {
+    fn ready(&self) -> MutexGuard<'_, Option<Ready>> {
+        self.ready.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
-impl Outside for Real {
-    type Update = Update;
-
-    fn now(&self) -> Moment {
-        Moment { steady: self.started.elapsed(), day: SystemTime::now() }
-    }
-
-    fn ask(&self, limit: Duration) -> Feed<Update> {
-        let version = self.app.package_info().version.to_string();
-        match self.updater(limit).and_then(|updater| tauri::async_runtime::block_on(updater.check())) {
-            Ok(Some(update)) => {
-                log(&self.app, json!({ "kind": "update", "event": "found", "version": update.version, "current": version }));
-                Feed::Offers(Offer { version: update.version.clone(), signature: update.signature.clone() }, update)
-            }
-            Ok(None) => {
-                log(&self.app, json!({ "kind": "update", "event": "newest", "version": version }));
-                Feed::Nothing
-            }
-            // There is a newer version, but not for this kind of computer.
-            Err(e @ (Error::TargetNotFound(_) | Error::TargetsNotFound(_))) => {
-                self.failed("check", &e);
-                Feed::Nothing
-            }
-            Err(e) => {
-                self.failed("check", &e);
-                Feed::Unknown
-            }
-        }
-    }
-
-    fn download(&self, update: &Update, limit: Duration) -> Option<Vec<u8>> {
-        // (The limit of the check doesn't count for the download: the plugin gives each its own.)
-        let mut update = update.clone();
-        update.timeout = Some(limit);
-        // `download` checks the signature before it returns the bytes.
-        match tauri::async_runtime::block_on(update.download(|_, _| {}, || {})) {
-            Ok(bytes) => {
-                log(&self.app, json!({ "kind": "update", "event": "ready", "version": update.version, "bytes": bytes.len() }));
-                Some(bytes)
-            }
-            Err(e) => {
-                self.failed(if refused(&e) { "refused" } else { "download" }, &e);
-                None
-            }
-        }
-    }
-
-    fn may_replace(&self, offer: &Offer) -> bool {
-        // Only the test switch lets another copy get this far: the installer would replace the installed
-        // app, on macOS the plugin the folder that the program lies in.
-        let may = self.app.state::<Identity>().updates_itself() && (!self.redirected || identity::is_registered());
-        if !may {
-            log(&self.app, json!({ "kind": "update", "event": "not installed", "version": offer.version, "why": "this copy isn't an installed one" }));
-        }
-        may
-    }
-
-    fn needs_password(&self) -> bool {
-        #[cfg(target_os = "macos")]
-        return crate::macos::replacing_needs_password();
-        // (The Windows installer installs for the current user.)
-        #[cfg(not(target_os = "macos"))]
-        false
-    }
-
-    /// On Windows a successful start of the installer ends the app here (the plugin saves the settings
-    /// first and exits). On macOS the new bundle is in place when the plugin returns; unless quitting,
-    /// the app then asks to restart, which ends it through `RunEvent::Exit` (the settings are saved) and
-    /// starts the new bundle.
-    fn install(&self, update: &Update, bytes: &[u8], when: When) -> bool {
-        let restart = when.starts_again();
-        log(&self.app, json!({ "kind": "update", "event": "install", "version": update.version, "when": when, "restart": restart }));
-        if let Err(e) = update.clone().restart_after_install(restart).install(bytes) {
-            self.failed("install", &e);
-            return false;
-        }
-        // The Windows installer starts the app again itself (and never gets here).
-        #[cfg(target_os = "macos")]
-        if restart {
-            log(&self.app, json!({ "kind": "update", "event": "restart", "version": update.version }));
-            self.app.request_restart();
-        }
-        true
-    }
-
-    fn show(&self, shown: Shown) {
-        tray::show_update(&self.app, shown);
-    }
+/// Why an update is being installed.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum When {
+    /// Nobody is there: the app starts again afterwards.
+    Quiet,
+    /// The tray's "Install update": the app starts again afterwards.
+    Tray,
+    /// Quitting (the tray's Quit; on macOS also Cmd+Q): the app stays closed.
+    Quit,
 }
 
-fn updates(app: &AppHandle) -> Option<tauri::State<'_, Updates<Real>>> {
-    app.try_state::<Updates<Real>>()
-}
-
-/// First of all, from the app's setup: counts this start (`starts.rs`, in `dir`), and after starts that
-/// weren't good looks for an update and installs it. True when the app is about to start again as the new
-/// version; nothing else may start then.
-pub fn repair(app: &AppHandle, switches: &Switches, dir: &Path) -> bool {
-    let updates = Updates::new(Real { app: app.clone(), started: Instant::now(), redirected: switches.redirected });
-    // A copy that can't replace itself has nothing to count for, and a development copy never does any of
-    // this, also not with the test switch.
-    let mut repaired = false;
-    if switches.problem.is_none() && app.state::<Identity>().updates_itself() {
-        let starts = Starts::begin(dir);
-        if starts.needs_repair() {
-            log(app, json!({ "kind": "update", "event": "repair", "bad_starts": starts.bad_before() }));
-            repaired = updates.repair(&starts);
-        }
-        app.manage(starts);
-    }
-    app.manage(updates);
-    repaired
-}
-
-/// This start was a good one: the app has run for a while, or ends in an orderly way.
-pub fn started_well(app: &AppHandle) {
-    if let Some(starts) = app.try_state::<Starts>() {
-        starts.clear();
-    }
-}
-
-/// Waits until the app's main thread does what it is asked (`run`): one that hangs looks like a running app
-/// from outside, but nobody can use it, and no update installs. False when it never will, as the app ends.
-pub fn main_thread_answers(run: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::Result<()>) -> bool {
-    let (answer, answered) = mpsc::channel();
-    let asked = run(Box::new(move || {
-        let _ = answer.send(());
-    }));
-    asked.is_ok() && answered.recv().is_ok()
-}
-
-/// The app has run for `time`: `good`, if its main thread answers then.
-fn good_after(time: Duration, run: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::Result<()>, good: impl FnOnce()) {
-    std::thread::sleep(time);
-    if main_thread_answers(run) {
-        good();
-    }
-}
-
-/// Starts looking for updates (from the app's setup, once there is a tray).
+/// Starts looking for updates (from the app's setup).
 pub fn start(app: &AppHandle, switches: Switches) {
-    if app.try_state::<Starts>().is_some() {
-        let started = app.clone();
-        // (Without the thread only an orderly end makes this a good start.)
-        let _ = std::thread::Builder::new().name("companions-started".into()).spawn(move || {
-            good_after(starts::GOOD_AFTER, |answer| started.run_on_main_thread(answer), || started_well(&started));
-        });
-    }
-    if let Some(version) = updates(app).and_then(|updates| updates.waiting()) {
-        // What a repair had to leave.
-        tray::show_update(app, Shown::Waits(version));
-    }
+    app.manage(Updates { quiet: switches.quiet, ready: Mutex::new(None) });
     if let Some(problem) = switches.problem {
         report(app, json!({ "kind": "update", "event": "off", "problem": problem }));
         return;
@@ -320,107 +161,119 @@ pub fn start(app: &AppHandle, switches: Switches) {
         log(app, json!({ "kind": "update", "event": "off", "why": "this copy doesn't update itself", "identity": app.state::<Identity>().describe() }));
         return;
     }
-    let quiet = switches.quiet;
-    log(app, json!({ "kind": "update", "event": "on", "version": app.package_info().version.to_string(), "quiet_ms": quiet.as_millis() }));
+    let quiet_ms = switches.quiet.as_millis();
+    log(app, json!({ "kind": "update", "event": "on", "version": app.package_info().version.to_string(), "quiet_ms": quiet_ms }));
     let app = app.clone();
-    let spawned = std::thread::Builder::new().name("companions-updater".into()).spawn(move || watch(&app, quiet));
+    let spawned = std::thread::Builder::new().name("companions-updater".into()).spawn(move || watch(&app));
     if let Err(e) = spawned {
         crate::complain(std::io::stderr(), format_args!("the updater could not start: {e}"));
     }
 }
 
-/// The tray's "Install update". Not on the UI thread, which it waits for.
-pub fn install_from_tray(app: &AppHandle) {
-    if let Some(updates) = updates(app) {
-        updates.install_from_tray();
-    }
-}
-
-/// The app is about to quit: finds out whether the update that waits, if one does, is still offered.
-/// Takes ASK_AT_QUIT at most, and only the first time.
-pub fn ask_for_quit(app: &AppHandle) {
-    if updates(app).is_none_or(|updates| updates.waiting().is_none()) {
+/// Installs the update that waits, if one does. On Windows a successful start of the installer
+/// ends the app here (the plugin saves the settings first and exits). On macOS the new bundle is
+/// in place when the plugin returns; unless quitting, the app then asks to restart, which ends it
+/// through `RunEvent::Exit` (the settings are saved) and starts the new bundle. Returns when there
+/// was nothing to install, or the install couldn't be done; that update is dropped (the next look
+/// finds it again).
+pub fn install(app: &AppHandle, when: When) {
+    let Some(ready) = app.try_state::<Updates>().and_then(|updates| updates.ready().take()) else { return };
+    let restart = !matches!(when, When::Quit);
+    let version = ready.update.version.clone();
+    log(app, json!({ "kind": "update", "event": "install", "version": version, "when": when, "restart": restart }));
+    tray::withdraw_update(app);
+    if let Err(e) = ready.update.restart_after_install(restart).install(&ready.bytes) {
+        report(app, json!({ "kind": "update", "event": "install", "problem": e.to_string() }));
         return;
     }
-    let asking = app.clone();
-    let _ = crate::within(Instant::now() + ASK_AT_QUIT, move || {
-        if let Some(updates) = updates(&asking) {
-            updates.ask_for_quit();
-        }
-    });
-}
-
-/// The app ends now: installs the update that waits, if `ask_for_quit` found that it may. On Windows
-/// that ends the app here. On the UI thread.
-pub fn install_at_quit(app: &AppHandle) {
-    if let Some(updates) = updates(app) {
-        updates.install_at_quit();
+    // The Windows installer starts the app again itself (and never gets here).
+    #[cfg(target_os = "macos")]
+    if restart {
+        log(app, json!({ "kind": "update", "event": "restart", "version": version }));
+        app.request_restart();
     }
 }
 
-/// What the updater's thread does next.
-#[derive(Debug, PartialEq, Eq)]
-enum Step {
-    Look,
-    /// Install what waits.
-    Install,
-    Sleep(Duration),
-}
-
-/// `until_look`: how long until the next look is due; `failed`: the last one was; `waits`: an update
-/// waits, and whether the feed named it a moment ago; `quiet`: nobody is there.
-fn next_step(until_look: Duration, failed: bool, waits: Option<bool>, quiet: bool) -> Step {
-    match waits {
-        _ if until_look.is_zero() => Step::Look,
-        None => Step::Sleep(until_look),
-        Some(true) if quiet => Step::Install,
-        // Its moment has come, but the feed's word is old. (Offline the next look in its turn has to do.)
-        Some(false) if quiet && !failed => Step::Look,
-        Some(_) => Step::Sleep(until_look.min(QUIET_POLL)),
-    }
-}
-
-/// The updater's thread: looks, waits for the quiet moment, and goes on looking meanwhile.
-fn watch(app: &AppHandle, quiet: Duration) {
+/// The updater's thread: look, wait for the quiet moment, look again later.
+fn watch(app: &AppHandle) {
     sweep(app);
-    let Some(updates) = updates(app) else { return };
-    let mut look_at = Instant::now() + FIRST_LOOK;
-    let mut failed = false;
-    let mut waited = false;
-    let mut last: Option<overlay::Moment> = None;
+    let mut wait = FIRST_LOOK;
     loop {
-        let waits = updates.waiting().map(|_| updates.is_fresh());
-        if waited && waits.is_none() {
-            // Its install failed, here or from the tray.
-            look_at = look_at.min(Instant::now() + RETRY);
-            last = None;
-        }
-        waited = waits.is_some();
-        let settings_open = app.get_webview_window(panel::LABEL).is_some();
-        let nobody = waited && is_quiet(&moment(app, &mut last), settings_open, quiet) && updates.installs_alone();
-        match next_step(look_at.saturating_duration_since(Instant::now()), failed, waits, nobody) {
-            Step::Look => {
-                failed = updates.look() == Look::Failed;
-                look_at = Instant::now() + if failed { RETRY } else { EVERY };
+        std::thread::sleep(wait);
+        wait = match look(app) {
+            Look::Newest => EVERY,
+            Look::Failed => RETRY,
+            Look::Ready => {
+                wait_for_quiet(app);
+                RETRY
             }
-            Step::Install => {
-                updates.install_quietly();
-                // (It is still here: the app is ending, or somebody else is at it.)
-                std::thread::sleep(QUIET_POLL);
-            }
-            Step::Sleep(time) => std::thread::sleep(time),
-        }
+        };
     }
 }
 
-/// What is going on now. The log shows why an update waits whenever that changes.
-fn moment(app: &AppHandle, last: &mut Option<overlay::Moment>) -> overlay::Moment {
-    let moment = app.state::<Overlays>().moment();
-    if last.is_none_or(|l| (l.full_screen, l.paused, l.locked, l.asleep) != (moment.full_screen, moment.paused, moment.locked, moment.asleep)) {
-        log(app, json!({ "kind": "update", "event": "waiting", "moment": moment }));
+enum Look {
+    /// This is the newest version.
+    Newest,
+    /// A newer one is downloaded and verified.
+    Ready,
+    Failed,
+}
+
+fn look(app: &AppHandle) -> Look {
+    let updater = match updater(app) {
+        Ok(updater) => updater,
+        Err(e) => return failed(app, "check", &e),
+    };
+    let version = app.package_info().version.to_string();
+    let update = match tauri::async_runtime::block_on(updater.check()) {
+        Ok(Some(update)) => update,
+        Ok(None) => {
+            log(app, json!({ "kind": "update", "event": "newest", "version": version }));
+            return Look::Newest;
+        }
+        Err(e) => return failed(app, "check", &e),
+    };
+    log(app, json!({ "kind": "update", "event": "found", "version": update.version, "current": version }));
+    // `download` checks the signature before it returns the bytes.
+    let bytes = match tauri::async_runtime::block_on(update.download(|_, _| {}, || {})) {
+        Ok(bytes) => bytes,
+        Err(e) if refused(&e) => return failed(app, "refused", &e),
+        Err(e) => return failed(app, "download", &e),
+    };
+    let new = update.version.clone();
+    log(app, json!({ "kind": "update", "event": "ready", "version": new, "bytes": bytes.len() }));
+    *app.state::<Updates>().ready() = Some(Ready { update, bytes });
+    tray::offer_update(app, &new);
+    Look::Ready
+}
+
+fn updater(app: &AppHandle) -> Result<Updater, Error> {
+    let saver = app.clone();
+    app.updater_builder()
+        .timeout(TIMEOUT)
+        // The plugin exits the app right after starting the installer: save first (only save, so the
+        // settings keep working if the installer can't start).
+        .on_before_exit(move || crate::save_all(&saver))
+        .build()
+}
+
+/// Waits until the ready update is installed (the app ends) or gone (its install failed).
+fn wait_for_quiet(app: &AppHandle) {
+    let updates = app.state::<Updates>();
+    let mut last: Option<Moment> = None;
+    while updates.ready().is_some() {
+        std::thread::sleep(QUIET_POLL);
+        let moment = app.state::<Overlays>().moment();
+        if is_quiet(&moment, updates.quiet) {
+            install(app, When::Quiet);
+            continue;
+        }
+        // The log shows why it waits whenever that changes.
+        if last.is_none_or(|l| (l.full_screen, l.paused, l.locked, l.asleep) != (moment.full_screen, moment.paused, moment.locked, moment.asleep)) {
+            log(app, json!({ "kind": "update", "event": "waiting", "moment": moment }));
+        }
+        last = Some(moment);
     }
-    *last = Some(moment);
-    moment
 }
 
 /// On Windows the plugin leaves every installer it started in a folder of its own in the
@@ -462,6 +315,11 @@ fn refused(e: &Error) -> bool {
     )
 }
 
+fn failed(app: &AppHandle, event: &str, e: &Error) -> Look {
+    report(app, json!({ "kind": "update", "event": event, "problem": e.to_string() }));
+    Look::Failed
+}
+
 fn log(app: &AppHandle, entry: Value) {
     app.state::<Overlays>().logger()(entry);
 }
@@ -476,89 +334,24 @@ fn report(app: &AppHandle, entry: Value) {
 mod tests {
     use super::*;
 
-    use crate::overlay::Moment;
-
     fn moment(idle_s: u64) -> Moment {
         Moment { idle_ms: idle_s * 1000, ..Moment::default() }
     }
 
     #[test]
-    fn a_start_is_good_only_when_the_app_answers_after_its_time() {
-        for (answers, good) in [(true, true), (false, false)] {
-            let (mut asked, mut was) = (false, false);
-            good_after(Duration::ZERO, |answer| {
-                asked = true;
-                if answers {
-                    answer();
-                }
-                Ok(())
-            }, || was = true);
-            assert_eq!((asked, was), (true, good));
-        }
-    }
-
-    #[test]
-    fn a_main_thread_that_hangs_never_answers() {
-        assert!(main_thread_answers(|answer| {
-            answer();
-            Ok(())
-        }));
-        assert!(!main_thread_answers(|answer| {
-            drop(answer);
-            Ok(())
-        }), "the app ended before it came to it");
-        // What it is asked waits as long as the thread hangs, and so does whoever asks.
-        let (hangs, thread) = mpsc::channel();
-        let (said, says) = mpsc::channel();
-        std::thread::spawn(move || {
-            let _ = said.send(main_thread_answers(|answer| {
-                let _ = hangs.send(answer);
-                Ok(())
-            }));
-        });
-        let answer = thread.recv().unwrap();
-        assert!(says.recv_timeout(Duration::from_millis(100)).is_err(), "it still hangs");
-        answer();
-        assert_eq!(says.recv_timeout(Duration::from_secs(10)), Ok(true));
-    }
-
-    #[test]
-    fn the_thread_goes_on_looking_while_an_update_waits() {
-        let hour = Duration::from_secs(3600);
-        assert_eq!(next_step(hour, false, None, false), Step::Sleep(hour));
-        assert_eq!(next_step(hour, false, Some(true), false), Step::Sleep(QUIET_POLL), "somebody is there");
-        assert_eq!(next_step(hour, false, Some(true), true), Step::Install);
-        for (failed, waits, quiet) in [(false, None, false), (false, Some(true), false), (false, Some(true), true), (true, Some(false), true)] {
-            assert_eq!(next_step(Duration::ZERO, failed, waits, quiet), Step::Look, "due, whatever waits");
-        }
-        let soon = Duration::from_secs(3);
-        assert_eq!(next_step(soon, false, Some(true), false), Step::Sleep(soon), "never past the next look");
-    }
-
-    #[test]
-    fn at_a_quiet_moment_an_old_download_is_asked_for_again_first() {
-        let hour = Duration::from_secs(3600);
-        assert_eq!(next_step(hour, false, Some(false), true), Step::Look);
-        assert_eq!(next_step(hour, true, Some(false), true), Step::Sleep(QUIET_POLL), "offline: not every few seconds");
-        assert_eq!(next_step(hour, false, Some(false), false), Step::Sleep(QUIET_POLL));
-    }
-
-    #[test]
     fn quiet_only_while_nobody_is_there() {
         let quiet = Duration::from_secs(300);
-        assert!(is_quiet(&moment(300), false, quiet));
-        assert!(is_quiet(&moment(3600), false, quiet));
-        assert!(!is_quiet(&moment(299), false, quiet), "not idle long enough");
-        assert!(!is_quiet(&Moment { full_screen: true, ..moment(3600) }, false, quiet), "something is full screen");
-        assert!(is_quiet(&Moment { full_screen: true, over_full_screen: true, ..moment(3600) }, false, quiet), "the companions stay over it");
-        assert!(is_quiet(&Moment { over_full_screen: true, ..moment(3600) }, false, quiet));
-        assert!(!is_quiet(&Moment { full_screen: true, over_full_screen: true, ..moment(10) }, false, quiet), "still only while nobody is there");
-        assert!(!is_quiet(&Moment { paused: true, ..moment(3600) }, false, quiet), "the user paused them");
-        assert!(!is_quiet(&Moment { locked: true, ..moment(3600) }, false, quiet), "locked");
-        assert!(!is_quiet(&Moment { asleep: true, ..moment(3600) }, false, quiet), "going to sleep");
-        assert!(is_quiet(&moment(0), false, Duration::ZERO), "a zero quiet time (tests) installs at once");
-        assert!(!is_quiet(&moment(3600), true, quiet), "the settings are open, maybe with a name half typed");
-        assert!(!is_quiet(&moment(0), true, Duration::ZERO));
+        assert!(is_quiet(&moment(300), quiet));
+        assert!(is_quiet(&moment(3600), quiet));
+        assert!(!is_quiet(&moment(299), quiet), "not idle long enough");
+        assert!(!is_quiet(&Moment { full_screen: true, ..moment(3600) }, quiet), "something is full screen");
+        assert!(is_quiet(&Moment { full_screen: true, over_full_screen: true, ..moment(3600) }, quiet), "the companions stay over it");
+        assert!(is_quiet(&Moment { over_full_screen: true, ..moment(3600) }, quiet));
+        assert!(!is_quiet(&Moment { full_screen: true, over_full_screen: true, ..moment(10) }, quiet), "still only while nobody is there");
+        assert!(!is_quiet(&Moment { paused: true, ..moment(3600) }, quiet), "the user paused them");
+        assert!(!is_quiet(&Moment { locked: true, ..moment(3600) }, quiet), "locked");
+        assert!(!is_quiet(&Moment { asleep: true, ..moment(3600) }, quiet), "going to sleep");
+        assert!(is_quiet(&moment(0), Duration::ZERO), "a zero quiet time (tests) installs at once");
     }
 
     #[test]

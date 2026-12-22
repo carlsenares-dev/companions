@@ -103,25 +103,6 @@ pub fn show_behind(window: &WebviewWindow) {
     }
 }
 
-/// Brings an ordinary window of ours in front of every app's, also while ours isn't the active one (then without
-/// the keyboard). Main thread only.
-pub fn show_in_front(window: &WebviewWindow) {
-    if let Some(ns) = ns_window(window) {
-        ns.orderFrontRegardless();
-    }
-}
-
-/// The same for one that may be minimized. macOS shows it on its own Space and leaves everyone on theirs, so what
-/// is in front there (`_behind`) doesn't matter. Main thread only.
-pub fn raise_quietly(window: &WebviewWindow, _behind: Option<u64>) {
-    if let Some(ns) = ns_window(window) {
-        if ns.isMiniaturized() {
-            ns.deminiaturize(None);
-        }
-        ns.orderFrontRegardless();
-    }
-}
-
 /// Runs `f` with the overlay's window on the main thread, without waiting for it (at once when
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {

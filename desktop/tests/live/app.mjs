@@ -46,12 +46,6 @@ export function startApp({ program, folder, settings = null, env = {}, flags = '
     settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,
     // The companions somebody made whose files are there: [{ id, name, looks }, or { id, problem }].
     made: () => madeIn(path.join(config, 'made')),
-    // Until it's taken back the app can save no companion: something is where it writes their files first (TEMPORARY
-    // in src-tauri/src/made.rs).
-    refuseCompanions(on) {
-      const inTheWay = path.join(config, 'made', 'saving.tmp');
-      if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
-    },
     cpuSeconds: () => cpuSeconds(child.pid, before),
     async end() {
       if (app.exit) return;

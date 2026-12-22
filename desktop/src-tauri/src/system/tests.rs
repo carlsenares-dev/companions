@@ -492,16 +492,3 @@ fn spots_keep_out_of_a_cutout_like_window_tops() {
     // The window's own top is cut too (a point of room under the notch).
     assert_eq!(get("win:2a:1:top"), Some((665.0, 850.0, Some(1.0), None, None)));
 }
-
-#[test]
-fn the_full_screen_window_in_use_is_the_one_with_the_keyboard_that_fills_its_screen() {
-    let video = win(1, 2, Rect::new(-1920, 120, 0, 1200));
-    let mut snap = two_monitors(vec![video, win(2, 1, Rect::new(100, 100, 900, 700))]);
-    assert_eq!(snap.full_screen_in_use(), None, "nothing has the keyboard");
-    snap.foreground = Some(1);
-    assert_eq!(snap.full_screen_in_use(), None, "as big as its screen, but not full screen (maximized)");
-    snap.fullscreen = vec![LAPTOP.into()];
-    assert_eq!(snap.full_screen_in_use(), Some(1));
-    snap.foreground = Some(2);
-    assert_eq!(snap.full_screen_in_use(), None, "someone works on the other screen meanwhile");
-}

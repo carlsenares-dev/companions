@@ -33,6 +33,7 @@
 // variant of that color: '^' the top row, '_' the bottom row, '~' the darker back side, '+' a
 // tint that stands out from it (lighter, or darker on very light colors).
 
+import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
 import { mixHex, hslToHex, lightness, ramp } from './color.js';
 import * as fx from './particles.js';
@@ -100,14 +101,13 @@ function letterCounts(art) {
 function paletteOf(design) {
   const body = design.body;
   if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set() };
-  const limbs = { arms: body.arms?.color, hands: body.arms?.hand, legs: body.legs?.color, feet: body.legs?.foot };
-  const colors = { ...body.palette, ...Object.fromEntries(Object.entries(limbs).filter(([, c]) => c)) };
+  const colors = { ...body.palette, ...limbColors(body) };
   // (Everything erased, in an editor: its first color counts as the main one, or a gray.)
   const main = body.main || [...letterCounts(body.art)].sort((a, b) => b[1] - a[1])[0]?.[0] || Object.keys(colors)[0] || 'main';
   colors[main] ??= '#808080';
-  const keep = new Set(body.keep || []);
-  if (body.paint) for (const k of Object.keys(colors)) if (!body.paint.includes(k)) keep.add(k);
-  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: body.tones || {}, keep };
+  const keep = new Set(body.keep || []), named = (list, k) => list.includes(k) || list.includes(RIGHT_COLORS[k]);
+  for (const k of Object.keys(colors)) if (named(body.keep || [], k) || (body.paint && !named(body.paint, k))) keep.add(k);
+  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep };
 }
 
 // How much of the drawing each color covers, largest first: [[color, share], ...]. For swatches.
@@ -193,7 +193,7 @@ export function evilLook(design, look) {
     const own = design.evil || {}, eyes = design.body.eyes || {}, pal = paletteOf(design).colors;
     const drawn = eyes.style === 'none' ? Object.keys(eyes.closed || {}).filter(k => pal[k]) : [];
     const light = Math.max(0, ...drawn.map(k => lightness(pal[k])));
-    const colors = { ...Object.fromEntries(drawn.map(k => [k, lightness(pal[k]) > light - 0.05 ? EVIL.white : EVIL.iris])), ...own.colors };
+    const colors = { ...Object.fromEntries(drawn.map(k => [k, lightness(pal[k]) > light - 0.05 ? EVIL.white : EVIL.iris])), ...forBoth(own.colors) };
     const notch = design.body.kind !== 'art';                // Clawd's one-pixel eyes: two pixels, glowing
     const base = look.color;
     evilLooks.set(look, { ...look, eyes: { ...look.eyes, ...EVIL, ...(notch ? { iris: '#FF2020', glow: '#FFB8B8' } : {}), ...own.eyes },
@@ -225,7 +225,7 @@ function makeLook(design, key) {
     for (const [k, hex] of Object.entries(pal.colors)) colors[k] = hex === pal.colors[main] ? skin.color : tones.at(at.get(hex));
   } else Object.assign(colors, pal.colors);
   for (const k of pal.keep) colors[k] = pal.colors[k];
-  Object.assign(colors, own?.colors);
+  Object.assign(colors, forBoth(own?.colors));
   // Rainbow and aurora keep each color's place in light and dark too, as an offset from its middle lightness.
   const kind = own?.fx || skin.fx || null;
   const rainbowAt = kind === 'rainbow' || kind === 'aurora' ? place(design, 0.6) : null;
@@ -266,11 +266,14 @@ function makeLook(design, key) {
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
       const k = tag.slice(1 + role.length);
-      p = { role, key: k === 'main' ? main : k };
+      p = { role, key: k === 'main' ? main : RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : k };   // (a right arm only its skin has)
       tags.set(tag, p);
     }
     return p;
   };
+
+  // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
+  look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
   look.color = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
@@ -325,7 +328,7 @@ function makeLook(design, key) {
       const t = now / 1000, v = Math.sin((c + r) * 0.75 - t * 4) + Math.sin(c * 0.5 - r * 0.35 + t * 1.7);
       if (v > 0.9) return v > 1.55 ? '#D2F0FF' : '#5FB2FF';
     }
-    if (role !== '~' && kind === 'matrix' && k !== 'arms' && k !== 'legs') {   // the code runs on the body, not the limbs
+    if (role !== '~' && kind === 'matrix' && k !== 'arms' && k !== 'armsR' && k !== 'legs') {   // the code runs on the body, not the limbs
       const rain = matrixRain(c, r, now);
       if (rain) return rain;
     }
@@ -334,7 +337,7 @@ function makeLook(design, key) {
   // See-through parts ("opacity": { "X": 0.63 } in its body) are drawn
   // that opaque, in whatever color the skin gives them. Its own skin can say otherwise
   // ("opacity": {} in the skin: all solid).
-  const opacity = own?.opacity || design.body.opacity;
+  const opacity = forBoth(own?.opacity || design.body.opacity);
   if (opacity) {
     const solid = look.color;
     look.color = (tag, c, r, now) => {

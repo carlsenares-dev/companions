@@ -20,6 +20,7 @@
 // before, or taken away; one after the other for each companion. A file whose design it already shows changes
 // nothing. One that can't be read or shown is left out, and problems() names it; the others go on.
 import { applyPlan } from '../engine/plans.js';
+import { withPlays } from '../engine/plays.js';
 import { isMadeId, readMade, writeMade } from '../engine/made-file.js';
 
 export const MOST_MADE = 50;                                    // companions of their own a person can have
@@ -56,7 +57,7 @@ export function bindMade(runtime, host) {
       try { runtime.removeDesign(id); } catch (e) { if (all[id]) throw e; }   // (it isn't there: fine)
       return !all[id];
     }
-    const whole = applyPlan(design), shown = () => !!all[id] && same(all[id].design, whole);
+    const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(all[id].design, whole);
     if (!shown()) await (all[id] ? runtime.replaceDesign(id, whole) : runtime.addDesign(whole));
     return shown();
   }
@@ -67,11 +68,13 @@ export function bindMade(runtime, host) {
     } catch (error) { unshown.set(id, error); }
   }
 
+  // Whatever goes wrong with one file stays with that one: the files after it are read.
+  const readOne = (id, text) => { try { return readMade(text, { id, source: true }); } catch { return { problem: 'refused' }; } };
   // The only way in for what the host keeps.
   function hear({ id, rev, text }) {
     const was = known.get(id);
     if (!(rev > (was?.rev ?? listed))) return;
-    const read = text === null ? { design: null } : isMadeId(id) ? readMade(text, { id, source: true }) : { problem: 'refused' };
+    const read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
     if (read.problem) known.set(id, { ...(was ?? { text, design: null }), rev, locked: read.problem !== 'damaged', problem: read.problem });
     else {
       known.set(id, { rev, text, design: read.design, source: read.source ?? null, locked: !!read.locked });

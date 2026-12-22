@@ -1,9 +1,10 @@
 # Runs started by hand (Actions > Long random runs > Run workflow). Three kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment (tools/soak/), and people's own
-# companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs).
-# They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
-# plays the same runs, so another one each time finds more.
+# companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs), and
+# where everyone takes clicks, also companions made by chance (tools/clickable.test.mjs). They look for what stays
+# behind; a finding makes the job red, and its log says how to play it again. The same seed plays the same runs, so
+# another one each time finds more.
 #
 # settings: a measurement, not a check (desktop/tests/live/answers.mjs): how fast the settings window answers a click
 # on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
@@ -81,6 +82,8 @@ jobs:
             run: MADE_HOST=kept MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
           - name: Own companions, in the app
             run: MADE_HOST=desktop MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
+          - name: Where they take clicks
+            run: CLICKS=600 CLICKS_START="${SEED}001" node --test tools/clickable.test.mjs
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

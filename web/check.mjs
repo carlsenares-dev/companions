@@ -175,6 +175,21 @@ const regions = page => page.eval('return Companions.regions();');
 const sameSpot = (r, b) => !!r && !!b && Math.abs(r.y + r.height - (b.y + b.height)) < 7
   && Math.abs(r.x + r.width / 2 - (b.x + b.width / 2)) < 12;
 const center = r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+// Points in a companion's region, as the page itself finds them: `on` is one that takes clicks for the companion, the
+// nearest to `near` (its middle), `beside` one in its box, as far in as there is, that is the page's own.
+const pointsOf = async (page, r, near = center(r)) => {
+  const { on, beside } = await page.eval(`const r = ${JSON.stringify(r)}, near = ${JSON.stringify(near)}, overlay = document.querySelector('companions-overlay');
+    let on = null, beside = null;
+    for (let y = Math.max(1, r.y + 1); y < Math.min(innerHeight, r.y + r.height); y += 2) for (let x = Math.max(1, r.x + 1); x < Math.min(innerWidth, r.x + r.width); x += 2) {
+      const target = document.elementFromPoint(x, y) === overlay && overlay.shadowRoot.elementFromPoint(x, y), far = Math.hypot(x - near.x, y - near.y), own = target && target.className === 'target';
+      if (own && Math.abs(target.getBoundingClientRect().x - r.x) < 1 && !(on?.far <= far)) on = { x, y, far };
+      const inside = Math.min(x - r.x, r.x + r.width - x, y - r.y, r.y + r.height - y);
+      if (!own && !(beside?.inside >= inside)) beside = { x, y, inside };
+    }
+    return { on, beside };`);
+  return { on: on && { x: on.x, y: on.y }, beside: beside && { x: beside.x, y: beside.y } };
+};
+const onBody = async (page, r, near) => (await pointsOf(page, r, near)).on ?? center(r);
 const focusedExpr = `let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a;`;
 async function settled(page, ms = 4000) {             // regions that stay put for a moment
   const end = Date.now() + ms;
@@ -299,7 +314,7 @@ try {
     const clawd = list.find(r => r.id === 'clawd');
     await page.eval("window.__companionClicks = []; window.__offClick = Companions.on('click', event => window.__companionClicks.push(event));");
     // Pick it up and let go of it over the page button: the release lands on the button too.
-    await drag(page, center(clawd), { x: button.x, y: button.b - 10 });
+    await drag(page, await onBody(page, clawd), { x: button.x, y: button.b - 10 });
     list = await settled(page);
     const moved = list.find(r => r.id === 'clawd');
     check(moved && Math.abs(center(moved).x - button.x) < 40 && Math.hypot(center(moved).x - center(clawd).x, center(moved).y - center(clawd).y) > 40,
@@ -308,7 +323,7 @@ try {
     check(clicks === 0, 'bundle: releasing a dragged companion over a button does not click it', `clicks ${clicks}`);
     check(await page.eval('return window.__companionClicks.length === 0;'), 'click: dragging a companion does not fire click');
     // (Still puts it on the button's top: the lowest part of its region reaches over the button.)
-    const on = { x: center(moved).x, y: Math.min(button.b - 4, moved.y + moved.height - 2) };
+    const on = await onBody(page, moved, { x: center(moved).x, y: Math.min(button.b - 4, moved.y + moved.height - 2) });
     await click(page, on);
     await sleep(300);
     clicks = await page.eval('return window.pageClicks.under;');
@@ -530,8 +545,9 @@ try {
         return { id: r.id, feet: r.y + r.height - 4, middle: r.x + r.width / 2,
           y: spot?.y, x: spot && spot.x1 + (spot.x2 - spot.x1) * choice.at };
       }); world.destroy(); return out;`);
-    // (The middle of what it draws moves with the way it faces: Ares's spear and shield stick out to one side.)
-    check(placed.length === 2 && placed.every(r => Math.abs(r.feet - r.y) < 8 && Math.abs(r.middle - r.x) < 16),
+    // (The middle of what it draws moves with the way it faces: Ares's spear and shield stick out to one side. And what
+    // takes clicks ends up to one of its squares, 4 pixels, lower than its feet.)
+    check(placed.length === 2 && placed.every(r => Math.abs(r.feet - r.y) < 12 && Math.abs(r.middle - r.x) < 16),
       `${label}: starts above heading ink and on the box, near at`, JSON.stringify(placed));
     // The color behind a point (colorAt, the octopus's camouflage): a box's own, through text in it, a
     // see-through one mixed over the page, none for a gradient, and behind a companion the page's.
@@ -743,7 +759,8 @@ try {
     await free();
     await page.eval("Companions.hold('clawd');");
     const me = (await regions(page)).find(r => r.id === 'clawd');
-    await drag(page, center(me), { x: center(me).x + 80, y: center(me).y - 60 });
+    const grip = await onBody(page, me);
+    await drag(page, grip, { x: grip.x + 80, y: grip.y - 60 });
     await sleep(200);
     const afterDrag = await onHold();
     await free();
@@ -854,6 +871,36 @@ try {
     await page.close();
   }
 
+  // ---------- the empty corners around a companion are the page's ----------
+  for (const touching of [false, true]) {
+    const label = touching ? 'corner, touch' : 'corner';
+    const page = await openPage('/web/test/bundle.html?manual', { ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false, motion: 'still' } });
+    await page.waitFor('return window.Companions && Companions.regions().length === 1;');
+    await page.eval(`window.__clicks = { page: 0, companion: 0 }; Companions.on('click', () => { window.__clicks.companion++; });
+      addEventListener('click', e => { if (e.target.localName !== 'companions-overlay') window.__clicks.page++; }, true);`);
+    const [me] = await settled(page), { on, beside } = await pointsOf(page, me);
+    check(on && beside, `${label}: its region has room beside it`, JSON.stringify({ me, on, beside }));
+    if (on && beside) {
+      await (touching ? tap : click)(page, beside);
+      await sleep(200);
+      let got = await page.eval('return window.__clicks;');
+      check(got.page === 1 && got.companion === 0, `${label}: a click there is the page's`, JSON.stringify(got));
+      await (touching ? tap : click)(page, on);
+      await sleep(200);
+      got = await page.eval('return window.__clicks;');
+      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got));
+      if (touching) {
+        const [now] = await settled(page), at = (await pointsOf(page, now)).beside, before = await page.eval('return scrollY;');
+        await swipe(page, at, { x: at.x, y: at.y - 200 });
+        await sleep(300);
+        const after = await page.eval('return scrollY;');
+        check(after - before > 100, `${label}: a swipe from there scrolls the page`, `${before} to ${after}`);
+      }
+    }
+    reportLogs(page, label);
+    await page.close();
+  }
+
   // ---------- a phone ----------
   {
     const page = await openPage('/web/test/bundle.html', { width: 390, height: 844, dpr: 3, mobile: true, touch: true });
@@ -870,7 +917,7 @@ try {
     const scrolled = await page.eval('return scrollY;');
     await page.waitFor('return Companions.regions().length === 1;', 5000);   // back in view once the page is quiet (Still)
     const [me] = await settled(page);
-    const from = center(me);
+    const from = await onBody(page, me);
     const to = { x: from.x + (from.x < 195 ? 120 : -120), y: from.y + (from.y < 422 ? 260 : -260) };   // (away from the end it is near: past that, its own spot is the nearest)
     await swipe(page, from, to);                             // let go elsewhere: the nearest spot
     await sleep(300);
@@ -880,7 +927,7 @@ try {
     check(scrolled > 50 && held === scrolled, 'phone: touching a companion holds it instead of scrolling the page', `scroll ${scrolled} then ${held}`);
     check(moved && JSON.stringify(moved) !== JSON.stringify(me), 'phone: a touch drag moves the companion', `${JSON.stringify(me)} to ${JSON.stringify(moved)}, let go at ${Math.round(to.x)},${Math.round(to.y)}`);
     check(await page.eval('return window.__companionClicks.length === 0;'), 'click: a touch drag does not fire click');
-    await tap(page, center(moved));
+    await tap(page, await onBody(page, moved));
     check(await page.eval("return JSON.stringify(window.__companionClicks) === JSON.stringify([{ id: 'clawd' }]);"), 'click: tapping a companion fires once with its id');
     await page.eval("Companions.setOptions({ motion: 'moving' });");
     await page.eval("document.getElementById('field').focus();");
@@ -1009,7 +1056,7 @@ try {
       [...w.moves.slice(0, 3).map(m => `${m.id} moved ${m.dx.toFixed(1)},${m.dy.toFixed(1)}`), ...w.covering.slice(0, 3).map(c => `${c.id} over ${c.covers}`)].join('; '));
     await page.shot('still-switch-portfolio-1280');
     // Picked up and let go over the page: placed at the nearest spot at once, without falling.
-    const list = await regions(page), me = list[0], from = center(me), to = { x: 640, y: 120 };
+    const list = await regions(page), me = list[0], from = await onBody(page, me), to = { x: 640, y: 120 };
     await mouse(page, 'mouseMoved', from.x, from.y, { button: 'none', buttons: 0 });
     await mouse(page, 'mousePressed', from.x, from.y, { buttons: 1 });
     for (let i = 1; i <= 15; i++) { await mouse(page, 'mouseMoved', from.x + (to.x - from.x) * i / 15, from.y + (to.y - from.y) * i / 15, { buttons: 1 }); await sleep(16); }

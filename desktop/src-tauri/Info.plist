@@ -6,20 +6,5 @@
 	<!-- A menu bar app: no Dock icon and no menu bar of its own, from the first moment. -->
 	<key>LSUIElement</key>
 	<true/>
-	<!-- The app's languages. What macOS writes for the app is in one of them then, and not always in English: the
-	     window to choose a file, the right-click menu in text, the About window, what it adds to the app's menu. -->
-	<key>CFBundleLocalizations</key>
-	<array>
-		<string>en</string>
-		<string>de</string>
-		<string>es</string>
-		<string>fr</string>
-		<string>it</string>
-		<string>ja</string>
-		<string>ko</string>
-		<string>pt-BR</string>
-		<string>ru</string>
-		<string>zh-Hans</string>
-	</array>
 </dict>
 </plist>

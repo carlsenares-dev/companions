@@ -1,19 +1,17 @@
 // The updater's latest.json for a release: the version, and for each system the file it downloads
 // and that file's signature. Installed copies read it from the latest release (updater.rs).
 //
-//   node scripts/latest-json.mjs <folder> <download URL> [--config <file>]
+//   node scripts/latest-json.mjs <folder> <download URL>
 //
-// writes <folder>/latest.json and prints it. The folder holds each system's update with its signature
-// (`<file>.sig`) beside it; the download URL is where the release's files are, such as
-// https://github.com/carlsenares-dev/companions/releases/download/v0.2.0. Each update is checked as
-// an installed copy will check it (verify-update.mjs): unless every one passes, nothing is written
-// and the exit code is 1. --config: a trial's configuration (release-files.mjs).
+// prints it. The folder holds the release's updater signatures (`<file>.sig`, as `tauri build`
+// writes them next to each file); the download URL is where the release's files are, such as
+// https://github.com/carlsenares-dev/companions/releases/download/v0.2.0. The release workflow runs
+// it once, after every system's build is attached, so one file lists them all.
 
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { appConfig, command, options } from './release-files.mjs';
-import { verifyUpdate } from './verify-update.mjs';
 import { currentVersion } from './version.mjs';
 
 // Which file each system downloads, by how its name ends, and the updater's names for the
@@ -24,63 +22,53 @@ export const SYSTEMS = [
   { name: 'macOS', file: '_universal.app.tar.gz', targets: ['darwin-aarch64', 'darwin-x86_64'] },
 ];
 
-/** latest.json's text, as it is written. */
-export const asText = (manifest) => `${JSON.stringify(manifest, null, 2)}\n`;
+/**
+ * The version a signature was made for: `tauri build` writes it into the signed ("trusted")
+ * comment, `timestamp:<t>\tfile:<name>\tversion:<v>`, read the way the updater plugin reads it.
+ */
+export function signedVersion(signature) {
+  const text = Buffer.from(signature.trim(), 'base64').toString('utf8');
+  const comment = text.split('\n').find((line) => line.startsWith('trusted comment: '));
+  const field = comment?.slice('trusted comment: '.length).split('\t').find((f) => f.startsWith('version:'));
+  return field?.slice('version:'.length);
+}
 
 /**
- * latest.json as an object. `files` maps the name of each file that has a signature to
- * `{ data, signature }`: its bytes and its `.sig` text. Every system needs exactly one file of this
- * version, signed with the key whose public half is `pubkey`, over these bytes, for this version:
- * installed copies refuse anything else, so a mistake here would stop every update.
+ * latest.json as an object. `signatures` maps each signed file's name to its `.sig` text. Every
+ * system needs exactly one file of this version, signed for this version: installed copies refuse
+ * anything else, so a mistake here would stop every update.
  */
-export function latestJson({ version, url, files, pubkey, date = new Date() }) {
+export function latestJson({ version, url, signatures, date = new Date() }) {
   const platforms = {};
   for (const system of SYSTEMS) {
-    const names = Object.keys(files).filter((name) => name.endsWith(system.file));
-    if (names.length !== 1) {
-      throw new Error(`${system.name}: expected one signed *${system.file}, found ${names.length} (${names.join(', ') || 'none'})`);
+    const files = Object.keys(signatures).filter((name) => name.endsWith(system.file));
+    if (files.length !== 1) {
+      throw new Error(`${system.name}: expected one signed *${system.file}, found ${files.length} (${files.join(', ') || 'none'})`);
     }
-    const [name] = names;
-    if (!name.includes(`_${version}_`)) throw new Error(`${system.name}: ${name} is not version ${version}`);
-    const signature = files[name].signature.trim();
-    try {
-      verifyUpdate({ data: files[name].data, signature, pubkey, version });
-    } catch (e) {
-      throw new Error(`${system.name}: installed copies would refuse ${name}: ${e.message}`);
-    }
+    const [file] = files;
+    if (!file.includes(`_${version}_`)) throw new Error(`${system.name}: ${file} is not version ${version}`);
+    const signature = signatures[file].trim();
+    const signed = signedVersion(signature);
+    if (signed !== version) throw new Error(`${system.name}: ${file} was signed for version ${signed ?? '(none)'}, not ${version}`);
     for (const target of system.targets) {
-      platforms[target] = { signature, url: `${url.replace(/\/+$/, '')}/${encodeURIComponent(name)}` };
+      platforms[target] = { signature, url: `${url.replace(/\/+$/, '')}/${encodeURIComponent(file)}` };
     }
   }
   return { version, pub_date: date.toISOString(), platforms };
 }
 
-/** The files in `folder` that have a signature beside them, as `latestJson` takes them. */
-export function signedFiles(folder) {
-  return Object.fromEntries(
-    readdirSync(folder)
-      .filter((name) => name.endsWith('.sig'))
-      .map((sig) => {
-        const name = sig.slice(0, -'.sig'.length);
-        return [name, { data: readFileSync(join(folder, name)), signature: readFileSync(join(folder, sig), 'utf8') }];
-      }),
-  );
-}
-
-/** Writes `<folder>/latest.json` for the updates in it, and returns its text. */
-export function writeLatestJson(folder, { version, url, pubkey, date }) {
-  const text = asText(latestJson({ version, url, files: signedFiles(folder), pubkey, date }));
-  // (An old one here would belong to other files.)
-  writeFileSync(join(folder, 'latest.json'), text, { flag: 'wx' });
-  return text;
-}
-
-await command(import.meta.url, (argv) => {
-  const { args, config } = options(argv, ['config']);
-  const [folder, url] = args;
-  if (!folder || !url || args.length > 2) {
-    throw new Error('usage: node scripts/latest-json.mjs <folder with the updates and their .sig files> <download URL> [--config <file>]');
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const [folder, url] = process.argv.slice(2);
+    if (!folder || !url) throw new Error('usage: node scripts/latest-json.mjs <folder with the .sig files> <download URL>');
+    const signatures = Object.fromEntries(
+      readdirSync(folder)
+        .filter((name) => name.endsWith('.sig'))
+        .map((name) => [name.slice(0, -'.sig'.length), readFileSync(join(folder, name), 'utf8')]),
+    );
+    console.log(JSON.stringify(latestJson({ version: currentVersion(), url, signatures }), null, 2));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
   }
-  const { pubkey } = appConfig(config);
-  process.stdout.write(writeLatestJson(folder, { version: currentVersion(), url, pubkey }));
-});
+}
