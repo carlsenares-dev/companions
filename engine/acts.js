@@ -602,13 +602,16 @@ export async function comeOut(g) {
 
 // ---------- living on its own ----------
 export const SLEEP_AFTER = 45000;
+// While it snows there is something to watch: only as long as flakes really fall (engine/weather/), not while the snow lies.
+export const SLEEP_AFTER_IN_SNOW = 5 * 60000;
+const sleepAfter = () => (hooks.weather?.falling() ? SLEEP_AFTER_IN_SNOW : SLEEP_AFTER);
 
 // Resting between things: now and then a little move (a look around, lounging, the cool lean,
 // one of its own things), less often the calmer the person wants it: its own level, or everyone's
 // (activityOf in activity.js). It ends early when it's time for a nap; one that takes none rests on.
 async function dwell(ms, g, state) {
   const me = g.me, start = clockNow();
-  while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !restless(me) && !(state.idleFor() >= SLEEP_AFTER && can(me, 'nap'))) {
+  while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !restless(me) && !(state.idleFor() >= sleepAfter() && can(me, 'nap'))) {
     const r = Math.random(), a = me.anchor, level = activityOf(me);
     if (r < 0.25) await lookAround(g);
     else if (r < 0.36 && a?.rest === 'sit' && a.ledge.kind !== 'text' && can(me, 'lounge')) { a.rest = 'lounge'; applyRest(me, a); }
@@ -618,6 +621,9 @@ async function dwell(ms, g, state) {
     // Meanwhile the pointer may invite it to play (pointer.js), if it plays with the pointer.
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end;) {
       if (pointerCalls(me)) { me.idle = false; await playWithPointer(g); me.idle = true; break; }
+      // And in a shower's first minute there is a moment in which it notices the snow (engine/weather/moves.js).
+      const noticed = hooks.weather?.notice(me);
+      if (noticed) { me.idle = false; await noticed(g); me.idle = true; break; }
       await tick(g);
     }
   }
@@ -644,9 +650,9 @@ export async function aliveLoop(g, state) {
     await dwell(rand(4000, 9000) * after, g, state);
     me.idle = false;
     // (Not on a part of the floor with something under it: it moves on first.)
-    if (state.idleFor() >= SLEEP_AFTER && can(me, 'nap') && !restless(me)) {
+    if (state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
       if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // up in the air (wander.js): down onto something first
-      await sleep(g, () => state.wakeUp(me)); after = 1; continue;
+      await nap(g, state); after = 1; continue;
     }
     if (me.lost || restless(me)) {
       me.lost = false;
@@ -660,6 +666,15 @@ export async function aliveLoop(g, state) {
     await act(g);
     after = big;
   }
+}
+
+// The nap it takes by itself when nobody has been at the computer for a while. `napping` tells that one from any other
+// sleep (dozing off for a moment, a Show me's), so that the weather wakes only this one, by the same request a click
+// makes. A request goes with its nap, however that ends: the next one isn't cut short by it.
+async function nap(g, state) {
+  const { me } = g;
+  me.napping = true;
+  try { await sleep(g, () => state.wakeUp(me)); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // Staying where it is: a companion at Still (its own last behavior level, activity.js), and one

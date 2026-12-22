@@ -90,6 +90,10 @@ export function discoverLedges() {
   return list;
 }
 export const windowList = () => current.occluders || [];
+// The surfaces and the floor as the last refreshWorld() found them: { surfaces: [{ id, ownerId, kind, x1, x2, y, ... }], floor: { x1, x2, y } }.
+// For whoever looks through all of them whenever something changed and keeps none (the snow, engine/weather/): no handles are
+// made, so a surface that is gone is forgotten, and the host isn't asked for another snapshot.
+export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding), floor: FLOOR.geom() });
 const zOf = ownerId => windowList().find(w => w.id === ownerId)?.z ?? -Infinity;
 // The floor is behind every window unless the host says what it lies on (a desktop taskbar).
 const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
