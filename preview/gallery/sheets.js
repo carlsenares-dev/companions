@@ -139,18 +139,14 @@ import { eatDream, sleepWell } from '../../engine/abilities/dreameat.js';
 import { fortune } from '../../engine/abilities/fortuneteller.js';
 import { SLOW as FOLD_MS, unfold, foldUp } from '../../engine/abilities/folding.js';
 import { play as playSong } from '../../engine/abilities/playtape.js';
+import { portrait } from '../../engine/abilities/waxportrait.js';
+import { watching } from '../../engine/abilities/lookintoit.js';
+import { lookingFor } from '../../engine/abilities/findpip.js';
 import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { breadLine } from '../../engine/abilities/crumbs.js';
-import { courting } from '../../engine/abilities/cooing.js';
-import castleagain from '../../engine/abilities/castleagain.js';
-import prismbowl from '../../engine/abilities/prismbowl.js';
-import { hello } from '../../engine/abilities/nicetomeetyou.js';
-import { gently } from '../../engine/abilities/gentlefive.js';
-import { admire } from '../../engine/abilities/secretcolors.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1461,55 +1457,63 @@ const STRIPS = [
     about: 'Its song runs down, slower and slower, clunk. The case comes up around it and the lid swings shut. Awake, it steps out and turns over to its other side.',
     rows: ds => [{ design: ds.cassette, label: 'Good\nnight' }],
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
+  // Lull, a lamp full of slow wax (abilities/waxblobs.js, waxwork.js, waxslosh.js, waxlift.js, waxstare.js, waxcool.js, eyesapart.js, waxportrait.js, lookintoit.js).
+  { ...ACT, id: 'lull-drift', title: 'Lull at rest', S: 4, w: 32, h: 26, frames: 16, wrap: 8, start: ['floor', 16], cast: ['lull'],
+    about: 'What its wax does all day: small blobs rise, run into the big one with its face on it, and part again.',
+    rows: ds => [{ design: ds.lull, label: '' }], run: g => wait(9600, g) },
+  { ...ACT, id: 'lull-walk', title: 'Lull walks', S: 3, w: 76, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['lull'],
+    about: 'Small, level steps, and still it slops. When it stops, the wax goes on for a bit.',
+    rows: ds => [{ design: ds.lull, label: '' }], run: (g, w) => travelTo(floorSpot(58, w), g, 'walk') },
+  { ...ACT, id: 'lull-lift', title: 'Lull rises as its wax does', S: 3, w: 84, h: 66, frames: 18, wrap: 6, start: ['floor', 16], blocks: [[44, 82, 22]], cast: ['lull'],
+    about: 'Its wax gets warm and gathers at the top, and up goes the lamp. The wax cools and sinks, and down it comes.',
+    rows: ds => [{ design: ds.lull, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'waxlift') },
+  { ...ACT, id: 'lull-eyes', title: 'Lull: where is the other eye?', S: 4, w: 32, h: 28, frames: 24, wrap: 8, start: ['floor', 16], cast: ['lull'],
+    about: 'Its face comes apart, one eye up, one eye down, and they look for each other, the wrong way first.',
+    rows: ds => [{ design: ds.lull, label: '' }], run: g => ability('eyesapart').idle(g) },
+  { ...ACT, id: 'lull-portrait', title: 'Lull: made of wax', S: 4, w: 58, h: 30, frames: 21, wrap: 7, start: ['floor', 16], longest: 30000, cast: ['lull', 'duck', 'gopher', 'cat'],
+    about: 'It makes whoever stands there out of wax. Then they melt. Alone it makes a lamp in the lamp.',
+    rows: ds => [...['duck', 'gopher', 'cat'].map(id => ({ design: ds.lull, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 40] }] })), { design: ds.lull, label: 'Alone' }],
+    run: (g, w, [friend]) => portrait(friend ? [g, friend] : [g]) },
+  { ...ACT, id: 'lull-watch', title: 'Lull: they looked too long', S: 3, w: 100, h: 34, frames: 24, wrap: 6, start: ['floor', 50], longest: 40000, cast: ['lull', 'clawd', 'gopher'],
+    about: 'Up go all the eyes, down go all the eyes, and one after the other they fall asleep, Lull too. Until a bubble pops.',
+    rows: ds => [{ design: ds.lull, label: '', with: [{ design: ds.clawd, start: ['floor', 12] }, { design: ds.gopher, start: ['floor', 88] }] }, { design: ds.lull, label: 'Alone' }],
+    run: (g, w, friends) => watching([g, ...friends]) },
+  { ...ACT, id: 'lull-stare', title: 'Lull puts a bug to sleep', S: 4, w: 66, h: 30, frames: 20, wrap: 5, start: ['floor', 16], cast: ['lull'],
+    about: 'Spots of its light drift over the bug, up and down, until it falls over asleep. It nearly works on Lull, too.',
+    rows: ds => [{ design: ds.lull, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('waxstare').attack(g, mite); } } },
+  { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
+    about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
+    rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
+  // Matryoshka, a doll with three smaller ones inside (abilities/dolls.js, lidwalk.js, leapin.js, nestopen.js, playwooden.js, findpip.js, lidtrap.js, foursnores.js).
+  { ...ACT, id: 'matryoshka-open', title: 'Matryoshka: who is inside?', S: 4, w: 66, h: 58, frames: 48, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['matryoshka'],
+    about: 'One out of the other they come, down to Pip, and climb back in. Pip was looking the other way, so all the lids go up again.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: g => ability('nestopen').idle(g) },
+  { ...ACT, id: 'matryoshka-narrow', title: 'Matryoshka: no room for a row', S: 4, w: 40, h: 60, frames: 16, wrap: 8, start: [0, 20], blocks: [[6, 34, 4]], longest: 40000, cast: ['matryoshka'],
+    about: 'Where there is no room, all the lids go up at once and Pip has a look round from up there.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: g => ability('nestopen').idle(g) },
+  { ...ACT, id: 'matryoshka-wooden', title: 'Matryoshka: only made of wood', S: 4, w: 66, h: 52, frames: 56, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['matryoshka'],
+    about: 'Behind its back they play. When it looks round they are wooden dolls, however they happen to stand.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: g => ability('playwooden').idle(g) },
+  { ...ACT, id: 'matryoshka-pip', title: 'Matryoshka: where is Pip?', S: 4, w: 66, h: 48, frames: 32, wrap: 8, start: ['floor', 16], longest: 40000, cast: ['matryoshka', 'clawd'],
+    about: 'Pip slips out and stands on a friend, as still as a hat. Alone, Pip stands on its own head, and it looks everywhere but there.',
+    rows: ds => [{ design: ds.matryoshka, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 42] }] }, { design: ds.matryoshka, label: 'Alone' }],
+    run: (g, w, [friend]) => lookingFor(friend ? [g, friend] : [g]) },
+  { ...ACT, id: 'matryoshka-walk', title: 'Matryoshka walks in halves', S: 4, w: 50, h: 28, frames: 24, wrap: 8, start: ['floor', 12], cast: ['matryoshka'],
+    about: 'First the lid goes up, then the rest jumps after it. The one inside comes along.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: (g, w) => travelTo(floorSpot(38, w), g, 'walk') },
+  { ...ACT, id: 'matryoshka-leap', title: 'Matryoshka goes first', S: 3, w: 100, h: 76, frames: 28, wrap: 7, start: ['floor', 30], blocks: [[62, 98, 22]], cast: ['matryoshka'],
+    about: 'It jumps over there alone and opens, and the small ones jump after it, right into it. Pip needs a moment longer.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: (g, w) => travelTo(blockSpot(0, 80, w), g, 'leapin') },
+  { ...ACT, id: 'matryoshka-trap', title: 'Matryoshka claps its lid over a bug', S: 4, w: 66, h: 40, frames: 20, wrap: 5, start: ['floor', 16], cast: ['matryoshka'],
+    about: 'Its lid flies over and comes down on the bug. The one inside looks after it.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('lidtrap').attack(g, mite); } } },
+  { ...ACT, id: 'matryoshka-sleep', title: 'Matryoshka snores four times', S: 4, w: 34, h: 40, frames: 20, wrap: 10, start: ['floor', 16], cast: ['matryoshka'],
+    about: 'The big one snores, then the one inside, then the next, and then, tiny, Pip.',
+    rows: ds => [{ design: ds.matryoshka, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 8000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
-  // Coo, a city pigeon (abilities/headbob.js, metroline.js, crumbs.js, cooing.js, nothingthere.js, fromabove.js, fluffup.js).
-  { ...ACT, id: 'pigeon-bread', title: 'Coo and a friend with a roll', S: 3, w: 150, h: 54, frames: 30, wrap: 5, start: ['floor', 100], cast: ['pigeon', 'clawd', 'gopher'],
-    about: 'She stares until the friend drops a crumb. That is the mistake: down come the others. The friend lets go of the roll, it is gone, and then nothing at all sends every one of them up in the air.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 72] }] })),
-    run: (g, w, [friend]) => breadLine([g, friend]) },
-  { ...ACT, id: 'pigeon-coo', title: 'Coo bows to a friend', S: 4, w: 72, h: 52, frames: 24, wrap: 6, start: ['floor', 14], cast: ['pigeon', 'clawd', 'gopher'],
-    about: 'Her neck puffed out and shimmering in every color, she bows, coos and turns round. In the end the friend bows back, to be polite, and nobody has ever done that.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `To\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
-    run: (g, w, [friend]) => courting([g, friend]) },
-  { ...ACT, id: 'pigeon-metro', title: 'Coo takes the metro', S: 3, w: 130, h: 76, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['pigeon'],
-    about: 'A line draws itself across the screen as on the map, the carriage rolls in, and she looks out of the window all the way. On a longer trip it stops in the middle, where she looks out and decides that this is not it.',
-    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(blockSpot(0, 100, w), g, 'metroline') },
-  { ...ACT, id: 'pigeon-steps', title: 'Coo walks', S: 5, w: 44, h: 26, frames: 16, wrap: 8, ms: 1700, start: ['floor', 10], cast: ['pigeon'],
-    about: 'Her head darts ahead, stays where it is while the rest of her walks after it, and darts ahead again.',
-    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(floorSpot(34, w), g, 'walk') },
-  // Marigold, a goldfish in her bowl (abilities/bowlroll.js, fishleap.js, castleagain.js, nicetomeetyou.js, prismbowl.js, surprisespit.js, castlenap.js).
-  { ...ACT, id: 'goldfish-roll', title: 'Marigold gets about', S: 5, w: 96, h: 30, frames: 20, wrap: 5, ms: 5600, start: ['floor', 14], cast: ['goldfish'],
-    about: 'She swims against the glass and the bowl rolls. It turns over with its opening, and the water stays level: higher at the back when it sets off, at the front when it stops, and with bubbles while the opening is under it.',
-    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(floorSpot(80, w), g, 'walk') },
-  { ...ACT, id: 'goldfish-leap', title: 'Marigold leaps ahead', S: 3, w: 130, h: 90, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['goldfish'],
-    about: 'Out at the top and off in a high arc. The bowl stands there, looks about, hurries after her, goes too far, and is under her just in time.',
-    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'fishleap') },
-  { ...ACT, id: 'goldfish-castle', title: 'Marigold discovers her castle', S: 5, w: 50, h: 40, frames: 24, wrap: 8, start: ['floor', 20], cast: ['goldfish'],
-    about: 'A castle! She turns round, blinks and turns back. A castle! And at the other end of the glass there is another fish.',
-    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => castleagain.idle(g) },
-  { ...ACT, id: 'goldfish-hello', title: 'Marigold meets a friend, three times', S: 4, w: 76, h: 46, frames: 30, wrap: 6, start: ['floor', 14], cast: ['goldfish', 'clawd', 'gopher'],
-    about: 'Every time she turns round there is somebody new. The third time the friend gives in and says yes, and half the water comes out at the top.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.goldfish, label: `Meets\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 50] }] })),
-    run: (g, w, [friend]) => hello([g, friend]) },
-  { ...ACT, id: 'goldfish-rainbow', title: 'Marigold discovers a rainbow', S: 5, w: 70, h: 44, frames: 16, wrap: 4, start: ['floor', 32], cast: ['goldfish'],
-    about: 'The sun comes through the bowl and leaves a little rainbow on the ground, which swings to and fro with the water.',
-    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => prismbowl.idle(g) },
-  // Kapow, a mantis shrimp (abilities/flashpunch.js, punchoff.js, gentlefive.js, secretcolors.js, eyesmeet.js, oneeyeopen.js).
-  { ...ACT, id: 'mantis-five', title: 'Kapow: a gentle high five', S: 3, w: 116, h: 48, frames: 30, wrap: 6, start: ['floor', 16], cast: ['mantis-shrimp', 'clawd', 'gopher'],
-    about: 'It takes aim with great care and taps as softly as it can. The friend comes back, only not quite as near.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds['mantis-shrimp'], label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })),
-    run: (g, w, [friend]) => gently([g, friend]) },
-  { ...ACT, id: 'mantis-colors', title: 'Kapow sees a color', S: 4, w: 76, h: 46, frames: 24, wrap: 6, start: ['floor', 16], cast: ['mantis-shrimp', 'clawd', 'gopher'],
-    about: 'It sees colors nobody else does. The friend looks itself up and down, and for a moment everyone can see it.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds['mantis-shrimp'], label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
-    run: (g, w, [friend]) => admire([g, friend]) },
-  { ...ACT, id: 'mantis-punch', title: 'Kapow and a pest', S: 5, w: 84, h: 40, frames: 32, wrap: 8, start: ['floor', 22], cast: ['mantis-shrimp'],
-    about: 'Both eyes on it, and a flash. The pest is still standing there, for it has not noticed yet.',
-    rows: ds => [{ design: ds['mantis-shrimp'], label: '' }], run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('flashpunch').attack(g, mite); } } },
-  { ...ACT, id: 'mantis-off', title: 'Kapow travels', S: 3, w: 130, h: 90, frames: 24, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['mantis-shrimp'],
-    about: 'A punch on the ground and it is off, with bubbles in every color behind it. It stops with another one.',
-    rows: ds => [{ design: ds['mantis-shrimp'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'punchoff') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
