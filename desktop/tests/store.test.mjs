@@ -77,48 +77,6 @@ test('it knows which settings the app did not take, until their next change goes
   assert.deepEqual(await s.allSent(), []);
 });
 
-test("the weather's three settings go to the app one after the other, the kind last", async () => {
-  const sent = [], answers = [], problems = [];
-  const s = createStore({ report: e => problems.push(e.message),
-    send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
-  const next = async (how = 'ok') => { answers.shift()[how](new Error('refused')); await settle(); return sent.splice(0); };
-  s.set('weather.started', '1'); s.set('weather', 'snow');
-  s.set('activity', 'calm');
-  await settle();
-  assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
-  s.set('weather', 'off');
-  s.set('weather.started', '2'); s.set('weather.often', 'often'); s.set('weather', 'snow');   // off and on again meanwhile
-  let gone = false;
-  s.allSent().then(() => { gone = true; });
-  assert.deepEqual(await next(), [['weather.started', '2']]);
-  assert.deepEqual(await next(), [], "(that was the activity's answer)");
-  assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
-  assert.deepEqual(await next(), [['weather', 'snow']]);
-  assert.equal(gone, false);
-  await next();
-  assert.equal(gone, true);
-  assert.deepEqual(problems, ['refused']);
-});
-
-test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
-  const { s, sent } = store({ 'weather.often': 'rarely' });
-  const told = [];
-  s.bind({ getOptions: () => ({}), on() {}, setOptions: next => told.push(next) });
-  s.apply('weather', 'snow');
-  s.apply('weather.started', '1234');
-  s.apply('weather.started', '1234');
-  s.apply('weather.often', 'often');
-  s.apply('weather', 'off');
-  assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: 0 },
-    { kind: 'snow', often: 'rarely', started: 1234 },
-    { kind: 'snow', often: 'often', started: 1234 },
-    { kind: 'off', often: 'often', started: 1234 },
-  ]);
-  await settle();
-  assert.deepEqual(sent, []);
-});
-
 test('saved values win over the default, and a change from another page applies at once', async () => {
   const { s, sent } = store({ [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + 'zeus']: 'true' });
   assert.equal(s.opensSettings('clawd'), false);

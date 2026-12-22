@@ -12,6 +12,7 @@ import { blit, mirror, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { LETTER } from './letters.js';
 import { endsOf } from './endsof.js';
+import { asLongAs, footing, unmoved } from './footing.js';
 
 // The letter as a paper plane, its seal on it.
 const PLANE = sprite(`
@@ -30,7 +31,7 @@ export default {
     standHere(me);
     const ends = endsOf(me);
     if (!ends) return;
-    const x0 = me.x, top = () => me.y - me.jump - (me.shape.bh + me.shape.leg) * s, half = (me.shape.bw / 2 + 2) * s;
+    const own = footing(me), x0 = me.x, top = () => me.y - me.jump - (me.shape.bh + me.shape.leg) * s, half = (me.shape.bw / 2 + 2) * s;
     const clear = x => clamp(x, Math.min(x0, ends.x1 + half), Math.max(x0, ends.x2 - half));
     const dir = ends.x2 - x0 >= x0 - ends.x1 ? 1 : -1;
     const mail = { kind: 'letterback', owner: me, look: 'open', x: x0, y: top(), face: dir, alpha: 1, drawFront(now) {
@@ -64,6 +65,8 @@ export default {
       fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: top() - 6 * s, vy: -2 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
       await wait(ms, g);
     };
+    const mine = g;
+    [g] = asLongAs([g], unmoved(ends.base));          // (the letter is off in the air: over when it's moved)
     try {
       setShape(me, 'normal', 'front');
       // Written, looked at, folded.
@@ -75,7 +78,6 @@ export default {
       await send();
       await oh(560);
       // After it, three times.
-      me.moving = true;
       for (const [k, off] of [RUN, -RUN, 0].entries()) {
         const x1 = clear(x0 + dir * off * s), from = me.x, way = Math.sign(x1 - from) || dir, y = me.y - (me.shapes.normal.bh + me.shapes.normal.leg + 5) * s;
         setShape(me, 'side', 'side', way);
@@ -83,9 +85,9 @@ export default {
         await glide(x1 + way * 2 * s, y, 560 - 60 * k, 3, t => {
           const x = lerp(from, x1, clamp(t * 1.15 - 0.15, 0, 1));
           p.stride += Math.abs(x - me.x) / (2.2 * s);
-          me.x = x;
+          own.by(x - x0);
         });
-        me.x = x1;
+        own.by(x1 - x0);
         // A jump, and the plane goes up just as far.
         Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up' });
         await glide(mail.x + way * 3 * s, y - 9 * s, 380, -1, t => { me.jump = 4 * 6 * s * t * (1 - t); });
@@ -94,7 +96,7 @@ export default {
         pulse(me, 'sideSquash');
         await wait(110, g);
       }
-      me.x = x0; me.moving = false;
+      own.by(0);
       // It can't any more. The plane has all the time in the world.
       setShape(me, 'squash', 'front');
       Object.assign(p, { eyes: 'closed', armL: 'down', armR: 'down' });
@@ -122,8 +124,9 @@ export default {
       await oh(900);
     } finally {
       props.delete(mail);
-      if (isCurrent(g)) {
-        Object.assign(me, { x: x0, jump: 0, moving: false });
+      if (isCurrent(mine)) {
+        own.by(0);
+        me.jump = 0;
         Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', stride: 0, eyes: 'center' });
         setShape(me, 'normal', 'front');
       }

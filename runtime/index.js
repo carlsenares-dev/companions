@@ -29,7 +29,6 @@ import { createFights } from './fights.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
-import { createWeatherSlot, WEATHER_GONE } from './weather.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
 const runtimeSlot = Symbol.for('companions.runtime');
@@ -45,8 +44,7 @@ async function loadEach(designs, missed) {
 }
 
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
-export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, world, input, storage, clock, languages = {},
-  weather: loadWeather = null, saving = () => false, options = {} }) {
+export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, world, input, storage, clock, languages = {}, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
   if (!canvas || !world?.snapshot || !designs || !(Object.keys(designs).length || (catalog?.length && load))) {
     throw new Error('A canvas, designs (or a catalog and load) and world.snapshot() are required.');
@@ -195,19 +193,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       },
     };
 
-    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, saving,
-      failed: text => emit('change', { type: 'weather-failed', text }) });
-
     // ---------- running actions ----------
-    // A new action first settles the companion's old one: it stops where it walks, or lands where it was
-    // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
+    // A new action first settles the companion's old one: it lands where it was going, and what it
+    // had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
-      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
-        // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
-        const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
-        arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
-      }
-      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
+      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
+      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
@@ -595,7 +586,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       refreshWorld();
       resizeCanvas();
       watchFloor();
-      weather.step(now);
       for (const me of [...cast]) {
         try {
           blink(me, now); morph(me, now); follow(me, now); gaze(me);
@@ -606,11 +596,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       try { director(now); showMe.frame(now); } catch (e) { report(e); }
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
-      for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      for (let left = cast.length + props.size + 1; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
-    const drawBehind = now => weather.draw('drawBehind', now);
     // The order they're drawn in: as they came, and the host's topCompanion in front of all.
     const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
     // Draws everyone and their things. False when something failed: that is gone now.
@@ -618,18 +607,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       let who = null, stage = true;                            // whose drawing it is, or a thing's on the stage (stage.js: drawing)
       try {
         env.ctx.clearRect(0, 0, env.W, env.H);
-        drawStage(now, drawBehind);
+        drawStage(now);
         for (const me of cast) for (const b of me.babies) { who = me; drawCompanion(b.c, now); }
         for (const me of backToFront()) { who = me; drawCompanion(me, now); }
         who = null;
-        weather.draw('drawFeet', now);
         drawStageFront(now);
         stage = false;
         fx.draw(now);
-        weather.draw('drawFront', now);
         return true;
       } catch (e) {
-        if (e === WEATHER_GONE) return false;
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
         else { report(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
@@ -1070,7 +1056,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           lang.use(next.language).then(changed => { if (changed && !destroyed) emit('change', { type: 'options' }); });
         } else console.warn(`Companions: language "${next.language}" is unknown; ignored.`);
       }
-      if (next.weather) weather.set(next.weather);
       emit('change', { type: 'options' });
     }
     // The screen's activity level: the host's, else the saved one. The gatherings level is only ever
@@ -1093,7 +1078,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     for (const id of saved) if (known.has(id) && !withMoves.has(id) && !missed.has(id)) setOnScreen(id, true)?.catch?.(e => sayFailed(id, report(e.cause ?? e)));
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
     // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here.
-    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(), weather: weather.options(),
+    const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(),
       language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system() });
 
     // ---------- moving between runtimes ----------
@@ -1171,9 +1156,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!started) return;
       scheduler.pause(); started = false;
       scheduler.cancel(loopFrame); loopFrame = null;
-      // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)
-      for (const end of [stopInput, stopWorld]) try { end?.(); } catch (e) { report(e); }
-      stopInput = stopWorld = null;
+      stopInput?.(); stopWorld?.(); stopInput = stopWorld = null;
       resetPointer();                                          // not listening: where the pointer is is unknown until it moves again
       if (gesture) { gesture.ptr.down = false; gesture = null; }
     }
@@ -1184,7 +1167,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const me of Object.values(all)) { me.gen++; me.evil = null; }
       scheduler.flush();
       await Promise.all(Object.values(all).map(stopped));
-      weather.destroy();
       props.clear(); fx.clear(); cast.length = 0;
       for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins']) delete acts.hooks[name];
       env.ctx.clearRect(0, 0, env.W, env.H);
@@ -1192,18 +1174,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       scheduler.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;
       if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];
     }
-    // "Let it snow now": a shower begins, if weather is on.
-    function startShower() { if (weather.on()) setOptions({ weather: { started: Date.now() } }); }
-    return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
+    return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, replaceDesign, removeDesign, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion: id => settingsOf(companion(id)), getCompanions: () => [...known],
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
-      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
-      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
+      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove },
+      inspect: { all, cast, state, clocks, props, free },   // free(me): on screen, idle, awake, not held or at home
     };
   } catch (e) {
     cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;

@@ -16,6 +16,7 @@ import { raiseBrows } from './brows.js';
 import { sizeTo } from './glyphlooks.js';
 import { rearrange } from './lookalikes.js';
 import { tip } from './straighten.js';
+import { footing } from './footing.js';
 
 const PICTURES = {
   heart: { sky: '#FFFFFF', px: sprite(`
@@ -71,10 +72,10 @@ function cardProp(me) {
 export default {
   label: 'Bends into shapes',
   async idle(g) {
-    const me = g.me, p = me.pose, s = me.s, looks = me.design.body.variants || {}, x0 = me.x;
+    const me = g.me, p = me.pose, s = me.s, looks = me.design.body.variants || {};
     standHere(me);
     if (!me.anchor || !looks.wire) return;
-    const card = cardProp(me);
+    const card = cardProp(me), own = footing(me);
     // Into another shape, all of it at once.
     const bend = (name, ms) => { p.eyes = 'center'; return rearrange(g, () => { p.variant = name; sizeTo(me, looks[name].art[0].length, looks[name].art.length); }, ms); };
     const picture = async (what, ms) => {
@@ -84,9 +85,8 @@ export default {
       await wait(ms, g);
     };
     const shake = async (ms, by) => {
-      me.moving = true;
-      await animate(ms, g, t => { me.x = x0 + (Math.floor(t * ms / 40) % 2 ? by : -by) * s; });
-      me.x = x0; me.moving = false;
+      await animate(ms, g, t => { own.by((Math.floor(t * ms / 40) % 2 ? by : -by) * s); });
+      own.by(0);
     };
     const sway = (ms, by) => animate(ms, g, t => tip(me, by * Math.sin(t * Math.PI * 2) * (1 - t)));
     try {
@@ -154,7 +154,8 @@ export default {
     } finally {
       props.delete(card);
       if (isCurrent(g)) {
-        Object.assign(me, { x: x0, moving: false, jump: 0, rot: 0, rotAround: 'feet' });
+        own.by(0);
+        Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet' });
         Object.assign(p, { variant: null, eyes: 'center' });
         setShape(me, 'normal', 'front'); snapShape(me);
       }

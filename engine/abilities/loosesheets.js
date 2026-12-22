@@ -4,7 +4,7 @@
 // then it takes them for a walk. And there, when it isn't thinking of them any more, they slip off.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, easeInOut, easeOut, isCurrent, lerp, rand } from '../core.js';
+import { env, wait, animate, clamp, easeInOut, easeOut, isCurrent, rand } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -15,6 +15,7 @@ import { raiseBrows } from './brows.js';
 import { endsOf } from './endsof.js';
 import { PAPER_COLORS } from './paperplane.js';
 import { tip } from './straighten.js';
+import { footing } from './footing.js';
 
 const W = 13, H = 14;            // a sheet (its pixels)
 const { Y, l: RULE, m: MARGIN } = PAPER_COLORS;
@@ -60,16 +61,15 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
-    const ends = endsOf(me);
-    if (!ends) return;
-    const x0 = me.x, half = 12 * s, sheets = sheetsProp(me);
+    if (!endsOf(me)) return;
+    const half = 12 * s, sheets = sheetsProp(me);
     try {
       setShape(me, 'normal', 'front');
       // Down they come, one after another, and it's there every time.
       for (let k = 0; k < PAPERS.length; k++) {
-        const sheet = { k, x: x0, y: 0, rot: 0 }, side = k % 2 ? 1 : -1, sky = Math.min(me.y - 4 * s, 44 * s), { dx, dy } = PAPERS[k];
+        const sheet = { k, x: me.x, y: 0, rot: 0 }, side = k % 2 ? 1 : -1, sky = Math.min(me.y - 4 * s, 44 * s), { dx, dy } = PAPERS[k];
         sheets.loose.push(sheet);
-        const at = t => { sheet.x = x0 + dx * s + side * Math.sin(t * 4.4) * (1 - t) * 11 * s; sheet.y = me.y - 7 * s + dy * s - sky * (1 - t); sheet.rot = side * Math.cos(t * 4.4) * (1 - t) * 0.5; sheet.alpha = Math.min(1, t * 6); };
+        const at = t => { sheet.x = me.x + dx * s + side * Math.sin(t * 4.4) * (1 - t) * 11 * s; sheet.y = me.y - 7 * s + dy * s - sky * (1 - t); sheet.rot = side * Math.cos(t * 4.4) * (1 - t) * 0.5; sheet.alpha = Math.min(1, t * 6); };
         at(0);
         await animate(780 - 150 * k, g, t => { at(t * 0.86); p.eyes = sheet.x < me.x - 3 * s ? 'left' : sheet.x > me.x + 3 * s ? 'right' : 'up'; });
         p.eyes = 'wide';
@@ -103,9 +103,9 @@ export default {
       // Thank you, that's all. That's all! It can't let go.
       p.eyes = 'down';
       await wait(340, g);
-      me.moving = true;
-      await animate(420, g, t => { me.x = x0 + (Math.floor(t * 10) % 2 ? 0.7 : -0.7) * s; });
-      me.x = x0;
+      const own = footing(me);
+      await animate(420, g, t => { own.by((Math.floor(t * 10) % 2 ? 0.7 : -0.7) * s); });
+      own.by(0);
       p.eyes = 'down'; await wait(240, g);
       p.eyes = 'closed';
       for (let k = 0; k < 2; k++) await animate(230, g, t => { me.jump = 4 * 4 * s * t * (1 - t); });
@@ -116,28 +116,30 @@ export default {
       await wait(120, g);
       me.rotAround = 'center';
       await animate(480, g, t => { me.jump = 4 * 9 * s * t * (1 - t); me.rot = dir * 2 * Math.PI * easeInOut(t); });
-      Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet', moving: false });
+      Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet' });
       pulse(me, 'squash');
       p.eyes = 'down'; await wait(400, g);
       p.eyes = 'center'; await wait(420, g);
       // Then they come along.
+      const x0 = me.x, ends = endsOf(me);
+      if (!ends) return;
       const lo = Math.min(x0, ends.x1 + half), hi = Math.max(x0, ends.x2 - half - 4 * s), way = hi - x0 > x0 - lo ? 1 : -1;
       const x1 = clamp(x0 + way * 22 * s, lo, hi), q = ends.base.geom();
       if (q && Math.abs(x1 - x0) > 6 * s) await travelTo({ ledge: ends.base, dx: x1 - ends.x1 + (ends.x1 - q.x1), rest: 'stand' }, g, 'walk');
       p.eyes = 'up';
       await wait(420, g);
       // And there they go.
-      const t0 = clockNow(), from = me.x, now = endsOf(me), far = 33 * s;
+      const t0 = clockNow(), now = endsOf(me), far = 33 * s;
       // (To the sides where there's room for them to lie down; else straight down.)
-      const sides = [1, -1].filter(dir => now && (dir > 0 ? now.x2 - from : from - now.x1) > far);
-      sheets.held.forEach((sheet, k) => { const { dx, dy } = PAPERS[k]; Object.assign(sheet, { x: from + dx * s, y: me.y + dy * s, rot: 0, x0: from + dx * s, y0: me.y + dy * s, dir: sides.length ? sides[k % sides.length] : 0, at: k * 130 }); });
+      const sides = [1, -1].filter(dir => now && (dir > 0 ? now.x2 - me.x : me.x - now.x1) > far);
+      sheets.held.forEach((sheet, k) => { const { dx, dy } = PAPERS[k]; Object.assign(sheet, { x: me.x + dx * s, y: me.y + dy * s, rot: 0, x0: dx * s, y0: dy * s, dir: sides.length ? sides[k % sides.length] : 0, at: k * 130 }); });
       sheets.loose = sheets.held.splice(0).reverse();
       p.eyes = 'wide';
       await animate(1150, g, () => {
         for (const sheet of sheets.loose) {
           const t = clamp((clockNow() - t0 - sheet.at) / 850, 0, 1);
-          sheet.x = sheet.x0 + sheet.dir * easeOut(t) * 13 * s; sheet.rot = sheet.dir * 1.35 * easeInOut(t);
-          sheet.y = lerp(sheet.y0, me.y, t * t) - Math.abs(Math.sin(sheet.rot)) * 7 * s; sheet.alpha = 1 - Math.max(0, t * 2.5 - 1.5);
+          sheet.x = me.x + sheet.x0 + sheet.dir * easeOut(t) * 13 * s; sheet.rot = sheet.dir * 1.35 * easeInOut(t);
+          sheet.y = me.y + sheet.y0 * (1 - t * t) - Math.abs(Math.sin(sheet.rot)) * 7 * s; sheet.alpha = 1 - Math.max(0, t * 2.5 - 1.5);
         }
       });
       sheets.loose = [];
@@ -147,7 +149,7 @@ export default {
     } finally {
       props.delete(sheets);
       if (isCurrent(g)) {
-        Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet', moving: false });
+        Object.assign(me, { jump: 0, rot: 0, rotAround: 'feet' });
         p.eyes = 'center';
         setShape(me, 'normal', 'front');
       }

@@ -163,8 +163,7 @@ test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, a
       const me = rt.inspect.all.bit;
       const before = sent().length, frames = drawn;
       Object.assign(me, { anchor: null, moving: true });
-      const step = me.x < innerWidth / 2 ? 8 : -8;             // (toward the middle: both plates stay on the canvas)
-      for (let i = 0; i < 6; i++) { me.x += step; await advance(4); }
+      for (let i = 0; i < 6; i++) { me.x += 8; await advance(4); }
       return { reports: sent().length - before, frames: drawn - frames };
     })()`);
     assert.ok(moving.reports >= 2, JSON.stringify(moving));

@@ -8,7 +8,7 @@ import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import { blit } from '../pixels.js';
+import { blit, mirror } from '../pixels.js';
 import { bubbleOf, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { art } from './folderparts.js';
@@ -29,7 +29,7 @@ const birds = {
   messy: art(['..B.B.B.', '..BBBKB.', '.BBBBBOO', 'B.DDYY.B', 'DBBDYY..', 'D..F.F..'], TONES, 4),
 };
 const REAR = art(['.D.D.', '..D..', '.BBB.', 'BBBBB', '.F.F.'], TONES), BAG = art(['.H.', 'SSS', 'sSs'], TONES);
-const flip = px => px.map(([c, r, t, ...more]) => [-1 - c, r, t, ...more]);
+const LEFT = new Map([...Object.values(birds), REAR, BAG].map(px => [px, mirror(px)]));      // (each of them the other way round)
 
 // ---------- the doors, round the middle of its face ([6, 9]) ----------
 const cells = (c0, c1, r0, r1, tag) => Array.from({ length: (c1 - c0 + 1) * (r1 - r0 + 1) }, (_, i) => [c0 + (i % (c1 - c0 + 1)), r0 + Math.floor(i / (c1 - c0 + 1)), tag]);
@@ -62,7 +62,8 @@ export default {
       const m = middle(), ctx = env.ctx, one = q => {
         const a = ctx.globalAlpha;
         ctx.globalAlpha = a * (q.alpha ?? 1);
-        blit(side * (q.dir ?? 1) > 0 ? q.px : flip(q.px), m.x + (q.x + (side * (q.dir ?? 1) > 0 ? 0 : 1)) * s, m.y + q.y * s, s, now, null);
+        const right = side * (q.dir ?? 1) > 0;
+        blit(right ? q.px : LEFT.get(q.px), m.x + (q.x + (right ? 0 : 1)) * s, m.y + q.y * s, s, now, null);
         ctx.globalAlpha = a;
       };
       if (it.doors !== null) blit(DOORS[it.doors], m.x, m.y, s, now, me.look, me.tint);

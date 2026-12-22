@@ -9,7 +9,6 @@
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
-import { nextStep } from '../runtime/steps.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
@@ -133,15 +132,12 @@ function sendRegions(list) {
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
 // saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
-let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
+let runtime = null;
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
-  weather: () => runtime.inspect.weatherLevel(),
   clock: clockNow,
-  driftMs: () => 1000 / RATES[pacer.mode].drift,
-  drawnAt: () => drawnAt,
-  nextStep,
+  calmMs: () => 1000 / RATES[pacer.mode].calm,
 });
 const pacer = createPacer({ level: () => (runtime ? motion() : 'active'), due: () => motion.due(),
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
@@ -175,11 +171,8 @@ runtime = await createRuntime({
   input: hostInput(createBrowserInput({ target: canvas })),
   clock: pacer,
   languages,
-  weather: () => import('../engine/weather/index.js'),
-  saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
-runtime.on('frame', time => { drawnAt = time; });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.
@@ -322,7 +315,6 @@ runtime.on('change', change => {
     if (change.id === inHand) inHand = null;
     invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
-  if (change.type === 'weather-failed') debug?.({ kind: 'error', message: `The weather ended: ${change.text}` });   // (the runtime put it in the console)
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs' && change.id === inHand) { inHand = null; capture(false, change.id); }
 });

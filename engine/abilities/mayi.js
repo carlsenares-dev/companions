@@ -21,6 +21,7 @@ import { sized } from './crabparts.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 90;                 // how far it goes for one (its pixels)
+const FLAT = 17;                 // how wide it is when it lies there flat (its pixels)
 const DUST = ['#EDE7DF', '#D8CFC2'];
 
 // One hop, `high` of its pixels, turning over `turns` times on the way.
@@ -43,7 +44,7 @@ export async function asking([g, gF]) {
   if (!me.anchor) return;
   try {
     if (F) {
-      const spot = beside(F, Math.sign(me.x - F.x) || 1, me);
+      const spot = beside(F, Math.sign(me.x - F.x) || 1, me, FLAT);
       if (spot) await travelTo(spot, g, 'walk');
       if (!sameSurface(me, F)) return;
       still(gF);
@@ -86,7 +87,7 @@ export async function asking([g, gF]) {
       if (a.reason || b.reason) throw a.reason || b.reason;
       // Flat it lies there.
       p.eyes = 'closed'; p.legs = 'none';
-      sized(me, 17, 2, 0);
+      sized(me, FLAT, 2, 0);
       await wait(900, g);
       p.eyes = there;
       await wait(500, g);
