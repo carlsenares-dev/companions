@@ -163,13 +163,13 @@ export function clearsTop(me, ledge, s = spotScale(me, { ledge })) {
 export const reachOf = me => drawnReach(me).side;
 // That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
 // skin adds (a toadstool on its back).
-const reaches = new WeakMap();                                 // design -> skin -> { side, up }
+const reaches = new WeakMap();                                 // design -> skin -> { side, up, round }
 function drawnReach(me) {
   const { look } = me, design = look.design || me.design;
   if (!reaches.has(me.design)) reaches.set(me.design, new Map());
   let reach = reaches.get(me.design).get(look.key);
   if (reach === undefined) {
-    reach = { side: 0, up: 0 };
+    reach = { side: 0, up: 0, round: false };
     try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.get(me.design).set(look.key, reach);
   }
@@ -178,12 +178,15 @@ function drawnReach(me) {
 function measureReach(me, design, reach) {
   const { look } = me;
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
+  const plain = { ...restPose(), ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
   for (const sit of [false, true]) for (const now of frames) {
-    const pose = { ...restPose(), sit, ...me.shapes.normal, view: 'front', face: 1, extra: look.extra, outfit: { body: 'none', head: 'none' } };
+    const pose = { ...plain, sit };
     const { px, swings = [] } = buildCompanion(design, pose, now), b = bounds(px);
     reach.side = Math.max(reach.side, -b.c0, b.c1 + 1, ...swings.flatMap(q => [Math.ceil(q.left), Math.ceil(q.right)]));
     reach.up = Math.max(reach.up, -b.r0, ...swings.map(q => Math.ceil(q.up)));
   }
+  const ball = buildCompanion(design, { ...plain, legs: 'none', armL: 'none', armR: 'none' }, 0), body = ball.px.filter(([, r]) => r >= ball.top);
+  reach.round = Array.from({ length: 15 }, (_, i) => lowestOf(ball, body, (i + 1) * Math.PI / 8)).every(low => Math.abs(low - (ball.bottom + 1)) <= 1);
 }
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
@@ -221,6 +224,25 @@ function leanCorner(me, s) {
   const cos = Math.cos(LEAN_ROT), sin = Math.sin(LEAN_ROT);
   return { x: half * s * cos - top * s * sin, y: half * s * sin + top * s * cos };
 }
+
+// How far to lift it (its pixels; below 0: lower) so that, turned by `angle` around its middle
+// (rotAround 'center'), its lowest pixel rests on the ground: worked out from what it looks like
+// now (me.rig, its last drawing).
+export function groundLift(me, angle) {
+  return me.rig ? lowestOf(me.rig, me.rig.px, angle) : 0;
+}
+// The lowest any of these pixels of it gets, turned by `angle` around its middle (0: the ground).
+function lowestOf(rig, px, angle) {
+  const mid = (rig.top + rig.bottom + 1) / 2, cos = Math.cos(angle), sin = Math.sin(angle);
+  let lowest = -Infinity;
+  for (const [c, r] of px) {
+    for (const [x, y] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) lowest = Math.max(lowest, mid + x * sin + (y - mid) * cos);
+  }
+  return lowest;
+}
+// Whether its body, seen from the front, is a ball that rolls smoothly: whichever way it's turned, it
+// reaches as far down as it does standing, give or take a pixel.
+export const isRound = me => drawnReach(me).round;
 
 export function spotPoint(me, spot) {
   const g = spot.ledge.geom();

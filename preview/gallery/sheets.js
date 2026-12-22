@@ -144,9 +144,6 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { court as falseCourt } from '../../engine/abilities/falseking.js';
-import { bout } from '../../engine/abilities/bowback.js';
-import { cheese } from '../../engine/abilities/tailears.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1459,69 +1456,6 @@ const STRIPS = [
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
-  // Nila, the blue jackal who plays the king (abilities/bluedye.js, bluepaws.js, dyevat.js, jackalpack.js, crowncurl.js, falseking.js, touchup.js).
-  { ...ACT, id: 'jackal-king', title: 'Nila is king until somebody howls', S: 3, w: 92, h: 48, frames: 49, wrap: 7, start: ['floor', 46], longest: 45000, cast: ['blue-jackal', 'clawd', 'duck'],
-    about: 'Friends bow to him on his red cushion. Then somebody howls far away. He bites his teeth together, he trembles, and he howls back with all his heart. His crown lands on a friend, so now he bows. Alone, the others answer him.',
-    rows: ds => [{ design: ds['blue-jackal'], label: 'With\nfriends', with: [{ design: ds.clawd, start: ['floor', 12] }, { design: ds.duck, start: ['floor', 82] }] }, { design: ds['blue-jackal'], label: 'Alone' }],
-    run: (g, w, friends) => falseCourt([g, ...friends]) },
-  { ...ACT, id: 'jackal-spot', title: 'Nila dyes the spot he missed', S: 3, w: 70, h: 44, frames: 42, wrap: 7, start: ['floor', 36], longest: 30000, cast: ['blue-jackal'],
-    about: 'The tip of his tail goes into the pot, and he is blue all over. Then it itches, he shakes himself, and all the dye flies off him but at the tip of his tail. Into the pot with all of him.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => ability('touchup').idle(g) },
-  { ...ACT, id: 'jackal-vats', title: 'Nila goes through the dyer\'s vats', S: 3, w: 84, h: 62, frames: 21, wrap: 7, start: ['floor', 16], blocks: [[44, 82, 24]], cast: ['blue-jackal'],
-    about: 'Into a vat of indigo, and out of another one over there. Now and then it is the wrong vat.',
-    rows: ds => ['One trip', 'Another', 'A third'].map(label => ({ design: ds['blue-jackal'], label })), run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'dyevat') },
-  { ...ACT, id: 'jackal-walk', title: 'Nila leaves blue paw prints', S: 3, w: 104, h: 34, frames: 12, wrap: 6, start: ['floor', 14], cast: ['blue-jackal'],
-    about: 'Slowly, his nose in the air, as a king walks. His paw prints are blue.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: (g, w) => travelTo(floorSpot(88, w), g, 'walk') },
-  { ...ACT, id: 'jackal-pack', title: 'Nila calls the others', S: 3, w: 92, h: 40, frames: 21, wrap: 7, start: ['floor', 28], cast: ['blue-jackal'],
-    about: 'He howls, and three jackals who are not blue at all run right over the bug. He has never seen them before.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('jackalpack').attack(g, mite); } } },
-  { ...ACT, id: 'jackal-sleep', title: 'Nila asleep', S: 4, w: 44, h: 34, frames: 18, wrap: 6, start: ['floor', 22], cast: ['blue-jackal'],
-    about: 'Curled up, his crown over his eyes. Now and then he howls in his sleep.',
-    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
-  // The kappa (abilities/kappadish.js, bowback.js, dishwalk.js, politewave.js, cucumberboat.js, cucumberlove.js, dishsoak.js).
-  { ...ACT, id: 'kappa-bow', title: 'The kappa bows back', S: 3, w: 84, h: 44, frames: 63, wrap: 7, start: ['floor', 32], longest: 45000, cast: ['kappa', 'clawd'],
-    about: 'Nobody beats him at sumo. But if you bow to him, he has to bow back, and the water on his head, all his strength, runs out. His friend fills it again, and he is so grateful that he bows. Alone, it is a wagtail that bows all day.',
-    rows: ds => [{ design: ds.kappa, label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 74] }] }, { design: ds.kappa, label: 'Alone' }],
-    run: (g, w, friends) => bout([g, ...friends]) },
-  { ...ACT, id: 'kappa-cucumber', title: 'The kappa eats a cucumber', S: 4, w: 44, h: 38, frames: 32, wrap: 8, start: ['floor', 20], cast: ['kappa'],
-    about: 'From one end to the other, all but two slices. Those go on his eyes, until he cannot stand it any longer.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: g => ability('cucumberlove').idle(g) },
-  { ...ACT, id: 'kappa-boat', title: 'The kappa rides a cucumber', S: 3, w: 104, h: 70, frames: 18, wrap: 6, start: ['floor', 16], blocks: [[66, 102, 26]], cast: ['kappa'],
-    about: 'Down a river of his own to where he is going. Then he eats the boat.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'cucumberboat') },
-  { ...ACT, id: 'kappa-walk', title: 'The kappa walks without spilling', S: 4, w: 76, h: 30, frames: 12, wrap: 6, start: ['floor', 12], cast: ['kappa'],
-    about: 'The water in his dish slops to and fro, and stays in.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
-  { ...ACT, id: 'kappa-pest', title: 'The kappa bows to a bug', S: 3, w: 78, h: 44, frames: 24, wrap: 8, start: ['floor', 24], cast: ['kappa'],
-    about: 'He is polite to everybody. All the water on his head goes over the bug.',
-    rows: ds => [{ design: ds.kappa, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('politewave').attack(g, mite); } } },
-  { ...ACT, id: 'kappa-sleep', title: 'The kappa asleep', S: 4, w: 44, h: 36, frames: 24, wrap: 8, start: ['floor', 22], cast: ['kappa'],
-    about: 'In a small pond, a slice of cucumber on each eye. They are his breakfast.',
-    rows: ds => [{ design: ds.kappa, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6000, bed: false }) },
-  // The ahuizotl (abilities/tailhand.js, tailears.js, pooldip.js, tailpull.js, tailflick.js, handheld.js, handwalk.js).
-  { ...ACT, id: 'ahuizotl-cheese', title: 'The ahuizotl has his picture taken', S: 3, w: 84, h: 52, frames: 49, wrap: 7, start: ['floor', 26], longest: 45000, cast: ['ahuizotl', 'clawd'],
-    about: 'Behind his friend, the hand on his tail puts up two fingers. It was not him! The hand points at him. Alone, it does the same behind his own head, and is never there when he looks.',
-    rows: ds => [{ design: ds.ahuizotl, label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 72] }] }, { design: ds.ahuizotl, label: 'Alone' }],
-    run: (g, w, friends) => cheese([g, ...friends]) },
-  { ...ACT, id: 'ahuizotl-pool', title: 'What the ahuizotl\'s hand finds in the water', S: 3, w: 64, h: 44, frames: 42, wrap: 7, start: ['floor', 18], longest: 30000, cast: ['ahuizotl'],
-    about: 'Somebody\'s boot. No! Somebody\'s umbrella. No! A golden cup. Hmm. No. The water lily is for him.',
-    rows: ds => [{ design: ds.ahuizotl, label: '' }], run: g => ability('pooldip').idle(g) },
-  { ...ACT, id: 'ahuizotl-pull', title: 'The ahuizotl\'s tail pulls him along', S: 3, w: 104, h: 70, frames: 24, wrap: 6, start: ['floor', 16], blocks: [[66, 102, 26]], cast: ['ahuizotl'],
-    about: 'It points, it takes hold, and he goes along backwards, whether he wants to or not.',
-    rows: ds => [{ design: ds.ahuizotl, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'tailpull') },
-  { ...ACT, id: 'ahuizotl-walk', title: 'The ahuizotl waves as he walks', S: 4, w: 80, h: 30, frames: 12, wrap: 6, start: ['floor', 14], cast: ['ahuizotl'],
-    about: 'The hand on his tail waves to everybody he passes.',
-    rows: ds => [{ design: ds.ahuizotl, label: '' }], run: (g, w) => travelTo(floorSpot(66, w), g, 'walk') },
-  { ...ACT, id: 'ahuizotl-pest', title: 'The ahuizotl and a bug', S: 3, w: 84, h: 44, frames: 24, wrap: 8, start: ['floor', 26], cast: ['ahuizotl'],
-    about: 'The hand on his tail taps it on the back and flicks it away. He did not see anything.',
-    rows: ds => [{ design: ds.ahuizotl, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('tailflick').attack(g, mite); } } },
-  { ...ACT, id: 'ahuizotl-sleep', title: 'The ahuizotl asleep', S: 4, w: 52, h: 32, frames: 24, wrap: 8, start: ['floor', 26], cast: ['ahuizotl'],
-    about: 'He holds his own hand. Now and then it pats him on the head.',
-    rows: ds => [{ design: ds.ahuizotl, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
