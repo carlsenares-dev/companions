@@ -95,6 +95,7 @@ async function measure(browser, base, ids, { parts, seconds, long, seed }, say) 
       window.__crowd = await crowd(${JSON.stringify({ ids, seed })}); return { start: __crowd.start, empty: await __crowd.empty() };`);
     const arriving = await play(ARRIVE);
     say(`  start      files ${ms(start.files)}  runtime ${ms(start.runtime)}  first frame ${ms(start.first)}  the slowest of the next ten seconds ${ms(spreadOf(arriving.map(sum)).worst)}   (a frame with nothing in it: ${ms(empty)})`);
+    { const q = await ask('return __crowd.alike(900);'); say(`  alike      ${(100 * q.same).toFixed(0)} % drawn as the frame before, ${(100 * q.moved).toFixed(0)} % as then but maybe elsewhere`); }
     if (parts.includes('frames')) {
       say(`  frames     ${told(got.frames = await play(seconds * FPS))}`);
       say(`  painted    ${(await ask(`return __crowd.rectangles(${5 * FPS});`)).toFixed(0)} rectangles for each frame`);

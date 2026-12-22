@@ -114,7 +114,22 @@ export async function crowd({ ids, seed }) {
     try { await play(frames); } finally { canvases.fillRect = fillRect; }
     return count / frames;
   }
-  return { start, play, rectangles, together: async what => (await PARTS[what]()) || null, failed, here: () => cast.length, turn,
+  // How many companions are drawn exactly as in the frame before, and how many as then but for where they are.
+  async function alike(frames) {
+    const last = new Map(); let same = 0, moved = 0, all = 0;
+    for (let i = 0; i < frames; i++) {
+      await play(1);
+      for (const me of cast) {
+        if (me.alpha <= 0 || !me.rig) continue;
+        const look = JSON.stringify([me.rig.px.map(([c, r, t]) => [c, r, me.look.color && /^(@|E$|C$)/.test(t) ? me.look.color(t, c, r, now) : t]), me.rig.layers, me.rot, me.alpha, me.s, me.pose.hold, me.chute, me.think]);
+        const at = [Math.round(me.x), Math.round(me.y - me.jump + me.bob)].join(), was = last.get(me); all++;
+        if (was?.look === look) { moved++; if (was.at === at) same++; }
+        last.set(me, { look, at });
+      }
+    }
+    return { same: same / all, moved: moved / all };
+  }
+  return { start, alike, play, rectangles, together: async what => (await PARTS[what]()) || null, failed, here: () => cast.length, turn,
     // How long a frame is that has nothing in it: what the measuring itself takes.
     async empty(times = 500) { const t = real(); for (let i = 0; i < times; i++) await turn(); return (real() - t) / times; } };
 }
