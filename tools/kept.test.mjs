@@ -1,12 +1,9 @@
-// Where the preview keeps a person's own companions, and the drawings they still work on (preview/kept.js): in the
-// browser's storage, for every tab.
+// Where the preview keeps a person's own companions (preview/kept.js): in the browser's storage, for every tab.
 // node --test tools/kept.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, MAX_FILE, MOST_MADE, writeDraft } from '../engine/made-file.js';
-import { emptySource, paint } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
-import { follow } from '../runtime/follow.js';
+import { LIMITS } from '../engine/made-file.js';
 
 const id = n => `my-${String(n).padStart(12, '0')}`;
 
@@ -201,16 +198,6 @@ test('what somebody else wrote is never gone over unseen, also when the storage 
   }
 });
 
-test('a number that could not be written is not used up: every tab goes on counting from what is kept', async () => {
-  const { tab } = browser({ room: 200 }), one = tab(), other = tab();
-  await one.kept.save(id(1), 'one', 0);
-  await assert.rejects(one.kept.save(id(2), 'x'.repeat(200), 0), { code: 'write-failed', now: change(2, 0, null) });
-  assert.equal((await one.kept.list()).rev, 1);
-  assert.deepEqual(await other.kept.save(id(1), 'two', 1), change(1, 2, 'two'));
-  assert.deepEqual(await one.kept.save(id(1), 'three', 2), change(1, 3, 'three'));
-  assert.deepEqual([one.heard, other.heard].map(heard => heard.map(({ rev }) => rev)), [[1, 2, 3], [1, 2, 3]]);
-});
-
 test('without a storage, or without locks, they are kept all the same', async () => {
   const { tab, values } = browser(), { storage } = tab();
   for (const kept of [createKept({ setOnScreen() {} }), createKept({ setOnScreen() {}, storage })]) {
@@ -221,83 +208,4 @@ test('without a storage, or without locks, they are kept all the same', async ()
     assert.deepEqual(await kept.list(), { rev: 3, files: [change(1, 3, 'one')] });
   }
   assert.equal(values.get('made.' + id(1)), '3 one');
-});
-
-// ---------- drafts ----------
-const draft = (name, more) => JSON.stringify({ ...JSON.parse(writeDraft({ name, source: paint(emptySource(), 'front', [[3, 3]], '#ff0000') })), ...more });
-const quietly = async job => { const { error } = console; console.error = () => {}; try { return await job(); } finally { console.error = error; } };
-
-test('drafts are kept beside the companions, with numbers of their own, and two tabs see the same ones', async () => {
-  const { tab, values } = browser(), one = tab(), other = tab(), heard = [];
-  other.kept.drafts.subscribe(change => heard.push(change));
-  await one.kept.save(id(1), 'a companion', 0);
-  assert.deepEqual(await one.kept.drafts.save(id(1), draft('Pebble'), 0), change(1, 1, draft('Pebble')));
-  assert.deepEqual(await one.kept.drafts.save(id(2), draft('Moss'), 0), change(2, 2, draft('Moss')));
-  assert.deepEqual(await other.kept.drafts.list(), { rev: 2, files: [change(1, 1, draft('Pebble')), change(2, 2, draft('Moss'))], problems: [] });
-  assert.deepEqual(await other.kept.list(), { rev: 1, files: [change(1, 1, 'a companion')] });
-  assert.deepEqual(other.heard, [change(1, 1, 'a companion')], 'who listens for companions hears of no draft');
-  assert.deepEqual(heard, [change(1, 1, draft('Pebble')), change(2, 2, draft('Moss'))]);
-  await one.kept.remove(id(1), 1);
-  assert.equal((await other.kept.drafts.list()).files.length, 2, 'nor does a draft go with its companion here');
-  assert.deepEqual([...values.keys()].sort(), ['draft.' + id(1), 'draft.' + id(2), 'made.' + id(1)]);
-
-  // The later save on the same number is refused, and so is taking away what somebody has changed since.
-  const both = await Promise.allSettled([one.kept.drafts.save(id(1), draft('here'), 1), other.kept.drafts.save(id(1), draft('there'), 1)]);
-  assert.deepEqual([both[0].value.rev, both[1].reason.code, both[1].reason.now], [3, 'changed', change(1, 3, draft('here'))]);
-  await assert.rejects(other.kept.drafts.remove(id(1), 1), { code: 'changed', now: change(1, 3, draft('here')) });
-  assert.deepEqual(await other.kept.drafts.remove(id(1), 3), change(1, 4, null));
-  await assert.rejects(one.kept.drafts.restore(id(1)), { code: 'not-found' });
-  assert.equal((await other.kept.drafts.restore(id(1))).text, draft('here'));
-  assert.deepEqual(await one.kept.drafts.remove(id(1)), change(1, 6, null), 'without a number: whatever there is');
-});
-
-test('fifty drafts beside fifty companions, and none is too long', async () => {
-  const { kept } = browser().tab();
-  for (let n = 0; n < MOST_MADE; n++) { await kept.save(id(n), 'x', 0); await kept.drafts.save(id(n), draft('Pebble'), 0); }
-  await assert.rejects(kept.drafts.save(id(MOST_MADE), draft('Pebble'), 0), { code: 'too-many' });
-  const long = `${draft('Pebble')}${' '.repeat(MAX_FILE - draft('Pebble').length)}`;
-  assert.equal((await kept.drafts.save(id(1), long, 2)).rev, 51);
-  for (const store of [kept, kept.drafts]) await assert.rejects(store.save(id(2), long + ' ', 3), { code: 'too-big' });
-  await assert.rejects(kept.drafts.save(id(2), draft('Pebble', { more: 'ä'.repeat(MAX_FILE / 2) }), 3), { code: 'too-big' });
-  for (const text of ['nonsense', '{}', draft('Pebble', { format: 'companion' })]) await assert.rejects(kept.drafts.save(id(2), text, 3), { code: 'not-a-draft' });
-  assert.equal((await kept.drafts.list()).files.find(f => f.id === id(2)).text, draft('Pebble'), 'the last one that was kept stays');
-});
-
-test('a draft from a newer version stays as it is, and a damaged one goes aside; the others go on', async () => {
-  const { tab, values } = browser(), newer = draft('Pebble', { mood: 'happy' });
-  values.set('draft.' + id(1), `7 ${newer}`).set('draft.' + id(2), '3 { half of it').set('draft.' + id(3), `4 ${draft('Moss')}`).set('draft.' + id(4), 'no number');
-  const one = tab(), other = tab(), { rev, files, problems } = await one.kept.drafts.list();
-  assert.deepEqual(files, [change(1, 7, newer), change(3, 4, draft('Moss'))]);
-  assert.deepEqual(problems, [2, 4].map(n => ({ id: id(n), problem: 'damaged', file: `draft.${id(n)}.damaged` })));
-  assert.deepEqual([values.get(`draft.${id(2)}.damaged`), values.get(`draft.${id(4)}.damaged`), rev], ['{ half of it', 'no number', 9]);
-  assert.deepEqual(await other.kept.drafts.list(), { rev, files, problems: [] });
-  for (const ask of [kept => kept.save(id(1), draft('mine'), 7), kept => kept.remove(id(1)), kept => kept.remove(id(1), 7), kept => kept.save(id(5), newer, 0)]) {
-    await assert.rejects(ask(other.kept.drafts), error => error.code === 'newer' && !('now' in error));
-  }
-  assert.equal(values.get('draft.' + id(1)), `7 ${newer}`);
-  // Its place is free again, and a second damaged one doesn't take the first one's.
-  await one.kept.drafts.save(id(2), draft('anew'), 8);
-  values.set('draft.' + id(2), '20 broken again');
-  assert.deepEqual((await one.kept.drafts.list()).problems.map(p => p.file), [`draft.${id(2)}.damaged`, `draft.${id(4)}.damaged`, `draft.${id(2)}.damaged-2`]);
-  assert.equal(values.get(`draft.${id(2)}.damaged`), '{ half of it');
-});
-
-test('a damaged draft that can not go aside is not written over', () => quietly(async () => {
-  const room = 'draft.'.length + id(1).length + '3 { half of it'.length + 10, { tab, values } = browser({ room });
-  values.set('draft.' + id(1), '3 { half of it');
-  const { kept } = tab();
-  assert.deepEqual(await kept.drafts.list(), { rev: 3, files: [], problems: [{ id: id(1), problem: 'damaged', file: 'draft.' + id(1) }] });
-  for (const on of [0, 3]) await assert.rejects(kept.drafts.save(id(1), draft('mine'), on), { code: 'write-failed' });
-  assert.deepEqual([...values], [['draft.' + id(1), '3 { half of it']]);
-}));
-
-test('after a start a draft builds on the number its last one was deleted with, though another has a higher one', async () => {
-  const { tab } = browser(), { drafts } = tab().kept;
-  await drafts.save(id(1), draft('Pebble'), 0);
-  await drafts.remove(id(1), 1);
-  await drafts.save(id(2), draft('Moss'), 0);
-  const revs = new Map(), again = tab().kept.drafts, store = follow(again, ({ id, rev }) => revs.set(id, rev));
-  await store.ready;
-  assert.deepEqual([...revs], [[id(1), 2], [id(2), 3]]);
-  assert.deepEqual(await store.ask(again.save(id(1), draft('Pebble'), revs.get(id(1)))), change(1, 4, draft('Pebble')));
 });

@@ -230,11 +230,10 @@ test('there are words for everything the build step says about a drawing, one se
   const said = key => { assert.ok(STRINGS[`editor.${key}`], key); return key; }, eyes = marked([1, 1, 1, 1]);
   for (const result of [{ problem: 'empty' }, { problem: 'flat' }, ...['all', 'legs', 'arms', 'hanging'].map(what => ({ problem: 'too-big', what }))]) said(problem(result));
   const body = ['BBBB', 'BKBB', 'BBBB', 'B..B'], both = drawing(body, { kind: 'legs', eyes, legs: { how: 'auto', boxes: [] }, side: { art: body, eyes } });
-  const AT = { eyes: ['eyes-cut', 'eyes-open', 'eyes-bare', 'eyes-still'], arms: ['arms-far', 'arms-out', 'arms-height'], legs: ['no-legs', 'legs-cut', 'legs-short', 'legs-part'], hanging: ['hanging-in'] };
+  const AT = { eyes: ['eyes-cut', 'eyes-open', 'eyes-bare', 'eyes-still'], arms: ['arms-far', 'arms-out', 'arms-hang', 'arms-height'], legs: ['no-legs', 'legs-cut', 'legs-short', 'legs-part'], hanging: ['hanging-in'] };
   for (const [part, codes] of Object.entries(AT)) for (const code of codes) assert.equal(said(noteAt({ notes: [code] }, both, 'front', part)), `note.${code}`);
   for (const [part, code] of [['arms', 'side-only'], ['arms', 'side-arms'], ['legs', 'side-legs']]) assert.deepEqual([noteAt({ notes: [code] }, both, 'front', part), said(noteAt({ notes: [code] }, both, 'side', part))], [null, `note.${code}`], 'said where the side is looked at');
   assert.deepEqual(['front', 'side'].map(view => noteAt({ notes: ['side-bare', 'eyes-still'] }, both, view, 'eyes')), ['note.eyes-still', 'note.eyes-bare']);
-  for (const [aside, said] of [['side-far', 'note.arms-far'], ['side-height', 'note.arms-height']]) assert.deepEqual(['front', 'side'].map(view => noteAt({ notes: [aside] }, both, view, 'arms')), [null, said], 'only where it is seen');
   assert.deepEqual(['front', 'side'].map(view => noteAt({ notes: ['eyes-bare', 'eyes-still'] }, both, view, 'eyes')), ['note.eyes-bare', 'note.eyes-still']);
   assert.equal(noteAt({ notes: ['arms-out', 'arms-far'] }, both, 'front', 'arms'), 'note.arms-far', 'the most useful one');
   assert.equal(noteAt({ notes: [], problem: 'empty' }, both, 'front', 'eyes'), null);

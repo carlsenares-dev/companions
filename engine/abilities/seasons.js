@@ -63,7 +63,7 @@ const winterLooks = new WeakMap();
 function winterLook(me) {
   const spring = springOf(me);
   if (!winterLooks.has(spring)) {
-    const winter = winterOf(me.design), w = lookFor(winter, spring.key, me.paint);
+    const winter = winterOf(me.design), w = lookFor(winter, spring.key);
     winterLooks.set(spring, Object.assign(Object.create(w), { key: spring.key, label: spring.label, season: 'winter', spring, design: w.design || winter }));
   }
   return winterLooks.get(spring);

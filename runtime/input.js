@@ -3,10 +3,14 @@
 export function createBrowserInput({ target, activityTarget = target.ownerDocument, toPoint = e => {
   const b = target.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top };
 } }) {
+  const captured = new Set();                // the pointers a press keeps here until they're let go
+  const release = id => { if (captured.delete(id) && target.hasPointerCapture(id)) target.releasePointerCapture(id); };
   return {
+    // The runtime lets go of a pointer before its button does: what it held is gone (gesture.js).
+    release,
     subscribe(handle) {
       // (One signal ends them all, also those of a start that fails on its way, and whatever a page made of removeEventListener.)
-      const listeners = new AbortController(), captured = new Set();
+      const listeners = new AbortController();
       const on = (node, type, fn, options) => {
         try { node.addEventListener(type, fn, { ...options, signal: listeners.signal }); }
         catch (e) { listeners.abort(); throw e; }
@@ -27,12 +31,11 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
         // element lose it (and the event bubbles up here) while the target still holds it.
         if (type === 'lostpointercapture' && target.hasPointerCapture(e.pointerId)) return;
         handle({ type: type === 'pointerup' ? 'up' : 'cancel', ...toPoint(e), pointerId: e.pointerId });
-        if (captured.delete(e.pointerId) && target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
+        release(e.pointerId);
       });
       return () => {
         listeners.abort();
-        for (const id of captured) if (target.hasPointerCapture(id)) target.releasePointerCapture(id);
-        captured.clear();
+        for (const id of [...captured]) release(id);
       };
     },
   };

@@ -2,7 +2,7 @@
   "id": "chrome",
   "name": "Chromie",
   "group": "Apps",
-  "about": "Chrome, brought to life. It rolls instead of walking, and is curious about everything at once: it opens one tab after the other and hardly ever closes one, guesses what is still loading, and skips through the air like a flat stone. In a hat and dark glasses it is nobody at all.",
+  "about": "Chrome, brought to life. It rolls instead of walking.",
   "body": {
     "kind": "art",
     "art": [
@@ -25,56 +25,6 @@
       "G": "#0F9D58",
       "W": "#FFFFFF",
       "B": "#4285F4"
-    },
-    "variants": {
-      "turn1": {
-        "art": [
-          "....RRRR....",
-          "..RRRRRRRR..",
-          ".RRRRRRRRRR.",
-          ".GRRWWWWRRR.",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRYY",
-          "GGGWBBBBWYYY",
-          "GGGWBBBBWYYY",
-          ".GGGWWWWYYY.",
-          ".GGGGGYYYYY.",
-          "..GGGGYYYY..",
-          "....GGYY...."
-        ]
-      },
-      "turn2": {
-        "art": [
-          "....RRRR....",
-          "..GRRRRRRR..",
-          ".GGGRRRRRRR.",
-          ".GGGWWWWRRR.",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWYRR",
-          ".GGGWWWWYYY.",
-          ".GGGYYYYYYY.",
-          "..GGYYYYYY..",
-          "....YYYY...."
-        ]
-      },
-      "turn3": {
-        "art": [
-          "....GGRR....",
-          "..GGGGRRRR..",
-          ".GGGGGRRRRR.",
-          ".GGGWWWWRRR.",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRRR",
-          "GGGWBBBBWRRR",
-          ".GYYWWWWRRR.",
-          ".YYYYYYYYRR.",
-          "..YYYYYYYY..",
-          "....YYYY...."
-        ]
-      }
     },
     "eyes": {
       "style": "pupil",
@@ -108,23 +58,7 @@
     }
   },
   "moves": {
-    "walk": "roll",
-    "idle": [
-      "toomanytabs",
-      "nobodyatall",
-      "guessload"
-    ],
-    "travel": [
-      "skipstone"
-    ],
-    "attack": "closetab"
-  },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
+    "walk": "roll"
   },
   "outfits": [
     "head",

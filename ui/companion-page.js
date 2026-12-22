@@ -15,10 +15,9 @@ const SIZE_STEPS = [-2, -1, 0, 1, 2];
 
 // ctx: { runtime, switches, play, pop, setPop, columns, density, more, setMore, setCompanion(partial),
 //   setDoes(edit), setMany(from, what, edit), undo(…keys), onScreen(me), toggleOnScreen(me), underSwitch(me), changeCard(me),
-//   editButton(me), unfinishedNote(me), screenLevel, smallPortrait, extraRows(me), jump(section), rerender,
-//   looks (what recolor.js needs besides) }.
+//   screenLevel, smallPortrait, extraRows(me), jump(section), rerender }.
 // onScreen: { on, text }, what its switch says; underSwitch and changeCard: what stands under the switch, and the
-// card that changes one a person made, or null. editButton and unfinishedNote: for one that was colored here, or null.
+// card that changes one a person made, or null.
 export function companionPage(ctx, me) {
   const id = me.design.id, ready = ctx.runtime.isReady(id);
   const keys = ready ? showKeys(ctx.runtime, id) : [];
@@ -31,7 +30,7 @@ export function companionPage(ctx, me) {
     const k = keys.find(k => k.key === key);
     return k ? showButton(ctx, me, { id: k.action ?? key, label: t('parachute') }, k) : null;
   };
-  parts.push(looksCard({ ...ctx.looks, setCompanion: ctx.setCompanion, undo: ctx.undo, rerender: ctx.rerender, showMeButton }, me));
+  parts.push(looksCard({ setCompanion: ctx.setCompanion, showMeButton }, me));
   // Its switches come with its moves: a host that loads companions when needed (the website)
   // brings them first.
   if (!ready) {
@@ -62,8 +61,8 @@ function hero(ctx, me) {
           const value = Boolean(s.get(id));
           return labeledSwitch({ on: value, text: typeof s.label === 'function' ? s.label() : s.label, title: s.title?.(value, name), focus: `host:${i}`,
             onToggle: v => { s.set(id, v); ctx.rerender(); } });
-        }), ctx.editButton(me)),
-      ctx.underSwitch(me), ctx.unfinishedNote(me)));
+        })),
+      ctx.underSwitch(me)));
   if (tint) card.style.setProperty('--tint', tint);
   return card;
 }

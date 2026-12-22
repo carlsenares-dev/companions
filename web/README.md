@@ -4,13 +4,12 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (116.8 kB gzip) and
-the files of those on screen (3.6–57.2 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (56.2 kB gzip) and, opening
-them, every design, for the pictures and descriptions (238.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
-shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.6 kB gzip).
-These sizes were measured with all 135 companions.
+build step on your side, no account, no cookies. A page loads only the script (115.6 kB gzip) and
+the files of those on screen (0.4–58.8 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (44.6 kB gzip) and, opening
+them, every design, for the pictures and descriptions (236.4 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (15.8 kB gzip, including
+shared parts). These sizes were measured with all 135 companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -145,7 +144,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page. |
 | `setOptions(changes)` | Changes any of `size`, `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
 | `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. |
-| `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
+| `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, does }`. `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` object replaces the old one). |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
 | `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
@@ -515,15 +514,6 @@ with a function that loads it, and the runtime asks for it when a duel or an evi
 are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
 with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
 looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
-
-The colors a person chose (`engine/paint.js`) are a file of their own as well, `paint-<hash>.js`, and come along with the menu,
-where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
-them before it makes a companion whose saved settings hold a choice (`runtime/README.md`, Colors a person chose, brought
-later), so a visitor who has none never loads them. Where they can't be had, a companion wears its skin as its design has it,
-and the choice stays saved.
-
-What only the parts use (`engine/plans.js` for player skins, say) goes into their files, not into the script: the build looks
-which modules the script holds without them.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip

@@ -57,16 +57,14 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
   const bare = apart(cloth, tone) < 0.06;                                                   // a creature, all one hide
   const isSkin = color => !bare && apart(color, tone) < 0.08 && apart(color, tone) < apart(color, cloth);
 
-  // Every pixel gets a part (its head, its top: the body and the arms, or its legs) and a kind, and there's
-  // a letter for each part, kind and color. The kinds: what the shared skins paint (clothes), what they leave
-  // (the head and bare skin), and each eye pixel by itself. The parts: so that a person can color the jacket
-  // and leave the trousers, also when both are the same black (engine/paint.js).
+  // Every pixel gets a kind, and a letter of its own for each kind and color: what the shared skins
+  // paint (clothes), what they leave (the head and bare skin), and each eye pixel by itself.
   const cells = [];
-  const cell = (part, kind, color) => { const q = { part, kind, color }; cells.push(q); return q; };
-  const head = p => cell('head', 'head', p.color), wear = (p, part) => cell(part, isSkin(p.color) ? 'head' : 'wear', p.color);
-  const none = null, dressed = (rows, part = 'top') => rows.map(row => row.map(p => wear(p, part)));
+  const cell = (kind, color) => { const q = { kind, color }; cells.push(q); return q; };
+  const head = p => cell('head', p.color), wear = p => cell(isSkin(p.color) ? 'head' : 'wear', p.color);
+  const none = null, dressed = rows => rows.map(row => row.map(wear));
   const front = [...seen.head.map(row => row.map(head)), ...dressed(seen.body)];
-  const limbs = { armR: dressed(seen.armR), armL: dressed(seen.armL), legR: dressed(seen.legR, 'legs'), legL: dressed(seen.legL, 'legs') };
+  const limbs = { armR: dressed(seen.armR), armL: dressed(seen.armL), legR: dressed(seen.legR), legL: dressed(seen.legL) };
 
   // The eyes: each pixel its own letter, so they can shut (skin, with a darker line at the bottom)
   // and look to a side (white and iris change places).
@@ -74,7 +72,7 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
   // Behind goggles or a visor (what's between the eyes isn't skin) the glass stays, and its color shuts.
   const between = at && at.c + at.w <= 3 ? seen.head[at.r + at.h - 1][3].color : tone, lid = apart(between, tone) > 0.1 ? between : tone;
   const line = lightness(lid) > 0.35 ? mixHex(lid, 0.8) : mixHex(lid, 1.12);
-  const eye = (q, low) => { q.kind = 'eye' + shut.length; shut.push([q, cell('head', 'lid', low ? line : lid)]); };
+  const eye = (q, low) => { q.kind = 'eye' + shut.length; shut.push([q, cell('lid', low ? line : lid)]); };
   if (at) {
     for (const x0 of [at.c, 8 - at.c - at.w]) for (let r = at.r; r < at.r + at.h; r++) {
       const row = front[r].slice(x0, x0 + at.w);
@@ -97,7 +95,7 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
   // Side-on: the head and body with the arm and leg on that side, all facing right. Its left side is
   // only drawn when it isn't its right side mirrored (a glove, a bag, a patch over one eye).
   const sideOn = part => {
-    const rows = [...part.head.map(row => row.map(head)), ...dressed(part.body).map(row => [none, none, ...row, none, none])];
+    const rows = [...part.head.map(row => row.map(head)), ...part.body.map(row => [none, none, ...row.map(wear), none, none])];
     const behind = around(part.head);
     // The file has no eye there: eyes are on the front. Where the side of the face shows skin, one pixel
     // of the eye goes there; where it doesn't (a hood), the face looks out of it: two columns of the
@@ -118,7 +116,7 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
         if (hood >= 0) behind.splice(hood, 1);
       }
     }
-    return { rows, behind, arm: dressed(part.arm), leg: dressed(part.leg, 'legs') };
+    return { rows, behind, arm: dressed(part.arm), leg: dressed(part.leg) };
   };
   const unlike = ['head', 'body', 'arm', 'leg'].flatMap(k => right[k].flatMap((row, r) => row.map((p, c) => apart(p.color, left[k][r][c].color))));
   const onRight = sideOn(right), onLeft = mean(unlike) > 0.02 || Math.max(...unlike) > 0.15 ? sideOn(left) : null;
@@ -129,7 +127,7 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
   const to = fewerColors(counts, COLORS), byKey = new Map(), palette = {}, kinds = {};
   const letter = q => {
     if (!q) return '.';
-    const color = to.get(q.color), key = q.part + q.kind + color;
+    const color = to.get(q.color), key = q.kind + color;
     if (!byKey.has(key)) { const ch = LETTERS[byKey.size]; byKey.set(key, ch); palette[ch] = color; kinds[ch] = q.kind; }
     return byKey.get(key);
   };
@@ -153,7 +151,7 @@ export function build({ arms, old, eyes, tone, front: seen, right, left }) {
   if (behind.length) body.behind = draw(behind);
   if (onRight.behind.length) body.side.behind = draw(onRight.behind);
   if (onLeft) body.side.left = { art: art(onLeft.rows), ...(onLeft.behind.length && { behind: draw(onLeft.behind) }), arm: art(onLeft.arm), leg: art(onLeft.leg) };
-  body.main = letter(wear({ color: cloth }, 'top'));
+  body.main = letter(wear({ color: cloth }));
   body.gap = 0.01;                                                                          // shaded by hand: keep the shading fine
   if (!bare) body.paint = [...Object.keys(palette).filter(ch => kinds[ch] === 'wear'), 'arms', 'legs'];
   else if (at) body.keep = Object.keys(palette).filter(ch => /^(eye|lid)/.test(kinds[ch]));

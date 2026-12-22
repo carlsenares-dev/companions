@@ -11,7 +11,6 @@ const rules = String.raw`
 & .btn[aria-disabled], & .ed-small:disabled { cursor: default; }
 & .btn[aria-disabled] { background: none; color: var(--dim); border-color: var(--line); font-weight: 500; }
 & .btn.primary[aria-disabled] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--muted); }
-& .btn.primary[aria-busy] { background: var(--acc); color: var(--acc-ink); opacity: .6; }
 & .btn.primary:not([aria-disabled]):hover { filter: brightness(1.06); }
 & .ed-grow { flex: 1; }
 & .ed-label { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
@@ -60,8 +59,6 @@ const rules = String.raw`
 & .ed-tip { display: block; border-radius: 1.5px; background: currentColor; }
 & .ed-tip.t1 { width: 5px; height: 5px; } & .ed-tip.t2 { width: 9px; height: 9px; } & .ed-tip.t3 { width: 13px; height: 13px; }
 & .ed-arrows { display: flex; gap: 2px; direction: ltr; }
-& .ed-chosen { display: flex; gap: 2px; min-width: 0; }
-& .ed-chosen .ed-small { flex: 0 1 var(--ctl); min-width: 24px; }
 & .ed-grid { position: relative; flex: 1; min-height: calc(var(--rows, 1) * 6px + 16px); }   /* (6: the smallest square, LEAST in canvas.js) */
 & .ed-place { position: absolute; inset: 8px; }   /* (room for the frame around the paper) */
 & .ed-paper, & .ed-over { position: absolute; }
@@ -135,6 +132,7 @@ const rules = String.raw`
 & .ed-stage-place { position: relative; height: var(--stage-high); }
 & .ed-stage { position: absolute; inset: 0; }
 & .ed-stage.ed-away { visibility: hidden; }
+&.ed-held .ed-stage { pointer-events: none; }   /* (a page of its own: another finger on it wouldn't be heard of here) */
 & .ed-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); background: radial-gradient(120px 30px at 50% 84%, var(--floor), transparent 70%), var(--stage); }
 & .ed-cover span { max-width: 24ch; }
 & .ed-plays { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--line); }
@@ -178,7 +176,6 @@ const rules = String.raw`
 & .ed-ready .ed-label { margin-inline-end: 6px; }
 & .ed-kindof svg { width: 20px; height: 20px; }
 & .ed-tint { margin-inline-start: auto; }
-& .ed-both { padding-bottom: 4px; }
 & .ed-switch .labeled { display: flex; min-height: var(--ctl); color: var(--ink); }
 & .ed-switch .labeled-text { line-height: 1.3; }
 & .ed-switch small { display: block; font-size: 12px; color: var(--muted); }
@@ -191,26 +188,21 @@ const rules = String.raw`
 & .ed-choice.on i { box-shadow: inset 0 0 0 4px var(--acc); }
 
 /* choosing a color, in the panel's place */
-& .ed-chooser { flex: 0 1 430px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 0; overflow: hidden; }
+& .ed-chooser { flex: 0 1 330px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
 & .ed-chooser-head { flex: none; display: flex; align-items: center; gap: 6px; }
 & .ed-chooser-head > div { flex: 1; min-width: 0; padding-inline-start: 4px; }
 & .ed-chooser-head .hint { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 & .ed-now { flex: none; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--swatch-ring); }
 & .ed-shades { position: relative; flex: 1 1 60px; min-height: 60px; border-radius: 9px; cursor: crosshair; touch-action: none; direction: ltr;
   background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--hue); box-shadow: inset 0 0 0 1px var(--swatch-ring); }
-& .ed-chooser-row { flex: none; display: flex; align-items: center; gap: 12px; }
-& .ed-chooser > :last-child { padding-bottom: 12px; }
-& .ed-hues { position: relative; flex: 1; min-width: 0; height: 18px; border-radius: 9px; cursor: pointer; touch-action: none; direction: ltr;
+& .ed-hues { position: relative; flex: none; height: 18px; margin: 3px 0; border-radius: 9px; cursor: pointer; touch-action: none; direction: ltr;
   background: linear-gradient(to right, #f00, #ff0 16.7%, #0f0 33.3%, #0ff 50%, #00f 66.7%, #f0f 83.3%, #f00); }
 & .ed-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(12, 24, 38, .45), 0 2px 5px rgba(12, 24, 38, .3); pointer-events: none; }
 & .ed-hues .ed-dot { top: 50%; }
-& .ed-code { width: 86px; flex: none; height: var(--ctl); font-variant-numeric: tabular-nums; }
-/* the colors at hand, by whose they are */
-& .ed-hand { flex: 0 1 auto; min-height: 60px; max-height: calc(6 * var(--ctl) + 18px); display: grid; align-content: start; margin: 0 -14px; padding: 6px 14px 0; border-top: 1px solid var(--line); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-& .ed-hand-of { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px; }
-& .ed-hand-of b { font-size: 12px; font-weight: 550; line-height: var(--ctl); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-& .ed-hand-of div { display: flex; flex-wrap: wrap; }
-& .ed-hand .ed-color { width: 27px; }
+& .ed-chooser-foot { flex: none; display: flex; align-items: center; gap: 8px; }
+& .ed-code { width: 92px; flex: none; height: var(--ctl); font-variant-numeric: tabular-nums; }
+& .ed-last { flex: 1; min-width: 0; display: flex; justify-content: flex-end; overflow: hidden; }
+& .ed-last .ed-color { width: 27px; }
 
 /* the first question */
 & .ed-start { grid-column: 1 / -1; min-height: 0; overflow: auto; display: grid; place-items: center; }
@@ -263,15 +255,8 @@ const rules = String.raw`
   & .ed-knows { gap: 0; }
   & .ed-choices { gap: 2px; } & .ed-choice { min-height: var(--ctl); }
   & .ed-about .note { gap: 5px; padding: 6px 12px 8px; }
-  & .ed-top > .ed-label, & .ed-chosen ~ .ed-count { display: none; }   /* (its size is among the tools, too) */
-  /* mixing beside what is at hand */
-  & .ed-chooser { display: grid; grid-template: auto minmax(40px, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1.15fr); gap: 7px 12px; padding: 8px 12px 0; }
-  & .ed-chooser-head { grid-column: 1 / -1; }
-  & .ed-shades { grid-column: 1; min-height: 0; }
-  & .ed-chooser-row { grid-column: 1; display: grid; gap: 7px; }
-  & .ed-code { width: 100%; }
-  & .ed-hand { grid-area: 2 / 2 / -1 / 3; min-height: 0; max-height: none; margin: 0 -12px 0 0; padding: 0 8px 0 10px; border: 0; border-inline-start: 1px solid var(--line); }
-  & .ed-hand-of { display: block; } & .ed-hand-of b { display: block; line-height: 18px; }
+  & .ed-top > .ed-label { display: none; }
+  & .ed-chooser { gap: 7px; padding: 8px 12px 10px; }
   & .ed-start .card { padding: 14px 20px 18px; gap: 12px; }
   & .ed-start .ed-kind-pic { height: 64px; }
   & .ed-kind { padding: 10px 8px; gap: 8px; }
@@ -283,7 +268,6 @@ const rules = String.raw`
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
   & .ed-back span:not(.ic) { display: none; }
-  & .ed-state.ed-bad { flex: none; }   /* (the name makes room for it) */
   & .ed-state:not(.ed-bad) .ed-state-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   & .ed-body { --stage-high: 112px; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 24px; overflow: auto; }
   & .ed-body > * { flex: none; }
@@ -291,7 +275,7 @@ const rules = String.raw`
   & .ed-preview { order: 1; position: relative; }
   & .ed-preview > .ed-words { position: absolute; top: 8px; inset-inline: 8px; padding: 6px 10px; border: 0; border-radius: 9px; background: var(--popover); box-shadow: 0 0 0 1px var(--line-2); }   /* (over it, so that what is below stays where it is) */
   & .ed-top { order: 2; flex-wrap: wrap; }
-  & .ed-asks > .seg, & .ed-asks > .ed-count, & .ed-asks > .ed-grow, & .ed-top > .ed-label, & .ed-top > p ~ .ed-grow, & .ed-chosen ~ .ed-count { display: none; }
+  & .ed-asks > .seg, & .ed-asks > .ed-count, & .ed-asks > .ed-grow, & .ed-top > .ed-label, & .ed-top > p + .ed-grow { display: none; }
   & .ed-top > p { flex: 1 1 0; min-width: 0; line-height: 1.25; }   /* (beside the views, in two lines if need be) */
   & .ed-asks > p { flex: 0 1 auto; }
   & .ed-grid { order: 3; flex: none; height: min((100cqw - 56px) * var(--rows, 1) / var(--cols, 1) + 16px, 520px, max(304px, 100cqh - 296px - 2 * var(--ctl))); margin: 0 8px; }
@@ -300,8 +284,7 @@ const rules = String.raw`
   & .ed-palette { order: 5; padding: 0; }
   & .ed-colors { height: auto; }
   & .ed-about, & .ed-chooser { order: 6; flex: none; overflow: visible; }
-  & .ed-shades { flex: none; height: 104px; min-height: 0; }
-  & .ed-hand { flex: none; max-height: 86px; }
+  & .ed-shades { flex: none; height: 150px; }
   & .ed-start { order: 1; place-items: start stretch; overflow: visible; }
   & .ed-start .card { padding: 14px; gap: 14px; }
   & .ed-kind-pic { height: 72px; }

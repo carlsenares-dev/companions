@@ -51,12 +51,10 @@ test('Every kept file in tools/maker opens, is built again and keeps its bytes',
     .filter(({ text }) => JSON.parse(text).format === 'companion');
   assert.ok(kept.length);
   for (const { name, text } of kept) {
-    const { id, group, body } = JSON.parse(text).design, got = readAgain(text, id);
+    const { id, group } = JSON.parse(text).design, got = readAgain(text, id);
     assert.equal(got.locked, undefined, name);
     assert.equal(writeMade(got), text, name);
     const { design } = build(got.source, { name: got.design.name });
-    // (The first ones don't say yet where its mouth is, though it was marked.)
-    if (!body.mouths) { assert.equal(design.body.mouths.length, 1, name); delete design.body.mouths; delete design.body.side.mouths; }
     assert.equal(writeMade({ design: { ...design, id, group }, source: got.source }), text, name);
   }
 });

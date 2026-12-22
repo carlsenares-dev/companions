@@ -537,7 +537,7 @@ mod tests {
         assert_eq!((win.l, win.t, win.r, win.b), (800.0, 300.0, 1200.0, 700.0));
         // Points both ways: the cursor in page pixels, hit regions back to the desktop.
         assert_eq!(o.to_page(810, 310), (810.0, 310.0));
-        let r = o.to_physical(&Region { id: "c".into(), x: 100.0, y: 200.0, width: 30.0, height: 40.0 }).unwrap();
+        let r = o.to_physical(&Region { id: "c".into(), x: 100.0, y: 200.0, width: 30.0, height: 40.0, exact: false }).unwrap();
         // The 2 logical pixels of margin are 2.5 device pixels, rounded outwards.
         assert_eq!(r, Rect::new(97, 197, 133, 243));
         // Without device pixels, all of it stays logical.
@@ -551,7 +551,7 @@ mod tests {
     #[test]
     fn the_cursor_between_two_parts_of_a_companion_is_over_neither() {
         let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
-        let part = |id: &str, x: f64, y: f64| Region { id: id.into(), x, y, width: 30.0, height: 40.0 };
+        let part = |id: &str, x: f64, y: f64| Region { id: id.into(), x, y, width: 30.0, height: 40.0, exact: false };
         // At 125 %, in device pixels and in logical ones: two parts of one companion with a hole between
         // them, a third below that touches the first, and another companion's.
         for device_pixels in [true, false] {
@@ -573,6 +573,60 @@ mod tests {
     }
 
     #[test]
+    fn what_is_taken_for_a_thing_is_within_what_the_page_has_of_it() {
+        // Boxes of whole page pixels (desktop/app/regions.js), on a monitor left of and above the primary.
+        let bounds = Rect::new(-1500, -900, 420, 180);
+        let mut rng = crate::cast::Rng::new(5);
+        let mut some = |most: f64| (rng.unit() * most).floor();
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+            // The page in device pixels, in logical ones, and on a system whose desktop units are logical.
+            for (dpr, device_pixels) in [(scale, true), (scale, false), (1.0, true)] {
+                let monitor = Monitor { id: "M".into(), primary: false, bounds, work: bounds, scale, dpr, cutouts: Vec::new() };
+                let mut o = Overlay::new("overlay-0".into(), monitor, 1);
+                o.device_pixels = device_pixels;
+                let mut taken = 0;
+                for _ in 0..300 {
+                    let r = Region { id: "ball".into(), x: some(1900.0), y: some(1060.0), width: 1.0 + some(40.0), height: 1.0 + some(40.0), exact: true };
+                    let Some(rect) = o.to_physical(&r) else { continue };
+                    taken += 1;
+                    let corners = [(rect.left, rect.top), (rect.right - 1, rect.top), (rect.left, rect.bottom - 1), (rect.right - 1, rect.bottom - 1)];
+                    for (x, y) in corners {
+                        assert!(o.area.contains_point(x, y));
+                        let (px, py) = o.to_page(x, y);
+                        let within = |p: f64, from: f64, size: f64| p >= from - 1e-6 && p <= from + size + 1e-6;
+                        assert!(within(px, r.x, r.width) && within(py, r.y, r.height), "{scale} {dpr}: {px}, {py} for {r:?}");
+                    }
+                    // And no whole pixel less than there is room for, but where the overlay ends.
+                    let (left, right) = (o.area.left + (r.x * o.unit()).ceil() as i32, o.area.left + ((r.x + r.width) * o.unit()).floor() as i32);
+                    assert_eq!((rect.left, rect.right), (left, right.min(o.area.right)));
+                }
+                assert!(taken > 40, "{scale} {dpr}: {taken}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_thing_gets_no_margin_and_one_smaller_than_a_pixel_takes_nothing() {
+        let mut o = Overlay::new("overlay-0".into(), laptop().monitors[0].clone(), 1);
+        let part = |x: f64, width: f64, exact: bool| Region { id: "ball".into(), x, y: 100.0, width, height: 20.0, exact };
+        o.device_pixels = true;
+        assert_eq!(o.to_physical(&part(100.0, 30.0, true)), Some(Rect::new(100, 100, 130, 120)));
+        assert_eq!(o.to_physical(&part(100.0, 30.0, false)), Some(Rect::new(97, 97, 133, 123)));
+        assert_eq!(o.to_physical(&part(1910.0, 30.0, true)), Some(Rect::new(1910, 100, 1920, 120)), "cut off where the overlay ends");
+        assert_eq!(o.to_physical(&part(100.2, 0.6, true)), None);
+        // In logical pixels at 125 %: 101 to 131 are 126.25 to 163.75.
+        o.device_pixels = false;
+        assert_eq!(o.to_physical(&part(101.0, 30.0, true)), Some(Rect::new(127, 125, 163, 150)));
+    }
+
+    #[test]
+    fn a_region_says_whether_it_is_a_thing() {
+        let read = |text: &str| serde_json::from_str::<Region>(text).unwrap().exact;
+        assert!(!read(r#"{ "id": "bit", "x": 1, "y": 2, "width": 3, "height": 4 }"#));
+        assert!(read(r#"{ "id": "ball", "x": 1, "y": 2, "width": 3, "height": 4, "exact": true }"#));
+    }
+
+    #[test]
     fn device_pixels_on_monitors_of_different_scale() {
         // The 100 % primary and the 125 % laptop to its left, a little lower.
         let monitor = |id: &str, primary, bounds, scale| Monitor { id: id.into(), primary, bounds, work: bounds, scale, dpr: scale, cutouts: Vec::new() };
@@ -586,7 +640,7 @@ mod tests {
         assert_eq!(main.to_page(100, 50), (100.0, 50.0));
         assert_eq!(laptop.to_page(-1820, 170), (100.0, 50.0));
         // A region a page reports comes back to the desktop where that page drew it.
-        let region = Region { id: "c".into(), x: 100.0, y: 50.0, width: 60.0, height: 40.0 };
+        let region = Region { id: "c".into(), x: 100.0, y: 50.0, width: 60.0, height: 40.0, exact: false };
         assert_eq!(main.to_physical(&region), Some(Rect::new(98, 48, 162, 92)));
         assert_eq!(laptop.to_physical(&region), Some(Rect::new(-1823, 167, -1757, 213)));
         // The cursor dragging a companion across the shared edge: just right of it on the main

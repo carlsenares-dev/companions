@@ -14,11 +14,9 @@
 // squares are painted, and go along when the drawing is shifted or gets another edge. Painting never moves what
 // was found by itself either: foundAgain (guess.js) looks once more after a stroke.
 
-import { boxOf, cleanPart, cleanSource, headOf, mayPick, mouthOf, partIn, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST, same } from '../engine/made-source.js';
+import { boxOf, cleanPart, cleanSource, headOf, mayPick, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST, same } from '../engine/made-source.js';
 
-import { alone } from './arms.js';
-
-export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, partIn, PARTS, SMALLEST };
+export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST };
 
 const EMPTY = '.', NONE = Object.freeze({ how: 'none' });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -126,11 +124,6 @@ export function fill(source, view, from, color) {
 }
 
 // ---------- moving the drawing ----------
-// What a view says of its mouth once that is somewhere else (place: a box -> where it is then, or null when it's gone).
-function mouthMoved(view, place) {
-  const { how, boxes } = partIn(view, 'mouth'), box = boxes?.[0] && place(boxes[0]);
-  return how === 'none' ? view.mouth : !box ? undefined : how === 'auto' ? { how, boxes: [box] } : box;
-}
 // A view's marks when its squares move by [dx, dy] in a drawing that is w by h then. What falls off is cut, and a
 // mark with nothing left goes. The line its hat sits on goes on beside it instead, as long as anything is painted there
 // (art: its squares then). What was added isn't one of the squares: arms and hanging parts can lie under the last
@@ -138,8 +131,8 @@ function mouthMoved(view, place) {
 function movedMarks(view, dx, dy, w, h, art) {
   const box = b => boxOf([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], w, h), marks = {}, before = view.art[0].length;
   for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h, before);
-  const head = view.head && art.some(row => /[^.]/.test(row)) && { cols: view.head.cols.map(c => clamp(c + dx, 0, w - 1)), top: clamp(view.head.top + dy, 0, h - 1) };
-  return { ...marks, mouth: mouthMoved(view, box), head: head || undefined };
+  const mouth = view.mouth && box(view.mouth), head = view.head && art.some(row => /[^.]/.test(row)) && { cols: view.head.cols.map(c => clamp(c + dx, 0, w - 1)), top: clamp(view.head.top + dy, 0, h - 1) };
+  return { ...marks, mouth: mouth || undefined, head: head || undefined };
 }
 function movedPart(part, value, box, dx, dy, w, h, before) {
   if (value.how === 'none') return value;
@@ -159,12 +152,7 @@ function movedPart(part, value, box, dx, dy, w, h, before) {
     const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => ((c >= 0 && c < w) || value.cols[i] < 0 || value.cols[i] >= before ? i : -1)).filter(i => i >= 0);
     return kept.length === cols.length ? { ...value, cols } : kept.length ? withLegs({ ...value, cols }, kept) : NONE;
   }
-  if (part === 'arms') {
-    // (Each by itself: one that goes over the top edge is gone, and the other one stays.)
-    const { row, only, right } = value, goes = r => r >= 0 && r + dy < 0, [left, other] = [only !== 'right' && !goes(row), only === 'right' ? !goes(row) : !only && !goes(right?.row ?? row)];
-    const next = { ...value, row: row + dy, ...(right?.row !== undefined && { right: { ...right, row: right.row + dy } }) };
-    return left && other ? next : !left && !other ? NONE : only ? next : alone(next, left ? 'left' : 'right');
-  }
+  if (part === 'arms') return value.row >= 0 && value.row + dy < 0 ? NONE : { ...value, row: value.row + dy };
   const parts = value.parts.flatMap(({ at: [c, r], art }) => {
     const x = c + dx, y = r + dy, rows = art.slice(Math.max(0, -y)).map(row => row.slice(Math.max(0, -x), Math.max(0, w - x)));
     return rows.some(row => /[^.]/.test(row)) ? [{ at: [Math.max(0, x), Math.max(0, y)], art: rows }] : [];
@@ -220,8 +208,8 @@ function withMarks(source, view, area, place, point) {
     const turn = value.turn?.map((p, i) => (p && within(value.boxes[i], area) ? inside(point(p)) : p));
     marks[part] = kept.length || value.how === 'auto' ? { ...value, boxes: kept.map(i => all[i]), ...(turn && { turn: kept.map(i => turn[i]) }) } : NONE;
   }
-  const { mouth, head, ...rest } = drawn, lips = partIn(drawn, 'mouth').boxes?.[0], line = head && [head.cols[0], head.top, head.cols[1], head.top];
-  const face = lips && within(lips, area) ? mouthMoved(drawn, box => boxOf(place(box), w, h)) : mouth, brow = line && within(line, area) ? boxOf(place(line), w, h) : line;
+  const { mouth, head, ...rest } = drawn, line = head && [head.cols[0], head.top, head.cols[1], head.top];
+  const face = mouth && within(mouth, area) ? boxOf(place(mouth), w, h) : mouth, brow = line && within(line, area) ? boxOf(place(line), w, h) : line;
   if (!Object.keys(marks).length && face === mouth && brow === line) return source;
   return { ...source, [view]: { ...rest, ...marks, ...(face && { mouth: face }), ...(brow && { head: brow === line ? head : { cols: [brow[0], brow[2]], top: brow[1] } }) } };
 }
@@ -244,44 +232,20 @@ export function move(source, view, area, dx, dy) {
   return changed(source, withMarks(withArt(source, view, rowsOf(cells)), view, box, ([a, b, c, d]) => [a + dx, b + dy, c + dx, d + dy], ([x, y]) => [x + 2 * dx, y + 2 * dy]));
 }
 
-// ---------- a piece of a drawing ----------
-// What is colored in a box, in its colors, so that it can be put down in another view or another drawing:
-// { at: [column, row] of its corner, size: [columns, rows], cells: [[column, row, "#rrggbb"], ...] counted from there }.
-// null where nothing is colored.
-export function pieceOf(source, view, area) {
-  const art = viewOf(source, view)?.art, box = art && boxOf(area, art[0].length, art.length);
-  if (!box) return null;
-  const [c0, r0, c1, r1] = box, cells = [];
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (art[r][c] !== EMPTY) cells.push([c - c0, r - r0, source.colors[art[r][c]].toLowerCase()]);
-  return cells.length ? { at: [c0, r0], size: [c1 - c0 + 1, r1 - r0 + 1], cells } : null;
-}
-// A piece laid over a drawing, its corner at [column, row]: over what is there, nothing over nothing, and what is outside
-// is left out. null when there is no room for its colors.
-export function lay(source, view, { cells }, [c0, r0]) {
-  const art = viewOf(source, view)?.art, byColor = new Map();
-  if (!art) return source;
-  for (const [c, r, color] of cells) if (art[r0 + r]?.[c0 + c] !== undefined) byColor.set(color, [...(byColor.get(color) ?? []), [c0 + c, r0 + r]]);
-  let next = source;
-  for (const [color, squares] of byColor) { if (!hasRoomFor(next, color)) return null; next = paint(next, view, squares, color); }
-  return next;
-}
-
 // ---------- what a person says about it ----------
-// part: "eyes", "legs", "arms" or "hanging" with a PART, "mouth" with a PART or a box, "head" with { cols, top } (null for
-// the last two: nothing is known of it, or worked out). What isn't one changes nothing.
+// part: "eyes", "legs", "arms" or "hanging" with a PART, "mouth" with a box, "head" with { cols, top } (null for the
+// last two: worked out). What isn't one changes nothing.
 export function setPart(source, view, part, value) {
   const drawn = viewOf(source, view);
   if (!drawn) return source;
   const [w, h] = [drawn.art[0].length, drawn.art.length];
   if (part === 'mouth' || part === 'head') {
-    const { [part]: was, ...rest } = drawn, said = part === 'mouth' ? mouthSaid(value) : value, got = said === null ? null : part === 'mouth' ? mouthOf(said, w, h) : headOf(said, w, h);
-    return got ? changed(source, withView(source, view, { [part]: got })) : said === null && was ? { ...source, [view]: rest } : source;
+    const { [part]: was, ...rest } = drawn, got = value === null ? null : part === 'mouth' ? boxOf(value, w, h) : headOf(value, w, h);
+    return got ? changed(source, withView(source, view, { [part]: got })) : value === null && was ? { ...source, [view]: rest } : source;
   }
   const got = PARTS.includes(part) ? cleanPart(part, value, drawn.art, source.colors) : null;
   return got ? changed(source, withView(source, view, { [part]: got })) : source;
 }
-// A PART about its mouth the way a view says it.
-const mouthSaid = value => (value?.how === 'painted' ? value.boxes?.[0] ?? NONE : value?.how === 'auto' && !value.boxes?.length ? null : value);
 // { from: "front" }: made from the front, { from: "plain" }: the same without a face, { from: "drawn", ...VIEW }: by
 // hand. Without a drawing that one starts as the side it had, or as the front.
 export function setSide(source, side) {

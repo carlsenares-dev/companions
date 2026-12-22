@@ -2,7 +2,7 @@
   "id": "spotify",
   "name": "Spoti",
   "group": "Apps",
-  "about": "Spotify, brought to life: music you can see. It holds one note until the needle is in the red and the note breaks, gets stuck in a groove as its own record, conducts a choir of notes and lends a friend one of its earphones. It rides sound waves, and at parties everybody dances.",
+  "about": "Spotify, brought to life. It throws the parties, listens to music on its headphones and rides its own sound wave.",
   "body": {
     "kind": "art",
     "art": [
@@ -167,11 +167,7 @@
     "attack": "bassdrop",
     "sleep": "listen",
     "idle": [
-      "listen",
-      "onelongnote",
-      "onegroove",
-      "notechoir",
-      "sharedbuds"
+      "listen"
     ]
   },
   "outfits": [

@@ -4,8 +4,8 @@
 // node --test tools/made-orders.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { readFile } from 'node:fs/promises';
+import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
 import { newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
@@ -17,6 +17,17 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 const png = await encodePng(TEST_SKINS.keeper.draw()), { design, source } = await openSkin(png);
 const file = (id, name) => writeMade({ design: { ...design, id, name }, source });
 
+// refuses: the names of designs it can't show.
+function pretendRuntime() {
+  const all = Object.create(null), companions = new Set(), refuses = new Set();
+  const show = (id, design) => { if (refuses.has(design.name)) throw new Error(`${design.name} can't be shown`); all[id] = { design }; return true; };
+  return {
+    inspect: { all }, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => otherwise,
+    addDesign: async design => show(design.id, design), replaceDesign: async (id, design) => show(id, design),
+    removeDesign(id) { if (!all[id]) throw new Error(`no ${id}`); delete all[id]; companions.delete(id); },
+    setOnScreen(id, on) { if (on && !all[id]) throw new Error(`no ${id}`); if (on) companions.add(id); else companions.delete(id); },
+  };
+}
 const nameIn = (runtime, id) => runtime.inspect.all[id]?.design.name ?? null;
 
 // Every order of these; the same thing twice in the list counts once per place.
