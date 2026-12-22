@@ -131,6 +131,13 @@ test('a dropped skin that becomes no companion, or another one, fails there, and
   assert.equal((await making('stays off the screen')).failed[0].name, 'a skin file dropped on the settings window becomes a companion, saved and on its page there');
 });
 
+test('animations without their pictures fail, and nothing else', async () => {
+  const none = await making('no worker starts');
+  only(none.failed, 'have their pictures');
+  assert.equal(none.failed[0].detail, '0 of 6 have one');
+  only(none.open);
+});
+
 test('one that is not back as it was after a restart fails', async () => {
   for (const wrong of ['gone after a restart', 'off the screen after a restart']) {
     const r = await making(wrong);

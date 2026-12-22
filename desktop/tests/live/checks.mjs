@@ -207,6 +207,15 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
       return `${skin.name} (${mine})`;
     })) return;
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
+    // (Only a worker makes them, and only here is it seen whether one starts in the app. Nothing is colored, so nothing is kept.)
+    await check('in the editor the animations to pick have their pictures', async () => {
+      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
+      for (const end = now() + 20000; ; await sleep(250)) {
+        const { tiles = 0, pictures = 0 } = await byHand({ do: 'look' });
+        if (tiles && pictures === tiles) { await byHand({ do: 'press', on: 'back' }); return `${pictures} pictures`; }
+        if (now() > end) throw new Error(tiles ? `${pictures} of ${tiles} have one` : 'there are no animations');
+      }
+    });
     return kept ? ['bit', mine] : ['bit'];
   });
 

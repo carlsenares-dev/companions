@@ -383,7 +383,10 @@ export const attackWith = style => (style === 'sword' ? swordAttack : ability(st
 // The sword: it draws it, the pest comes at it, two swings and it's gone.
 async function swordAttack(g, mite) {
   const me = g.me, s = me.s, p = me.pose, side = Math.sign(mite.x - me.x) || 1;
-  const arm = side > 0 ? 'R' : 'L', key = 'arm' + arm;
+  // (With no arm on that side it turns to the pest: then the one it has is in front.)
+  const { arms } = me.design.body, turns = !!arms?.only && (arms.only === 'right') !== (side > 0);
+  const arm = side > 0 || turns ? 'R' : 'L', key = 'arm' + arm;
+  if (turns) { setShape(me, 'side', 'side', side); await wait(200, g); }
   Object.assign(p, { holdArm: arm, hold: 'swordUp', [key]: 'reach' });
   await wait(280, g);
   const close = me.x + side * 14 * s;
@@ -407,6 +410,7 @@ async function swordAttack(g, mite) {
     await wait(180, g);
   }
   Object.assign(p, { hold: null, [key]: 'side' });
+  if (turns) setShape(me, 'normal', 'front');
 }
 
 // ---------- baby crabs ----------

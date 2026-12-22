@@ -176,7 +176,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { id: 'bit', typed: null, undo: null, says: [], kept: false };
+    const shown = { id: 'bit', typed: null, undo: null, says: [], row: null, kept: false };
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
@@ -194,6 +194,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       press({ on }) {
         const [what, which] = on.split(':');
         if (what === 'roster') shown.id = which;
+        if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
+        if (on === 'back') shown.row = null;
         if (on === 'made:delete') {
           const id = shown.id;
           const undo = { ...disk.made.get(id) };
@@ -216,7 +218,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         }
       },
       type({ text }) { shown.typed = text; },
-      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says, hidden: !drawn() }),
+      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {

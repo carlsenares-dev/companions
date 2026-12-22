@@ -73,6 +73,24 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   await app.close();
 });
 
+test('in the editor the animations to pick have their pictures, and nothing of it is kept', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  await app.openOverlay(0);
+  const settings = await app.openSettings();
+  for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) {
+    await settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
+    const did = await byHand(app, { does: 'press', on });
+    assert.equal(did.done, true, did.why);
+  }
+  await settings.until(`!!document.querySelector('.ed-tile') && !document.querySelector('.ed-tile canvas:not(.ed-drawn)')`, 'their pictures');
+  const { tiles, pictures } = await byHand(app, { does: 'look' });
+  assert.ok(tiles > 3); assert.equal(pictures, tiles);
+  assert.equal((await byHand(app, { does: 'press', on: 'back' })).done, true);
+  assert.equal('tiles' in await byHand(app, { does: 'look' }), false);
+  assert.deepEqual([app.kept.files.size, app.kept.drafts.size, app.errors], [0, 0, []]);
+  await app.close();
+});
+
 // A window nobody can see: the browser draws nothing in it and tells its page so, as the system does with a covered or
 // a minimized one. (The headless Chrome minimizes its window too.)
 test('what changes while nobody can see the window is in the first picture its page draws afterwards', { timeout: 60000 }, async () => {

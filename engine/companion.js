@@ -5,6 +5,7 @@ import { clockNow } from './clock.js';
 import { env, clamp } from './core.js';
 import { buildCompanion, shapesOf, squareAt } from './rig.js';
 import { blit, bounds } from './pixels.js';
+import { clickable } from './clickable.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
@@ -36,7 +37,9 @@ export function makeCompanion(design, s) {
     anchor: null, dest: null, moving: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
-    chute: 0, bbox: null,
+    chute: 0,
+    bbox: null,                                         // the box around everything it was drawn with, seen or not
+    hit: null,                                          // what of it takes clicks (clickable.js)
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
   };
@@ -301,9 +304,8 @@ export function handPoint(me, arm) {
   const X = Math.round(me.x), Y = Math.round(me.y - me.jump + me.bob + hoverBob(me, clockNow()));
   const x = X + (h[0] + 0.5) * s, y = Y + (h[1] + 0.5) * s;
   if (Math.abs(me.rot) < 0.001 || !rig) return { x, y };
-  const py = turnsAt(me, rig, Y);
-  const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
-  return { x: X + (x - X) * cos - (y - py) * sin, y: py + (x - X) * sin + (y - py) * cos };
+  const { pivot } = putAt(me, rig, X, Y), cos = Math.cos(me.rot), sin = Math.sin(me.rot);
+  return { x: X + (x - X) * cos - (y - pivot) * sin, y: pivot + (x - X) * sin + (y - pivot) * cos };
 }
 
 // A host can hold what a drawing does by itself still (reduced motion, or a visitor's "Still"):
@@ -337,9 +339,15 @@ function drawnPose(me, look, outfit) {
 
 // ---------- drawing ----------
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
+// How far its box goes and how much of it is drawn while it's turned (on a canvas of that size), whatever its drawing
+// is like: so many of its own pixels from the middle of its feet to every side.
+export const FARTHEST = 112;
+const near = n => clamp(n, -FARTHEST, FARTHEST - 1);
+const boxOf = px => { const { c0, c1, r0, r1 } = bounds(px); return { c0: near(c0), c1: near(c1), r0: near(r0), r1: near(r1) }; };
 
 export function drawCompanion(me, now) {
-  me.bbox = null;
+  const before = me.hit;
+  me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = me.evil ? evilLook(me.design, me.look) : me.look;   // evil: glowing eyes (fights.js)
   // What it has on: its own outfit, and its skin's hat when no other hat is on.
@@ -347,41 +355,58 @@ export function drawCompanion(me, now) {
   const rig = buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
   // Dug into the ground it's drawn lower and cut off at the surface.
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
-  const X = me.x, Y = me.y - me.jump + me.bob + hoverBob(me, now) + sunk;
+  const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;
+  const turned = Math.abs(me.rot) >= 0.001, at = putAt(me, rig, X, Y);
   if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, me.y + 1e5); ctx.clip(); }
   ctx.globalAlpha = me.alpha;
   if (me.chute > 0) {
     const { color, pattern } = me.parachute;
     const ch = chutePixels(me.chute, rig.hatTop, rig.hand.L, rig.hand.R, pattern);
     blit(ch.strings, X, Y, s, now, null);
-    blit(ch.canopy, X, Y, s, now, color === 'match' ? look : lookFor(me.design, color));
+    blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];
   if (me.pose.hold) {
-    const arm = me.pose.holdArm || 'R';
+    const arm = rig.holder || me.pose.holdArm || 'R';
     const facing = me.view === 'side' ? me.face : arm === 'L' ? -1 : 1;
     layers.push({ px: itemAt(me.pose.hold, rig.hand[arm], facing) });
   }
-  if (Math.abs(me.rot) < 0.001) paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
-  else drawTurned(layers, X, Y, s, now, look, me, rig);
+  if (turned) drawTurned(layers, at, s, now, look, me, rig);
+  else paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
   if (me.think) blit(thinkPixels(now, rig.hatTop), X, Y, s, now, look);
   ctx.globalAlpha = 1;
   if (sunk) ctx.restore();
-  const b = rig.px.length ? bounds(rig.px) : { c0: 0, c1: -1, r0: 0, r1: -1 };   // (nothing to see, everything erased in an editor: an empty box at its feet)
+  const b = rig.px.length ? boxOf(rig.px) : { c0: 0, c1: -1, r0: 0, r1: -1 };   // (nothing to see, everything erased in an editor: an empty box at its feet)
   me.bbox = { l: X + b.c0 * s, r: X + (b.c1 + 1) * s, t: Y + b.r0 * s, b: Y + (b.r1 + 1) * s };
-  if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me, rig, X, Y);
+  if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me.rot, at);
+  // (A floater's bob doesn't count as moving: its squares are counted from where it hovers.)
+  const y = at.y - hover, hold = roundOf(me, look);
+  me.hit = clickable(rig.px, look, now, { x: at.x, y, lift: Math.round(hover / s), s, rot: turned ? me.rot : 0, pivot: turned ? at.pivot : y,
+    floor: sunk ? me.y : Infinity, reach: turned ? FARTHEST : Infinity, hold }, before);
   me.rig = rig;
+}
+
+// How long (ms) what it does by itself in its place takes until it looks the same again, at least half a second: its
+// bob, its idle animation, a breath as it sleeps. (Twice as long for a bob and an animation: the two together don't
+// show all they do in one round.)
+function roundOf(me, look) {
+  const { bob, cycle } = (look.design || me.design).body;
+  return Math.max(500, me.sleeping ? 4000 : 0, 2 * ((bob?.[1] ?? 0) + (cycle ? cycle.every * cycle.variants.length : 0)));
+}
+
+// Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround).
+function putAt(me, rig, X, Y) {
+  const y = Math.round(Y);
+  return { x: Math.round(X), y, pivot: turnsAt(me, rig, y) };
 }
 
 // Turned more than a quarter turn (hanging upside down), its box is where the turned drawing is
 // (turned as drawTurned turns it), so it's clicked and grabbed where it shows.
-function turnedBox(box, me, rig, X, Y) {
-  const ox = Math.round(X), oy = Math.round(Y), s = me.s, cos = Math.cos(me.rot), sin = Math.sin(me.rot);
-  const py = turnsAt(me, rig, oy);
-  const xs = [], ys = [];
+function turnedBox(box, rot, at) {
+  const cos = Math.cos(rot), sin = Math.sin(rot), xs = [], ys = [];
   for (const x of [box.l, box.r]) for (const y of [box.t, box.b]) {
-    xs.push(ox + (x - ox) * cos - (y - py) * sin); ys.push(py + (x - ox) * sin + (y - py) * cos);
+    xs.push(at.x + (x - at.x) * cos - (y - at.pivot) * sin); ys.push(at.pivot + (x - at.x) * sin + (y - at.pivot) * cos);
   }
   return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
 }
@@ -414,26 +439,24 @@ function drawLimb(ctx, limb, x, y, s, now, look, tint) {
 
 // Draw the pixels upright into a spare canvas, then place that turned: the body's edges stay
 // straight lines instead of breaking into steps.
-function drawTurned(layers, X, Y, s, now, look, me, rig) {
+function drawTurned(layers, at, s, now, look, me, rig) {
   const px = layers.flatMap(l => l.px || []).concat(rig.px);
   if (!px.length) return;                                                      // (nothing to turn)
-  const b = bounds(px), pad = 1, dpr = window.devicePixelRatio || 1;
+  const b = boxOf(px), pad = 1, dpr = window.devicePixelRatio || 1;
   const w = (b.c1 - b.c0 + 1 + 2 * pad) * s, h = (b.r1 - b.r0 + 1 + 2 * pad) * s;
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   offCtx.clearRect(0, 0, w, h);
   paintLayers(offCtx, layers.filter(l => !l.level), -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
-  const ox = Math.round(X), oy = Math.round(Y);
-  const py = turnsAt(me, rig, oy);
   const ctx = env.ctx;
   // What stays level ("level" in its body) goes where its middle turns to, upright.
   for (const { px: upright, level } of layers) if (level) {
-    const cos = Math.cos(me.rot), sin = Math.sin(me.rot), x = level[0] * s, y = oy + level[1] * s - py;
-    blit(upright, ox + x * cos - y * sin - x, py + x * sin + y * cos - level[1] * s, s, now, look, me.tint, ctx);
+    const cos = Math.cos(me.rot), sin = Math.sin(me.rot), x = level[0] * s, y = at.y + level[1] * s - at.pivot;
+    blit(upright, at.x + x * cos - y * sin - x, at.pivot + x * sin + y * cos - level[1] * s, s, now, look, me.tint, ctx);
   }
   ctx.save();
-  ctx.translate(ox, py); ctx.rotate(me.rot); ctx.translate(-ox, -py);
+  ctx.translate(at.x, at.pivot); ctx.rotate(me.rot); ctx.translate(-at.x, -at.pivot);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(off, ox + (b.c0 - pad) * s, oy + (b.r0 - pad) * s, w, h);
+  ctx.drawImage(off, at.x + (b.c0 - pad) * s, at.y + (b.r0 - pad) * s, w, h);
   ctx.restore();
 }

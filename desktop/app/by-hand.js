@@ -37,9 +37,13 @@ const HANDS = {
     // (once the answer is on its way)
     if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
   },
-  // hidden: the system tells the page that nobody can see its window.
-  look: () => ({ title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent),
-    hidden: document.hidden }),
+  // hidden: the system tells the page that nobody can see its window. With a row of animations open in the editor also how
+  // many there are, and how many have their picture (its worker makes those).
+  look() {
+    const tiles = document.querySelectorAll('.ed-tile').length;
+    return { title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent), hidden: document.hidden,
+      ...(tiles && { tiles, pictures: document.querySelectorAll('.ed-tile .ed-drawn').length }) };
+  },
 };
 
 // Does it, and gives `log` the debug log's line about it: whether it could, else why not, and what it saw. With `drawn`

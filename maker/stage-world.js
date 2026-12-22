@@ -10,6 +10,7 @@ import { makeCompanion, drawCompanion } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
 import { can, ownTravel, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability, BUILT_IN } from '../engine/abilities.js';
+import { differ } from '../engine/arms.js';
 
 const EDGE = 9;                  // what the engine keeps from the ends of a surface (marginOn in engine/companion.js)
 const JUMP = 3;                  // a hop on the spot, and a stretch
@@ -41,15 +42,16 @@ export function measure(me) {
   Object.assign(c, { look: me.look, x: 0, y: 0 });
   const cycle = design.body.cycle, frames = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
   const pictures = document.createElement('canvas').getContext('2d'), before = env.ctx;
-  const box = (view, sit, head) => {
-    Object.assign(c, { view, face: 1, outfit: { ...outfit, head }, shape: { ...c.shapes[view === 'side' ? 'side' : 'normal'] } });
+  const box = (view, sit, head, face = 1) => {
+    Object.assign(c, { view, face, outfit: { ...outfit, head }, shape: { ...c.shapes[view === 'side' ? 'side' : 'normal'] } });
     c.pose.sit = sit;
     const boxes = frames.map(now => { drawCompanion(c, now); return c.bbox; });
     return { up: Math.max(...boxes.map(b => -b.t)), side: Math.max(...boxes.map(b => Math.max(-b.l, b.r))) };
   };
   env.ctx = pictures;
   try {
-    const awake = ['front', 'side'].flatMap(view => [false, true].map(sit => box(view, sit, outfit.head)));
+    // (Arms that differ: turned the other way it shows the other one.)
+    const awake = [['front'], ['side'], ...(differ(design.body.arms) ? [['side', -1]] : [])].flatMap(([view, face]) => [false, true].map(sit => box(view, sit, outfit.head, face)));
     const up = Math.max(...awake.map(b => b.up)), side = Math.max(...awake.map(b => b.side));
     const asleep = BUILT_IN.has(sleepStyle(design)) ? box('front', true, 'nightcap').up : 0;
     return { up, side, rows: Math.max(up + JUMP, asleep), rise: riseOf(me) };
@@ -67,9 +69,10 @@ export const roomFor = (fit, me, key) => !fit.still && rowsFor(me, key) <= fit.a
 
 // ---------- the sizes there are ----------
 // The runtime's size goes from 3 to 8, times the host's pixelScale, rounded. With this pixelScale that is every
-// whole number of canvas pixels from a small `min` on. `unit`: canvas pixels to a CSS pixel.
+// whole number of canvas pixels from a small `min` on. `unit`: canvas pixels to a CSS pixel. (Two CSS pixels at most, at
+// which the largest drawing still has room. The largest size there is grows with the smallest.)
 export function sizesFor(unit) {
-  const min = Math.max(2, Math.ceil(1.5 * unit)), pixelScale = (min + 0.49) / env.MIN_S;
+  const min = Math.max(2, Math.floor(2 * unit)), pixelScale = (min + 0.49) / env.MIN_S;
   return { min, max: Math.round(env.MAX_S * pixelScale), pixelScale, option: size => clamp(size / pixelScale, env.MIN_S, env.MAX_S) };
 }
 

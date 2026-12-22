@@ -9,10 +9,11 @@
 const LIMIT = 700;   // ms: the page's answer has to be there well before the app stops waiting, also when it was busy first
 const EVERY = 250;   // ms: how often it looks whether anything is still unsaved, after the window stayed open
 
-// menu: { finish(), unsaved(), lock(on) } (ui/panel.js); settled(): resolves once every other request was answered,
+// menu: { finish(), unsaved(), lock(on) } (ui/panel.js); sendNow(): sends what would be sent a moment later, so it
+// doesn't wait for anything else; settled(): resolves once every other request was answered,
 // to what is wrong with them, in words; answer({ ticket, stay }): a promise; say(words): the words above the menu,
 // null for none; text(key): the menu's words (ui/strings.js).
-export function createClosing({ menu, settled, answer, say, text, limit = LIMIT, every = EVERY }) {
+export function createClosing({ menu, sendNow = () => {}, settled, answer, say, text, limit = LIMIT, every = EVERY }) {
   const open = new Map();                    // what is under way: its promise -> what it's about
   let failed = null;                         // what didn't work since the window began to close, in words
   let ticket = null, running = null, watching = false;
@@ -29,7 +30,9 @@ export function createClosing({ menu, settled, answer, say, text, limit = LIMIT,
     return promise;
   }
   async function everything() {
-    await menu.finish();
+    const finished = menu.finish();
+    sendNow();
+    await finished;
     while (open.size) await Promise.all(open.keys());
     failed.push(...await settled());
   }
@@ -43,7 +46,8 @@ export function createClosing({ menu, settled, answer, say, text, limit = LIMIT,
       await answer({ ticket, stay: false });
     } finally { watching = false; }
   }
-  const words = late => [...failed, ...late].join(' ') + ' ' + text('closing.again');
+  // (The same thing can fail twice, a drawing's save and its use: said once.)
+  const words = late => [...new Set([...failed, ...late])].join(' ') + ' ' + text('closing.again');
 
   async function run() {
     failed = [];
