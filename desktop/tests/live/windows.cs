@@ -107,6 +107,16 @@ public static class LiveWindows {
                 if (f == null) break;
                 Place(f, c);
                 return Told(f);
+            case "minimize":
+                if (f == null) break;
+                f.WindowState = FormWindowState.Minimized;
+                Application.DoEvents();
+                return new Dictionary<string, object>();
+            case "restore":
+                if (f == null) break;
+                f.WindowState = FormWindowState.Normal;
+                Front(f);
+                return Told(f);
             case "close":
                 if (f == null) break;
                 open.Remove(f.Handle.ToInt64());

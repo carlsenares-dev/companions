@@ -1127,6 +1127,60 @@ into the run's summary. The commits need the live test's commands (`COMPANIONS_D
 clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
 app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
 
+### The long run
+
+Whether the app is after hours still as small, as quick and as lively as in its first minutes: `tests/live/long.mjs`
+lets the built app live through a person's day in quick motion, two hours unless told otherwise, with six companions.
+Each round of ten minutes begins with less than four in which a lot happens (windows open, move, change their size,
+are covered, minimized and closed; in the settings two companions are switched off for two others and back again, with
+a Show me; a pause; more Show mes) and is quiet for the rest. A seed makes the day, so the same one can be played
+again. Once a minute it reads the memory and the processor time of the app with all its web views' processes. At
+GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
+time):
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=app -f minutes=120 -f commit=<40 digits> -f seed=<number>
+node tests/live/long.mjs --app <the app built for the live test> --for 120 --seed 1 --take-the-screen
+```
+
+**What would make the comparison lie,** and what is done about it:
+- Pages free memory late: theirs goes up for minutes and comes down at once, and a settings window that was closed
+  leaves something behind for a while (in the page process it shares with the overlay on Windows; on macOS as a
+  process of its own that the system may keep). So only the quiet stretches are compared, each from two minutes after
+  the last thing that happened, by its median, and only the processes that are there in all of them. The others are
+  counted, and shown with their memory.
+- The first time costs memory for good: a companion's design, the settings, a way to travel. So every round has the
+  same things in it, with the same two visitors, and the first round is never compared.
+- What is on the screen decides the load. So all quiet stretches have the same six companions, one window at the same
+  place, and no settings window; one that turns out otherwise, or in which the overlay was paused or silent, is left
+  out, and the report says so.
+- A system that is short of memory takes it from whoever rests: a page's resident memory can shrink to a tenth while
+  it needs as much as ever. So it is the physical footprint on macOS and the private bytes on Windows that count.
+  (They are not the numbers of the tables above, which are of resident memory.)
+- What else runs on the computer isn't in the app's processor time, but slows it down. The report shows how busy the
+  whole computer was beside it.
+- The debug log is on, a few lines a second. It costs a little, and what grows with it has to be looked for without it
+  too.
+
+**What counts as a finding** (exit code 1, and a red job):
+- *Memory* that is higher in the last third of the quiet stretches than in the first by more than 15 MB (as much as it
+  goes up and down by itself) and more than 5 MB an hour (40 over a working day); *processor time* by more than a
+  quarter and 3 % of a core; four *processes* more. And it has to be three times what chance does to such a
+  difference, told from the steps between one stretch and the next: when it isn't, the report says that it can't be
+  told. It also says how much growth it would have noticed, so "nothing found" isn't more than it is. Under 50 minutes
+  nothing is compared.
+- The overlay's page process or WebView2's own ended, the page started again or said nothing for a minute, the app is
+  gone or doesn't quit cleanly.
+- A companion that is gone for 20 s, not drawn for a minute, on its way to the same place for three, on the same spot
+  for ten (awake ones go somewhere about every 20 s), or off the screen for 5 s at rest or 10 s on its way.
+- An error in the log, a switch, the settings window or a pause that didn't do what it should, a Show me without an
+  answer.
+
+The run's summary has it all with a line for each round; the artifact has every sample (`results.json`) and what
+matters of the log. The day and its playing are `tests/live/day.mjs`, the comparison, the limits and the report
+`tests/live/growth.mjs`, whose processes are the app's `tests/live/processes.mjs`; `tests/live-long.test.mjs` tests
+them with made-up numbers and with whole days on the made-up desktop, where one thing after another goes wrong.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,

@@ -29,7 +29,7 @@ final class Windows: NSObject, NSWindowDelegate {
         case "open":
             // An ordinary app from here on, so its windows are like any other app's.
             NSApp.setActivationPolicy(.regular)
-            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
             w.collectionBehavior = [.fullScreenPrimary]
             w.backgroundColor = NSColor(srgbRed: 0x2E / 255, green: 0x9E / 255, blue: 0x5B / 255, alpha: 1)
@@ -46,6 +46,16 @@ final class Windows: NSObject, NSWindowDelegate {
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)
+            answer(["id": w.windowNumber, "frame": frame(w)])
+        case "minimize":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            w.miniaturize(nil)
+            answer([:])
+        case "restore":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            NSApp.activate(ignoringOtherApps: true)
+            w.deminiaturize(nil)
+            w.makeKeyAndOrderFront(nil)
             answer(["id": w.windowNumber, "frame": frame(w)])
         case "close":
             guard let w = window else { return answer(["error": "no such window"]) }

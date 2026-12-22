@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
-import { programOf, seconds } from './live/app.mjs';
+import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, restarts, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
+import { programOf } from './live/app.mjs';
+import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, madeIn, writeSkin } from './live/cast.mjs';
 import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
 import { readMade, writeMade } from '../../engine/made-file.js';
@@ -267,4 +268,50 @@ test('the cast shows every general way to travel anyone has, with as few as it t
   const fewer = castOf(designs.filter(d => d.group !== largest));
   assert.ok(fewer.players.length >= 2 && fewer.ways.every(w => fewer.players.includes(w.id)));
   assert.equal(new Set(fewer.four).size, 4);
+});
+
+// ---------- hours ----------
+// A line every `every` ms from `from` to `to`, with what `of(t)` says about the companion (null: it isn't there).
+const lines = (from, to, of, { every = 1000, ...more } = {}) => Array.from({ length: Math.floor((to - from) / every) + 1 }, (_, i) => from + i * every)
+  .map(t => { const c = of(t); return where(t, c && bit(c), { ...more, ...(c ? {} : { companions: [] }) }); });
+const MIN = 60000, always = [{ t: 0, ids: ['bit'] }];
+// Goes a little further every 15 s.
+const lively = t => ({ x: 500 + 5 * (Math.floor(t / 15000) % 7) });
+
+test('over hours: whoever keeps moving is fine, also with a pause, a switch off and on, and a window that moves', () => {
+  assert.deepEqual(stuckSpells(lines(0, 60 * MIN, lively), always), []);
+  // On the same spot for nine minutes, then paused for twenty, then nine more.
+  const paused = [...lines(0, 9 * MIN, () => ({})), ...lines(9 * MIN + 1000, 29 * MIN, () => ({}), { paused: true }), ...lines(29 * MIN + 1000, 38 * MIN, () => ({}))];
+  assert.deepEqual(stuckSpells(paused, always), []);
+  // Switched off for half an hour, and back on the same spot.
+  const off = [...lines(0, 5 * MIN, () => ({})), ...lines(5 * MIN + 1000, 35 * MIN, () => null), ...lines(35 * MIN + 1000, 40 * MIN, () => ({}))];
+  assert.deepEqual(stuckSpells(off, [{ t: 0, ids: ['bit'] }, { t: 5 * MIN, ids: [] }, { t: 35 * MIN + 1000, ids: ['bit'] }]), []);
+});
+
+test('over hours: gone, not drawn, on the same spot and never arriving are found, with since when', () => {
+  const found = (of, expected = always) => stuckSpells(lines(0, 30 * MIN, of), expected).map(({ id, what, from, to }) => [id, what, from / MIN, to / MIN]);
+  assert.deepEqual(found(t => (t < 10 * MIN ? lively(t) : null)), [['bit', 'gone', 10, 30]]);
+  assert.deepEqual(found(t => (t < 10 * MIN || t > 10.2 * MIN ? lively(t) : null)), [], 'for a moment');
+  assert.deepEqual(found(t => ({ ...lively(t), shown: t < 10 * MIN || t > 12 * MIN })), [['bit', 'hidden', 10, 12]]);
+  assert.deepEqual(found(t => (t < 10 * MIN ? lively(t) : { x: 700 })), [['bit', 'still', 10, 30]]);
+  assert.deepEqual(found(t => (t < 10 * MIN ? lively(t) : { ...lively(t), on: null, moving: true, to: 'floor' })), [['bit', 'moving', 10, 30]]);
+  // The window it stands on moves on and on, and it stands still on it.
+  assert.deepEqual(found(t => { const dx = Math.round(t / 10000); return { x: 700 + dx, edge: { x1: 304 + dx, x2: 896 + dx, y: 300 } }; }), [['bit', 'still', 0, 30]]);
+});
+
+test('an overlay whose page says nothing any more, and one that started again', () => {
+  const all = [...lines(0, 5 * MIN, lively), ...lines(8 * MIN, 9 * MIN, lively), { kind: 'frames', t: 12 * MIN }];
+  assert.deepEqual(silences(all), [{ overlay: 'overlay-0', from: 5 * MIN, to: 8 * MIN }, { overlay: 'overlay-0', from: 9 * MIN, to: 12 * MIN }]);
+  assert.deepEqual(silences([...lines(0, MIN, lively), ...lines(2 * MIN, 9 * MIN, lively, { every: 2 * MIN, paused: true })]), [], 'paused');
+  const of = (kind, t, overlay = 'overlay-0') => ({ kind, t, overlay });
+  assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('overlay', 3, 'overlay-1'), of('started', 4, 'overlay-1')]), []);
+  assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('started', 900)]), [{ overlay: 'overlay-0', t: 900 }]);
+  assert.deepEqual(restarts([of('overlay', 1), of('started', 2), of('overlay', 800), of('started', 900)]), [], 'made anew');
+});
+
+test('a Show me without an answer', () => {
+  const asked = { kind: 'show_me', ticket: 3, id: 'bit', key: 'hook', t: MIN }, end = t => ({ kind: 'frames', t });
+  assert.deepEqual(unanswered([asked, { kind: 'shown', ticket: 3, played: true, t: 2 * MIN }, end(60 * MIN)]), []);
+  assert.deepEqual(unanswered([asked, { kind: 'shown', ticket: 4, played: true, t: 2 * MIN }, end(60 * MIN)]), [{ id: 'bit', key: 'hook', t: MIN }]);
+  assert.deepEqual(unanswered([asked, end(3 * MIN)]), [], 'it may still come');
 });

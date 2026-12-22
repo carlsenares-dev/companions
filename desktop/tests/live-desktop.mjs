@@ -1,7 +1,7 @@
-// A made-up desktop for tests/live-checks.test.mjs: a screen, windows, the app with its companions and
+// A made-up desktop for tests/live-checks.test.mjs and live-long.test.mjs: a screen, windows, the app with its companions and
 // its debug log, all as numbers on a clock that jumps from one event to the next. It does what the
 // app should do, except for what `wrong` names (each is something the live test has to notice, or must
-// not blame on the app).
+// not blame on the app). With `hours` everyone has a life of their own, and the app has processes that use something.
 import { STRINGS } from '../../ui/strings.js';
 import { Log } from './live/log.mjs';
 
@@ -12,7 +12,7 @@ const OWN = { key: 'win:5e7', x: 300, y: 200, width: 500, height: 400 };   // th
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 
-export function desktop({ wrong = [], system = 'macOS' } = {}) {
+export function desktop({ wrong = [], system = 'macOS', hours = false } = {}) {
   const is = what => wrong.includes(what);
   // ---------- the clock ----------
   let time = 0, order = 0;
@@ -41,6 +41,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
+    async minimize(w) { open.delete(w.key); changed(); },
+    async restore(w) { open.set(w.key, w.frame); front(w.key); changed(); return w; },
     async close(w) { if (held.delete(w)) { open.delete(w.key); if (wholeScreen === w.key) wholeScreen = null; changed(); } },
     async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
     async fullScreen(w) {
@@ -75,7 +77,19 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     const say = e => log.entries.push(JSON.parse(JSON.stringify({ t: time - t0, overlay: label, ...e })));
     const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'));
     const placed = (id, i) => ({ id, on: 'floor', dx: 200 + i * 60, x: 200 + i * 60, y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
-    const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
+    // Its processes: the app, the web views' shared ones, the overlay's page, and one for each settings window, which
+    // macOS keeps for half an hour after that is closed. Memory goes up in minutes and comes down at once, as a page's does.
+    const pages = [], MB = 1e6, HOUR = 3600000;
+    function processes() {
+      const t = time - t0, hour = t / HOUR, used = share => t / 1000 * share;
+      const of = (kind, memory, seconds, key = kind) => ({ pid: 1, key, kind, seconds, memory: Math.round(memory * MB), resident: 0, handles: system === 'Windows' ? 300 : null });
+      const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : 0;
+      const crashed = is('its page crashes') && hour > 1;
+      return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
+        of('page', 130 + saw + more, crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : 0.1) + 2, crashed ? 'page again' : 'page'),
+        ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < HOUR / 2)).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
+    }
+    const the = { log, exit: null, processes, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
       settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, tickets = 0, silent = false, asks = 0;
     let minimized = false, refuses = false;
@@ -145,6 +159,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         if (fromSettings && !is('settings hear nothing')) say({ kind: 'settings_shown', id, key, played, overlay: 'settings' });
       };
       say({ kind: 'show_me', ticket, id, key });
+      if (!c) return at(100, () => over(false));
       const played = () => (is('moves but says no') ? over(false, 'room') : over(true));
       // By chance: with another window there, the first ones go to that.
       const to = high.length && !is('never a window') ? high[key === 'far' && ++asks < 4 ? 0 : high.length - 1] : FLOOR, air = ['jetpack', 'parachute'].includes(key);
@@ -194,6 +209,11 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       press({ on }) {
         const [what, which] = on.split(':');
         if (what === 'roster') shown.id = which;
+        if (what === 'onscreen') {
+          const i = cast.findIndex(c => c.id === which);
+          if (is('a switch does nothing') && time - t0 > HOUR) return;
+          at(300, () => { if (i < 0) { if (!(is('one does not come back') && time - t0 > HOUR && which === ids[1])) comes(which); } else { cast.splice(i, 1); where(); } });
+        }
         if (on === 'made:delete') {
           const id = shown.id;
           const undo = { ...disk.made.get(id) };
@@ -237,6 +257,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       if (is('settings stay in the world')) ghost = own;
       own = null;
       minimized = false;
+      if (hours) pages.at(-1).closed = time;
       say({ kind: 'panel', closed: true });
       the.changed();
     }
@@ -258,7 +279,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         where();
       }
       const c = cast.find(x => x.id === what.id);
-      if (what.do === 'go') {
+      if (what.do === 'go' && c) {
         const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
         say({ kind: 'go', id: what.id, to: what.to, found: Boolean(s) });
         if (s && !is('ignores go')) trip(c, s, { ms: is('takes its time') ? 40000 : 800 });
@@ -267,6 +288,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
         own = keyboard = OWN.key;
+        if (hours) pages.push({ closed: null });
         front(own);
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment
@@ -293,6 +315,25 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     at(1000, beat);
     if (!settings) at(3000, () => say({ kind: 'hint', id: 'bit', text: 'Click me' }));
     if (settings?.activity === 'lively') at(9000, () => { if (!is('never a window')) trip(cast[0], world.surfaces.at(-1) ?? FLOOR); });
+    if (hours) {
+      // Everyone goes somewhere every now and then, one after the other.
+      const life = n => at(3700, () => {
+        const c = cast[n % cast.length], hour = (time - t0) / HOUR;
+        if (the.exit) return;
+        if (c && !paused && c.on && !(is('one gets stuck') && c === cast[0] && hour > 1)) trip(c, world.surfaces.at(n % (world.surfaces.length + 1)) ?? FLOOR);
+        life(n + 1);
+      });
+      life(0);
+      const frames = () => at(10000, () => { if (!the.exit) { say({ kind: 'frames', ms: 10000, still: 10, calm: 0, active: 220, fast: 20 }); frames(); } });
+      frames();
+      at(HOUR, () => {
+        if (is('an error after an hour')) say({ kind: 'error', message: 'Error: oops\n  at somewhere' });
+        if (is('its page crashes')) say({ kind: 'started', companions: ids });
+        if (is('one is lost')) { cast.splice(2, 1); where(); }
+        if (is('it falls silent')) silent = true;
+        if (is('it is gone')) the.exit = { code: null, why: 'signal SIGSEGV' };
+      });
+    }
     return the;
   }
   return { system, cast: CAST, skin: SKIN, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
