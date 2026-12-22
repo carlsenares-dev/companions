@@ -20,13 +20,6 @@ test('never its eyes, and clothes before skin', () => {
   assert.equal(mainColors(body({ art: ['AAAA', 'BBBB', 'BBBC'], paint: ['A', 'C'] })).second, 'C');
 });
 
-test('a color counts as one, however many letters have it', () => {
-  // Trousers and sleeves in one blue, with a letter each: together more than the boots.
-  const legs = { cols: [0, 4], art: ['CCCC', 'BBBB', 'BBBB'] }, two = { A: '#2F7D3A', B: '#5A3418', C: '#23395B', F: '#23395B' };
-  assert.equal(mainColors(body({ art: ['AAAA', 'AAAA', 'FFFF'], palette: two, eyes: {}, legs })).second, 'F');
-  assert.equal(mainColors(body({ art: ['AAAA', 'AAAA', 'AAAA'], palette: two, eyes: {}, legs })).second, 'B');
-});
-
 test('all in one color: only the main one', () => {
   assert.deepEqual(mainColors(body({ art: ['AAAA'], palette: { A: '#202020' }, eyes: {} })), { main: 'A', second: undefined, bright: undefined });
 });

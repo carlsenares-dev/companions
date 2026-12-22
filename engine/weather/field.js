@@ -3,7 +3,7 @@
 // clock of its own: whoever draws reads the heaps, and hands the time in.
 //
 //   field = { kind, S, W, H, at, heaps: Map(owner -> heap), away: Map(owner -> heap), landY, landOwner, veil }
-//   heap  = { owner, seed, max, y, x0, n, first, pieces, h, cap, got, show, limit, restX, restY, wide, movedAt, shaken, goneAt, strip, dirty }
+//   heap  = { owner, seed, max, y, x0, n, first, pieces, h, cap, got, show, limit, restX, restY, movedAt, shaken, goneAt, strip, dirty }
 //
 // A field is made for one size (S page pixels per unit, a page of W by H): when that changes, make a new one. A heap belongs to a
 // window (its id in windowList()) or to the floor ('floor'). Column c begins at x0 + c * S and has h units of snow, at most cap, of
@@ -35,9 +35,9 @@ export function createField(kind, S, W, H, wall) {
 const seedOf = owner => { let n = 7; for (let i = 0; i < owner.length; i++) n = (Math.imul(n, 31) + owner.charCodeAt(i)) | 0; return Math.abs(n); };
 const row = () => new Float64Array(0);
 function createHeap({ S, kind: { heights } }, top) {
-  const { owner, x1, x2, y } = top, heap = { owner, seed: seedOf(owner), max: owner === FLOOR ? heights.floor : heights.window,
+  const { owner, x1, y } = top, heap = { owner, seed: seedOf(owner), max: owner === FLOOR ? heights.floor : heights.window,
     y, x0: x1, n: 0, first: 0, pieces: NOTHING, h: row(), cap: row(), got: row(), show: new Uint8Array(0), limit: new Uint8Array(0),
-    restX: x1, restY: y, wide: x2 - x1, movedAt: null, shaken: false, goneAt: null, strip: null, dirty: true };
+    restX: x1, restY: y, movedAt: null, shaken: false, goneAt: null, strip: null, dirty: true };
   place(heap, top, S, 0);
   return heap;
 }
@@ -215,7 +215,7 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
     const top = tops.get(heap.owner);
     away.delete(heap.owner); heaps.set(heap.owner, heap);
     heap.goneAt = null; heap.dirty = true;
-    place(heap, top, S, wentBy(heap, top)[0]);
+    place(heap, top, S, carried(field, heap, top));
     settle(heap);
   }
   // Gone: the only one's snow hangs a moment, then it falls. Several, or the last there was: kept for when they come back.
@@ -229,9 +229,9 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
   for (const heap of stayed) {
     const top = tops.get(heap.owner), [left] = wentBy(heap, top), moves = moved(heap, top);
     place(heap, top, S, carried(field, heap, top));
-    if (gap) { settle(heap); continue; }
-    heap.movedAt = now;
-    if (!moves) heap.restX += left;
+    if (gap) settle(heap);
+    else if (moves) heap.movedAt = now;
+    else heap.restX += left;
   }
 
   for (const top of [...tops.values(), floor]) if (!heaps.has(top.owner)) heaps.set(top.owner, createHeap(field, top));
@@ -244,24 +244,13 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
 
 // How far its left and its right end went; whether that, or its height, makes it a move; and how far sideways its snow goes along with it. Of
 // another width only, its columns stay where they are on the screen, whichever ends moved, also when it was made larger or smaller by its
-// upper left corner (the right end stayed, and not because the page ends there). Moved and of another width at once, they count from the left:
-// that is when it went up or down, or to where nothing of it was before. A window whose width isn't a whole number is a pixel wider or
-// narrower with every step of a drag, since each end is rounded by itself: as long as it is about as wide as when it last stood still (`wide`),
-// it only moves.
+// upper left corner (the right end stayed, and not because the page ends there). Moved and of another width at once, they count from the left.
 const wentBy = (heap, top) => [top.x1 - heap.pieces[0].x1, top.x2 - heap.pieces.at(-1).x2];
-const asWide = (heap, top, [left, right]) => Math.abs(right - left) < TINY || (Math.abs(right - left) <= 1 && Math.abs(top.x2 - top.x1 - heap.wide) <= 1);
-function moved(heap, top) {
-  if (top.y !== heap.y || top.x1 >= heap.pieces.at(-1).x2 || top.x2 <= heap.pieces[0].x1) return true;
-  const went = wentBy(heap, top);
-  return went[0] !== 0 && asWide(heap, top, went);
-}
-function carried({ W }, heap, top) {
-  const went = wentBy(heap, top), [left, right] = went;
-  return moved(heap, top) && (asWide(heap, top, went) || Math.abs(right) >= TINY || top.x2 >= W) ? left : 0;
-}
+const moved = (heap, top) => { const [left, right] = wentBy(heap, top); return top.y !== heap.y || (left !== 0 && Math.abs(left - right) < TINY); };
+const carried = ({ W }, heap, top) => { const [left, right] = wentBy(heap, top); return moved(heap, top) && (Math.abs(right) >= TINY || top.x2 >= W) ? left : 0; };
 const isFar = (heap, top, nudge) => Math.abs(top.x1 - heap.restX) > nudge || Math.abs(top.y - heap.restY) > nudge;
 // It stands still here: the next move is a new one.
-function settle(heap) { heap.movedAt = null; heap.shaken = false; heap.restX = heap.pieces[0].x1; heap.restY = heap.y; heap.wide = heap.pieces.at(-1).x2 - heap.restX; }
+function settle(heap) { heap.movedAt = null; heap.shaken = false; heap.restX = heap.pieces[0].x1; heap.restY = heap.y; }
 function putAway({ heaps, away, kind: { windows } }, heap) {
   heaps.delete(heap.owner);
   Object.assign(heap, { goneAt: null, strip: null });

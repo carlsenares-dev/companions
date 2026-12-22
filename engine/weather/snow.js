@@ -75,6 +75,11 @@ export const SNOW_WEATHER = {
   // `within` after the first flake that can be seen, until `until` after it.
   noticing: { there: 5 * MINUTE, within: 20 * SECOND, until: 60 * SECOND },
 
+  // What companions do in the snow they stand in (at least `deep` units): so likely next, of about 100 for all the rest, while it falls and while
+  // it lies, until `after` the last of it fell. Each lets it be for a while of `again` after it did. A snowball fight begins once it has snowed for
+  // `first`, at most `fights` times in one snowfall.
+  playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
+
   // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a glint. Flakes: what
   // shows them on a light wallpaper, the middle of a cross, a sparkle.
   colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },

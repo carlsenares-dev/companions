@@ -7,8 +7,6 @@
 //   preview.wait()                 there is a newer drawing, one of the above will follow: what the check still says about
 //                                  an earlier one doesn't count any more, and what moves goes on
 //   preview.blink(about)           it blinks once, as soon as what was made of this is there
-//   preview.play(key, about)       it plays that move once, as soon as what was made of this is there: a Show me key, or 'hop',
-//                                  once on the spot. Only the last one counts, and wait() and a newer drawing drop it
 //   preview.say(text, buttons)     what stands under it, with buttons if there are any
 //   preview.kind(kind)    preview.destroy()
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
@@ -36,15 +34,13 @@ export function createPreview(parent, { t, check, dark = false, on }) {
   stage.ground(ground);
   stage.rest(true);
 
-  // design: only with that one, once it's there.
-  async function play(key, design) {
-    const mine = asked = { key };
-    buttons();
-    await stage.play(key, { design });
-    if (asked === mine) { asked = null; buttons(); }
+  async function play(key) {
+    asked = key; buttons();
+    const { reason } = await stage.play(key);
+    if (asked === key && reason !== 'replaced') { asked = null; buttons(); }
   }
   function buttons() {
-    const move = (name, key, text) => button({ name: name === 'fly' ? 'travel' : name, label: text, text, focus: `play:${name}`, on: asked?.key === key,
+    const move = (name, key, text) => button({ name: name === 'fly' ? 'travel' : name, label: text, text, focus: `play:${name}`, on: asked === key,
       why: covered ? t('begin') : noRoom.has(key) ? t('noRoom') : keys.has(key) ? null : t('notNow'), press: (_, why) => { if (!why) play(key); } });
     redraw(row, move(kind === 'floats' ? 'fly' : 'walk', MOVES.walk, t(kind === 'floats' ? 'fly' : 'walk')), move('sleep', MOVES.sleep, t('sleep')),
       button({ name: 'hat', label: t('hat'), text: t('hat'), on: hat, press: () => { hat = !hat; stage.wear({ hat: hat ? HAT : 'none' }); buttons(); on.hat(hat); } }),
@@ -81,7 +77,6 @@ export function createPreview(parent, { t, check, dark = false, on }) {
     wait() { stay(); },
     kind(next) { if (kind !== next) { kind = next; buttons(); } },
     blink(about) { for (const [n, of] of abouts) if (of === about) blinks = n; },
-    play(key, about) { if (abouts.get(last.n) === about) play(key, last.n); },
     say(text, ...more) { redraw(words, text && h('span', {}, text), ...more); words.hidden = !text; },
     destroy: () => stage.destroy(),
   };

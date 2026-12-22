@@ -15,7 +15,7 @@ import { pulse } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { lookFor, ownLook } from '../skins.js';
+import { lookFor } from '../skins.js';
 import { blendHex } from '../color.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -50,10 +50,10 @@ async function tryOn(g) {
       fx.star(me.x + 6 * me.s, me.y - 15 * me.s, 380);
       await wait(500, g);
     }
-    await flip(g, () => { if (me.look === worn) me.look = ownLook(me); });
+    await flip(g, () => { if (me.look === worn) me.look = own; });
     await happyHop(g, 1);
   } finally {
-    if (worn && me.look === worn) me.look = ownLook(me);
+    if (worn && me.look === worn) me.look = own;
     p.eyes = 'center';
   }
 }

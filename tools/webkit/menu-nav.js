@@ -152,29 +152,6 @@ await part('app settings', async () => {
   await size(1040);
 });
 
-// The page "Make your own" through the host, the same as a click on it in the list.
-await part('Make your own', async () => {
-  const { createMade } = await import('/maker/companions.js'), { createKept } = await import('/preview/kept.js');
-  const made = createMade({ runtime, host: createKept({ setOnScreen: runtime.setOnScreen }) });
-  const now = () => `${name()}; ${focusOn('makeentry')?.getAttribute('aria-current')}; ${all('.answer').length} answers; ${one('.companion-settings').dataset.pane}`;
-  await openAgain({ made });
-  await openPage('tux');
-  await press(focusOn('makeentry'), () => name() === 'Make your own');
-  const clicked = now();
-  await panel.takeFiles([new File(['words'], 'words.txt')]);
-  await frames();
-  const answers = all('.answer').length;
-  await openPage('tux');
-  panel.openMake();
-  await frames();
-  check('a host opens it as a click in the list does, without what came of earlier files', `${now()} (clicked: ${clicked}; ${answers} before)`, answers === 1 && now() === clicked && clicked === 'Make your own; page; 0 answers; page');
-  await openAgain();
-  await openPage('tux');
-  panel.openMake();
-  await frames();
-  check('without made companions nothing happens', name(), name() === 'Tux' && !focusOn('makeentry') && !one('.make'));
-});
-
 // The search finds a companion by what it is, after those found by name.
 await part('search', async () => {
   for (const [text, id] of [['penguin', 'tux'], ['owl', 'duo'], ['linux peng', 'tux']]) {

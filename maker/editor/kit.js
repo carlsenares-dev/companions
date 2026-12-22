@@ -14,19 +14,11 @@ export function colorName(t, hex) {
   return tone ? t(tone, { color }) : color;
 }
 
-// Gives an element new children. A button nothing is different about stays the element it is: somebody may be pressing it
-// right now (the press ended what was open, or took the keyboard from the name, and so this is drawn), or the Tab key is
-// on its way to it. So whatever a button does has to go by what it shows. What had the keyboard's focus has it again if
-// it's still there (by data-focus); otherwise the editor itself gets it, so that its keys go on working.
+// Gives an element new children. What had the keyboard's focus has it again if it's still there (by
+// data-focus); otherwise the editor itself gets it, so that its keys go on working.
 export function redraw(element, ...children) {
   const on = element.getRootNode().activeElement, key = element.contains(on) ? on.dataset.focus : null;
-  const had = [...element.children].filter(one => one.matches('button') || one.querySelector('button'));
-  const now = children.flat(Infinity).filter(Boolean).map(one => {
-    const at = had.findIndex(old => old.isEqualNode(one));
-    return at < 0 ? one : had.splice(0, at + 1).at(-1);        // (in their order, so none of them has to move)
-  });
-  for (const one of [...element.childNodes]) if (!now.includes(one)) one.remove();
-  now.forEach((one, i) => { if (element.childNodes[i] !== one) element.insertBefore(one, element.childNodes[i] ?? null); });
+  element.replaceChildren(...children.flat(Infinity).filter(Boolean));
   if (!key) return;
   [...element.querySelectorAll('[data-focus]')].find(el => el.dataset.focus === key)?.focus({ preventScroll: true });
   if (!element.contains(element.getRootNode().activeElement)) element.closest('.companion-editor')?.focus({ preventScroll: true });

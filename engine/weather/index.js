@@ -2,25 +2,26 @@
 // that lies (field.js, heaps.js), what falls off a window (clumps.js) and the flakes (flakes.js), and tells the companions of it through
 // `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on the ones that come anyway.
 import { env, hash, pick } from '../core.js';
+import { can } from '../catalog.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
 import { idleIsHeld } from '../companion.js';
 import * as world from '../world.js';
 import { SNOW_WEATHER } from './snow.js';
-import { showerAt } from './showers.js';
+import { showerAt, snowedBetween } from './showers.js';
 import { createField, advance, clear, sync, hangs, land } from './field.js';
 import { drawHeaps, drawFeetRow } from './heaps.js';
 import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFlakes } from './flakes.js';
-import { catchFlake } from './moves.js';
+import { catchFlake, thingsInSnow, playInSnow } from './moves.js';
 import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
 
-export { showerAt };
+export { showerAt, playInSnow };
 
 // (Its number among the companions: each notices the snow at a moment of its own.)
 const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.length; i++) n = (Math.imul(n, 31) + id.charCodeAt(i)) | 0; return n; };
 
 export function createWeather({ cast, idle, saving, wallNow, report }) {
-  const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, flakes: { after, fades } } = kind;
+  const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, playing, flakes: { after, fades } } = kind;
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const clumps = createClumps(kind);
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
@@ -30,6 +31,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
   // which a flake could be seen here, and `since` when. For the companions it begins with that.
   let shower = null, began = null, sighted = null, since = 0;
   const noticed = new WeakMap();                           // a companion -> the snowfall it noticed
+  const fights = { in: null, n: 0 };                       // how many snowball fights there were in a snowfall
   const pace = { from: null, spent: 0, sum: 0, frames: 0, slow: null };   // how long the frames take; slow: in which snowfall they took too long
 
   const on = () => chosen.kind === kind.id;
@@ -109,11 +111,19 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
   }
   // Once in a snowfall, a script for this companion (for its run token); else null.
   function notice(me) {
-    if (!shower || !seen() || noticed.get(me) === began) return null;
+    if (!shower || !seen() || noticed.get(me) === began || !can(me, 'weather')) return null;
     const into = wall - since;
     if (into < hash(numberOf(me), Math.floor(began / 1000), 4) * notices.within || into >= notices.until) return null;
     noticed.set(me, began);
     return g => catchFlake(g, report);
+  }
+
+  // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
+  function things(me) {
+    const share = shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started).last !== null ? playing.lying : 0;
+    if (!share) return [];
+    if (fights.in !== began) Object.assign(fights, { in: began, n: 0 });
+    return thingsInSnow(me, share, fights.n < playing.fights && wall - began >= playing.first, () => { fights.n++; });
   }
 
   const drawBehind = now => { if (field) drawHeaps(field, now); };
@@ -134,7 +144,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     return flakes.on || falling() ? 'drift' : 'still';
   }
 
-  const mine = { falling: seen, notice };
+  const mine = { falling: seen, notice, things };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;

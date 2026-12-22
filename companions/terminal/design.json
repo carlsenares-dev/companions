@@ -2,7 +2,7 @@
   "id": "terminal",
   "name": "Termi",
   "group": "Apps",
-  "about": "The Terminal, brought to life. Whatever it types on its little line happens: two hops, a walk through a pipe, a steam train made of letters. It isn't a very good typist, so it's often one key too many. Its cursor never stops blinking, not even when it gets away.",
+  "about": "The Terminal, brought to life. Its cursor never stops blinking.",
   "body": {
     "kind": "art",
     "art": [
@@ -56,17 +56,6 @@
     "head",
     "body"
   ],
-  "moves": {
-    "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
-    "travel": ["lettertrain"]
-  },
-  "does": {
-    "jetpack": true,
-    "hook": true,
-    "wormhole": true,
-    "skywindows": true,
-    "parachute": true
-  },
   "skins": {
     "black": {
       "off": true

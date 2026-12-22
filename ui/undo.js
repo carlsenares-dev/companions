@@ -35,7 +35,6 @@ export function createUndo({ container, redraw }) {
   return {
     say,                         // (for whatever else has to be heard)
     clear,
-    drop: end,                   // (from): what it would bring back isn't wanted any more
     // After a change: `from` is the key (data-focus) of the button that made it, `what` says what it
     // did, back() puts things as they were, or returns false when it can't any more (or promises to).
     // There is one at a time, until the next change. One with a `key` of its own has its own place and only goes

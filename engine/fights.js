@@ -921,7 +921,7 @@ export async function goDown(g) {
     await animate(340, g, t => {
       me.rot = 0.17 * Math.sin(t * Math.PI * 3);
       me.jump = Math.abs(Math.sin(me.rot)) * half(me) * 0.7;      // up on the foot it leans on
-      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], ...inTurn((me.look.design || me.design).body, me.rot > 0) });
+      Object.assign(p, { eyes: ROUND[Math.floor(t * 8) % 4], ...inTurn(me.design.body, me.rot > 0) });
       circle();
     });
     // Bump.

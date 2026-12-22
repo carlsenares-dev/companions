@@ -71,7 +71,7 @@ function worn(what, design, options) {
 }
 
 test('without the check the same values do harm', () => {
-  const raw = [{ 'body.legs.splay.reach': [0, 0] }, { 'items.sword.art': ['...', '...'] }, { 'shapes.lean': [NaN, 10, 3], 'body.fit': undefined }, { 'body.eyes.iris': '@+constructor' }, { 'body.side.tail.at': ['x', 0] }, { 'body.arms.gripL': 'constructor' }];
+  const raw = [{ 'body.legs.splay.reach': [0, 0] }, { 'items.sword.art': ['...', '...'] }, { 'shapes.lean': [NaN, 10, 3], 'body.fit': undefined }, { 'body.eyes.iris': '@+constructor' }, { 'body.side.tail.at': ['x', 0] }, { 'body.arms.grip': 'constructor' }];
   worn('all fields', FULL, { quick: false });
   for (const changes of raw) assert.throws(() => wearAll(harm(changes)), Error, JSON.stringify(changes));
 });

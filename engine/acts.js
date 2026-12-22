@@ -385,7 +385,7 @@ export function attackOf(me) {
 async function swordAttack(g, mite) {
   const me = g.me, s = me.s, p = me.pose, side = Math.sign(mite.x - me.x) || 1;
   // (With no arm on that side it turns to the pest: then the one it has is in front.)
-  const { arms } = (me.look.design || me.design).body, turns = !!arms?.only && (arms.only === 'right') !== (side > 0);
+  const { arms } = me.design.body, turns = !!arms?.only && (arms.only === 'right') !== (side > 0);
   const arm = side > 0 || turns ? 'R' : 'L', key = 'arm' + arm;
   if (turns) { setShape(me, 'side', 'side', side); await wait(200, g); }
   Object.assign(p, { holdArm: arm, hold: 'swordUp', [key]: 'reach' });
@@ -725,6 +725,7 @@ function nextThings(me) {
     ['pests', up ? 0 : 1, pest('bug'), 2],
     ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
     ['babies', kids ? 0 : 3, spawnBabies, 2],
+    ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }
 

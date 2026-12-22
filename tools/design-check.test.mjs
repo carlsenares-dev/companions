@@ -147,8 +147,6 @@ range('body.bob.0', 0, 4, { step: 0.5, whole: false, gone: 'body.bob' }); range(
 kinds('body.bob', [[1], 1, null, '1', [5, 0]]);
 kinds('body.faces', ['left', 5, null, true]);
 place('body.clothesRow');
-// (A list, also of one: moves of others read its first. One of ours may say a single point.)
-for (const path of ['body.mouths', 'body.side.mouths']) { right.push([path, [[-PLACE, 0.5], [9 + PLACE, 9]]]); kinds(path, [[4, 6], 5, null, {}, [], [[4]], [[4, 6, 1]], [['4', 6]], [[4, 100]], [null], 'mouth']); }
 for (const [head, gone] of [['body.head'], ['body.side.head'], ['body.variants.flap.head'], ['body.hat.head'], ['body.side.hat.head', 'body.side.hat'], ['body.variants.flap.hat.head', 'body.variants.flap.hat']]) {
   place(`${head}.top`, { gone: { [`${head}.top`]: 0 } }); right.pop(); right.pop(); right.push([`${head}.top`, -PLACE]);
   kinds(`${head}.cols`, [[1], [5, 2], [1, 2, 3], 5, null, [1, 26], [-17, 2], ['1', 2], [1.5, 2], []], { gone: gone || head });

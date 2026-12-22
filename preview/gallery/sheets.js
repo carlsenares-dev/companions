@@ -10,9 +10,7 @@ import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
 import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
-import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
-import { choose } from '../../engine/paint.js';
-import { colorGroups } from '../../ui/colorgroups.js';
+import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
 import { wardrobe } from '../../engine/outfits.js';
 import { cast, makeCompanion, drawCompanion, morph, spotPoint, setShape, snapShape, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
@@ -27,9 +25,7 @@ import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
-import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
-import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
@@ -52,7 +48,7 @@ import { giveRide } from '../../engine/abilities/bitride.js';
 import { ninthBit } from '../../engine/abilities/ninthbit.js';
 import { clickOn } from '../../engine/abilities/clickfriend.js';
 import { eggHunt } from '../../engine/abilities/egghunt.js';
-import { snowballFight } from '../../engine/abilities/snowballfight.js';
+import { snowballFight, practise } from '../../engine/abilities/snowballfight.js';
 import { fillSack } from '../../engine/abilities/helpsanta.js';
 import { rounds, answerList } from '../../engine/abilities/rounds.js';
 import { counting as countGold } from '../../engine/abilities/countgold.js';
@@ -132,10 +128,6 @@ import { shadowing } from '../../engine/abilities/mimic.js';
 import { tryingOn } from '../../engine/abilities/findowner.js';
 import { lateHello } from '../../engine/abilities/latereply.js';
 import { helped } from '../../engine/abilities/needapush.js';
-import { ahead, HOUR, realTime } from '../../engine/abilities/clockhands.js';
-import { halted } from '../../engine/abilities/stopwatch.js';
-import { filed } from '../../engine/abilities/filefriend.js';
-import { remote } from '../../engine/abilities/remotecontrol.js';
 import { atLast } from '../../engine/abilities/fullatlast.js';
 import { caughtOut } from '../../engine/abilities/halfasleep.js';
 import { wrongTurn } from '../../engine/abilities/fallapart.js';
@@ -148,9 +140,6 @@ import { perch as cornerPerch } from '../../engine/abilities/cornerperch.js';
 import standtall, { meetFriend as meetMaple } from '../../engine/abilities/standtall.js';
 import { sharing as shareBamboo } from '../../engine/abilities/leafnibble.js';
 import { trial } from '../../engine/abilities/shrugoff.js';
-import { borrowed } from '../../engine/abilities/pipette.js';
-import { knighted as newRole } from '../../engine/abilities/newrole.js';
-import { together as shareEarphones } from '../../engine/abilities/sharedbuds.js';
 import { dryUp, plumpUp } from '../../engine/abilities/drydown.js';
 import { lead as leadToHoney } from '../../engine/abilities/leadtohoney.js';
 import { nothingThere } from '../../engine/abilities/justalog.js';
@@ -159,10 +148,6 @@ import { fortune } from '../../engine/abilities/fortuneteller.js';
 import { SLOW as FOLD_MS, unfold, foldUp } from '../../engine/abilities/folding.js';
 import { play as playSong } from '../../engine/abilities/playtape.js';
 import { portrait } from '../../engine/abilities/waxportrait.js';
-import { thinking, WORDS as THINKING } from '../../engine/abilities/noodling.js';
-import { sentOut } from '../../engine/abilities/littlehelpers.js';
-import { asking } from '../../engine/abilities/mayi.js';
-import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
@@ -182,15 +167,6 @@ import { court as falseCourt } from '../../engine/abilities/falseking.js';
 import { bout } from '../../engine/abilities/bowback.js';
 import { cheese } from '../../engine/abilities/tailears.js';
 import { createWeather } from '../../engine/weather/index.js';
-import { straightened } from '../../engine/abilities/straighten.js';
-import { everywhere } from '../../engine/abilities/multicursor.js';
-import { attached } from '../../engine/abilities/attachment.js';
-import { seated } from '../../engine/abilities/wireseat.js';
-import { along } from '../../engine/abilities/handalong.js';
-import { serve } from '../../engine/abilities/dinnerserved.js';
-import { voyage } from '../../engine/abilities/landahoy.js';
-import { lent } from '../../engine/abilities/foxscarf.js';
-import { remade } from '../../engine/abilities/goodasnew.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -274,7 +250,7 @@ function drawStill(design, S, o, x, y) {
   c.shape = { ...c.shapes[o.shape || (c.view === 'side' ? 'side' : 'normal')], ...o.size };   // size: a look drawn at its own size
   Object.assign(c.pose, o.pose || {});
   if (o.outfit) c.outfit = { body: 'none', head: 'none', ...o.outfit };
-  if (o.skin) c.look = lookFor(design, o.skin, o.paint);
+  if (o.skin) c.look = lookFor(design, o.skin);
   c.rot = o.rot || 0; c.rotAround = o.rotAround || 'feet';
   c.chute = o.chute || 0;
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
@@ -419,31 +395,6 @@ function skinsSheet(design) {
   return sheet;
 }
 
-// What a person can choose to take a skin's color (ui/recolor.js), on a test skin: a click on a color of its hair or
-// its jacket.
-const HAIR = '#B4441F', JACKET = '#4E9B47';
-function whatColorsSheet() {
-  const S = 6, design = testDesign('gardener'), { names } = choicesOf(design), { groups } = colorGroups(design);
-  const click = (hex, on, paint = {}) => choose(names, paint, usualIn(design), new Set(groups.find(g => g.colors.includes(hex)).letters.map(letter => names.get(letter))), on);
-  const ways = [['As it is\nmade', {}], ['Its hair,\ntoo', click(HAIR, true)], ['Only its\nhair', click(HAIR, true, Object.fromEntries([...names.values()].map(name => [name, false])))], ['Not its\njacket', click(JACKET, false)]], skins = ['red', 'gold'];
-  const sheet = makeSheet({
-    file: 'what-colors.png', group: 'Skins and props', title: 'What takes the color',
-    about: 'On a companion\'s page a click on its hair, its jacket or its shoes says whether that takes the picked color or stays as it is. The same choice counts for every shared skin. Shown on a test skin.',
-    rows: skins.length, cols: ways.length * 2, cellW: 18 * S, cellH: 25 * S, rowLabels: skins.map(key => lookFor(design, key).label),
-  });
-  env.S = S;
-  skins.forEach((skin, r) => ways.forEach(([label, paint], i) => ['front', 'side'].forEach((view, k) => {
-    const cell = sheet.open(r, i * 2 + k);
-    inCell(sheet.ctx, cell, ctx => {
-      const y = cell.h - 3 * S;
-      ctx.fillStyle = GROUND; ctx.fillRect(6, y, cell.w - 12, 2);
-      drawStill(design, S, { skin, paint, view }, Math.round(cell.w / 2), y);
-    });
-    if (!k) caption(sheet.ctx, cell, label);
-  })));
-  return sheet;
-}
-
 // Everyone standing, by group, at the same scale.
 function lineupSheet(designs) {
   const list = Object.values(designs), S = 3, cols = 8;
@@ -505,28 +456,6 @@ function propsSheet() {
     ['thought bubble', (x, y) => b(thinkPixels(at, -2), x, y)],
   ];
   return stillSheet({ file: 'props.png', group: 'Skins and props', title: 'Props', about: 'Everything the companions pull out or put into the world.', S, cols: 6, w: 34, h: 30, items });
-}
-
-// Two figures as somebody colors them in the pixel editor: a thin arm beside a claw that is longer, wider and starts higher, and
-// one with a single arm. Each arm turns at its own shoulder, and from the side each is seen when its own side is.
-const ARMED = [
-  ['two arms', { P: '#8f6fd6', K: '#1b2a40', C: '#f2a33a', D: '#c9741d' }, [
-    '.....PPPPPPPP......', '....PPPPPPPPPP.....', '....PPPPPPPPPPCCCC.', '....PPKPPPPKPPCCCC.', '....PPKPPPPKPPCCCC.', '...CPPPPPPPPPPCCCC.', '...CPPPPPPPPPPCCCC.', '...DPPPPPPPPPPDDDD.', '....PPPPPPPPPPD..D.', '.....PP....PP......', '.....PP....PP......',
-  ], { eyes: [[6, 3, 6, 4], [11, 3, 11, 4]], legs: [[5, 9, 6, 10], [11, 9, 12, 10]], arms: [[3, 5, 3, 7], [14, 2, 17, 8]] }],
-  ['one arm', { P: '#2f9e8f', K: '#1b2a40', C: '#f6d365' }, [
-    '....PPPPPPPP....', '...PPPPPPPPPP...', '...PPPPPPPPPP...', '...PPKPPPPKPP...', '...PPKPPPPKPP...', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPP...', '....PP....PP....', '....PP....PP....',
-  ], { eyes: [[5, 3, 5, 4], [10, 3, 10, 4]], legs: [[4, 9, 5, 10], [10, 9, 11, 10]], arms: [[13, 5, 14, 7]] }],
-];
-function armsSheet() {
-  const S = 5, painted = boxes => ({ how: 'painted', boxes }), poses = [
-    ['standing', {}], ['turned right', { view: 'side', face: 1 }], ['turned left', { view: 'side', face: -1 }], ['arms up', { pose: { armL: 'up', armR: 'up' } }], ['arms out', { pose: { armL: 'reach', armR: 'reach' } }], ['walking', { view: 'side', face: 1, pose: { legs: 'walkB' } }],
-  ];
-  const items = ARMED.flatMap(([name, colors, art, { eyes, legs, arms }]) => {
-    const { design } = build({ plan: 'free', by: 1, kind: 'legs', colors, picks: {}, side: { from: 'front' }, front: { art, eyes: painted(eyes), legs: painted(legs), arms: painted(arms), hanging: { how: 'none' } } });
-    const one = applyPlan({ id: 'made', name, ...design });
-    return poses.map(([pose, o]) => [`${name}, ${pose}`, (x, y) => drawStill(one, S, o, x, y)]);
-  });
-  return stillSheet({ file: 'arms.png', group: 'Skins and props', title: 'Each arm its own', about: 'Two figures colored in the pixel editor: a thin arm beside a claw, and one with a single arm. From the side each arm is seen when its own side is.', S, cols: poses.length, w: 32, h: 28, items });
 }
 
 // Every pest up close, a row each, over 1.4 seconds: each bug and each glitch color scheme. The bugs walk in the middle frames; the last frame is a hit.
@@ -857,6 +786,11 @@ const STRIPS = [
       .concat({ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', setup: me => { me.stripRest = 'stand'; } }),
     hangs: design => design.id === 'bat',
     run: async (g, w) => { restAs(g.me, g.me.stripRest, w); await catchFlake(g, e => { throw e; }); } },
+  { ...ACT, id: 'snowball-up', title: 'Throws a snowball up', S: 4, w: 46, h: 52, frames: 14, wrap: 14, start: ['floor', 23],
+    cast: ['clawd', 'chrome', 'terminal', 'bit', 'cat', 'tux', 'duck', 'ghost', 'docker', 'slonik', 'snowman', 'baby-dragon', 'zeus', 'ares', 'bat', 'sloth', 'unicorn', 'snail', 'almost', 'krampus', 'clippy', 'capybara'],
+    about: 'Where snow lies: it scoops some up, pats it round and throws it straight up, and it comes down on its own head. One without hands pushes the ball together beside its feet and kicks it up with a hop.',
+    rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
+    run: g => practise(g) },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },
@@ -1076,6 +1010,13 @@ const STRIPS = [
     about: 'Now and then the Snowman picks a friend standing about nearby, scoops up a snowball, pats it round and lets fly. Splat! The friend hops in surprise and shakes it off, then throws one back that lands right on his hat. He shakes it off too, gets the friend once more, and they both have a good laugh.',
     rows: ds => [{ design: ds.snowman, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
     run: (g, w, [other]) => snowballFight(g, other) },
+  // The same game of any two that stand in the snow (engine/weather/moves.js).
+  { ...DUEL, id: 'snowball-fights', title: 'A snowball fight in the snow', S: 3, w: 100, h: 46, start: ['floor', 24], frames: 24,
+    cast: ['clawd', 'cat', 'tux', 'duck', 'docker', 'snail', 'bat', 'zeus', 'ghost', 'slonik', 'capybara', 'chrome', 'almost', 'krampus', 'clippy', 'ares'],
+    about: 'While snow lies, two that stand in it have a snowball fight now and then, whoever they are: splat, a hop, one back on the head, another one, and a good laugh. Those without hands kick theirs.',
+    rows: ds => [['clawd', 'cat'], ['duck', 'tux'], ['docker', 'snail'], ['zeus', 'bat'], ['slonik', 'ghost'], ['capybara', 'chrome'], ['krampus', 'almost'], ['clippy', 'ares']]
+      .map(([one, other]) => ({ design: ds[one], label: ds[one].name + '\nand ' + ds[other].name, with: [{ design: ds[other], start: ['floor', 76] }] })),
+    run: (g, w, [other]) => snowballFight(g, other, { inSnow: true }) },
   // The Jack-o'-lantern's spook-off with Mallow (abilities/spookoff.js).
   { ...DUEL, id: 'spookoff', title: 'The Jack-o\'-lantern\'s spook-off with Mallow', S: 2, w: 120, h: 50, start: ['floor', 26], cast: ['jack-o-lantern', 'ghost'],
     about: 'When the Jack-o\'-lantern finds Mallow on screen, it hops over and pulls its spookiest face, its candle flaring: "BOO!" Mallow, being a ghost, only giggles. Then Mallow says BOO, and the pumpkin jumps so hard its candle blows out, a puff of smoke in the dark. A spark, the candle catches again, and they both have a good laugh.',
@@ -1630,49 +1571,6 @@ const STRIPS = [
     about: 'Its song runs down, slower and slower, clunk. The case comes up around it and the lid swings shut. Awake, it steps out and turns over to its other side.',
     rows: ds => [{ design: ds.cassette, label: 'Good\nnight' }],
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
-  // Spoti, Disco and Painty: what only they do (abilities/onelongnote.js and the files named in the strips).
-  { ...ACT, id: 'spotify-long-note', title: 'Spoti holds a very long note', S: 4, w: 48, h: 56, frames: 24, wrap: 8, start: ['floor', 24], cast: ['spotify'],
-    about: 'A microphone, a little tune, a deep breath, and then the one long note. The louder it sings, the higher the level meter lifts it. It looks how it is going down, and down is a long way.',
-    rows: ds => [{ design: ds.spotify, label: '' }], run: g => ability('onelongnote').idle(g) },
-  { ...ACT, id: 'spotify-groove', title: 'Spoti gets stuck in a groove', S: 4, w: 48, h: 48, frames: 32, wrap: 8, start: ['floor', 22], cast: ['spotify'],
-    about: 'A record slides out from behind it, the needle comes down, and it plays itself. The same two notes, the same two notes, the same two notes. It jolts itself loose, and has a hiccup.',
-    rows: ds => [{ design: ds.spotify, label: '' }], run: g => ability('onegroove').idle(g) },
-  { ...ACT, id: 'spotify-choir', title: 'Spoti conducts the notes', S: 4, w: 48, h: 50, frames: 32, wrap: 8, start: ['floor', 24], cast: ['spotify'],
-    about: 'Tap, tap. The left side, the right side, everybody, louder and louder, and cut. Silence. One little note comes in late, and the two beside it move away. All right then: it gets a part of its own, in gold.',
-    rows: ds => [{ design: ds.spotify, label: '' }], run: g => ability('notechoir').idle(g) },
-  { ...ACT, id: 'spotify-earphones', title: 'Spoti shares its earphones', S: 4, w: 78, h: 42, frames: 35, wrap: 5, start: ['floor', 14], longest: 30000, cast: ['spotify', 'clawd', 'neko'],
-    about: 'One for itself, one for a friend, who nods along but not on the beat. Spoti counts it in, and they sway together. At the best bit Spoti jumps, and the cable is not that long. With nobody about, the ground gets the other one, and it dances.',
-    rows: ds => [...['clawd', 'neko'].map(id => ({ design: ds.spotify, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 56] }] })), { design: ds.spotify, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? shareEarphones([g, friend]) : ability('sharedbuds').idle(g)) },
-  { ...ACT, id: 'discord-typing', title: 'Disco is typing', S: 4, w: 48, h: 46, frames: 40, wrap: 8, start: ['floor', 24], cast: ['discord'],
-    about: 'The three dots go up and down, stop, and go again. It takes so long that one of them nods off, and the next one bumps it. The bubble gets bigger and bigger, this will be something really long. Enter.',
-    rows: ds => [{ design: ds.discord, label: '' }], run: g => ability('typesforages').idle(g) },
-  { ...ACT, id: 'discord-gamepad', title: 'Disco plays itself', S: 4, w: 48, h: 46, frames: 40, wrap: 8, start: ['floor', 24], cast: ['discord'],
-    about: 'It takes its face off, and it is a gamepad with the eyes for buttons. Left, it hops to the left. Right, to the right. Both, it jumps. Everything at once, and it is dizzy. The face goes back on. Upside down. Wait.',
-    rows: ds => [{ design: ds.discord, label: '' }], run: g => ability('playsitself').idle(g) },
-  { ...ACT, id: 'discord-new-role', title: 'Disco gives a friend a new role', S: 4, w: 72, h: 44, frames: 35, wrap: 5, start: ['floor', 14], longest: 30000, cast: ['discord', 'clawd', 'spotify'],
-    about: 'The ban hammer! The friend shuts its eyes. It goes all the way back, and comes down as light as a feather: a tap on this side, a tap on that side, a crown, a new color for a while, and confetti. By itself it does the same, with one more for luck.',
-    rows: ds => [...['clawd', 'spotify'].map(id => ({ design: ds.discord, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })), { design: ds.discord, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? newRole([g, friend]) : ability('newrole').idle(g)) },
-  { ...TRAVEL_UP, id: 'discord-dots', title: 'Disco hops along the three dots', w: 120, h: 72, frames: 20, wrap: 4, blocks: [[86, 118, 34]], cast: ['discord'],
-    about: 'The three dots come up as when somebody is typing, and it hops from one to the next. The one behind it flies on ahead, so three are enough.',
-    rows: ds => [{ design: ds.discord, label: '' }], run: (g, w) => travelTo(blockSpot(0, 102, w), g, 'dothop') },
-  { ...TRAVEL_DOWN, id: 'discord-dots-down', title: 'Disco hops down along the three dots', w: 120, h: 72, frames: 20, wrap: 4, blocks: [[2, 30, 44]], cast: ['discord'],
-    about: 'The same way down: three dots, each in another color as it lands on it.',
-    rows: ds => [{ design: ds.discord, label: '' }], run: (g, w) => travelTo(floorSpot(104, w), g, 'dothop') },
-  { ...ACT, id: 'paint-one-gap', title: 'Painty fills in a picture', S: 4, w: 56, h: 32, frames: 48, wrap: 6, start: ['floor', 14], cast: ['paint'],
-    about: 'The sun, the roof, lovely. The wall has a gap in its line: the color runs out into the sky, over the edge, down the easel and up Painty, until there is nothing but two eyes. Then it all goes backwards, step by step, and it closes the gap.',
-    rows: ds => [{ design: ds.paint, label: '' }], run: g => ability('onegap').idle(g) },
-  { ...ACT, id: 'paint-portrait', title: 'Painty paints its own portrait', S: 4, w: 60, h: 34, frames: 42, wrap: 6, start: ['floor', 14], cast: ['paint'],
-    about: 'Row by row, with great care, and a golden frame round it. A very good likeness. So good that it blinks, takes out a little brush of its own, and paints Painty a mustache. There is still paint on the brush.',
-    rows: ds => [{ design: ds.paint, label: '' }], run: g => ability('paintsback').idle(g) },
-  { ...ACT, id: 'paint-borrows', title: 'Painty borrows a color', S: 4, w: 72, h: 36, frames: 40, wrap: 5, start: ['floor', 14], longest: 30000, cast: ['paint', 'clawd', 'discord'],
-    about: 'It draws the color out of a friend with a dropper and tries it on. The friend looks at itself, and then at Painty, for quite a while. All right: one drop on its head, and the color runs down it again. By itself it takes the best blue it knows, and then notices where that came from.',
-    rows: ds => [...['clawd', 'discord'].map(id => ({ design: ds.paint, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })), { design: ds.paint, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? borrowed([g, friend]) : ability('pipette').idle(g)) },
-  { ...TRAVEL_UP, id: 'paint-door', title: 'Painty paints itself a door', S: 4, w: 96, h: 64, frames: 32, wrap: 4, start: ['floor', 12], blocks: [[56, 94, 26]], cast: ['paint'],
-    about: 'It paints a red door, opens it and goes in. Over there a brush pokes out of nothing and paints the way out from the inside: a very small one. Two eyes look out. Rubbed out, painted again, bigger, and out it comes.',
-    rows: ds => [{ design: ds.paint, label: '' }], run: (g, w) => travelTo(blockSpot(0, 74, w), g, 'paintdoor') },
   // Almost, a progress bar at 99 % (abilities/percent.js, fillup.js, transfer.js, stuck99.js, timeleft.js, needapush.js, fullatlast.js, lastpercent.js, fillsnore.js).
   { ...ACT, id: 'almost-walk', title: 'Almost fills up as it walks', S: 3, w: 92, h: 30, frames: 14, wrap: 7, start: ['floor', 18], cast: ['almost'],
     about: 'It sets off empty and fills with the way it has come, quickly and then slower and slower. One step before the end it is at 99 %, and stuck, a foot in the air.',
@@ -1783,44 +1681,6 @@ const STRIPS = [
   { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
     about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
     rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
-  // Clawd, who wants to help with all its heart (abilities/noodling.js, headfull.js, littlehelpers.js, todosteps.js, mayi.js).
-  { ...ACT, id: 'clawd-noodling', title: 'Clawd thinks very, very hard', S: 4, w: 46, h: 38, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['clawd'],
-    about: 'Its body does what the word over its head says. Then it has it: one tiny step to the side, and one back. Now and then it takes all its colors to get there.',
-    rows: ds => [['Three words', 0, 3], ['Three more', 3, 6], ['A big\nthought', 0, 1]].map(([label, from, to]) => ({ design: ds.clawd, label, setup: me => { me.words = [from, to]; } })),
-    run: g => thinking(g, { words: THINKING.slice(...g.me.words), big: g.me.words[1] === 1 }) },
-  { ...ACT, id: 'clawd-headfull', title: 'Clawd has its head full', S: 4, w: 46, h: 38, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['clawd'],
-    about: 'It wants to remember a key. But there is so much else to remember. It squeezes itself small, and what was it about?',
-    rows: ds => [{ design: ds.clawd, label: '' }], run: g => ability('headfull').idle(g) },
-  { ...ACT, id: 'clawd-list', title: 'Clawd works its way up its list', S: 3, w: 100, h: 84, frames: 28, wrap: 7, start: ['floor', 16], blocks: [[62, 98, 32]], cast: ['clawd'],
-    about: 'A to-do list through the air, every line a step. Then one more line pops up.',
-    rows: ds => [{ design: ds.clawd, label: '' }], run: (g, w) => travelTo(blockSpot(0, 80, w), g, 'todosteps') },
-  { ...ACT, id: 'clawd-little-ones', title: 'Clawd sends out the little ones', S: 4, w: 78, h: 38, frames: 48, wrap: 8, start: ['floor', 26], longest: 40000, cast: ['clawd', 'gopher'],
-    about: 'It wants a star. They bring a starfish, a fried egg, and a friend. With nobody about: one more little one, and nobody knows that one.',
-    rows: ds => [{ design: ds.clawd, label: `With\n${ds.gopher.name}`, with: [{ design: ds.gopher, start: ['floor', 66] }] }, { design: ds.clawd, label: 'Alone' }],
-    run: (g, w, [friend]) => sentOut(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'clawd-may-i', title: 'Clawd asks first', S: 4, w: 56, h: 40, frames: 40, wrap: 10, start: ['floor', 12], longest: 40000, cast: ['clawd', 'gopher'],
-    about: 'May it hop? It may. May it stop? With nobody about it waits very politely, until a small hop gets out.',
-    rows: ds => [{ design: ds.clawd, label: `With\n${ds.gopher.name}`, with: [{ design: ds.gopher, start: ['floor', 40] }] }, { design: ds.clawd, label: 'Alone' }],
-    run: (g, w, [friend]) => asking(friend ? [g, friend] : [g]) },
-  // Chromie, curious about everything at once (abilities/chromeparts.js, toomanytabs.js, nobodyatall.js, guessload.js, skipstone.js, closetab.js).
-  { ...ACT, id: 'chrome-tabs', title: 'Chromie opens one more tab', S: 4, w: 46, h: 36, frames: 40, wrap: 10, start: ['floor', 23], longest: 40000, cast: ['chrome'],
-    about: 'One of them plays music. It finds it, presses the cross, and all the others go. So it dances, and opens one more.',
-    rows: ds => [{ design: ds.chrome, label: '' }], run: g => ability('toomanytabs').idle(g) },
-  { ...ACT, id: 'chrome-nobody', title: 'Chromie is nobody at all', S: 4, w: 56, h: 36, frames: 40, wrap: 10, start: ['floor', 14], longest: 40000, cast: ['chrome', 'gopher'],
-    about: 'On with the hat: gone. Off with it: there it is! A friend falls for it every time. A small bird does not.',
-    rows: ds => [{ design: ds.chrome, label: `With\n${ds.gopher.name}`, with: [{ design: ds.gopher, start: ['floor', 40] }] }, { design: ds.chrome, label: 'Alone' }],
-    run: (g, w, [friend]) => peekaboo(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'chrome-guess', title: 'Chromie guesses what is loading', S: 4, w: 56, h: 36, frames: 30, wrap: 10, start: ['floor', 14], longest: 40000, cast: ['chrome', 'gopher'],
-    about: 'Four big squares, then smaller ones. They are made from somebody who is there, or from itself. Its ring turns while it waits.',
-    rows: ds => [{ design: ds.chrome, label: `With\n${ds.gopher.name}`, with: [{ design: ds.gopher, start: ['floor', 48] }] }, { design: ds.chrome, label: 'Alone' }],
-    run: g => ability('guessload').idle(g) },
-  { ...ACT, id: 'chrome-skip', title: 'Chromie skips across like a flat stone', S: 3, w: 104, h: 60, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[72, 102, 22]], cast: ['chrome'],
-    about: 'Rings spread over the air wherever it touches, in its four colors, and the last skips are tiny.',
-    rows: ds => [{ design: ds.chrome, label: '' }], run: (g, w) => travelTo(blockSpot(0, 87, w), g, 'skipstone') },
-  { ...ACT, id: 'chrome-close', title: 'Chromie closes the tab', S: 4, w: 62, h: 34, frames: 20, wrap: 5, start: ['floor', 16], cast: ['chrome'],
-    about: 'It comes down over the pest. Chromie jumps up to the little cross and pushes it, and the tab folds up to a line and a dot.',
-    rows: ds => [{ design: ds.chrome, label: 'A bug', setup: me => { me.pest = 'bug'; } }, { design: ds.chrome, label: 'A glitch', setup: me => { me.pest = 'glitch'; } }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, g.me.pest); if (mite) { await pestAppears(g, mite); await ability('closetab').attack(g, mite); } } },
   // Matryoshka, a doll with three smaller ones inside (abilities/dolls.js, lidwalk.js, leapin.js, nestopen.js, playwooden.js, findpip.js, lidtrap.js, foursnores.js).
   { ...ACT, id: 'matryoshka-open', title: 'Matryoshka: who is inside?', S: 4, w: 66, h: 58, frames: 48, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['matryoshka'],
     about: 'One out of the other they come, down to Pip, and climb back in. Pip was looking the other way, so all the lids go up again.',
@@ -1872,86 +1732,6 @@ const STRIPS = [
   { ...ACT, id: 'floppy-sleep', title: 'Clack sleeps write-protected', S: 4, w: 34, h: 30, frames: 20, wrap: 10, start: ['floor', 16], cast: ['floppy'],
     about: 'The tab in its corner slides over. Its shutter opens as it breathes in and falls shut as it breathes out.',
     rows: ds => [{ design: ds.floppy, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
-  // Termi, a terminal: what it types there happens (abilities/commandline.js, typeaway.js, cursorloose.js, pipeworks.js, lettertrain.js, remotecontrol.js).
-  { ...ACT, id: 'terminal-type', title: 'Termi types it, and it happens', S: 4, w: 40, h: 34, frames: 32, wrap: 8, start: ['floor', 20], longest: 30000, cast: ['terminal'],
-    about: 'Hop 2: two hops. The same again, and the zero sticks. So it hops, and the number counts down, until it thinks of ^C.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: g => ability('typeaway').idle(g) },
-  { ...ACT, id: 'terminal-cursor', title: 'Termi: its cursor gets away', S: 4, w: 48, h: 30, frames: 48, wrap: 8, start: ['floor', 16], longest: 30000, cast: ['terminal'],
-    about: 'It blinks, and it is off whenever Termi pounces. So Termi nods along until it knows when.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: g => ability('cursorloose').idle(g) },
-  { ...ACT, id: 'terminal-cursor-narrow', title: 'Termi: where is its cursor?', S: 4, w: 32, h: 30, frames: 32, wrap: 8, start: [0, 16], blocks: [[7, 25, 4]], longest: 30000, cast: ['terminal'],
-    about: 'Where there is no room, it hops onto its head, and Termi looks everywhere but there.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: g => ability('cursorloose').idle(g) },
-  { ...ACT, id: 'terminal-pipe', title: 'Termi goes through a pipe', S: 4, w: 54, h: 36, frames: 56, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['terminal'],
-    about: 'What comes out behind it: all its pixels in order, then Termi from the bottom up, then a cat.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: g => ability('pipeworks').idle(g) },
-  { ...ACT, id: 'terminal-pipe-narrow', title: 'Termi and a pipe, where there is no room', S: 4, w: 32, h: 36, frames: 40, wrap: 10, start: [0, 16], blocks: [[7, 25, 4]], longest: 40000, cast: ['terminal'],
-    about: 'The pipe goes over it instead.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: g => ability('pipeworks').idle(g) },
-  { ...ACT, id: 'terminal-train', title: 'Termi takes the letter train', S: 4, w: 110, h: 72, frames: 28, wrap: 4, start: ['floor', 14], blocks: [[72, 108, 34]], cast: ['terminal'],
-    about: 'SL is not quite what it meant. So it goes by steam train, and the train falls into its letters over there.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: (g, w) => travelTo(blockSpot(0, 90, w), g, 'lettertrain') },
-  { ...ACT, id: 'terminal-train-steep', title: 'The letter train, where it is steep', S: 3, w: 110, h: 90, frames: 20, wrap: 5, start: ['floor', 20], blocks: [[4, 36, 60]], cast: ['terminal'],
-    about: 'Up where one long curve would be too steep, it goes out to the side and backwards from there.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: (g, w) => travelTo(blockSpot(0, 20, w), g, 'lettertrain') },
-  { ...ACT, id: 'terminal-train-down', title: 'The letter train goes down', S: 4, w: 110, h: 72, frames: 20, wrap: 4, start: [0, 92], blocks: [[72, 108, 34]], cast: ['terminal'],
-    about: 'Down and to the left.',
-    rows: ds => [{ design: ds.terminal, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'lettertrain') },
-  { ...ACT, id: 'terminal-remote', title: 'Termi types what a friend does', S: 4, w: 72, h: 40, frames: 36, wrap: 6, start: ['floor', 16], longest: 40000, cast: ['terminal', 'clawd', 'duck'],
-    about: 'They hop, they spin, and it was not Termi. Then they come over and type something themselves.',
-    rows: ds => ['clawd', 'duck'].map(id => ({ design: ds.terminal, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })),
-    run: (g, w, [friend]) => remote([g, friend]) },
-  // Foldi, a folder with room for everything (abilities/folderparts.js, bottomless.js, secondcopy.js, filefriend.js, zipparcel.js, filedunder.js).
-  { ...ACT, id: 'explorer-deep', title: 'Foldi looks for something', S: 4, w: 40, h: 46, frames: 40, wrap: 8, start: ['floor', 20], longest: 40000, cast: ['explorer'],
-    about: 'A lamp, a ladder, a giraffe. And right at the bottom an old photo: that is Foldi, when it was young.',
-    rows: ds => [{ design: ds.explorer, label: '' }], run: g => ability('bottomless').idle(g) },
-  { ...ACT, id: 'explorer-copy', title: 'Foldi and Foldi (2)', S: 4, w: 48, h: 32, frames: 48, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['explorer'],
-    about: 'It makes a copy of itself, and there is a label on it. Nobody wants the label.',
-    rows: ds => [{ design: ds.explorer, label: '' }], run: g => ability('secondcopy').idle(g) },
-  { ...ACT, id: 'explorer-copy-narrow', title: 'Foldi (2), where there is no room', S: 4, w: 34, h: 38, frames: 40, wrap: 10, start: [0, 17], blocks: [[8, 26, 4]], longest: 40000, cast: ['explorer'],
-    about: 'The copy stands on its head.',
-    rows: ds => [{ design: ds.explorer, label: '' }], run: g => ability('secondcopy').idle(g) },
-  { ...ACT, id: 'explorer-filed', title: 'Foldi files a friend away', S: 4, w: 58, h: 36, frames: 40, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['explorer', 'clawd', 'gopher'],
-    about: 'In they go, under their letter. It bumps. Out they come with a lampshade on. Alone it tidies itself away.',
-    rows: ds => [...['clawd', 'gopher'].map(id => ({ design: ds.explorer, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 42] }] })), { design: ds.explorer, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? filed([g, friend]) : ability('filefriend').idle(g)) },
-  { ...ACT, id: 'explorer-zip', title: 'Foldi zips itself up', S: 4, w: 84, h: 64, frames: 30, wrap: 5, start: ['floor', 12], blocks: [[46, 82, 22]], cast: ['explorer'],
-    about: 'Zipped up small and tight it shoots over there, lands as heavy as ever, and bursts open.',
-    rows: ds => [{ design: ds.explorer, label: '' }], run: (g, w) => travelTo(blockSpot(0, 66, w), g, 'zipparcel') },
-  { ...ACT, id: 'explorer-bug', title: 'Foldi files a bug', S: 4, w: 60, h: 34, frames: 30, wrap: 6, start: ['floor', 16], cast: ['explorer'],
-    about: 'Under A? No. Under B.',
-    rows: ds => [{ design: ds.explorer, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('filedunder').attack(g, mite); } } },
-  { ...ACT, id: 'explorer-duel', title: 'Foldi files another companion', S: 3, w: 70, h: 40, frames: 21, wrap: 7, start: ['floor', 16], longest: 20000, cast: ['explorer', 'clawd', 'gopher'],
-    about: 'In a duel they come back out, with a B on.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.explorer, label: `On\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 36] }] })),
-    run: (g, w, [foe]) => fights.attackOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) },
-  // Ticki, an alarm clock that knows what time it is (abilities/clockhands.js, tentoten.js, windup.js, latecuckoo.js, stopwatch.js, beforeitleft.js).
-  { ...ACT, id: 'clock-face', title: 'Ticki makes a friendly face', S: 5, w: 26, h: 26, frames: 24, wrap: 8, start: ['floor', 13], cast: ['clock'],
-    about: 'A quarter past nine, twenty past eight, and ten past ten, for as long as it can. At ten past ten itself it just beams.',
-    rows: ds => [{ design: ds.clock, label: 'At half\npast four', setup: me => { ahead.set(me, 6.35 * HOUR); realTime(me); } }, { design: ds.clock, label: 'At ten\npast ten' }], run: g => ability('tentoten').idle(g) },
-  { ...ACT, id: 'clock-key', title: 'Ticki winds itself up', S: 4, w: 58, h: 26, frames: 48, wrap: 8, start: ['floor', 28], cast: ['clock'],
-    about: 'One turn too many: off it goes, and it runs down with one foot in the air, until it taps its own bell.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: g => ability('windup').idle(g) },
-  { ...ACT, id: 'clock-key-narrow', title: 'Ticki winds itself up on a small window', S: 4, w: 40, h: 30, frames: 24, wrap: 8, start: [0, 20], blocks: [[12, 28, 4]], cast: ['clock'],
-    about: 'No room to run: on the spot.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: g => ability('windup').idle(g) },
-  { ...ACT, id: 'clock-cuckoo', title: 'Its cuckoo is late', S: 5, w: 54, h: 38, frames: 48, wrap: 6, start: ['floor', 20], longest: 30000, cast: ['clock'],
-    about: 'Nobody on the spring. Then it comes flying in from outside, with its bag. The doors shut on its tail.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: g => ability('latecuckoo').idle(g) },
-  { ...ACT, id: 'clock-cuckoo-narrow', title: 'Its cuckoo is late, on a small window', S: 4, w: 40, h: 36, frames: 24, wrap: 8, start: [0, 20], blocks: [[11, 29, 6]], longest: 30000, cast: ['clock'],
-    about: 'A shorter spring, over its own edge.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: g => ability('latecuckoo').idle(g) },
-  { ...ACT, id: 'clock-still', title: 'Ticki stops time', S: 4, w: 66, h: 34, frames: 40, wrap: 7, start: ['floor', 14], longest: 40000, cast: ['clock', 'clawd', 'gopher'],
-    about: 'A friend hangs in the air. It goes and turns them upside down, and then it was not Ticki.',
-    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.clock, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 46] }] })),
-    run: (g, w, [friend]) => halted([g, friend]) },
-  { ...ACT, id: 'clock-still-alone', title: 'Ticki stops time by itself', S: 5, w: 34, h: 36, frames: 40, wrap: 8, start: ['floor', 17], longest: 40000, cast: ['clock'],
-    about: 'In the middle of its own hop. Now it hangs up there and cannot reach the button.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: g => ability('stopwatch').idle(g) },
-  { ...ACT, id: 'clock-before', title: 'Ticki arrives before it leaves', S: 4, w: 84, h: 50, frames: 36, wrap: 6, start: ['floor', 14], blocks: [[50, 82, 20]], cast: ['clock'],
-    about: 'There is a second one over there already, waving. Then it goes, and remembers that it has not waved yet.',
-    rows: ds => [{ design: ds.clock, label: '' }], run: (g, w) => travelTo(blockSpot(0, 66, w), g, 'beforeitleft') },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
   // Coo, a city pigeon (abilities/headbob.js, metroline.js, crumbs.js, cooing.js, nothingthere.js, fromabove.js, fluffup.js).
@@ -2064,133 +1844,6 @@ const STRIPS = [
   { ...ACT, id: 'ahuizotl-sleep', title: 'The ahuizotl asleep', S: 4, w: 52, h: 32, frames: 24, wrap: 8, start: ['floor', 26], cast: ['ahuizotl'],
     about: 'He holds his own hand. Now and then it pats him on the head.',
     rows: ds => [{ design: ds.ahuizotl, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
-  // Codi: everything straight and in step, only itself never quite.
-  { ...ACT, id: 'codi-straighten', title: 'Codi straightens everybody up', S: 3, w: 84, h: 36, frames: 30, wrap: 6, start: ['floor', 24], longest: 30000, cast: ['vscode', 'clawd', 'duck'],
-    about: 'A line held to a friend, one eye shut, a pixel over, a pixel back. It turns away, and the friend tips over. It turns back: straight as a post. The third time it tips itself over too. With nobody there it finds its own ribbon, and sorts itself into a brick.',
-    rows: ds => [...['clawd', 'duck'].map(id => ({ design: ds.vscode, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 56] }] })), { design: ds.vscode, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? straightened([g, friend]) : ability('straighten').idle(g)) },
-  { ...ACT, id: 'codi-conflict', title: 'Codi disagrees with itself', S: 3, w: 76, h: 34, frames: 30, wrap: 6, start: ['floor', 26], longest: 30000, cast: ['vscode'],
-    about: 'A blue one and a green one, each wanting it the other way. They run into each other, and everything is there twice: a ribbon on either side, four eyes. With no room for another one it only flickers first.',
-    rows: ds => [{ design: ds.vscode, label: '' }], run: g => ability('mergeconflict').idle(g) },
-  { ...ACT, id: 'codi-everywhere', title: 'Codi does it everywhere at once', S: 3, w: 116, h: 32, frames: 30, wrap: 5, start: ['floor', 44], longest: 30000, cast: ['vscode', 'clawd', 'duck', 'mail'],
-    about: 'A cursor beside everybody, and what it does they all do, the sneeze and the fall, too. Only the last one gets up late. With nobody about it does it with others of itself.',
-    rows: ds => [{ design: ds.vscode, label: 'With\nothers', with: [{ design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 70] }, { design: ds.mail, start: ['floor', 94] }] }, { design: ds.vscode, label: 'Alone' }],
-    run: (g, w, others) => (others.length ? everywhere([g, ...others]) : ability('multicursor').idle(g)) },
-  { ...TRAVEL_UP, id: 'codi-steps-up', title: 'Codi stops at every red dot, up', w: 76, h: 62, frames: 18, wrap: 6, start: ['floor', 10], blocks: [[44, 74, 26]], cast: ['vscode'],
-    about: 'Three red dots on its way through the air. At each it stops, just as it is, and only its eyes move.',
-    rows: ds => [{ design: ds.vscode, label: '' }], run: (g, w) => travelTo(blockSpot(0, 60, w), g, 'stepthrough') },
-  // Maili: always one moment behind the post.
-  { ...ACT, id: 'maili-unsend', title: 'Maili wants a letter back', S: 3, w: 74, h: 40, frames: 30, wrap: 6, start: ['floor', 32], longest: 30000, cast: ['mail'],
-    about: 'Sent, waved after, and: what did it write there? It runs and jumps after the plane until it gives up, and gets it back. A nice letter, really. It sends it again. Oh.',
-    rows: ds => [{ design: ds.mail, label: '' }], run: g => ability('unsend').idle(g) },
-  { ...ACT, id: 'maili-attached', title: 'Maili forgets the attachment', S: 3, w: 84, h: 44, frames: 30, wrap: 6, start: ['floor', 24], longest: 30000, cast: ['mail', 'clawd', 'duck'],
-    about: 'There is nothing in it but a moth. So it clips on whoever stands there, and they are too much for one envelope. With nobody there it clips on the moth.',
-    rows: ds => [...['clawd', 'duck'].map(id => ({ design: ds.mail, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 56] }] })), { design: ds.mail, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? attached([g, friend]) : ability('attachment').idle(g)) },
-  { ...ACT, id: 'maili-buried', title: 'Maili is buried in post', S: 3, w: 64, h: 44, frames: 30, wrap: 6, start: ['floor', 32], longest: 30000, cast: ['mail'],
-    about: 'One letter, two letters, all the letters. It goes through them until it finds the one with a heart. The rest can wait.',
-    rows: ds => [{ design: ds.mail, label: '' }], run: g => ability('postpile').idle(g) },
-  { ...TRAVEL_UP, id: 'maili-postage', title: 'Maili posts itself', w: 76, h: 56, frames: 24, wrap: 6, start: ['floor', 12], blocks: [[44, 74, 22]], cast: ['mail'],
-    about: 'One stamp gets it halfway, and back. With stamps all over it gets there, and they come off one after another.',
-    rows: ds => [{ design: ds.mail, label: '' }], run: (g, w) => travelTo(blockSpot(0, 60, w), g, 'postage') },
-  // Clippy: so helpful that it bends over backwards, and then can't get back into shape.
-  { ...ACT, id: 'clippy-bends', title: 'Clippy bends into shapes', S: 3, w: 50, h: 44, frames: 40, wrap: 8, start: ['floor', 25], longest: 30000, cast: ['clippy'],
-    about: 'A heart, a swan, a bicycle. A long straight wire. And then it has to be a paperclip again.',
-    rows: ds => [{ design: ds.clippy, label: '' }], run: g => ability('bendwire').idle(g) },
-  { ...ACT, id: 'clippy-seat', title: 'Clippy makes itself useful', S: 3, w: 76, h: 52, frames: 30, wrap: 6, start: ['floor', 22], longest: 30000, cast: ['clippy', 'clawd', 'duck'],
-    about: 'A stool for a friend. The wire gives, slowly, all the way down, and then springs back. With nobody about a small bird sits down on it.',
-    rows: ds => [...['clawd', 'duck'].map(id => ({ design: ds.clippy, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 52] }] })), { design: ds.clippy, label: 'Alone' }],
-    run: (g, w, [friend]) => (friend ? seated([g, friend]) : ability('wireseat').idle(g)) },
-  { ...ACT, id: 'clippy-sheets', title: 'Clippy holds a few sheets together', S: 3, w: 72, h: 44, frames: 36, wrap: 6, start: ['floor', 24], longest: 30000, cast: ['clippy'],
-    about: 'One, two, three, and no wind gets them. It cannot let go of them either, so it takes them for a walk.',
-    rows: ds => [{ design: ds.clippy, label: '' }], run: g => ability('loosesheets').idle(g) },
-  { ...TRAVEL_UP, id: 'clippy-magnet', title: 'Clippy is pulled over by a magnet', w: 80, h: 66, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[44, 78, 18]], cast: ['clippy'],
-    about: 'It leans, it holds out, and clack. The small paperclips that came along drop off again, the last one onto its head.',
-    rows: ds => [{ design: ds.clippy, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'magnet') },
-  // Gopher, who is never only one (abilities/gopherfolk.js, handalong.js, afteryou.js, lastminute.js, seesaw.js).
-  { ...ACT, id: 'gopher-along', title: 'Gopher passes a carrot along to itself', S: 4, w: 96, h: 52, frames: 40, wrap: 5, start: ['floor', 10], longest: 40000, cast: ['gopher', 'clawd'],
-    about: 'Everyone in the row takes just one bite. What reaches the friend is the green. Alone it gets that back itself.',
-    rows: ds => [{ design: ds.gopher, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 84] }] }, { design: ds.gopher, label: 'Alone' }],
-    run: (g, w, [friend]) => along(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'gopher-cake', title: 'Gopher and Gopher and one slice of cake', S: 4, w: 58, h: 40, frames: 56, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'After you. No, after you. Each waits for the other until both are asleep, and there is always one more of it.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-cake-narrow', title: 'Gopher and a slice of cake, where there is room for one', S: 4, w: 34, h: 36, frames: 10, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], cast: ['gopher'],
-    about: 'Then nobody has to be asked.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-later', title: 'Gopher does it at the last moment', S: 4, w: 40, h: 60, frames: 45, wrap: 9, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'Later, later, later. Then four of it do everything in one second.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-later-narrow', title: 'Gopher does it later, where there is no room beside it', S: 4, w: 34, h: 68, frames: 30, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], longest: 40000, cast: ['gopher'],
-    about: 'Then it all stands on its head.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-seesaw', title: 'Gopher is thrown over by itself', S: 4, w: 118, h: 78, frames: 36, wrap: 6, start: ['floor', 24], blocks: [[82, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'One on this end, one on that end, and it takes one more.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'seesaw') },
-  { ...ACT, id: 'gopher-seesaw-down', title: 'Gopher is thrown down by itself', S: 4, w: 118, h: 96, frames: 18, wrap: 6, start: [0, 100], blocks: [[66, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'The seesaw stays on the surface it leaves, inside its ends.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'seesaw') },
-  // Tux, in evening dress down to the belly (abilities/startsup.js, icefloe.js, dinnerserved.js, eggonfeet.js).
-  { ...ACT, id: 'tux-starts', title: 'Tux starts up', S: 4, w: 38, h: 54, frames: 60, wrap: 10, start: ['floor', 18], longest: 40000, cast: ['tux'],
-    about: 'Eyes, beak, wings, feet. It has to have a look for its feet.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('startsup').idle(g) },
-  { ...ACT, id: 'tux-floe', title: 'Tux drifts over on an ice floe', S: 4, w: 118, h: 74, frames: 42, wrap: 6, start: ['floor', 18], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'It looks straight ahead, however little of the floe is left.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-floe-down', title: 'Tux drifts down on an ice floe', S: 4, w: 118, h: 74, frames: 18, wrap: 6, start: [0, 98], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'All the way down on the swell, and off at the cube.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-dinner', title: 'Tux serves dinner', S: 4, w: 64, h: 40, frames: 40, wrap: 8, start: ['floor', 10], longest: 40000, cast: ['tux', 'clawd'],
-    about: 'A silver dish, a bow, and a fishbone. Alone it serves you.',
-    rows: ds => [{ design: ds.tux, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 50] }] }, { design: ds.tux, label: 'Alone' }],
-    run: (g, w, [friend]) => serve(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'tux-egg', title: 'Tux finds an egg on its feet', S: 4, w: 60, h: 36, frames: 48, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['tux', 'duck'],
-    about: 'Whoever comes out of it, it takes after Tux.',
-    rows: ds => [{ design: ds.tux, label: '' }, { design: ds.tux, label: `With\n${ds.duck.name}`, with: [{ design: ds.duck, start: ['floor', 54] }] }], run: g => ability('eggonfeet').idle(g) },
-  { ...ACT, id: 'tux-egg-narrow', title: 'Tux and the egg, where there is no room beside it', S: 4, w: 34, h: 56, frames: 30, wrap: 10, start: [0, 17], blocks: [[8, 26, 4]], longest: 40000, cast: ['tux'],
-    about: 'Then it comes from above.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('eggonfeet').idle(g) },
-  // Moby Dock: whatever is in the boxes, it ships them.
-  { ...ACT, id: 'moby-boxinbox', title: 'Moby Dock looks into a container', S: 4, w: 76, h: 46, frames: 30, wrap: 5, start: ['floor', 20], longest: 30000, cast: ['docker'],
-    about: 'In the container is a small whale, looking into a container. Above it two doors open in the sky. What it does they do too, and when it looks up, so do they.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('boxinbox').idle(g) },
-  { ...ACT, id: 'moby-onemorebox', title: 'Moby Dock takes one more on board', S: 3, w: 84, h: 62, frames: 36, wrap: 6, start: ['floor', 42], longest: 30000, cast: ['docker'],
-    about: 'Each one is bigger than the one before. Then a gull sits down on top, and that was one too many.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('onemorebox').idle(g) },
-  { ...ACT, id: 'moby-landahoy', title: 'Moby Dock goes to sea', S: 3, w: 104, h: 52, frames: 32, wrap: 4, start: ['floor', 40], longest: 30000, cast: ['docker', 'clawd'],
-    about: 'Up go the waves, past goes an island, and "Land!": they are where they were. With nobody free the gull is captain.',
-    rows: ds => [{ design: ds.docker, label: 'with a friend', with: [{ design: ds.clawd, start: ['floor', 68] }] }, { design: ds.docker, label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? voyage([g, friend]) : ability('landahoy').idle(g)) },
-  { ...TRAVEL_UP, id: 'moby-breach-up', title: 'Moby Dock dives in and breaches, up', w: 84, h: 66, frames: 30, wrap: 6, start: ['floor', 18], blocks: [[46, 82, 22]], cast: ['docker'],
-    about: 'Down it goes, and its containers are left bobbing. Over there it comes up out of the edge, all of it, and they come after it, each onto its own place.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 64, w), g, 'breach') },
-  // Foxi: a small round world, and the fox made of fire that keeps it warm. It's still a fox.
-  { ...ACT, id: 'foxi-nightside', title: 'Foxi gives the world a spin', S: 5, w: 34, h: 24, frames: 24, wrap: 8, start: ['floor', 17], longest: 20000, cast: ['firefox'],
-    about: 'It stops half way round, where it is night and everybody is asleep. Quietly back again.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('nightside').idle(g) },
-  { ...ACT, id: 'foxi-foxaway', title: 'Foxi: the fox is out', S: 3, w: 92, h: 34, frames: 30, wrap: 5, start: ['floor', 46], longest: 26000, cast: ['firefox'],
-    about: 'The fox is off after a spark, and the world gets cold without it. It comes back as soon as it sees that.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('foxaway').idle(g) },
-  { ...ACT, id: 'foxi-foxscarf', title: 'Foxi keeps a friend warm', S: 3, w: 80, h: 40, frames: 28, wrap: 7, start: ['floor', 26], longest: 26000, cast: ['firefox', 'chrome'],
-    about: 'It snows on the friend, and the fox lies round its neck. Then somebody else is cold, and there is fox enough for both.',
-    rows: ds => [{ design: ds.firefox, label: '', with: [{ design: ds.chrome, start: ['floor', 48] }] }], run: (g, w, [friend]) => lent([g, friend]) },
-  { ...TRAVEL_UP, id: 'foxi-catch-up', title: 'Foxi is thrown over and caught, up', w: 104, h: 66, frames: 24, wrap: 6, start: ['floor', 30], blocks: [[66, 102, 22]], cast: ['firefox'],
-    about: 'The fox kicks, the world flies, and the fox runs along underneath. It has time for a scratch.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'catchtheworld') },
-  // Binny: it can't throw anything away, not really.
-  { ...ACT, id: 'binny-forgood', title: 'Binny throws something away for good', S: 3, w: 84, h: 34, frames: 30, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin'],
-    about: 'As long as it looks, it is only paper lying there.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('forgood').idle(g) },
-  { ...ACT, id: 'binny-bringsback', title: 'Binny brings something back', S: 3, w: 64, h: 40, frames: 30, wrap: 6, start: ['floor', 22], longest: 26000, cast: ['recycle-bin'],
-    about: 'An odd sock, and whose it is.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('bringsback').idle(g) },
-  { ...ACT, id: 'binny-goodasnew', title: 'Binny makes something of it', S: 3, w: 68, h: 42, frames: 24, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin', 'duck'],
-    about: 'A note that did not work out, and what becomes of it. Alone it is a vase, until it is tickled.',
-    rows: ds => [{ design: ds['recycle-bin'], label: 'with a friend', with: [{ design: ds.duck, start: ['floor', 46] }] }, { design: ds['recycle-bin'], label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? remade([g, friend]) : ability('goodasnew').idle(g)) },
-  { ...TRAVEL_UP, id: 'binny-throws-up', title: 'Binny throws itself over there, up', w: 100, h: 66, frames: 24, wrap: 6, start: ['floor', 18], blocks: [[64, 98, 20]], cast: ['recycle-bin'],
-    about: 'There is always a bin. Round the rim, on the edge, and in.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 80, w), g, 'throwsitself') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
@@ -2364,7 +2017,7 @@ async function movesSheet(design) {
 // node tools/gallery.mjs --only duck,snail --out <folder> draws, for each one: a close-up, its pose
 // sheet, its skins, a walk and a nap, and how big it is next to Clawd and Chromie. Nothing in
 // gallery/ changes, and companions don't need to be in index.json yet. An animation strip's id
-// (--only duel) draws that strip, and everyone, what-colors, parachutes, props, arms, pests or weather-snow that sheet.
+// (--only duel) draws that strip, and everyone, parachutes, props, pests or weather-snow that sheet.
 
 function portraitSheet(design) {
   const W = design.body.art?.[0].length ?? 12, H = design.body.art?.length ?? 6;
@@ -2400,12 +2053,12 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet };
+  const shared = { everyone: lineupSheet, parachutes: parachutesSheet, props: propsSheet, pests: pestsSheet, 'weather-snow': weatherSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
-  for (const strip of strips) await add(async () => stripSheet(strip, strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE))), `${strip.id}.png`));
+  for (const strip of strips) await add(async () => stripSheet(strip, await loadDesigns(strip.cast === 'all' ? null : castOf(strip)), `${strip.id}.png`));
   for (const design of Object.values(designs)) {
     const one = { [design.id]: design };
     await add(() => portraitSheet(design));
@@ -2421,9 +2074,9 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
 
 // ---------- all of it ----------
 // The animation strips show the first four companions as a reference (or the strip's own `cast`;
-// 'all': everyone), with only the general moves; every companion's own moves are in its folder.
-const REFERENCE = { clawd: {}, chrome: { walk: 'roll' }, terminal: {}, explorer: {} };
-const plain = designs => Object.fromEntries(Object.entries(REFERENCE).map(([id, moves]) => [id, { ...designs[id], moves }]));
+// 'all': everyone); every companion's own moves are in its folder.
+const REFERENCE = ['clawd', 'chrome', 'terminal', 'explorer'];
+const castOf = strip => strip.cast || REFERENCE;
 export async function buildSheets(onProgress = () => {}) {
   const designs = await loadDesigns();
   const sheets = [];
@@ -2435,14 +2088,12 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
-  await add(() => whatColorsSheet());
   await add(() => parachutesSheet(designs));
   await add(() => propsSheet());
-  await add(() => armsSheet());
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
-  const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  const reference = only(REFERENCE);
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : only(castOf(strip))));
   return sheets;
 }

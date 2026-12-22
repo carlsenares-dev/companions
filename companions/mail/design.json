@@ -2,7 +2,7 @@
   "id": "mail",
   "name": "Maili",
   "group": "Apps",
-  "about": "Mail, brought to life: a blue envelope that takes the post very seriously and is always one moment behind it. It delivers love letters, forgets the attachment, runs after what it has just sent and gets buried in post. It travels as a paper plane or with stamps all over, and sleeps sealed with a wax heart.",
+  "about": "Mail, brought to life: a blue envelope. It delivers letters to the others (love letters and big news), folds itself into a paper plane to fly far, seals pests in an envelope and mails them away, catches files in its open flap and sleeps sealed with a wax heart.",
   "body": {
     "kind": "art",
     "art": [
@@ -26,17 +26,13 @@
       "w": "#C9D6E3",
       "R": "#E5484D",
       "P": "#2F8BE6",
-      "Q": "#2F8BE6",
-      "G": "#3FA66B",
-      "Y": "#F2B632"
+      "Q": "#2F8BE6"
     },
     "main": "B",
     "keep": [
       "W",
       "w",
-      "R",
-      "G",
-      "Y"
+      "R"
     ],
     "eyes": {
       "style": "pupil",
@@ -168,72 +164,6 @@
             3
           ]
         ]
-      },
-      "stamped": {
-        "art": [
-          "LLLLLLLLLLLLLL",
-          "VLLLLLLLLLLLLV",
-          "PVLLLLLLLLLLVQ",
-          "PBVLLLLLLLLVBQ",
-          "PBBVLLLLLLVBBQ",
-          "PBBBVLLLLVWWWW",
-          "PBBBBVLLVBWRRW",
-          "PBBBBBVVBBWRRW",
-          "PBBBBBBBBBWWWW",
-          "PBBBBBBBBBBBBQ"
-        ]
-      },
-      "restamped": {
-        "art": [
-          "WWWWLLLLLLWWWW",
-          "WRRWLLLLLLWGGW",
-          "WRRWLLLLLLWGGW",
-          "WWWWLLLLLLWWWW",
-          "PBBVLLLLLLVBBQ",
-          "PBBBVLLLLVWWWW",
-          "WWWWBWWWWBWRRW",
-          "WGGWBWYYWBWRRW",
-          "WGGWBWYYWBWWWW",
-          "WWWWBWWWWBBBBQ"
-        ]
-      },
-      "overstamped": {
-        "art": [
-          "WWWWLLLLLLWWWW",
-          "WRRWLLLLLLWYYW",
-          "WRRWLLLLLLWYYW",
-          "WWWWLLLLLLWWWW",
-          "WGGWLLLLLLWRRW",
-          "WGGWVLLLLVWRRW",
-          "WWWWWWWWWWWWWW",
-          "WYYWRRWWGGWYYW",
-          "WYYWRRWWGGWYYW",
-          "WWWWWWWWWWWWWW"
-        ]
-      },
-      "empty": {
-        "art": [
-          "......LL......",
-          "....LLLLLL....",
-          "..LLLLLLLLLL..",
-          "DDDDDDDDDDDDDD",
-          "BDDDDDDDDDDDDB",
-          "BBDDDDDDDDDDBB",
-          "BBBBBBBBBBBBBB",
-          "BBBBBBBBBBBBBB",
-          "BBBBBBBBBBBBBB",
-          "BBBBBBBBBBBBBB"
-        ],
-        "eyes": [
-          [
-            4,
-            6
-          ],
-          [
-            8,
-            6
-          ]
-        ]
       }
     }
   },
@@ -243,16 +173,12 @@
   ],
   "moves": {
     "travel": [
-      "foldplane",
-      "postage"
+      "foldplane"
     ],
     "attack": "mailaway",
     "sleep": "sealnap",
     "idle": [
-      "letters",
-      "unsend",
-      "attachment",
-      "postpile"
+      "letters"
     ]
   },
   "skins": {

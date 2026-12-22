@@ -6,7 +6,6 @@ const KINDS = {
   seconds: { is: v => /^\d+(\.\d+)?$/.test(v) && Number(v) > 0, says: 'a number of seconds above 0', read: Number },
   count: { is: v => /^[1-9]\d{0,8}$/.test(v), says: 'a whole number from 1', read: Number },
   seed: { is: v => /^\d{1,9}$/.test(v), says: 'a whole number of up to nine digits', read: Number },
-  commit: { is: v => /^[0-9a-f]{7,40}$/.test(v), says: 'a commit, 7 to 40 of its digits', read: v => v },
   list: { is: v => v.split(',').every(Boolean), says: 'names with commas between them', read: v => v.split(',') },
 };
 

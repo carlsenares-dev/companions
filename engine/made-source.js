@@ -10,8 +10,7 @@
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
 //     "picks": { "walk", "hop", "sleep", "attack": name, "travel", "idle", "no": [names] } }   only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
-//            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
-//              or missing (nothing is known of it), "head": { "cols": [c, c], "top": r } or missing }
+//            "mouth": BOX or missing, "head": { "cols": [c, c], "top": r } or missing }
 //   PART = { "how": "none" }
 //        | { "how": "auto" | "painted", "boxes": [BOX] }   auto: found in the drawing, painted: marked by a person.
 //              Eyes also "keep": true (stay as painted), arms also "turn": for each box the point it turns at
@@ -30,7 +29,7 @@ import { NAMES, cleanDesign } from './design-check.js';
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
 export const PARTS = ['eyes', 'legs', 'arms', 'hanging'];
-export const MOST = { colors: 64, eyes: 8, mouth: 1, legs: 12, arms: 2, hanging: 8, height: 12 };
+export const MOST = { colors: 64, eyes: 8, legs: 12, arms: 2, hanging: 8, height: 12 };
 export const SMALLEST = 4, LARGEST = 48;         // squares a side of a drawing
 
 // The letters a drawing's colors get, in this order. All are in the check's list (COLOR_LETTERS); the rest of
@@ -90,7 +89,7 @@ function viewOf(json, colors) {
   const { art } = json, h = art.length, w = art[0]?.length;
   if (!isWhole(w, SMALLEST, LARGEST) || !isWhole(h, SMALLEST, LARGEST)) return null;
   if (!art.every(row => typeof row === 'string' && row.length === w && [...row].every(ch => ch === '.' || Object.hasOwn(colors, ch)))) return null;
-  const view = { art: [...art] }, mouth = mouthOf(json.mouth, w, h), head = headOf(json.head, w, h);
+  const view = { art: [...art] }, mouth = boxOf(json.mouth, w, h), head = headOf(json.head, w, h);
   for (const part of PARTS) view[part] = cleanPart(part, json[part], view.art, colors) || { how: 'none' };
   if (mouth) view.mouth = mouth;
   if (head) view.head = head;
@@ -103,16 +102,6 @@ export function boxOf(json, w, h) {
   const box = [Math.max(0, json[0]), Math.max(0, json[1]), Math.min(w - 1, json[2]), Math.min(h - 1, json[3])];
   return box[0] <= box[2] && box[1] <= box[3] ? box : null;
 }
-
-// What a view says of its mouth, or null when that isn't right.
-export function mouthOf(json, w, h) {
-  if (!isObject(json)) return boxOf(json, w, h);
-  if (json.how === 'none') return { how: 'none' };
-  const box = json.how === 'auto' ? boxOf(listOf(json.boxes, 1)[0], w, h) : null;
-  return box && { how: 'auto', boxes: [box] };
-}
-// Any part of a view as a PART, also its mouth, which is written shorter.
-export const partIn = (view, part) => (part !== 'mouth' ? view[part] : Array.isArray(view.mouth) ? { how: 'painted', boxes: [view.mouth] } : view.mouth ?? { how: 'auto', boxes: [] });
 
 export function headOf(json, w, h) {
   const box = isObject(json) && Array.isArray(json.cols) && json.cols.length === 2 ? boxOf([json.cols[0], json.top, json.cols[1], json.top], w, h) : null;

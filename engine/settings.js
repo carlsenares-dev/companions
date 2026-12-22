@@ -1,11 +1,9 @@
 // A companion's settings: the person's choices for it, kept apart from its design (what it is and
 // what it can do). Plain data, so the preview keeps it in the browser and the desktop app
 // with its own settings:
-//   { skin: 'gold', paint: { 'head#F0C09A': false, … }, outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm',
+//   { skin: 'gold', outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm',
 //     parachute: { color: 'match', pattern: 'stripes' }, block: 'linen',
 //     does: { jetpack: false, 'party.host': true } }       (only what differs from the defaults)
-// paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
-// there, so that going back to that reaches the other pages a host tells.
 // size is a step bigger or smaller than the others (see SIZES in companion.js). activity is its own
 // behavior level (OWN_LEVELS in activity.js: the screen's levels, then Still), or null: like
 // everyone (the screen's level). Settings saved before it existed have none, so they stay like
@@ -15,8 +13,7 @@
 // applySettings checks everything against what exists, so old or broken settings fall back to
 // the defaults instead of breaking the companion.
 
-import { ownLook, skinsFor } from './skins.js';
-import { checkPaint } from './paint.js';
+import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { actionsFor, canByDefault } from './catalog.js';
@@ -27,15 +24,13 @@ import { OWN_LEVELS } from './activity.js';
 const firstBlock = design => Object.keys(design.blocks)[0];
 export function settingsOf(me) {
   const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
-  return { skin: me.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute },
+  return { skin: me.look.key, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute },
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), does: { ...me.does } };
 }
 
 export function applySettings(me, s = {}) {
   const design = me.design, skins = skinsFor(design);
-  me.paint = checkPaint(s.paint);
-  me.skin = skins.includes(s.skin) ? s.skin : 'original';
-  me.look = ownLook(me);
+  me.look = lookFor(design, skins.includes(s.skin) ? s.skin : 'original');
   for (const b of me.babies) b.c.look = me.look;
   const outfit = { body: 'none', head: 'none' };
   for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];

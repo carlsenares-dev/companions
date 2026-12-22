@@ -199,15 +199,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
-    // A new action first settles the companion's old one: it stops where it walks, or lands where it was
-    // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
+    // A new action first settles the companion's old one: it lands where it was going, and what it
+    // had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
-      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
-        // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
-        const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
-        arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
-      }
-      me.moving = me.steady = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
+      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
+      me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
       letGo(me);                                   // hanging by its feet: a new action never starts there
@@ -398,7 +394,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Show me (showme.js): what it needs of the runtime. A visitor comes on screen like a newcomer
     // but isn't a member: the menu's On screen, the saved list and the host's list stay as they were.
     const showMe = createShowMe({
-      all, cast, companion, ready, fights, joins, free, emit, barred,
+      all, cast, companion, ready, fights, weather: loadWeather && weather.code, joins, free, emit, barred,
       order: () => listed.map(c => c.id).filter(id => !barred(id)),
       known: id => known.has(id),
       started: () => started && !destroyed,
@@ -419,14 +415,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joinsParty = me => can(me, 'party.join') && own(me) && !showMe.of(me);
     function startParty(host) {
       run(host, async g => {
-        await acts.comeOut(g);
-        await together.party(g, P => {
-          for (const me of cast) {
-            if (me === host || !joinsParty(me)) continue;
-            if (me.sleeping) me.wakeRequest = true;
-            else if (free(me)) joinParty(me, P);
-          }
-        });
+        host.hosting = true;                                   // from here on, long before there is music, it is busy with it
+        try {
+          await acts.comeOut(g);
+          await together.party(g, P => {
+            for (const me of cast) {
+              if (me === host || !joinsParty(me)) continue;
+              if (me.sleeping) me.wakeRequest = true;
+              else if (free(me)) joinParty(me, P);
+            }
+          });
+        } finally { host.hosting = false; }
       });
     }
 
@@ -1171,9 +1170,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!started) return;
       scheduler.pause(); started = false;
       scheduler.cancel(loopFrame); loopFrame = null;
-      // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)
-      for (const end of [stopInput, stopWorld]) try { end?.(); } catch (e) { report(e); }
-      stopInput = stopWorld = null;
+      stopInput?.(); stopWorld?.(); stopInput = stopWorld = null;
       resetPointer();                                          // not listening: where the pointer is is unknown until it moves again
       if (gesture) { gesture.ptr.down = false; gesture = null; }
     }
@@ -1202,7 +1199,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
-      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
+      // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'active', 'fast').
       inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
     };
   } catch (e) {
