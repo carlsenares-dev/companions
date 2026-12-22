@@ -139,13 +139,12 @@ import { eatDream, sleepWell } from '../../engine/abilities/dreameat.js';
 import { fortune } from '../../engine/abilities/fortuneteller.js';
 import { SLOW as FOLD_MS, unfold, foldUp } from '../../engine/abilities/folding.js';
 import { play as playSong } from '../../engine/abilities/playtape.js';
-import { portrait } from '../../engine/abilities/waxportrait.js';
-import { watching } from '../../engine/abilities/lookintoit.js';
 import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { court as falseCourt } from '../../engine/abilities/falseking.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1456,36 +1455,29 @@ const STRIPS = [
     about: 'Its song runs down, slower and slower, clunk. The case comes up around it and the lid swings shut. Awake, it steps out and turns over to its other side.',
     rows: ds => [{ design: ds.cassette, label: 'Good\nnight' }],
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
-  // Lull, a lamp full of slow wax (abilities/waxblobs.js, waxwork.js, waxslosh.js, waxlift.js, waxstare.js, waxcool.js, eyesapart.js, waxportrait.js, lookintoit.js).
-  { ...ACT, id: 'lull-drift', title: 'Lull at rest', S: 4, w: 32, h: 26, frames: 16, wrap: 8, start: ['floor', 16], cast: ['lull'],
-    about: 'What its wax does all day: small blobs rise, run into the big one with its face on it, and part again.',
-    rows: ds => [{ design: ds.lull, label: '' }], run: g => wait(9600, g) },
-  { ...ACT, id: 'lull-walk', title: 'Lull walks', S: 3, w: 76, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['lull'],
-    about: 'Small, level steps, and still it slops. When it stops, the wax goes on for a bit.',
-    rows: ds => [{ design: ds.lull, label: '' }], run: (g, w) => travelTo(floorSpot(58, w), g, 'walk') },
-  { ...ACT, id: 'lull-lift', title: 'Lull rises as its wax does', S: 3, w: 84, h: 66, frames: 18, wrap: 6, start: ['floor', 16], blocks: [[44, 82, 22]], cast: ['lull'],
-    about: 'Its wax gets warm and gathers at the top, and up goes the lamp. The wax cools and sinks, and down it comes.',
-    rows: ds => [{ design: ds.lull, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'waxlift') },
-  { ...ACT, id: 'lull-eyes', title: 'Lull: where is the other eye?', S: 4, w: 32, h: 28, frames: 24, wrap: 8, start: ['floor', 16], cast: ['lull'],
-    about: 'Its face comes apart, one eye up, one eye down, and they look for each other, the wrong way first.',
-    rows: ds => [{ design: ds.lull, label: '' }], run: g => ability('eyesapart').idle(g) },
-  { ...ACT, id: 'lull-portrait', title: 'Lull: made of wax', S: 4, w: 58, h: 30, frames: 21, wrap: 7, start: ['floor', 16], longest: 30000, cast: ['lull', 'duck', 'gopher', 'cat'],
-    about: 'It makes whoever stands there out of wax. Then they melt. Alone it makes a lamp in the lamp.',
-    rows: ds => [...['duck', 'gopher', 'cat'].map(id => ({ design: ds.lull, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 40] }] })), { design: ds.lull, label: 'Alone' }],
-    run: (g, w, [friend]) => portrait(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'lull-watch', title: 'Lull: they looked too long', S: 3, w: 100, h: 34, frames: 24, wrap: 6, start: ['floor', 50], longest: 40000, cast: ['lull', 'clawd', 'gopher'],
-    about: 'Up go all the eyes, down go all the eyes, and one after the other they fall asleep, Lull too. Until a bubble pops.',
-    rows: ds => [{ design: ds.lull, label: '', with: [{ design: ds.clawd, start: ['floor', 12] }, { design: ds.gopher, start: ['floor', 88] }] }, { design: ds.lull, label: 'Alone' }],
-    run: (g, w, friends) => watching([g, ...friends]) },
-  { ...ACT, id: 'lull-stare', title: 'Lull puts a bug to sleep', S: 4, w: 66, h: 30, frames: 20, wrap: 5, start: ['floor', 16], cast: ['lull'],
-    about: 'Spots of its light drift over the bug, up and down, until it falls over asleep. It nearly works on Lull, too.',
-    rows: ds => [{ design: ds.lull, label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('waxstare').attack(g, mite); } } },
-  { ...ACT, id: 'lull-sleep', title: 'Lull cools down', S: 4, w: 34, h: 32, frames: 20, wrap: 10, start: ['floor', 16], cast: ['lull'],
-    about: 'Its light goes out and everything sinks. Now and then a dream comes loose. Then the light flickers on.',
-    rows: ds => [{ design: ds.lull, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
+  // Nila, the blue jackal who plays the king (abilities/bluedye.js, bluepaws.js, dyevat.js, jackalpack.js, crowncurl.js, falseking.js, touchup.js).
+  { ...ACT, id: 'jackal-king', title: 'Nila is king until somebody howls', S: 3, w: 92, h: 48, frames: 49, wrap: 7, start: ['floor', 46], longest: 45000, cast: ['blue-jackal', 'clawd', 'duck'],
+    about: 'Friends bow to him on his red cushion. Then somebody howls far away. He bites his teeth together, he trembles, and he howls back with all his heart. His crown lands on a friend, so now he bows. Alone, the others answer him.',
+    rows: ds => [{ design: ds['blue-jackal'], label: 'With\nfriends', with: [{ design: ds.clawd, start: ['floor', 12] }, { design: ds.duck, start: ['floor', 82] }] }, { design: ds['blue-jackal'], label: 'Alone' }],
+    run: (g, w, friends) => falseCourt([g, ...friends]) },
+  { ...ACT, id: 'jackal-spot', title: 'Nila dyes the spot he missed', S: 3, w: 70, h: 44, frames: 42, wrap: 7, start: ['floor', 36], longest: 30000, cast: ['blue-jackal'],
+    about: 'The tip of his tail goes into the pot, and he is blue all over. Then it itches, he shakes himself, and all the dye flies off him but at the tip of his tail. Into the pot with all of him.',
+    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => ability('touchup').idle(g) },
+  { ...ACT, id: 'jackal-vats', title: 'Nila goes through the dyer\'s vats', S: 3, w: 84, h: 62, frames: 21, wrap: 7, start: ['floor', 16], blocks: [[44, 82, 24]], cast: ['blue-jackal'],
+    about: 'Into a vat of indigo, and out of another one over there. Now and then it is the wrong vat.',
+    rows: ds => ['One trip', 'Another', 'A third'].map(label => ({ design: ds['blue-jackal'], label })), run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'dyevat') },
+  { ...ACT, id: 'jackal-walk', title: 'Nila leaves blue paw prints', S: 3, w: 104, h: 34, frames: 12, wrap: 6, start: ['floor', 14], cast: ['blue-jackal'],
+    about: 'Slowly, his nose in the air, as a king walks. His paw prints are blue.',
+    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: (g, w) => travelTo(floorSpot(88, w), g, 'walk') },
+  { ...ACT, id: 'jackal-pack', title: 'Nila calls the others', S: 3, w: 92, h: 40, frames: 21, wrap: 7, start: ['floor', 28], cast: ['blue-jackal'],
+    about: 'He howls, and three jackals who are not blue at all run right over the bug. He has never seen them before.',
+    rows: ds => [{ design: ds['blue-jackal'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('jackalpack').attack(g, mite); } } },
+  { ...ACT, id: 'jackal-sleep', title: 'Nila asleep', S: 4, w: 44, h: 34, frames: 18, wrap: 6, start: ['floor', 22], cast: ['blue-jackal'],
+    about: 'Curled up, his crown over his eyes. Now and then he howls in his sleep.',
+    rows: ds => [{ design: ds['blue-jackal'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9500, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,

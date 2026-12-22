@@ -1,7 +1,7 @@
 // Runs inside menu.html (tools/check-menu.mjs): the steps that the other scripts are made of
 // (steps.js) notice when they had no effect. Each is done once in the menu as it is, then once more
 // while what it does is broken, and has to fail there. Returns a JSON list of { what, saw, ok }.
-const { one, focusOn, press, size, bars, scroll, speak, dress, onScreen, openAgain, openPage, search } = window.steps;
+const { one, focusOn, press, size, scroll, speak, dress, onScreen, openAgain, openPage, search } = window.steps;
 const results = [];
 // `broken()` breaks it and returns what mends it again.
 async function notices(what, broken, step, again) {
@@ -41,7 +41,6 @@ await notices('a press on a button with something over it', () => {
   return () => over.remove();
 }, shrink, shrink);
 await notices('the size of the menu', styled('#panel { width: 1000px !important; }'), () => size(900), () => size(1040));
-await notices('the scroll bars', styled('.list::-webkit-scrollbar { width: 5px !important; }'), () => bars(true), () => bars(false));
 const list = one('.list');
 await notices('scrolling', () => {
   Object.defineProperty(list, 'scrollTop', { get: () => 0, set() {}, configurable: true });

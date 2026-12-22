@@ -330,9 +330,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     spy();
   }
   main.addEventListener('scroll', spy, { passive: true });
-  // (Also when scroll bars that take room come or go beside the list or the page: with what is in there, or with a mouse.)
   const resized = new ResizeObserver(() => requestAnimationFrame(fit));
-  for (const node of [container, roster.el, main]) resized.observe(node);
+  resized.observe(container);
 
   // A popover (who could be a duel's partner) closes with Escape or a click beside it.
   container.addEventListener('keydown', e => {
