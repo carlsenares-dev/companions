@@ -53,6 +53,6 @@ export default {
       if (isCurrent(g)) { me.moving = false; Object.assign(p, { variant: null, eyes: 'center' }); setShape(me, 'normal', 'front'); }
     }
     const q = geo();
-    if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+    if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
   },
 };

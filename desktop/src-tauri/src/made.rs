@@ -981,6 +981,38 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_was_not_loaded_at_the_start_is_not_written_over() {
+        // The folder couldn't be listed at the start, and is there again later.
+        let config = Config::new("not-loaded");
+        fs::write(config.0.join(FOLDER), "in the way").unwrap();
+        let made = config.open();
+        fs::remove_file(config.0.join(FOLDER)).unwrap();
+        let (there, new) = (text(r#"{"a":1}"#, "1"), text(r#"{"a":2}"#, "2"));
+        config.write(&file(A), &there);
+        let mut lines = Vec::new();
+        let refused = made.save(A, &new, 0, heard(&mut lines)).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(kept(A, 1, Some(&there))))));
+        assert_eq!(config.read(&file(A)), Some(there.clone()));
+        assert_eq!(lines, [format!("1 saved {A} {}", shown(r#"{"a":1}"#))], "the pages get the one that is there");
+        assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &there)] });
+        // From here on it's like any other, and one that isn't there is saved as ever.
+        assert_eq!(made.save(A, &new, 1, |_| {}).unwrap().rev, 2);
+        assert_eq!(made.save(B, &new, 0, |_| {}).unwrap().rev, 3);
+        assert_eq!(config.read(&file(A)), Some(new.clone()));
+
+        // One of too many files wasn't loaded either.
+        let config = Config::new("not-loaded-of-many");
+        let id = |n: usize| format!("my-{n:012}");
+        for n in 0..=MAX_COUNT {
+            config.write(&file(&id(n)), &there);
+        }
+        let (made, last) = (config.open(), id(MAX_COUNT));
+        assert_eq!(made.problems(), [Problem { id: last.clone(), problem: Trouble::TooMany, file: file(&last) }]);
+        assert_eq!(made.save(&last, &new, 0, |_| {}).unwrap_err().code, Code::Changed);
+        assert_eq!((config.read(&file(&last)), made.has(&last), made.problems()), (Some(there), true, Vec::new()));
+    }
+
+    #[test]
     fn a_folder_that_cannot_be_written_is_an_answer_and_changes_nothing() {
         // A file is where the folder should be.
         let config = Config::new("no-folder");

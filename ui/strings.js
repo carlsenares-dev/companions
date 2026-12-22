@@ -117,8 +117,8 @@ export const STRINGS = {
   'made.armsWide': 'Wide',
   'made.armsSlim': 'Slim',
   'made.eyes': 'Eyes look wrong?',
-  'made.eyesUnsure': 'It’s not clear where its eyes are. If the frames are wrong, tap one of its eyes.',
-  'made.eyesHint': 'Tap one of its eyes, or drag across it. With them it blinks and looks around.',
+  'made.eyesUnsure': 'It’s not clear where its eyes are. If the frames are wrong, click one of its eyes.',
+  'made.eyesHint': 'Click one of its eyes, or drag across it. With them it blinks and looks around.',
   'made.eyesKeys': 'Arrow keys move the frame, with Shift they change its size.',
   'made.eyesFace': 'Its face, with a frame around each eye',
   'made.eyesNone': 'Its face, without eyes',
@@ -155,6 +155,8 @@ export const STRINGS = {
   // The same for a drawing somebody still works on (maker/drafts.js): it isn't a companion yet, or its companion
   // still looks as before. (What isn't here is said as above.)
   'made.draft.keptAsNew': 'It was changed or deleted in another window meanwhile. Your drawing goes on as one of its own.',
+  'made.draft.backAsNew': 'Another drawing has its place by now, so this one is back as one of its own.',
+  'made.draft.notBack': 'Its unfinished drawing couldn’t be brought back.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so your drawing is a companion of its own now.',
   'made.draft.no.locked': 'This drawing can’t be opened with this version of the app. Update the app to go on with it.',
   'made.draft.no.no-drawing': 'This one wasn’t colored here, so there’s no drawing of it to change.',

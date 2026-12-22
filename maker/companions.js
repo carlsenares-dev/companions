@@ -61,14 +61,16 @@ export function createMade({ runtime, host }) {
   function belongsOnScreen(id) {
     try { return isOnScreen(id) || !!JSON.parse(runtime.getPreference('onScreen', 'null'))?.includes(id); } catch { return false; }
   }
+  // Resolves to whether it's on screen then: as asked, unless the host answers that somebody else has changed it since.
   // Rejects when it isn't kept, or when the runtime doesn't do it (one that stopped too often stays off).
   async function putOnScreen(id, on) {
-    await host.setOnScreen(id, on);
-    if (isOnScreen(id) !== on) await runtime.setOnScreen(id, on);
-    if (isOnScreen(id) !== on) throw Object.assign(new Error(`${id} isn't ${on ? 'on' : 'off'} the screen`), { code: 'not-shown' });
+    const answer = await host.setOnScreen(id, on), now = typeof answer === 'boolean' ? answer : on;
+    if (isOnScreen(id) !== now) await runtime.setOnScreen(id, now);   // (an error may have taken it off: a person's choice brings it back)
+    if (isOnScreen(id) !== now) throw Object.assign(new Error(`${id} isn't ${now ? 'on' : 'off'} the screen`), { code: 'not-shown' });
+    return now;
   }
   // Resolves to what is so then, { onScreen, unsaved }: a host that can't save it may have put it there all the same.
-  const tryOnScreen = id => putOnScreen(id, true).then(() => ({ onScreen: true }), error => {
+  const tryOnScreen = id => putOnScreen(id, true).then(onScreen => ({ onScreen }), error => {
     console.error(error);
     return isOnScreen(id) ? { onScreen: true, unsaved: true } : { onScreen: false };
   });
@@ -227,11 +229,10 @@ export function createMade({ runtime, host }) {
   }
   function setOnScreen(id, on) {
     return inTurn(id, async () => {
-      try { await putOnScreen(id, on); } catch (error) {
+      try { return { id, onScreen: await putOnScreen(id, on) }; } catch (error) {
         console.error(error);
         return refuse(on && isOnScreen(id) ? 'on-not-saved' : 'not-on-screen');
       }
-      return { id, onScreen: on };
     });
   }
 
@@ -248,7 +249,7 @@ export function createMade({ runtime, host }) {
       seen.set(id, looked);
       openSkin(skinBytes(now.source), { eyes, arms, confirmed: true }).then(({ notes = null }) => {
         looked.notes = notes;
-        if (notes && seen.get(id) === looked) for (const fn of [...listeners]) fn(id);
+        if (notes && seen.get(id) === looked) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
       }, error => console.error(error));
     }
     return { source: now.source, notes: now.source ? seen.get(id).notes : null, locked: now.locked };

@@ -8,7 +8,11 @@
 //!   place, or says why it isn't (`Refused`).
 //! - A damaged file is kept aside as `<id>.damaged.json` and the rest goes on. One this version
 //!   can't read because a newer one wrote it stays exactly as it is: not loaded, never written over,
-//!   never deleted. Files with other names are none of ours.
+//!   never deleted. That is about the folder itself: in `deleted/`, below, a newer version's file can be replaced
+//!   by the next one deleted with its id, and goes after 30 days like any other. Files with other names are none
+//!   of ours.
+//! - One of this version that wasn't loaded at the start (the folder couldn't be listed then, or there were too many
+//!   files) isn't written over either: the first save with its id finds it, and the page gets it instead.
 //! - A deleted one goes to the folder `deleted/` in it, from where `restore` brings it back. If its file was damaged
 //!   or taken away while the app ran, the text in memory goes there: what is deleted can always be brought back. At
 //!   start, those that were deleted more than 30 days ago are removed.
@@ -481,7 +485,8 @@ impl Store {
 
     /// Saves `text` as the file of `id`. `on` is the number of what it builds on: that of its last change, 0 for
     /// one there never was. Ok once the file is in place and `tell` has been called with the change; on an error
-    /// nothing has changed and `tell` isn't called.
+    /// nothing has changed and `tell` isn't called. One exception: a file that is there and wasn't loaded yet is
+    /// loaded now. `tell` is called with that one, and the save is refused with `changed`.
     pub fn save(&self, id: &str, text: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Saved, Refused> {
         let id = Id::of(id)?;
         if text.len() > MAX_FILE {
@@ -493,9 +498,24 @@ impl Store {
             Content::Damaged(why) => return Err(refused(self.kind.wrong, why)),
         }
         let _order = self.hold();
+        if let Some(there) = self.not_loaded(&id) {
+            self.arrived(&id, &there, tell);
+            return Err(self.as_it_is(&id, refused(Code::Changed, "there is a file that wasn't loaded at the start")));
+        }
         self.put_in_place(&id, text, on).map_err(|e| self.as_it_is(&id, e))?;
         let rev = self.arrived(&id, text, tell);
         Ok(Saved { id: id.0, rev })
+    }
+
+    /// The text of a good file that is in the folder, but not in memory.
+    fn not_loaded(&self, id: &Id) -> Option<String> {
+        if self.has(&id.0) {
+            return None;
+        }
+        match self.look(&self.dir.join(id.file())) {
+            Found::Good(text) => Some(text),
+            _ => None,
+        }
     }
 
     /// Refuses a change that doesn't build on the newest one.
@@ -638,6 +658,7 @@ impl Store {
     fn arrived(&self, id: &Id, text: &str, tell: impl FnOnce(Change<'_>)) -> u64 {
         let (rev, before) = {
             let mut files = self.files();
+            files.problems.retain(|p| p.id != id.0 || p.file != id.file()); // (it was one that wasn't loaded)
             (files.changed(&id.0), files.texts.insert(id.0.clone(), text.to_string()))
         };
         (self.log)(json!({ "kind": self.kind.name, "event": "saved", "id": id.0, "rev": rev, "bytes": text.len() }));

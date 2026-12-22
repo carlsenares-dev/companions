@@ -81,7 +81,8 @@ const rules = String.raw`
 
 /* the body: the list | the page */
 & .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px 1fr; }
-& .side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 0 14px; }
+/* (in a low window with messages above it, it scrolls as a whole: its buttons and a piece of the list can be reached) */
+& .side { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 0 14px; }
 /* (low, as the list is under it: the size stands beside the title) */
 & .everyone-card { display: none; flex: none; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; padding: 10px 14px 12px; margin-right: 4px; }
 & .everyone-card .field { justify-content: space-between; flex-wrap: wrap; }
@@ -106,7 +107,7 @@ const rules = String.raw`
 & .appentry.chosen { background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .appentry.chosen .ic, & .appentry.chosen b { color: var(--acc-text); }
 & .entries { flex: none; display: grid; gap: 2px; }
-& .list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 18px 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+& .list { flex: 1; min-height: 72px; overflow: auto; padding: 0 4px 18px 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .group h3 { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 8px 6px 10px;
   font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--frame); }
 & .group h3 .count { color: var(--dim); }
@@ -328,11 +329,23 @@ const rules = String.raw`
 &[data-crowded] .everyone-card { display: grid; }
 
 /* a window near its smallest: the section buttons take two lines, not three, without their counts
-   (each section's head has them); the actions one column, as two leave no room for their names */
+   (each section's head has them); the actions one column, as two leave no room for their names;
+   what the sizes are next to stands under them, as beside them they had one line each in some languages */
 @container menu (min-width: 700px) and (max-width: 900px) {
   & .index button { padding: 5px 9px; }
   & .index button .n { display: none; }
   & .acts { grid-template-columns: 1fr; }
+  & .tune .seg, & .tune .hint { grid-column: 2 / 4; }
+  & .tune .seg button, & .look-body > .seg button { padding: 5px 8px; }
+  & .tune .hint { margin-top: -6px; }
+}
+/* the buttons for all of a section's actions have a line of their own under its title, as most languages have no
+   room for them beside it. In every language, and also without an Undo: else its coming would move them. */
+@container menu (min-width: 700px) and (max-width: 1000px) {
+  & .card-head:has(.bulk) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+  & .card-head:has(.bulk)::after { content: ""; flex-basis: 100%; order: 1; }
+  & .card-head:has(.bulk) .undo { order: 2; }
+  & .card-head .bulk { order: 3; }
 }
 /* a phone (or any narrow host): the list first; a companion's page over it */
 @container menu (max-width: 699px) {

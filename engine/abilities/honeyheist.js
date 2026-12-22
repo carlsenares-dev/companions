@@ -21,7 +21,6 @@ import { roomBeside } from './roombeside.js';
 import { shove } from './weapons.js';
 import { turnTo } from './jump.js';
 import { jarProp, drips, JAR_W, JAR_H } from './honeyjar.js';
-import { asOne } from './company.js';
 
 const AGAIN = 3 * 60000;         // at most once in this long (ms), at normal activity
 const HOLD = -1.1;               // both hands in front, holding the jar (radians out from hanging down)
@@ -141,7 +140,7 @@ export default {
     standHere(me);
     const due = !me.idle || clockNow() - (me.heistAt ?? -Infinity) > AGAIN * gatherings().wait;
     const bee = due && (await friendNow(g, 'bee'));
-    if (bee && hooks.playWith?.(me, [bee], asOne(([gR, gB]) => heist(gR, gB)))) { me.heistAt = clockNow(); return; }   // together from here
+    if (bee && hooks.playWith?.(me, [bee], ([gR, gB]) => heist(gR, gB))) { me.heistAt = clockNow(); return; }   // together from here
     await lookAround(g);
   },
 };

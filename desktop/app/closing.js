@@ -1,12 +1,12 @@
 // The settings window is about to close: what is typed or on its way is brought to an end first, and what
 // couldn't be saved is said before it's gone. No page in here.
 //
-// The app asks with a ticket and waits a second at most (src-tauri/src/panel.rs). The page takes over what is
+// The app asks with a ticket and waits three seconds at most (src-tauri/src/panel.rs). The page takes over what is
 // typed, takes no more changes, waits for everything it has asked the app for, and answers: close, or stay when
 // something didn't work or takes too long. Then the window stays open once, says what isn't saved, and can be
 // used again. The next time it closes, whatever the page answers: unless nothing was unsaved in between. The page
 // tells the app that by answering once more, now with close.
-const LIMIT = 700;   // ms: the page's answer has to be there well before the app's second is over
+const LIMIT = 700;   // ms: the page's answer has to be there well before the app stops waiting, also when it was busy first
 const EVERY = 250;   // ms: how often it looks whether anything is still unsaved, after the window stayed open
 
 // menu: { finish(), unsaved(), lock(on) } (ui/panel.js); sendNow(): sends what would be sent a moment later, so it

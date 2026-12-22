@@ -119,6 +119,19 @@ test('flush sends everything now, and says what could not be sent', async () => 
   assert.equal(window.asked.length, before, 'without asking for it again');
 });
 
+test('an error in one who listens stops neither the others nor what is kept', async t => {
+  const { start, draft } = world(), { drafts } = await start(), id = newMadeId(), heard = [], said = t.mock.method(console, 'error', () => {});
+  drafts.on(() => { throw new Error('a list that breaks'); });
+  drafts.on((of, answer) => { if (answer) heard.push([of, answer.became]); });
+  for (const n of [1, 2]) {
+    const kept = drafts.keep(id, colored(n));
+    await pass(800);
+    assert.deepEqual([await kept, draft(id), drafts.unsent()], [{ id, became: 'kept', rev: n }, n, []]);
+  }
+  assert.deepEqual(heard, [[id, 'kept'], [id, 'kept']]);
+  assert.ok(said.mock.calls.length >= 2 && said.mock.calls.every(call => call.arguments[0].message === 'a list that breaks'));
+});
+
 test('what was refused stays here, and is tried again until it is kept', async () => {
   const { start, draft } = world(), window = await start(), { drafts } = window, id = newMadeId(), heard = [];
   drafts.on((of, answer) => { if (answer) heard.push([of, answer.became]); });
@@ -308,6 +321,34 @@ test('whatever fails, the draft stays and the companion is as it was', async () 
     assert.equal((await drafts.use(id, { design, source: colored(3), name: 'Pebble' })).became, 'kept');
     assert.deepEqual([kept(id), draft(id)], [3, null]);
   }
+});
+
+test('used again after it was saved but could be neither shown nor put back, it is still the same companion', async () => {
+  const { start, disk, files, companion: kept } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const window = await start(), { drafts, runtime } = window;
+  await drafts.open(id);
+  let saved = 0;
+  runtime.refuses.add('Moss');
+  window.hook = (go, name) => { if (name === 'made.save' && ++saved > 1) throw refusal('write-failed'); return go(); };
+  const half = await drafts.use(id, { design, source: colored(2), name: 'Moss' });
+  assert.deepEqual([half.became, half.refused.code, kept(id)], ['refused', 'half', 2]);
+  runtime.refuses.clear();
+  window.hook = null;
+  const answer = await drafts.use(id, { design, source: colored(3), name: 'Moss' });
+  assert.deepEqual([answer.became, answer.id, kept(id), files.made.size, files.drafts.size], ['kept', id, 3, 1, 0]);
+});
+
+test('the name it was used with before is not a new one: a companion renamed since keeps its name', async () => {
+  const { start, disk } = world(), id = newMadeId(), window = await start(), { drafts, made } = window;
+  await drafts.use(id, { design, source: colored(1), name: 'Moss' });
+  await made.change(id, { name: 'Nova' });
+  await drafts.use(id, { design, source: colored(2), name: 'Moss' });
+  assert.equal(made.drawing(id).name, 'Nova');
+  await drafts.use(id, { design, source: colored(3), name: 'Moss' });
+  assert.equal(made.drawing(id).name, 'Nova', 'however often');
+  await drafts.use(id, { design, source: colored(4), name: 'Fern' });
+  assert.equal(made.drawing(id).name, 'Fern');
 });
 
 test('fifty companions are enough, but drafts beside them are kept', async () => {
@@ -651,6 +692,207 @@ test('when only the draft can not come back, its companion does, and the draft c
   window.hook = null;
   assert.deepEqual(await drafts.restore(id), { id, onScreen: false });
   assert.equal(draft(id), 2);
+});
+
+// What this page goes on with after an undo has to be what its work was painted on. The rest of these are about that.
+const asNew = async ({ drafts }, does) => {                    // what is said to go on as a new one while `does` runs, [from, id, text]
+  const said = [], stop = drafts.on((id, answer) => { if (answer?.became === 'as-new') said.push([answer.from, id, answer.text]); });
+  const answer = await does();
+  await settle();
+  stop();
+  return [answer, said];
+};
+const colors = ({ drafts }) => drafts.all().map(({ source }) => which(source)).sort((a, b) => a - b);
+
+test('discarding takes the draft that was open here, not a newer one that was only heard of', async () => {
+  const { start, draft } = world(), id = newMadeId(), one = await start();
+  one.drafts.keep(id, colored(1));
+  await one.drafts.flush();
+  const two = await start();
+  await two.drafts.open(id);
+  two.drafts.keep(id, colored(2));
+  await two.drafts.flush();
+  await settle();
+  refused(await one.drafts.discard(id), 'changed');
+  assert.equal(draft(id), 2);
+  // Nothing is open any more, so it's the one in the list now.
+  assert.deepEqual([colors(one), await one.drafts.discard(id), draft(id)], [[2], { id }, null]);
+  assert.deepEqual([await one.drafts.undoDiscard(id), draft(id)], [{ id }, 2]);
+  // Work that wasn't sent yet goes on beside the newer one.
+  await one.drafts.open(id);
+  two.drafts.keep(id, colored(3));
+  await two.drafts.flush();
+  await settle();
+  one.drafts.keep(id, colored(4));
+  const [answer, said] = await asNew(one, () => one.drafts.discard(id));
+  refused(answer, 'changed');
+  assert.deepEqual([said.map(([from]) => from), draft(id), colors(one)], [[id], 3, [3, 4]]);
+});
+
+test('Undo with another draft in its place: that one stays, and the discarded one comes back as a new one', async () => {
+  const { start, disk, draft } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const one = await start(), two = await start();
+  // With what one had sent, and with something newer.
+  for (const [n, late] of [[2, null], [3, 4]]) {
+    await one.drafts.open(id);
+    one.drafts.keep(id, colored(n), 'Moss');
+    await one.drafts.flush();
+    if (late) one.drafts.keep(id, colored(late), 'Moss');
+    assert.deepEqual(await one.drafts.discard(id), { id });
+    await two.drafts.open(id);
+    two.drafts.keep(id, colored(9));
+    await two.drafts.flush();
+    await settle();
+    const [answer, said] = await asNew(one, () => one.drafts.undoDiscard(id));
+    assert.deepEqual([answer.became, answer.from, answer.text], ['as-new', id, STRINGS['made.draft.backAsNew']]);
+    assert.deepEqual([draft(id), draft(answer.id), said], [9, late ?? n, [[id, answer.id, answer.text]]]);
+    assert.equal(one.drafts.all().find(one => one.id === answer.id).name, 'Moss');
+    refused(await one.drafts.undoDiscard(id), 'gone');
+    await one.drafts.discard(answer.id);
+    assert.deepEqual(await one.drafts.discard(id), { id });
+  }
+});
+
+test('what was begun here since stays too, and what comes back goes on beside it', async () => {
+  const { start, disk, draft } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const window = await start(), { drafts } = window;
+  await drafts.open(id);
+  drafts.keep(id, colored(2));
+  await drafts.flush();
+  drafts.keep(id, colored(3));
+  await drafts.discard(id);
+  await drafts.open(id);
+  drafts.keep(id, colored(4));
+  await drafts.flush();
+  const [answer, said] = await asNew(window, () => drafts.undoDiscard(id));
+  assert.deepEqual([answer.became, said.length, draft(id), draft(answer.id), drafts.unsent()], ['as-new', 1, 4, 3, []]);
+  drafts.keep(id, colored(5));
+  await drafts.flush();
+  assert.deepEqual([draft(id), draft(answer.id)], [5, 3], 'and each goes on on its own');
+});
+
+test('when what comes back is newer than what this page had painted on, both stay', async () => {
+  const late = [], { start, disk, draft, companion: kept } = world({ tells: (give, window) => (window.deaf ? late.push(give) : give()) }), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const one = await start(), two = await start();
+  await one.drafts.open(id);
+  one.drafts.keep(id, colored(2));
+  await one.drafts.flush();
+  await settle();
+  await two.drafts.open(id);
+  one.deaf = true;                                             // (it hears of the other window's change only later)
+  two.drafts.keep(id, colored(7));
+  await two.drafts.flush();
+  one.drafts.keep(id, colored(3));
+  assert.deepEqual([await one.drafts.remove(id), draft(id)], [{ id }, null]);
+  const [answer, said] = await asNew(one, () => one.drafts.restore(id));
+  one.deaf = false;
+  for (const give of late) give();
+  assert.deepEqual([answer, kept(id), draft(id), said.length], [{ id, onScreen: false }, 1, 7, 1]);
+  assert.deepEqual([said[0][0], draft(said[0][1])], [id, 3]);
+  assert.deepEqual([colors(one), one.drafts.unsent()], [[3, 7], []]);
+});
+
+test('a draft that came back is still the one this page works on', async () => {
+  const { start, disk, draft, files } = world(), id = newMadeId();
+  await disk.save(id, companion(id, 1), 0);
+  const { drafts } = await start();
+  await drafts.open(id);
+  let n = 1;
+  for (const [away, back] of [['discard', 'undoDiscard'], ['remove', 'restore']]) {
+    drafts.keep(id, colored(++n));
+    await drafts.flush();
+    await drafts[away](id);
+    await drafts[back](id);
+    const kept = drafts.keep(id, colored(++n));
+    await drafts.flush();
+    assert.deepEqual([(await kept).became, draft(id), files.drafts.size], ['kept', n, 1], back);
+  }
+});
+
+test('what an undo is bringing back counts as not kept until the answer is there, and a closing window waits for it', async () => {
+  for (const [away, back] of [['discard', 'undoDiscard'], ['remove', 'restore']]) {
+    const { start, disk, draft } = world(), id = newMadeId();
+    await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    await drafts.open(id);
+    drafts.keep(id, colored(2));
+    await drafts.flush();
+    drafts.keep(id, colored(3));                               // (never sent: it's only on this page)
+    await drafts[away](id);
+    assert.deepEqual(drafts.unsent(), [], `${away}: nothing is held back for one that is gone`);
+    let answers;
+    window.hook = (go, name) => (name === 'drafts.restore' ? new Promise(resolve => { answers = resolve; }).then(go) : go());
+    const undone = drafts[back](id);
+    await settle();
+    assert.deepEqual(drafts.unsent().map(one => one.id), [id], back);
+    let left = null;
+    drafts.flush().then(unsent => { left = unsent; });
+    await settle();
+    assert.equal(left, null, `${back}: it waits for the answer`);
+    answers();
+    assert.deepEqual([(await undone).id, await settle(), left, draft(id)], [id, undefined, [], 3], back);
+  }
+});
+
+test('when a draft can not come back, what was never sent is still kept here, and sent as soon as that works', async () => {
+  for (const [away, back] of [['discard', 'undoDiscard'], ['remove', 'restore']]) {
+    const { start, disk, draft, files } = world(), id = newMadeId();
+    await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    await drafts.open(id);
+    drafts.keep(id, colored(2));
+    await drafts.flush();
+    drafts.keep(id, colored(3));
+    await drafts[away](id);
+    window.hook = (go, name) => { if (['drafts.restore', 'drafts.save'].includes(name)) throw refusal('write-failed'); return go(); };
+    const answer = await drafts[back](id);
+    assert.equal((answer.refused ?? answer.draft).code, 'write-failed', back);
+    assert.deepEqual([drafts.unsent().map(one => one.id), (await drafts.flush()).length, colors(window)], [[id], 1, [3]], back);
+    window.hook = null;
+    await pass(5000);
+    assert.deepEqual([draft(id), files.drafts.size, drafts.unsent()], [3, 1, []], back);
+    assert.equal((await drafts[back](id)).id, id);
+    assert.equal(draft(id), 3);
+  }
+});
+
+test('Delete that fails halfway and can not put the draft back: it is not lost, also with a second Delete', async () => {
+  for (const late of [null, 3]) {
+    const { start, disk, draft, companion: kept } = world(), id = newMadeId();
+    await disk.save(id, companion(id, 1), 0);
+    const window = await start(), { drafts } = window;
+    await drafts.open(id);
+    drafts.keep(id, colored(2));
+    await drafts.flush();
+    if (late) drafts.keep(id, colored(late));
+    window.hook = (go, name) => { if (['made.remove', 'drafts.restore', 'drafts.save'].includes(name)) throw refusal('write-failed'); return go(); };
+    const answer = await drafts.remove(id);
+    assert.deepEqual([answer.refused.code, answer.draft?.code, kept(id), draft(id)], ['not-deleted', 'write-failed', 1, null]);
+    assert.deepEqual(drafts.unsent().map(one => one.id), late ? [id] : []);
+    window.hook = null;
+    assert.deepEqual(await drafts.remove(id), { id });
+    assert.deepEqual([kept(id), draft(id), drafts.unsent()], [null, null, []]);
+    assert.deepEqual(await drafts.restore(id), { id, onScreen: false });
+    assert.deepEqual([kept(id), draft(id)], [1, late ?? 2]);
+  }
+});
+
+test('a drawing whose squares were all erased comes back with its companion, sent before or not', async () => {
+  for (const sent of [true, false]) {
+    const { start, disk, files, companion: kept } = world(), id = newMadeId();
+    await disk.save(id, companion(id, 1), 0);
+    const { drafts } = await start();
+    await drafts.open(id);
+    drafts.keep(id, emptySource(), 'Pebble');
+    if (sent) await drafts.flush();
+    await drafts.remove(id);
+    assert.deepEqual(await drafts.restore(id), { id, onScreen: false });
+    await drafts.flush();
+    assert.deepEqual([kept(id), readDraft(files.drafts.get(id) ?? null).source, drafts.all().map(one => one.id)], [1, emptySource(), [id]], `sent: ${sent}`);
+  }
 });
 
 // ---------- by chance ----------

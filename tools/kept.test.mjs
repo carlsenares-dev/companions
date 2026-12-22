@@ -146,6 +146,16 @@ test('a full storage, too many, and what is not there answer like the app', asyn
   await assert.rejects(many.restore(id(1)), { code: 'too-many' });
 });
 
+test('a number that could not be written is not used up: every tab goes on counting from what is kept', async () => {
+  const { tab } = browser({ room: 200 }), one = tab(), other = tab();
+  await one.kept.save(id(1), 'one', 0);
+  await assert.rejects(one.kept.save(id(2), 'x'.repeat(200), 0), { code: 'write-failed', now: change(2, 0, null) });
+  assert.equal((await one.kept.list()).rev, 1);
+  assert.deepEqual(await other.kept.save(id(1), 'two', 1), change(1, 2, 'two'));
+  assert.deepEqual(await one.kept.save(id(1), 'three', 2), change(1, 3, 'three'));
+  assert.deepEqual([one.heard, other.heard].map(heard => heard.map(({ rev }) => rev)), [[1, 2, 3], [1, 2, 3]]);
+});
+
 test('without a storage, or without locks, they are kept all the same', async () => {
   const { tab, values } = browser(), { storage } = tab();
   for (const kept of [createKept({ setOnScreen() {} }), createKept({ setOnScreen() {}, storage })]) {

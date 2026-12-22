@@ -103,6 +103,8 @@ export function createRoster(ctx) {
     everyone.replaceChildren(h('div', { class: 'ctitle' }, t('everyone')), ...ctx.everyone());
     find.placeholder = t('find');
     find.setAttribute('aria-label', t('find'));
+    everyone.setAttribute('aria-label', t('everyone'));
+    el.setAttribute('aria-label', t('companions'));
     count.textContent = String(named.length + described.length);
     tools.replaceChildren(
       seg({ options: [['on', `${t('onScreenFilter')} · ${cast.length}`], ['all', `${t('all')} · ${ctx.companions.length}`]], value: ctx.look.filter,

@@ -42,7 +42,7 @@ function start(t, made = {}) {
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const find = (root, key) => [...nodes(root)].find(node => node.attributes?.['data-focus'] === key);
   return {
-    menu, shown, on, gone, rename, companions, tell,
+    menu, shown, on, gone, rename, companions, tell, of: id => all[id],
     said: () => container.children[0].textContent,
     offer: (from, what) => undo.offer(from, what, () => true), beside: undo.beside, nextChange: undo.clear,
     control: (id, key) => find(menu.card(all[id]), key),
@@ -158,6 +158,37 @@ test('one that can not be brought back says so in its row, without an Undo that 
   await m.undo('a');
   const [row] = m.menu.deletedRows();
   assert.deepEqual([m.rows(), row.button.tag, m.said()], [[['a', 'Gone.']], 'span', 'Gone.']);
+});
+
+test('one that comes back without its unfinished drawing says so, and that can be tried again until it works', async t => {
+  const away = { code: 'write-failed', text: 'No.' }, asked = [];
+  let draft = away;
+  const m = start(t, { restore: async id => { asked.push(id); return { ...(m.companions.includes(id) ? { id, onScreen: true } : m.on(id, 'Nova')), ...(draft && { draft }) }; } });
+  const said = () => m.menu.card(m.of('a')).textContent.includes(words('made.draft.notBack'));
+  const again = () => { m.control('a', 'made:draftBack').dispatchEvent(new Event('click')); return tick(); };
+  m.on('a', 'Nova');
+  assert.equal(said(), false);
+  await m.remove('a');
+  await m.undo('a');
+  assert.deepEqual([m.rows(), m.shown, said(), m.said()], [[], ['a'], true, words('made.draft.notBack')], 'not "Undone"');
+  m.menu.left();
+  await again();
+  assert.deepEqual([asked, said(), m.said()], [['a', 'a'], true, words('made.draft.notBack')], 'also when its page was left meanwhile');
+  draft = null;
+  await again();
+  assert.deepEqual([asked.length, said(), m.control('a', 'made:draftBack'), m.said()], [3, false, undefined, words('undone')]);
+});
+
+test('one that could not be deleted, and lost its unfinished drawing with that, says both', async t => {
+  const m = start(t, { remove: async () => ({ refused: { code: 'not-deleted', text: 'No.' }, draft: { code: 'write-failed', text: 'No.' } }), restore: async id => ({ id, onScreen: true }) });
+  m.on('a', 'Nova');
+  await m.remove('a');
+  const card = () => m.menu.card(m.of('a')).textContent;
+  assert.ok(card().includes('No.') && card().includes(words('made.draft.notBack')));
+  assert.equal(m.said(), 'No.');
+  m.control('a', 'made:draftBack').dispatchEvent(new Event('click'));
+  await tick();
+  assert.ok(!card().includes(words('made.draft.notBack')));
 });
 
 test('an Undo of something else and one of a delete leave each other alone; each goes with its time', async t => {

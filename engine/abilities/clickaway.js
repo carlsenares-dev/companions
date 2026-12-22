@@ -112,7 +112,7 @@ async function intoTheBin(g, mite) {
     } finally {
       me.moving = false;
       const q = base?.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     }
     mite.hit = 0;
     await animate(200, g, t => { mite.y = over.y - 3 * s + 4 * s * t; mite.alpha = 1 - t; });

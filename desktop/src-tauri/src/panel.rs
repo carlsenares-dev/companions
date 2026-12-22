@@ -90,8 +90,9 @@ pub enum Hand {
     Drop { name: String, bytes: Vec<u8> },
     /// Clicks the control its page calls `on` (`data-focus`).
     Press { on: String },
-    /// Types `text` into the field `into`, in place of what is there, and stays in it.
-    Type { into: String, text: String },
+    /// Types `text` into the field `into`, in place of what is there, and stays in it. Then the page is busy for
+    /// `busy` ms, as on a slow computer.
+    Type { into: String, text: String, busy: u32 },
     /// Looks at what it says.
     Look,
 }
@@ -481,11 +482,13 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The longest the closing window waits for its page.
-const CLOSE_WAIT: Duration = Duration::from_secs(1);
+/// The longest the closing window waits for its page. It answers in a moment, but on a slow computer it can be busy
+/// for a second or two after it opened, and what was typed there would be lost.
+const CLOSE_WAIT: Duration = Duration::from_secs(3);
 /// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion or draft whose
-/// change is still running and the settings share it. The last MOMENT of the two seconds is for the app's end.
-const QUIT_WAIT: Duration = Duration::from_millis(1800);
+/// change is still running and the settings share it. The last MOMENT of the four seconds is for the app's end
+/// (Windows gives an app five when its session ends).
+const QUIT_WAIT: Duration = Duration::from_millis(3800);
 const MOMENT: Duration = Duration::from_millis(200);
 
 /// The window was asked to close. True when it has to wait: its page may still have changes to send,
@@ -972,7 +975,7 @@ mod tests {
         for hand in [
             Hand::Drop { name: "Nova.png".into(), bytes: vec![137, 80] },
             Hand::Press { on: "made:delete".into() },
-            Hand::Type { into: "made:name".into(), text: "Ada".into() },
+            Hand::Type { into: "made:name".into(), text: "Ada".into(), busy: 0 },
             Hand::Look,
         ] {
             panel.by_test(PanelEvent::ByHand(hand)).unwrap();
@@ -980,7 +983,7 @@ mod tests {
         assert_eq!(*heard.lock().unwrap(), [
             json!({ "type": "byHand", "does": "drop", "name": "Nova.png", "bytes": [137, 80] }),
             json!({ "type": "byHand", "does": "press", "on": "made:delete" }),
-            json!({ "type": "byHand", "does": "type", "into": "made:name", "text": "Ada" }),
+            json!({ "type": "byHand", "does": "type", "into": "made:name", "text": "Ada", "busy": 0 }),
             json!({ "type": "byHand", "does": "look" }),
         ]);
     }

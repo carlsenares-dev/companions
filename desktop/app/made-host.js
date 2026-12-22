@@ -35,17 +35,19 @@ function createLines() {
 // made: { rev, files: [{ id, rev, text }] }, what the app had when the window opened. drafts: the same for those,
 // and draftProblems [{ id, problem, file }]: the files of drafts that the app left as they are, or put aside.
 // screen(companions): who is on screen now, whenever the app says something newer. An answer to setOnScreen comes
-// after it.
+// after it, and says whether that companion is on screen by the newest list: another window or the tray may have
+// changed it since it was asked for.
 // savesList: whether this run of the app can save who is on screen at all. When it can't, that is said once for
 // the whole window (settings.js), so it isn't a failure of each request here.
 export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0, files: [] }, draftProblems = [], invoke, screen = () => {}, savesList = true }) {
   const listeners = new Set(), draftListeners = new Set();
   const { inLine, settled } = createLines(), ofDrafts = createLines();
-  let screenRev = made.rev;
+  let screenRev = made.rev, showing = [];
 
   function onScreen({ rev, companions }) {
     if (rev <= screenRev) return;
     screenRev = rev;
+    showing = companions;
     screen(companions);
   }
   // With "list-not-saved" everything was done, and only the list of who is on screen isn't saved: `now` is what
@@ -67,6 +69,7 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
         if (error?.code === LIST_NOT_SAVED) onScreen(error.now);
         throw error;
       }
+      return showing.includes(id);
     }),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     hear(event) {

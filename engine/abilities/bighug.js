@@ -13,7 +13,7 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
 import { tentacleProp, rootOf, reachOut, pullBack } from './tentacle.js';
 
@@ -103,7 +103,7 @@ export default {
     const friends = due ? cast.filter(o => free(me, o)) : [];
     if (friends.length) {
       const friend = pick(friends);
-      if (hooks.playWith?.(me, [friend], asOne(([gH, gF]) => hug(gH, gF)))) { me.hugAt = now; return; }   // together from here
+      if (hooks.playWith?.(me, [friend], ([gH, gF]) => hug(gH, gF))) { me.hugAt = now; return; }   // together from here
     }
     await selfHug(g);
   },

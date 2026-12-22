@@ -26,7 +26,7 @@ test('it lists what the app had, and asks the app for each change', async () => 
     [() => host.save(B, 'two', 0), 'made_save', { id: B, text: 'two', on: 0 }, { id: B, rev: 4 }, change(B, 4, 'two')],   // (the app doesn't send the text back)
     [() => host.remove(A), 'made_delete', { id: A }, change(A, 5, null), change(A, 5, null)],
     [() => host.restore(A), 'made_restore', { id: A }, change(A, 6, 'one'), change(A, 6, 'one')],
-    [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, undefined],
+    [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, true],
   ]) {
     const answered = ask();
     await turn();
@@ -93,6 +93,16 @@ test('who is on screen is what the app said with the highest number, in whatever
   const { screens, cast } = setUp();
   cast(3, ['nobody']);
   assert.deepEqual(screens, []);
+});
+
+test('the answer says whether it is on screen by the newest list, not by the one it came with', async () => {
+  for (const [on, listed, later, result] of [[true, [A], ['bit'], false], [true, [A], [A, 'bit'], true], [false, [], [A], true]]) {
+    const { host, asked, cast } = setUp(), answer = host.setOnScreen(A, on);
+    await turn();
+    cast(6, later);                                          // somebody else's change, heard before the answer
+    asked[0].ok({ rev: 4, companions: listed });
+    assert.equal(await answer, result);
+  }
 });
 
 test('in a run that saves nothing, that is no failure of each request', async () => {

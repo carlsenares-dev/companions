@@ -10,8 +10,7 @@
 // for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, rand, chance, clamp, isCurrent } from '../core.js';
-import { stoppable } from '../pointer.js';
+import { wait, rand, chance, clamp, isCurrent, still } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -40,12 +39,11 @@ const small = o => o.shapes.normal.bw <= BIG && o.shapes.normal.bh + o.shapes.no
 // something done together (its window goes away and it falls), so both are checked.
 export const sameSurface = (a, b) => !!(a.anchor && b.anchor) && baseOf(a.anchor).id === baseOf(b.anchor).id;
 
-// A script for a few who do something with each other, over for all of them as soon as one is taken away
-// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
-// the script cleans up before the one that left starts on something new, and nothing it does to a friend
-// comes too late. hooks.playWith(me, [friend], asOne(([g, gF]) => ...)). (A crowd that goes on without the
-// one that left, like Rattle's dance, looks at isCurrent itself instead.)
-export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
+// A script for a few who do something with each other, over for all of them as soon as one is taken away: asOne in
+// pointer.js. With one friend it's that way by itself (shared in runtime/index.js). With more it goes on without a
+// friend that leaves, like Rattle's dance; where each has a part of its own that the others need (Cupid's two, a
+// letter's sender), hooks.playWith(me, friends, asOne(([g, ...gs]) => ...)).
+export { asOne } from '../pointer.js';
 
 // A place beside it on its surface, `side` of it (1 right, -1 left), or the other side when there's
 // no room; null when it stands on nothing just now.
@@ -93,6 +91,7 @@ export async function company([g, ...friends]) {
       await travelTo({ ledge: topLedge(me, face * SEATS[seat]), dx: 0, rest: 'sit' }, gg, 'hop');
       o.pose.eyes = o.x < me.x ? 'right' : 'left';
     }));
+    still(g);                                                  // (it may have lost its place meanwhile)
     // They sit there a while, hearts floating up; it shuts its eyes, content.
     p.eyes = 'closed';
     for (let k = 0; k < 5; k++) {
@@ -107,6 +106,7 @@ export async function company([g, ...friends]) {
       await wait(i * 300, gg);
       await travelTo(beside(me, Math.sign(gg.me.x - me.x) || 1), gg, 'hop');
     }));
+    still(g);                                                  // (it may have lost its place meanwhile)
   }
   await loafUp(g);
   setShape(me, 'normal', 'front');

@@ -888,7 +888,10 @@ class PromisesToPeople {
       const undoReason = { restore: 'remove', undoDiscard: 'discard' }[kind];
       const inaccessible = undoKind && states.some(state => state[undoKind].some(row => row.id === key)
         || !state.trash.some(row => row.id === key && row.kind === undoKind && row.owner === page.label && row.reason === undoReason));
-      assert.ok(local.some(change => change.error) || missing || interference || inaccessible,
+      // (The page may have heard of another window's draft without having read it: that one isn't discarded unseen.)
+      const last = this.wire.history.slice(0, start).findLast(change => change.kind === 'draft' && change.key === key && !change.error);
+      const unread = kind === 'discard' && answer.refused.code === 'changed' && !!last && last.page !== page;
+      assert.ok(local.some(change => change.error) || missing || interference || inaccessible || unread,
         `${kind} refused without a host refusal, missing drawing, or concurrent edit: ${JSON.stringify(answer)}`);
       return;
     }

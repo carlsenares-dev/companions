@@ -22,6 +22,10 @@ async function wide(some, options, play) {
   } finally { await world.close(); }
 }
 const ledge = id => discoverLedges().find(l => l.id === id);
+// Nobody in its way: the others are out of sight and not on their way either (next to another there may be no room).
+function alone(id, some, world) {
+  for (const other of some) Object.assign(world.me(other), other === id ? { alpha: 1 } : { alpha: 0, moving: false, dest: null });
+}
 
 for (const some of groups) test(`at both ends of a surface: ${some.join(', ')}`, () => wide(some, { width: WIDTH, surfaces: [FULL] }, async (id, me, world) => {
   const whole = (x, how) => {
@@ -32,7 +36,7 @@ for (const some of groups) test(`at both ends of a surface: ${some.join(', ')}`,
     const at = ledge(surface);
     me.x = x;
     whole(spotUnder(me, { ledge: at, g: at.geom() }).dx, `falling onto ${surface}`);
-    for (const other of some) if (other !== id) world.me(other).alpha = 0;   // (nobody in its way)
+    alone(id, some, world);
     const near = findSpots(me, { filter: l => l.id === surface, near: { x, y: at.geom().y } }).filter(c => c.spot.rest !== 'lean');
     assert.equal(near.length, 1, `${id} finds a place at ${x} on ${surface}`);
     whole(near[0].x, `going to ${x} on ${surface}`);
@@ -55,7 +59,7 @@ for (const [name, options] of Object.entries({
   'a short stretch at its right end': { ...PHONE, floor: { rest: [[250, 320]] } },
   'a home that leaves little of the floor': { ...PHONE, home: { x: 70, doorX: 100, scale: 3 } },
 })) for (const some of groups) test(`${name} is still a place for ${some.join(', ')}`, () => wide(some, options, async (id, me, world) => {
-  for (const other of some) world.me(other).alpha = other === id ? 1 : 0;   // (alone: next to another there is no room)
+  alone(id, some, world);
   const at = findSpots(me, { only: 'floor' });
   assert.equal(at.length, 1, id);
   const half = reachOf(me) * me.s, { rest } = options.floor ?? {}, [lo, hi] = rest?.[0] ?? [0, options.home.x];

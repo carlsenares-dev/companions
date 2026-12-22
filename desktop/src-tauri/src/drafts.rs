@@ -305,6 +305,26 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_that_was_not_loaded_at_the_start_is_not_written_over() {
+        // Its folder couldn't be listed at the start, and is there again later.
+        let config = Config::new("not-loaded");
+        let folder = config.0.join("made").join("drafts");
+        fs::create_dir_all(config.0.join("made")).unwrap();
+        fs::write(&folder, "in the way").unwrap();
+        let (drafts, panel) = (config.open(), Panel::default());
+        assert_eq!(json!(drafts.problems()), json!([{ "problem": "unreadable" }]));
+        fs::remove_file(&folder).unwrap();
+        config.write(&file(A), &text("1"));
+        let heard = panel.listen();
+        let refused = save(&drafts, &panel, A, &text("2"), 0).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(Kept { id: A.into(), rev: 1, text: Some(text("1")) }))));
+        assert_eq!(config.read(&file(A)), Some(text("1")));
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "draftSaved", "id": A, "rev": 1, "text": text("1") })]);
+        assert_eq!(save(&drafts, &panel, A, &text("2"), 1).unwrap().rev, 2);
+        assert_eq!(config.read(&file(A)), Some(text("2")));
+    }
+
+    #[test]
     fn what_a_newer_version_wrote_stays_as_it_is_and_what_is_damaged_goes_aside() {
         let config = Config::new("problems");
         let panel = Panel::default();

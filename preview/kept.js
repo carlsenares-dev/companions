@@ -59,8 +59,9 @@ function createStore({ key: KEY, lock, storage, page, locks, wrongIn = null }) {
     return { id, ...file };
   }
   function keep(id, text) {
-    const file = { rev: ++last, text };
+    const file = { rev: last + 1, text };
     try { storage?.setItem(KEY + id, write(file)); } catch (error) { throw no('write-failed', String(error), id); }   // (it's full)
+    last = file.rev;                                           // (only now: a number that was never kept isn't one)
     return tell(id, file);
   }
   // A damaged entry goes aside, and its place is empty then. Without room for that it stays where it is, and nothing
