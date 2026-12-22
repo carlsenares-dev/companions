@@ -94,10 +94,9 @@ export function seg({ options, value, onPick, label, cls = '', focus }) {
 }
 
 // A row of choices (seg) without room for all of them on one line (a phone, a long language)
-// wraps into even lines, the longer ones first (seven as 4 + 3, else 3 + 2 + 2). One that would be
-// alone on the last line while the others share theirs is alone on the first instead (three as
-// 1 + 2); else one per line. It goes after layout (panel.js: fit), with line breaks between the
-// lines, and starts over each time.
+// wraps into even lines, the longer ones first (seven as 4 + 3, else 3 + 2 + 2), never one alone on
+// the last line while the others share theirs; else one per line. It goes after layout (panel.js:
+// fit), with line breaks between the lines, and starts over each time.
 export function balance(seg) {
   for (const old of seg.querySelectorAll(':scope > .seg-break')) old.remove();
   const items = [...seg.children], n = items.length;
@@ -111,7 +110,7 @@ export function balance(seg) {
   if (lineWidth(0, n) <= room) return;                  // they fit on one line
   for (let lines = 2; lines <= n; lines++) {
     const sizes = Array.from({ length: lines }, (_, i) => Math.floor(n / lines) + (i < n % lines ? 1 : 0));
-    if (sizes.at(-1) === 1) sizes.reverse();           // one alone at the end
+    if (lines < n && sizes.at(-1) === 1) continue;     // one alone at the end
     const starts = sizes.map((_, i) => sizes.slice(0, i).reduce((sum, k) => sum + k, 0));
     if (!sizes.every((count, i) => lineWidth(starts[i], count) <= room)) continue;
     for (const start of starts.slice(1)) items[start - 1].after(h('span', { class: 'seg-break', 'aria-hidden': 'true' }));

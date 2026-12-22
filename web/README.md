@@ -430,7 +430,6 @@ viewport.
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
 | `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
 | `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
-| `parts.mjs` | What goes into each companion's file and each language's, for the build. |
 | `check.mjs` | The embed's check in headless Chrome. |
 | `check-world.mjs` | The page world's check on the fixture pages. |
 | `test/` | The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
