@@ -146,7 +146,7 @@ test('posted, it gets there with its stamps off again, also when a window closes
     await world.until(() => me.pose.legs === 'none' && Math.abs(me.rot) > 1, 8000);
     if (gone) world.screen.surfaces.splice(gone === 'low' ? 0 : 1, 1);
     await world.until(() => me.idle && me.anchor, 20000);
-    if (gone !== 'high') { assert.equal(me.anchor.ledge.id, 'high'); assert.equal(looks.has('overstamped'), !gone); }     // (with nothing left to come back to it flies on)
+    if (gone !== 'high') { assert.equal(me.anchor.ledge.id, 'high'); assert.ok(looks.has('overstamped')); }
     upright(me); assert.deepEqual(kinds(), []);
   });
 });

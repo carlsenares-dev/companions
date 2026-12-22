@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -49,4 +49,18 @@ test('a companion drawn with care brings the code for it, and the script has onl
   // Everything rig.js takes from it is there.
   const used = (await readFile(path.join(ROOT, 'engine/rig.js'), 'utf8')).match(/import \{([^}]+)\} from '\.\/careful\.js'/)[1].split(',').map(name => name.trim());
   assert.deepEqual(used.sort(), [...CARE_USES].sort());
+});
+
+test('the script has no weather, and something in its place with all the runtime asks of it', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  await writeFile(path.join(folder, 'weather.mjs'), map.sourcesContent[map.sources.findIndex(name => name.endsWith('runtime/weather.js'))]);
+  const slotFrom = async url => (await import(url)).createWeatherSlot({ load: null, store: { get: () => null }, idle: () => 0 });
+  const here = await slotFrom(pathToFileURL(path.join(folder, 'weather.mjs'))), real = await slotFrom('../runtime/weather.js');
+  assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
+  // Without weather to be had they answer the same.
+  for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
 });

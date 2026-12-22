@@ -26,6 +26,7 @@ const file = (name = 'skin.png') => new File([Uint8Array.of(1)], name);
 
 // `made`: what differs from one with which everything works. on(id, name): it's there and on screen.
 function start(t, made = {}) {
+  let drawn = 0;
   const all = Object.create(null), companions = [], shown = [], container = new Node('div'), listeners = [];
   const undo = createUndo({ container, redraw() {} });
   const tell = change => { for (const fn of listeners) fn(change); };
@@ -33,7 +34,7 @@ function start(t, made = {}) {
     runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
     made: { on: () => () => {}, maxBytes: 9, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
-    container, undo, redraw() {}, focus() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
+    container, undo, redraw() { drawn++; }, focus() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
   function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
@@ -42,7 +43,7 @@ function start(t, made = {}) {
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const find = (root, key) => [...nodes(root)].find(node => node.attributes?.['data-focus'] === key);
   return {
-    menu, shown, on, gone, rename, companions, tell,
+    menu, shown, drawn: () => drawn, on, gone, rename, companions, tell, of: id => all[id],
     said: () => container.children[0].textContent,
     offer: (from, what) => undo.offer(from, what, () => true), beside: undo.beside, nextChange: undo.clear,
     control: (id, key) => find(menu.card(all[id]), key),
@@ -112,6 +113,18 @@ test('on screen but not saved, or not on screen: said as it is, and under the sw
   assert.equal(under('a'), STRINGS['made.no.not-on-screen']);
 });
 
+test('that one could not be put on screen is drawn also when it comes late, with its page open by then', async t => {
+  const m = start(t);
+  m.on('a');
+  m.companions.length = 0;
+  const before = m.drawn();
+  m.menu.tellScreen('a', { onScreen: false });
+  assert.deepEqual([m.drawn(), m.menu.underSwitch(m.of('a')).textContent], [before + 1, STRINGS['made.no.not-on-screen']]);
+  m.on('b');
+  m.menu.tellScreen('b', { onScreen: true });
+  assert.equal(m.drawn(), before + 1, 'nothing to say, nothing to draw');
+});
+
 test('a warning that is settled while other files are still opening does not come back', async t => {
   const second = Promise.withResolvers();
   let n = 0;
@@ -174,6 +187,37 @@ test('one that can not be brought back says so in its row, without an Undo that 
   await m.undo('a');
   const [row] = m.menu.deletedRows();
   assert.deepEqual([m.rows(), row.button.tag, m.said()], [[['a', 'Gone.']], 'span', 'Gone.']);
+});
+
+test('one that comes back without its unfinished drawing says so, and that can be tried again until it works', async t => {
+  const away = { code: 'write-failed', text: 'No.' }, asked = [];
+  let draft = away;
+  const m = start(t, { restore: async id => { asked.push(id); return { ...(m.companions.includes(id) ? { id, onScreen: true } : m.on(id, 'Nova')), ...(draft && { draft }) }; } });
+  const said = () => m.menu.card(m.of('a')).textContent.includes(words('made.draft.notBack'));
+  const again = () => { m.control('a', 'made:draftBack').dispatchEvent(new Event('click')); return tick(); };
+  m.on('a', 'Nova');
+  assert.equal(said(), false);
+  await m.remove('a');
+  await m.undo('a');
+  assert.deepEqual([m.rows(), m.shown, said(), m.said()], [[], ['a'], true, words('made.draft.notBack')], 'not "Undone"');
+  m.menu.left();
+  await again();
+  assert.deepEqual([asked, said(), m.said()], [['a', 'a'], true, words('made.draft.notBack')], 'also when its page was left meanwhile');
+  draft = null;
+  await again();
+  assert.deepEqual([asked.length, said(), m.control('a', 'made:draftBack'), m.said()], [3, false, undefined, words('undone')]);
+});
+
+test('one that could not be deleted, and lost its unfinished drawing with that, says both', async t => {
+  const m = start(t, { remove: async () => ({ refused: { code: 'not-deleted', text: 'No.' }, draft: { code: 'write-failed', text: 'No.' } }), restore: async id => ({ id, onScreen: true }) });
+  m.on('a', 'Nova');
+  await m.remove('a');
+  const card = () => m.menu.card(m.of('a')).textContent;
+  assert.ok(card().includes('No.') && card().includes(words('made.draft.notBack')));
+  assert.equal(m.said(), 'No.');
+  m.control('a', 'made:draftBack').dispatchEvent(new Event('click'));
+  await tick();
+  assert.ok(!card().includes(words('made.draft.notBack')));
 });
 
 test('an Undo of something else and one of a delete leave each other alone; each goes with its time', async t => {

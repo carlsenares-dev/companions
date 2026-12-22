@@ -14,7 +14,6 @@ import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { sizeTo } from './glyphlooks.js';
 import { lookalike, placesFor } from './lookalikes.js';
-import { footing } from './footing.js';
 
 const APART = [22, 19, 17];      // how far from it the other one stands (its pixels), as far as there's room
 const GREENS = ramp(['#003D30', '#2BC4A4', '#E6FFF8']), BLUES = ramp(['#00263F', '#23A8F1', '#EAF7FF']);
@@ -77,10 +76,10 @@ export default {
     if (!me.anchor || !me.design.body.variants?.both) return;
     setShape(me, 'normal', 'front');
     const first = chance(0.5) ? 1 : -1, dx = placesFor(me, APART.flatMap(o => [first * o, -first * o]))[0];
-    const own = footing(me), side = Math.sign(dx || first), toward = side > 0 ? 'right' : 'left', back = side > 0 ? 'left' : 'right', other = otherColors(me);
+    const x0 = me.x, side = Math.sign(dx || first), toward = side > 0 ? 'right' : 'left', back = side > 0 ? 'left' : 'right', other = otherColors(me);
     // What each of them does: up on tiptoe with its arms up, or ducked.
     const UP = { armL: 'up', armR: 'up' }, DOWN = { armL: 'down', armR: 'down' }, REST = { armL: 'side', armR: 'side' };
-    const at = { dx: 0, y: 0, eyes: 'center', does: REST, shape: 'normal' };
+    const at = { x: x0, y: 0, eyes: 'center', does: REST, shape: 'normal' };
     let twin = null, marks = null, both = null, leftover = null;
     try {
       // It flickers.
@@ -90,11 +89,12 @@ export default {
       me.tint = null;
       if (dx !== undefined) {
         // And there are two.
-        twin = lookalike(me, c => { Object.assign(c, { x: me.x + at.dx, tint: other, shape: me.shapes[at.shape], jump: at.y * s, bob: 0 }); Object.assign(c.pose, at.does, { eyes: at.eyes, blink: false }); });
+        twin = lookalike(me, c => { Object.assign(c, { x: at.x + me.x - x0, tint: other, shape: me.shapes[at.shape], jump: at.y * s, bob: 0 }); Object.assign(c.pose, at.does, { eyes: at.eyes, blink: false }); });
+        me.moving = true;
         p.eyes = 'center';
-        await animate(420, g, t => { at.dx = dx * easeOut(t); at.y = 4 * 3 * t * (1 - t); });
+        await animate(420, g, t => { at.x = x0 + dx * easeOut(t); at.y = 4 * 3 * t * (1 - t); });
         at.y = 0;
-        fx.puff(me.x + dx / 2, me.y - 6 * s, s);
+        fx.puff(x0 + dx / 2, me.y - 6 * s, s);
         p.eyes = toward; at.eyes = back;
         await wait(620, g);
         // One up, one down. Both of them see it. The other way round, then.
@@ -115,10 +115,10 @@ export default {
         props.delete(marks); marks = null;
         // Back a little, and into each other.
         const step = 4 * s * side;
-        await animate(300, g, t => { own.by(-step * easeOut(t)); at.dx = dx + 2 * step * easeOut(t); });
+        await animate(300, g, t => { me.x = x0 - step * easeOut(t); at.x = x0 + dx + 2 * step * easeOut(t); });
         await wait(160, g);
-        await animate(230, g, t => { const k = t * t; own.by(-step * (1 - k)); at.dx = (dx + 2 * step) * (1 - k); });
-        own.by(0);
+        await animate(230, g, t => { const k = t * t; me.x = x0 - step * (1 - k); at.x = x0 + (dx + 2 * step) * (1 - k); });
+        me.x = x0; me.moving = false;
         props.delete(twin); twin = null;
       }
       // Everything twice.
@@ -162,7 +162,7 @@ export default {
     } finally {
       me.tint = null;
       for (const prop of [twin, marks, both, leftover]) if (prop) props.delete(prop);
-      if (isCurrent(g)) { own.by(0); me.jump = 0; Object.assign(p, { variant: null, ...REST, eyes: 'center' }); setShape(me, 'normal', 'front'); snapShape(me); }
+      if (isCurrent(g)) { Object.assign(me, { x: x0, moving: false, jump: 0 }); Object.assign(p, { variant: null, ...REST, eyes: 'center' }); setShape(me, 'normal', 'front'); snapShape(me); }
     }
   },
 };

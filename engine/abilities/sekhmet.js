@@ -11,7 +11,7 @@
 import { env, wait, animate, clamp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
-import { lookFor } from '../skins.js';
+import { lookFor, ownLook } from '../skins.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
@@ -128,13 +128,13 @@ export default {
         me.rot = 0;
         fx.puff(me.x, me.y - 7 * s, s, sun[1]);
         sparkle(me, me.x, me.y - 10 * s, 8, 9);
-        me.look = own;
+        me.look = ownLook(me);
       }
       await wait(250, g);
     } finally {
       if (flare) props.delete(flare);
       if (blast) props.delete(blast);
-      if (me.look === lion && own !== lion) me.look = own;
+      if (me.look === lion && own !== lion) me.look = ownLook(me);
       me.tint = null; me.rot = 0;
       Object.assign(p, { variant: null, legs: 'stand' });
     }

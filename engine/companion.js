@@ -27,7 +27,8 @@ export function makeCompanion(design, s) {
   const shapes = shapesOf(design);
   return {
     design, shapes, gen: 0,
-    look: lookFor(design),                                  // its colors: the design in a skin
+    skin: 'original',                                       // the one that was chosen for it (settings.js)
+    look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
     x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
     sink: 0,                                            // how far it's dug into the ground, 0..1 (the gopher)
@@ -35,7 +36,7 @@ export function makeCompanion(design, s) {
     rot: 0, rotAround: 'feet',
     view: 'front', face: 1, shape: { ...shapes.normal }, target: { ...shapes.normal, view: 'front', face: 1 }, nextMorph: 0,
     pose: restPose(),
-    anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
+    anchor: null, dest: null, moving: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
@@ -249,7 +250,7 @@ export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
 // It's at a spot now, and stays there.
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
-  me.moving = me.steady = false; me.dest = null; me.anchor = spot;
+  me.moving = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);
   if (pt) { me.x = pt.x; me.y = pt.y; }
@@ -358,11 +359,10 @@ export function holdIdle(on) { idleHeld = !!on; }
 export const idleIsHeld = () => idleHeld;
 
 // A floater's own gentle bob ("bob": [pixels, ms] in its body: Mallow hovering in place), on
-// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried, nor while a move holds
-// it `steady` (a tower on its back).
+// whenever it's up in the air by itself: not while it sits, sleeps, travels, dances or is carried.
 export function hoverBob(me, now) {
   const b = me.design.body.bob;
-  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.steady || me.dancing || me.held) return 0;
+  if (!b || idleHeld || me.pose.sit || me.sleeping || me.moving || me.dancing || me.held) return 0;
   return Math.round(Math.sin(now * 2 * Math.PI / b[1]) * b[0]) * me.s;
 }
 
@@ -401,7 +401,7 @@ export function drawCompanion(me, now) {
     const { color, pattern } = me.parachute;
     const ch = chutePixels(me.chute, rig.hatTop, rig.hand.L, rig.hand.R, pattern);
     blit(ch.strings, X, Y, s, now, null);
-    blit(ch.canopy, X, Y, s, now, color === 'match' ? look : lookFor(me.design, color));
+    blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];

@@ -2,7 +2,7 @@
   "id": "docker",
   "name": "Moby Dock",
   "group": "Mascots",
-  "about": "Moby Dock, Docker's whale, with nine shipping containers on its back, five, three and one. It ships whatever is in the boxes and never asks. It swims through the air or dives in and breaches over there, spouts a rainbow, looks into a container (somebody in there does, too), takes one more on board, and goes to sea with friends.",
+  "about": "Moby Dock, Docker's whale: light blue with a pale jaw and a smile, its flukes up behind and a stack of shipping containers on its back, five, three and one, like the logo. It swims through the air in slow waves trailing bubbles, spouts water with a rainbow in the spray, ships containers to its friends (and pests off in one), and dozes afloat, blowing bubbles.",
   "body": {
     "kind": "art",
     "faces": "right",
@@ -127,27 +127,6 @@
           "........ddbbbbbbWWWWW.",
           "..........ddddWWWWW..."
         ]
-      },
-      "bare": {
-        "art": [
-          "......................",
-          "......................",
-          "......................",
-          "....T.................",
-          "...TT.................",
-          "...TT.................",
-          "T.TT..................",
-          "TTTT..................",
-          "..TT..................",
-          "...TBBBBBBBBBBBBBBBBBB",
-          "...bBBBBBBBBBBBBBBBBBB",
-          "....bbbbbbbbbbbbbbbbbb",
-          ".....bbbbbbbbbbbbbbbbb",
-          "......bbbbbbbbbKbbbbKK",
-          ".......dbbbbbbbbKKKKWW",
-          "........ddbbbbbbWWWWW.",
-          "..........ddddWWWWW..."
-        ]
       }
     },
     "side": {
@@ -184,27 +163,6 @@
             "...TT.................",
             "T.TT.QQ.RR.SS.UU.VV...",
             "TTTT.qq.rr.ss.uu.vv...",
-            "..TT..................",
-            "...TBBBBBBBBBBBBBBBBBB",
-            "...bBBBBBBBBBBBBBBBBBB",
-            "....bbbbbbbbbbbbbbbbbb",
-            ".....bbbbbbbbbbbbbbbbb",
-            "......bbbbbbbbbKbbbbKK",
-            ".......dbbbbbbbbKKKKWW",
-            "........ddbbbbbbWWWWW.",
-            "..........ddddWWWWW..."
-          ]
-        },
-        "bare": {
-          "art": [
-            "......................",
-            "......................",
-            "......................",
-            "....T.................",
-            "...TT.................",
-            "...TT.................",
-            "T.TT..................",
-            "TTTT..................",
             "..TT..................",
             "...TBBBBBBBBBBBBBBBBBB",
             "...bBBBBBBBBBBBBBBBBBB",
@@ -268,7 +226,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "none",
-    "travel": ["swim", "breach"],
+    "travel": ["swim"],
     "no": [
       "jetpack",
       "parachute",
@@ -279,7 +237,7 @@
     ],
     "attack": "ship",
     "sleep": "drift",
-    "idle": ["spout", "ship", "boxinbox", "onemorebox", "landahoy"]
+    "idle": ["spout", "ship"]
   },
   "skins": {
     "white": { "colors": { "W": "#FFFFFF" } },

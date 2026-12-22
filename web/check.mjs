@@ -57,10 +57,10 @@ const { cdp, close: closeBrowser } = await launchBrowser();
 setTimeout(async () => { console.error('The check timed out.'); await closeBrowser(); process.exit(1); }, 20 * 60000).unref();
 
 // Runs in every test page before its own scripts (DevTools scripts aren't bound by the page's CSP):
-// records CSP violations, animation frames, pending timers, listeners on the page's global objects
-// and the page's own element count before any deferred script runs.
+// records CSP violations, animation frames, pending timers, listeners on the page's global objects, observers with what
+// they watch and the page's own element count before any deferred script runs.
 const INSTRUMENT = `(() => {
-  const T = window.__test = { violations: [], frames: 0, timers: new Set(), listeners: new Map(), baseline: null };
+  const T = window.__test = { violations: [], frames: 0, timers: new Set(), listeners: new Map(), watched: new Map(), baseline: null };
   addEventListener('securitypolicyviolation', e => T.violations.push(e.violatedDirective + ' ' + e.blockedURI), true);
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = cb => { T.frames++; return raf(cb); };
@@ -94,11 +94,15 @@ const INSTRUMENT = `(() => {
   new MutationObserver((list, observer) => {
     if (document.querySelector('companions-overlay')) { T.overlayAt = performance.now(); observer.disconnect(); }
   }).observe(document, { childList: true, subtree: true });
+  for (const name of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) window[name] = class extends window[name] {
+    observe(node, ...a) { super.observe(node, ...a); T.watched.set(this, [...T.watched.get(this) || [], node]); }
+    disconnect() { super.disconnect(); T.watched.delete(this); }
+  };
 })();`;
 const BLOCK_STORAGE = `for (const name of ['localStorage', 'sessionStorage'])
   Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException('Blocked', 'SecurityError'); } });`;
 
-async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null } = {}) {
+async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = false, touch = false, reducedMotion = false, blockStorage = false, safeBottom = 0, startOptions = null, blocked = null, parsed = '' } = {}) {
   const target = await openTarget(cdp), send = target.send, logs = target.logs, requests = [];
   target.on((method, p) => { if (method === 'Network.requestWillBeSent') requests.push(p.request.url); });
   await send('Network.enable');
@@ -111,7 +115,9 @@ async function openPage(url, { width = 1280, height = 800, dpr = 1, mobile = fal
   const start = startOptions ? `document.addEventListener('DOMContentLoaded', () => {
     Companions.start(${JSON.stringify(startOptions)}).then(() => { window.__started = true; });
   }, { once: true });` : '';
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT + (blockStorage ? BLOCK_STORAGE : '') + start });
+  // `parsed`: the page's own doing once it's parsed, ahead of the deferred scripts.
+  const early = parsed ? `document.addEventListener('readystatechange', () => { ${parsed} }, { once: true });` : '';
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT + (blockStorage ? BLOCK_STORAGE : '') + start + early });
   await send('Page.navigate', { url: BASE + url });
   const page = {
     send, logs, requests,
@@ -263,6 +269,12 @@ function reportLogs(page, name) {
   check(!errors.length, `${name}: no console errors`, errors.map(e => e.text).join(' | ').slice(0, 300));
   return errors;
 }
+
+// What of ours is still on a page (with `own` elements of the check's), looked at for half a second.
+const leftOver = (page, own = 0) => page.eval(`const T = window.__test, f = T.frames; await new Promise(r => setTimeout(r, 500));
+  return { elements: document.getElementsByTagName('*').length - T.baseline - ${own}, sheets: document.adoptedStyleSheets.length,
+    listeners: [...T.listeners.values()].map(l => l.type), observers: [...T.watched.values()].filter(nodes => nodes.some(n => n.isConnected)).length, frames: T.frames - f, timers: T.timers.size };`);
+const nothing = left => !left.elements && !left.sheets && !left.listeners.length && !left.observers && !left.frames && !left.timers;
 
 // Opened first and looked at last: a page nobody touches, where they doze off after 45 seconds.
 const napPage = await openPage('/web/test/bundle.html');
@@ -439,13 +451,10 @@ try {
     // destroy() takes away everything it added; start() works again afterwards.
     await page.eval('await Companions.destroy();');
     await sleep(700);
-    const after1 = await page.eval(`const f = window.__test.frames; await new Promise(r => setTimeout(r, 500));
-      return { overlay: document.querySelectorAll('companions-overlay').length, elements: document.getElementsByTagName('*').length,
-        baseline: window.__test.baseline, listeners: [...window.__test.listeners.values()].map(l => l.type),
-        frames: window.__test.frames - f, timers: window.__test.timers.size, sheets: document.adoptedStyleSheets.length };`);
-    check(after1.overlay === 0 && after1.elements === after1.baseline && after1.sheets === 0, 'bundle: destroy() leaves no added DOM nodes or styles', `${after1.elements} elements, ${after1.baseline} before`);
-    check(!after1.listeners.length, 'bundle: destroy() leaves no listeners on window, document or the viewport', after1.listeners.join(', '));
-    check(after1.frames === 0 && after1.timers === 0, 'bundle: destroy() leaves no frames or timers running', `${after1.frames} frames, ${after1.timers} timers`);
+    const after1 = await leftOver(page);
+    check(!after1.elements && !after1.sheets, 'bundle: destroy() leaves no added DOM nodes or styles', `${after1.elements} elements`);
+    check(!after1.listeners.length && !after1.observers, 'bundle: destroy() leaves no listeners on window, document or the viewport, and no observers', `${after1.listeners.join(', ')}; ${after1.observers} observers`);
+    check(!after1.frames && !after1.timers, 'bundle: destroy() leaves no frames or timers running', `${after1.frames} frames, ${after1.timers} timers`);
     const again = await page.eval(`const a = Companions.start(), b = Companions.start(); await a;
       await new Promise(r => setTimeout(r, 600)); return { same: a === b, regions: Companions.regions().length };`);
     check(again.same && again.regions === 2, 'bundle: start() works again after destroy() (and a second call returns the same start)');
@@ -523,6 +532,111 @@ try {
     check(reset.options.companions.join() === 'clawd,chrome' && reset.options.size === 4 && reset.stored === 0,
       "saved choices: reset() forgets them and starts again with the page's options", JSON.stringify(reset));
     reportLogs(page, 'page API');
+    await page.close();
+  }
+
+  // ---------- a booking form: its fields are named like the DOM's own properties, which they hide ----------
+  for (const phone of [false, true]) {
+    const label = `a booking form${phone ? ' on a phone' : ''}`;
+    const page = await openPage('/web/test/world/forms.html?embed=clawd,chrome', phone ? { width: 390, height: 844, mobile: true, touch: true } : {});
+    check(await page.waitFor(`return Companions.regions().length === ${phone ? 1 : 2};`), `${label}: the companions start`);
+    const did = await page.eval(`
+      const form = document.querySelector('#booking'), hidden = form.matches instanceof HTMLElement && form.closest instanceof HTMLElement;
+      for (const type of ['pointerover', 'pointerdown', 'focusin', 'focusout', 'click']) form.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      form.setAttribute('data-companions-settings', '');
+      form.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+      return hidden;`);
+    check(did && await page.waitFor(`return ${SHADOW}.querySelector('dialog')?.open;`), `${label}: a click on the form opens the settings when it's marked for them`);
+    reportLogs(page, label);
+    await page.close();
+  }
+
+  // ---------- something of the page that the script can't work with: it gets out of the page's way ----------
+  // (a form named like a method of the document hides that method: document.createRange is the form)
+  const hideMethod = name => `const form = document.createElement('form'); form.setAttribute('name', '${name}'); document.body.append(form);`;
+  // The page's own button at a place (numbers, or words of the page's script), counting its clicks.
+  const buttonAt = (x, y, size) => `const button = Object.assign(document.createElement('button'), { id: 'its-own', textContent: 'Buy' });
+    Object.assign(button.style, { position: 'fixed', margin: 0, left: ${x} + 'px', top: ${y} + 'px', width: '${size}px', height: '${size}px' });
+    window.__bought = 0; button.addEventListener('click', () => window.__bought++); document.body.append(button);`;
+  const ourLines = page => page.logs.filter(l => ['error', 'warning'].includes(l.level));
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd', { parsed: hideMethod('addEventListener') });
+    await sleep(1500);
+    await page.eval(buttonAt(12, 752, 36));               // (where the settings opener is)
+    const left = await leftOver(page, 2);
+    await click(page, { x: 30, y: 770 });
+    check(nothing(left) && await page.eval('return window.__bought === 1;'), "a page it can't start on: nothing of it is left, and the page's button in its corner gets the click", JSON.stringify(left));
+    const lines = ourLines(page);
+    check(lines.length === 1 && /could not start.*addEventListener/s.test(lines[0].text), "a page it can't start on: one line in the console says why", lines.map(l => l.text.slice(0, 120)).join(' | '));
+    const later = await page.eval("document.querySelector('form[name=addEventListener]').remove(); await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length;");
+    check(later === 1, "a page it can't start on: once that is gone, start() works");
+    await page.close();
+  }
+  {
+    // The page's listeners fail one after the other: while the page is first looked at, once the companions are made, when
+    // they begin to move, and in the middle of what they hear of the pointer and the keys.
+    const page = await openPage('/web/test/bundle.html?manual');
+    await page.waitFor('return !!window.Companions;');
+    for (const type of ['scroll', 'visibilitychange', 'pointermove', 'wheel']) {
+      const refused = await page.eval(`document.addEventListener = function (type, ...rest) {
+          if (type === '${type}') throw new Error('Not here');
+          return EventTarget.prototype.addEventListener.call(this, type, ...rest);
+        };
+        const failed = () => Companions.start().then(() => '', e => e.message), out = [await failed(), await failed()];
+        delete document.addEventListener;
+        return out.join();`);
+      const left = await leftOver(page);
+      check(refused === 'Not here,Not here' && nothing(left), `a start that fails at the listener for ${type} fails the same way again and leaves nothing`, `${refused}; ${JSON.stringify(left)}`);
+    }
+    const started = await page.eval('await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length;');
+    check(started === 2, 'a start after failed ones works');
+    // And one that can't take a listener away by the document's own method.
+    const ended = await page.eval(`${hideMethod('removeEventListener')} const hidden = document.removeEventListener === form;
+      await Companions.destroy(); form.remove(); return hidden;`);
+    const kept = await leftOver(page);
+    check(ended && nothing(kept) && await page.eval('await Companions.start(); await new Promise(r => setTimeout(r, 600)); return Companions.regions().length === 2;'),
+      'destroy() leaves nothing on a page that hides removeEventListener, and start() works again', JSON.stringify(kept));
+    reportLogs(page, 'failed starts');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd');
+    await page.waitFor('return Companions.regions().length === 1;');
+    // The page's own button under the companion, and then the fault: at once the pointer reaches the button, before the script ends itself.
+    const at = await page.eval(`const r = Companions.regions()[0], x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2);
+      window.__gone = 0; Companions.on('destroy', () => { window.__gone = performance.now(); });
+      ${buttonAt('(x - 6)', '(y - 6)', 12)}
+      const covered = document.elementFromPoint(x, y).id !== 'its-own';
+      Companions.on('hitRegions', list => { if (!list.length) window.__free ??= { on: document.elementFromPoint(x, y).id, here: !!document.querySelector('companions-overlay'), at: performance.now() }; });
+      ${hideMethod('createRange')}
+      return { x, y, covered };`);
+    const ended = await page.waitFor('return window.__gone > 0;', 5000);
+    const free = await page.eval('return window.__free && { ...window.__free, before: window.__gone - window.__free.at };');
+    check(at.covered && free?.on === 'its-own' && free.here && free.before > 300, "a page that breaks later: at the first bad frame the page's button under the companion is free, before the script ends", JSON.stringify(free));
+    await click(page, at);
+    const left = await leftOver(page, 2);
+    check(ended && nothing(left) && await page.eval('return window.__bought === 1;'), 'a page that breaks later: the script ends itself, leaves nothing, and the button gets the click', JSON.stringify(left));
+    const lines = ourLines(page);
+    check(lines.length === 1 && lines[0].level === 'error' && /createRange/.test(lines[0].text), 'a page that breaks later: one line in the console names the first error', lines.map(l => l.text.slice(0, 120)).join(' | '));
+    const later = await page.eval(`const before = !!document.querySelector('companions-overlay');
+      document.querySelector('form[name=createRange]').remove(); document.querySelector('#its-own').remove();
+      await Companions.start(); await new Promise(r => setTimeout(r, 600)); return !before && Companions.regions().length;`);
+    check(later === 1, 'a page that breaks later: it stays away by itself, and start() works once the fault is gone');
+    await page.close();
+  }
+  {
+    const page = await openPage('/web/test/world/blog.html?embed=clawd');
+    await page.waitFor('return Companions.regions().length === 1;');
+    const once = await page.eval(`const r = Companions.regions()[0], x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2), seen = [];
+      Companions.on('hitRegions', list => seen.push(list.length ? 'theirs' : document.elementFromPoint(x, y).closest('companions-overlay') ? 'kept' : 'free'));
+      Companions.on('destroy', () => seen.push('gone'));
+      document.createRange = () => { delete document.createRange; throw new Error('Only once'); };
+      document.querySelector('h1').append(' ');
+      await new Promise(r => setTimeout(r, 2500));
+      return { free: seen.filter(s => s === 'free').length, last: seen.at(-1), here: Companions.regions().length, bad: seen.filter(s => !['theirs', 'free'].includes(s)) };`);
+    check(once.free === 1 && once.last === 'theirs' && once.here === 1 && !once.bad.length, "a single bad frame: the page gets its clicks in that one, and the companion goes on after it", JSON.stringify(once));
+    const lines = ourLines(page);
+    check(lines.length === 1 && /Only once/.test(lines[0].text), 'a single bad frame: the console has its error once', lines.map(l => l.text.slice(0, 120)).join(' | '));
     await page.close();
   }
 

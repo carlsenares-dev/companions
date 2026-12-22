@@ -64,6 +64,10 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 const CARE = 'engine/careful.js';
 const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
+// The website has no weather (runtime/weather.js) yet: the script has this in its place.
+const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
+  set() {}, step() {}, draw() {}, level: () => 'still', destroy() {} });
+export const WEATHER_GONE = {};`;
 // One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), one with every
 // design, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's
 // file brings its own lines (load, below, adds them). A page loads only the language in use (web/languages.js).
@@ -78,11 +82,13 @@ const FIGHTS = 'engine/fights.js';
 entries.fights = `export * from './${FIGHTS}';`;
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js and menu.js, runtime/fights-source.js), which the
-// build of the script replaces with generated ones (below), for engine/careful.js and for the table of reaches.
+// build of the script replaces with generated ones (below), for engine/careful.js, for runtime/weather.js and for the
+// table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
+    b.onLoad({ filter: /[\\/]runtime[\\/]weather\.js$/ }, () => ({ contents: WITHOUT_WEATHER, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
     for (const [name, contents] of Object.entries(sources)) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]` + name.replace('/', String.raw`[\\/]`) + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));

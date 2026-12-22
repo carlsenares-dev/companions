@@ -10,9 +10,11 @@ import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
 import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
-import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
+import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
+import { choose } from '../../engine/paint.js';
+import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, morph, spotPoint, snapShape, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, morph, spotPoint, setShape, snapShape, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -20,10 +22,14 @@ import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { travelTo, arrive, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
+import { catchFlake } from '../../engine/weather/moves.js';
+import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
+import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
+import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
@@ -175,21 +181,18 @@ import { admire } from '../../engine/abilities/secretcolors.js';
 import { court as falseCourt } from '../../engine/abilities/falseking.js';
 import { bout } from '../../engine/abilities/bowback.js';
 import { cheese } from '../../engine/abilities/tailears.js';
+import { createWeather } from '../../engine/weather/index.js';
 import { straightened } from '../../engine/abilities/straighten.js';
 import { everywhere } from '../../engine/abilities/multicursor.js';
 import { attached } from '../../engine/abilities/attachment.js';
 import { seated } from '../../engine/abilities/wireseat.js';
-import { along } from '../../engine/abilities/handalong.js';
-import { serve } from '../../engine/abilities/dinnerserved.js';
-import { voyage } from '../../engine/abilities/landahoy.js';
-import { lent } from '../../engine/abilities/foxscarf.js';
-import { remade } from '../../engine/abilities/goodasnew.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
 let shelf = null;
-initWorld({ ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER });
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
+initWorld(emptyDesk);
 
 // Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
 async function loadDesigns(ids) {
@@ -266,7 +269,7 @@ function drawStill(design, S, o, x, y) {
   c.shape = { ...c.shapes[o.shape || (c.view === 'side' ? 'side' : 'normal')], ...o.size };   // size: a look drawn at its own size
   Object.assign(c.pose, o.pose || {});
   if (o.outfit) c.outfit = { body: 'none', head: 'none', ...o.outfit };
-  if (o.skin) c.look = lookFor(design, o.skin);
+  if (o.skin) c.look = lookFor(design, o.skin, o.paint);
   c.rot = o.rot || 0; c.rotAround = o.rotAround || 'feet';
   c.chute = o.chute || 0;
   if (o.parachute) c.parachute = { ...c.parachute, ...o.parachute };
@@ -411,6 +414,31 @@ function skinsSheet(design) {
   return sheet;
 }
 
+// What a person can choose to take a skin's color (ui/recolor.js), on a test skin: a click on a color of its hair or
+// its jacket.
+const HAIR = '#B4441F', JACKET = '#4E9B47';
+function whatColorsSheet() {
+  const S = 6, design = testDesign('gardener'), { names } = choicesOf(design), { groups } = colorGroups(design);
+  const click = (hex, on, paint = {}) => choose(names, paint, usualIn(design), new Set(groups.find(g => g.colors.includes(hex)).letters.map(letter => names.get(letter))), on);
+  const ways = [['As it is\nmade', {}], ['Its hair,\ntoo', click(HAIR, true)], ['Only its\nhair', click(HAIR, true, Object.fromEntries([...names.values()].map(name => [name, false])))], ['Not its\njacket', click(JACKET, false)]], skins = ['red', 'gold'];
+  const sheet = makeSheet({
+    file: 'what-colors.png', group: 'Skins and props', title: 'What takes the color',
+    about: 'On a companion\'s page a click on its hair, its jacket or its shoes says whether that takes the picked color or stays as it is. The same choice counts for every shared skin. Shown on a test skin.',
+    rows: skins.length, cols: ways.length * 2, cellW: 18 * S, cellH: 25 * S, rowLabels: skins.map(key => lookFor(design, key).label),
+  });
+  env.S = S;
+  skins.forEach((skin, r) => ways.forEach(([label, paint], i) => ['front', 'side'].forEach((view, k) => {
+    const cell = sheet.open(r, i * 2 + k);
+    inCell(sheet.ctx, cell, ctx => {
+      const y = cell.h - 3 * S;
+      ctx.fillStyle = GROUND; ctx.fillRect(6, y, cell.w - 12, 2);
+      drawStill(design, S, { skin, paint, view }, Math.round(cell.w / 2), y);
+    });
+    if (!k) caption(sheet.ctx, cell, label);
+  })));
+  return sheet;
+}
+
 // Everyone standing, by group, at the same scale.
 function lineupSheet(designs) {
   const list = Object.values(designs), S = 3, cols = 8;
@@ -474,6 +502,28 @@ function propsSheet() {
   return stillSheet({ file: 'props.png', group: 'Skins and props', title: 'Props', about: 'Everything the companions pull out or put into the world.', S, cols: 6, w: 34, h: 30, items });
 }
 
+// Two figures as somebody colors them in the pixel editor: a thin arm beside a claw that is longer, wider and starts higher, and
+// one with a single arm. Each arm turns at its own shoulder, and from the side each is seen when its own side is.
+const ARMED = [
+  ['two arms', { P: '#8f6fd6', K: '#1b2a40', C: '#f2a33a', D: '#c9741d' }, [
+    '.....PPPPPPPP......', '....PPPPPPPPPP.....', '....PPPPPPPPPPCCCC.', '....PPKPPPPKPPCCCC.', '....PPKPPPPKPPCCCC.', '...CPPPPPPPPPPCCCC.', '...CPPPPPPPPPPCCCC.', '...DPPPPPPPPPPDDDD.', '....PPPPPPPPPPD..D.', '.....PP....PP......', '.....PP....PP......',
+  ], { eyes: [[6, 3, 6, 4], [11, 3, 11, 4]], legs: [[5, 9, 6, 10], [11, 9, 12, 10]], arms: [[3, 5, 3, 7], [14, 2, 17, 8]] }],
+  ['one arm', { P: '#2f9e8f', K: '#1b2a40', C: '#f6d365' }, [
+    '....PPPPPPPP....', '...PPPPPPPPPP...', '...PPPPPPPPPP...', '...PPKPPPPKPP...', '...PPKPPPPKPP...', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPPCC.', '...PPPPPPPPPP...', '....PP....PP....', '....PP....PP....',
+  ], { eyes: [[5, 3, 5, 4], [10, 3, 10, 4]], legs: [[4, 9, 5, 10], [10, 9, 11, 10]], arms: [[13, 5, 14, 7]] }],
+];
+function armsSheet() {
+  const S = 5, painted = boxes => ({ how: 'painted', boxes }), poses = [
+    ['standing', {}], ['turned right', { view: 'side', face: 1 }], ['turned left', { view: 'side', face: -1 }], ['arms up', { pose: { armL: 'up', armR: 'up' } }], ['arms out', { pose: { armL: 'reach', armR: 'reach' } }], ['walking', { view: 'side', face: 1, pose: { legs: 'walkB' } }],
+  ];
+  const items = ARMED.flatMap(([name, colors, art, { eyes, legs, arms }]) => {
+    const { design } = build({ plan: 'free', by: 1, kind: 'legs', colors, picks: {}, side: { from: 'front' }, front: { art, eyes: painted(eyes), legs: painted(legs), arms: painted(arms), hanging: { how: 'none' } } });
+    const one = applyPlan({ id: 'made', name, ...design });
+    return poses.map(([pose, o]) => [`${name}, ${pose}`, (x, y) => drawStill(one, S, o, x, y)]);
+  });
+  return stillSheet({ file: 'arms.png', group: 'Skins and props', title: 'Each arm its own', about: 'Two figures colored in the pixel editor: a thin arm beside a claw, and one with a single arm. From the side each arm is seen when its own side is.', S, cols: poses.length, w: 32, h: 28, items });
+}
+
 // Every pest up close, a row each, over 1.4 seconds: each bug and each glitch color scheme. The bugs walk in the middle frames; the last frame is a hit.
 function pestsSheet() {
   const S = 6, frames = 8, ms = 1400, W = 22, H = 14;
@@ -499,6 +549,60 @@ function pestsSheet() {
     }
   });
   return sheet;
+}
+
+// Snow on a little desktop of its own: windows as { name: [left, top, right, bottom] } in units, the last one in front (c is a dark one), and who stands where. The
+// real weather runs through each scene from the start of a shower; `scene` moves its time on and changes its windows.
+const SNOWY = { S: 3, w: 210, h: 104, floor: 97, sky: '#3A4A6E', desk: '#262B3A', window: ['#F4F1EC', '#DAD5CD'], dark: ['#1E1F24', '#2C2D33'] };
+function weatherSheet(designs) {
+  const { S, w, h } = SNOWY, SECOND = 1000, MINUTE = 60 * SECOND, A = [14, 40, 96, 88], B = [120, 30, 196, 80], both = { a: A, b: B };
+  const scenes = [
+    ['at the start', both, async o => { await o.play(3 * SECOND); }],
+    ['after 20 seconds', both, async o => { await o.pass(20 * SECOND); }],
+    ['full', both, async o => { await o.pass(4.9 * MINUTE); }],
+    ['a window in front', both, async o => { await o.pass(4.9 * MINUTE); o.windows = { ...both, c: [74, 14, 150, 70] }; await o.play(100); }],
+    ['a maximized window: thin flakes over it, and a low floor', { c: [0, 0, w, 97] }, async o => { await o.pass(4.9 * MINUTE); }],
+    ['half melted', both, async o => { await o.pass(54 * MINUTE); }],
+    ['a window is dragged', both, async o => { await o.pass(4.9 * MINUTE); for (let i = 1; i <= 8; i++) { o.windows = { a: A.map((v, k) => v + (k % 2 ? 0.5 : 2) * i), b: B }; await o.play(33); } }],
+    ['a window was closed', both, async o => { await o.pass(4.9 * MINUTE); o.windows = { b: B }; await o.play(580); }],
+  ];
+  const sheet = makeSheet({ file: 'weather-snow.png', group: 'Weather', title: 'Snow', rows: scenes.length / 2, cols: 2, cellW: w * S, cellH: h * S,
+    about: 'A shower of five minutes: flakes, the snow that lies on windows and the floor, and what falls off when a window moves or closes.' });
+  return scenes.reduce((before, [label, windows, scene], i) => before.then(async () => {
+    const cell = sheet.open(Math.floor(i / 2), i % 2);
+    await snowScene(designs, `weather-snow:${label}`, windows, scene, draw => inCell(sheet.ctx, cell, draw));
+    drawText(sheet.ctx, label, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
+  }), Promise.resolve()).then(() => sheet);
+}
+async function snowScene(designs, seed, windows, scene, paint) {
+  const { S, w, h, floor } = SNOWY, noon = Date.UTC(2026, 11, 22, 12);
+  clock.reset(START, seedOf(seed));
+  Object.assign(env, { S, W: w * S, H: h * S });
+  let wall = noon;
+  const o = { windows,
+    // On, frame by frame; `pass` goes through a longer time in few frames.
+    async play(ms, wallMs = 33) { for (let t = 0; t < ms; t += wallMs) { await clock.step(33); wall += Math.min(wallMs, ms - t); refreshWorld(); weather.step(clock.now()); env.ctx = scratch; weather.drawBehind(clock.now()); } },
+    pass: ms => o.play(ms, 1900) };
+  const boxes = () => Object.entries(o.windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l: l * S, t: t * S, r: r * S, b: b * S }));
+  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, ceiling: 0, floor: { x1: 0, x2: env.W, y: floor * S, z: 99 }, occluders: boxes(),
+    surfaces: boxes().map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t })) }) });
+  // (Who stands on a window that isn't there isn't there either.)
+  const who = [['snowman', 'a', 26], ['fox', 'b', 52], ['clawd', 'floor', 108]].map(([id, on, dx]) => ({ me: makeCompanion(designs[id], S), on, dx }));
+  const here = () => who.filter(({ on }) => on === 'floor' || o.windows[on]).map(({ me, on, dx }) => { const [l, t] = o.windows[on] ?? [0, floor]; me.x = Math.round((l + dx) * S); me.y = t * S; return me; });
+  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; } });
+  try {
+    weather.set({ kind: 'snow', often: 'only when asked for', started: noon });
+    await scene(o);
+    paint(ctx => {
+      const now = clock.now(), all = here();
+      ctx.fillStyle = SNOWY.sky; ctx.fillRect(0, 0, env.W, env.H);
+      ctx.fillStyle = SNOWY.desk; ctx.fillRect(0, floor * S, env.W, env.H - floor * S);
+      for (const { id, l, t, r, b } of boxes()) { const [page, bar] = id === 'c' ? SNOWY.dark : SNOWY.window; ctx.fillStyle = page; ctx.fillRect(l, t, r - l, b - t); ctx.fillStyle = bar; ctx.fillRect(l, t, r - l, 7 * S); }
+      weather.drawBehind(now);
+      for (const me of all) drawCompanion(me, STILL_AT);
+      weather.drawFeet(now); weather.drawFront(now);
+    });
+  } finally { weather.destroy(); initWorld(emptyDesk); }
 }
 
 // ---------- animations ----------
@@ -633,6 +737,17 @@ async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
 const floorSpot = (x, world) => ({ ledge: FLOOR, dx: x * world.k * world.S, rest: 'stand' });
 const blockSpot = (i, x, world) => { const b = world.blocks[i]; return { ledge: b.ledge, dx: x * world.k * world.S - b.x1, rest: 'stand' }; };
 
+// How it rests as the snow begins: on the narrow window (sit, lounge), against the wall, side-on, in open air, hanging.
+function restAs(me, how, world) {
+  const wall = { id: 'wall', kind: 'edge', win: null, weight: 0, geom: () => ({ ...FLOOR.geom(), wallX: world.blocks[1].x1 }) }, air = { x: me.x, y: me.y - 8 * me.s };
+  const spot = { sit: () => ({ ...blockSpot(0, 13, world), rest: 'sit' }), lounge: () => ({ ...blockSpot(0, 13, world), rest: 'lounge' }), hang: () => hangSpot(me, { near: me }),
+    lean: () => ({ ledge: wall, base: FLOOR, wallSide: 'R', dx: 0, rest: 'lean' }),
+    air: () => ({ ledge: { id: 'air', kind: 'air', win: null, weight: 0, geom: () => ({ x1: air.x, x2: air.x, y: air.y }) }, dx: 0, rest: 'air' }) }[how]?.();
+  if (spot) arrive(me, spot);
+  if (how === 'side') setShape(me, 'side', 'side', -1);
+  snapShape(me);
+}
+
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -726,6 +841,17 @@ const STRIPS = [
   { ...ACT, id: 'hop', title: 'Hop', about: 'A hop up onto something close by: crouch, jump, land with a squash.', w: 48, h: 34, frames: 7, start: ['floor', 8], blocks: [[28, 46, 8]],
     run: (g, w) => travelTo(blockSpot(0, 36, w), g, 'hop') },
   { ...ACT, id: 'happy', title: 'Happy (clicked)', about: 'Clicked: eyes shut, hearts and two little hops.', run: g => acts.clicked(g) },
+  // What they do when it snows (engine/weather/moves.js).
+  { ...ACT, id: 'catch-flake', title: 'Catches a snowflake', S: 4, w: 50, h: 44, start: ['floor', 34], blocks: [[4, 22, 8], [46, 50, 38]],
+    cast: ['clawd', 'chrome', 'terminal', 'bit', 'cat', 'tux', 'duck', 'ghost', 'docker', 'slonik', 'snowman', 'baby-dragon', 'zeus', 'ares', 'bat', 'sloth'],
+    about: 'The first flakes: it notices them, looks up and holds out a hand, a flake sinks onto it, twinkles gold and is gone, and it hops for joy. Without a free hand it catches it on its nose or on top of its head, hat and all. Here also on a narrow window, leaning, up in the air and hanging.',
+    rows: ds => [['clawd'], ['chrome', 'sit', 'on a\nwindow'], ['terminal', 'lean', 'leaning'], ['bit'], ['cat'], ['tux'], ['duck', 'stand', 'in a hat', { head: 'tophat' }],
+      ['ghost', 'air', 'floating'], ['docker'], ['slonik'], ['snowman'], ['baby-dragon', 'side', 'side-on'], ['zeus'], ['ares', 'sit', 'on a\nwindow'], ['bat', 'hang', 'hanging'], ['sloth', 'lounge', 'lounging']]
+      .map(([id, rest = 'stand', how = '', outfit]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'),
+        setup: me => { me.stripRest = rest; me.outfit = { ...me.outfit, ...outfit }; } }))
+      .concat({ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', setup: me => { me.stripRest = 'stand'; } }),
+    hangs: design => design.id === 'bat',
+    run: async (g, w) => { restAs(g.me, g.me.stripRest, w); await catchFlake(g, e => { throw e; }); } },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },
@@ -1976,90 +2102,6 @@ const STRIPS = [
   { ...TRAVEL_UP, id: 'clippy-magnet', title: 'Clippy is pulled over by a magnet', w: 80, h: 66, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[44, 78, 18]], cast: ['clippy'],
     about: 'It leans, it holds out, and clack. The small paperclips that came along drop off again, the last one onto its head.',
     rows: ds => [{ design: ds.clippy, label: '' }], run: (g, w) => travelTo(blockSpot(0, 62, w), g, 'magnet') },
-  // Gopher, who is never only one (abilities/gopherfolk.js, handalong.js, afteryou.js, lastminute.js, seesaw.js).
-  { ...ACT, id: 'gopher-along', title: 'Gopher passes a carrot along to itself', S: 4, w: 96, h: 52, frames: 40, wrap: 5, start: ['floor', 10], longest: 40000, cast: ['gopher', 'clawd'],
-    about: 'Everyone in the row takes just one bite. What reaches the friend is the green. Alone it gets that back itself.',
-    rows: ds => [{ design: ds.gopher, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 84] }] }, { design: ds.gopher, label: 'Alone' }],
-    run: (g, w, [friend]) => along(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'gopher-cake', title: 'Gopher and Gopher and one slice of cake', S: 4, w: 58, h: 40, frames: 56, wrap: 8, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'After you. No, after you. Each waits for the other until both are asleep, and there is always one more of it.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-cake-narrow', title: 'Gopher and a slice of cake, where there is room for one', S: 4, w: 34, h: 36, frames: 10, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], cast: ['gopher'],
-    about: 'Then nobody has to be asked.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('afteryou').idle(g) },
-  { ...ACT, id: 'gopher-later', title: 'Gopher does it at the last moment', S: 4, w: 40, h: 60, frames: 45, wrap: 9, start: ['floor', 12], longest: 40000, cast: ['gopher'],
-    about: 'Later, later, later. Then four of it do everything in one second.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-later-narrow', title: 'Gopher does it later, where there is no room beside it', S: 4, w: 34, h: 68, frames: 30, wrap: 10, start: [0, 17], blocks: [[7, 27, 4]], longest: 40000, cast: ['gopher'],
-    about: 'Then it all stands on its head.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: g => ability('lastminute').idle(g) },
-  { ...ACT, id: 'gopher-seesaw', title: 'Gopher is thrown over by itself', S: 4, w: 118, h: 78, frames: 36, wrap: 6, start: ['floor', 24], blocks: [[82, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'One on this end, one on that end, and it takes one more.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'seesaw') },
-  { ...ACT, id: 'gopher-seesaw-down', title: 'Gopher is thrown down by itself', S: 4, w: 118, h: 96, frames: 18, wrap: 6, start: [0, 100], blocks: [[66, 114, 34]], longest: 20000, cast: ['gopher'],
-    about: 'The seesaw stays on the surface it leaves, inside its ends.',
-    rows: ds => [{ design: ds.gopher, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'seesaw') },
-  // Tux, in evening dress down to the belly (abilities/startsup.js, icefloe.js, dinnerserved.js, eggonfeet.js).
-  { ...ACT, id: 'tux-starts', title: 'Tux starts up', S: 4, w: 38, h: 54, frames: 60, wrap: 10, start: ['floor', 18], longest: 40000, cast: ['tux'],
-    about: 'Eyes, beak, wings, feet. It has to have a look for its feet.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('startsup').idle(g) },
-  { ...ACT, id: 'tux-floe', title: 'Tux drifts over on an ice floe', S: 4, w: 118, h: 74, frames: 42, wrap: 6, start: ['floor', 18], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'It looks straight ahead, however little of the floe is left.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-floe-down', title: 'Tux drifts down on an ice floe', S: 4, w: 118, h: 74, frames: 18, wrap: 6, start: [0, 98], blocks: [[82, 114, 34]], longest: 20000, cast: ['tux'],
-    about: 'All the way down on the swell, and off at the cube.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: (g, w) => travelTo(floorSpot(16, w), g, 'icefloe') },
-  { ...ACT, id: 'tux-dinner', title: 'Tux serves dinner', S: 4, w: 64, h: 40, frames: 40, wrap: 8, start: ['floor', 10], longest: 40000, cast: ['tux', 'clawd'],
-    about: 'A silver dish, a bow, and a fishbone. Alone it serves you.',
-    rows: ds => [{ design: ds.tux, label: `With\n${ds.clawd.name}`, with: [{ design: ds.clawd, start: ['floor', 50] }] }, { design: ds.tux, label: 'Alone' }],
-    run: (g, w, [friend]) => serve(friend ? [g, friend] : [g]) },
-  { ...ACT, id: 'tux-egg', title: 'Tux finds an egg on its feet', S: 4, w: 60, h: 36, frames: 48, wrap: 8, start: ['floor', 14], longest: 40000, cast: ['tux', 'duck'],
-    about: 'Whoever comes out of it, it takes after Tux.',
-    rows: ds => [{ design: ds.tux, label: '' }, { design: ds.tux, label: `With\n${ds.duck.name}`, with: [{ design: ds.duck, start: ['floor', 54] }] }], run: g => ability('eggonfeet').idle(g) },
-  { ...ACT, id: 'tux-egg-narrow', title: 'Tux and the egg, where there is no room beside it', S: 4, w: 34, h: 56, frames: 30, wrap: 10, start: [0, 17], blocks: [[8, 26, 4]], longest: 40000, cast: ['tux'],
-    about: 'Then it comes from above.',
-    rows: ds => [{ design: ds.tux, label: '' }], run: g => ability('eggonfeet').idle(g) },
-  // Moby Dock: whatever is in the boxes, it ships them.
-  { ...ACT, id: 'moby-boxinbox', title: 'Moby Dock looks into a container', S: 4, w: 76, h: 46, frames: 30, wrap: 5, start: ['floor', 20], longest: 30000, cast: ['docker'],
-    about: 'In the container is a small whale, looking into a container. Above it two doors open in the sky. What it does they do too, and when it looks up, so do they.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('boxinbox').idle(g) },
-  { ...ACT, id: 'moby-onemorebox', title: 'Moby Dock takes one more on board', S: 3, w: 84, h: 62, frames: 36, wrap: 6, start: ['floor', 42], longest: 30000, cast: ['docker'],
-    about: 'Each one is bigger than the one before. Then a gull sits down on top, and that was one too many.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: g => ability('onemorebox').idle(g) },
-  { ...ACT, id: 'moby-landahoy', title: 'Moby Dock goes to sea', S: 3, w: 104, h: 52, frames: 32, wrap: 4, start: ['floor', 40], longest: 30000, cast: ['docker', 'clawd'],
-    about: 'Up go the waves, past goes an island, and "Land!": they are where they were. With nobody free the gull is captain.',
-    rows: ds => [{ design: ds.docker, label: 'with a friend', with: [{ design: ds.clawd, start: ['floor', 68] }] }, { design: ds.docker, label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? voyage([g, friend]) : ability('landahoy').idle(g)) },
-  { ...TRAVEL_UP, id: 'moby-breach-up', title: 'Moby Dock dives in and breaches, up', w: 84, h: 66, frames: 30, wrap: 6, start: ['floor', 18], blocks: [[46, 82, 22]], cast: ['docker'],
-    about: 'Down it goes, and its containers are left bobbing. Over there it comes up out of the edge, all of it, and they come after it, each onto its own place.',
-    rows: ds => [{ design: ds.docker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 64, w), g, 'breach') },
-  // Foxi: a small round world, and the fox made of fire that keeps it warm. It's still a fox.
-  { ...ACT, id: 'foxi-nightside', title: 'Foxi gives the world a spin', S: 5, w: 34, h: 24, frames: 24, wrap: 8, start: ['floor', 17], longest: 20000, cast: ['firefox'],
-    about: 'It stops half way round, where it is night and everybody is asleep. Quietly back again.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('nightside').idle(g) },
-  { ...ACT, id: 'foxi-foxaway', title: 'Foxi: the fox is out', S: 3, w: 92, h: 34, frames: 30, wrap: 5, start: ['floor', 46], longest: 26000, cast: ['firefox'],
-    about: 'The fox is off after a spark, and the world gets cold without it. It comes back as soon as it sees that.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: g => ability('foxaway').idle(g) },
-  { ...ACT, id: 'foxi-foxscarf', title: 'Foxi keeps a friend warm', S: 3, w: 80, h: 40, frames: 28, wrap: 7, start: ['floor', 26], longest: 26000, cast: ['firefox', 'chrome'],
-    about: 'It snows on the friend, and the fox lies round its neck. Then somebody else is cold, and there is fox enough for both.',
-    rows: ds => [{ design: ds.firefox, label: '', with: [{ design: ds.chrome, start: ['floor', 48] }] }], run: (g, w, [friend]) => lent([g, friend]) },
-  { ...TRAVEL_UP, id: 'foxi-catch-up', title: 'Foxi is thrown over and caught, up', w: 104, h: 66, frames: 24, wrap: 6, start: ['floor', 30], blocks: [[66, 102, 22]], cast: ['firefox'],
-    about: 'The fox kicks, the world flies, and the fox runs along underneath. It has time for a scratch.',
-    rows: ds => [{ design: ds.firefox, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'catchtheworld') },
-  // Binny: it can't throw anything away, not really.
-  { ...ACT, id: 'binny-forgood', title: 'Binny throws something away for good', S: 3, w: 84, h: 34, frames: 30, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin'],
-    about: 'As long as it looks, it is only paper lying there.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('forgood').idle(g) },
-  { ...ACT, id: 'binny-bringsback', title: 'Binny brings something back', S: 3, w: 64, h: 40, frames: 30, wrap: 6, start: ['floor', 22], longest: 26000, cast: ['recycle-bin'],
-    about: 'An odd sock, and whose it is.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: g => ability('bringsback').idle(g) },
-  { ...ACT, id: 'binny-goodasnew', title: 'Binny makes something of it', S: 3, w: 68, h: 42, frames: 24, wrap: 6, start: ['floor', 24], longest: 26000, cast: ['recycle-bin', 'duck'],
-    about: 'A note that did not work out, and what becomes of it. Alone it is a vase, until it is tickled.',
-    rows: ds => [{ design: ds['recycle-bin'], label: 'with a friend', with: [{ design: ds.duck, start: ['floor', 46] }] }, { design: ds['recycle-bin'], label: 'alone' }],
-    run: (g, w, [friend]) => (friend ? remade([g, friend]) : ability('goodasnew').idle(g)) },
-  { ...TRAVEL_UP, id: 'binny-throws-up', title: 'Binny throws itself over there, up', w: 100, h: 66, frames: 24, wrap: 6, start: ['floor', 18], blocks: [[64, 98, 20]], cast: ['recycle-bin'],
-    about: 'There is always a bin. Round the rim, on the edge, and in.',
-    rows: ds => [{ design: ds['recycle-bin'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 80, w), g, 'throwsitself') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
@@ -2233,7 +2275,7 @@ async function movesSheet(design) {
 // node tools/gallery.mjs --only duck,snail --out <folder> draws, for each one: a close-up, its pose
 // sheet, its skins, a walk and a nap, and how big it is next to Clawd and Chromie. Nothing in
 // gallery/ changes, and companions don't need to be in index.json yet. An animation strip's id
-// (--only duel) draws that strip, and everyone, parachutes, props or pests that sheet.
+// (--only duel) draws that strip, and everyone, what-colors, parachutes, props, arms, pests or weather-snow that sheet.
 
 function portraitSheet(design) {
   const W = design.body.art?.[0].length ?? 12, H = design.body.art?.length ?? 6;
@@ -2269,7 +2311,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, parachutes: parachutesSheet, props: propsSheet, pests: pestsSheet };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -2304,9 +2346,12 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
+  await add(() => whatColorsSheet());
   await add(() => parachutesSheet(designs));
   await add(() => propsSheet());
+  await add(() => armsSheet());
   await add(() => pestsSheet());
+  await add(() => weatherSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
   for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));

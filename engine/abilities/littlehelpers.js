@@ -22,7 +22,6 @@ import * as fx from '../particles.js';
 import { free, sameSurface, beside, besideBy } from './company.js';
 import { popIn } from './badge.js';
 import { drawTiny, tinyUnit, TINY } from './crabparts.js';
-import { asLongAs, holding, placeOn } from './footing.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 110;                // how far they go for one (its pixels)
@@ -141,7 +140,7 @@ export async function sentOut([g, gF]) {
     await hop(k);
   };
   const putAway = () => animate(120, g, t => { card.k = 1 - t; });
-  let carried = null;                                       // (whether it still has the friend)
+  let carried = null;
   try {
     p.eyes = 'up';
     await animate(220, g, t => { card.k = popIn(t); });
@@ -180,28 +179,27 @@ export async function sentOut([g, gF]) {
     p.eyes = there; await wait(F ? 420 : 320, g);
     if (F) {
       still(gF);
-      const spot = beside(me, side, F), lift = () => (TINY.bh + TINY.leg) * tinyUnit(me);
-      const stood = placeOn(baseOf(F.anchor), F.x, F.y);
-      const goal = () => spotPoint(F, spot)?.x ?? F.x;
+      const spot = beside(me, side, F), lift = () => (TINY.bh + TINY.leg) * tinyUnit(me), base = baseOf(F.anchor);
+      const from = F.x, y = () => base.geom()?.y ?? F.y, goal = () => spotPoint(F, spot)?.x ?? F.x;
       // Up goes the friend, and there's somebody very small under there.
+      carried = F.anchor;
       F.moving = true; F.dest = spot; F.anchor = null;
-      carried = holding(F);
-      const k = three, [g2] = asLongAs([g], carried);
+      const k = three;
       Object.assign(k, { behind: false, armL: 'up', armR: 'up' });
       const under = () => { const q = geo(); if (q) k.dx = F.x - q.x1; };
       fp.eyes = 'wide'; fp.legs = 'spread'; fp.armL = fp.armR = 'up';
-      await animate(300, g2, t => { F.x = stood().x; F.y = stood().y - lift() * t; under(); });
-      const ms = clamp(Math.abs(goal() - stood().x) / s * 30, 900, 2600);
-      await animate(ms, g2, t => {
+      await animate(300, g, t => { F.y = y() - lift() * t; under(); });
+      const ms = clamp(Math.abs(goal() - from) / s * 30, 900, 2600);
+      await animate(ms, g, t => {
         const beat = Math.floor(t * ms / 90) % 2;
-        F.x = lerp(stood().x, goal(), t); F.y = stood().y - lift(); F.jump = beat * tinyUnit(me);
+        F.x = lerp(from, goal(), t); F.y = y() - lift(); F.jump = beat * tinyUnit(me);
         F.rot = 0.035 * Math.sin(t * ms / 110);
-        fp.eyes = t < 0.25 ? 'wide' : t < 0.6 ? 'down' : goal() > stood().x ? 'right' : 'left';
+        fp.eyes = t < 0.25 ? 'wide' : t < 0.6 ? 'down' : goal() > from ? 'right' : 'left';
         under(); k.legs = beat ? 'walkA' : 'walkB';
       });
       F.rot = 0; F.jump = 0; k.legs = 'stand';
-      await run(k, me.x + side * besideBy(me, F) - side * 8 * F.s, 180, () => { if (carried()) { F.x = goal(); F.y = stood().y - lift(); } });
-      await animate(150, g2, t => { F.x = goal(); F.y = stood().y - lift() * (1 - t * t); });
+      await run(k, me.x + side * besideBy(me, F) - side * 8 * F.s, 180);
+      await animate(150, g, t => { F.y = y() - lift() * (1 - t * t); });
       arrive(F, spot);
       carried = null;
       Object.assign(fp, { legs: 'stand', armL: 'side', armR: 'side', eyes: other });
@@ -249,7 +247,7 @@ export async function sentOut([g, gF]) {
     if (F && isCurrent(gF)) {
       Object.assign(fp, { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand' });
       F.rot = F.jump = 0;
-      if (carried?.()) arrive(F, spotHere(F, F.dest));          // (put down where it is)
+      if (carried) arrive(F, spotHere(F, carried));             // (put down where it is)
     }
   }
 }

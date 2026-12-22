@@ -10,7 +10,6 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { CHECK } from './quickfix.js';
 import { popIn } from './badge.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 const WIDE = 28, HIGH = 9;                     // a line of the list, in half pixels of its own
 const EVERY = 17;                              // how far apart the lines are, in its pixels, and at most so many
@@ -47,11 +46,11 @@ function drawLine(line, now) {
 
 export default {
   label: 'Works its way up its list',
-  async travel(spot, g, from) {
+  async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const s0 = me.s, s1 = spotScale(me, spot), x0 = me.x, y0 = me.y, stood = placeOn(from, x0, y0), dir = Math.sign(end.x - x0) || me.face || 1;
+    const s0 = me.s, s1 = spotScale(me, spot), x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || me.face || 1;
     const list = { kind: 'todoSteps', owner: me, lines: [], done: false, draw(now) {
       for (const line of list.lines) drawLine(line, now);
       if (list.done && list.lines.every(l => l.left && now - l.left > GONE)) props.delete(list);
@@ -61,8 +60,10 @@ export default {
     const tall = heightOf(me, s1), last = { x: end.x, y: Math.max(tall, end.y - 7 * s1) };
     const dist = Math.hypot(last.x - x0, last.y - y0), n = clamp(Math.round(dist / (EVERY * s0)), 2, MOST), lift = Math.min(12 * s0, dist * 0.1);
     const start = clockNow();
-    const placed = t => { const q = stood(); return { x: lerp(q.x, last.x, t), y: Math.max(tall, lerp(q.y, last.y, t) - Math.sin(Math.PI * t) * lift) }; };
-    for (let i = 1; i <= n; i++) list.lines.push({ i, ...placed(i / n), s: Math.round(lerp(s0, s1, i / n)), at: start + 70 * i });
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      list.lines.push({ i, x: lerp(x0, last.x, t), y: Math.max(tall, lerp(y0, last.y, t) - Math.sin(Math.PI * t) * lift), s: Math.round(lerp(s0, s1, t)), at: start + 70 * i });
+    }
     // One hop onto `to()`, over the higher of the two ends.
     const hop = async (to, ms, s) => {
       const from = { x: me.x, y: me.y, s: me.s };
@@ -92,7 +93,7 @@ export default {
     };
     try {
       p.eyes = 'up';
-      await settingOff(g, from, stood, g => animate(200 + 70 * n, g, () => { for (const line of list.lines) Object.assign(line, placed(line.i / n)); }));
+      await wait(200 + 70 * n, g);
       for (const line of list.lines.slice(0, n)) await step(line, clamp(dist / n / s0 * 13, 230, 340), 90);
       // All done! And there's one more.
       end = spotPoint(me, spot) || end;
@@ -114,7 +115,7 @@ export default {
       await hop(() => spotPoint(me, spot) || end, 340, s1);
       fx.puff(me.x, me.y, s1);
       Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
-      await wait(140, onSpot(g, spot));
+      await wait(140, g);
     } finally {
       for (const line of list.lines) line.left ||= clockNow();
       list.done = true;

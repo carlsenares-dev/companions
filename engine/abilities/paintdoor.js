@@ -11,7 +11,6 @@ import { goalOrShow } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { brushProp, takeBrush } from './paintover.js';
-import { onSpot, placeOn, settingOff } from './footing.js';
 
 const RED = '#E2531F', DARK = '#B83A12', FRAME = '#8B4A16', KNOB = '#FFC82E';
 const BANDS = ['#FF5A5A', '#FF9B3D', '#FFD23F', '#4CD97B', '#3FA9F5', '#7C6BFF', '#C45BE8'];
@@ -69,43 +68,41 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
-    const x0 = me.x, dir = Math.sign(end.x - x0) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;
+    const x0 = me.x, y0 = me.y, dir = Math.sign(end.x - x0) || 1, arm = dir > 0 ? 'R' : 'L', key = 'arm' + arm;
     // Beside it the way it's going, or as far that way as the surface goes.
-    const q0 = start?.geom(), half = (BIG[0] / 2 + 1) * s, want = x0 + dir * 13 * s, stood = placeOn(start, x0, me.y);
-    const off = !q0 || q0.at || q0.x2 - q0.x1 < 2 * half ? 0 : clamp(want, Math.min(x0, q0.x1 + half), Math.max(x0, q0.x2 - half)) - x0;
-    const sill = () => (start && !start.geom() ? null : { x: stood().x + off, y: stood().y, s });
+    const q0 = start?.geom(), half = (BIG[0] / 2 + 1) * s, want = x0 + dir * 13 * s;
+    const doorX = !q0 || q0.at || q0.x2 - q0.x1 < 2 * half ? x0 : clamp(want, Math.min(x0, q0.x1 + half), Math.max(x0, q0.x2 - half));
+    const sill = q0 ? () => { const q = start.geom(); return q && { x: q.x1 + doorX - q0.x1, y: q.y, s }; } : () => ({ x: doorX, y: y0, s });
     const s1 = spotScale(me, spot);
     let brush = null;
     // Out of sight it's already where it's going, wherever that is just now.
     const there = (ms, each = () => {}) => animate(ms, g, t => { const q = goalOrShow(me, spot); if (q) { end = q; me.x = q.x; me.y = q.y; } each(t); });
     const flick = (x, y, u) => fx.emit({ kind: 'square', x, y, vx: rand(-7, 7) * u, vy: rand(-6, 3) * u, g: 20 * u, life: 260, size: 0.55, color: Math.random() < 0.7 ? RED : KNOB, fade: 0.9 });
     try {
+      // A few big strokes.
+      p.eyes = dir > 0 ? 'right' : 'left';
+      brush = await takeBrush(g, arm);
+      brush.tip = { color: () => RED };
+      p.eyes = dir > 0 ? 'right' : 'left';
       const door = doorProp(me, BIG, sill);
-      await settingOff(g, start, stood, async g => {
-        // A few big strokes.
-        p.eyes = dir > 0 ? 'right' : 'left';
-        brush = await takeBrush(g, arm);
-        brush.tip = { color: () => RED };
-        p.eyes = dir > 0 ? 'right' : 'left';
-        await animate(880, g, t => {
-          door.drawn = t * 1.02;
-          const band = t * 5 % 1;
-          p[key] = band < 0.5 ? 'up' : 'hold';
-          brush.angle = dir * lerp(0.3, 1.7, band);
-          if (Math.random() < 0.4) flick(me.x + off + (t - 0.5) * BIG[0] * s, me.y - (1 - band) * BIG[1] * s, s);
-        });
-        fx.star(me.x + off + 4 * s, me.y - 8 * s, 420, { color: KNOB });
-        await animate(200, g, t => { door.open = easeOut(t); });
-        // In it goes.
-        props.delete(brush); brush = null;
-        p[key] = 'side';
-        const small = Math.max(1, Math.round(s * 0.6));
-        await animate(480, g, t => {
-          me.x = stood().x + off * easeInOut(Math.min(1, t * 1.5));
-          p.legs = Math.floor(t * 6) % 2 ? 'walkA' : 'walkB';
-          me.s = Math.round(lerp(s, small, clamp((t - 0.45) / 0.45, 0, 1)));
-          me.alpha = clamp((1 - t) / 0.2, 0, 1);
-        });
+      await animate(880, g, t => {
+        door.drawn = t * 1.02;
+        const band = t * 5 % 1;
+        p[key] = band < 0.5 ? 'up' : 'hold';
+        brush.angle = dir * lerp(0.3, 1.7, band);
+        if (Math.random() < 0.4) flick(doorX + (t - 0.5) * BIG[0] * s, me.y - (1 - band) * BIG[1] * s, s);
+      });
+      fx.star(doorX + 4 * s, me.y - 8 * s, 420, { color: KNOB });
+      await animate(200, g, t => { door.open = easeOut(t); });
+      // In it goes.
+      props.delete(brush); brush = null;
+      p[key] = 'side';
+      const small = Math.max(1, Math.round(s * 0.6));
+      await animate(480, g, t => {
+        me.x = lerp(x0, doorX, easeInOut(Math.min(1, t * 1.5)));
+        p.legs = Math.floor(t * 6) % 2 ? 'walkA' : 'walkB';
+        me.s = Math.round(lerp(s, small, clamp((t - 0.45) / 0.45, 0, 1)));
+        me.alpha = clamp((1 - t) / 0.2, 0, 1);
       });
       me.alpha = 0; p.legs = 'stand'; door.front = true; me.s = s1;
       await there(170, t => { door.open = 1 - t; });
@@ -160,10 +157,10 @@ export default {
       me.alpha = 1; me.s = s1;
       pulse(me, 'stretch');
       for (let i = 0; i < 5; i++) fx.star(end.x + rand(-9, 9) * s1, end.y - rand(3, 17) * s1, 460, { color: BANDS[i] });
-      const last = onSpot(g, spot);
-      await animate(300, last, t => { end = spotPoint(me, spot) || end; big.open = 1 - t; });
+      const follow = () => { end = spotPoint(me, spot) || end; me.x = end.x; me.y = end.y; };
+      await animate(300, g, t => { follow(); big.open = 1 - t; });
       big.open = 0;
-      await animate(420, last, t => { end = spotPoint(me, spot) || end; big.run = t; });
+      await animate(420, g, t => { follow(); big.run = t; });
       props.delete(big);
     } finally {
       for (const q of [...props]) if (q.owner === me && (q.kind === 'door' || q === brush)) props.delete(q);
@@ -173,6 +170,6 @@ export default {
       if (p.variant === 'nobrush') p.variant = null;
     }
     setShape(me, 'normal', 'front');
-    await wait(150, onSpot(g, spot));
+    await wait(150, g);
   },
 };

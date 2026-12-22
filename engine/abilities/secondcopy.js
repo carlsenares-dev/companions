@@ -5,7 +5,7 @@
 //
 // The copy is only a drawing (drawCopy). Where there's no room beside Foldi, it stands on its head.
 
-import { env, wait, animate, lerp, clockNow, isCurrent, easeInOut, rand } from '../core.js';
+import { env, wait, animate, lerp, clamp, clockNow, isCurrent, easeInOut, rand } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -15,7 +15,6 @@ import * as fx from '../particles.js';
 import { drawCopy } from './superposition.js';
 import { roomBeside } from './roombeside.js';
 import { restingX } from './anybody.js';
-import { footing } from './footing.js';
 
 const APART = 15;                                      // from the middle of the one to that of the other (its pixels)
 const NAME = '(2)', PAPER = '#FFFDF6', EDGE = '#CDBFA3', INK = '#3A3A44';
@@ -39,7 +38,7 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    const base = baseOf(me.anchor), s = me.s, own = footing(me), room = roomBeside(me, 13, { gap: APART - 12.5 }), side = room?.side ?? 1;
+    const base = baseOf(me.anchor), s = me.s, x = me.x, room = roomBeside(me, 13, { gap: APART - 12.5 }), side = room?.side ?? 1;
     const tall = me.shapes.normal.bh + me.shapes.normal.leg - (room ? 0 : 1);
     // The other one: how far out of Foldi it has come (k), its eyes and arms, a hop; swapped once they've changed
     // places (Foldi itself stands where the copy was). The label: on Foldi (0) or on the other (1), or on its way.
@@ -111,8 +110,12 @@ export default {
       // Who was who? It hangs in the air between them, and one of them is Foldi.
       two.label = 0.5; two.turn = 0;
       if (room) {
+        const q = base.geom();
         two.swapped = true;
-        own.by(side * APART * s);
+        me.moving = true;
+        me.x = q ? clamp(x + side * APART * s, q.x1, q.x2) : me.x;
+        if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+        me.moving = false;
         p.eyes = back; two.pose.eyes = at;
       } else { p.eyes = 'up'; two.pose.eyes = 'down'; }
       const t0 = clockNow();
@@ -152,8 +155,9 @@ export default {
     } finally {
       props.delete(copy); props.delete(label);
       if (isCurrent(g)) {
-        me.jump = 0;
-        own.by(restingX(me, base, me.x) - own.at().x);
+        me.jump = 0; me.moving = false;
+        const q = base.geom();
+        if (q && me.anchor) { me.x = restingX(me, base, me.x); me.anchor = { ...me.anchor, dx: me.x - q.x1 }; }
         Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center', variant: null });
         setShape(me, 'normal', 'front');
       }

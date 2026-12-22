@@ -110,7 +110,7 @@ await part('one that may be a skin', async () => {
   await until(() => focusOn('made:yes'), 'the question');
   check('it asks', one('.answer').textContent, one('.answer').textContent.includes(STRINGS['made.ask']) && !focusOn('made:choose').classList.contains('primary'));
   await press(focusOn('made:no'), () => !one('.answer'));
-  check('No: the question goes, nothing came', all('.answer').length, focusOn('made:choose').classList.contains('primary') && document.activeElement === focusOn('made:choose'));
+  check('No: the question goes, nothing came', all('.answer').length, !all('.answer').length && document.activeElement === focusOn('made:choose'));
   drop(one('.main'), await signed('drawing.png'));
   await until(() => focusOn('made:yes'), 'the question');
   const [id] = await comes(() => { focusOn('made:yes').focus(); focusOn('made:yes').click(); });
@@ -317,9 +317,11 @@ await part('deleting it', async () => {
 
 await part('two deletes', async () => {
   const [kim] = await comes(async () => choose('new', await skin('courier', 'Kim.png')));
-  await press(focusOn('made:delete'), () => undoOf(kim));
+  // (Each takes as long as it takes: its file goes first.)
+  const goes = async id => { focusOn('made:delete').click(); await until(() => undoOf(id), 'it to go'); };
+  await goes(kim);
   await press(focusOn(`roster:${nova}`), () => title() === 'Nova');
-  await press(focusOn('made:delete'), () => undoOf(nova));
+  await goes(nova);
   const rows = all('.deleted').map(row => row.firstElementChild.textContent);
   check('each has its own Undo, in its place', rows.join(', '), rows.join() === 'Nova was deleted,Kim was deleted' && one('.deleted').closest('.group') === one('.list .group'));
   // (Coming back takes as long as it takes: its picture is read again.)
