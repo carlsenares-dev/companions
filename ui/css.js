@@ -95,10 +95,15 @@ const rules = String.raw`
 & .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
 & .search input::placeholder { color: var(--dim); }
 & .search .count { color: var(--dim); }
-& .side-tools { display: flex; gap: 6px; margin-right: 4px; flex: none; }
-& .side-tools .filter { flex: 1; flex-wrap: nowrap; }
+/* (rows or pictures is beside the filter, as wide as it needs to be: 9999 to 1. Without room for both, in longer
+   languages or with more companions, it has a line of its own and fills that.) */
+& .side-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-right: 4px; flex: none; }
+& .side-tools .filter { flex: 9999 1 auto; }
+& .side-tools .icons { flex: 1 1 auto; }
 & .side-tools .seg { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 & .side-tools .seg button { padding: 5px 7px; }
+& .side-tools .filter button { padding: 5px 4px; }   /* (they share what room is left) */
+& .side-tools .icons button { flex: 1 0 auto; }
 & .appentry { width: calc(100% - 4px); display: flex; align-items: center; gap: 12px; padding: 9px 12px; text-align: left; border: 0; border-radius: 12px; color: var(--muted); background: transparent; }
 & .appentry:hover { background: var(--hover); }
 & .appentry > span { min-width: 0; }
@@ -145,10 +150,10 @@ const rules = String.raw`
 /* in the place of one that was just deleted, with its Undo */
 & .row.deleted { min-height: var(--row); gap: 10px; padding: 4px 6px 4px 12px; }
 & .row.deleted:hover { background: none; }
-& .row.deleted .name { flex: 1; color: var(--muted); font-size: 12.5px; white-space: normal; }
+& .row.deleted .name { flex: 1; color: var(--muted); font-size: 12.5px; white-space: normal; overflow-wrap: break-word; }
 & .tiles .deleted { grid-column: 1 / -1; }
 & .empty { color: var(--muted); padding: 10px; }
-& .empty p { margin: 0 0 10px; }
+& .empty p { margin: 0 0 10px; overflow-wrap: break-word; }
 
 /* the page */
 & .main { min-height: 0; overflow: auto; background: var(--page); border-top-left-radius: 18px; box-shadow: inset 1px 1px 0 var(--line);
@@ -227,16 +232,18 @@ const rules = String.raw`
 & .chute.on { color: var(--acc-text); background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .strip .show { margin-left: 6px; }
 
-/* actions: a switch, the name and Show me, in one or two columns */
-& .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-& .acts.one { grid-template-columns: 1fr; }
-& .act { position: relative; display: flex; align-items: center; gap: 11px; min-height: var(--act); padding: 5px 8px 5px 11px; border-radius: 11px; background: var(--well); min-width: 0; }
-& .act.wide { grid-column: 1 / -1; }
+/* actions: a switch, the name and Show me, in one or two columns. (No grid: beside a scroll bar that takes room, WebKit
+   leaves a grid's rows as high as they were without it, and a name that takes another line sticks out of its row.) */
+& .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+& .act { position: relative; flex: 0 0 calc(50% - 3px); display: flex; align-items: center; gap: 11px; min-height: var(--act); padding: 5px 8px 5px 11px; border-radius: 11px; background: var(--well); min-width: 0; }
+& .act.wide, & .acts.one .act { flex-basis: 100%; }
 & .act-text { flex: 1; min-width: 0; }
 & .act-label { font-size: 13.5px; overflow-wrap: break-word; }
 & .act.off .act-label { color: var(--muted); }
 & .act-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
-& .tag { margin-right: 7px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent); white-space: nowrap; }
+/* (it takes more lines when a name is too long for one, each with round corners) */
+& .tag { margin-right: 7px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow-wrap: break-word; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 & .always-dot { width: 34px; display: grid; place-items: center; flex: none; }
 & .always-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
 & .acts.resting .sw { opacity: .45; }
@@ -255,8 +262,8 @@ const rules = String.raw`
 & .card:has(.pop) { z-index: 30; }
 & .pop-title { font-size: 13px; font-weight: 650; }
 & .foes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-& .foe { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 7px; border: 0; border-radius: 11px; font-size: 12.5px; color: var(--ink); background: var(--pop-well); min-width: 0; }
-& .foe > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+& .foe { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px 7px; border: 0; border-radius: 11px; font-size: 12.5px; color: var(--ink); background: var(--pop-well); min-width: 0; }
+& .foe > span:last-child, & .chip { max-width: 100%; overflow-wrap: anywhere; }   /* (all of a name: it stands nowhere else here) */
 & .foe:hover { background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .foe-pic { height: 32px; display: grid; place-items: end center; font-size: 18px; font-weight: 700; color: var(--acc-text); }
 &[data-density="compact"] .foe-pic { height: 26px; }
@@ -334,7 +341,7 @@ const rules = String.raw`
 @container menu (min-width: 700px) and (max-width: 900px) {
   & .index button { padding: 5px 9px; }
   & .index button .n { display: none; }
-  & .acts { grid-template-columns: 1fr; }
+  & .act { flex-basis: 100%; }
   & .tune .seg, & .tune .hint { grid-column: 2 / 4; }
   & .tune .seg button, & .look-body > .seg button { padding: 5px 8px; }
   & .tune .hint { margin-top: -6px; }
@@ -373,7 +380,7 @@ const rules = String.raw`
   & .card { padding: 12px 12px 14px; }
   & .look-row { grid-template-columns: 1fr; gap: 8px; }
   & .look-label { padding-top: 0; }
-  & .acts { grid-template-columns: 1fr; }
+  & .act { flex-basis: 100%; }
   & .act.wide { flex-wrap: wrap; }
   & .act.wide .shows { margin-left: 45px; max-width: none; }
   & .pop { width: auto; left: 6px; }
