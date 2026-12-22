@@ -13,7 +13,7 @@
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { browserHere } from '../web/test/browser.mjs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,8 +26,7 @@ const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'm
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
-const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(path => path && existsSync(path));
+const CHROME = browserHere();
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 // A browser whose page is asked over a pipe (Chrome's DevTools protocol, messages end with a zero).

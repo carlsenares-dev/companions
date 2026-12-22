@@ -37,8 +37,9 @@ const grid = new Uint8Array(N * N);   // 1: seen now, 2: in a gap, or it took cl
 //   floor   below this nothing of it was painted (dug into the ground)
 //   reach   further out than so many squares nothing of it was painted
 // `was`: what this gave for the frame before; it stays put while all of the above but `lift` and `reach` is the same. Gives
-// { ...place, parts, took }: `parts` are rectangles [left, top, right, bottom] in squares from (x, y), before it's
-// turned, `took` when each cell last took clicks by itself: seen, or in a gap between two that were.
+// { ...place, parts, took, block, needed }: `parts` are rectangles [left, top, right, bottom] in squares from (x, y),
+// before it's turned, `took` when each cell last took clicks by itself: seen, or in a gap between two that were,
+// `block` how many cells to a side the parts are made of, and `needed` when it last had to be that many.
 export function clickable(px, look, now, place, was) {
   const { x, y, lift, s, rot, pivot, floor, reach } = place, cos = Math.cos(rot), sin = Math.sin(rot), high = (Math.abs(cos) + Math.abs(sin)) * s / 2;
   const stays = was && ['x', 'y', 's', 'rot', 'pivot', 'floor'].every(key => was[key] === place[key]), took = stays ? was.took : new Map();
@@ -63,11 +64,17 @@ export function clickable(px, look, now, place, was) {
     if (grid[at]) continue;
     if (!(now >= then && now - then < HOLD)) took.delete(at); else if (nearSeen(at)) mark(at, 2);
   }
-  let parts;
-  for (const n of BLOCKS) { parts = rectangles(i0, i1, j0, j1, n); if (parts.length <= MOST) break; }
+  let parts, block, needed = now;
+  for (block of BLOCKS) { parts = rectangles(i0, i1, j0, j1, block); if (parts.length <= MOST) break; }
+  // Larger blocks stay as long as a cell does, where they do for this picture as well: with a piece that comes and goes,
+  // what is taken around all the others would change too.
+  if (stays && block < was.block && now >= was.needed && now - was.needed < HOLD) {
+    const larger = rectangles(i0, i1, j0, j1, was.block);
+    if (larger.length <= MOST) { parts = larger; ({ block, needed } = was); }
+  }
   if (parts.length > MOST) parts = parts.sort((a, b) => area(b) - area(a)).slice(0, MOST);   // (only a drawing in pieces far apart)
   for (let i = i0; i <= i1; i++) grid.fill(0, i * N + j0, i * N + j1 + 1);
-  return { ...place, took, parts };
+  return { ...place, took, parts, block, needed };
 }
 function nearSeen(at) {
   const i = Math.floor(at / N), j = at % N;

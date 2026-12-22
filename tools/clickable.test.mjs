@@ -444,6 +444,49 @@ test('a drawing in 25 pieces takes a click on each, in 24 parts at most', t => {
   t.diagnostic(`${((performance.now() - start) / 50).toFixed(2)} ms to draw it once`);
 });
 
+test('in 25 pieces of which one comes and goes, the others keep where they take clicks', () => {
+  // (With 24 of them small cells would do, with 25 they don't.)
+  const dots = {};
+  for (let r = 0; r < 48; r += 10) for (let c = 0; c < 48; c += 10) dots[`${c},${r}`] = 'K';
+  const all = rows(48, 48, dots), less = rows(48, 48, { ...dots, '40,40': 'z' });
+  const me = one(clean(drawn(all, { variants: { less: { art: less } }, cycle: { variants: ['', 'less'], every: 1000 } })));
+  // Every square around it that is more than 9 from the piece that comes and goes: whether it takes a click.
+  const around = Array.from({ length: 60 * 60 }, (_, i) => [i % 60 - 30, Math.floor(i / 60) - 54]).filter(([c, r]) => Math.max(Math.abs(c - 16), Math.abs(r + 8)) > 9);
+  const others = () => around.map(([c, r]) => +takes(me, { x: me.hit.x + (c + 0.5) * me.hit.s, y: me.hit.y + (r + 0.5) * me.hit.s })).join('');
+  const shown = new Set(), kept = new Set();
+  for (let i = 0; i < 150; i++) { now += 200; const seen = draw(me); shown.add(seen.length); if (i > 10) kept.add(others()); }
+  assert.deepEqual([...shown].sort((a, b) => a - b), [24, 25], 'one comes and goes');
+  assert.equal(kept.size, 1, 'the others stay as they are');
+  // Once the piece stays away, it takes 12 seconds until small cells do again.
+  me.pose.variant = 'less';
+  draw(me);
+  const coarse = me.hit.block;
+  for (let i = 0; i < 65; i++) { now += 200; draw(me); }
+  assert.ok(coarse > 1 && me.hit.block === 1, `${coarse} cells to a side, then ${me.hit.block}`);
+});
+
+test('the larger cells of the look before are not kept where they would be too many', () => {
+  // Nine times the same picture, 24 squares apart across and 32 down: small squares that need cells of 8 x 8 at first, then
+  // blocks of 3 x 17 with one square beside them, 18 rectangles in small cells and 27 in large ones.
+  const motif = (x, y, first) => {
+    const col = Math.floor(x / 24), row = Math.floor(y / 32), c = x % 24, r = y % 32;
+    if (col > 2 || row > 2 || (first && col === 2 && row === 2)) return '.';
+    return (first ? (c === 0 && (r === 0 || r === 16)) || (r === 8 && (c === 2 || c === 12)) : (c <= 2 && r <= 16) || (c === 12 && r === 8)) ? 'K' : '.';
+  };
+  const picture = first => {
+    const patch = (x, y) => Array.from({ length: 48 }, (_, r) => Array.from({ length: 48 }, (_, c) => motif(x + c, y + r, first)).join(''));
+    return { art: patch(0, 0), behind: [[48, 0, patch(48, 0)], [0, 48, patch(0, 48)], [48, 48, patch(48, 48)]] };
+  };
+  const { art, behind } = picture(true), { design } = cleanDesign(drawn(art, { behind, variants: { other: picture(false) } }), { made: true });
+  const me = one(design);
+  assert.equal(lost(me, draw(me)), 0);
+  const before = me.hit.block;
+  me.pose.variant = 'other';
+  now += 100;
+  const seen = draw(me);
+  assert.deepEqual([before, me.hit.block, seen.length, lost(me, seen)], [4, 1, 468, 0]);
+});
+
 test('in more than 24 pieces so far apart that no larger cells help, the largest take clicks', () => {
   // Like a chessboard of 8 x 8 squares, one square seen in the middle of each dark field: 18 in its drawing, 6 on either side of it.
   const board = w => Object.fromEntries(Array.from({ length: 6 }, (_, r) => Array.from({ length: w }, (_, c) => c).filter(c => c % 16 === (r % 2) * 8 + 4).map(c => [`${c},${r * 8 + 4}`, 'K'])).flat());

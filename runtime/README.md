@@ -549,7 +549,8 @@ its drawing says: a companion somebody made never blocks clicks on what is under
 `engine/clickable.js` works that out for each frame from the squares it was drawn with (those at least a
 quarter opaque), in cells of 2 x 2 squares: at most 24 rectangles, usually about five. A drawing that
 would need more (a large X) gets cells of 4 x 4 squares, or of 8 x 8, so that all of it that can be seen
-still takes clicks, and up to three or seven squares more beside it. `drawCompanion` keeps them in
+still takes clicks, and up to three or seven squares more beside it; it goes back to smaller ones once they
+would have done for 12 seconds. `drawCompanion` keeps them in
 `me.hit`, turned as it is. `runtime.input` asks them for the companion under a press, the one in front
 first, and a `down` returns its id (or false); `hitRegions` sends the same parts to a host that has to
 know beforehand. `me.bbox`, the box around all of its body, is for everything else (particles, where a
@@ -572,6 +573,8 @@ Known limits:
   of those boxes too, where nothing of it is.
 - An edge that stays away for longer than 12 seconds, or swings further than 8 squares from everything that can be
   seen, does switch under a still pointer each time it goes and comes back. (None of ours does.)
+- The check of a design looks at its drawing from the front. One that is see-through from the side, or in a picture of its
+  idle animation, passes and can't be seen then; it takes no clicks either.
 - Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
   clicks for up to 12 seconds.
 - What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
