@@ -64,7 +64,11 @@ const takes = (me, { x, y }) => takesClick(me.hit, x, y);
 const blockOf = me => [4, 2, 1].find(n => me.hit.parts.every(part => part.every(v => v % (2 * n) === 0)));
 // How far a click may be from what is seen: ROOM beside it, or in the middle of a gap of 8 squares between two parts
 // (of 12 pixels, for small ones) and just as much beside that; further by the rest of a larger block.
-const within = me => Math.max(4 * me.s, 6) + ROOM + 0.01 + (2 * blockOf(me) - 2) * Math.SQRT2 * me.s;
+const within = me => gap(me) + besides(me);
+const gap = me => Math.max(4 * me.s, 6), besides = me => ROOM + 0.01 + (2 * blockOf(me) - 2) * Math.SQRT2 * me.s;
+// Where many small parts lie side by side and one above the other, a gap can be closed along the columns between two that
+// were closed along the rows: as far from what is seen down as across.
+const amongMany = me => gap(me) * Math.SQRT2 + besides(me);
 // Points in and around it: anywhere in a box well over all of it, and at the edges of what it says it takes.
 function* points(me, seen, random, n) {
   const box = me.bbox, w = box.r - box.l + 80, h = box.b - box.t + 80;
@@ -128,9 +132,9 @@ test('drawings that show almost nothing block no clicks', () => {
 test('nor do those with something far out, and those made by chance', () => {
   const random = randomFrom(11), far = [...FAR_OUT.map(([what, more, skins]) => [what, clean(plain({ more: { art: art(48, 48), ...more }, ...(skins && { skins }) }))]), ['resized with care', clean(CAREFUL)], ['the tallest', clean(tallest())], ['with every field', clean(FULL)]];
   let tried = 0, taken = 0;
-  const check = (what, design) => {
+  const check = (what, design, byChance = false) => {
     for (const me of every(design, { skins: Object.keys(design.skins || {}).slice(0, 2).concat('original') })) {
-      const seen = draw(me), got = blocked(me, seen, random, { n: 25 });
+      const seen = draw(me), got = blocked(me, seen, random, { n: 25, ...(byChance && { limit: amongMany(me) }) });
       assert.deepEqual(got.wrong, [], `${what}: turned ${me.rot}, size ${me.s}, ${me.view} ${me.face}`);
       tried++; taken += got.taken;
     }
@@ -139,7 +143,7 @@ test('nor do those with something far out, and those made by chance', () => {
   for (let seed = START; seed < START + CHANCE; seed++) {
     let design;
     try { design = clean(randomDesign(seed)); } catch { continue; }                  // (nothing left of it: no design)
-    check(`made by chance ${seed}`, design);
+    check(`made by chance ${seed}`, design, true);
   }
   assert.ok(taken > tried, `${taken} clicks taken in ${tried} frames`);
 });

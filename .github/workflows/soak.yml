@@ -86,6 +86,11 @@ jobs:
             run: MADE_HOST=desktop MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
           - name: Where they take clicks
             run: CLICKS=600 CLICKS_START="${SEED}001" node --test tools/clickable.test.mjs
+          # (The same every time, whatever the seed: all the strange drawings, and 3000 made by chance.)
+          - name: Strange drawings
+            run: SWEEP=100000 node --test tools/design-sweep.test.mjs
+          - name: The check of a drawing, from outside
+            run: SWEEP=3000 node --test tools/design-check-outside.test.mjs
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

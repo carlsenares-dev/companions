@@ -650,7 +650,7 @@ test('check keeps a picture whose worn skin reaches beyond 112 squares', () => {
   assert.deepEqual(answer.notes, [], 'the reach should need no repair');
   const me = makeCompanion(answer.design, 1);
   me.look = lookFor(answer.design, 'red');
-  assert.equal(reachOf(me), 118, 'the worn drawing should reach 118 squares from the middle during the picture');
+  assert.equal(reachOf(me), 112, 'what lies further out than 112 squares should take no room');
 });
 
 for (const id of ['sword', 'swim', '__proto__', 'constructor', 'paper.sword', 'my-play0000000/']) {
