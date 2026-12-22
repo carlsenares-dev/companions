@@ -25,14 +25,17 @@ export function programOf(app) {
   return path.join(bundle, 'Contents/MacOS', value('CFBundleExecutable'));
 }
 
-// `settings`: what its settings.json holds at the start (none: a first start). `env`: more switches.
+// `settings`: what its settings.json holds at the start (none: a first start). `made`: companions somebody made that are
+// there at the start ([{ id, file }]). `env`: more switches.
 // `start`: 2 for the second start in the same folder, with what the first one left there; each has a log
 // and commands of its own.
-export function startApp({ program, folder, settings = null, env = {}, flags = 'log,awake', start = 1 }) {
+export function startApp({ program, folder, settings = null, made = [], env = {}, flags = 'log,awake', start = 1 }) {
   const own = name => path.join(folder, start > 1 ? name.replace(/(?=\.|$)/, `-${start}`) : name);
   const config = path.join(folder, 'settings'), logFile = own('app.log'), commands = own('commands');
   fs.mkdirSync(config, { recursive: true });
   if (settings) fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ version: 1, values: settings }));
+  if (made.length) fs.mkdirSync(path.join(config, 'made'), { recursive: true });
+  for (const { id, file } of made) fs.copyFileSync(file, path.join(config, 'made', `${id}.json`));
   fs.writeFileSync(commands, '');
   const before = process.platform === 'darwin' ? new Set(webkit().map(p => p.pid)) : null;
   const output = fs.openSync(own('output.txt'), 'w');

@@ -48,9 +48,13 @@ export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
   }
 }
 
-export function bounds(px) {
+export function bounds(px, counts = () => true) {
   let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
-  for (const [c, r] of px) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
+  for (const q of px) {
+    const [c, r] = q;
+    if ((c >= c0 && c <= c1 && r >= r0 && r <= r1) || !counts(q)) continue;
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
+  }
   return { c0, c1, r0, r1 };
 }
 

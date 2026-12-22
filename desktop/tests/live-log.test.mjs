@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
-import { programOf, seconds } from './live/app.mjs';
-import { allDesigns, castOf, madeIn, writeSkin } from './live/cast.mjs';
+import { Log, absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restedFor, savedAfter, settled, shareOf, showMeResult, toPage, topsOf } from './live/log.mjs';
+import { programOf, seconds, startApp } from './live/app.mjs';
+import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
 import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
 import { readMade, writeMade } from '../../engine/made-file.js';
 import { applyPlan } from '../../engine/plans.js';
@@ -125,6 +125,35 @@ test('declined: no room, and it stayed where it was', () => {
   for (const other of [{ played: true, reason: null }, { reason: null }, { reason: 'paused' }, { setOff: true }, { answered: false, played: null }]) assert.equal(declined({ ...r, ...other }), false);
 });
 
+// ---------- clicks ----------
+test('how long one has rested: since it last was anywhere else, on its way, busy or paused', () => {
+  const rested = (...lines) => restedFor(lines.map(([t, c, more]) => where(t, c && bit(c), more)), 'bit');
+  assert.equal(rested([0, {}], [1000, {}], [14000, {}]), 14000);
+  for (const other of [{ x: 501 }, { y: 299 }, { moving: true, on: null }, { held: true }, { idle: false }]) assert.equal(rested([0, {}], [1000, other], [2000, {}], [5000, {}]), 3000, JSON.stringify(other));
+  assert.equal(rested([0, {}], [1000, {}, { paused: true }], [2000, {}], [5000, {}]), 3000);
+  assert.equal(rested([0, {}], [5000, { idle: false }]), 0);
+  assert.equal(restedFor([], 'bit'), 0);
+  assert.equal(restedFor([where(0, bit()), where(9000, bit(), { companions: [] })], 'bit'), 0);
+});
+
+test('what is at a point by the log: in one of the parts, not only in the box around them', () => {
+  const part = (left, top, right, bottom) => ({ left, top, right, bottom });
+  const regions = { kind: 'regions', overlay: 'overlay-0', by_id: { bit: [part(100, 100, 120, 120), part(180, 100, 200, 120)], byte: [part(110, 110, 130, 130)] } };
+  assert.deepEqual(drawnAt(regions, { x: 185, y: 119 }), { ids: ['bit'], text: 'by the log a part of bit is there' });
+  assert.equal(drawnAt(regions, { x: 115, y: 115 }).text, 'by the log a part of bit and one of byte is there');
+  assert.deepEqual(drawnAt(regions, { x: 150, y: 110 }), { ids: [], text: 'by the log nothing of anyone is there (bit has 2 parts, 30 away, byte has 1 part, 21 away)' });
+  assert.deepEqual([drawnAt(regions, { x: 199, y: 100 }).ids, drawnAt(regions, { x: 200, y: 100 }).ids], [['bit'], []], 'its last pixel, and the one after it');
+  assert.match(drawnAt(null, { x: 1, y: 1 }).text, /nobody takes clicks anywhere/);
+});
+
+test('who got a press: whoever was taken hold of or clicked, or nobody of those on the page it came to', () => {
+  const down = hit => ({ kind: 'pointer', type: 'down', hit }), hold = { kind: 'capture', active: true, companion: 'bit' }, go = { kind: 'capture', active: false, companion: null };
+  assert.deepEqual(pressedIn([down(true), hold, { kind: 'pointer', type: 'up' }, { kind: 'click', id: 'bit' }, go]), { ids: ['bit'], clicked: ['bit'], lost: false });
+  assert.deepEqual(pressedIn([down(true), hold, go]), { ids: ['bit'], clicked: [], lost: false }, 'picked up');
+  assert.deepEqual(pressedIn([down(false)]), { ids: [], clicked: [], lost: true });
+  assert.deepEqual(pressedIn([{ kind: 'pointer', type: 'move' }, { kind: 'accept', accepting: true }]), { ids: [], clicked: [], lost: false });
+});
+
 // ---------- a companion somebody made ----------
 test('one somebody made: its name and its looks', () => {
   const nova = { name: 'Nova', looks: 'a1' };
@@ -166,6 +195,13 @@ test("a skin's file, and the companion's file that comes of it, have the same lo
   const other = applyPlan(readMade(text, { id }).design), [letter] = Object.keys(other.body.palette);
   other.body.palette[letter] = '#123456';
   assert.notEqual(looksOf(other, writeMade), skin.looks);
+});
+
+test('the app starts with the companions somebody made that it is given', async t => {
+  // (Node in place of the app: it has nothing to do and ends at once.)
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'live-made-')), app = startApp({ program: process.execPath, folder, made: [CORNERS, RIBBONS] });
+  t.after(async () => { await app.end(); fs.rmSync(folder, { recursive: true, maxRetries: 5, retryDelay: 200 }); });
+  assert.deepEqual(app.made().map(c => [c.id, c.name, c.problem]), [[CORNERS.id, 'Corners', undefined], [RIBBONS.id, 'Ribbons', undefined]]);
 });
 
 test('a window in desktop units is found in the page\'s pixels', () => {

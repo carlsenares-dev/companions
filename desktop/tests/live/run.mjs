@@ -7,11 +7,11 @@
 // never asks to move to Applications and never meets a copy of Companions someone uses. It gets
 // settings, a log and test commands of its own too (app.mjs).
 //
-// This opens and closes windows, makes one full screen and takes the keyboard focus for a few
+// This opens and closes windows, makes one full screen, takes the keyboard focus and moves the pointer for a few
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, windows, screen, travel, life, rest. Each starts the app afresh (made:
+// Parts (--only): start, made, unseen, windows, screen, travel, clicks, life, rest. Each starts the app afresh (made:
 // four times, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { programOf, startApp } from './app.mjs';
-import { allDesigns, castOf, designOf, writeSkin } from './cast.mjs';
+import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
 import { openHelper } from './windows.mjs';
 import { look, take } from './picture.mjs';
@@ -32,7 +32,7 @@ const stop = why => { console.error(why); process.exit(2); };
 const system = process.platform === 'darwin' ? 'macOS' : 'Windows', GITHUB = Boolean(process.env.GITHUB_ACTIONS);
 if (!arg('--app')) stop('Usage: node desktop/tests/live/run.mjs --app <the built app> [--out <folder>] [--only <parts>] [--all] --take-the-screen');
 if (!process.env.CI && !process.argv.includes('--take-the-screen')) {
-  stop('This opens windows, goes full screen and takes the focus for a few minutes. Add --take-the-screen to run it on this computer.');
+  stop('This opens windows, goes full screen, takes the focus and moves the pointer for a few minutes. Add --take-the-screen to run it on this computer.');
 }
 const only = arg('--only')?.split(',').map(s => s.trim()) ?? PARTS, unknown = only.filter(part => !PARTS.includes(part));
 if (unknown.length) stop(`No such part: ${unknown.join(', ')} (${PARTS.join(', ')})`);
@@ -79,7 +79,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), windows, screen, picture, tryPicture, only, note,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, screen, picture, tryPicture, only, note,
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },
