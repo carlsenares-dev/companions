@@ -61,6 +61,7 @@ const languages = {
 const starting = savedOnScreen();
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
+  weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
   options: { companions: starting, size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
@@ -139,6 +140,13 @@ windows.forEach(win => {
   });
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
+// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (The menu here has no card for the weather.)
+const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw');
+const offerThaw = () => { thaw.hidden = !snowing(); };
+on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
+on(thaw, 'click', () => runtime.setOptions({ weather: { kind: 'off' } }));
+runtime.on('change', offerThaw);
+offerThaw();
 
 
 // The preview starts Clawd on its search bar; hosts choose their own opening scene.

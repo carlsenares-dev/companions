@@ -37,7 +37,7 @@
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
 import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
-import { clearEyes, middles, namesOf, staysWith } from './paint.js';
+import { HERE, chosenPalette, clearEyes, namesOf } from './paint.js';
 import * as fx from './particles.js';
 
 export const SKINS = {
@@ -120,12 +120,6 @@ function readPalette(body) {
   return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep, around: [[main, Object.keys(colors)]], placed: new Map() };
 }
 
-// The same with a person's choice over it (paint.js). held: what stays because the person wants it to,
-// wanted: what takes the color only because of that.
-function chosenPalette(design, paint) {
-  const pal = paletteOf(design), { stays, held, wanted } = staysWith(design, pal.colors, pal.keep, paint);
-  return { ...pal, keep: stays, held, wanted, around: held.has(pal.main) && !pal.keep.has(pal.main) ? middles(design, pal.colors, pal.main) : pal.around, placed: new Map() };
-}
 // For the menu, what there is to choose: its colors by key, their names (Map(key -> name)), which keys its design keeps
 // as they are, and its main one.
 export function choicesOf(design) {
@@ -216,9 +210,10 @@ export function holdSkins(on) { heldAt = on ? 0 : null; }
 // ---------- a look: a design in a skin, ready to draw ----------
 const looks = new WeakMap();
 
-// paint: what a person chose to take a shared skin's color (paint.js).
+// paint: what a person chose to take a shared skin's color (paint.js). Where the code for that isn't here (yet), it's as
+// without a choice.
 export function lookFor(design, key = 'original', paint = null) {
-  if (paint && SKINS[key]?.color && Object.keys(paint).length) return chosenLook(design, key, paint);
+  if (HERE && paint && SKINS[key]?.color && Object.keys(paint).length) return chosenLook(design, key, paint);
   let byKey = looks.get(design);
   if (!byKey) looks.set(design, (byKey = new Map()));
   if (!byKey.has(key)) byKey.set(key, makeLook(design, key));
@@ -292,7 +287,7 @@ function makeLook(design, key, paint = null) {
   const own = design.skins?.[key];
   const drawn = own && (own.body || own.items) ? outfitOf(design, own) : null;
   const shared = SKINS[key] ? key : 'original';
-  const skin = SKINS[shared], pal = paint ? chosenPalette(design, paint) : paletteOf(design), main = pal.main, its = forBoth(own?.colors);
+  const skin = SKINS[shared], pal = paint ? chosenPalette(design, paletteOf(design), paint) : paletteOf(design), main = pal.main, its = forBoth(own?.colors);
   const colors = colorsIn(design, skin, pal, own);
   // (A player skin has its main color once more on its legs.)
   const names = design.plan === 'player' ? namesOf(design, pal.colors) : null, onLegs = names?.get(main)?.replace('top', 'legs');
@@ -337,13 +332,17 @@ function makeLook(design, key, paint = null) {
     return c;
   };
 
+  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
+  const plain = k => pal.keep.has(k) || !!features?.has(k);
+  // What a tag says, and the color it always has (`still`; null when the skin moves on it).
   const tags = new Map();
   const parse = tag => {
     let p = tags.get(tag);
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
       const k = tag.slice(1 + role.length), name = k === 'main' ? main : k;
-      p = { role, name, key: RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : name };   // (a right arm only its skin has)
+      const key = RIGHT_COLORS[k] && !Object.hasOwn(colors, k) ? RIGHT_COLORS[k] : name;   // (a right arm only its skin has)
+      p = { role, name, key, still: !kind || plain(key) ? staticColor(key, role) : null };
       tags.set(tag, p);
     }
     return p;
@@ -352,14 +351,12 @@ function makeLook(design, key, paint = null) {
   // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
   look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
-  // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
-  const plain = k => pal.keep.has(k) || !!features?.has(k);
   const painted = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
-    const { role, key: k } = parse(tag);
-    if (plain(k)) return staticColor(k, role);
+    const { role, key: k, still } = parse(tag);
+    if (still) return still;
     if (kind === 'rainbow') {
       const hue = (((c * 22 + r * 8 - now * 0.12) % 360) + 360) % 360;
       const base = isMain(k) ? 60 : Math.round((rainbowAt.get(k) ?? 0.6) * 100);

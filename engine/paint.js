@@ -14,18 +14,16 @@
 // A choice says something about every color the drawing had. One that isn't in it is new, the drawing is another
 // one by now: it does what the nearest one of its part does (the import blends close shades a little
 // differently each time), or else what its design says.
+//
+// The website brings this module only to a visitor who chose something, or who opens the menu (runtime/paint.js): its
+// script has web/paint-later.js in its place, with what skins.js and runtime/paint.js take from here.
 import { armDrawings, RIGHT_COLORS } from './arms.js';
 import { ALIKE, apart, farApart, lightness, toLab } from './color.js';
 
-const NEAR = 0.04;               // how close the nearest one has to be (OKLab: color.js)
-const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
+// Whether it's here: a stand-in says no.
+export const HERE = true;
 
-// A choice as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
-// belong to may come after it.
-export function checkPaint(paint) {
-  if (typeof paint !== 'object' || paint === null || Array.isArray(paint) || Object.keys(paint).length > MOST) return {};
-  return Object.fromEntries(Object.entries(paint).filter(([name, on]) => NAME.test(name) && (on === null || typeof on === 'boolean')));
-}
+const NEAR = 0.04;               // how close the nearest one has to be (OKLab: color.js)
 
 // ---------- parts and names ----------
 // The letters of its eyes: those that become others while they shut or look to a side, for eyes that are part of the
@@ -98,7 +96,7 @@ function saysOf(paint) {
 
 // The letters that stay as they are, with the choice over what the design says (keep: a Set of them), which of them do
 // because the person wants them to (held), and which take the color only because the person wants that (wanted).
-export function staysWith(design, colors, keep, paint) {
+function staysWith(design, colors, keep, paint) {
   const stays = new Set(keep), held = new Set(), wanted = new Set(), says = saysOf(paint);
   const hold = ch => { stays.add(ch); held.add(ch); }, want = ch => { if (stays.delete(ch)) wanted.add(ch); };
   for (const [ch, name] of namesOf(design, colors)) {
@@ -130,7 +128,7 @@ export function choose(names, paint, usual, changed, on) {
 // part: on its head what is on top of it (its hair or hat: around its face, dark hair would come out black in every
 // color), and on the others what it wears there most. The drawing alone decides that, so that a click on one color
 // never moves another's shade.
-export function middles(design, colors, main) {
+function middles(design, colors, main) {
   const its = partsOf(design), eye = eyesOf(design.body), { art, arms, legs, side, paint } = design.body, partOf = ch => (its ? its.of.get(ch) ?? limbPart(ch) ?? 'top' : '');
   const top = its && [art, side.art, side.left?.art ?? []].map(rows => rows.slice(0, 2)), much = {};
   for (const ch of [art, armDrawings(arms), legs?.art ?? []].flat(Infinity).join('')) if (colors[ch] && !eye.has(ch) && partOf(ch) !== 'head') much[ch] = (much[ch] || 0) + 1;
@@ -140,6 +138,13 @@ export function middles(design, colors, main) {
     const other = drawn.filter(ch => part !== partOf(main) || unlike(colors[ch], colors[main]) > ALIKE);
     return [(paint && other.find(ch => paint.includes(ch))) ?? other[0] ?? drawn[0] ?? letters[0], letters];
   });
+}
+
+// A design's palette in the shared skins (pal: skins.js) with a person's choice over it. held: what stays because the person
+// wants it to, wanted: what takes the color only because of that.
+export function chosenPalette(design, pal, paint) {
+  const { stays, held, wanted } = staysWith(design, pal.colors, pal.keep, paint);
+  return { ...pal, keep: stays, held, wanted, around: held.has(pal.main) && !pal.keep.has(pal.main) ? middles(design, pal.colors, pal.main) : pal.around, placed: new Map() };
 }
 
 // Eyes never take the color. With a choice there can be another color around them than the skin or the design counts

@@ -110,6 +110,17 @@ export async function redrawChecks(ride) {
       await settled();
       ok(JSON.stringify(spots(p)) === now, `a text got ${what}: a discovery says the same (${now} -> ${JSON.stringify(spots(p))})`);
     }
+    // A script can nest more elements in a text than a page's HTML has: that text has no line then, and all others are there.
+    const top = document.createElement('b'), others = () => [$('#title'), ...items(), $('#fixed')], those = spots(...others());
+    let within = top;
+    for (let i = 0; i < 3000; i++) within = within.appendChild(document.createElement('b'));
+    within.append('deep down');
+    p.replaceChildren(top);
+    for (const when of ['at once', 'after a discovery']) {
+      await null;
+      ok(!__t.of(p).length && JSON.stringify(spots(...others())) === JSON.stringify(those), `elements nested 3,000 deep in a text, ${when}: only its line goes`);
+      await settled();
+    }
     p.textContent = '';
     await null;
     ok(!__t.of(p).length, 'an empty text has no lines');

@@ -5,9 +5,25 @@ import { later } from './clock.js';
 
 let provider = null, current = { surfaces: [], occluders: [] };
 let geometry = new Map();
-const handles = new Map();
+// A surface has one handle for as long as anybody holds it (who sits where is compared by it), also when it was gone and
+// comes back. But nothing here holds one: over weeks a screen has any number of windows, and every scroll of a text can
+// give its lines new ids. What is left of those nobody holds any more is swept out now and then.
+const SWEEP = 500;
+const createHandles = () => ({ refs: new Map(), sweepAt: SWEEP });
+let handles = createHandles(), unders = createHandles();
+function handleOf(kept, id, make) {
+  const { refs } = kept, held = refs.get(id)?.deref();
+  if (held) return held;
+  const made = make();
+  refs.set(id, new WeakRef(made));
+  if (refs.size > kept.sweepAt) {
+    for (const [old, ref] of refs) if (!ref.deref()) refs.delete(old);
+    kept.sweepAt = 2 * refs.size + SWEEP;
+  }
+  return made;
+}
 export function initWorld(world) {
-  provider = world; handles.clear();
+  provider = world; handles = createHandles(); unders = createHandles();
   current = { surfaces: [], occluders: [] }; geometry.clear();
   refreshWorld();
 }
@@ -66,15 +82,18 @@ export function discoverLedges() {
   const list = [];
   for (const surface of current.surfaces || []) {
     if (surface.id === 'floor' || surface.riding) continue;  // occupied off-screen spots aren't destinations
-    let l = handles.get(surface.id);
-    if (!l) { l = { geom: () => geometry.get(surface.id) || null }; handles.set(surface.id, l); }
-    Object.assign(l, geometry.get(surface.id));
+    const { id } = surface, l = handleOf(handles, id, () => ({ geom: () => geometry.get(id) || null }));
+    Object.assign(l, geometry.get(id));
     list.push(l);
   }
   list.push(FLOOR);
   return list;
 }
 export const windowList = () => current.occluders || [];
+// The surfaces and the floor as the last refreshWorld() found them: { surfaces: [{ id, ownerId, kind, x1, x2, y, ... }], floor: { x1, x2, y } }.
+// For whoever looks through all of them whenever something changed and keeps none (the snow, engine/weather/): no handles are
+// made, so a surface that is gone is forgotten, and the host isn't asked for another snapshot.
+export const surfacesNow = () => ({ surfaces: (current.surfaces || []).filter(s => s.id !== 'floor' && !s.riding), floor: FLOOR.geom() });
 const zOf = ownerId => windowList().find(w => w.id === ownerId)?.z ?? -Infinity;
 // The floor is behind every window unless the host says what it lies on (a desktop taskbar).
 const zOfLedge = l => l === FLOOR ? (current.floor?.z ?? -Infinity) : zOf(l.ownerId);
@@ -159,16 +178,12 @@ export function pillWallX(pill, side, y) {
 // bottom, the underside of a line of text), each { id, ownerId, x1, x2, y, room, scale }: room is
 // the free height below it (see fits() in companion.js), scale as on a surface. Like ledges, the
 // handles keep their identity and look up the latest geometry (null once it's gone).
-const unders = new Map();
 export function discoverUndersides() {
   refreshWorld();
-  return (current.undersides || []).map(({ id, ownerId }) => {
-    if (!unders.has(id)) unders.set(id, { id, ownerId, kind: 'under', weight: 1, geom: () => {
-      const u = (current.undersides || []).find(q => q.id === id);
-      return u ? { ...u, s: u.s ?? u.scale } : null;
-    } });
-    return unders.get(id);
-  });
+  return (current.undersides || []).map(({ id, ownerId }) => handleOf(unders, id, () => ({ id, ownerId, kind: 'under', weight: 1, geom: () => {
+    const u = (current.undersides || []).find(q => q.id === id);
+    return u ? { ...u, s: u.s ?? u.scale } : null;
+  } })));
 }
 // What hangs at (x, y) under it shows: the point it hangs from, and its body below, aren't behind
 // a window in front of what it hangs from (visibleOn, upside down).

@@ -10,9 +10,14 @@ import { KINDS, kindOf } from '../../engine/made-file.js';
 import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
-export async function servePages() {
+// `instead`: { a file's path there: its text }, for a test that needs another one in its place.
+export async function servePages({ instead = {} } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
   execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  for (const [file, text] of Object.entries(instead)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
   const { csp } = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8')).app.security;
   const server = await serve({ root, csp: Object.entries(csp).map(([what, from]) => `${what} ${[].concat(from).join(' ')}`).join('; ') });
   return { base: server.base, close() { server.close(); fs.rmSync(root, { recursive: true, force: true }); } };

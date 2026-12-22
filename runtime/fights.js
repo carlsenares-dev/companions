@@ -9,12 +9,14 @@
 //   ready()   whether it's here. If not, it's sent for; after it couldn't be had, only once every AGAIN
 //   bring()   a promise: true once it's here, false when it can't be had (it never rejects)
 import { clockNow } from '../engine/clock.js';
+import { bringer } from './later.js';
 
 const AGAIN = 10 * 60000;                   // ms
 
 // source: engine/fights.js itself, or a function that brings it (a promise of it, or of null).
 export function createFights(source) {
-  let coming = null, failedAt = null;
+  let coming = false, failedAt = null;
+  const load = bringer(async () => (fights.code = await source() || null), 'no fights');
   const fights = {
     code: typeof source === 'function' ? null : source,
     ready() {
@@ -23,19 +25,9 @@ export function createFights(source) {
     },
     bring() {
       if (fights.code) return Promise.resolve(true);
-      return coming ??= load().finally(() => { coming = null; });
+      coming = true;
+      return load().then(here => { coming = false; if (!here) failedAt = clockNow(); return here; });
     },
   };
-  async function load() {
-    try {
-      fights.code = await source() || null;
-      if (!fights.code) throw new Error('nothing came');
-    } catch (e) {
-      // Not an error of the page's: there are just no fights. (Said once.)
-      if (failedAt === null) console.warn('Companions: no fights for now, they could not be loaded:', e?.message ?? e);
-      failedAt = clockNow();
-    }
-    return !!fights.code;
-  }
   return fights;
 }

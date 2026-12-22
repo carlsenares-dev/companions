@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
@@ -427,11 +427,17 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
-  glance or a breath still shows at once, and the cursor coming close wakes it up.
-- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
-  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
-  most of the cost (the activity level in the settings).
+  anything moves, 15 for what drifts slowly all the time (falling snow), 5 while only z's drift over
+  sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
+  coming close wakes it up.
+- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
+  so many one is nearly always moving fast, and would have all of them drawn twice as often.
+- What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
+  `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
+  them. All but the last wait for the next beat, 30 a second, so that several share their frames.
+- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
+  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
+  companions are decides most of the cost (the activity level in the settings).
 - The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
@@ -1171,6 +1177,7 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
