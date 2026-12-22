@@ -1,22 +1,19 @@
 // The picture of the lying snow. Each heap of the field (field.js) has a small canvas of its own, one pixel per unit, that is drawn again only
-// when the field says that something about it changed (`dirty`); when that may wait (`waits`: it was trodden on, or grew), not before the last time
-// is a moment ago. Into the frame it goes as it is, S page pixels per unit. It is kept in the heap's `strip`: { canvas, ctx, tall, bare, at, wall },
-// tall being how many units of each column are drawn, bare that this is none, at and wall when it was drawn (by the runtime's clock and by the wall's).
+// when the field says that something about it changed (`dirty`). Into the frame it goes as it is, S page pixels per unit. It is kept in the
+// heap's `strip`: { canvas, ctx, tall, bare }, tall being how many units of each column are drawn, bare that this is none.
 import { env, hash } from '../core.js';
 
 // A heap's picture: a row of pixels for each unit it can be high, the highest first, and under them one for the line of shadow where it lies.
-// White on top, a shaded pixel under each step down to the right (the light comes from the left), bluish inside. A print is in the shade.
-function draw(heap, kind, now, wall) {
-  const { n, max, trod } = heap, { colors } = kind;
-  if (!heap.strip) { const canvas = document.createElement('canvas'); heap.strip = { canvas, ctx: canvas.getContext('2d'), tall: new Uint8Array(0), bare: true, at: 0, wall: 0 }; }
+// White on top, a shaded pixel under each step down to the right (the light comes from the left), bluish inside.
+function draw(heap, kind) {
+  const { n, max } = heap, { colors } = kind;
+  if (!heap.strip) { const canvas = document.createElement('canvas'); heap.strip = { canvas, ctx: canvas.getContext('2d'), tall: new Uint8Array(0), bare: true }; }
   const { strip } = heap, { canvas, ctx } = strip;
-  strip.at = now; strip.wall = wall;
   if (canvas.width !== n || canvas.height !== max + 1) { canvas.width = n; canvas.height = max + 1; }   // (which also wipes it)
   else ctx.clearRect(0, 0, n, max + 1);
   const tall = measure(heap, kind), color = (c, units) => {
     if (units > tall[c] || !tall[c]) return null;
     if (units === 0) return colors.deep;
-    if (trod[c]) return units === tall[c] ? colors.print : units === tall[c] - 1 ? colors.shade : colors.body;
     if (units === tall[c]) return colors.top;
     return units === tall[c] - 1 && c + 1 < n && tall[c + 1] < tall[c] ? colors.shade : colors.body;
   };
@@ -31,32 +28,22 @@ function draw(heap, kind, now, wall) {
 
 // How many units of each column are drawn. What lies there is evened out with the columns around it, so that it is a soft mound and not a
 // fence of single columns, and has small lumps of its own. But never much more than what lies there, and nothing where it can't be seen. Where
-// less may be drawn than it can be high, all of it is lower: mounds there, too, and no flat bar. A print is as deep as it was trodden in its middle,
-// with the snow sliding in from its edges, and beside it the snow stays as high as it is.
-function measure(heap, { mounds: { even, lumps, wide, more, slope } }) {
-  const { strip, n, max, h, show, limit, trod, seed, first } = heap;
+// less may be drawn than it can be high, all of it is lower: mounds there, too, and no flat bar.
+function measure(heap, { mounds: { even, lumps, wide, more } }) {
+  const { strip, n, max, h, show, limit, seed, first } = heap;
   if (strip.tall.length !== n) strip.tall = new Uint8Array(n);
   strip.bare = true;
   const { tall } = strip;
-  for (let c = 0, from = 0, to = 0, edge = 0; c < n; c++) {
-    if (trod[c] && c >= to) {                              // (the print it is in: columns from `from` to before `to`, and the lower one of its edges)
-      from = to = c; while (to < n && trod[to]) to++;
-      edge = Math.min(from ? h[from - 1] : Infinity, to < n ? h[to] : Infinity) + more;
-    }
-    let lies = 0, may = 0, of = 0;
+  for (let c = 0; c < n; c++) {
+    let units = 0, may = 0, of = 0;
     if (show[c] && h[c]) for (let d = -even; d <= even; d++) {
       const k = c + d, weight = even + 1 - Math.abs(d), there = k >= 0 && k < n;
-      if (there && (!show[k] || trod[k])) continue;        // (behind a window it goes on as it is here, and so it does across a print)
-      of += weight; if (there) { lies += weight * h[k]; may += weight * limit[k]; } else may += weight * max;
+      if (there && !show[k]) continue;                     // (behind a window it goes on as it is here)
+      of += weight; if (there) { units += weight * h[k]; may += weight * limit[k]; } else may += weight * max;
     }
-    const around = of ? (lies / of + (lump(seed, (first + c) / wide) - 0.5) * 2 * lumps) * may / (of * max) + 0.35 : 0;
-    const units = trod[c] ? Math.max(h[c] + more, Math.min(edge, around) - Math.min(c - from + 1, to - c) * slope) : Math.min(h[c] + more, around);
-    tall[c] = Math.max(0, Math.min(limit[c], Math.floor(units)));
-    if (c > 1 && tall[c] === tall[c - 2] && show[c - 1] && !trod[c - 1] && tall[c] <= limit[c - 1]) tall[c - 1] = tall[c];     // (no single tooth or gap)
-    if (c > 1 && !trod[c - 1] && trod[c] !== trod[c - 2]) {                                                                  // (nor one at a print's edge)
-      const beside = trod[c] ? c - 2 : c;
-      if (show[beside]) tall[c - 1] = Math.min(tall[c - 1], tall[beside]);
-    }
+    const around = of ? (units / of + (lump(seed, (first + c) / wide) - 0.5) * 2 * lumps) * may / (of * max) + 0.35 : 0;
+    tall[c] = Math.max(0, Math.min(limit[c], Math.floor(Math.min(h[c] + more, around))));
+    if (c > 1 && tall[c] === tall[c - 2] && show[c - 1] && tall[c] <= limit[c - 1]) tall[c - 1] = tall[c];     // (no single tooth or gap)
     if (tall[c]) strip.bare = false;
   }
   return tall;
@@ -67,15 +54,14 @@ function lump(seed, at) {
   return hash(seed, i, 5) * (1 - soft) + hash(seed, i + 1, 5) * soft;
 }
 
-// All of them, where their edges are now. `wall`: the time of day by which the snow grows and melts (a test or a picture lets hours of it go by in a few frames).
-export function drawHeaps(field, now, wall) {
-  const { S, kind } = field, { pause } = kind.mounds, { ctx } = env;
+// All of them, where their edges are now.
+export function drawHeaps(field, now) {
+  const { S, kind } = field, { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) {
     if (!heap.n) continue;
-    const { strip } = heap;
-    if (!strip || (heap.dirty && !(heap.waits && now - strip.at < pause && wall - strip.wall < pause))) draw(heap, kind, now, wall);
+    if (heap.dirty || !heap.strip) draw(heap, kind);
     if (heap.strip.bare) continue;
     put(ctx, heap, S, 0, heap.n, 0);
     glint(ctx, heap, S, now, kind);

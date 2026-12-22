@@ -605,7 +605,7 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`, `'basketball.throw'`, `'basketball.catch'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, and where the world has a home
   `'home'` and `'out'`. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
-  with wherever the pointer is. `partner: true` when it needs another companion the person may pick: the
+  with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, a catcher for its shots, a shooter for its catches, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,
   for the actions that depend on them, its abilities: a host that brings companions later readies
@@ -625,7 +625,7 @@ they still decide themselves.
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
   for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
-  couldn't bring the fights). It throws for an
+  couldn't bring the fights, or snow and it couldn't bring the weather's module). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
@@ -725,10 +725,13 @@ from the engine, as an ability does. What it returns is called in this order:
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 
-Abilities touch the lying snow through that: `hooks.weather?.depthAt?.(ledge, x)` says how many units (the person's
-art pixels) of it lie at x page pixels on a surface, `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
-puts some there. Both give how much that really was, which is nothing on a surface without snow. Whoever stands or walks in it leaves
-prints without being asked (`engine/weather/prints.js`).
+It also exports `playInSnow(g)`, what the Show me `'weather'` plays with a companion's run token: a snowball fight when it
+stands in snow with somebody free for it, else a snowball thrown up, also without any snow. For that the module is loaded
+without weather being on.
+
+What companions do of their own accord comes from `hooks.weather` (`engine/acts.js` asks it, for one whose action `weather`
+is on): `notice(me)` gives a script or null while one rests, `things(me)` what it could do next, as entries of `nextThings`.
+`node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.
@@ -742,7 +745,7 @@ when somebody changes the choice or asks for a shower, and at the next start. Kn
 
 The website has no weather yet: its script has an empty `runtime/weather.js` (`WITHOUT_WEATHER` in `web/build.mjs`).
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `desktop/tests/weather.test.mjs` with the app's pages.
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `desktop/tests/weather.test.mjs` with the app's pages.
 
 ## The settings menu
 

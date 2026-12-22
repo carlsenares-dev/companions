@@ -66,7 +66,7 @@ const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
 const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
-  set() {}, step() {}, draw() {}, level: () => 'still', destroy() {} });
+  set() {}, step() {}, draw() {}, level: () => 'still', code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`;
 // One module per companion (its design, its abilities, the designs they draw, its idle animations' reach), one with every
 // design, and two per language: web/parts.mjs. The script itself has an empty table of reaches, and each companion's

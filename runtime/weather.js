@@ -48,6 +48,8 @@ export function createWeatherSlot({ load, store, idle, saving, failed: tell = ()
     } catch (e) { if (load) end(e); }
     loading = false;
   }
+  // The module's code for a Show me, which needs no weather: null when it can't be had.
+  const code = async () => { try { return await load?.() ?? null; } catch (e) { report(e); return null; } };
   // It has melted away, or failed (with an error), or the runtime goes.
   function end(error) {
     const was = it;
@@ -80,5 +82,5 @@ export function createWeatherSlot({ load, store, idle, saving, failed: tell = ()
   }
   function destroy() { load = null; end(); }
 
-  return { on, options, set, step, draw, level, destroy };
+  return { on, options, set, step, draw, level, code, destroy };
 }

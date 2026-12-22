@@ -725,6 +725,7 @@ function nextThings(me) {
     ['pests', up ? 0 : 1, pest('bug'), 2],
     ['pests', up ? 0 : 1 / 6, pest('glitch'), 2],
     ['babies', kids ? 0 : 3, spawnBabies, 2],
+    ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }
 
