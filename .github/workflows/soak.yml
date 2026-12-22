@@ -17,6 +17,12 @@
 # many: a measurement of the same app with 1, 5, 20, 50 and all companions (desktop/tests/live/many.mjs), on macOS and on
 # Windows: what it needs, whether its frames come in time, and what somebody at the computer would notice of it. The
 # numbers are in the run's summary; only what is wrong with any number of them makes the job red. About an hour.
+# With `steps` weather: five companions while it snows, while the snow lies and without weather, in turns, once awake and
+# once at rest (desktop/tests/live/snow.mjs). What snow costs has limits, and more than that makes the job red. About an
+# hour and a quarter, and the build.
+# With `against`, an earlier commit: both are built, and on the same machine they live in turns with 5, 20, 50 and all
+# (desktop/tests/live/pairs.mjs). The summary says what differs by more than two turns of the same one do. That is the way
+# to compare two versions: the machines of two runs differ by up to a quarter. Under two hours.
 #
 # tests: only some test files, and one script of ours with its arguments, on Linux; or only some of the desktop app's own
 # tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
@@ -52,10 +58,14 @@ on:
         type: choice
         options: ['20', '60', '120', '180', '240']
         default: '120'
-      steps:
-        description: many - with how many companions, one after the other.
+      against:
+        description: many - an earlier commit to compare it with, all 40 digits, on the same machine in turns. Empty = none.
         type: string
-        default: '1,5,20,50,all'
+        default: ''
+      steps:
+        description: many - with how many companions, one after the other. weather = five while it snows, in turns. Empty = 1,5,20,50,all, and with against 5,20,50,all.
+        type: string
+        default: ''
       files:
         description: tests - the test files, with spaces between them (tools/rig.test.mjs).
         type: string
@@ -214,13 +224,15 @@ jobs:
           - { name: Windows, os: windows-latest }
     runs-on: ${{ matrix.os }}
     # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
-    # companions takes five or six minutes.)
-    timeout-minutes: ${{ inputs.kind == 'many' && 120 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
+    # companions takes five or six minutes, with two versions a quarter of an hour, the snow 75, and up to 20 more when a
+    # shower would come by itself.)
+    timeout-minutes: ${{ inputs.kind == 'many' && 150 || fromJSON('{"20":80,"60":120,"120":190,"180":260,"240":330}')[inputs.minutes] }}
     defaults:
       run:
         shell: bash
     env:
       COMMIT: ${{ inputs.commit || github.sha }}
+      AGAINST: ${{ inputs.kind == 'many' && inputs.against || '' }}
       KIND: ${{ inputs.kind }}
       SEED: ${{ inputs.seed || github.run_number }}
       MINUTES: ${{ inputs.minutes }}
@@ -228,9 +240,12 @@ jobs:
     steps:
       - name: What to run
         run: |
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
+          for commit in "$COMMIT" ${AGAINST:+"$AGAINST"}; do
+            [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::A commit is all 40 of its digits."; exit 2; }
+          done
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
-          [[ "$KIND" != many || "$STEPS" =~ ^(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them."; exit 2; }
+          [[ -z "$AGAINST" || "$STEPS" != weather ]] || { echo "::error::The snow is not measured with two versions."; exit 2; }
+          [[ "$KIND" != many || -z "$STEPS" || "$STEPS" =~ ^(weather|(all|[1-9][0-9]{0,4})(,(all|[1-9][0-9]{0,4}))*)$ ]] || { echo "::error::The steps are numbers from 1 and all, with commas between them, or weather alone."; exit 2; }
       # (With every branch: the commit can be on any.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,31 +260,41 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           rustc --version
-      # From a checkout of its own, so that a commit from before this tool can be run too. As the live test's app is
-      # built (test.yml).
+      # Each from a checkout of its own, so that a commit from before this tool can be run too. As the live test's app is
+      # built (test.yml). They share what cargo has compiled, so the second one takes a few minutes.
       - name: Build
         run: |
           export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
-          git worktree add --detach "$RUNNER_TEMP/source" "$COMMIT"
-          cd "$RUNNER_TEMP/source/desktop"
-          npm ci
-          if [ "$RUNNER_OS" = macOS ]; then
-            npx tauri build --bundles app --config tests/live/build.json
-          else
-            npx tauri build --no-bundle --config tests/live/build.json
-          fi
+          build() {
+            git worktree add --detach "$RUNNER_TEMP/$1" "$2"
+            mkdir -p "$RUNNER_TEMP/apps/$1"
+            pushd "$RUNNER_TEMP/$1/desktop"
+            npm ci
+            if [ "$RUNNER_OS" = macOS ]; then
+              npx tauri build --bundles app --config tests/live/build.json
+              ditto "$CARGO_TARGET_DIR/release/bundle/macos/Companions.app" "$RUNNER_TEMP/apps/$1/Companions.app"
+            else
+              npx tauri build --no-bundle --config tests/live/build.json
+              cp "$CARGO_TARGET_DIR/release/companions.exe" "$RUNNER_TEMP/apps/$1/"
+            fi
+            popd
+          }
+          if [ -n "$AGAINST" ]; then build before "$AGAINST"; fi
+          build after "$COMMIT"
       - name: WebView2 and the screen
         if: runner.os == 'Windows'
         shell: powershell
         run: .\desktop\tests\live\windows-screen.ps1
       - name: Live through it
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then app=bundle/macos/Companions.app; else app=companions.exe; fi
-          case "$KIND" in
-            many) run=(many.mjs --steps "$STEPS") ;;
-            *) run=(long.mjs --for "$MINUTES" --seed "$SEED") ;;
-          esac
-          node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/target/release/$app" --out "$RUNNER_TEMP/numbers"
+          if [ "$RUNNER_OS" = macOS ]; then program=Companions.app; else program=companions.exe; fi
+          run=(long.mjs --for "$MINUTES" --seed "$SEED")
+          if [ "$KIND" = many ]; then
+            run=(many.mjs --from "$RUNNER_TEMP/after${AGAINST:+,$RUNNER_TEMP/before}")
+            if [ -n "$STEPS" ]; then run+=(--steps "$STEPS"); fi
+            if [ -n "$AGAINST" ]; then run+=(--against "$RUNNER_TEMP/apps/before/$program" --note "Before: $AGAINST, after: $COMMIT"); fi
+          fi
+          node "desktop/tests/live/${run[0]}" "${run[@]:1}" --app "$RUNNER_TEMP/apps/after/$program" --out "$RUNNER_TEMP/numbers"
       - name: Keep the numbers and the log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -2,7 +2,7 @@
 // melts by the wall clock (advance), and follows the windows as they move, change size, go away and come back (sync). No canvas, no
 // clock of its own: whoever draws reads the heaps, and hands the time in.
 //
-//   field = { kind, S, W, H, at, heaps: Map(owner -> heap), away: Map(owner -> heap), landY, landOwner, veil }
+//   field = { kind, S, W, H, at, heaps: Map(owner -> heap), away: Map(owner -> heap), landY, landOwner, veil, drawn }
 //   heap  = { owner, seed, max, y, x0, n, first, pieces, h, cap, got, show, limit, restX, restY, movedAt, shaken, goneAt, strip, dirty }
 //
 // A field is made for one size (S page pixels per unit, a page of W by H): when that changes, make a new one. A heap belongs to a
@@ -12,6 +12,7 @@
 // end to its right; `first` is column 0's number in the heap's pattern, which stays in place when columns come or go on the left. While
 // `goneAt` is set, the window is gone and its snow still hangs in the air. `away` isn't drawn. For each column of the page, landY is the y
 // of the highest edge that shows there and has room for snow (H: none), landOwner whose it is; veil is 1 where a window without that room shows.
+// `drawn` is how many pictures of heaps the drawer has made.
 //
 // sync() returns what falls in this step, for whoever draws that: a list, mostly the same empty one, of lumps { x, y, units, got, to, toY }.
 //   x, y   where it starts, in page pixels: the middle of a column that showed, at the height of the edge it lay on
@@ -29,7 +30,7 @@ export function createField(kind, S, W, H, wall) {
   const cols = Math.ceil(W / S);
   return { kind, S, W, H, at: wall, heaps: new Map(), away: new Map(),
     landY: new Float64Array(cols).fill(H), landOwner: new Array(cols).fill(null), veil: new Uint8Array(cols),
-    seen: null, mark: -1, due: Infinity };               // (sync's: the list of windows it saw last, a number made from the world, when something is due)
+    seen: null, mark: -1, due: Infinity, drawn: 0 };               // (sync's: the list of windows it saw last, a number made from the world, when something is due)
 }
 
 const seedOf = owner => { let n = 7; for (let i = 0; i < owner.length; i++) n = (Math.imul(n, 31) + owner.charCodeAt(i)) | 0; return Math.abs(n); };

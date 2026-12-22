@@ -723,6 +723,8 @@ from the engine, as an ability does. What it returns is called in this order:
 - `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
   `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
+- `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
+  the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 

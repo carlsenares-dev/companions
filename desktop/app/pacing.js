@@ -30,6 +30,8 @@ export const RATES = {
   saver: { fast: 20, active: 20, drift: 5, calm: 3, still: 2 },
 };
 export const LEVELS = ['still', 'calm', 'drift', 'active', 'fast'];
+// How many there are at a level in a power mode, never more than `cap`.
+export const rateOf = (mode, level, cap = Infinity, rates = RATES) => Math.max(1, Math.min(cap, (rates[mode] || rates.mains)[level]));
 
 // The beat that steps wait for, on the runtime's clock. Drifting has its frames on it too: each beat, on battery
 // every one and a half (so every second frame is on it), with battery saver every third.
@@ -171,7 +173,7 @@ export function createPacer({ level, due: dueBy = () => Infinity, mode = 'mains'
   const boosts = { fast: -Infinity, active: -Infinity };
   const stats = { frames: 0, levels: Object.fromEntries(LEVELS.map(l => [l, 0])) };
 
-  const fps = name => Math.max(1, Math.min(cap, (rates[mode] || rates.mains)[name]));
+  const fps = name => rateOf(mode, name, cap, rates);
 
   function decide(h) {
     if (pending !== h) return;

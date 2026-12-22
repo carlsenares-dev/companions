@@ -608,6 +608,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      emit('drawn', now);
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
@@ -1202,7 +1203,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
-      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
+      // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
+      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts() },
     };
   } catch (e) {
     cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;

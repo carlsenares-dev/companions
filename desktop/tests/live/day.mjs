@@ -4,11 +4,14 @@
 //
 // A day is rounds of ten minutes. Each begins with less than four minutes in which a lot happens: windows that open,
 // move, change their size, are covered, minimized and closed, the settings window with two companions taking the place
-// of two others for a while and a Show me, a pause, and Show mes. The rest of the round is quiet: one window, the same
-// companions, no settings window. All rounds have the same things in them, in another order and at other places, and
-// everything is there once in the first one, which isn't compared. So one quiet stretch is as good as the other, and
-// what is different in the later ones came with the time.
+// of two others for a while and a Show me, a pause, Show mes, and two dozen windows that come and go quickly. The rest of
+// the round is quiet: one window, the same companions, no settings window. That window has a text that is scrolled all the
+// time, as each line of it is a place of its own for the companions, and a new one after every scroll. All rounds have
+// the same things in them, in another order and at other places, and everything is there once in the first one, which
+// isn't compared. So one quiet stretch is as good as the other, and what is different in the later ones came with the
+// time.
 import { LEVELS } from '../../app/pacing.js';
+import { byRates } from './processes.mjs';
 import { dayCast } from './cast.mjs';
 import { driving } from './driving.mjs';
 import { companionIn } from './log.mjs';
@@ -29,10 +32,21 @@ export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Ma
 // What the app's settings hold at the start of a run: what it asks once has been asked.
 export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
 
+// ---------- the text ----------
+// Every fourth line is longer than those around it, so that there is room for a companion at its end, and how long they
+// are changes from line to line, so that after a scroll all of them are others.
+const LINES = 60, SCROLL = 10 * SECOND;
+export function textOf(random) {
+  const letters = n => Array.from({ length: n }, (_, i) => (i % 6 === 5 ? ' ' : 'abdeghiklmnoprstu'[Math.floor(random() * 17)])).join('').trim();
+  return Array.from({ length: LINES }, (_, i) => letters(i % 4 === 3 ? 22 + Math.floor(random() * 12) : 4 + Math.floor(random() * 10)));
+}
+// The line that comes to the top at the nth scroll: each of the first forty in turn, never one near the one before.
+export const lineAt = nth => (nth * 7) % 40;
+
 // ---------- the day ----------
-// `work`: the part of the screen windows have ({ x, y, width, height }). Returns { cast, desk, rounds }: cast.mjs
-// dayCast(), the frame of the window that is there all day, and for each round its blocks, [{ name, steps }]. A step is
-// { do, ..., wait }: `wait` ms pass after it.
+// `work`: the part of the screen windows have ({ x, y, width, height }). Returns { cast, desk, text, rounds }: cast.mjs
+// dayCast(), the frame of the window that is there all day, the lines of its text, and for each round its blocks,
+// [{ name, steps }]. A step is { do, ..., wait }: `wait` ms pass after it.
 export function dayOf({ seed, rounds, designs, work }) {
   const random = seeded(seed), cast = dayCast(designs, random);
   const between = (lo, hi) => Math.round(lo + random() * (hi - lo)), wait = (lo, hi) => between(lo * SECOND, hi * SECOND);
@@ -77,8 +91,14 @@ export function dayOf({ seed, rounds, designs, work }) {
   const pause = () => [{ do: 'pause', wait: wait(10, 25) }, { do: 'resume', wait: wait(3, 6) }];
   const showMe = () => [1, 2].flatMap(() => (cast.ways.length ? [{ do: 'showMe', ...one(cast.ways), wait: wait(12, 16) }] : []));
 
-  const BLOCKS = { windows, settings, pause, 'Show me': showMe };
-  return { cast, desk: deskOf(work), rounds: Array.from({ length: rounds }, () => shuffled(Object.keys(BLOCKS)).map(name => ({ name, steps: BLOCKS[name]() }))) };
+  // As when somebody goes through a folder of files: six windows open, and close in another order, four times.
+  const files = () => [1, 2, 3, 4].flatMap(() => {
+    const names = ['d', 'e', 'f', 'g', 'h', 'i'];
+    return [...names.map(window => ({ do: 'open', window, frame: somewhere(), wait: wait(0.6, 1) })), ...shuffled(names).map(window => ({ do: 'close', window, wait: wait(0.4, 0.7) }))];
+  });
+
+  const BLOCKS = { windows, settings, pause, 'Show me': showMe, files };
+  return { cast, desk: deskOf(work), text: textOf(random), rounds: Array.from({ length: rounds }, () => shuffled(Object.keys(BLOCKS)).map(name => ({ name, steps: BLOCKS[name]() }))) };
 }
 
 // ---------- playing it ----------
@@ -86,20 +106,22 @@ class Gone extends Error {}
 
 // day: dayOf(); startApp(options) → app.mjs startApp(); windows: windows.mjs openHelper(); clock { now(), sleep(ms) };
 // computer(): how busy the whole computer was since it was asked last, in percent; tell(text): what goes on.
-// Returns { samples, stretches, expected, problems, entries, broke }:
+// Returns { samples, stretches, expected, problems, entries, text, rates, broke }:
 //   samples    one before the first round, then one a minute, and two in each pause: { t, round, quiet, paused, processes (processes.mjs), frames: { drawn, still, ms }, on: { id: surface }, computer }
 //   stretches  the quiet parts: { round, from, to, ids: who had to be there }
 //   expected   who had to be on the screen, [{ t, ids }], each from its time on
 //   problems   what the app didn't do, [{ t, what }]
 //   entries    the app's log
+//   text       the window with the text, by its name in the app's world, and when it was scrolled: { window, scrolled: [t] }
+//   rates      how fast the processor counted its cycles, before the first sample and after each round: [{ at, ... windows.mjs rate() }]
 //   broke      why the day ended early through no fault of the app's, or null
 // All times are ms since the app started.
 export async function liveDay({ day, startApp, windows, clock, computer = () => null, tell = () => {} }) {
   const { now, sleep } = clock, { regulars } = day.cast;
-  const samples = [], stretches = [], problems = [], expected = [], open = new Map();
+  const samples = [], stretches = [], problems = [], expected = [], open = new Map(), text = { window: null, scrolled: [] }, rates = [];
   const started = now(), time = () => now() - started, minutes = (t = time()) => Math.round(t / MINUTE);
   const app = startApp({ settings: SETTINGS, env: { COMPANIONS_DEBUG_COMPANIONS: regulars.join() } });
-  const { until, ask, openSettings, byHand, quit } = driving({ clock, running: () => app });
+  const { until, ask, openSettings, closeSettings, byHand, quit } = driving({ clock, running: () => app });
   const { log } = app;
   let round = 0, quiet = false, paused = false, due = 0, broke = null;
 
@@ -133,13 +155,30 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
     samples.push({ t, round, quiet, paused, processes, on, computer: computer(),
       frames: { drawn: sum(e => LEVELS.reduce((n, level) => n + (e[level] ?? 0), 0)), still: sum(e => e.still), ms: sum(e => e.ms) } });
   }
-  // Lets `ms` pass, and takes the samples that are due.
+  // ---------- the text ----------
+  let next = Infinity, top = 0, stuck = 0;
+  async function scroll() {
+    const line = lineAt(text.scrolled.length + 1), before = top;
+    top = await windows.scroll(open.get('desk'), line);
+    text.scrolled.push(time());
+    stuck = top === before ? stuck + 1 : 0;
+    if (stuck > 2) throw new Error("the text in the test's own window does not scroll");
+    while (next <= time()) next += SCROLL;
+  }
+
+  async function rate() {
+    const is = await windows.rate();
+    if (is) rates.push({ at: time(), ...is });
+  }
+
+  // Lets `ms` pass, scrolls the text and takes the samples that are due.
   async function rest(ms) {
     for (const end = now() + ms; ;) {
       look();
       if (time() >= due) { sample(); while (due <= time()) due += MINUTE; }
+      if (time() >= next) await scroll();
       if (now() >= end) return;
-      await sleep(Math.min(end - now(), due - time(), 2 * SECOND));
+      await sleep(Math.max(0, Math.min(end - now(), due - time(), next - time(), 2 * SECOND)));
     }
   }
 
@@ -179,7 +218,7 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
         must([...expected.at(-1).ids, id]);
       }
     },
-    async closeSettings() { await ask('the settings window closes', { do: 'closeSettings' }, from => log.find(e => e.kind === 'panel' && e.closed, from), 15 * SECOND); },
+    async closeSettings() { await closeSettings(); },
     // What it uses meanwhile is between a sample when it has come to rest and one at the end.
     async pause() { await switchPause(true); await rest(3 * SECOND); paused = true; sample(); },
     async resume() { if (paused) sample(); paused = false; await switchPause(false); },
@@ -213,6 +252,10 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
     for (const id of regulars) await until(`${id} appears`, () => (isThere(id) ? null : 'it is not there'), 30 * SECOND);
     must(regulars);
     await WINDOWS.open({ window: 'desk', frame: day.desk });
+    text.window = open.get('desk').key;
+    await windows.write(open.get('desk'), day.text);
+    next = time() + SCROLL;
+    await rate();
     await rest(3 * SECOND);                                      // (with the first sample: no settings window was open yet)
     for (const blocks of day.rounds) {
       const ends = started + ++round * ROUND;
@@ -223,6 +266,7 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
       quiet = true;
       await rest(Math.max(ends - now(), LEAST_QUIET));
       stretches.push({ round, from, to: time(), ids: expected.at(-1).ids });
+      await rate();
       const { processes } = samples.at(-1);
       tell(`after ${minutes()} min: ${processes.length} processes with ${Math.round(processes.reduce((sum, p) => sum + p.memory, 0) / 1e6)} MB`);
     }
@@ -235,5 +279,6 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
     await windows.closeAll();
     await app.end();
   }
-  return { samples, stretches, expected, problems, entries: log.entries, broke };
+  byRates(samples.map(({ t, processes }) => ({ at: t, processes })), rates);
+  return { samples, stretches, expected, problems, entries: log.entries, text, rates, broke };
 }

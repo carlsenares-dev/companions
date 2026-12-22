@@ -72,6 +72,7 @@ test('off, as it is at first: the module is never asked for, and nothing is call
   choose({ often: 'often' });
   await quiet('off');
   assert.equal(runtime.inspect.weatherLevel(), 'still');
+  assert.equal(runtime.inspect.weatherCounts(), null);
   assert.equal(loads, 0);
 });
 
@@ -133,6 +134,7 @@ test('each call in its place in a frame, and in this order from the first to the
   plan.level = () => 'fast';
   assert.equal(runtime.inspect.weatherLevel(), 'fast');
   assert.deepEqual(asked(), ['level', 'level']);
+  assert.equal(runtime.inspect.weatherCounts(), null, "this one doesn't say");
   await live.step(2);
   assert.deepEqual(asked(), [...FRAME, ...FRAME], 'told what is chosen only when that changes');
 

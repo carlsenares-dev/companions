@@ -270,13 +270,18 @@ test('a still pointer at its edge: the companion with ribbons that the desktop\'
   assert.ok(design && !locked, 'the app opens the file');
   steady(t, design);
 });
-test('the places where the desktop\'s live test clicks: a gap, something seen, and an edge that comes and goes', () => {
+test('the places where the desktop\'s live test clicks: each part that is seen, around and between them, and an edge that comes and goes', () => {
   const at = (me, [right, down]) => takes(me, { x: me.x + right * me.s, y: me.y + down * me.s });
   const live = ({ id, file }) => one(readMade(readFileSync(file, 'utf8'), { id }).design, 3);
   const after = (me, seconds, look) => { for (let ms = 0; ms < seconds * 1000; ms += 33) { now += 33; drawCompanion(me, now); look?.(); } };
   const corners = live(CORNERS);
   after(corners, 13);
-  assert.deepEqual([at(corners, CORNERS.gap), at(corners, CORNERS.seen), corners.hit.parts.length], [false, true, 4]);
+  const squares = middles(draw(corners)), far = ([right, down]) => Math.min(...squares.map(p => Math.hypot(p.x - corners.x - right * corners.s, p.y - corners.y - down * corners.s))) / corners.s;
+  const boxes = clickBoxes(corners.hit), boxAt = ([right, down]) => boxes.findIndex(b => { const x = corners.x + right * corners.s - b.x, y = corners.y + down * corners.s - b.y; return x >= 0 && y >= 0 && x < b.width && y < b.height; });
+  assert.equal(boxes.length, 4);
+  assert.deepEqual(CORNERS.seen.map(boxAt).sort(), [0, 1, 2, 3], 'one place on each');
+  assert.ok(CORNERS.bare.length >= 6);
+  for (const place of CORNERS.bare) assert.ok(!at(corners, place) && far(place) > 5, `${place}`);
   // The edge: frame by frame a still pointer would switch again and again there. Beside it nothing ever is.
   let last = null, bare = 0;
   const ribbons = live(RIBBONS);

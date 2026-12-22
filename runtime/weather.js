@@ -78,7 +78,9 @@ export function createWeatherSlot({ load, store, idle, saving, failed: tell = ()
     if (!it || !cast.length) return 'still';
     try { return it.level(); } catch (e) { end(e); return 'active'; }   // (the next one, without it, comes soon)
   }
+  // What there is of it now, for a measurement (null: no weather, or one that doesn't say).
+  const counts = () => it?.counts?.() ?? null;
   function destroy() { load = null; end(); }
 
-  return { on, options, set, step, draw, level, destroy };
+  return { on, options, set, step, draw, level, counts, destroy };
 }

@@ -57,6 +57,7 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
       if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
     },
     // Its processes with those of its web views (processes.mjs), and the processor time all of them have used.
+    pid: child.pid,
     processes: options => processesOf(child.pid, { before, ...options }),
     cpuSeconds: () => app.processes().reduce((sum, p) => sum + p.seconds, 0),
     async end() {

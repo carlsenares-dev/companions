@@ -214,6 +214,10 @@ export function silences(entries, most = 60000) {
   return found.sort((a, b) => a.from - b.from);
 }
 
+// The lines of a text in that window which the app named as places for companions, each name once. (With every scroll all
+// lines get new names: src-tauri/src/system/spots.rs, line_seats.)
+export const linesNamed = (entries, window) => new Set(entries.flatMap(e => (e.kind === 'world' ? e.world.surfaces.filter(s => s.kind === 'text' && s.ownerId === window).map(s => s.id) : [])));
+
 // The times a page started again in the same window: [{ overlay, t }], an overlay's or the settings window's
 // ('settings'). A window made anew has a new page: overlays are when a monitor changes, which has a line of its own, and
 // the settings window is each time it opens, after a line that it closed.

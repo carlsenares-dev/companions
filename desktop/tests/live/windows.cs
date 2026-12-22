@@ -3,9 +3,10 @@
 // pixels, as in the app; a window's frame is the visible one, without its invisible resize
 // borders. Its windows are plain ones filled with one color, so a screenshot can tell them. It also moves
 // the real pointer and presses its button, counts the presses its windows get, and notes how late one of them comes to
-// its turn.
+// its turn. One can have a text that is scrolled.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -83,16 +84,46 @@ public static class LiveWindows {
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr parent);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint which);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint process);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out int value, int size);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out RECT r, int size);
 
     static readonly Dictionary<long, PlainWindow> open = new Dictionary<long, PlainWindow>();
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static Watch watch;
 
-    static RECT Visible(Form f) {
+    static RECT Visible(IntPtr h) {
         RECT r;
-        if (DwmGetWindowAttribute(f.Handle, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) GetWindowRect(f.Handle, out r);   // DWMWA_EXTENDED_FRAME_BOUNDS
+        if (DwmGetWindowAttribute(h, 9, out r, Marshal.SizeOf(typeof(RECT))) != 0) GetWindowRect(h, out r);   // DWMWA_EXTENDED_FRAME_BOUNDS
         return r;
+    }
+    static RECT Visible(Form f) { return Visible(f.Handle); }
+
+    // Which other window is in front of that one at a point, for the mouse, or null: one that lets clicks through or that
+    // nobody sees is none. (`apart`: the app's process, whose windows are passed over.)
+    static string Over(Form f, int x, int y, uint apart) {
+        const uint GW_HWNDNEXT = 2;
+        const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, DWMWA_CLOAKED = 14;
+        for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, GW_HWNDNEXT)) {
+            uint process;
+            int cloaked;
+            GetWindowThreadProcessId(h, out process);
+            if (process == apart || !IsWindowVisible(h) || IsIconic(h) || (GetWindowLong(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0) continue;
+            if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            RECT r = Visible(h);
+            if (x < r.Left || x >= r.Right || y < r.Top || y >= r.Bottom) continue;
+            if (h == f.Handle) return null;
+            try { return "a window of " + Process.GetProcessById((int)process).ProcessName; } catch (Exception) { return "a window of process " + process; }
+        }
+        return "nothing of it is there";
     }
 
     static Dictionary<string, object> Box(int x, int y, int width, int height) {
@@ -119,6 +150,28 @@ public static class LiveWindows {
 
     // The system's own clock, as the app's log has it with each line (`qpc`).
     static Dictionary<string, object> Now() { return new Dictionary<string, object> { { "clock", Stopwatch.GetTimestamp() } }; }
+
+    // How fast the processor counts: a hundred times 10 ms of work, each as [ms, cycles of this thread].
+    static Dictionary<string, object> Rate() {
+        IntPtr self = GetCurrentThread();
+        ThreadPriority usual = Thread.CurrentThread.Priority;
+        var pieces = new List<double[]>();
+        long piece = Stopwatch.Frequency / 100;
+        Thread.CurrentThread.Priority = ThreadPriority.Highest;
+        try {
+            for (int i = 0; i < 100; i++) {
+                // (The time is read first and last, so whoever gets in between only makes a piece longer.)
+                ulong first, last;
+                long from = Stopwatch.GetTimestamp();
+                if (!QueryThreadCycleTime(self, out first)) break;
+                while (Stopwatch.GetTimestamp() - from < piece) { }
+                if (!QueryThreadCycleTime(self, out last)) break;
+                pieces.Add(new[] { (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency, (double)(last - first) });
+            }
+        } finally { Thread.CurrentThread.Priority = usual; }
+        object registry = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null);
+        return new Dictionary<string, object> { { "pieces", pieces.ToArray() }, { "registry", registry } };
+    }
 
     static int Int(Dictionary<string, object> c, string key) { return Convert.ToInt32(c[key]); }
 
@@ -174,6 +227,9 @@ public static class LiveWindows {
             case "clicks":
                 if (f == null) break;
                 return new Dictionary<string, object> { { "down", f.Downs }, { "up", f.Ups } };
+            case "over":
+                if (f == null) break;
+                return new Dictionary<string, object> { { "over", Over(f, Int(c, "x"), Int(c, "y"), (uint)Int(c, "apart")) } };
             case "place":
                 if (f == null) break;
                 Place(f, c);
@@ -184,11 +240,37 @@ public static class LiveWindows {
                 f.Location = new Point(f.Left + Int(c, "x") - seen.Left, f.Top + Int(c, "y") - seen.Top);
                 return Now();
             }
+            // A text fills the window, one that could be typed in as in any editor; but nobody is in it.
+            case "write": {
+                if (f == null) break;
+                var text = new TextBox { Multiline = true, WordWrap = false, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, TabStop = false, Font = new Font("Consolas", 10) };
+                text.Lines = (string[])((ArrayList)c["lines"]).ToArray(typeof(string));
+                f.Controls.Add(text);
+                f.ActiveControl = null;
+                return new Dictionary<string, object>();
+            }
+            // That line of it (from 0) comes to the top, as far as the text goes. As a program does it: neither the pointer
+            // nor the keyboard has a part in it.
+            case "scroll": {
+                var text = f == null || f.Controls.Count == 0 ? null : f.Controls[0] as TextBox;
+                if (text == null) return new Dictionary<string, object> { { "error", "no text in that window" } };
+                const uint EM_GETFIRSTVISIBLELINE = 0x00CE, EM_LINESCROLL = 0x00B6;
+                int first = SendMessage(text.Handle, EM_GETFIRSTVISIBLELINE, IntPtr.Zero, IntPtr.Zero).ToInt32();
+                SendMessage(text.Handle, EM_LINESCROLL, IntPtr.Zero, new IntPtr(Int(c, "line") - first));
+                return new Dictionary<string, object> { { "first", SendMessage(text.Handle, EM_GETFIRSTVISIBLELINE, IntPtr.Zero, IntPtr.Zero).ToInt32() } };
+            }
             case "warp":
                 SetCursorPos(Int(c, "x"), Int(c, "y"));
                 return Now();
+            // One step to the side and one back.
+            case "nudge":
+                mouse_event(0x0001, 1, 0, 0, UIntPtr.Zero);
+                mouse_event(0x0001, -1, 0, 0, UIntPtr.Zero);
+                return new Dictionary<string, object>();
             case "clock":
                 return Now();
+            case "rate":
+                return Rate();
             case "watch":
                 if (f == null) break;
                 if (watch != null) watch.End();

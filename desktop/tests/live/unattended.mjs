@@ -16,6 +16,7 @@ export const system = process.platform === 'darwin' ? 'macOS' : 'Windows';
 
 // `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
 // what it does to the screen, for whoever has to allow it; `name`: of its folders. Ends the process when it can't start.
+// `about` in what it gives: lines for the report on what computer this is.
 export function begin({ usage, takes, does, name }) {
   const options = readOptions(usage, { app: 'path', out: 'path', 'take-the-screen': 'flag', ...takes }, process.argv.slice(2));
   if (!options.app) refuse('Which app?', usage);
@@ -29,8 +30,22 @@ export function begin({ usage, takes, does, name }) {
   // The screen stays on: with the display off the companions stop, as they should. (A Windows runner: windows-screen.ps1.)
   if (system === 'macOS') spawn('caffeinate', ['-d', '-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
   return { options, program, out, tmp,
-    computer: `${system} ${os.release()}, ${os.cpus().length} cores (${os.cpus()[0]?.model.trim()}), ${Math.round(os.totalmem() / 1e9)} GB` };
+    about: [`${system} ${os.release()}, ${os.cpus().length} cores (${os.cpus()[0]?.model.trim()}), ${Math.round(os.totalmem() / 1e9)} GB`, aboutSpeed(speed())] };
 }
+
+// How long the same piece of work takes this computer, in ms: the middle one of several. It is only there to be told, as two
+// runs at GitHub can get machines of which one is a quarter slower, with the same name.
+export function speed(times = 15) {
+  const took = Array.from({ length: times }, () => {
+    const from = performance.now();
+    let v = 1;
+    const list = Array.from({ length: 20000 }, () => (v = v * 48271 % 2147483647));
+    for (const one of list.sort((a, b) => a - b)) v = (v + JSON.stringify([one, `${one}`]).length) % 1000;
+    return performance.now() - from;
+  });
+  return took.sort((a, b) => a - b)[times >> 1];
+}
+export const aboutSpeed = ms => `The same piece of work took this computer ${ms.toFixed(1)} ms. Numbers of another run come from another computer, which may be a quarter faster or slower, so never set them beside these: two versions are compared in one run (many.mjs, --against).`;
 
 // How busy the whole computer was since this was asked last, in percent.
 let times = null;

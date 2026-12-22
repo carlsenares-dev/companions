@@ -61,7 +61,7 @@ export function drawHeaps(field, now) {
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) {
     if (!heap.n) continue;
-    if (heap.dirty || !heap.strip) draw(heap, kind);
+    if (heap.dirty || !heap.strip) { draw(heap, kind); field.drawn++; }
     if (heap.strip.bare) continue;
     put(ctx, heap, S, 0, heap.n, 0);
     glint(ctx, heap, S, now, kind);

@@ -283,14 +283,18 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     const world = { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [] };
     const p = await overlay(['bit', 'chrome'], [{ type: 'world', world }], [], { measure: true });
     await p.until(`${lines('everyone')}.length === 1 && rt.inspect.all.chrome.bbox`);
+    // What comes between the drawing and the click areas, 3 ms in every frame from here on, isn't drawing.
+    await p.evaluate(`rt.on('drawn', () => { const end = performance.now() + 3; while (performance.now() < end); }); 0`);
     await p.send({ type: 'pointer', x: 300, y: 200, pressed: false });
     await p.evaluate(`document.getElementById('stage').dispatchEvent(new PointerEvent('pointermove', { clientX: 310, clientY: 210, bubbles: true }))`);
     await p.until(`${lines('timing')}.some(e => e.pointer.length) && ${lines('timing')}.some(e => e.at.length > 5)`);
     const told = await p.evaluate(lines('timing')), all = told.flatMap(e => e.at), sum = part => told.flatMap(e => e.ms[part]).reduce((a, b) => a + b, 0);
     for (const e of told) for (const list of Object.values(e.ms)) assert.equal(list.length, e.at.length);
     assert.equal(told.map(e => e.levels).join('').length, all.length);
+    assert.equal(told.map(e => e.modes).join(''), 'm'.repeat(all.length));
     assert.ok(all.every((at, i) => !i || at > all[i - 1]) && all.at(-1) <= told.at(-1).now, 'in order, on one clock');
     for (const part of ['moving', 'drawing', 'pacing']) assert.ok(sum(part) > 0, part);
+    assert.ok(sum('areas') > 10, `${sum('areas')} ms for the click areas`);
     assert.deepEqual(told.flatMap(e => e.worlds.map(([n]) => n)), [1], 'the first one it was told, as it began with none');
     assert.deepEqual(told.flatMap(e => e.pointer.map(([, x, y]) => [x, y])), [[300, 200], [310, 210]], "the app's and the browser's own");
     assert.deepEqual(await p.evaluate(lines('pointer')), []);

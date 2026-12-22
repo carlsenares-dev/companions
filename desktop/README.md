@@ -991,8 +991,11 @@ Environment variables, all off by default:
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
   settings window opens behind all others, and the app asks no question (the companions still show);
   `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each
-  frame began, the pace it was planned at, how many ms its parts took (moving, drawing, hit regions, the companions'
-  scripts, deciding on the next one), and when each world and each move of the pointer reached the page, and
+  frame began, the pace it was planned at and the power mode that was for, how many ms its parts took (moving, drawing,
+  working out where companions can be clicked, telling the app that, the companions' scripts, deciding on the next one),
+  the pace the weather asked for after it, what there is of the weather (`snow`: the
+  flakes in the air, the heaps that show, and how many pictures of heaps were drawn since it began; null without any), and
+  when each world and each move of the pointer reached the page, and
   `{"kind":"everyone"}` comes once all of the start have been drawn. What is said as often as a frame comes is then
   left out (hit regions, where someone on their way is, single moves of the pointer), as with everyone on the screen
   that would cost more than what is measured. Without the switch nothing is timed.
@@ -1093,14 +1096,16 @@ never got out of sight.
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
 front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
-has rested for 13 seconds (a spot that took clicks goes on taking them for 12), a click between them has to reach the
-window behind and no companion, a click on one of them the companion and not the window, and a drag that starts there
-carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
+has rested for 13 seconds (a spot that took clicks goes on taking them for 12), clicks at nine places between and beside
+them have to reach the window behind and no companion, a click on each of the four the companion and not the window (so a
+part that is missing or one too many is found), and a drag that starts there carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
 16 squares left of its middle and 8 above its feet, an edge that swings back and forth, and stays there for 20 seconds:
-the log may have one `accept` line in that time, not more, and a click there goes to one place only. A check that fails
-says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a minute.
-On macOS a program needs the permission to move the pointer (Accessibility, for whatever started the test); without it
-these checks are not tested.
+the log may have one `accept` line in that time, not more, and that one has to say that it takes clicks now. A click
+there goes to whoever is there by the log and to nobody else. A click counts only when it came down and up. A check that
+fails says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a
+minute and a half. On macOS a program needs the permission to move the pointer and press its button (Accessibility, for
+whatever started the test), which is asked before each press; without it these checks are not tested, and neither is a
+place where another program's window is in front of the test's.
 
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
@@ -1158,8 +1163,10 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 Whether the app is after hours still as small, as quick and as lively as in its first minutes: `tests/live/long.mjs`
 lets the built app live through a person's day in quick motion, two hours unless told otherwise, with six companions.
 Each round of ten minutes begins with less than four in which a lot happens (windows open, move, change their size,
-are covered, minimized and closed; in the settings two companions are switched off for two others and back again, with
-a Show me; a pause; more Show mes) and is quiet for the rest. A seed makes the day, so the same one can be played
+are covered, minimized and closed; two dozen more come and go quickly, so that a day of two hours has over three
+hundred; in the settings two companions are switched off for two others and back again, with a Show me; a pause; more
+Show mes) and is quiet for the rest. The window that is there all day has a text of 60 lines, which the test's helper
+scrolls every ten seconds, in the quiet part too, without the pointer or the keyboard. A seed makes the day, so the same one can be played
 again. Once a minute it reads the memory and the processor time of the app with all its web views' processes, and in
 each pause what they use while nobody moves; the report has both also by kind of process, so growth has an address. At
 GitHub, on macOS and Windows, or on a computer nobody uses meanwhile (it opens windows and takes the keyboard all the
@@ -1176,11 +1183,17 @@ node tests/live/long.mjs --app <the app built for the live test> --for 120 --see
   process of its own that the system may keep). So only the quiet stretches are compared, each from two minutes after
   the last thing that happened, by its median, and only the processes that are there in all of them. The others are
   counted, and shown with their memory.
+- Each line of a text is a place of its own for the companions, and has a new name after every scroll. Whatever keeps
+  something for each of them grows only while a text is scrolled, and only where the app sees its lines, which is up to
+  the system (a Mac has to be told to let it, under Accessibility, and a runner's isn't). So the report says how many
+  different lines the app named as places, and when it named none, or fewer than one for two scrolls, that this was
+  **not tested**, in its title too.
 - The first time costs memory for good: a companion's design, the settings, a way to travel. So every round has the
   same things in it, with the same two visitors, and the first round is never compared.
 - What is on the screen decides the load. So all quiet stretches have the same six companions, one window at the same
   place, and no settings window; one that turns out otherwise, or in which the overlay was paused or silent, is left
-  out, and the report says so.
+  out, and the report says so. The log that is kept has the lines that show it, from both sides of each change, however
+  short it was (`shown` in `results.json` has their times).
 - A system that is short of memory takes it from whoever rests: a page's resident memory can shrink to a tenth while
   it needs as much as ever. So it is the physical footprint on macOS and the private bytes on Windows that count.
   (They are not the numbers of the tables above, which are of resident memory.)
@@ -1188,7 +1201,12 @@ node tests/live/long.mjs --app <the app built for the live test> --for 120 --see
   whole computer was beside it.
 - Windows counts processor time in ticks of 1/64 s, for whoever works just when one comes, and can miss much of what
   is done in shorter pieces (a run with 37 frames a second said 2 % of a core, where the 2.5 ms measured for a frame,
-  `app/pacing.js`, would make 9 %). So there the processor's cycles are read; a report without them says so.
+  `app/pacing.js`, would make 9 %). So there the processor's cycles are read. How many of them make a second is
+  measured: the registry has one number for good, and a processor runs faster or slower than that. Before the first
+  sample and after each round (in the runs below: before and after each start of the app, and in each turn) the test's
+  helper keeps a thread at work for a second and counts its cycles, and a sample goes by the times just before and after
+  it. The report has what was measured beside what the registry says. When it can't be told, no share of a core is told
+  either: "not known", and nothing is compared by it.
 - A runner isn't a person's computer: its screen, its graphics and its processor are a virtual machine's. The numbers
   of a run are there to be compared with each other, not with another system's or with those above.
 - The debug log is on, a few lines a second. It costs a little, and what grows with it has to be looked for without it
@@ -1229,24 +1247,36 @@ gh workflow run soak.yml --ref <a branch with it> -f kind=many -f commit=<40 dig
 node tests/live/many.mjs --app <the app built for the live test> --steps 1,5,20,50,all --take-the-screen
 ```
 
-The run's summary is one table for each system, with what each companion more adds from one number to the next:
+The run's summary is one table for each system, with the difference from one number to the next, for each companion more.
+Where the larger number isn't the smaller one and some more (of 20 only 10 are among the 50), the report says that this is
+the difference between two casts, and not what one more of them adds:
 - memory and processor time, by kind of process, read as in the long run;
 - the same of the system's own compositor (WindowServer on macOS, dwm.exe on Windows), which puts all windows together into
   one picture: what a transparent window over the whole screen costs is often its work, in none of the app's processes. It
   works for every program, so it stands apart, is never added to the app's, and is there without the app too. macOS says of
   its memory only what is resident. Where it can't be read, the table says so;
 - the frames that came of those that were wanted. How many are wanted depends on what goes on (`app/pacing.js`), so it is
-  counted from one frame to the next, from the pace each was planned at;
-- for each pace (from 60 a second down to 3) its share of the time, the frames that came at it and the page's work then, as one
-  companion that moves fast has all of them drawn 60 times a second; and how many frames less it would be if 30 were the most;
+  counted from one frame to the next, from the pace each was planned at in the power mode of that moment, and never more
+  than `COMPANIONS_DEBUG_FPS` allows;
+- for each pace (from 60 a second down to 3) its share of the time, the frames that came at it and how much of that time
+  the page worked (by the clock), as one companion that moves fast has all of them drawn 60 times a second; and how many
+  frames less it would be if 30 were the most;
 - how much later than planned a frame came, and how long the page's scripts worked on one, by part. What the system does with
   the picture after that is not in it, but in the processes' time;
 - how late a move of the pointer and of a window reached the page, from the moment the test made it;
 - what another program notices: the test's own window wants to be drawn anew every 33 ms, and notes how late its turn comes
   and when it is drawn (on Windows: when the picture is on the screen, which even without the app takes up to a frame).
 
+A stall has a line of its own: each time no frame came for more than half a second although one was wanted sooner (a pause,
+a screen with nobody on it and the wait of a slow pace are none). It says when, for how long and during what; whether the
+page's own code ran meanwhile (moves of the pointer, changes of windows, its timer) or stood still although some of that
+was due, or worked on one frame all the time; and by how much the test's own window was late then, as the whole computer
+may have been. It is told and not red. The run with snow has the same lines; the long run can't, as its page doesn't time
+its frames.
+
 Compare the numbers of one run with each other, and with the column without the app: a runner is a virtual machine with
-few processors. A page's clock counts in whole milliseconds on macOS, so there one frame's work is
+few processors, and the next one may be a quarter slower under the same name. So never set two runs beside each other; each
+report says how long the same piece of work took its computer. Two versions are compared in one run (next part). A page's clock counts in whole milliseconds on macOS, so there one frame's work is
 rough and only the average is right. The debug log is on. In it where everybody is comes once a second, which
 is more to say the more there are.
 
@@ -1256,6 +1286,71 @@ cleanly. The artifact has the numbers (`results.json`), for each number of compa
 (`with-5.json`) and what matters of the log with every frame's times (`with-5.log.jsonl`). The playing is
 `tests/live/steps.mjs`, the numbers and the table `tests/live/lag.mjs`; `tests/live-many.test.mjs` tests both with made-up
 numbers and on the made-up desktop. What it has in common with the long run is `tests/live/unattended.mjs`.
+
+### Two versions with many companions
+
+Whether a change made the app need more or less: the same `tests/live/many.mjs` with a second build of the app. Both are
+built in one job and live on the same machine in turns, with each number of companions earlier, later, later, earlier, so
+that a machine that gets faster or slower meanwhile favors neither. The companions are the same (only those both versions
+know), and so are the ways of the pointer and the window; what the companions do by themselves is chance, as the app has
+no seed. Each start is shorter than with one version, two minutes with nobody at the computer and 40 seconds with the
+pointer, about a quarter of an hour for each number:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f against=<the earlier commit, 40 digits> -f commit=<the later one> [-f steps=5,20,50,all]
+node tests/live/many.mjs --app <the later app> --against <the earlier one> --take-the-screen
+```
+
+The summary has a table for each number of companions: both turns of each version, the difference of the turns beside each
+other, how far two turns of the same version lie apart, and the difference. One that isn't more than that "can't be told".
+Of those that are, about one in five is still chance (four numbers aren't many), so what differs with at least three
+numbers of companions, always in the same direction, stands above the tables: believe that. No difference is too much.
+Red is what the later version does wrong, as above; what the earlier one does is only told. Both have to know
+`COMPANIONS_DEBUG=measure`; where the earlier one's page doesn't time the click areas by themselves, they count as drawing
+for both. The rules are in `tests/live/pairs.mjs`, tested by `tests/live-pairs.test.mjs`.
+
+### While it snows
+
+Whether somebody with about five companions notices in the computer's speed that it snows: the same `tests/live/many.mjs`
+with `weather` in place of the numbers. Five companions (those of `5`) are on the screen, the app is started once, and the
+settings window switches the weather in turns: none, it falls, it lies, none, falls, lies, none, about five minutes each.
+Turns and not two starts, because a runner's speed changes within an hour. All of it once with everybody awake, and once at
+rest: nobody is at the computer (without `awake` in COMPANIONS_DEBUG), the behavior is Background, all of them nap, and the
+snow alone keeps the frames up. An hour and a quarter in all:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=many -f steps=weather -f commit=<40 digits>
+node tests/live/many.mjs --app <the app built for the live test> --steps weather --take-the-screen
+```
+
+Each turn begins with a touch of the mouse and the settings window open for a moment, also where nothing is switched. It
+counts from 75 s later on, for three minutes; "it lies" begins when the last flake is gone. How often is set to Rarely, and
+the snow is switched on when no shower would come by itself before it has fallen and lain.
+
+The table is the one above with a column for each turn. Falling and lying have the difference to the turn without weather
+before them and to the one after them in brackets. The load is that of the middle one of the three minutes, and only
+processes that are there in every turn count. More rows say what the weather did, from the log (`measure`): how many frames came
+because of it, what pace it asked for after how many frames, the flakes in the air, the heaps that lie, how often a heap's
+picture was drawn, and how many companions slept.
+
+Red, whatever the computer:
+- in one of the turns the weather wasn't what the turn is about: no flake though it was switched on (the message names what
+  keeps the app from it), no snow that lies, or still some after it was switched off; or "The weather ended" in the log;
+- a frame that came because of the weather while the snow lies;
+- a picture of a heap drawn while nothing changes, or more than 4 a second of one that grows;
+- a pace over 30 frames a second asked for by the weather.
+
+And, as it is measured, only when it is so both times (what is so once is told in a line):
+- awake, falling costs over a quarter more of a core than the turn without weather before it, the app or the compositor. At
+  rest that is told and not judged: there every frame is the snow's;
+- lying snow costs more than the turn without weather before it, by more than two such turns differ from each other;
+- the app's memory is over 10 MB higher than in the turn without weather before it, or after the second snowfall
+  than after the first.
+A difference of less than half a percent of a core, or a twentieth of the load, counts as none.
+
+What is wrong with any number of companions is red here too. The playing is `tests/live/snow.mjs`, the numbers, limits and
+the table `tests/live/snowcost.mjs`; `tests/live-snow.test.mjs` tests both on the made-up desktop, with an app that breaks each
+of these once.
 
 ## Layout
 

@@ -133,6 +133,10 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     return flakes.on || falling() ? 'drift' : 'still';
   }
 
+  // What there is of it, for a measurement: the flakes in the air, the heaps that show, and how many pictures of heaps were made so far.
+  const counts = () => ({ flakes: flakes?.falling ?? 0, strips: field?.drawn ?? 0,
+    heaps: field ? [...field.heaps.values()].filter(({ strip }) => strip && !strip.bare).length : 0 });
+
   const mine = { falling, notice };
   hooks.weather = mine;
   function destroy() {
@@ -141,5 +145,5 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     endClumps(clumps);
   }
 
-  return { set, step, drawBehind, drawFeet, drawFront, level, over, destroy };
+  return { set, step, drawBehind, drawFeet, drawFront, level, over, counts, destroy };
 }

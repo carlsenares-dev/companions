@@ -15,6 +15,11 @@ const COMPANIONS = path.resolve(import.meta.dirname, '../../../companions');
 const read = file => JSON.parse(fs.readFileSync(path.join(COMPANIONS, file), 'utf8'));
 export const designOf = id => read(`${id}/design.json`);
 export const allDesigns = () => read('index.json').map(designOf);
+// Everybody whom the apps built from all of these checkouts know, in the order of the first.
+export function knownIn(checkouts) {
+  const [first, ...others] = checkouts.map(folder => JSON.parse(fs.readFileSync(path.join(folder, 'companions/index.json'), 'utf8')));
+  return first.filter(id => others.every(ids => ids.includes(id)));
+}
 
 // `players`: Bit (the companion of a first start) or whoever comes first, and as few others as show
 // every general way to travel that somebody has, at least two in all. `ways`: which of those ways
@@ -75,11 +80,13 @@ export async function writeSkin(folder) {
 
 // Two that somebody made and whose files lie here, for where clicks go, with the places on them the test clicks at: in
 // squares right of their middle and below their feet (tools/clickable.test.mjs checks what is at each).
-//   CORNERS   four small squares far apart: `gap` is between them, `seen` is on the one at the top right
+//   CORNERS   four small squares far apart: `seen` is on each of them, the one at the top right first, and `bare` where
+//             nothing of it is: in the gaps between them, and beside each on its outer side
 //   RIBBONS   ribbons that swing all the while it stands still: `edge` is where the edge of one comes and goes, `beside`
 //             is next to that, where nothing of it ever is
 const made = (name, places) => ({ id: `my-${name}00001`, file: path.join(import.meta.dirname, `${name}.json`), ...places });
-export const CORNERS = made('corners', { gap: [0, -24], seen: [22, -46] });
+export const CORNERS = made('corners', { seen: [[22, -46], [-22, -46], [-22, -2], [22, -2]],
+  bare: [[0, -24], [0, -46], [-22, -24], [22, -24], [0, -6], [-32, -46], [32, -46], [-32, -6], [32, -6]] });
 export const RIBBONS = made('ribbons', { edge: [-16, -8], beside: [-30, -8] });
 
 // The companions somebody made whose files are in the app's `folder`: [{ id, name, looks }], or { id, problem }

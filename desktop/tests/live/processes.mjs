@@ -2,13 +2,14 @@
 // their processor time (app.mjs), the long run also their memory (long.mjs). What the system says is asked for at the
 // end of this file; what is made of it is above that, and has tests without an app (tests/live-long.test.mjs).
 //
-// Each one: { pid, key, kind, seconds, exact, memory, resident, handles }
+// Each one: { pid, key, kind, seconds, exact, memory, resident, handles }, on Windows also cycles
 //   key       tells it from a later one with the same number
 //   kind      app, browser (WebView2's own), page, gpu, network, utility, crash handler
 //   seconds   of processor time since it started
-//   exact     the same from the processor's cycles, only on Windows and only `closely`, else null. Windows counts
-//             `seconds` in ticks of 1/64 s, for whoever works just when one comes, so it can miss much of what a
-//             page does that works for a millisecond or two 30 times a second.
+//   exact     the one to compare by, or null where it isn't known. On macOS it is `seconds`. Windows counts those in ticks
+//             of 1/64 s, for whoever works just when one comes, so it can miss much of what a page does that works for a
+//             millisecond or two 30 times a second. There it is made of the cycles, by byRates()
+//   cycles    of the processor since it started, only on Windows and only `closely`, else null
 //   memory    bytes that are its own, wherever they are now. macOS: its physical footprint, what Activity Monitor calls
 //             Memory; Windows: its private bytes. Both count what the system has compressed or written to the disk. The
 //             memory that is resident doesn't: a page at rest for a while had 11 MB of it and a footprint of 121 MB, so
@@ -23,6 +24,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { median } from './answering.mjs';
 
 // ---------- macOS ----------
 // ps' [days-]hours:minutes:seconds as seconds.
@@ -49,14 +51,14 @@ export function onMac(app, { ps, services, footprints = new Map(), before = new 
   const mine = p => (p.pid === app ? 'app' : services.size ? services.get(p.pid) : !before.has(p.pid) && webKitKind(p.name));
   return ps.flatMap(p => {
     const kind = mine(p);
-    return kind ? [{ pid: p.pid, key: `${p.pid} ${kind}`, kind, seconds: p.seconds, exact: null, memory: footprints.get(p.pid) ?? null, resident: p.resident, handles: null }] : [];
+    return kind ? [{ pid: p.pid, key: `${p.pid} ${kind}`, kind, seconds: p.seconds, exact: p.seconds, memory: footprints.get(p.pid) ?? null, resident: p.resident, handles: null }] : [];
   });
 }
 
 // The compositor in ps' list, or null. Only root is told its footprint, so there is no `memory` but what is resident.
 export function compositorOnMac(ps) {
   const p = ps.find(p => p.name.endsWith('/WindowServer'));
-  return p ? { pid: p.pid, key: `${p.pid} compositor`, kind: 'compositor', seconds: p.seconds, exact: null, memory: null, resident: p.resident, handles: null } : null;
+  return p ? { pid: p.pid, key: `${p.pid} compositor`, kind: 'compositor', seconds: p.seconds, exact: p.seconds, memory: null, resident: p.resident, handles: null } : null;
 }
 
 // ---------- Windows ----------
@@ -77,7 +79,7 @@ export function onWindows(app, list) {
   return [...family.values()].map(p => numbersOf(p, p.ProcessId === app ? 'app' : p.Type ? WEBVIEW2[p.Type] ?? p.Type : p.Name === 'msedgewebview2.exe' ? 'browser' : p.Name));
 }
 const numbersOf = (p, kind) => ({ pid: p.ProcessId, key: `${p.ProcessId} ${p.Started}`, kind, seconds: (Number(p.KernelModeTime) + Number(p.UserModeTime)) / 1e7,
-  exact: p.Cycles && p.MHz ? p.Cycles / (p.MHz * 1e6) : null, memory: Number(p.PrivatePageCount), resident: Number(p.WorkingSetSize), handles: p.HandleCount });
+  exact: null, cycles: p.Cycles ?? null, memory: Number(p.PrivatePageCount), resident: Number(p.WorkingSetSize), handles: p.HandleCount });
 // The compositor of the desktop that the process `self` is on (each session has its own), or null: also when Windows
 // lists it without saying what it uses.
 export function compositorOnWindows(self, list) {
@@ -85,18 +87,50 @@ export function compositorOnWindows(self, list) {
   return p && p.KernelModeTime != null && p.UserModeTime != null ? numbersOf(p, 'compositor') : null;
 }
 
+// ---------- cycles as time ----------
+// How many cycles the processor counts in a second is measured: what the registry says of it is one number for good, and
+// a processor runs faster or slower than that. (windows.cs keeps a thread at work and notes its cycles.)
+
+// [[ms, cycles]] of short pieces of work: { hz }, or { why } that can't be told. Whoever gets in between takes time from a
+// piece and never adds cycles to it, so the better half of them counts, and only when those agree.
+const LEAST = 10, AGREE = 1.1, millions = hz => Math.round(hz / 1e6).toLocaleString('en');
+export function rateOf(pieces) {
+  const all = pieces.filter(([ms, cycles]) => ms > 0 && cycles > 0).map(([ms, cycles]) => cycles / ms * 1000).sort((a, b) => a - b);
+  if (all.length < LEAST) return { why: 'Windows counted no cycles of a thread that was at work' };
+  const better = all.slice(Math.floor(all.length / 2));
+  if (better.at(-1) > AGREE * better[0]) return { why: `for the same work the processor counted from ${millions(better[0])} to ${millions(better.at(-1))} million cycles a second` };
+  return { hz: median(better) };
+}
+// The rate at a time, of those measured in a run ([{ at, hz } or { at, why }], in order): between the one before it and
+// the one after, or null. (The same for all of that time, so that what is used from one sample to the next is right.)
+export function rateAt(rates, t) {
+  const known = [rates.findLast(r => r.at <= t), rates.find(r => r.at > t)].map(r => r?.hz).filter(Boolean);
+  return known.length ? known.reduce((all, hz) => all + hz, 0) / known.length : null;
+}
+// Gives the processes of each sample ([{ at, processes }]) their `exact` time, where only their cycles are known.
+export function byRates(samples, rates) {
+  for (const { at, processes } of samples) for (const p of processes) if ('cycles' in p) p.exact = p.cycles === null || !rateAt(rates, at) ? null : p.cycles / rateAt(rates, at);
+}
+// What a report says of them, or null where nothing is counted in cycles (`registry` is what that says, in MHz).
+export function aboutRates(rates) {
+  if (!rates.length) return null;
+  const known = rates.map(r => r.hz).filter(Boolean), [least, most] = [Math.min(...known), Math.max(...known)], { registry } = rates[0];
+  const says = `the registry says ${registry ? registry.toLocaleString('en') : 'nothing'}`, times = n => (n === 1 ? 'once' : `${n} times`);
+  if (!known.length) return `⚠️ How much of a core was used is not known, and nothing of it is compared: ${rates[0].why} (${says}).`;
+  return `The processor counted ${millions(least)}${millions(most) === millions(least) ? '' : ` to ${millions(most)}`} million cycles a second, measured ${times(known.length)}${known.length < rates.length ? ` (${times(rates.length - known.length)} it could not be told)` : ''}; ${says}. The shares of a core are by what was measured.`;
+}
+
 // ---------- asking the system ----------
 // (Of a command line only which part of a browser it is.)
-const query = (before, which = '') => `$cycles = @{}; $mhz = $null; ${before}
+const query = (before, which = '') => `$cycles = @{}; ${before}
 Get-CimInstance Win32_Process ${which} | Select-Object ProcessId, ParentProcessId, SessionId, Name, KernelModeTime, UserModeTime, PrivatePageCount, WorkingSetSize, HandleCount,
   @{ n = 'Started'; e = { if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } else { 0 } } },
   @{ n = 'Type'; e = { if ($_.CommandLine -match ' --type=([a-z-]+)') { $Matches[1] } else { '' } } },
-  @{ n = 'Cycles'; e = { $cycles[[int]$_.ProcessId] } }, @{ n = 'MHz'; e = { $mhz } } | ConvertTo-Json -Compress`;
-// The processor's cycles each process has used, of those that let themselves be asked (this user's own), and how many
-// millions there are in a second. `of`: which processes.
+  @{ n = 'Cycles'; e = { $cycles[[int]$_.ProcessId] } } | ConvertTo-Json -Compress`;
+// The processor's cycles each process has used, of those that let themselves be asked (this user's own). `of`: which
+// processes.
 const cycles = (of = '') => `
 Add-Type -Namespace LongRun -Name Cycles -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);'
-$mhz = (Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').'~MHz'
 foreach ($p in Get-Process ${of}) { try { $n = [uint64]0; if ([LongRun.Cycles]::QueryProcessCycleTime($p.Handle, [ref]$n)) { $cycles[$p.Id] = $n } } catch { } }`;
 // (The compositor belongs to the system, which tells an administrator's program that asks as a debugger.)
 const COMPOSITOR = `try { [Diagnostics.Process]::EnterDebugMode() } catch { }${cycles('dwm -ErrorAction SilentlyContinue')}`;
@@ -126,7 +160,7 @@ export function compositorNow() {
 }
 
 // The processes of the app that runs as `app`. `closely`, for the long run: with their memory also on macOS, and on
-// Windows with the exact processor time (each takes the system a second or so).
+// Windows with their cycles (each takes the system a second or so).
 export function processesOf(app, { before, closely = false } = {}) {
   if (process.platform !== 'darwin') return onWindows(app, askWindows(query(closely ? cycles() : '')));
   let services = new Map();

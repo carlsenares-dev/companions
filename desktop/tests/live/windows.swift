@@ -2,7 +2,8 @@
 // command a line and answers each with one JSON line. Coordinates are points from the main
 // screen's top-left corner, y down, as in the app. Its windows are plain titled ones filled with
 // one color, so a screenshot can tell them. It also moves the real pointer and presses its button, and
-// counts the presses its windows get, and notes how late one of them comes to its turn.
+// counts the presses its windows get, and notes how late one of them comes to its turn. One can have a text
+// that is scrolled.
 import AppKit
 
 // The system's own clock, as the app's log has it with each line (`qpc`).
@@ -56,6 +57,7 @@ final class Watch {
 }
 
 final class Windows: NSObject, NSWindowDelegate {
+    static let font = NSFont.userFixedPitchFont(ofSize: 12) ?? NSFont.systemFont(ofSize: 12)
     var open: [Int: NSWindow] = [:]
     var watch: Watch?
     var fullScreenDone: ((_ why: String?) -> Void)?
@@ -79,6 +81,12 @@ final class Windows: NSObject, NSWindowDelegate {
     func rect(_ c: [String: Any]) -> NSRect {
         let v = { (key: String) in CGFloat((c[key] as? NSNumber)?.doubleValue ?? 0) }
         return NSRect(x: v("x"), y: screen.frame.height - v("y") - v("height"), width: v("width"), height: v("height"))
+    }
+
+    func owner(of window: Int) -> (pid: Int, name: String)? {
+        guard let told = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window)) as? [[String: Any]])?.first,
+              let pid = (told[kCGWindowOwnerPID as String] as? NSNumber)?.intValue else { return nil }
+        return (pid, told[kCGWindowOwnerName as String] as? String ?? "process \(pid)")
     }
 
     func frame(_ w: NSWindow) -> [String: Any] {
@@ -119,12 +127,28 @@ final class Windows: NSObject, NSWindowDelegate {
             post(holding ? .leftMouseDown : .leftMouseUp)
             answer([:])
         case "pointer":
-            // Where it is, whoever moved it. (macOS lets only programs that are allowed to do so move it, and ignores others.)
+            // Where it is, whoever moved it. (macOS lets only programs that are allowed to do so move it or press
+            // its button, and ignores others: without a word, so that is asked here.)
             let at = CGEvent(source: nil)?.location ?? .zero
-            answer(["x": at.x, "y": at.y].merging(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it"]) { a, _ in a })
+            answer(["x": at.x, "y": at.y].merging(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it or press its button"]) { a, _ in a })
+        case "nudge":
+            pointer = CGEvent(source: nil)?.location ?? pointer
+            post(.mouseMoved)
+            answer(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it or press its button"])
         case "clicks":
             guard let w = window else { return answer(["error": "no such window"]) }
             answer(["down": downs[w.windowNumber] ?? 0, "up": ups[w.windowNumber] ?? 0])
+        // Which other window is in front of that one at a point, for the mouse: one that lets clicks through there is none.
+        // (`apart`: the app's process, whose windows are passed over.)
+        case "over":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            let at = NSPoint(x: (c["x"] as? NSNumber)?.doubleValue ?? 0, y: screen.frame.height - ((c["y"] as? NSNumber)?.doubleValue ?? 0))
+            var front = 0, owner: (pid: Int, name: String)?
+            repeat {
+                front = NSWindow.windowNumber(at: at, belowWindowWithWindowNumber: front)
+                owner = front > 0 ? self.owner(of: front) : nil
+            } while front > 0 && owner != nil && owner?.pid == (c["apart"] as? NSNumber)?.intValue
+            answer(front == w.windowNumber ? [:] : ["over": owner.map { "a window of \($0.name)" } ?? "nothing of it is there"])
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)
@@ -133,6 +157,25 @@ final class Windows: NSObject, NSWindowDelegate {
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrameOrigin(NSPoint(x: rect(c).minX, y: rect(c).minY - w.frame.height))
             answer(["clock": ticks()])
+        // A text fills the window, one that could be typed in as in any editor; but nobody is in it.
+        case "write":
+            guard let w = window, let lines = c["lines"] as? [String] else { return answer(["error": "no such window"]) }
+            let scroll = NSTextView.scrollableTextView(), text = scroll.documentView as! NSTextView
+            scroll.frame = w.contentView!.bounds
+            scroll.autoresizingMask = [.width, .height]
+            text.font = Windows.font
+            text.string = lines.joined(separator: "\n")
+            w.contentView!.addSubview(scroll)
+            w.makeFirstResponder(nil)
+            answer([:])
+        // That line of it (from 0) comes to the top, as far as the text goes. As a program does it: neither the pointer nor
+        // the keyboard has a part in it.
+        case "scroll":
+            guard let scroll = window?.contentView?.subviews.compactMap({ $0 as? NSScrollView }).first, let text = scroll.documentView else { return answer(["error": "no text in that window"]) }
+            let line = NSLayoutManager().defaultLineHeight(for: Windows.font), clip = scroll.contentView
+            clip.scroll(to: NSPoint(x: 0, y: min(CGFloat((c["line"] as? NSNumber)?.doubleValue ?? 0) * line, max(0, text.frame.height - clip.bounds.height))))
+            scroll.reflectScrolledClipView(clip)
+            answer(["first": Int((clip.bounds.minY / line).rounded())])
         case "warp":
             pointer = CGPoint(x: (c["x"] as? NSNumber)?.doubleValue ?? 0, y: (c["y"] as? NSNumber)?.doubleValue ?? 0)
             CGWarpMouseCursorPosition(pointer)

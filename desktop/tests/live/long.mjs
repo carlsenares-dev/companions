@@ -24,9 +24,9 @@ const MINUTES = 120;
 const run = begin({ name: 'companions-long', takes: { for: 'count', seed: 'seed' },
   usage: 'node desktop/tests/live/long.mjs --app <the built app> [--for <minutes>] [--seed <number>] [--out <folder>] --take-the-screen',
   does: ({ for: minutes = MINUTES }) => `opens and closes windows and takes the focus for ${minutes} minutes` });
-const { options: { seed = 1 }, program, tmp } = run, about = [`${run.computer}, seed ${seed}`], rounds = Math.max(1, Math.floor((run.options.for ?? MINUTES) * 60000 / ROUND)), minutes = rounds * ROUND / 60000;
+const { options: { seed = 1 }, program, tmp } = run, about = [...run.about, `Seed ${seed}`], rounds = Math.max(1, Math.floor((run.options.for ?? MINUTES) * 60000 / ROUND)), minutes = rounds * ROUND / 60000;
 
-let windows, day, ran = { samples: [], stretches: [], expected: [], problems: [], entries: [], broke: 'it never started' };
+let windows, day, ran = { samples: [], stretches: [], expected: [], problems: [], entries: [], text: { window: null, scrolled: [] }, rates: [], broke: 'it never started' };
 try {
   windows = await openHelper(tmp);
   const { width, height, scale, work } = await windows.screen();
@@ -42,7 +42,7 @@ const judged = judge({ ...ran, regulars: day?.cast.regulars ?? [], system });
 end(run, { title: `The app over hours on ${system}`, broke: ran.broke, findings: judged.findings.map(f => f.what),
   text: report({ title: `The app over ${minutes} minutes on ${system}`, about, ...judged, broke: ran.broke }),
   files: {
-    'results.json': JSON.stringify({ system, about, seed, minutes, broke: ran.broke, ...judged, stretches: ran.stretches, samples: ran.samples, day }, null, 1),
-    'log.jsonl': cut(ran.entries, judged.findings).map(e => JSON.stringify(e) + '\n').join(''),
+    'results.json': JSON.stringify({ system, about, seed, minutes, broke: ran.broke, ...judged, rates: ran.rates, stretches: ran.stretches, samples: ran.samples, day }, null, 1),
+    'log.jsonl': cut(ran.entries, judged.findings, { shown: judged.rounds.flatMap(r => r.shown) }).map(e => JSON.stringify(e) + '\n').join(''),
   },
   outputs: { 'output.txt': path.join(tmp, 'output.txt') } });

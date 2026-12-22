@@ -141,7 +141,7 @@ let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last f
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
-  weather: () => runtime.inspect.weatherLevel(),
+  weather: () => { const asked = runtime.inspect.weatherLevel(); return timing ? timing.weatherAsked(asked) : asked; },
   clock: clockNow,
   driftMs: () => 1000 / RATES[pacer.mode].drift,
   drawnAt: () => drawnAt,
@@ -178,7 +178,7 @@ runtime = await createRuntime({
   load: (ids, { moves }) => loadDesigns(ids, { abilities: moves }),
   storage: store.storage,
   input: hostInput(createBrowserInput({ target: canvas })),
-  clock: timing ? timing.clock(pacer, () => pacer.level) : pacer,
+  clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
   weather: () => import('../engine/weather/index.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
@@ -407,7 +407,7 @@ async function hostEvent(event) {
   if (debug && event.type !== 'pointer' && event.type !== 'idle' && event.type !== 'world') debug({ kind: 'host', event: event.type, id: event.id, key: event.key });
 }
 
-if (timing) { runtime.on('draw', () => timing.mark('moving')); runtime.on('hitRegions', () => timing.mark('drawing')); }
+if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
 runtime.on('hitRegions', sendRegions);
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves/releases in order while a design loads. Only loading
@@ -442,7 +442,7 @@ if (debug) {
   }, 10000);
 }
 if (timing) {
-  setInterval(() => debug({ kind: 'timing', ...timing.take() }), 2000);
+  setInterval(() => debug({ kind: 'timing', ...timing.take(), snow: runtime.inspect.weatherCounts() }), 2000);
   // Once each of those it began with has been drawn.
   const waiting = new Set(config.companions);
   const off = runtime.on('frame', () => {
