@@ -90,8 +90,9 @@ pub enum Hand {
     /// Types `text` into the field `into`, in place of what is there, and stays in it. Then the page is busy for
     /// `busy` ms, as on a slow computer.
     Type { into: String, text: String, busy: u32 },
-    /// Looks at what it says.
-    Look,
+    /// Looks at what it says: at once, or `drawn`: when its page draws its next picture. A window the system doesn't
+    /// draw now answers that as soon as it can be seen again, with what it shows then.
+    Look { drawn: bool },
 }
 
 /// Who is on screen since the change `rev` (`made.rs`: one count for all changes). The page takes a list
@@ -328,6 +329,14 @@ impl Panel {
         true
     }
 
+    /// Whether the window that stayed open for `ticket` still has that to say, when it is about to come to the front
+    /// for it (`say_first`): not once it is gone or going, even if there is a new one, nor when it was asked to close
+    /// again, everything is saved, or the app quits.
+    fn still_says(&self, ticket: u64) -> bool {
+        let st = self.lock();
+        st.stayed && st.tickets == ticket && st.closing.is_none() && !st.going && st.quits.is_none()
+    }
+
     /// The page of a window that stayed open says that nothing is unsaved there any more, with the ticket it
     /// stayed for: what it has to say the next time is new, and keeps the window once again.
     fn all_saved(&self, ticket: u64) {
@@ -414,7 +423,29 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     }
     window.unminimize()?;
     window.show()?;
-    window.set_focus()
+    window.set_focus()?;
+    // macOS: a window comes in front of another app's only with its own app, and whether that becomes the active one
+    // is up to the system (macOS 14). In front it is all the same.
+    #[cfg(target_os = "macos")]
+    crate::overlay::show_in_front(window);
+    Ok(())
+}
+
+/// The page of the closing window has something to say first (`Panel::keeps`), and now it is where that can be read:
+/// it can be closed from the taskbar, while it's minimized or other windows are over it. Never with the keyboard:
+/// whoever closed it may be typing somewhere else by now. From any thread.
+fn say_first(app: &AppHandle, ticket: u64) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let overlays = handle.state::<Overlays>();
+        let window = handle.get_webview_window(LABEL).filter(|_| handle.state::<Panel>().still_says(ticket));
+        overlays.logger()(serde_json::json!({ "kind": "panel", "says_first": ticket, "raised": window.is_some() }));
+        match window {
+            Some(window) if overlays.stays_behind() => crate::overlay::show_behind(&window),
+            Some(window) => overlays.raise_quietly(&window),
+            None => {}
+        }
+    });
 }
 
 fn build(app: &AppHandle) -> tauri::Result<()> {
@@ -695,15 +726,18 @@ pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
 }
 
 /// The page's answer to `Closing`: everything it had to send is in the app, and the window goes. With
-/// `stay` something of it isn't: the window stays open, once, and its page says what. Once nothing is
-/// unsaved there any more, the page answers the same ticket again without `stay` (`Panel::all_saved`).
+/// `stay` something of it isn't: the window stays open, once, and comes to the front (without the keyboard),
+/// where its page says what (`say_first`). Once nothing is unsaved there any more, the page answers the same ticket again
+/// without `stay` (`Panel::all_saved`).
 #[tauri::command]
 pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>, ticket: u64, stay: bool) -> Result<(), String> {
     check(&window)?;
     if !stay {
         panel.all_saved(ticket);
     }
-    if !(stay && panel.keeps(ticket)) {
+    if stay && panel.keeps(ticket) {
+        say_first(window.app_handle(), ticket);
+    } else {
         go(window.app_handle(), ticket);
     }
     Ok(())
@@ -843,6 +877,40 @@ mod tests {
     }
 
     #[test]
+    fn a_window_that_stayed_comes_to_the_front_only_while_that_still_counts() {
+        let stayed = || {
+            let panel = Panel::default();
+            panel.listen();
+            assert_eq!(panel.ask_to_close(), Close::Asked(1));
+            assert!(!panel.still_says(1), "nothing was said yet");
+            assert!(panel.keeps(1));
+            assert!(panel.still_says(1));
+            panel
+        };
+        // Asked for from the tray meanwhile, it is the same window.
+        let panel = stayed();
+        assert!(panel.stays());
+        assert!(panel.still_says(1));
+        // Closed meanwhile, and opened again: that one has nothing to say.
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert!(!panel.still_says(1), "its page was asked again");
+        assert!(panel.may_go(2));
+        assert!(!panel.still_says(1) && !panel.still_says(2), "it goes");
+        panel.closed();
+        assert!(!panel.still_says(1) && !panel.still_says(2), "it is gone");
+        panel.listen();
+        assert!(!panel.still_says(1) && !panel.still_says(2), "a new one");
+        // Quitting meanwhile.
+        let panel = stayed();
+        assert_eq!(panel.ask_to_quit(), Close::Asked(2));
+        assert!(!panel.still_says(1));
+        // Everything was saved meanwhile.
+        let panel = stayed();
+        panel.all_saved(1);
+        assert!(!panel.still_says(1));
+    }
+
+    #[test]
     fn once_everything_was_saved_the_page_can_keep_its_window_again() {
         let panel = Panel::default();
         panel.listen();
@@ -947,13 +1015,13 @@ mod tests {
     #[test]
     fn a_page_that_is_there_does_what_a_test_asks() {
         let panel = Panel::default();
-        assert!(panel.by_test(PanelEvent::ByHand(Hand::Look)).is_err(), "no page yet");
+        assert!(panel.by_test(PanelEvent::ByHand(Hand::Look { drawn: false })).is_err(), "no page yet");
         let heard = panel.listen();
         for hand in [
             Hand::Drop { name: "Nova.png".into(), bytes: vec![137, 80] },
             Hand::Press { on: "made:delete".into() },
             Hand::Type { into: "made:name".into(), text: "Ada".into(), busy: 0 },
-            Hand::Look,
+            Hand::Look { drawn: true },
         ] {
             panel.by_test(PanelEvent::ByHand(hand)).unwrap();
         }
@@ -961,7 +1029,7 @@ mod tests {
             json!({ "type": "byHand", "does": "drop", "name": "Nova.png", "bytes": [137, 80] }),
             json!({ "type": "byHand", "does": "press", "on": "made:delete" }),
             json!({ "type": "byHand", "does": "type", "into": "made:name", "text": "Ada", "busy": 0 }),
-            json!({ "type": "byHand", "does": "look" }),
+            json!({ "type": "byHand", "does": "look", "drawn": true }),
         ]);
     }
 

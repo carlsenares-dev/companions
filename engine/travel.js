@@ -215,11 +215,15 @@ async function blinkTo(ledge, goal, g) {
 }
 
 // A small jump to target() (read live). The size steps gradually if the destination needs
-// a different size (text, inside the search bar).
+// a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
+// where that was. A companion's own way of hopping gets the last place instead of null.
 export async function hopTo(target, g, toScale = g.me.s) {
   const me = g.me;
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
-  if (own) return own(target, g, toScale);
+  if (own) {
+    let last = target();
+    return last ? own(() => (last = target() || last), g, toScale) : false;
+  }
   const p = me.pose;
   pulse(me, 'squash'); await wait(100, g);
   const x0 = me.x, y0 = me.y, s0 = me.s;

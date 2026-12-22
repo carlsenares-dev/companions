@@ -40,6 +40,9 @@ final class Windows: NSObject, NSWindowDelegate {
             w.makeKeyAndOrderFront(nil)
             open[w.windowNumber] = w
             answer(["id": w.windowNumber, "frame": frame(w)])
+        case "hasKeyboard":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            answer(["keyboard": NSApp.isActive && w.isKeyWindow])
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)

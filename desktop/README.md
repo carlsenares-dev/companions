@@ -92,6 +92,8 @@ Known limits of what is kept:
   right after it can undo a change. The file is whole either way, the new one or the old one.
 - While the settings window closes (less than a second, on a slow computer up to three), nothing in it can be changed, and a file dropped
   on it then is not taken.
+- Closed twice in a row, before its page has answered, the settings window counts that as once: if something
+  can't be saved then, it takes a third time to close it.
 - Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
   logging out of macOS and installing an update from the tray don't ask the page.
 - On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
@@ -135,7 +137,9 @@ Known limits of what is kept:
      that 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
-     open, says above the menu what isn't saved, and can be used again.
+     open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
+     be minimized or covered), but never takes the keyboard from the window in use, and stays behind a
+     full-screen one.
   4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
      answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
      can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
@@ -815,12 +819,14 @@ Environment variables, all off by default:
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
   the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
-  and `openSettings`, `closeSettings` and `quit` do what they say.
+  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
-  `{"do":"look"}` tells its title and its notices. Its page does these (`app/by-hand.js`) with the
+  `{"do":"look"}` tells its title, its notices and whether the system tells the page that nobody can see
+  it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
+  window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
   not switched off, and logs what came of it (`{"kind":"settings_did"}`).
   Each command is logged (`{"kind":"command"}`, with the error if there was one). Lines added
@@ -884,6 +890,14 @@ next start; and a change made just before Quit is saved. The drop is a drop even
 it, given to the page. Whether the web view hands the page a file dragged from the system has to be
 tried by hand.
 
+The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
+is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
+then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
+saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
+screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
+never got out of sight.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -902,7 +916,8 @@ it needs didn't come about on this computer (the window never went full screen, 
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check.
 
-The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
+The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
+the log in `tests/live/log.mjs`, who takes
 part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
@@ -913,6 +928,25 @@ with a good app and then with one thing after another going wrong.
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
+
+### How fast the settings window answers
+
+A measurement beside the live test, not a check: how long a click on an entry of the companion list takes, before
+and after a change. The time runs from the click until the companion's page is there with its name and
+its picture, has been drawn, and nothing holds the window up for more than a tenth of a second any more. It
+measures a companion with a big page (a player skin) and one with a small page, each opened for the first and
+for a second time, in four rounds with a fresh start each, taking turns at which state goes first, and gives
+the median and the worst. By hand only:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=settings -f before=<commit> -f after=<commit>
+```
+
+It builds both commits and runs them by turns on the same machine, on macOS and on Windows, and writes the table
+into the run's summary. The commits need the live test's commands (`COMPANIONS_DEBUG_DO` with `drop` and `press`).
+`tests/live/answers.mjs` runs it and says how to do so on a computer of your own, `tests/live/answering.mjs` says what is
+clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
+app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
 
 ## Layout
 
