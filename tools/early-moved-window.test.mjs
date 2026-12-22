@@ -53,9 +53,9 @@ async function played(id, key, { friend = null, change = null, which = 'here', a
       assert.ok(n < 2500, `${key} has no end`);
       if (n === at) BY[change](world.screen.surfaces.find(q => q.id === which));
       await world.play(FRAME);
-      frames.push(all.map(o => {
+      frames.push(all.map((o, i) => {
         const q = Object.fromEntries(world.screen.surfaces.map(l => [l.id, { x: o.x - l.x1, y: o.y - l.y, w: l.x2 - l.x1 }]));
-        return { q, on: (o.anchor || o.dest) && baseOf(o.anchor || o.dest).id, x: o.x, seen: o.alpha > 0.5, walks: !move.travel && o.moving && !!o.along, up: o.jump, tall: (o.shape.bh + o.shape.leg) * o.s, half: o.shape.bw * o.s / 2 };
+        return { q, on: (o.anchor || o.dest) && baseOf(o.anchor || o.dest).id, x: o.x, seen: o.alpha > 0.5, walks: !move.travel && o.moving && !!(o.along || (!i && o.dest)), up: o.jump, tall: (o.shape.bh + o.shape.leg) * o.s, half: o.shape.bw * o.s / 2 };
       }));
     }
     await world.play(500);

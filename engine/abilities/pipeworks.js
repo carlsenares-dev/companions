@@ -168,12 +168,12 @@ export default {
       p.eyes = 'closed';
       await wait(400, g);
       // Off with it: a good shake.
-      const own = footing(me), shake = t => own.by(Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 1.6) * s);
+      const stood = footing(me), shake = t => stood.by(Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 1.6) * s);
       await animate(260, g, t => shake(t / 2));
       set.as = null;
       for (let i = 0; i < 10; i++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - rand(5, 12) * s, vx: rand(-13, 13) * s, vy: -rand(4, 14) * s, g: 46 * s, life: rand(350, 650), size: 0.9, color: me.look.color(i % 2 ? '@L' : '@P', 0, 0, 0), shrink: true });
       await animate(260, g, t => shake(0.5 + t / 2));
-      own.by(0);
+      stood.by(0);
       p.eyes = 'center';
       await wait(400, g);
     } finally {

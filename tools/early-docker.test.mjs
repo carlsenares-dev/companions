@@ -8,6 +8,9 @@ import { live, WINDOW } from './lib/live.mjs';
 import { ability } from '../engine/abilities.js';
 import { props } from '../engine/stage.js';
 import { travelTo } from '../engine/travel.js';
+import { env } from '../engine/core.js';
+import { cast } from '../engine/companion.js';
+import { turnedAbout } from '../engine/abilities/whaleparts.js';
 
 const OURS = ['boxinbox', 'cargo', 'gull', 'sea', 'island', 'flag', 'paperhat', 'globe', 'fox', 'frost', 'fireRing', 'spark', 'paws', 'scarf', 'binthing', 'arrows', 'bin'];
 const left = () => [...props].map(p => p.kind).filter(k => OURS.includes(k));
@@ -112,6 +115,54 @@ test('the friend keeps the crown for a while, and then it is gone', async () => 
     assert.equal(crowns().length, 0);
   });
 });
+
+test('a crown goes when its wearer leaves the screen, and does not come back with it', async () => {
+  await inWorld(['recycle-bin', 'clawd'], { seed: 'crown' }, async world => {
+    world.place('recycle-bin', 'window', 600); world.place('clawd', 'window', 700);
+    const crowns = () => [...props].filter(p => p.kind === 'papercrown');
+    world.runtime.commands.run(world.me('recycle-bin'), g => ability('goodasnew').idle(g));
+    await world.until(() => crowns().length && world.me('recycle-bin').idle, 20000);
+    assert.equal(crowns().length, 1);
+    world.runtime.setOnScreen('clawd', false);
+    await world.until(() => !cast.includes(world.me('clawd')), 2000);
+    await world.play(100);
+    world.runtime.setOnScreen('clawd', true);
+    await world.until(() => cast.includes(world.me('clawd')), 2000);
+    await world.play(100);
+    assert.equal(crowns().length, 0);
+  });
+});
+
+test('a friend that is put somewhere else on the trip stays there, and the sea goes', async () => {
+  await inWorld(['docker', 'clawd'], { surfaces: [WINDOW, HIGH], seed: 'ashore' }, async world => {
+    const me = world.me('docker'), F = world.me('clawd');
+    for (const after of [200, 1200, 5000]) {
+      world.place('docker', 'window', 600); world.place('clawd', 'window', 720);       // (near enough to hop on)
+      world.runtime.commands.run(me, g => ability('landahoy').idle(g));
+      await world.until(() => F.moving && !F.anchor, 9000);
+      await world.play(after);
+      world.place('clawd', 'high', 1100);
+      await world.until(() => { assert.deepEqual([F.x, F.y, F.moving], [1100, HIGH.y, false]); return me.idle && F.idle; }, 20000);
+      assert.equal(F.anchor.ledge.id, 'high'); upright(me); upright(F); assert.deepEqual(left(), []);
+    }
+  });
+});
+
+test('the canvas for turned containers gets its size a few times, not for each of them', async () => {
+  await inWorld(['docker'], { size: 8, seed: 'canvas' }, async world => {
+    let canvas = null, times = 0;
+    turnedAbout(0, 0, 10, 1, () => { canvas = env.ctx.canvas; });
+    for (const side of ['width', 'height']) {
+      let size = canvas[side];
+      Object.defineProperty(canvas, side, { get: () => size, set(v) { size = v; times++; } });
+    }
+    world.place('docker', 'window', 800);
+    let tower = false;
+    await whole(world, 'docker', 'onemorebox', () => { tower ||= left().includes('gull'); });
+    assert.ok(tower && times < 20, `${times} times`);
+  });
+});
+
 
 const WAYS = [['docker', 'breach'], ['firefox', 'catchtheworld'], ['recycle-bin', 'throwsitself']];
 const HIGH = { id: 'high', kind: 'edge', x1: 900, x2: 1300, y: 360 };
