@@ -1,4 +1,4 @@
-# Long runs, started by hand (Actions > Long random runs > Run workflow). Two kinds:
+# Runs started by hand (Actions > Long random runs > Run workflow). Three kinds:
 #
 # random (without any choice): trips by sky window, moves cut short at any moment (tools/soak/), and people's own
 # companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs).
@@ -8,15 +8,19 @@
 # settings: a measurement, not a check (desktop/tests/live/answers.mjs): how fast the settings window answers a click
 # on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
 # machine, on macOS and on Windows. The numbers are in the run's summary.
+#
+# tests: only some test files, and one script of ours with its arguments, on Linux: for a state that isn't ready for
+# everything test.yml does.
 name: Long random runs
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
       kind:
-        description: What to run (settings = how fast the settings window answers).
+        description: What to run (settings = how fast the settings window answers, tests = only some test files).
         type: choice
-        options: [random, settings]
+        options: [random, settings, tests]
         default: random
       seed:
         description: random - a whole number. Empty = the number of this run.
@@ -30,6 +34,22 @@ on:
         description: settings - the commit with it. Empty = the one this runs at.
         type: string
         default: ''
+      commit:
+        description: tests - the commit to test, all 40 digits. Empty = the one this runs at.
+        type: string
+        default: ''
+      files:
+        description: tests - the test files, with spaces between them (tools/rig.test.mjs).
+        type: string
+        default: ''
+      script:
+        description: tests - a script of ours to run after them, with its arguments (tools/soak/interrupt.mjs kratt --for 50).
+        type: string
+        default: ''
+      label:
+        description: The run's name in the list.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -38,7 +58,7 @@ jobs:
   soak:
     name: ${{ matrix.name }}
     # (Only where these machines are free, as in test.yml.)
-    if: inputs.kind != 'settings' && toJSON(github.event.repository.private) == 'false'
+    if: inputs.kind == 'random' && toJSON(github.event.repository.private) == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -151,3 +171,42 @@ jobs:
           path: ${{ runner.temp }}/answers
           if-no-files-found: ignore
           retention-days: 7
+
+  tests:
+    name: Some tests
+    if: inputs.kind == 'tests' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit || github.sha }}
+      FILES: ${{ inputs.files }}
+      SCRIPT: ${{ inputs.script }}
+    steps:
+      # (Words only, never anything a shell would read as more.)
+      - name: What to run
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
+          [[ "$FILES" =~ ^[A-Za-z0-9\ ./_-]*$ && "$SCRIPT" =~ ^[A-Za-z0-9\ ./_=,:-]*$ && -n "$FILES$SCRIPT" ]] || { echo "::error::Give test files, a script, or both: names and arguments with spaces between them."; exit 2; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: The test files
+        if: inputs.files != ''
+        run: |
+          read -ra files <<< "$FILES"
+          export CHROME; CHROME="$(command -v google-chrome)"
+          node --test "${files[@]}"
+      - name: The script
+        if: ${{ !cancelled() && inputs.script != '' }}
+        run: |
+          read -ra words <<< "$SCRIPT"
+          export CHROME; CHROME="$(command -v google-chrome)"
+          node "${words[@]}"

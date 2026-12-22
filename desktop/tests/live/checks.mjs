@@ -340,9 +340,11 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
     // Each returns once nobody can see the settings window any more.
     const AWAY = {
       async 'covered by another window'() {
-        const { bounds, unit } = page(), { l, t, r, b } = inWorld(own), out = 40;   // (more than a window's round corners)
-        const x = Math.max(work.x, u(bounds.left + l * unit - out)), y = Math.max(work.y, u(bounds.top + t * unit - out));
-        over = await windows.open({ x, y, width: Math.min(work.x + work.width, u(bounds.left + r * unit + out)) - x, height: Math.min(work.y + work.height, u(bounds.top + b * unit + out)) - y });
+        // (Beyond it on every side, on a small screen also beyond the screen's edges: one of the same size, with its
+        // round corners, may leave some of it in sight. Only at the top it stays below a menu bar.)
+        const { bounds, unit } = page(), { l, t, r, b } = inWorld(own), out = 40;
+        const x = u(bounds.left + l * unit) - out, y = Math.max(work.y, u(bounds.top + t * unit) - out);
+        over = await windows.open({ x, y, width: u(bounds.left + r * unit) + out - x, height: u(bounds.top + b * unit) + out - y });
         await comesAbout("the test's window comes over it", covered);
       },
       async minimized() {
