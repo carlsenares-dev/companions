@@ -2,6 +2,8 @@
 // script in it once the page has set `window.ready`, and prints what the script returns.
 // Usage: page <url> <script file>. Its window is outside every screen and never takes the keyboard; the page
 // believes its window is the one in use, else WebKit shows no focus (:focus, :focus-visible).
+// The page can use a real mouse, which only this window has (nothing on the screen moves):
+//   await webkit.messageHandlers.mouse.postMessage({ type: 'down' | 'move' | 'up', x, y })     CSS pixels; move: held down
 import AppKit
 import WebKit
 
@@ -25,6 +27,26 @@ window.alphaValue = 0
 window.ignoresMouseEvents = true
 window.collectionBehavior = [.transient, .ignoresCycle]
 let settings = WKWebViewConfiguration()
+// (WebKit asks the system which buttons are down, and this mouse isn't the system's: it says so itself.)
+var buttonsDown = 0
+if let pressed = class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons)) {
+  let answer: @convention(block) (AnyObject) -> Int = { _ in buttonsDown }
+  method_setImplementation(pressed, imp_implementationWithBlock(answer))
+}
+final class Mouse: NSObject, WKScriptMessageHandlerWithReply {
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    guard let view = message.webView, let place = view.window, let asked = message.body as? [String: Any], let type = asked["type"] as? String,
+          let x = asked["x"] as? Double, let y = asked["y"] as? Double,
+          let kind = ["down": NSEvent.EventType.leftMouseDown, "move": .leftMouseDragged, "up": .leftMouseUp][type],
+          let event = NSEvent.mouseEvent(with: kind, location: NSPoint(x: x, y: view.bounds.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                         windowNumber: place.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: kind == .leftMouseUp ? 0 : 1)
+    else { replyHandler(nil, "a mouse can't do that"); return }
+    buttonsDown = kind == .leftMouseUp ? 0 : 1
+    if kind == .leftMouseDown { view.mouseDown(with: event) } else if kind == .leftMouseUp { view.mouseUp(with: event) } else { view.mouseDragged(with: event) }
+    replyHandler(nil, nil)
+  }
+}
+settings.userContentController.addScriptMessageHandler(Mouse(), contentWorld: .page, name: "mouse")
 settings.websiteDataStore = .nonPersistent()   // (what a page saves is gone afterwards, as in the throwaway Chrome)
 let web = WKWebView(frame: size, configuration: settings)
 let unseen = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")

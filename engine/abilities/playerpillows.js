@@ -22,6 +22,7 @@ import { FLOOR, castleLeft, discoverLedges, restsOnFloor, surfaceBelow, visibleO
 import { hooks, lookAround } from '../acts.js';
 import { gatherings, keepsStill } from '../activity.js';
 import * as fx from '../particles.js';
+import { armOf, differ } from '../arms.js';
 import { free } from './company.js';
 import { drawBlock, blockWork, burst, kindOf } from './playerblocks.js';
 import { plunge, duckOff, landingAt } from './playerplunge.js';
@@ -84,8 +85,9 @@ export async function fight([gA, gB], place) {
   // A block in the hand (or beside whoever has no hands) of `who`, turned out with its arm; or where it flies.
   const pillow = who => { const q = { who, x: 0, y: 0, rot: 0, turn: GUARD, size: 0, mood: 'calm', kind: kindOf(A) }; pillows.add(q); return q; };
   const sideOf = who => (who === A ? -dir : dir);
+  const reaches = ({ design: { body: { arms } } }, side) => arms?.style === 'block' && !(differ(arms) && armOf(arms, side > 0 ? 'R' : 'L').missing);   // (an arm on that side)
   const hold = q => {
-    const o = q.who, side = sideOf(o), arm = o.design.body.arms?.style === 'block', high = o.y - o.jump - o.s * (o.sink || 0) * 10;
+    const o = q.who, side = sideOf(o), arm = reaches(o, side), high = o.y - o.jump - o.s * (o.sink || 0) * 10;
     const reach = (arm ? 7.5 : 5) * o.s, from = (arm ? halfOf(o) : halfOf(o) - 1) * o.s, up = heightOf(o) * (arm ? 0.44 : 0.4);
     q.x = o.x + side * (from + Math.sin(q.turn) * reach); q.y = Math.min(high - up + Math.cos(q.turn) * reach, high - 3.5 * s); q.rot = side * (Math.PI / 2 - q.turn);
     if (arm) o.pose[side > 0 ? 'armR' : 'armL'] = q.turn;

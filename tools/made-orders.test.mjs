@@ -4,7 +4,8 @@
 // node --test tools/made-orders.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
+import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { readFile } from 'node:fs/promises';
 import { newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
@@ -16,17 +17,6 @@ import { TEST_SKINS } from './skin/test-skins.mjs';
 const png = await encodePng(TEST_SKINS.keeper.draw()), { design, source } = await openSkin(png);
 const file = (id, name) => writeMade({ design: { ...design, id, name }, source });
 
-// refuses: the names of designs it can't show.
-function pretendRuntime() {
-  const all = Object.create(null), companions = new Set(), refuses = new Set();
-  const show = (id, design) => { if (refuses.has(design.name)) throw new Error(`${design.name} can't be shown`); all[id] = { design }; return true; };
-  return {
-    inspect: { all }, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => otherwise,
-    addDesign: async design => show(design.id, design), replaceDesign: async (id, design) => show(id, design),
-    removeDesign(id) { if (!all[id]) throw new Error(`no ${id}`); delete all[id]; companions.delete(id); },
-    setOnScreen(id, on) { if (on && !all[id]) throw new Error(`no ${id}`); if (on) companions.add(id); else companions.delete(id); },
-  };
-}
 const nameIn = (runtime, id) => runtime.inspect.all[id]?.design.name ?? null;
 
 // Every order of these; the same thing twice in the list counts once per place.
@@ -84,6 +74,19 @@ test('a list without it says that it is gone, whether what was before comes late
   for (const order of [['list', LIFE[0], LIFE[1]], [LIFE[0], LIFE[1], 'list'], [LIFE[1], 'list', LIFE[0]]]) {
     assert.deepEqual(await follow(order, 3), { shown: null, kept: null });
   }
+});
+
+test('one file that can\'t be read never keeps the others from coming, and is named', async () => {
+  const names = ['Kim', 'Ada', 'Lou', 'Max'], ids = names.map(() => newMadeId()), good = names.map((name, i) => file(ids[i], name));
+  // In the drawing beside a design: a place that is no number, and more parts than can be counted at once.
+  const drawing = JSON.parse(await readFile(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8')), hung = (id, parts) => JSON.stringify({ ...drawing, design: { ...drawing.design, id }, source: { ...drawing.source, front: { ...drawing.source.front, hanging: { how: 'added', parts } } } });
+  const odd = [[newMadeId(), [{ at: [0, { toString: 0, valueOf: 0 }], art: ['K'] }]], [newMadeId(), Array(125000).fill(0)]], runtime = pretendRuntime(), nonsense = newMadeId();
+  const list = [[ids[0], good[0]], [nonsense, '{'], [ids[1], good[1]], [odd[0][0], hung(...odd[0])], [ids[2], good[2]], [odd[1][0], hung(...odd[1])], [ids[3], good[3]]].map(([id, text], i) => ({ id, rev: i + 1, text }));
+  const made = bindMade(runtime, { subscribe: () => () => {}, list: async () => ({ rev: 9, files: list }) });
+  await made.ready;
+  assert.deepEqual(ids.map(id => nameIn(runtime, id)), names);
+  assert.deepEqual(made.problems().map(({ id, problem }) => [id, problem]), [[nonsense, 'damaged']]);
+  for (const [id] of odd) assert.deepEqual([nameIn(runtime, id), made.kept(id).locked], [drawing.design.name, true], 'its companion comes, and its file stays as it is');
 });
 
 // ---------- a page that changes them ----------

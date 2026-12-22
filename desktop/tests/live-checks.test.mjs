@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { liveTest } from './live/checks.mjs';
 import { desktop } from './live-desktop.mjs';
+import { CORNERS, RIBBONS } from './live/cast.mjs';
 
 async function run(wrong = [], { system, only } = {}) {
   const pictures = [], { results, notes } = await liveTest({ ...desktop({ wrong, system }), ...(only ? { only } : {}), picture: (part, name) => pictures.push(name) });
@@ -184,6 +185,51 @@ test('a change that Quit loses fails, and so does an app that ends badly', async
   assert.match(lost.failed[0].detail, /the file has the size undefined, not 1/);
   const crash = await making('crashes on quit');
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
+});
+
+// ---------- where clicks go ----------
+const clicking = (wrong, system) => run([].concat(wrong), { only: ['clicks'], system });
+const STILL = 'under a still pointer', ONE_PLACE = 'goes to one place only', GAP = 'a click in a gap', BODY = 'a click on what can be seen', DRAG = 'a drag that starts there';
+test('where clicks go: every check says the place, what is there by the log, and who got it', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await clicking([], system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    assert.match(said(STILL), /^at 752,756, where by the log a part of my-ribbons00001 is there, it takes clicks/);
+    assert.match(said(ONE_PLACE), /^at 752,756, where by the log a part of my-ribbons00001 is there, it went to my-ribbons00001$/);
+    assert.match(said(GAP), /^at 300,708, where by the log nothing of anyone is there \(my-corners00001 has 4 parts, \d+ away, my-ribbons00001 has 1 part, \d+ away\), it went to the window behind \(1 down, 1 up\)$/);
+    assert.match(said(BODY), /^at 366,642, where by the log a part of my-corners00001 is there, it went to my-corners00001$/);
+    assert.match(said(DRAG), /^160 px, and it landed on floor$/);
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 90, 'it takes less than a minute and a half');
+  }
+});
+
+test('each thing that can go wrong with clicks fails its own check, and no other', async () => {
+  for (const [wrong, name, why, ...open] of [
+    ['does not stay where it is', 'two companions somebody made rest', /my-corners00001 stays where it is: after 40 s it has rested for \d\.\d s only/],
+    ['the window flickers', STILL, /^at 752,756, where by the log a part of my-ribbons00001 is there, it changed \d\d times in 2\d s, after 0\.0, 0\.\d/],
+    ['a click at an edge goes to both', ONE_PLACE, /a part of my-ribbons00001 is there, it went to the window behind \(1 down, 1 up\) and my-ribbons00001$/],
+    ['the whole box takes clicks', GAP, /^at 300,708, where by the log a part of my-corners00001 is there, it went to my-corners00001$/],
+    ['a gap takes clicks for nobody', GAP, /nothing of anyone is there .*, it went to the app's window, which had nobody there$/],
+    ['nothing takes clicks', BODY, /nothing of anyone is there \(nobody takes clicks anywhere\), it went to the window behind \(1 down, 1 up\)$/, STILL, DRAG],
+    ['a click on a companion goes to both', BODY, /it went to the window behind \(1 down, 1 up\) and my-corners00001$/, DRAG],
+    ['a drag leaves it behind', DRAG, /it goes with the pointer: after 5 s nobody holds it\. The press at 366,642, where .* it went to my-corners00001$/],
+  ]) {
+    const r = await clicking(wrong);
+    only(r.failed, name);
+    assert.match(r.failed[0].detail, why, wrong);
+    only(r.open, ...open);
+  }
+});
+
+
+test('two that stand too close to each other are sent apart, and a pointer that can not be moved is not tested', async () => {
+  const close = await clicking('they start close together');
+  only(close.failed); only(close.open);
+  assert.match(close.results[1].detail, new RegExp(`${CORNERS.id} at 200,780, ${RIBBONS.id} at 800,780`));
+  const stuck = await clicking('the pointer can not be moved');
+  only(stuck.failed);
+  only(stuck.open, STILL, ONE_PLACE, GAP, BODY, DRAG);
+  assert.match(stuck.open[0].detail, /^the pointer was put at \d+,\d+ but is at 600,100: made up$/);
 });
 
 // ---------- the settings window while nobody can see it ----------

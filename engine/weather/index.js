@@ -1,0 +1,146 @@
+// The weather on this page: what a host's `weather` loads (runtime/README.md, Weather). It ties together when it snows (showers.js), the snow
+// that lies (field.js, heaps.js), what falls off a window (clumps.js) and the flakes (flakes.js), and tells the companions of it through
+// `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on the ones that come anyway.
+import { env, hash, pick } from '../core.js';
+import { clockNow } from '../clock.js';
+import { hooks } from '../hooks.js';
+import { idleIsHeld } from '../companion.js';
+import * as world from '../world.js';
+import { SNOW_WEATHER } from './snow.js';
+import { showerAt } from './showers.js';
+import { createField, advance, clear, sync, hangs, land } from './field.js';
+import { drawHeaps, drawFeetRow } from './heaps.js';
+import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFlakes } from './flakes.js';
+import { catchFlake } from './moves.js';
+import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
+
+export { showerAt };
+
+// (Its number among the companions: each notices the snow at a moment of its own.)
+const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.length; i++) n = (Math.imul(n, 31) + id.charCodeAt(i)) | 0; return n; };
+
+export function createWeather({ cast, idle, saving, wallNow, report }) {
+  const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, flakes: { after, fades } } = kind;
+  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const clumps = createClumps(kind);
+  let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
+  let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
+  let now = null, wall = null;                             // the last step's times
+  // `began`: when it began to snow. A shower that follows another without a dry moment is the same snowfall. `sighted`: the last snowfall of
+  // which a flake could be seen here, and `since` when. For the companions it begins with that.
+  let shower = null, began = null, sighted = null, since = 0;
+  const noticed = new WeakMap();                           // a companion -> the snowfall it noticed
+  const pace = { from: null, spent: 0, sum: 0, frames: 0, slow: null };   // how long the frames take; slow: in which snowfall they took too long
+
+  const on = () => chosen.kind === kind.id;
+  const falling = () => flakes !== null && flakes.falling > 0;      // (in the air, also above the page and behind windows: they have to come down)
+  const seen = () => flakes !== null && flakes.seen > 0;
+
+  // What fell until now fell with the old choice.
+  function set(next) {
+    if (field && on()) advance(field, wallNow(), chosen.often, chosen.started);
+    chosen = { ...next }; changed = true;
+    if (!on()) { shower = null; left = field !== null; }
+  }
+
+  // Which shower is on. (Looked for again only when the one there was is over or the choice changed: nothing is made in a frame for it.)
+  function look() {
+    if (!on() || (shower && !changed && wall >= shower.start && wall < shower.end)) return;
+    const next = showerAt(wall, chosen.often, chosen.started);
+    if (next && (!shower || next.start > shower.end)) began = next.start;
+    shower = next; changed = false;
+  }
+
+  function step(at) {
+    const start = clockNow(), wasAt = wall, dt = now === null ? 0 : Math.max(0, Math.min(steps.longest, at - now));
+    wall = wallNow(); now = at;
+    const gap = wasAt !== null && wall - wasAt >= steps.gap;
+    if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
+      if (!on()) { field = flakes = null; left = false; endClumps(clumps); return; }   // (nothing there to clear away)
+      field = createField(kind, env.S, env.W, env.H, wall);
+      flakes = createFlakes(kind, env.S, env.W, env.H);
+      endClumps(clumps);
+    }
+    if (gap) { endFlakes(flakes); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
+    look();
+    // The lying snow, now and then: what it does in a frame nobody could see.
+    const late = wall - field.at;
+    if (gap || late < 0 || late >= (shower || !on() ? steps.falling : steps.lying)) {
+      if (on()) advance(field, wall, chosen.often, chosen.started); else left = clear(field, wall);
+    }
+    const still = idleIsHeld() || calm?.matches, lumps = sync(field, world, now, gap);
+    if (still || !on()) endClumps(clumps);
+    else {
+      if (anyClumps(clumps)) for (const lump of stepClumps(clumps, field.S, field.H, dt)) land(field, lump);
+      if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
+    }
+    fall(still, dt);
+    if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
+    pace.start = start;
+  }
+
+  // The flakes: whether any come, and those in the air.
+  function fall(still, dt) {
+    measure();
+    if (still) { if (falling() || flakes.on) endFlakes(flakes); return; }
+    // One that begins by itself comes in from the top. One somebody asked for, or that was on already, is there at once.
+    if (shower && !spared()) { if (!flakes.on) startFlakes(flakes, shower.wind, shower.start === chosen.started || wall - shower.start >= steps.gap); }
+    else if (flakes.on || falling()) stopFlakes(flakes, now, on() && !shower ? after : 0, on() && !shower ? fades : clearing.flakes);
+    stepFlakes(flakes, field, world.windowList(), dt, now, world.ceiling() ?? 0);
+  }
+  // It snows, but no flakes are made for it: they would cost the battery or a page that is busy enough, or there is nobody to see them.
+  const spared = () => saving() || idle() > without.idle || cast().length > without.companions || pace.slow === began;
+
+  // The time from the start of a step to the end of what is drawn last, over a while. (Written down at the next step: a frame can be drawn twice.)
+  function measure() {
+    if (!flakes.on) { pace.from = null; return; }
+    if (pace.from === null) { pace.from = now; pace.sum = pace.frames = 0; return; }
+    pace.sum += pace.spent; pace.frames++;
+    if (now - pace.from < without.over) return;
+    if (pace.sum / pace.frames > without.slow) pace.slow = began;
+    pace.from = null;
+  }
+
+  // One that naps wakes up to see it: the first flakes of a snowfall wake it, if somebody is there. (Its nap takes the wish back when it ends.)
+  function wake() {
+    if (idle() >= notices.there) return;
+    const asleep = cast().filter(me => me.napping && me.sleeping);
+    if (asleep.length) pick(asleep).wakeRequest = true;
+  }
+  // Once in a snowfall, a script for this companion (for its run token); else null.
+  function notice(me) {
+    if (!shower || !seen() || noticed.get(me) === began) return null;
+    const into = wall - since;
+    if (into < hash(numberOf(me), Math.floor(began / 1000), 4) * notices.within || into >= notices.until) return null;
+    noticed.set(me, began);
+    return g => catchFlake(g, report);
+  }
+
+  const drawBehind = now => { if (field) drawHeaps(field, now); };
+  const drawFeet = () => { if (field) drawFeetRow(field, cast()); };
+  function drawFront(now) {
+    if (!field) return;
+    if (anyClumps(clumps)) drawClumps(clumps, field.S);
+    if (falling()) drawFlakes(flakes, now);
+    pace.spent = clockNow() - pace.start;
+  }
+
+  const over = () => !on() && !left && !falling() && !anyClumps(clumps);
+  // Snow falls off a window or is about to, or all of it is being cleared away: active. Only flakes are in the air: drift, they need fewer
+  // frames. (Everything here moves by the time that went by, however many frames that were.)
+  function level() {
+    if (!field) return 'still';
+    if (anyClumps(clumps) || hangs(field) || (!on() && !over())) return 'active';
+    return flakes.on || falling() ? 'drift' : 'still';
+  }
+
+  const mine = { falling: seen, notice };
+  hooks.weather = mine;
+  function destroy() {
+    if (hooks.weather === mine) delete hooks.weather;
+    field = flakes = shower = null; left = false;
+    endClumps(clumps);
+  }
+
+  return { set, step, drawBehind, drawFeet, drawFront, level, over, destroy };
+}

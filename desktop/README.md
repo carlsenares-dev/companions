@@ -53,7 +53,7 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `language`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
+(`companion.<id>`, `activity`, `language`, `weather`, `weather.often`, `weather.started`, the menu's `panel.theme`, `panel.colors`, `panel.list`,
 `panel.density` and `panel.columns`; an old `gatherings` or `panel.tab` is no longer read) and the desktop's
 own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.alive`, `desktop.hinted`, on macOS `desktop.overFullScreen`, `desktop.moveAsked` and
@@ -99,6 +99,14 @@ version: whether a design can be used is for the pages to say.
   file was damaged or taken away while the app ran, the text the app has in memory goes there.
   Files with other names are never touched.
 
+**Drawings somebody still works on** are kept in `made/drafts/`, deleted ones in `made/drafts/deleted/`
+(`src-tauri/src/drafts.rs`, and the folder's rules in `src-tauri/src/kept.rs`), in much the same way: whole files, damaged
+ones aside, a number for each change, 30 days for a deleted one. A draft has the id of its companion. They have limits of
+their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. What another
+program wrote there is told before anything takes its place, and the drawing goes on beside it. A draft with a
+field this version doesn't know is one from a newer version. Their delete can leave out the number it builds on, and
+their Undo has none.
+
 Known limits of what is kept:
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
@@ -106,11 +114,16 @@ Known limits of what is kept:
   on it then is not taken.
 - Closed twice in a row, before its page has answered, the settings window counts that as once: if something
   can't be saved then, it takes a third time to close it.
-- Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
+- Only closing the settings window and Quit save what is still being typed there, and a stroke that is still held in
+  the editor (every finished one is sent after 0.8 seconds at the latest, and when the window is hidden). The end of a Windows session,
   logging out of macOS and installing an update from the tray don't ask the page.
 - On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
-  below). It waits for the change of a companion that is running then, not for others that wait behind it.
+  below). It waits for the change of a companion that is running then, not for others that wait behind it. So with
+  "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
+  then, and the companion is either the old one or the new one.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
+- A deleted drawing that a newer version of the app wrote can be replaced by one with the same id that is deleted
+  later, and goes after its 30 days. (A companion's can't.)
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -142,9 +155,10 @@ Known limits of what is kept:
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
   1. The app sends `closing { ticket }` and waits for three seconds at most.
-  2. The page takes over what is typed or picked but not sent yet (a name in its field), takes no more
-     changes, and waits for every request on its way: settings, companions, files still opening. It gives
-     that 0.7 seconds.
+  2. The page takes over what is typed, picked or colored but not sent yet (a name in its field, a stroke that is
+     still held), sends every drawing that isn't kept yet, takes no more changes, and waits for every request on
+     its way: settings, companions, drawings, files still opening. With "Use it" under way it sends what was colored
+     since once more after that. It gives all this 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
@@ -159,8 +173,8 @@ Known limits of what is kept:
   stays, or opens again once it is gone if it was too late for that.
 
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
-  then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
-  for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
+  then. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
+  brought back, and for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
@@ -191,6 +205,11 @@ Known limits of what is kept:
     when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
     isn't held any more (`set_capture` with its id). Whatever is asked for a companion waits until its
     last change is there; pausing and the windows' places never wait.
+- **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
+  of them, and nothing about them changes who is on screen or what they look like. The commands are
+  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: any that was told) and
+  `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -408,11 +427,17 @@ Every frame an overlay draws costs WebView2 about the same, a few milliseconds o
 little changed, so it saves by drawing fewer frames (`app/pacing.js`):
 
 - 60 frames a second only while a companion is held or moves fast (a fall, a flight), 30 while
-  anything moves, 5 while only z's drift over sleepers, 3 while nothing moves at all. A blink, a
-  glance or a breath still shows at once, and the cursor coming close wakes it up.
-- On battery at most 30 and 2 to 4 while resting; with battery saver or energy saver 20 and 2 to
-  3. A companion that moves is drawn 30 times a second, so how lively the companions are decides
-  most of the cost (the activity level in the settings).
+  anything moves, 15 for what drifts slowly all the time (falling snow), 5 while only z's drift over
+  sleepers, 3 while nothing moves at all. A glance or a breath still shows at once, and the cursor
+  coming close wakes it up.
+- With more than 12 companions on one screen 60 is only for one that is held or was just let go: of
+  so many one is nearly always moving fast, and would have all of them drawn twice as often.
+- What a drawing does by itself in steps (coffee's steam, a floater's bob, a cursor that blinks:
+  `runtime/steps.js`) gets a frame when a step is due, and a blink one to close the eyes and one to open
+  them. All but the last wait for the next beat, 30 a second, so that several share their frames.
+- On battery at most 30, 10 for what drifts and 2 to 4 while resting; with battery saver or energy
+  saver 20, 5 and 2 to 3. A companion that moves is drawn 30 times a second, so how lively the
+  companions are decides most of the cost (the activity level in the settings).
 - The tray's Pause, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
@@ -975,7 +1000,8 @@ On a Mac:
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions (by
+  companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
@@ -1077,6 +1103,18 @@ saved then has to be named there, in front, but without taking the keyboard or p
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
 never got out of sight.
 
+The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
+somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
+front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
+has rested for 13 seconds (a spot that took clicks goes on taking them for 12), a click between them has to reach the
+window behind and no companion, a click on one of them the companion and not the window, and a drag that starts there
+carries it along. The ribbons of the other one swing all the while it stands still. The pointer comes from the side to
+16 squares left of its middle and 8 above its feet, an edge that swings back and forth, and stays there for 20 seconds:
+the log may have one `accept` line in that time, not more, and a click there goes to one place only. A check that fails
+says where it clicked, whether a part of somebody is there by the log, and who got the click. It takes about a minute.
+On macOS a program needs the permission to move the pointer (Accessibility, for whatever started the test); without it
+these checks are not tested.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -1087,7 +1125,7 @@ wherever it lies (`identity.rs`): it never asks to move to Applications, never u
 neither meets an installed copy nor another development copy. `run.mjs` starts no other bundle, and no
 installed copy. The app gets settings of its own too.
 
-It takes the screen and the keyboard focus for some minutes, so away from a test runner it only
+It takes the screen, the keyboard focus and the pointer for some minutes, so away from a test runner it only
 starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out <folder>` (a new or an
 empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
@@ -1097,11 +1135,12 @@ runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
 the log in `tests/live/log.mjs`, who takes
-part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
+part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
-with a good app and then with one thing after another going wrong.
+with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
+engine what is at the places that are clicked.
 
 `.github/workflows/test.yml` runs it on macOS and Windows for every change that can reach the app
 (for a draft pull request, a try, on Windows only: macOS machines are few), and keeps the built app for three days (artifact `companions-app-macOS` or `-Windows`). It runs in a
@@ -1130,13 +1169,15 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
-  idle), hit regions, the moves between monitors, a click that opens the settings and the
+  idle), hit regions (the parts of each companion that take clicks, sent when they change; Clicks in
+  `runtime/README.md`), the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
+- `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
@@ -1148,7 +1189,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
-  together, the settings window with two overlays, against `tests/fake-app.mjs`.
+  together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
+  the drawings somebody still works on, and `tests/drawing.test.mjs` coloring one in the window.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
@@ -1156,6 +1198,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   answers with `shown`, `overlay/mod.rs`).
 - `src-tauri/src/made.rs`: what a person made: its folder, its rules, and the commands (tested, with a table of what
   each command does with whatever lies there).
+  `src-tauri/src/drafts.rs`: the drawings somebody still works on, and their commands (tested); `src-tauri/src/kept.rs`:
+  their folder, its rules and limits.
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart

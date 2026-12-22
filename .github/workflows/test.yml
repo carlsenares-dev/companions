@@ -86,10 +86,12 @@ jobs:
       # (One of them builds the embed.)
       - run: npm ci
         working-directory: web
-      # (MADE_RUNS: how many random orders made-contract-outside.test.mjs plays for each host; soak.yml plays thousands.)
+      # (MADE_RUNS: how many random orders made-contract-outside.test.mjs plays for each host, DRAFT_RUNS: how many
+      # sequences drafts.test.mjs; soak.yml plays thousands.)
       - run: node --test tools/*.test.mjs
         env:
           MADE_RUNS: 50
+          DRAFT_RUNS: 200
       - run: node desktop/scripts/stage.mjs
       - run: node --test desktop/tests/*.test.mjs
         if: ${{ !cancelled() }}
@@ -237,15 +239,19 @@ jobs:
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      - name: The settings menu in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows.)
+      - name: The settings menu, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
         run: node tools/check-menu.mjs
-      - name: Companions somebody made, in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      - name: Companions somebody made, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
-      - name: The live preview, in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      - name: The live preview, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
         run: node tools/check-stage.mjs
+      - name: The pixel editor, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
+        run: node tools/check-editor.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)

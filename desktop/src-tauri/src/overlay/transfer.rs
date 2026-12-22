@@ -88,8 +88,7 @@ fn drop_held(shared: &Shared, st: &mut State) {
 /// also on the page of another monitor that shows it by now.
 pub(super) fn let_go(shared: &Shared, st: &mut State, gone: &[String]) {
     if st.drag.as_ref().is_some_and(|d| gone.iter().any(|label| d.involves(label))) {
-        let _ = shared;
-        st.drag = None;
+        drop_held(shared, st);
     }
 }
 

@@ -4,11 +4,13 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (109.9 kB gzip) and
-the files of those on screen (0.4–56.7 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (23.3 kB gzip) and, opening
-them, every design, for the pictures and descriptions (190.4 kB gzip). These sizes were measured
-with all 127 companions.
+build step on your side, no account, no cookies. A page loads only the script (116.8 kB gzip) and
+the files of those on screen (3.6–57.2 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (56.2 kB gzip) and, opening
+them, every design, for the pictures and descriptions (238.9 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
+shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.6 kB gzip).
+These sizes were measured with all 135 companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -143,7 +145,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page. |
 | `setOptions(changes)` | Changes any of `size`, `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
 | `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. |
-| `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, does }`. `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` object replaces the old one). |
+| `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
 | `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
@@ -153,7 +155,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
 | `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
-| `regions()` | Where they are now, in viewport pixels, and how they are: `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
+| `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
 | `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
@@ -172,9 +174,9 @@ Events:
 | `click` | `{ id }` when a companion is clicked or tapped (pressed and let go without dragging), before its own reaction: hearts and a hop, or waking up. Dragging does not fire it. |
 | `change` | `{ type: 'onScreen', id, on }`, `{ type: 'companion', id }` (its looks or what it does), `{ type: 'loaded', ids, moves }` (their designs arrived; with `moves`, their abilities too), `{ type: 'visit', id, on }` (one came for a Show me, or left again) or `{ type: 'options' }` (also once a language's texts are in). |
 | `settings` | `{ open }` when the settings sheet opens or closes. |
-| `hitRegions` | The same list as `regions()`, after every frame. |
+| `hitRegions` | The same list as `regions()`, after every frame (empty after one that failed). |
 | `frame` | The animation time of every frame. |
-| `destroy` | Nothing, once they are gone. |
+| `destroy` | Nothing, once they are gone, also when they [leave by themselves](#pages-they-cant-work-with). |
 
 A small menu of your own, with a portrait, the skins and an on/off button for each companion:
 
@@ -391,13 +393,36 @@ removes them.
   it instead of scrolling the page. They stand above the browser's toolbars. While the visitor
   types in a field they keep still, and the on-screen keyboard doesn't push them over the field.
 - **Clicks:** a click on a companion stays with the companion and never reaches the element under
-  it. Everywhere else the page gets its clicks, scrolling, hover and text selection as before.
+  it. Everywhere else, also in the empty corners around a companion, the page gets its clicks,
+  scrolling, hover and text selection as before.
 - **30 frames a second**, to be light on batteries. Moves take as long as they should.
 - **Printing:** they are not printed.
 - **One copy per page:** a second copy of the script only warns in the console.
 - **What it adds to the page:** one `<companions-overlay>` element (its shadow root holds the
   canvas, the settings button and the sheet) and a hidden `<companions-probe>` in `<html>` that
   reads the phone's safe areas. `destroy()` removes both.
+
+### Pages they can't work with
+
+When something on a page keeps them from being drawn, they get out of its way. A start that fails takes
+away all it had put there, and `start()`'s promise says why. After a frame that fails the page gets its
+clicks where they stand, until the next good one. After 30 that failed (about a second), without as many
+good ones in a row in between, they leave the page as with `destroy()`, with one line in the console that
+has the first error. They don't come back by themselves; `start()` tries again.
+
+Known limits:
+
+- A form, image, embed or iframe whose name is something of the document that the script needs hides it:
+  `createElement`, `addEventListener`, `querySelector`, `createRange`, `elementsFromPoint`, `nodeType`,
+  `defaultView`, `currentScript`, `scripts`, `readyState`, `activeElement`, `fonts`, `hidden` or
+  `visibilityState`. There are no companions on such a page, or they leave it, or what the name stands for
+  (keeping still in a hidden tab, say) doesn't work. Names of form fields do no harm.
+- A page that replaces the DOM's own methods with others (some old libraries) can stop them the same way.
+- What is in a closed shadow root is unknown to them, and an element that came from another document
+  can't be an opening spot (`spots`).
+- They know the first 5,000 elements that show within two screens above and below, and 512 levels of them. Hidden ones,
+  scripts and line breaks don't count among these, but after 20,000 of them they look no further either.
+- One text of tens of thousands of lines that keeps changing costs up to 50 ms a frame.
 
 ## As a module
 
@@ -435,15 +460,16 @@ viewport.
 |---|---|
 | `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
 | `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
-| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. |
-| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It reads the page with the DOM's own getters, has a limit of nodes for each look and never throws. |
+| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. It looks into 512 levels of elements, as many as a page's HTML can have, and at no more than 5,000 elements that show and 20,000 that don't (hidden ones, scripts, line breaks), counted before anything else of theirs is read. What is out of reach above is skipped with all it holds, unless that comes down past its own box, as on a page with `body { height: 100% }`. |
+| `dom.js` | How the script reads a page's nodes: with the DOM's own getters and methods, taken from their prototypes once. In a form a field's name hides the form's property of that name (`<input name="children">`), and the document does the same with the names of forms and frames. Everything here that reads the page's own elements does it this way. |
+| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It has a limit of nodes for each look and never throws. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
-| `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
+| `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion, cut to the parts of it that take clicks, and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu (`ui/panel.js`) in a dialog, with its head: the Pause control, the language and close. |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
-| `clock.js` | The 30-frames-a-second clock. |
+| `clock.js` | The 30-frames-a-second clock, and what happens when frames fail (`guardFrames`): the page gets its clicks at once, and a fault that stays ends the companions. |
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
 | `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
 | `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
@@ -481,6 +507,23 @@ tool, and nothing of another package goes in.
 The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along. When the website can show companions people made, it has to bring it for them too.
+Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`WITHOUT_WEATHER`).
+
+The fights (`engine/fights.js`) are a file of their own, `fights-<hash>.js`: the build replaces `runtime/fights-source.js`
+with a function that loads it, and the runtime asks for it when a duel or an evil spell is due, or for a Show me of one
+(`runtime/README.md`, Fights a host brings later). A page with one companion never loads it on its own, and where it can't be had there
+are no duels. Only the runtime brings it: the build stops when an ability imports `engine/fights.js`, which would load it
+with that companion. Who duels is in the script (`engine/duel.js`), once for the page. `check.mjs`
+looks that the file comes only with something to fight, once, and that nobody misses it when it can't be had.
+
+The colors a person chose (`engine/paint.js`) are a file of their own as well, `paint-<hash>.js`, and come along with the menu,
+where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
+them before it makes a companion whose saved settings hold a choice (`runtime/README.md`, Colors a person chose, brought
+later), so a visitor who has none never loads them. Where they can't be had, a companion wears its skin as its design has it,
+and the choice stays saved.
+
+What only the parts use (`engine/plans.js` for player skins, say) goes into their files, not into the script: the build looks
+which modules the script holds without them.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
@@ -494,7 +537,9 @@ that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 
 ### Checks
 
-They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found). On a Mac they take the test Chrome
+(`npx playwright install chromium`) when there is one: while a hidden run of your own Chrome is open, a click on its icon
+opens nothing.
 
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
@@ -503,6 +548,8 @@ node web/check-world.mjs                     # the page world on every fixture p
 node web/check-world.mjs --only article,sticky --out <dir>
 node web/check-world.mjs --only glyphs       # companions on headings and line ends change no pixel of the text
 node web/check-world.mjs --only redraw       # lines the page draws anew are kept, with whoever is on them
+node web/check-world.mjs --only forms        # forms whose fields are named like the DOM's own properties
+node web/check-world.mjs --only tall         # far down a page whose body is only as high as the window
 node web/test/floor.mjs                      # time covering text or controls, and on the bottom edge (3 minutes)
 node web/test/floor.mjs --still --only portfolio   # the same in Still, on one page
 node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,portfolio   # with fliers
@@ -510,19 +557,26 @@ node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,p
 
 `check.mjs` drives the test pages with real mouse, touch and key input: clicks on and next to
 companions, the settings sheet, a hidden tab, 30 frames a second, reduced motion, blocked storage,
-phones, a second copy of the script, `destroy()` and `reset()`, `hold()` and `asleep`. Still runs on
+phones, a second copy of the script, `destroy()` and `reset()`, `hold()` and `asleep`. On pages the script
+can't work with, from the start or from later on, the page's own button under a companion gets its click and
+nothing of the script is left; a single bad frame is got over. Still runs on
 the blog, docs and portfolio fixtures at 1280×800, 1440×900 and on a phone while the check scrolls
 through the page and back: nothing under a companion may be a word, a field or a control's icon
 (every third frame), and positions may only stay, ride along with the page or change while out of
 sight (every frame); then switching Moving and Still, and letting go of one in Still.
-`check-world.mjs` checks what the page world finds and leaves out on 16 fixture pages, desktop and
+`check-world.mjs` checks what the page world finds and leaves out on 17 fixture pages, desktop and
 phone, and lets the companions live on each for a while; on the glyphs page it puts 17 companions
 on headings and line ends set in many fonts and checks that no pixel of the text changes, at 1x and
 2x (`--only glyphs` runs just that). On the redraw page it draws parts of the page anew and changes
 texts while companions sit there, walk along or are on their way (`test/redraw.js`): the same lines
 are there at once, before the next discovery, and nobody falls; an equal element on the other side of
 one that stayed is another one, a form whose fields are named `parentNode` and `isEqualNode` changes nothing, and
-lists of 3,000 and 20,000 rows are drawn anew. `node web/test/redraw-cost.mjs` measures what the page world costs per
+lists of 3,000 and 20,000 rows are drawn anew. The timing page has a poem of 3,000 lines and a text too long
+to be known whole. Far down a long article the places are the same when its body, or a box around it all, is only as
+high as the window. The forms page (`test/forms.js`) has a booking form with fields named
+`children`, `parentElement`, `contains` and the like, with companions on its lines, fields and buttons; then a form gets every
+name there is on a node or the document, first for a field and then for itself, and the page world has to find the same as
+with a harmless one. `node web/test/redraw-cost.mjs` measures what the page world costs per
 frame on pages that redraw much. Both serve every file with a strict Content-Security-Policy and
 fail on any console error or policy violation. In a restricted test runner only,
 `COMPANIONS_NO_SANDBOX=1` starts Chrome without its sandbox.

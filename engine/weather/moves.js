@@ -1,0 +1,156 @@
+// What companions do when it snows. So far one thing, which everybody has: catching a flake. It notices the first ones,
+// looks up and holds out a hand, a flake of its own sinks onto it, twinkles gold and is gone, and it hops for joy. About
+// two and a half seconds.
+//
+// Where it catches it goes by its body (catcher): on a hand with nothing in it that isn't up already; without one on its nose, if it has one; else
+// on top of its head or of the hat it wears, stretching up to it. Upside down without hands it gets it in the face.
+//
+// Once begun it needs nothing of the weather's, so it ends as ever when the snow is switched off meanwhile.
+
+import { clockNow } from '../clock.js';
+import { env, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
+import { handPoint, pointOf, setShape, pulse } from '../companion.js';
+import { armOf, armsKind, soleArm } from '../arms.js';
+import { props } from '../stage.js';
+import { happyHop } from '../acts.js';
+import { ownPart, mouthOf } from '../abilities/anybody.js';
+import { headPoint } from '../abilities/headglow.js';
+import { bodyPoint } from '../abilities/snooze.js';
+import { topAt } from '../abilities/ontop.js';
+import { speck } from '../abilities/twinkle.js';
+import { SPARKS } from '../abilities/gilded.js';
+import { SNOW_WEATHER } from './snow.js';
+
+const HIGH = 16, FALL = 1150;          // how far above where it lands the flake begins (its pixels), and how long it takes down (ms)
+const HELD_OUT = 1.2;                  // an arm that rests turned out this far (radians) or further is held out already
+const AT_HAND = new Set([undefined, 'side', 'down', 'crossed']);      // how an arm is that it can hold out: hanging down, or folded
+const OTHER_WAY = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+// `report(error)` hears of an error in it; the companion goes on with its life as if nothing had been.
+export async function catchFlake(g, report) {
+  try { await caught(g, report); } catch (e) {
+    if (e instanceof Cancelled) throw e;
+    report(e);
+  }
+}
+
+async function caught(g, report) {
+  const { me } = g, p = me.pose, { eyes, armL, armR, legs } = p, { target, rot, rotAround } = me;
+  const over = Math.cos(rot) < 0, front = target.view === 'front', { at, arm, sees } = catcher(me, over);
+  const look = way => { p.eyes = over ? OTHER_WAY[way] : way; };      // (where it looks is told on the screen, and turned with it)
+  let flake = null;
+  try {
+    // It notices them, and looks up.
+    p.eyes = 'wide';
+    if (front) pulse(me, 'stretch');
+    await wait(220, g);
+    look('up');
+    await wait(260, g);
+    if (arm) p[arm] = 'hold';
+    else if (front && !over) setShape(me, 'tall');
+    // One comes down, and it watches it land.
+    flake = flakeFor(me, at, report);
+    await wait(FALL * 0.75, g);
+    look(sees);
+    await wait(FALL * 0.25 + 260, g);
+    // It twinkles and is gone.
+    const { x, y } = at(), s = me.s;
+    for (let k = 0; k < 8; k++) speck(me, x, y - s, { vx: 13 * s * Math.cos(k * Math.PI / 4 + 0.4), vy: 13 * s * Math.sin(k * Math.PI / 4 + 0.4), star: 0 });
+    await animate(400, g, t => { flake.twinkle = t; });
+    props.delete(flake);
+    // What a joy: a little hop. (Hanging it swings instead.)
+    p.eyes = 'closed';
+    if (arm) p[arm] = 'up';
+    me.target = target;
+    if (over) await animate(420, g, t => { me.rot = rot + 0.1 * Math.sin(t * 2 * Math.PI); });
+    else await happyHop(g, 1);
+  } finally {
+    props.delete(flake);
+    Object.assign(p, { eyes, armL, armR, legs });
+    Object.assign(me, { target, rot, rotAround, jump: 0 });
+  }
+}
+
+// Where it catches a flake: { at(): the point on the screen it comes to lie on, now, arm: the arm it holds out for that
+// ('armL', 'armR' or null), sees: where on the screen it looks to see it lie there }.
+function catcher(me, over) {
+  const body = (me.look?.design || me.design).body, side = me.target.view === 'side', forward = me.target.face < 0 ? 'left' : 'right';
+  const which = freeHand(me, body, side);
+  if (which) {
+    const arm = body.arms?.style === 'block' ? armOf(body.arms, which) : { width: 1 }, w = arm.width / 2;
+    const out = typeof arm.rest === 'number' ? arm.rest : { forward: side ? Math.PI / 2 : 0, up: Math.PI }[arm.rest] ?? 0;
+    const held = out >= HELD_OUT || arm.rest === 'forward', angle = held ? out : Math.PI / 2;
+    // (The hand's point is the middle of the arm's last row. It lies on the upper side of that, or on its end.)
+    const lift = held && arm.rest === 'forward' && !side ? 2 * w - 0.5 : w * Math.abs(Math.sin(angle)) + 0.5 * Math.abs(Math.cos(angle));
+    const inward = (w - 0.5) * Math.abs(Math.sin(angle));
+    return { arm: held ? null : 'arm' + which, sees: side ? forward : which === 'L' ? 'left' : 'right',
+      at: () => { const q = handPoint(me, which); return { x: q.x - Math.sign(q.x - me.x) * inward * me.s, y: q.y - lift * me.s }; } };
+  }
+  const nose = !body.level && ownPart(side ? body.side : body, 'nose');       // (what stays level is in a bowl: under glass)
+  if (nose) return { arm: null, sees: side ? forward : 'down', at: () => headPoint(me, 'nose') };
+  if (over) return { arm: null, sees: 'down', at: () => mouthOf(me) };
+  return { arm: null, sees: 'up', at: () => crown(me) };
+}
+
+// A hand it can hold out with nothing in it, not up for something else (behind its head as it lounges) and not off the screen: 'L' or 'R' as its
+// pose names them, or null. (From the front the left and the right one, by chance; side-on the near one, which armR moves.)
+function freeHand(me, body, side) {
+  if (armsKind(body) === 'none') return null;
+  const { arms = {} } = body, p = me.pose, full = p.hold || p.grip ? p.holdArm || 'R' : null;
+  if (side) return full || arms.grip || arms.gripL || !AT_HAND.has(p.armR) ? null : 'R';
+  const reach = me.s * (me.shape.bw / 2 + (arms.style === 'block' ? arms.length ?? 4 : 3));
+  const free = ['L', 'R'].filter(which => {
+    if (which === 'L' ? me.x - reach < 0 : me.x + reach > env.W) return false;
+    // (One arm alone holds whatever is held, and does what the missing one is told to.)
+    const pose = arms.only ? soleArm(p, which).pose : p['arm' + which], holds = arms.only ? full || arms.grip : which === full || arms[which === 'L' ? 'gripL' : 'grip'];
+    if (holds || !AT_HAND.has(pose)) return false;
+    const { missing, rows } = arms.style === 'block' ? armOf(arms, which) : { missing: arms.only && arms.only[0].toUpperCase() !== which };
+    return !missing && (!rows || rows.some(row => /[^. ]/.test(row)));      // (one can be drawn with nothing: the Lisp alien's left)
+  });
+  return free.length < 2 ? free[0] ?? null : chance(0.5) ? 'L' : 'R';
+}
+
+// The top of its head, in the middle, as it is drawn now, with all it has on there: a crest, a pirate's hat of its skin's,
+// a hat it wears.
+function crown(me) {
+  const { body } = me.look?.design || me.design, { art, head } = (me.view === 'side' && body.side?.art && body.side) || body;
+  if (!art) return topAt(me, 0);                           // (a plain block of a body, Clawd's, has no drawing in which to look for a place)
+  const c = head ? (head.cols[0] + head.cols[1]) / 2 : (art[0].length - 1) / 2;
+  const col = (pointOf(me, [c, 0]).x - me.x) / me.s - 0.5, { px, top } = me.rig;
+  let row = Infinity;
+  for (const [x, y] of px) if (Math.abs(x - col) <= 1 && y < row) row = y;
+  return bodyPoint(me, [c, (row < Infinity ? (row - top) * art.length / me.shape.bh : 0) - 0.5]);
+}
+
+// A flake of its own coming down onto at(), swaying less and less, where it lies until `twinkle` (0 to 1) makes it a gold
+// sparkle that grows and is gone. It is a prettier one than the weather's others: a little star.
+const STAR = [[0, -2], [0, -1], [0, 1], [0, 2], [-1, 0], [1, 0], [-2, -1], [2, -1], [-2, 1], [2, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+function flakeFor(me, at, report) {
+  const flake = { kind: 'flake', owner: me, at, twinkle: 0 }, t0 = clockNow(), sway = rand(0, 2 * Math.PI);
+  // (What throws while it's drawn would cost its owner the place on the screen: runtime/index.js.)
+  flake.drawFront = now => {
+    try { drawFlake(at(), me.s, clamp((now - t0) / FALL, 0, 1), sway, flake.twinkle); } catch (e) { props.delete(flake); report(e); }
+  };
+  props.add(flake);
+  return flake;
+}
+// k: how far down it is, 0 to 1.
+function drawFlake(to, s, k, sway, twinkle) {
+  const { colors } = SNOW_WEATHER, ctx = env.ctx, u = Math.max(1, Math.round(env.S / 2));
+  const X = Math.round(to.x - u / 2 + Math.sin(sway + k * 6) * 2 * s * (1 - k)), Y = Math.round(to.y - u / 2 - 2 * u - HIGH * s * (1 - k));
+  const dot = (c, r, color, down = 0) => { ctx.fillStyle = color; ctx.fillRect(X + c * u, Y + r * u + down, u, u); }, seen = Math.min(1, k * 6);
+  if (twinkle < 0.25) {
+    // (As with the others, a faint darker edge under it shows it on something light.)
+    ctx.globalAlpha = 0.45 * seen;
+    for (const [c, r] of STAR) dot(c, r, colors.under, Math.max(1, Math.round(u / 2)));
+    ctx.globalAlpha = seen;
+    for (const [c, r] of STAR) dot(c, r, twinkle ? SPARKS[2] : colors.top);
+    dot(0, 0, twinkle ? SPARKS[0] : colors.cross);
+  } else {
+    const size = Math.round(5 * Math.sin(Math.PI * twinkle));
+    for (let n = size; n > 0; n--) for (const [c, r] of [[n, 0], [-n, 0], [0, n], [0, -n]]) dot(c, r, n > 1 ? SPARKS[2] : SPARKS[1]);
+    for (let n = size >> 1; n > 0; n--) for (const [c, r] of [[n, n], [-n, n], [n, -n], [-n, -n]]) dot(c, r, n > 1 ? SPARKS[3] : SPARKS[2]);
+    dot(0, 0, SPARKS[0]);
+  }
+  ctx.globalAlpha = 1;
+}

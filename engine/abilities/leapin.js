@@ -6,19 +6,30 @@ import { clockNow } from '../clock.js';
 import { wait, animate, clamp, lerp } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import * as fx from '../particles.js';
-import { dollsOf, score } from './dolls.js';
+import { dollsOf, score, wideOf } from './dolls.js';
 
 const DUST = ['#E9E2D8', '#D8CFC2'];
 
+// Where the small ones stand when they're out, its pixels from its middle: two on one side (`away` from where it's going,
+// if they fit there) and Pip on the other. None of them past an end of the surface.
+export function standsOf(me, geo, away) {
+  const lo = geo ? (geo.x1 - me.x) / me.s : -Infinity, hi = geo ? (geo.x2 - me.x) / me.s : Infinity;
+  const far = 25 + wideOf(2) / 2, fits = side => (side < 0 ? lo <= -far : hi >= far), two = fits(away) || !fits(-away) ? away : -away;
+  return [two * 14, two * 25, -two * 11].map((x, k) => {
+    const left = Math.floor(wideOf(k + 1) / 2), from = Math.ceil(lo + left), to = Math.floor(hi - wideOf(k + 1) + left);
+    return from > to ? Math.round((lo + hi) / 2) : clamp(x, from, to);
+  });
+}
+
 export default {
   label: 'Goes first, and the small ones jump after it',
-  async travel(spot, g) {
+  async travel(spot, g, start) {
     const me = g.me;
     let end = spotPoint(me, spot);
     if (!end) return;
     const x0 = me.x, y0 = me.y, s0 = me.s, s1 = spotScale(me, spot), dir = Math.sign(end.x - x0) || 1;
     setShape(me, 'normal', 'front');
-    const set = dollsOf(me), [big, a, b, pip] = set.list, small = [a, b, pip];
+    const set = dollsOf(me), [big, a, b, pip] = set.list, small = [a, b, pip], [xa, xb, xp] = standsOf(me, start?.geom(), -dir);
     // From here to there, in an arc; it's quicker down than up.
     const far = () => Math.hypot(end.x - x0, end.y - y0), over = () => clamp(far() * 0.22, 9 * s0, 26 * s0);
     const arc = (from, to, t, high) => { const top = Math.min(from.y, to.y) - high, up = Math.sqrt(from.y - top), down = Math.sqrt(to.y - top), v = t * (up + down) - up; return { x: lerp(from.x, to.x, t), y: top + v * v }; };
@@ -27,8 +38,8 @@ export default {
       await score(g, [set.rattle(0, 0, 260)]);
       big.eyes = dir > 0 ? 'right' : 'left';
       // Out they get, two on one side and Pip on the other.
-      await score(g, [set.lidUp(0, 0, 28, 200), set.leap(1, 110, -dir * 14, 0, { high: 12, ms: 380 }), set.eyes(0, 700, dir > 0 ? 'right' : 'left'),
-        ...[[2, 300, -dir * 25], [3, 440, dir * 11]].flatMap(([i, t, x]) => [[t - 1, 1, () => { Object.assign(set.list[i], { home: false, behind: 0, x: 0, y: -1 }); }], set.leap(i, t, x, 0, { high: 13, ms: 380 })]),
+      await score(g, [set.lidUp(0, 0, 28, 200), set.leap(1, 110, xa, 0, { high: 12, ms: 380 }), set.eyes(0, 700, dir > 0 ? 'right' : 'left'),
+        ...[[2, 300, xb], [3, 440, xp]].flatMap(([i, t, x]) => [[t - 1, 1, () => { Object.assign(set.list[i], { home: false, behind: 0, x: 0, y: -1 }); }], set.leap(i, t, x, 0, { high: 13, ms: 380 })]),
         set.lidDown(0, 760, 160)]);
       const dirEyes = dir > 0 ? 'right' : 'left';
       for (const q of small) q.eyes = dirEyes;

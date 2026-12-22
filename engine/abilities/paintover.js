@@ -42,7 +42,8 @@ export function coat(me, key, holdMs, paintLook = null) {
     const fade = (now - state.fadeFrom) / FADE;
     return fade <= 0 || 0.75 * hash(c + 50, r + 50, 11) + 0.25 * clamp(f, 0, 1) > fade;
   };
-  look.color = (tag, c, r, now) => (painted(c, r, now) ? paint : own).color(tag, c, r, now);
+  // (What only its own skin has, a hat it draws on, keeps its color where the paint has none for it.)
+  look.color = (tag, c, r, now) => (painted(c, r, now) && (paint.has?.(tag) ?? true) ? paint : own).color(tag, c, r, now);
   // Its skin's sparkles and shines come with the paint, while most of it is on.
   Object.defineProperty(look, 'fx', { get: () => {
     const fade = (clockNow() - state.fadeFrom) / FADE;
@@ -53,6 +54,9 @@ export function coat(me, key, holdMs, paintLook = null) {
   later(() => { if (me.look === look) me.look = own; }, holdMs + FADE + 100);
   return state;
 }
+
+// A look kept to be put back later: without its coat, once that has faded off.
+export const lastingLook = look => (look.coat && look.coat.until <= clockNow() ? look.coat.own : look);
 
 // A shared skin to paint it in: not the one it wears, nor one its design leaves out. Rainbow, sparkle and gold most of all.
 function pickSkin(me) {

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PaintedCanvas, design, pretendClock } from './live-runtime.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+import { drawing, marked } from './lib/drawn-sources.mjs';
+import { build } from '../maker/plans/free.js';
 import { createShow } from '../maker/stage-show.js';
 import { fitStage, sizesFor } from '../maker/stage-world.js';
 
@@ -33,6 +35,16 @@ async function open(t, [width, height] = SIZES[0], { unit = 1, check = async d =
     shown: n => until(() => last('shown')?.design === n),
     async play(key) { const call = ++calls; show.play(key, call); await until(() => told.some(m => m.call === call), 3000); return told.find(m => m.call === call); } };
 }
+
+test('whatever the browser\'s language is, the preview starts without a word on the console', async t => {
+  const { warn } = console, had = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), said = [];
+  Object.defineProperty(globalThis, 'navigator', { value: { languages: ['de-DE'] }, configurable: true });
+  console.warn = (...words) => said.push(words.join(' '));
+  t.after(() => { console.warn = warn; if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator; });
+  const { put, shown } = await open(t);
+  assert.ok(await shown(put(design('bit'))));
+  assert.deepEqual(said, []);
+});
 
 test('the size: whole pixels, as large as leaves room for the shelves, a jump and what it wears', () => {
   const sizes = sizesFor(1), body = { up: 14, side: 7, rows: 17, rise: 5 };
@@ -256,6 +268,140 @@ test('many designs at once: the last one counts', async t => {
   assert.equal(me().design.name, 'Number 19');
   assert.ok(checked.length <= 3, checked.join());
   assert.deepEqual(told.filter(m => m.type === 'shown').map(m => m.design), [1, n]);
+});
+
+test('asked to blink, its eyes are shut for a moment, long enough to be seen, and then open', async t => {
+  const { show, put, shown, me, step } = await open(t);
+  show.blink();                                                // (nobody is there yet)
+  show.tour(false);
+  await shown(put(named('First')));
+  await step(40);
+  me().nextBlink = Infinity;                                   // (not by itself meanwhile)
+  me().pose.blink = false;
+  show.blink();
+  let shut = 0;
+  for (let i = 0; i < 60; i++) { await step(1); if (me().pose.blink) shut++; if (!me().pose.blink && shut) break; }
+  assert.ok(shut >= 8 && shut <= 16, `${shut} frames`);
+  assert.equal(me().pose.blink, false);
+});
+
+// One of each kind of body, as somebody draws it.
+const DRAWN = {
+  legs: more => drawing([...Array(7).fill('BBBBBBBB'), 'BB....BB', 'BB....BB'], { kind: 'legs', legs: marked([0, 7, 1, 8], [6, 7, 7, 8]), ...more }),
+  noLegs: more => drawing(Array(8).fill('BBBBBBBB'), { kind: 'noLegs', ...more }),
+  floats: more => drawing(Array(8).fill('BBBBBBBB'), { kind: 'floats', height: 3, ...more }),
+};
+const drawn = (kind, more) => build(DRAWN[kind](more)).design;
+// Steps until it stands about again after a hop. what was seen: its heights, how high it went, and where.
+async function hopped({ show, me, step }, most = 120) {
+  const now = me(), at = [now.x, now.y], seen = { heights: new Set(), up: 0, moved: false, hops: 0, over: false };
+  show.play('hop', 90);
+  for (let i = 0, high = false; i < most && !seen.over; i++) {
+    await step();
+    const { jump, shape, x, y, s, idle } = me();
+    if (jump > 0) { seen.heights.add(shape.bh); seen.up = Math.max(seen.up, jump / s); seen.moved ||= x !== at[0] || y !== at[1]; if (!high) seen.hops++; } else if (seen.hops) seen.heights.add(shape.bh);
+    high = jump > 0;
+    seen.over = idle && seen.hops > 0;
+  }
+  return seen;
+}
+
+for (const kind of Object.keys(DRAWN)) for (const firm of [false, true]) test(`asked to hop, ${kind}${firm ? ', firm' : ''}: once, where it stands, ${firm ? 'always as high' : 'flatter and taller'}, and the tour waits and goes on after it`, async t => {
+  const box = await open(t), { put, shown, told, until, me } = box, begins = () => told.filter(m => m.type === 'playing' && m.key).length;
+  box.show.play('hop', 91);                                    // (nobody is there yet)
+  await shown(put(drawn(kind, firm && { firm: true })));
+  const height = me().shapes.normal.bh, before = begins(), seen = await hopped(box);
+  assert.deepEqual([seen.over, seen.hops, seen.moved, begins()], [true, 1, false, before]);
+  assert.ok(seen.up >= 2.5, `${seen.up} rows up`);
+  const heights = [...seen.heights];
+  if (firm) assert.deepEqual(heights, [height]); else assert.ok(Math.min(...heights) < height && Math.max(...heights) > height, `${heights} beside ${height}`);
+  assert.ok(await until(() => begins() > before), 'the tour goes on');
+});
+
+test('asked to hop in the middle of the tour, also right after a new design came: it comes down first, and hops there', async t => {
+  const box = await open(t), { put, shown, until, me, fit } = box, grounds = () => [fit().floor, ...fit().shelves].map(({ y }) => y);
+  await shown(put(drawn('legs')));
+  for (const another of [true, false, true]) {
+    assert.ok(await until(() => me().moving && !me().anchor && grounds().every(y => Math.abs(y - me().y) > 4 * me().s)), 'on its way in the air');
+    if (another) await shown(put(drawn('legs', { firm: another })));
+    box.show.play('hop', 92);
+    assert.ok(await until(() => me().jump > 0 && me().anchor), 'it hops');
+    assert.ok(grounds().includes(me().y), `on a surface: ${me().y} of ${grounds()}`);
+    const at = [me().x, me().y];
+    assert.ok(await until(() => me().idle));
+    assert.deepEqual([me().x, me().y], at);
+  }
+});
+
+test('one that sits gets up, hops and sits down again', async t => {
+  const box = await open(t), { put, shown, until, me } = box;
+  await shown(put(drawn('legs')));
+  assert.ok(await until(() => me().pose.sit && me().idle, 4000));
+  let sits = false;
+  box.show.play('hop', 92);
+  assert.ok(await until(() => { sits ||= me().pose.sit && me().jump > 0; return me().jump > 0; }));
+  assert.ok(await until(() => { sits ||= me().pose.sit && me().jump > 0; return me().idle; }));
+  assert.deepEqual([sits, me().pose.sit], [false, true]);
+});
+
+test('an older hop is over with the next one, a newer design, a move that is asked for or the end', async t => {
+  const box = await open(t), { show, put, shown, me, step, until, told } = box;
+  show.tour(false);
+  await shown(put(drawn('legs')));
+  await step(60);
+  const answers = call => told.filter(m => m.type === 'played' && m.call === call).map(m => m.played || m.reason);
+  let call = 0;
+  const inTheAir = async () => { show.play('hop', ++call); assert.ok(await until(() => me().jump > 0)); };
+  await inTheAir();
+  assert.deepEqual((({ over, hops, moved }) => [over, hops, moved])(await hopped(box)), [true, 1, false], 'the next one');
+  assert.deepEqual([answers(1), answers(90)], [['replaced'], [true]]);
+  await step(60);
+  assert.equal(me().jump, 0);
+  await inTheAir();
+  await shown(put(drawn('legs', { firm: true })));
+  for (let i = 0; i < 60; i++) { await step(); assert.equal(me().jump, 0, 'a new design stands, and hops only when asked'); }
+  await inTheAir();
+  show.play('dance.sway', 93);
+  assert.ok(await until(() => answers(93).length));
+  assert.deepEqual([answers(2), answers(3), answers(93)], [['replaced'], ['replaced'], [true]]);
+  show.play('dance.sway', 94); await step(10); await inTheAir(); assert.ok(await until(() => answers(4).length && answers(94).length));
+  assert.deepEqual([answers(94), answers(4)], [['replaced'], [true]], 'and it ends another move');
+  await step(60);
+  show.rest(true); show.play('hop', 95); await step(5); show.rest(false); await step(60);
+  assert.deepEqual(answers(95), ['paused']);
+  assert.equal(me().jump, 0, 'covered, nobody would see it');
+  await inTheAir();
+  const before = told.length, gone = show.destroy();
+  await step(40); await gone;
+  assert.equal(told.length, before, 'nothing is said after the end');
+  show.play('hop', 96); await step(10);
+  assert.deepEqual(answers(96), ['empty']);
+});
+
+test('a hop that throws: named, the design is back, and it is not asked to again', async t => {
+  const { show, put, shown, me, step, until, last, play } = await open(t);
+  show.tour(false);
+  const n = put(drawn('legs'));
+  await shown(n); await step(30);
+  Object.defineProperty(me(), 'jump', { get: () => 0, set(v) { if (v > 0) throw new Error('broken'); } });
+  assert.equal((await play('hop')).reason, 'failed');
+  assert.ok(await until(() => last('failed') && me()));
+  assert.deepEqual([last('failed').design, last('failed').key, last('failed').empty], [n, 'hop', false]);
+  await step(30);
+  assert.equal((await play('hop')).reason, 'failed');
+  assert.ok(me(), 'it stays');
+});
+
+test('with less motion set in the system it hops too, and then stands still', async t => {
+  const box = await open(t), { show, put, shown, step, me, told } = box;
+  show.reducedMotion(true);
+  await shown(put(drawn('legs')));
+  await step(30);
+  const seen = await hopped(box);
+  assert.deepEqual([seen.over, seen.hops, seen.heights.size > 1], [true, 1, true]);
+  const { x, y } = me();
+  for (let i = 0; i < 300; i++) { await step(); assert.deepEqual([me().x, me().y, me().jump], [x, y, 0]); }
+  assert.ok(!told.some(m => m.type === 'playing'));
 });
 
 test('a hat, a skin and another size of the frame: worked out again, and kept for the next design', async t => {

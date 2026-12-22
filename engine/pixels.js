@@ -39,18 +39,44 @@ export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
 // Draw pixels with their (0, 0) at screen point (x, y). look colors the body tags (null when
 // there are only literal colors); tint(color) can recolor (for effects), but a see-through pixel
 // ('#rrggbb00': a part a skin leaves out) stays see-through.
+// Pixels of one color that follow each other in a row are painted as one rectangle, since every
+// rectangle costs the same, however wide it is.
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
   const X = Math.round(x), Y = Math.round(y);
-  for (const [c, r, tag] of px) {
-    const col = colorOf(tag, c, r, now, look);
-    ctx.fillStyle = tint && !(col.length === 9 && col.endsWith('00')) ? tint(col) : col;
-    ctx.fillRect(X + c * s, Y + r * s, s, s);
+  const colored = (tag, c, r) => { const own = colorOf(tag, c, r, now, look); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
+  if (!seamless(ctx, X, Y, s)) {
+    for (const [c, r, tag] of px) { ctx.fillStyle = colored(tag, c, r); ctx.fillRect(X + c * s, Y + r * s, s, s); }
+    return;
   }
+  let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`: none yet), row and color
+  const paint = () => { if (to > from) { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); } };
+  for (const [c, r, tag] of px) {
+    const col = colored(tag, c, r);
+    if (col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
+      if (c === to) to++; else from--;
+      continue;
+    }
+    paint();
+    from = c; to = c + 1; row = r; color = col;
+  }
+  paint();
 }
 
-export function bounds(px) {
+// Whether the edges between pixels lie on whole pixels of the canvas. Elsewhere (turned, or halfway)
+// each edge is drawn soft, and two pixels side by side don't look like one twice as wide. A canvas
+// that can't tell (a stand-in for one) gets every pixel by itself.
+function seamless(ctx, X, Y, s) {
+  const m = ctx.getTransform?.(), whole = Number.isInteger;
+  return !!m && m.b === 0 && m.c === 0 && whole(m.a * s) && whole(m.d * s) && whole(m.a * X + m.e) && whole(m.d * Y + m.f);
+}
+
+export function bounds(px, counts = () => true) {
   let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
-  for (const [c, r] of px) { c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
+  for (const q of px) {
+    const [c, r] = q;
+    if ((c >= c0 && c <= c1 && r >= r0 && r <= r1) || !counts(q)) continue;
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r);
+  }
   return { c0, c1, r0, r1 };
 }
 

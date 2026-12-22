@@ -218,8 +218,10 @@ const PARTS = {
     check('a message for an earlier frame does nothing, the same for this one does', await until(() => view.me()?.design.name === 'New') && old === 'Mine', { old, now: view.me()?.design.name });
     // The check that ships, which this page's previews don't use.
     const { checkDesign } = await import('/maker/stage-check.shipped.js'), says = design => checkDesign(design).then(({ design }) => design.name, e => e.code);
-    const answers = [await says(JSON.parse(JSON.stringify(designs.bit))), await says({ ...designs.bit, name: 'Other' }), await says({ ...designs.bit, id: 'nobody' }), await says({ id: '../bit' }), await says(null)];
-    check('as it ships it lets through only the companions that come with the app', answers.join() === 'Bit,changed,unknown,unknown,unknown', { answers: answers.join() });
+    const { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js'), all = [0, 1, 2, 3].flatMap(r => [0, 1, 2, 3].map(c => [c, r]));
+    const { design: drawn } = build(paint(emptySource('noLegs', 4, 4), 'front', all, '#3db4f5'), { name: 'Drawn' });
+    const answers = [await says(JSON.parse(JSON.stringify(designs.bit))), await says(drawn), await says({ ...drawn, id: 'my-0123456789ab' }), await says({ ...drawn, body: {} }), await says({ ...designs.bit, name: 'Other' }), await says({ ...designs.bit, id: 'nobody' }), await says({ id: '../bit' }), await says(null)];
+    check('as it ships it lets through what passes the check of designs, and the app’s own companions unchanged', answers.join() === 'Bit,Drawn,Drawn,drawing,changed,unknown,unknown,damaged', { answers: answers.join() });
     let threw = false;
     try { createStage(document.body, {}); } catch { threw = true; }
     check('without a check there is no preview', threw && !document.querySelector('body > iframe'));

@@ -2,7 +2,7 @@
   "id": "clawd",
   "name": "Clawd",
   "group": "Mascots",
-  "about": "The crab from Claude Code's start screen.",
+  "about": "The crab from Claude Code's start screen. It wants to help with all its heart, and thinks enormously hard about very small things. It works its way up its to-do list, sends out its little ones, asks before it hops, and its head is soon full.",
   "body": {
     "kind": "block",
     "eyes": {
@@ -61,7 +61,23 @@
     ]
   },
   "bed": true,
+  "moves": {
+    "idle": [
+      "noodling",
+      "headfull",
+      "littlehelpers",
+      "mayi"
+    ],
+    "travel": [
+      "todosteps"
+    ]
+  },
   "does": {
+    "jetpack": true,
+    "hook": true,
+    "wormhole": true,
+    "skywindows": true,
+    "parachute": true,
     "party.host": true,
     "basketball.throw": true
   }

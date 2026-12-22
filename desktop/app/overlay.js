@@ -9,6 +9,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
+import { nextStep } from '../runtime/steps.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
@@ -78,8 +79,6 @@ let feed = null;             // the runtime's input handler while it listens
 const moves = { native: 0, browser: 0 };   // counted for the debug log only
 let grabbedPointer = null;   // the browser pointer holding a companion
 let inHand = null;           // the companion held here: grabbed here or dragged in from another monitor
-let regions = [];            // the latest hit regions, to tell who was grabbed
-const regionAt = (x, y) => regions.findLast(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)?.id ?? null;
 
 function hostInput(browser) {
   return {
@@ -92,10 +91,10 @@ function hostInput(browser) {
         if (e.type === 'down') pacer.boost(GRAB_BOOST);
         else if (e.type === 'move') cursorAt(e.x, e.y);
         else pacer.wake();
-        const hit = handle(e);
+        const hit = handle(e);                                 // (of a press: who takes it)
         if (e.type === 'down' && hit) {
           grabbed.add(e.pointerId); grabbedPointer = e.pointerId;
-          if (grabbed.size === 1) capture(true, inHand = regionAt(e.x, e.y));
+          if (grabbed.size === 1) capture(true, inHand = hit);
         } else if ((e.type === 'up' || e.type === 'cancel') && grabbed.delete(e.pointerId)) {
           if (grabbedPointer === e.pointerId) grabbedPointer = null;
           if (!grabbed.size) { inHand = null; capture(false); }
@@ -116,30 +115,33 @@ function hostInput(browser) {
 }
 const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
 
-// Hit regions go to the host only when they change, rounded outwards to whole pixels. Requests
-// can overtake each other, so each carries a number and the host ignores older ones.
+// The host gets the parts of everyone that take clicks, in one list, only when they change, rounded
+// outwards to whole pixels. Requests can overtake each other, so each carries a number and the host
+// ignores older ones.
 let sentRegions = null, seq = 0;
 function sendRegions(list) {
-  regions = list;
-  const rounded = list.map(({ id, x, y, width, height }) => {
+  const regions = list.flatMap(({ id, parts }) => parts.map(({ x, y, width, height }) => {
     const left = Math.floor(x), top = Math.floor(y);
     return { id, x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top };
-  });
-  const key = JSON.stringify(rounded);
+  }));
+  const key = JSON.stringify(regions);
   if (key === sentRegions) return;
   sentRegions = key;
-  invoke('set_hit_regions', { regions: rounded, seq: ++seq }).catch(report);
+  invoke('set_hit_regions', { regions, seq: ++seq }).catch(report);
 }
 
 // Frames follow what is on screen (pacing.js): 60 a second while a companion is held or moves
 // fast, 30 while anything moves, 3 to 5 while everyone rests; less on battery and with battery
 // saver (the host says which). COMPANIONS_DEBUG_FPS caps every rate for measurements.
-let runtime = null;
+let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last frame)
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
+  weather: () => runtime.inspect.weatherLevel(),
   clock: clockNow,
-  calmMs: () => 1000 / RATES[pacer.mode].calm,
+  driftMs: () => 1000 / RATES[pacer.mode].drift,
+  drawnAt: () => drawnAt,
+  nextStep,
 });
 const pacer = createPacer({ level: () => (runtime ? motion() : 'active'), due: () => motion.due(),
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
@@ -173,8 +175,11 @@ runtime = await createRuntime({
   input: hostInput(createBrowserInput({ target: canvas })),
   clock: pacer,
   languages,
+  weather: () => import('../engine/weather/index.js'),
+  saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
+runtime.on('frame', time => { drawnAt = time; });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.
@@ -317,6 +322,7 @@ runtime.on('change', change => {
     if (change.id === inHand) inHand = null;
     invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
   }
+  if (change.type === 'weather-failed') debug?.({ kind: 'error', message: `The weather ended: ${change.text}` });   // (the runtime put it in the console)
   // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
   if (change.type === 'designs' && change.id === inHand) { inHand = null; capture(false, change.id); }
 });
