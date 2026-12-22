@@ -12,15 +12,22 @@ mod identity;
 mod macos;
 mod made;
 #[cfg(test)]
+mod made_kinds_outside;
+#[cfg(test)]
 mod made_outside_tests;
 mod overlay;
 mod panel;
 mod places;
 mod settings;
+mod starts;
 mod system;
 mod test_commands;
+mod texts;
 mod tray;
 mod updater;
+mod updates;
+#[cfg(test)]
+mod updates_outside;
 
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex};
@@ -35,13 +42,23 @@ use crate::overlay::Overlays;
 use crate::settings::Settings;
 
 /// The id of every companion that comes with the app (`companions/index.json`, served with the
-/// pages), so saved and requested ids can be checked. None if the list can't be read; then nothing is
-/// filtered. The made ones come and go while the app runs: `made.rs` knows them.
+/// pages), so saved and requested ids can be checked. None if the list can't be read; then none of these is
+/// filtered. The made ones come and go while the app runs: `made.rs` knows them, whatever became of this list.
 struct Companions(Option<Vec<String>>);
 
-fn companions(app: &AppHandle) -> Option<Vec<String>> {
-    let asset = app.asset_resolver().get("companions/index.json".into())?;
-    serde_json::from_slice(&asset.bytes).ok()
+impl Companions {
+    fn of(app: &AppHandle) -> Companions {
+        let asset = app.asset_resolver().get("companions/index.json".into());
+        Companions(asset.and_then(|asset| serde_json::from_slice(&asset.bytes).ok()))
+    }
+
+    /// Whether there is such a companion now, one of the app's own or a made one: only those can be on screen.
+    fn has(&self, made: &Made, id: &str) -> bool {
+        if made::is_id(id) {
+            return made.is_companion(id);
+        }
+        self.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+    }
 }
 
 /// WebView2's browser arguments for every window of the app (they all share one browser, which
@@ -74,12 +91,9 @@ impl<'a> Parts<'a> {
         }
     }
 
-    /// Whether there is such a companion now, one of the app's own or a made one.
+    /// Whether there is such a companion now (`Companions::has`).
     pub fn is_companion(&self, id: &str) -> bool {
-        if made::is_id(id) {
-            return self.made.has(id);
-        }
-        self.companions.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+        self.companions.has(self.made, id)
     }
 }
 
@@ -116,7 +130,7 @@ pub fn run() {
     let builder = tauri::Builder::default();
     // macOS: starting never takes the keyboard from the app you are in.
     #[cfg(target_os = "macos")]
-    let builder = builder.activate_ignoring_other_apps(false).menu(macos::app_menu);
+    let builder = builder.activate_ignoring_other_apps(false).menu(macos::menu::create);
     let app = builder
         // First, so a second launch exits before anything else starts: it opens the settings
         // window of the running app instead.
@@ -159,6 +173,12 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle();
+            let dir = config_dir(handle);
+            // Before everything that can fail: a version that didn't start properly lately looks for an
+            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
+            if updater::repair(handle, &updates, &dir) {
+                return Ok(());
+            }
             let overlays = handle.state::<Overlays>();
             let log = overlays.logger();
             let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
@@ -167,14 +187,12 @@ pub fn run() {
                 }
                 log(entry);
             });
-            let dir = config_dir(handle);
             let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
-            // The made companions are known before who is on screen is restored.
+            // What a person made is known before who is on screen is restored.
             let made = Made::open(&dir, report);
             made.clear_settings(&opened.settings);
-            let ours = companions(handle);
-            let known = made.known(ours.as_deref());
-            let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), known.as_deref());
+            let companions = Companions::of(handle);
+            let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({
                 "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
                 "identity": handle.state::<Identity>().describe(),
@@ -189,7 +207,7 @@ pub fn run() {
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
-            if !overlays.stays_behind() && macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &*overlays.logger()) {
+            if !overlays.stays_behind() && macos::moving::offer(&handle.state::<Identity>(), &handle.state::<Settings>(), &dir, &*overlays.logger()) {
                 handle.exit(0);
                 return Ok(());
             }
@@ -199,13 +217,16 @@ pub fn run() {
             if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);
             }
-            app.manage(Companions(ours));
+            app.manage(companions);
             app.manage(autostart::Autostart::new(handle));
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
-            updater::start(handle, updates);
             tray::create(handle)?;
+            updater::start(handle, updates);
             test_commands::start(handle);
+            // macOS: the copy it was moved from goes only now that this one runs.
+            #[cfg(target_os = "macos")]
+            macos::moving::arrived(handle, &dir);
             Ok(())
         })
         .build(context)
@@ -216,15 +237,18 @@ pub fn run() {
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         // Quit, and Windows ending the session (tao turns WM_ENDSESSION into this).
         RunEvent::Exit => {
+            updater::started_well(app);
             // macOS: logging out, or another app that asks this one to quit, ends it through AppKit
             // (`terminate:`), which arrives only here. Like Quit Companions, that installs a waiting
             // update and the app stays closed (after Quit Companions nothing waits any more). The
             // settings page isn't asked any more: it could only answer after this.
-            // Saved first: unpacking an update can take longer than the end of a session waits.
+            // Saved first: asking whether the update is still offered and unpacking it can take longer than
+            // the end of a session waits.
             #[cfg(target_os = "macos")]
             {
                 save_all(app);
-                updater::install(app, updater::When::Quit);
+                updater::ask_for_quit(app);
+                updater::install_at_quit(app);
             }
             shut_down(app)
         }

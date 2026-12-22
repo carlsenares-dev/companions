@@ -1098,6 +1098,24 @@ try {
     check(!own.button, 'source: settingsButton: false leaves the button out');
     check(own.paused === 0 && own.resumed > 3, 'source: pause() stops the frames and resume() continues them', JSON.stringify(own));
     check(!(await page.eval('return window.__test.violations;')).length, 'source: no CSP violations');
+    // One drawn with care (engine/careful.js) looks the same from the build, whose script goes without that code: squeezed
+    // and stretched, where the care shows, by the engine the page runs (the build's own modules, or the source's).
+    const drawings = p => p.eval(`await Companions.load(['almost']);
+      const own = globalThis[Symbol.for('companions.modules')], from = async file => own ? own[file] : import('/' + file);
+      const { makeCompanion, drawCompanion } = await from('engine/companion.js'), { env } = await from('engine/core.js');
+      const design = await (await fetch('/companions/almost/design.json')).json(), keep = env.ctx;
+      return [[0, 0], [3, -3], [-6, 2]].map(([wider, higher]) => {
+        const c = document.createElement('canvas'); c.width = 200; c.height = 160;
+        const me = Object.assign(makeCompanion(design, 4), { x: 100, y: 150 }); me.shape.bw += wider; me.shape.bh += higher;
+        env.ctx = c.getContext('2d');
+        try { drawCompanion(me, 0); } finally { env.ctx = keep; }
+        return [...c.getContext('2d').getImageData(0, 0, 200, 160).data].reduce((h, v) => (h * 31 + v) % 4294967291, 7);
+      });`);
+    const built = await openPage('/web/test/bundle.html');
+    await built.waitFor('return Companions.regions().length === 2;');
+    const [fromSource, fromBuild] = [await drawings(page), await drawings(built)];
+    check(fromSource.join() === fromBuild.join() && new Set(fromSource).size === 3, 'source: a companion drawn with care looks the same from the build', `${fromSource.join()} and ${fromBuild.join()}`);
+    await built.close();
     reportLogs(page, 'source');
     await page.close();
   }

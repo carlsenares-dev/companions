@@ -37,11 +37,16 @@ const HANDS = {
     // (once the answer is on its way)
     if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
   },
-  look: () => ({ title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent) }),
+  // hidden: the system tells the page that nobody can see its window.
+  look: () => ({ title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent),
+    hidden: document.hidden }),
 };
 
-// Does it, and returns the debug log's line about it: whether it could, else why not, and what it saw.
-export function byHand({ does, on, into, name, ...more }) {
-  const line = { kind: 'settings_did', does, on: on ?? into ?? name };
-  try { return { ...line, done: true, ...HANDS[does]({ on, into, name, ...more }) }; } catch (e) { return { ...line, done: false, why: e.message }; }
+// Does it, and gives `log` the debug log's line about it: whether it could, else why not, and what it saw. With `drawn`
+// only when the page draws its next picture. A window that is covered or minimized may not be drawn at all: then that is
+// as soon as it can be seen again, and the line says what it shows first.
+export function byHand({ does, on, into, name, drawn = false, ...more }, log) {
+  const line = { kind: 'settings_did', does, on: on ?? into ?? name, ...(drawn && { drawn }) };
+  const act = () => { try { return { ...line, done: true, ...HANDS[does]({ on, into, name, ...more }) }; } catch (e) { return { ...line, done: false, why: e.message }; } };
+  if (drawn) requestAnimationFrame(() => log(act())); else log(act());
 }

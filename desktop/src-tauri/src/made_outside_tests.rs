@@ -1,6 +1,6 @@
 use crate::{
     cast,
-    made::{Change, Entry, Made, Problem, Refused, Saved, Trouble},
+    made::{Change, Entry, Kept, Made, Problem, Refused, Saved, Trouble},
 };
 use serde_json::{json, Value};
 use std::{
@@ -22,7 +22,7 @@ const EDITED: &str = r#"{ "format": "companion", "version": 1, "design": {"color
 const NEWER: &str =
     r#"{ "format": "companion", "version": 2, "design": {}, "source":{"notes":"keep me"} }"#;
 const SIZE_LIMIT: usize = 256 * 1024;
-const FILE_LIMIT: usize = 50;
+const FILE_LIMIT: usize = 200;
 
 struct Folder(PathBuf);
 
@@ -118,6 +118,15 @@ fn text_of_size(bytes: usize) -> String {
     );
     assert_eq!(text.len(), bytes);
     text
+}
+
+/// Deletes, and brings back, on top of what is there.
+fn delete(made: &Made, id: &str, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
+    made.delete(id, made.now(id).rev, tell)
+}
+
+fn restore(made: &Made, id: &str, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
+    made.restore(id, made.now(id).rev, tell)
 }
 
 /// Saves on top of what is there.
@@ -216,9 +225,9 @@ fn an_invalid_id_cannot_touch_any_companion_or_neighboring_file() {
     for id in bad_ids {
         refused(save(&made, id, ORIGINAL, no_change), "bad-id");
         assert_eq!(folder.snapshot(), before, "save touched files for {id:?}");
-        refused(made.delete(id, no_change), "bad-id");
+        refused(delete(&made, id, no_change), "bad-id");
         assert_eq!(folder.snapshot(), before, "delete touched files for {id:?}");
-        refused(made.restore(id, no_change), "bad-id");
+        refused(restore(&made, id, no_change), "bad-id");
         assert_eq!(
             folder.snapshot(),
             before,
@@ -238,11 +247,8 @@ fn invalid_companion_text_leaves_the_previous_draft_readable() {
         "[",
         "[]",
         "null",
-        r#"{"format":"something-else","version":1,"design":{}}"#,
         r#"{"version":1,"design":{}}"#,
         r#"{"format":"companion","design":{}}"#,
-        r#"{"format":"companion","version":1}"#,
-        r#"{"format":"companion","version":1,"design":[]}"#,
         r#"{"format":"companion","version":"1","design":{}}"#,
         r#"{"format":"companion","version":0,"design":{}}"#,
         r#"{"format":"companion","version":1.5,"design":{}}"#,
@@ -328,7 +334,7 @@ fn files_the_app_cannot_understand_cannot_be_replaced_or_deleted() {
 
     for id in [FIRST, SECOND] {
         refused(save(&made, id, ORIGINAL, no_change), "newer");
-        refused(made.delete(id, no_change), "newer");
+        refused(delete(&made, id, no_change), "newer");
         assert_eq!(folder.snapshot(), before);
     }
 
@@ -541,7 +547,7 @@ fn a_link_to_a_file_is_read_like_a_file_and_a_link_to_nothing_is_left_alone() {
     assert_eq!(folder.snapshot(), before);
 
     refused(save(&made, MISSING, ORIGINAL, no_change), "write-failed");
-    refused(made.delete(MISSING, no_change), "write-failed");
+    refused(delete(&made, MISSING, no_change), "write-failed");
     assert_eq!(folder.snapshot(), before);
 }
 
@@ -630,7 +636,7 @@ fn deleting_and_restoring_a_draft_keeps_every_byte_until_it_is_deleted_again() {
     let made = folder.open();
     save(&made, FIRST, ORIGINAL, |_| {}).unwrap();
 
-    made.delete(FIRST, |change| {
+    delete(&made, FIRST, |change| {
         assert_eq!(change, Change::Removed { id: FIRST, rev: 2 })
     })
     .unwrap();
@@ -638,7 +644,7 @@ fn deleting_and_restoring_a_draft_keeps_every_byte_until_it_is_deleted_again() {
     assert_file(&folder, &deleted(FIRST), ORIGINAL);
     assert!(!made.has(FIRST));
 
-    made.restore(FIRST, |change| match change {
+    restore(&made, FIRST, |change| match change {
         Change::Saved {
             id, text, shown, ..
         } => {
@@ -653,7 +659,7 @@ fn deleting_and_restoring_a_draft_keeps_every_byte_until_it_is_deleted_again() {
     assert_absent(&folder, &deleted(FIRST));
     assert_whole(&folder.open(), FIRST, ORIGINAL);
 
-    made.delete(FIRST, |_| {}).unwrap();
+    delete(&made, FIRST, |_| {}).unwrap();
     assert_absent(&folder, &active(FIRST));
     assert_file(&folder, &deleted(FIRST), ORIGINAL);
     assert!(!made.has(FIRST));
@@ -666,11 +672,11 @@ fn missing_deletes_and_restores_leave_existing_drafts_alone() {
     save(&made, FIRST, ORIGINAL, |_| {}).unwrap();
     let before = folder.snapshot();
 
-    refused(made.restore(FIRST, no_change), "not-found");
+    refused(restore(&made, FIRST, no_change), "not-found");
     assert_eq!(folder.snapshot(), before);
-    refused(made.restore(MISSING, no_change), "not-found");
+    refused(restore(&made, MISSING, no_change), "not-found");
     assert_eq!(folder.snapshot(), before);
-    refused(made.delete(MISSING, no_change), "not-found");
+    refused(delete(&made, MISSING, no_change), "not-found");
     assert_eq!(folder.snapshot(), before);
     assert_whole(&folder.open(), FIRST, ORIGINAL);
 }
@@ -680,7 +686,7 @@ fn reusing_a_deleted_id_keeps_both_drafts_until_the_new_one_is_deleted() {
     let folder = Folder::new();
     let made = folder.open();
     save(&made, FIRST, ORIGINAL, |_| {}).unwrap();
-    made.delete(FIRST, |_| {}).unwrap();
+    delete(&made, FIRST, |_| {}).unwrap();
 
     save(&made, FIRST, EDITED, |_| {}).unwrap();
 
@@ -688,13 +694,13 @@ fn reusing_a_deleted_id_keeps_both_drafts_until_the_new_one_is_deleted() {
     assert_file(&folder, &active(FIRST), EDITED);
     assert_file(&folder, &deleted(FIRST), ORIGINAL);
     let before = folder.snapshot();
-    assert!(made.restore(FIRST, no_change).is_err());
+    assert!(restore(&made, FIRST, no_change).is_err());
     assert_eq!(folder.snapshot(), before);
 
-    made.delete(FIRST, |_| {}).unwrap();
+    delete(&made, FIRST, |_| {}).unwrap();
     assert_absent(&folder, &active(FIRST));
     assert_file(&folder, &deleted(FIRST), EDITED);
-    made.restore(FIRST, |_| {}).unwrap();
+    restore(&made, FIRST, |_| {}).unwrap();
     assert_whole(&folder.open(), FIRST, EDITED);
 }
 
@@ -721,7 +727,7 @@ fn startup_keeps_recently_deleted_drafts_even_when_the_draft_itself_is_old() {
 
     assert_absent(&folder, &deleted(FIRST));
     assert_file(&folder, &deleted(SECOND), EDITED);
-    made.delete(MISSING, |_| {}).unwrap();
+    delete(&made, MISSING, |_| {}).unwrap();
 
     let reopened = folder.open();
     assert!(reopened.whole().files.is_empty());
@@ -759,7 +765,7 @@ fn pages_hear_about_each_complete_draft_in_the_order_it_reached_disk() {
 
     save(&made, FIRST, ORIGINAL, &mut hear).unwrap();
     save(&made, FIRST, &notes_edit, &mut hear).unwrap();
-    made.delete(FIRST, &mut hear).unwrap();
+    delete(&made, FIRST, &mut hear).unwrap();
     save(&made, FIRST, EDITED, &mut hear).unwrap();
 
     assert_eq!(
@@ -788,8 +794,14 @@ fn pages_hear_about_each_complete_draft_in_the_order_it_reached_disk() {
     assert_whole(&folder.open(), FIRST, EDITED);
 }
 
+/// Who can be on screen: Bit and the made ones.
 fn known(made: &Made) -> Vec<String> {
-    made.known(Some(&["bit".to_owned()])).unwrap()
+    let made_ones = made.ids().into_iter().filter(|id| made.is_companion(id));
+    std::iter::once("bit".to_owned()).chain(made_ones).collect()
+}
+
+fn on_screen_at_start(saved: &str, known: &[String]) -> Vec<String> {
+    cast::restore(Some(saved), |id| known.iter().any(|one| one == id))
 }
 
 fn saved_list(folder: &Folder) -> String {
@@ -807,7 +819,7 @@ fn a_missing_companion_keeps_its_place_when_the_screen_changes() {
     folder.write("cast.json", json!(["bit", MISSING, FIRST]).to_string());
     let made = folder.open();
     let before = saved_list(&folder);
-    let mut on_screen = cast::restore(Some(&before), Some(&known(&made)));
+    let mut on_screen = on_screen_at_start(&before, &known(&made));
     assert_eq!(on_screen, ["bit", FIRST]);
     assert_eq!(saved_list(&folder), before);
 
@@ -822,13 +834,13 @@ fn a_missing_companion_keeps_its_place_when_the_screen_changes() {
     let saved = saved_list(&folder);
     assert_list(&saved, json!(["bit", MISSING, FIRST, SECOND]));
     assert_eq!(
-        cast::restore(Some(&saved), Some(&known_now)),
+        on_screen_at_start(&saved, &known_now),
         ["bit", FIRST, SECOND]
     );
 
     save(&made, MISSING, ORIGINAL, |_| {}).unwrap();
     assert_eq!(
-        cast::restore(Some(&saved), Some(&known(&folder.open()))),
+        on_screen_at_start(&saved, &known(&folder.open())),
         ["bit", MISSING, FIRST, SECOND],
     );
 }
@@ -846,10 +858,10 @@ fn an_undone_delete_returns_a_companion_to_its_saved_place_on_screen() {
     let before = saved_list(&folder);
     let place = cast::place(Some(&before), FIRST).unwrap();
     assert_eq!(place, 2);
-    let mut on_screen = cast::restore(Some(&before), Some(&known(&made)));
+    let mut on_screen = on_screen_at_start(&before, &known(&made));
     assert_eq!(on_screen, ["bit", FIRST, SECOND]);
 
-    made.delete(FIRST, |_| {}).unwrap();
+    delete(&made, FIRST, |_| {}).unwrap();
     on_screen.retain(|id| id != FIRST);
     let known_now = known(&made);
     let without = cast::saved_after(Some(&before), &on_screen, Some(FIRST), |id| {
@@ -859,11 +871,11 @@ fn an_undone_delete_returns_a_companion_to_its_saved_place_on_screen() {
     let saved_without = saved_list(&folder);
     assert_list(&saved_without, json!(["bit", MISSING, SECOND]));
     assert_eq!(
-        cast::restore(Some(&saved_without), Some(&known_now)),
+        on_screen_at_start(&saved_without, &known_now),
         ["bit", SECOND]
     );
 
-    made.restore(FIRST, |_| {}).unwrap();
+    restore(&made, FIRST, |_| {}).unwrap();
     folder.write(
         "cast.json",
         cast::saved_with(Some(&saved_without), FIRST, place),
@@ -871,7 +883,7 @@ fn an_undone_delete_returns_a_companion_to_its_saved_place_on_screen() {
     let saved_with = saved_list(&folder);
     assert_list(&saved_with, json!(["bit", MISSING, FIRST, SECOND]));
     assert_eq!(
-        cast::restore(Some(&saved_with), Some(&known(&made))),
+        on_screen_at_start(&saved_with, &known(&made)),
         ["bit", FIRST, SECOND],
     );
     assert_file(&folder, &active(FIRST), ORIGINAL);
@@ -884,7 +896,7 @@ fn an_emptied_screen_stays_empty_without_forgetting_a_missing_companion() {
     let made = folder.open();
     let before = saved_list(&folder);
     let known_now = known(&made);
-    assert_eq!(cast::restore(Some(&before), Some(&known_now)), ["bit"]);
+    assert_eq!(on_screen_at_start(&before, &known_now), ["bit"]);
 
     let after = cast::saved_after(Some(&before), &[], Some("bit"), |id| {
         known_now.iter().any(|known_id| known_id == id)
@@ -893,7 +905,7 @@ fn an_emptied_screen_stays_empty_without_forgetting_a_missing_companion() {
 
     let saved = saved_list(&folder);
     assert_list(&saved, json!([MISSING, null]));
-    assert!(cast::restore(Some(&saved), Some(&known(&folder.open()))).is_empty());
+    assert!(on_screen_at_start(&saved, &known(&folder.open())).is_empty());
 }
 
 #[test]
@@ -909,10 +921,10 @@ fn one_revision_order_covers_saves_deletes_and_restores_of_different_companions(
 
     let first = made.save(FIRST, ORIGINAL, 0, &mut tell).unwrap();
     let second = made.save(SECOND, EDITED, 0, &mut tell).unwrap();
-    made.delete(FIRST, &mut tell).unwrap();
+    delete(&made, FIRST, &mut tell).unwrap();
     let removed = made.now(FIRST);
     let reserved = made.next_rev();
-    made.restore(FIRST, &mut tell).unwrap();
+    restore(&made, FIRST, &mut tell).unwrap();
     let restored = made.now(FIRST);
 
     assert!(before < first.rev);
@@ -967,7 +979,7 @@ fn neither_a_late_edit_nor_a_new_save_can_erase_a_tombstone() {
     let folder = Folder::new();
     let made = folder.open();
     let first = made.save(FIRST, ORIGINAL, 0, |_| {}).unwrap();
-    made.delete(FIRST, |_| {}).unwrap();
+    delete(&made, FIRST, |_| {}).unwrap();
     let deleted_rev = made.now(FIRST).rev;
     let before = folder.snapshot();
 
@@ -981,7 +993,7 @@ fn neither_a_late_edit_nor_a_new_save_can_erase_a_tombstone() {
         assert_absent(&folder, &active(FIRST));
     }
 
-    made.restore(FIRST, |_| {}).unwrap();
+    restore(&made, FIRST, |_| {}).unwrap();
     assert_file(&folder, &active(FIRST), ORIGINAL);
     assert!(made.now(FIRST).rev > deleted_rev);
 }
@@ -995,7 +1007,7 @@ fn undo_keeps_both_files_when_the_id_is_already_in_use() {
     let rev = made.whole().rev;
     let before = folder.snapshot();
 
-    assert!(made.restore(FIRST, no_change).is_err());
+    assert!(restore(&made, FIRST, no_change).is_err());
 
     assert_eq!(folder.snapshot(), before);
     assert_eq!(made.whole().rev, rev);
@@ -1014,9 +1026,9 @@ fn a_newer_file_placed_on_disk_while_the_app_is_open_survives_save_delete_and_un
 
     refused(made.save(FIRST, EDITED, on, no_change), "newer");
     assert_eq!(folder.snapshot(), before);
-    refused(made.delete(FIRST, no_change), "newer");
+    refused(delete(&made, FIRST, no_change), "newer");
     assert_eq!(folder.snapshot(), before);
-    assert!(made.restore(FIRST, no_change).is_err());
+    assert!(restore(&made, FIRST, no_change).is_err());
     assert_eq!(folder.snapshot(), before);
     assert_file(&folder, &active(FIRST), NEWER);
     assert_file(&folder, &deleted(FIRST), EDITED);

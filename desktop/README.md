@@ -72,16 +72,28 @@ The same holds for a damaged file that can't be kept. (A file that can never be 
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
 
-**Made companions** are files of their own in the folder `made` beside it, `made/<id>.json` with
+**What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
 `{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
-(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 50 files of at most 256 KiB.
-Only native code reads and writes there, and it doesn't look into a design: the pages check that.
+(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 200 files of at most 256 KiB, and
+16 MiB together. Only native code reads and writes there, and it looks at no more than the format and the
+version: whether a design can be used is for the pages to say.
+- There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
+  `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
+  No page reads those two yet.
+- A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
+  not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days. When such a file
+  lies in `made/deleted/`, a delete of the same id is refused.
+- Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
+  its id is taken: a save is refused, a delete looks at the file first and then takes it away.
+- Another program can write there while the app runs. A save and a delete look at the file first: if it isn't what
+  was read or written last, it is loaded, the pages are told, and what was asked for is refused with `changed`.
 - A damaged file is kept as `<id>.damaged.json` (the next one of that id as `<id>.damaged-2.json`)
-  and the rest goes on. One from a newer version, or a bigger one, stays exactly as it is: not
-  loaded, never written over or deleted. The same for one that can't be read: it is tried again for
-  0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
+  and the rest goes on. One that is too big stays as it is, like one from a newer version, and so does one
+  that can't be read: it is tried again for 0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
   file is read like the file. The settings window hears of all of them (`madeProblems`). When the whole
   folder can't be read, it is tried again for as long and is then one entry without an id and a file.
+- A companion's file without a design is loaded as it is, so it can be deleted and brought back. When a save takes its place,
+  it is kept like a damaged one: another program left it there, and the page that saves can't have read it.
 - A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
   than 30 days ago are removed, with their settings (`companion.<id>`, `desktop.clickOpens.<id>`). If its
   file was damaged or taken away while the app ran, the text the app has in memory goes there.
@@ -92,13 +104,13 @@ Known limits of what is kept:
   right after it can undo a change. The file is whole either way, the new one or the old one.
 - While the settings window closes (less than a second, on a slow computer up to three), nothing in it can be changed, and a file dropped
   on it then is not taken.
+- Closed twice in a row, before its page has answered, the settings window counts that as once: if something
+  can't be saved then, it takes a third time to close it.
 - Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
   logging out of macOS and installing an update from the tray don't ask the page.
 - On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
   below). It waits for the change of a companion that is running then, not for others that wait behind it.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
-- A deleted companion that a newer version of the app wrote can be replaced by one with the same id that is
-  deleted later.
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -135,7 +147,9 @@ Known limits of what is kept:
      that 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
-     open, says above the menu what isn't saved, and can be used again.
+     open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
+     be minimized or covered), but never takes the keyboard from the window in use, and stays behind a
+     full-screen one.
   4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
      answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
      can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
@@ -147,14 +161,14 @@ Known limits of what is kept:
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
   then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
   for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
-  (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. An update that is waiting
-  is installed after that and takes its own time.
+  (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
+  does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
-  back (`made_save { id, text, on }`, `made_delete { id }`, `made_restore { id }`), and the answer comes
+  back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
   text }] }`) and hears each change (`madeSaved { id, rev, text }`, `madeRemoved { id, rev }`): the settings
-  window gets the whole file, the overlays only format, version and design, and nothing when the design
-  stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
+  window gets the whole file, the overlays all of it but `source`, which is the editor's, and nothing when the
+  rest stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
   the screen before it is forgotten.
   - **`rev` says which of two is newer.** Native code gives every change a number, higher than that of
     every change before it: one count for all companions and for who is on screen, which starts with the
@@ -163,7 +177,8 @@ Known limits of what is kept:
     event come in either order: Tauri sends an event of 8 KB or more in two steps, so a file's event
     usually comes after the answer.
   - `on` is the number of what the page has for it, 0 for a new one. If that isn't the newest any more, the
-    save is refused with `changed`: it can't write over a newer one or bring back a deleted one.
+    save or delete is refused with `changed`: it can't touch a newer one or bring back a deleted one. For an Undo it
+    is the number of the deletion, 0 after a new start, so it never brings back what a later deletion left.
   - A refusal is `{ code, message, now }`. `now` is what is kept, as in an answer, where that is known: not
     for an id or a text that can't be used, nor when a newer version's file is there. With `list-not-saved`
     from `made_restore` the companion is back and on screen, only who is on screen couldn't be saved.
@@ -229,6 +244,26 @@ Known limits of what is kept:
   system's preferred languages) or one of ten, picked in the settings window and saved as
   `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).
   The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
+  What the app writes itself, without a page (the tray's menu, the Mac's messages about moving to
+  Applications and the Mac app's own menu), follows the same choice (`texts.rs`): `build.rs` takes the texts listed in
+  `texts/keys.rs` out of the same tables and builds them into the program, so a new one gets its
+  English in `ui/strings.js` like any other (then `node tools/strings.mjs`). For "Like the system" the app
+  asks the system for its first language and picks by the pages' rule (`tests/language-cases.json` holds
+  both to it). A text that is missing or damaged is English. The menus change at once with the
+  setting.
+
+  What the system writes for the app follows the system and not the choice in the settings. On a Mac that is the
+  window to choose a file, the right-click menu in text, the About window and what macOS adds to the app's
+  menu (dictation, emoji, Close All). `CFBundleLocalizations` in `Info.plist` lists the languages there are, and
+  macOS takes the person's first one of them, or the one chosen for Companions in System Settings > General >
+  Language & Region, which "Like the system" follows too. So with Japanese chosen in the app on a French Mac, the
+  menus are Japanese and the window to choose a file is French. (The app could tell macOS another language only
+  when it starts, and then a page couldn't find out any more what "Like the system" is.) The Windows installer is
+  in Windows' display language, English if there is no such translation (`languages` in `tauri.conf.json`, with
+  Tauri's own translations of its sentences); it runs before there is a setting. Known limits:
+  - A Windows in Traditional Chinese gets the installer in Simplified Chinese: NSIS goes by the main language.
+  - On a Mac whose first language isn't among the app's but whose second one is, macOS's own parts are in the
+    second and the app is in English: a page hears of the first one only.
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
@@ -285,7 +320,8 @@ Known limits of what is kept:
   dragging a companion, never takes the keyboard from the app you are in: each overlay is a
   panel that never activates the app (`overlay/macos.rs`). The settings window does activate it
   while open (Cmd+W closes it, Cmd+Q quits); closing it gives the keyboard back to the app that
-  had it.
+  had it. The shortcuts come from a menu of the app's own (`macos/menu.rs`), which macOS doesn't show for an app
+  without a Dock icon.
 - **Where the overlays are.** One above the Dock's level, so companions are drawn over the Dock;
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
   (the same level) come in front when they appear. On every Space; hidden while Mission Control
@@ -630,14 +666,17 @@ and other Spaces), the foreground one first, at most 1,500 elements or 30 ms per
 
 ## The installer and updates
 
-`npm run build` makes the installer, `src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe`
-(about 2.3 MB; under `CARGO_TARGET_DIR` if that is set), and its updater signature (`.sig`). Signing
-needs the updater's private key in the environment; without it, `--no-sign` makes the installer
-alone:
+`npm run build -- --no-sign` makes the installer,
+`src-tauri/target/release/bundle/nsis/Companions_<version>_x64-setup.exe` (about 2.3 MB; under
+`CARGO_TARGET_DIR` if that is set). Without `--no-sign` the build also makes its updater signature
+(`.sig`) and needs a private key for it in the environment. Never give it the real one: a build runs the
+code of every crate and package, which could read it (Releasing, below, says how a release is
+signed). To try updates on your own computer, make a key and build with its public half:
 
 ```sh
-TAURI_SIGNING_PRIVATE_KEY=<the key file's path or contents> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> npm run build
-npm run build -- --no-sign
+npx tauri signer generate -w <a new file>
+TAURI_SIGNING_PRIVATE_KEY=<that file> TAURI_SIGNING_PRIVATE_KEY_PASSWORD=<its password> \
+  npm run build -- --config '{"plugins":{"updater":{"pubkey":"<the contents of the new .pub file>"}}}'
 ```
 
 On macOS, `npm run build -- --target universal-apple-darwin` makes one app for Apple silicon and
@@ -646,7 +685,7 @@ Intel (once: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`), in
 update `macos/Companions.app.tar.gz` (6 MB) with the `.sig`, and the disk image
 `dmg/Companions_<version>_universal.dmg` (6 MB: the app and a link to Applications, side by side).
 About 2 minutes from nothing on a recent MacBook, 1 minute after a change; Finder opens the disk
-image for a moment to arrange its window. Without the updater's key, `--no-sign` skips both signatures, the
+image for a moment to arrange its window. Without a key for the update, `--no-sign` skips both signatures, the
 updater's and the code signature; `--config '{"bundle":{"createUpdaterArtifacts":false}}'`
 instead leaves out only the update and its `.sig`. The code signature depends on what the build
 finds:
@@ -657,13 +696,11 @@ finds:
   Anyway).
 - **A Developer ID in the Keychain:** `APPLE_SIGNING_IDENTITY="Developer ID Application: <name>
   (<team ID>)"` (`security find-identity -v -p codesigning` lists it). With notarization
-  credentials as well (below), Tauri notarizes the app and staples the ticket to it.
-- **The release workflow** (Releasing, below): the certificate comes from the secrets
-  (`APPLE_CERTIFICATE`, the .p12 in base64, and `APPLE_CERTIFICATE_PASSWORD`; Tauri imports it into
-  a temporary keychain), notarization from an App Store Connect API key (`APPLE_API_ISSUER`,
-  `APPLE_API_KEY`, and `APPLE_API_KEY_PATH`, the .p8 file) or an Apple ID (`APPLE_ID`,
-  `APPLE_PASSWORD`, an app-specific password, and `APPLE_TEAM_ID`). Tauri notarizes and staples the
-  app; the workflow then notarizes and staples the disk image around it.
+  credentials as well (Tauri's `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH`), Tauri
+  notarizes the app and staples the ticket to it.
+- **The release workflow** (Releasing, below) builds with `--no-sign`. `scripts/release-mac.mjs`
+  signs the finished app in another job, with the certificate in a keychain of its own, has it
+  notarized with an App Store Connect API key, and makes the update and the disk image from it.
 
 No entitlements: the pages' JavaScript runs in WebKit's own processes, so the hardened runtime
 needs no exception for it, and the app uses nothing else the runtime guards (camera, microphone,
@@ -675,7 +712,9 @@ location, Apple events to other apps).
   where it is missing, the installer downloads it. Over a running copy, the copy is closed first
   without asking (Restart Manager, as at sign-out, so it saves its settings:
   `src-tauri/windows/hooks.nsh`). Over an older version, the wizard offers to uninstall that
-  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off.
+  first (Tauri's default; updates skip it); that uninstall also switches Start with Windows off. It is in
+  Windows' language without asking (Languages, above), an update's progress bar too, and the uninstaller is in
+  the language of the last installation or update.
 - **Uninstalling** (Settings > Apps) closes the app and removes it, its shortcuts and Start with
   Windows (the Run value and Task Manager's StartupApproved entry). Settings stay unless "Delete
   the application data" is ticked (Tauri's choice).
@@ -684,14 +723,32 @@ location, Apple events to other apps).
   has the settings. Opened straight from the disk image (or from Downloads, the Desktop), it
   asks once "Move Companions to your Applications folder?" (`macos/moving.rs`): Move to
   Applications copies it into `/Applications` (`~/Applications` where `/Applications` can't be
-  written; an older copy there goes to the Bin, and so does the original unless it is on the
-  disk image), quits, ejects the disk image (unless something else of it is still open) and
-  starts the copy in Applications. Not Now keeps it where it is, and it doesn't ask again
+  written), quits and starts the copy there; "Moving to Applications" below says what happens to
+  what was there. Not Now keeps it where it is, and it doesn't ask again
   (`desktop.moveAsked`); it is still Companions (the same settings), it just can't update itself
   on the disk image or while Gatekeeper runs it translocated (a quarantined app started where it
   was downloaded runs from a hidden read-only copy). To uninstall, quit it from the menu bar and
   move it to the Bin; the settings stay in
   `~/Library/Application Support/io.github.ares-empire.companions`.
+- **Moving to Applications** never leaves less than there was (`macos/installing.rs`). The copy is
+  made in a hidden folder beside its place (`.Companions-moving-<user id>`) and checked: every file
+  is there, it is this app in this version, and `codesign --verify` accepts its signature (a build
+  made with `--no-sign` has none for the whole app, so it can't be moved this way). Then it gets to
+  its place in one step, as `Companions.app`. When something fails, everything is as it was,
+  the person is told, and the app goes on running where it is. The message has a reason where a person can do
+  something about it (this account may not write there, the disk is full, the copy is gone with its disk image);
+  the system's own words for it are in the log only. What is in Applications already:
+  - an older Companions is swapped with the copy and then goes to the Bin;
+  - the same version stays, and that one starts;
+  - a newer one stays, the person is told, and that one starts;
+  - another app of that name, something that can't be read, or an older Companions that is open (also
+    in another account) is left alone, and the person is told.
+
+  The original goes to the Bin only when the copy in Applications has really started: its companions
+  are up and it has gone on running for a few seconds (`macos/handover.rs`; `moving.json` beside the
+  settings says meanwhile that a move is under way). On a disk image it stays, and the image is
+  ejected, unless something else of it is still open. If the copy in Applications hasn't started
+  after a minute, the original opens again and says so.
 - **Licenses.** `LICENSES.txt` has the code's license, the characters' owners and credits, the
   license texts some characters come with (`tools/licenses.mjs`), and, in a build of the app, the
   Rust crates compiled into it with theirs (`scripts/crate-licenses.mjs`; about 350 kB in all). It is
@@ -710,7 +767,7 @@ location, Apple events to other apps).
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
   five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
-  there, not paused from the tray, not locked), at Quit (the app
+  there, the settings window is closed, not paused from the tray, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits. The installer
   runs in passive mode (a progress bar, no questions) and starts the app again; the settings are
   saved first and kept, Start with Windows too, and the next start removes the downloaded
@@ -718,37 +775,152 @@ location, Apple events to other apps).
   log (`COMPANIONS_DEBUG=log`, below) and are tried again an hour later; nothing is ever shown. Only an installed copy updates
   itself, so a build started from the target folder never replaces itself with a release. The
   pages have no updater permissions.
+- **Only what is offered now is installed** (`updates.rs`). A download can wait for its quiet moment
+  for days, and the app goes on looking every four hours meanwhile. Before any install, an update
+  that `latest.json` named more than five minutes ago is looked up there once more: still the same
+  one is installed; a newer one is downloaded and installed instead; if nothing newer than the app is
+  offered any more, the download is dropped. So a release that was taken back isn't installed later.
+  Without an answer (offline) nothing is installed and the update goes on waiting. Quit asks for two
+  seconds at most and downloads nothing: unless the answer is "still the same one", the app just
+  quits, and the next start finds the update again.
+- **A version that doesn't start properly** can still be repaired by the next release (`starts.rs`).
+  A start is a good one once the app has run for ten minutes and doesn't hang, or was quit in an orderly way; every other
+  one (a crash, a killed app, a power cut) counts once, in `starts.json` beside the settings, which
+  is there only while there is something to count. After two in a row, the next start looks for an
+  update before anything else (20 seconds at most, and two minutes for a download), installs a newer
+  version at once and starts again as that one; without one it starts as usual. Nothing can be seen of
+  the app meanwhile: when somebody ends it then, the next start is a usual one. This can't help when
+  the app ends before it gets that far (the program doesn't load, or a plugin fails), when looking for
+  updates is itself what is broken, when there is no newer version or no connection, or when the
+  update needs an administrator's password. Then the app has to be installed again by hand; settings
+  and own companions stay.
 - **Updates on macOS** come the same way, from the same `latest.json` (both Mac keys,
   `darwin-aarch64` and `darwin-x86_64`, name the one universal `.app.tar.gz`). Installing unpacks
   the new app from memory and swaps it for the old one in a single step, so nothing is left in the
   temporary folder; at the quiet moment or from the menu's "Install update" the app then starts
   the new one, at Quit it stays closed (the menu's Quit Companions, Cmd+Q while the settings window
   is in front, logging out). An app the person can't replace (put into `/Applications` by another
-  administrator) asks for an administrator's password instead (Tauri's choice).
+  account) needs an administrator's password. Such an update never installs on its own and not at Quit:
+  it waits for the menu's "Install update", which asks for the password, and goes on waiting when it
+  isn't given.
+
+Known limits of installing and updating:
+- After an update that was approved with an administrator's password, the app belongs to the account
+  that installed it. On a Mac that several people use, that account can then change the app the others
+  open.
+- A Windows installer that is cut off while it writes the app (a power cut, a full disk) leaves an app
+  that doesn't start until it is installed again. Settings and own companions are in another folder
+  and stay.
+- The Mac's update is one step on APFS, which every startup disk has had for years. An app on another kind
+  of disk (HFS+, exFAT) is exchanged in two: cut off exactly between them, it is in one of the two
+  `tauri_…_app` folders beside its place.
+- If the copy in Applications hangs while it starts for the first time after a move, instead of ending, the
+  original can't open beside it: end the one that hangs, and open the original again.
+- A copy in Applications that is damaged but has the same version isn't replaced by a move: delete it first.
+- A Windows app folder that was copied somewhere else updates the installed app, not itself.
+- An update from the tray doesn't look whether the settings are open. A name half typed there is lost.
+- A download has no size limit, only a time limit. What isn't signed with the release key is never
+  installed, however big it is.
+- On a Mac with two people logged in at once, both with Companions open, the second one's app runs
+  without its single-instance lock: opened again there, it can run twice, with two sets of companions,
+  until one is quit.
+- Moving to Applications can't tell that an older Companions there is opened in the very moment it is
+  swapped. That one goes on running from the Bin until it is quit.
 
 ## Releasing
 
-1. Set the version: `npm run set-version -- 0.2.0` writes it into `package.json`,
-   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
-   fails if they disagree). Commit.
-2. Tag that commit `v0.2.0` and push the tag. The **Release desktop app** workflow
-   (`.github/workflows/release-desktop.yml`) checks that the tag is the version and creates a draft
-   release `v0.2.0`. Then, on Windows and macOS at the same time, it runs `npm test`, builds and
-   signs, and attaches the Windows installer, the macOS disk image and each system's update with
-   its `.sig`; last, it writes `latest.json` from both (`scripts/latest-json.mjs`) and attaches it.
-   It can also be started by hand (Actions > Release desktop app > Run workflow) on a branch;
-   publishing that draft then creates the tag on the commit it built. Run again for the same
-   version, it attaches to the same draft.
-3. Try the installer and the disk image from the draft, then publish the draft. Installed copies
-   install it within a few hours, at their next quiet moment.
+Whoever has the updater's private key can update every installed copy, and nobody can take it back.
+So the release workflow (`.github/workflows/release-desktop.yml`, **Release desktop app**) builds
+without any secret, and signs in other jobs that run none of the app's code. The first release needs the
+settings below; then each one goes like this:
 
-- The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents)
-  and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-- **For macOS, five more** once the Apple Developer ID exists (below). Without them the Mac app is
-  signed ad hoc and not notarized: the workflow says so in its log (a warning), and the draft's
-  text tells people how to open it anyway (Privacy & Security > Open Anyway). With them it is
-  signed with the Developer ID, and the app and the disk image are notarized and stapled, so it
-  opens without any question.
+1. **Try it.** Run a trial of the commit (below) when the app's build or the workflow has changed.
+2. **The version.** `npm run set-version -- 0.2.0` writes it into `package.json`,
+   `package-lock.json`, `src-tauri/tauri.conf.json`, `Cargo.toml` and `Cargo.lock` (`npm test`
+   fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
+   becomes a prerelease: installed copies don't update to it.
+3. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
+   Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
+4. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review
+   deployments > `release` > Approve and deploy. Look first whether it is the run you started, on
+   the commit you meant. This is the only moment the updater's key is used. (Other runs wait until
+   this one is done, or its approval refused.)
+5. **Try the draft.** The run makes a draft release with six files: the Windows installer, the macOS
+   disk image, the `.app.tar.gz` Macs update from, the signatures (`.sig`) of the installer and of that
+   one, and `latest.json`. It has checked them as an installed copy will. Install the first two.
+6. **Publish** the draft (Releases > the draft > Edit > Publish release). Installed copies install it
+   within a few hours, at their next quiet moment. A published release is never changed: what is wrong
+   with it is put right by the next version.
+
+What the jobs do, one after the other:
+
+- **check** stops a run whose tag isn't the app's version, whose commit isn't on `main`, whose version
+  has a tag on another commit or a published release, a secret or an environment that isn't kept as below
+  (`scripts/release-check.mjs`). **drafts** stops it when there is a draft of the version.
+- **build** runs `npm test` and builds on Windows and macOS, unsigned
+  (`scripts/release-build.mjs` takes what it built).
+- **mac** signs the Mac app and has Apple notarize it, then makes the update and the disk image from
+  it (`scripts/release-mac.mjs`; the environment `release-apple`).
+- **publish** signs both updates (`scripts/release-sign.mjs`; the environment `release`), checks them
+  with the public key inside the app and writes `latest.json` (`scripts/latest-json.mjs`), makes the
+  draft and checks what comes back from GitHub (`scripts/release-draft.mjs`).
+
+**The settings**, once, in the public repository. They are what keeps the keys safe: a workflow on any
+branch can ask for an environment, and only the environment says no.
+
+1. **Nothing at the top.** Settings > Secrets and variables > Actions: none of the seven secrets below is a
+   repository secret, nor one of the organization. Every workflow on every branch could read it there.
+2. **The environment `release`** (Settings > Environments > New environment):
+   - Required reviewers: whoever may release. "Prevent self-review" stays off if that is one person.
+   - "Allow administrators to bypass configured protection rules": off.
+   - Deployment branches and tags > Selected branches and tags: the branch `main` and the tag `v*`,
+     nothing else.
+   - Environment secrets: `TAURI_SIGNING_PRIVATE_KEY` (the key file's contents) and
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. With the CLI the key stays off the screen:
+     `gh secret set TAURI_SIGNING_PRIVATE_KEY --env release < <the key file>`.
+3. **The environment `release-apple`:** the same branch and tag, no reviewers needed. Its secrets, all
+   five once there is a Developer ID (below), none before. So whoever can merge into `main` can get at
+   them with a workflow of their own: only people who may have the certificate. `APPLE_CERTIFICATE`,
+   `APPLE_CERTIFICATE_PASSWORD`, `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_PRIVATE_KEY`.
+4. **The tags** (Settings > Rules > Rulesets > New tag ruleset): active, for `v*`, with Restrict
+   creations, updates and deletions; only the maintainer's role may bypass it. A tag brings its own
+   copy of the workflow, so whoever can push one can ask for the environments.
+5. **`main`** takes changes only through pull requests with green tests (a branch ruleset), for the
+   same reason.
+6. **Immutable releases** (Settings > General > Releases > Enable release immutability): a published
+   release's files and tag can't be exchanged.
+
+GitHub makes an environment that doesn't exist by itself, empty and open to every branch, when a
+workflow asks for it. So make both before the first run; **check** looks at them every time, and at 1. It
+doesn't look at 4, 5 and 6.
+
+**A trial** builds, signs and checks everything without a release and without the real key: Actions >
+Release desktop app > Run workflow, any branch, "trial" ticked (or `gh workflow run
+release-desktop.yml --ref <branch> -f trial=true`). It makes a key of its own, and an app of its own
+too, CompanionsTrial, with settings of its own, which can be installed beside Companions and looks for
+updates only on its own computer. It asks for no environment, so nobody has to approve it. It also
+proves that four wrong releases are refused: signed with another key, changed after signing, signed for
+another version, and without the Mac (`scripts/release-trial.mjs`). The result is the run's artifact
+`trial-release-<attempt>`, for three days. What it can't show is what needs the real thing: Apple's
+answer and the draft. In a trial **check** only warns about the environments.
+
+**When a run stops halfway**, its red job says why. Nothing is public before you publish the draft.
+
+- **Start again with "Re-run all jobs"**, never "Re-run failed jobs": that would put files of two
+  attempts into one release, and stops itself for that reason.
+- **A draft called "INCOMPLETE, delete: Companions v0.2.0"** is one whose files didn't all arrive, or
+  didn't come back as they were sent. Delete it on its page, then re-run all jobs. The tag stays.
+- **A draft of this version is in the way**, from an earlier run: nothing is added to it. Delete it, then
+  re-run all jobs.
+- **The draft can't be made**, "Not Found" or "Resource not accessible": probably a file in
+  `.github/workflows/` has changed on `main` since the commit, and GitHub's token may not release that
+  one any more. Release a newer commit.
+- **The commit itself was wrong:** set a new version. A version's tag is never moved.
+- **"signed with another key"**: `TAURI_SIGNING_PRIVATE_KEY` isn't the one that belongs to `pubkey`
+  in `tauri.conf.json`. Put the right one in; never change `pubkey` to fit.
+
+**To keep in mind:**
+
 - **Keep a backup of the private key and its password**, outside the repository. Installed copies
   accept only updates signed with that key: if it is lost, they can never update again, and
   everyone has to download a new installer by hand.
@@ -756,12 +928,23 @@ location, Apple events to other apps).
   release. Keep the desktop release the latest one: publish any other release (a website bundle,
   say) as a pre-release or with "Set as the latest release" unticked (`gh release create
   --latest=false`).
+- **Without the Developer ID** the Mac app is signed ad hoc and not notarized: the workflow says so (a
+  warning), and the draft's text tells people how to open it anyway (Privacy & Security > Open
+  Anyway). With it, the app and the disk image are notarized and stapled, so it opens without any question.
 - The installer isn't code-signed yet, so Windows SmartScreen warns about it ("More info", "Run
   anyway"). Code signing (Windows, macOS) is separate from the updater's signature, which is always
   required.
 
 **The Developer ID for macOS** needs a membership in the Apple Developer Program. Only the
-account holder can make the certificate. On a Mac:
+account holder can make the certificate.
+
+**Decide first whose name it shows.** The certificate's name and team ID are in every signed app
+and disk image, for good: whoever has one can read them (`codesign -dvv`). For a person's membership that is the
+person's legal name, for an organization's the organization's. Without a decision by the account
+holder no certificate goes into the environment, and releases stay signed ad hoc. (The workflow's
+log shows neither.)
+
+On a Mac:
 
 1. **The certificate.** Keychain Access > Certificate Assistant > Request a Certificate From a
    Certificate Authority: your email, the name "Companions Developer ID", "Saved to disk". That
@@ -779,22 +962,21 @@ account holder can make the certificate. On a Mac:
    request access), the name "Companions notarization", access **Developer**, Generate. Download
    `AuthKey_<key ID>.p8` (only possible once). The secrets: `APPLE_API_ISSUER` is the Issuer ID
    above the table, `APPLE_API_KEY` the key's Key ID, `APPLE_API_PRIVATE_KEY` the whole .p8 file
-   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize. (An
-   Apple ID works instead: `APPLE_ID`, `APPLE_PASSWORD`, an app-specific password from
-   account.apple.com, and `APPLE_TEAM_ID` from the membership page.)
-4. **The secrets.** GitHub > the repository > Settings > Secrets and variables > Actions > New
-   repository secret, once for each of the five (or `gh secret set APPLE_CERTIFICATE` and paste).
+   (`pbcopy < AuthKey_<key ID>.p8`). It has to be a team key: individual keys can't notarize.
+4. **The secrets.** All five into the environment `release-apple` (Settings > Environments), not into
+   the repository's secrets, or `gh secret set APPLE_CERTIFICATE --env release-apple` and paste.
 5. **Check** the next release's disk image: on another Mac, download it from the draft, open it and
    start Companions from Applications; no question appears. `spctl -a -vv -t open --context
    context:primary-signature Companions_<version>_universal.dmg` and `spctl -a -vv
    /Applications/Companions.app` both say `source=Notarized Developer ID`. Apple's very first
-   notarization can take longer than usual; the job waits up to its hour.
+   notarization can take longer than usual; the job waits up to an hour for each of the two.
 
 ## Debug switches
 
 Environment variables, all off by default:
 
-- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions,
+- `COMPANIONS_DEBUG=log,freeze,awake,away,behind`: `log` prints pointer events, hit regions (by
+  companion, a list of the parts that take clicks),
   click-through switches, worlds, moves between monitors, settings problems and every 10 s the
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
@@ -815,12 +997,14 @@ Environment variables, all off by default:
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
   the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
-  and `openSettings`, `closeSettings` and `quit` do what they say.
+  and `openSettings`, `minimizeSettings`, `closeSettings` and `quit` do what they say.
   In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
-  `{"do":"look"}` tells its title and its notices. Its page does these (`app/by-hand.js`) with the
+  `{"do":"look"}` tells its title, its notices and whether the system tells the page that nobody can see
+  it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
+  window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
   not switched off, and logs what came of it (`{"kind":"settings_did"}`).
   Each command is logged (`{"kind":"command"}`, with the error if there was one). Lines added
@@ -841,8 +1025,10 @@ Environment variables, all off by default:
   exactly makes Windows think a full-screen app runs and hold back notifications.
 - `COMPANIONS_DEBUG_UPDATER=<url>`: read updates from this `latest.json` instead of the latest
   release, also in a copy that isn't installed. Plain http only on this computer (`127.0.0.1`,
-  `localhost`); the signature is checked the same way. An address that can't be used turns
-  updates off for that run.
+  `localhost`); the signature is checked the same way. A copy that isn't an installed one (Windows:
+  not in the folder the installer wrote down; macOS: no app bundle, or a development copy) looks and
+  downloads but doesn't install, and the log says so (`"event":"not installed"`). An address that
+  can't be used turns updates off for that run.
 - `COMPANIONS_DEBUG_QUIET=<seconds>`: how long the computer must be idle before an update installs
   (default 300).
 - `COMPANIONS_DEBUG_APPS=0`: no spots inside apps (measurements); a list keeps only some of
@@ -884,6 +1070,14 @@ next start; and a change made just before Quit is saved. The drop is a drop even
 it, given to the page. Whether the web view hands the page a file dragged from the system has to be
 tried by hand.
 
+The part `unseen` is about the settings window while nobody can see it: another window covers all of it, it
+is minimized, or another app is full screen (on macOS on a Space of its own). The system may stop drawing it
+then, and slows its page's timers. A Pause made meanwhile has to be in the first picture it draws again; from
+the tray it has to come to the front; a name typed before has to be saved when it closes; and what can't be
+saved then has to be named there, in front, but without taking the keyboard or pulling anyone out of full
+screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
+never got out of sight.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -902,7 +1096,8 @@ it needs didn't come about on this computer (the window never went full screen, 
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check.
 
-The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
+The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
+the log in `tests/live/log.mjs`, who takes
 part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
 `tests/live-log.test.mjs` on made-up lines, and
@@ -914,10 +1109,30 @@ with a good app and then with one thing after another going wrong.
 public repository only: a private one would pay for every run. Its last job, "All tests", fails unless
 every job passed or had nothing to test (`tools/ci.mjs`), so that one name can be required.
 
+### How fast the settings window answers
+
+A measurement beside the live test, not a check: how long a click on an entry of the companion list takes, before
+and after a change. The time runs from the click until the companion's page is there with its name and
+its picture, has been drawn, and nothing holds the window up for more than a tenth of a second any more. It
+measures a companion with a big page (a player skin) and one with a small page, each opened for the first and
+for a second time, in four rounds with a fresh start each, taking turns at which state goes first, and gives
+the median and the worst. By hand only:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=settings -f before=<commit> -f after=<commit>
+```
+
+It builds both commits and runs them by turns on the same machine, on macOS and on Windows, and writes the table
+into the run's summary. The commits need the live test's commands (`COMPANIONS_DEBUG_DO` with `drop` and `press`).
+`tests/live/answers.mjs` runs it and says how to do so on a computer of your own, `tests/live/answering.mjs` says what is
+clicked, and `tests/live/answers-page.js` measures in the page: it is put into the two checkouts only, so the
+app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app and in a headless browser.
+
 ## Layout
 
 - `app/overlay.js`: the overlay page: the world provider fed by the host, host input (cursor,
-  idle), hit regions, the moves between monitors, a click that opens the settings and the
+  idle), hit regions (the parts of each companion that take clicks, sent when they change; Clicks in
+  `runtime/README.md`), the moves between monitors, a click that opens the settings and the
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
@@ -941,17 +1156,19 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
-- `src-tauri/src/made.rs`: the made companions: their folder, its rules, and the commands (tested).
+- `src-tauri/src/made.rs`: what a person made: its folder, its rules, and the commands (tested, with a table of what
+  each command does with whatever lies there).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
-  back when the settings window closes (`mod.rs`), where the app bundle is (`place.rs`: the build
+  back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
   output, Applications, a read-only volume, translocation), moving it into Applications
-  (`moving.rs`), the Accessibility permission (`accessibility.rs`: whether it is given, asking
+  (`moving.rs` the question, `installing.rs` putting the copy there, `handover.rs` from the old copy
+  to the new one; the last two tested on made-up bundles), the Accessibility permission (`accessibility.rs`: whether it is given, asking
   for it, the offer). `src-tauri/Info.plist` (no
-  Dock icon) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
+  Dock icon, the app's languages) and `src-tauri/tauri.macos.conf.json` (the .app and the disk image, macOS 13 or
   newer, signed ad hoc unless a Developer ID is given) are merged in on macOS only.
 - `src-tauri/src/system/`: what is on screen, idle time, lock and sleep, power and the display, one
   module per system behind the same functions (`mod.rs` documents them; `windows.rs` and
@@ -973,11 +1190,15 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
-- `src-tauri/src/updater.rs`: updates: looking, downloading, the quiet moment, installing.
+- `src-tauri/src/texts.rs`: what the app writes itself, in the app's language (tested, also in
+  `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
+- `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
+  test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
+  network). `starts.rs`: whether the last starts went well (tested).
 - `src-tauri/src/identity.rs`: which copy this is (the release copy, and whether it updates
   itself, or a development copy with an identity of its own), decided once at start.
-- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, Start with
-  Windows on uninstall).
+- `src-tauri/windows/hooks.nsh`: the installer's additions (closing a running copy, its language for
+  the uninstaller, Start with Windows on uninstall).
 - `scripts/stage.mjs`: puts what the app serves into `dist/` (`npm run stage`), `LICENSES.txt`
   among it; `scripts/crate-licenses.mjs`: the Rust crates in the app and their license texts, for a
   build of the app (`--crates`); `src-tauri/licenses/` has the texts of the crates published without
@@ -988,8 +1209,13 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   the website's favicon; `--template` prints the menu bar's one-color rows for `macos/mod.rs`.
   `tests/icons.test.mjs` checks the files match the drawing. The Windows tray takes the .ico's
   picture for the screen's small icon size (`tray.rs`), so it stays sharp.
-- `scripts/latest-json.mjs`: the release's `latest.json` from its updater signatures (the release
-  workflow; tested in `tests/latest-json.test.mjs`).
+- A release's scripts, for the release workflow: `scripts/verify-update.mjs` (is this update one an
+  installed copy takes?) and `latest-json.mjs`, which checks every update with it first;
+  `release-files.mjs` (which files a release has, and how they go from job to job),
+  `release-check.mjs`, `release-build.mjs`, `release-mac.mjs`, `release-sign.mjs`, `release-draft.mjs` and
+  `release-trial.mjs`, one for each thing a job does (Releasing, above). Each has its tests in `tests/`, with
+  keys, files and a GitHub made up in `tests/release-fixtures.mjs`; `tests/release-workflow.test.mjs`
+  reads the workflow itself: which job gets which secret, and what else runs there.
 - `src-tauri/src/geometry.rs`: the one rectangle type.
 - `capabilities/overlay.json` and `capabilities/settings.json` allow each page only the commands
   it uses.

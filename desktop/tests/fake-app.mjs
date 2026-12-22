@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { KINDS, kindOf } from '../../engine/made-file.js';
 import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
@@ -31,8 +32,8 @@ const BRIDGE = `
   }) } };
 `;
 
-// The design alone, as the overlays get it.
-const shown = text => { const { format, version, design } = JSON.parse(text); return JSON.stringify({ format, version, design }); };
+// The file without its source, as the overlays get it.
+const shown = text => { const { source, ...rest } = JSON.parse(text); return JSON.stringify(rest); };
 const refused = (code, now) => ({ code, message: code, ...(now && { now }) });
 
 // kept: { files: Map id -> text, store, cast: the saved list }: what is on the disk. Give the same one to another app and
@@ -52,7 +53,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, tickets: 0,
   };
-  const known = id => (id.startsWith('my-') ? kept.files.has(id) : true);
+  // Who can be on screen: of what a person made, only the companions.
+  const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
   const member = id => app.cast.find(m => m.id === id);
   const put = (id, monitor) => app.cast.push({ id, monitor, stay: ++app.stays });
   for (const id of kept.cast) if (known(id)) put(id, 0);
@@ -135,13 +137,15 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     }
     tell('settings', { type: 'madeSaved', id, rev, text });
   }
+  const buildsOn = (id, on) => { if (now(id).rev !== on) throw refused('changed', now(id)); };
   const commands = {
     made_save({ id, text, on }, tell) {
-      if (now(id).rev !== on) throw refused('changed', now(id));
+      buildsOn(id, on);
       saved(id, text, tell);
       return { id, rev: now(id).rev };
     },
-    made_delete({ id }, tell) {
+    made_delete({ id, on }, tell) {
+      buildsOn(id, on);
       if (!kept.files.has(id)) throw refused('not-found', now(id));
       deleted.set(id, kept.files.get(id));
       kept.files.delete(id);
@@ -152,7 +156,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       tell('settings', { type: 'madeRemoved', id, rev });
       return { id, rev, text: null };
     },
-    made_restore({ id }, tell) {
+    made_restore({ id, on }, tell) {
+      buildsOn(id, on);
       if (kept.files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
       const text = deleted.get(id);
       deleted.delete(id);

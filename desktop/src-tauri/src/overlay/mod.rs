@@ -2,7 +2,7 @@
 //! the overlays' pages hear from the desktop.
 //!
 //! Operating systems only offer click-through for a whole window, so every overlay ignores the
-//! mouse except while the cursor is over one of its companions (the hit regions its page reports),
+//! mouse except while the cursor is over one of its companions (the parts of them its page reports),
 //! and while a press that it accepted is held (a drag). A tracker follows the global cursor and
 //! switches each overlay only on transitions. While an overlay ignores the mouse, the cursor's
 //! moves over it are sent to its page (so eyes follow the pointer over other apps, and companions
@@ -51,9 +51,9 @@ use crate::made;
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
-/// Extra room around each hit region, in logical pixels, so a companion that moved since its
-/// region was reported can still be grabbed. The runtime's regions already include its own
-/// 4 px grab margin; clicks inside this extra band reach the overlay but hit nothing.
+/// Extra room around each part of a companion that takes clicks, in logical pixels, so one that moved
+/// since its parts were reported can still be grabbed. They already include the runtime's own 4 px
+/// grab margin; clicks inside this extra band reach the overlay but hit nothing.
 const MARGIN: f64 = 2.0;
 
 /// Pixels left uncovered at the bottom of every monitor. A topmost window covering a monitor
@@ -107,6 +107,12 @@ pub fn world_name(window: &WebviewWindow) -> Option<String> {
 /// Shows a window behind all others; the app and window in use stay so. Main thread only.
 pub fn show_behind(window: &WebviewWindow) {
     platform::show_behind(window);
+}
+
+/// Brings a window in front of every app's, also while this app isn't the active one. Main thread only.
+#[cfg(target_os = "macos")]
+pub fn show_in_front(window: &WebviewWindow) {
+    platform::show_in_front(window);
 }
 
 /// The debug split: each monitor is shown as two overlays, its left and right halves, so moving
@@ -402,7 +408,7 @@ pub struct Pointer {
     pub pressed: bool,
 }
 
-/// A companion's hit region as the runtime reports it: page pixels, overlay-local.
+/// A part of a companion that takes clicks, as the page reports it: page pixels, overlay-local.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub id: String,
@@ -537,7 +543,7 @@ struct Overlay {
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
-    /// Hit regions in physical pixels, margin included, and the page's number for them.
+    /// Its companions' parts that take clicks, in physical pixels, margin included, and the page's number for them.
     regions: Vec<Rect>,
     regions_seq: u64,
     /// The page grabbed a companion and holds pointer capture.
@@ -932,6 +938,14 @@ impl Overlays {
     /// settings window opens behind all others, and no question of ours or the system's is asked.
     pub fn stays_behind(&self) -> bool {
         self.shared.config.behind
+    }
+
+    /// Brings an ordinary window of ours in front of the other apps', minimized or not, without the keyboard:
+    /// whoever types goes on where they are, also in that window. Someone in a full-screen app isn't pulled out
+    /// of it: the window is right behind that then (macOS: in front on its own Space). Main thread only.
+    pub fn raise_quietly(&self, window: &WebviewWindow) {
+        let behind = self.shared.lock().snapshot.as_ref().and_then(|s| s.full_screen_in_use());
+        platform::raise_quietly(window, behind);
     }
 
     /// Quitting: the cursor tracker and the once-a-second tick stop.
@@ -1386,7 +1400,8 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     Ok(config)
 }
 
-/// The page's companions moved: their hit regions in its page pixels.
+/// The page's companions moved, or look different: the parts of them that take clicks, in its page
+/// pixels, several for each companion.
 #[tauri::command]
 pub async fn set_hit_regions(
     window: WebviewWindow,
@@ -1405,8 +1420,13 @@ pub async fn set_hit_regions(
         o.regions_seq = seq;
         o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
         if shared.logging() {
-            let by_id: serde_json::Map<String, Value> =
-                regions.iter().filter_map(|r| Some((r.id.clone(), json!(o.to_physical(r)?)))).collect();
+            // Of each companion all its parts.
+            let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
+            for r in &regions {
+                if let Some(part) = o.to_physical(r) {
+                    by_id.entry(&r.id).or_default().push(part);
+                }
+            }
             shared.log(json!({ "kind": "regions", "overlay": o.label, "physical": o.regions, "by_id": by_id }));
         }
         shared.reevaluate(&mut st)
@@ -1665,6 +1685,12 @@ mod tests {
     fn save(parts: &Parts<'_>, text: &str) {
         made::save(parts, MADE, text, parts.made.now(MADE).rev).unwrap();
     }
+    fn remove(parts: &Parts<'_>) {
+        made::delete(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
+    fn bring_back(parts: &Parts<'_>) {
+        made::restore(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
     const BLUE: &str = r#"{"color":"blue"}"#;
     const GREEN: &str = r#"{"color":"green"}"#;
 
@@ -1695,9 +1721,9 @@ mod tests {
 
         save(parts, &whole(blue, "2")); // another note, the same design
         save(parts, &whole(green, "2"));
-        made::delete(parts, id).unwrap();
+        made::delete(parts, id, 4).unwrap();
         assert!(overlays.cast().is_empty());
-        made::restore(parts, id).unwrap();
+        made::restore(parts, id, 5).unwrap();
 
         // 1 saved, 2 on screen, 3 and 4 saved again, 5 deleted, 6 off the screen, 7 back, 8 on screen again.
         let saved = |rev: u64, text: String| json!({ "type": "madeSaved", "id": id, "rev": rev, "text": text });
@@ -1803,14 +1829,14 @@ mod tests {
                 overlays.shared.lock().cast.get(MADE).map(|m| m.monitor.clone())
             };
             let old = asked();
-            made::delete(parts, MADE).unwrap();
+            remove(parts);
             assert_eq!(answer(old), None);
             // Back before the answer came: it is where it appeared, and only there.
             let old = {
-                made::restore(parts, MADE).unwrap();
+                bring_back(parts);
                 let old = asked();
-                made::delete(parts, MADE).unwrap();
-                made::restore(parts, MADE).unwrap();
+                remove(parts);
+                bring_back(parts);
                 old
             };
             let new = asked();
