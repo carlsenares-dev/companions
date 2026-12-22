@@ -12,6 +12,8 @@ mod identity;
 mod macos;
 mod made;
 #[cfg(test)]
+mod made_kinds_outside;
+#[cfg(test)]
 mod made_outside_tests;
 mod overlay;
 mod panel;
@@ -52,7 +54,7 @@ impl Companions {
 
     /// Whether there is such a companion now, one of the app's own or a made one: only those can be on screen.
     fn has(&self, made: &Made, id: &str) -> bool {
-        if made::is_id(id) && !(self.0.is_none() && crate::made::off(26)) {
+        if made::is_id(id) {
             return made.is_companion(id);
         }
         self.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))

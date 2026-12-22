@@ -60,12 +60,6 @@ use crate::panel::{self, OnScreen};
 use crate::settings::{patiently, write_atomic, Log, Settings};
 use crate::Parts;
 
-/// Whether this rule is taken out (MUTANT=<n>), to see that a test notices.
-pub(crate) fn off(n: u32) -> bool {
-    static OFF: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *OFF.get_or_init(|| std::env::var("MUTANT").ok().and_then(|n| n.parse().ok()).unwrap_or(0)) == n
-}
-
 /// The folder in the app's config folder, and the one in it for deleted files.
 const FOLDER: &str = "made";
 const DELETED: &str = "deleted";
@@ -332,7 +326,7 @@ fn examine(text: &str) -> Content {
     for (place, Member { key, .. }) in members.iter().enumerate() {
         // (One that no text can hold, half of a character, is only compared as it is written.)
         let name = serde_json::from_str::<String>(key).unwrap_or_else(|_| key.to_string());
-        if places.insert(name, place).is_some() && !crate::made::off(1) {
+        if places.insert(name, place).is_some() {
             return Content::Damaged("one of its keys is there twice".into());
         }
     }
@@ -342,10 +336,10 @@ fn examine(text: &str) -> Content {
     let Some(version) = value("version").and_then(whole_from_one) else {
         return Content::Damaged("no version, or one that can't be".into());
     };
-    let Some(kind) = KINDS.iter().find(|kind| kind.format == format && (version <= f64::from(kind.version) || crate::made::off(27))) else {
-        return if crate::made::off(2) { Content::Damaged("x".into()) } else { Content::Newer };
+    let Some(kind) = KINDS.iter().find(|kind| kind.format == format && version <= f64::from(kind.version)) else {
+        return Content::Newer;
     };
-    let shown = places.get("source").filter(|_| !crate::made::off(4)).map_or_else(|| text.to_string(), |&place| without(text, &members, place));
+    let shown = places.get("source").map_or_else(|| text.to_string(), |&place| without(text, &members, place));
     Content::Good(Loaded { kind, text: text.to_string(), shown })
 }
 
@@ -358,9 +352,6 @@ fn is_format(name: &str) -> bool {
 /// high to count with (`1e400`) is infinite. Any other JSON has none. JavaScript reads them the same (`wholeFromOne` in
 /// engine/made-file.js).
 fn whole_from_one(json: &str) -> Option<f64> {
-    if crate::made::off(3) {
-        return json.parse::<u32>().ok().filter(|v| *v > 0).map(f64::from);
-    }
     json.parse::<f64>().ok().filter(|v| *v >= 1.0 && (v.is_infinite() || v.fract() == 0.0))
 }
 
@@ -403,7 +394,6 @@ impl Found {
     fn bytes(&self) -> u64 {
         match self {
             Found::Good(file) => file.text.len() as u64,
-            Found::Unreadable { .. } if crate::made::off(28) => 0,
             Found::Newer(bytes) | Found::Unreadable { bytes, .. } => *bytes,
             // Not read, or on its way out of the folder.
             Found::Nothing | Found::TooLong(_) | Found::Damaged(_) => 0,
@@ -456,7 +446,7 @@ fn look_at_all(dir: &Path, ids: &[Id]) -> Vec<Found> {
                 if all[n].as_ref().is_none_or(Found::may_pass) {
                     all[n] = None;
                     let taken: u64 = all.iter().flatten().map(Found::bytes).sum();
-                    all[n] = Some(look(&dir.join(id.file()), if crate::made::off(9) { MAX_FILE } else { MAX_TOTAL.saturating_sub(taken) }));
+                    all[n] = Some(look(&dir.join(id.file()), MAX_TOTAL.saturating_sub(taken)));
                 }
             }
             all.iter().flatten().any(Found::may_pass)
@@ -500,7 +490,7 @@ fn clear_deleted(dir: &Path, now: SystemTime, log: &Log) -> Vec<String> {
         let path = dir.join(DELETED).join(id.file());
         let deleted = fs::metadata(&path).and_then(|about| about.modified());
         let age = deleted.ok().and_then(|at| now.duration_since(at).ok());
-        if age.is_some_and(|age| age > KEEP_DELETED) && (crate::made::off(19) || matches!(look(&path, MAX_FILE), Found::Good(_) | Found::Damaged(_))) {
+        if age.is_some_and(|age| age > KEEP_DELETED) && matches!(look(&path, MAX_FILE), Found::Good(_) | Found::Damaged(_)) {
             let error = fs::remove_file(&path).err().map(|e| e.to_string());
             log(json!({ "kind": "made", "event": "cleared", "id": id.0, "error": error }));
             if error.is_none() && is_free(&dir.join(id.file())) {
@@ -534,9 +524,7 @@ impl Files {
 
     /// `id` changed: the number of that. What was said about its place at the start is over.
     fn changed(&mut self, id: &Id) -> u64 {
-        if !crate::made::off(25) {
-            self.problems.retain(|p| p.id != id.0 || p.file != id.file());
-        }
+        self.problems.retain(|p| p.id != id.0 || p.file != id.file());
         let rev = self.next_rev();
         self.revs.insert(id.0.clone(), rev);
         rev
@@ -573,7 +561,7 @@ fn load(dir: &Path, log: &Log) -> Files {
             return files;
         }
     };
-    let mut found = look_at_all(dir, &ids[..ids.len().min(if crate::made::off(8) { usize::MAX } else { MAX_COUNT })]).into_iter();
+    let mut found = look_at_all(dir, &ids[..ids.len().min(MAX_COUNT)]).into_iter();
     for id in &ids {
         let (problem, file, why) = match found.next() {
             None => (Trouble::TooMany, id.file(), None),
@@ -637,7 +625,7 @@ impl Made {
 
     /// Whether `id` is there now and of a kind that can be on screen: a companion a person made.
     pub fn is_companion(&self, id: &str) -> bool {
-        self.files().loaded.get(id).is_some_and(|file| file.kind.on_screen || crate::made::off(6))
+        self.files().loaded.get(id).is_some_and(|file| file.kind.on_screen)
     }
 
     #[cfg(test)]
@@ -692,7 +680,7 @@ impl Made {
         };
         let _order = self.hold();
         let there = match self.look_again(&id) {
-            Found::Good(other) if !self.is_known(&id, &other) && !crate::made::off(15) => return Err(self.take_in(&id, other, tell)),
+            Found::Good(other) if !self.is_known(&id, &other) => return Err(self.take_in(&id, other, tell)),
             there => there,
         };
         self.builds_on(&id, on).and_then(|()| self.put_in_place(&id, text, there)).map_err(|e| self.as_it_is(&id, e))?;
@@ -715,7 +703,7 @@ impl Made {
     /// unread, and what is known here stays as it was.
     fn take_in(&self, id: &Id, there: Loaded, tell: impl FnOnce(Change<'_>)) -> Refused {
         let had = self.files().loaded.get(&id.0).map(|known| known.text.len() as u64);
-        let refusal = match self.room_for(id, if crate::made::off(17) { 0 } else { there.text.len() as u64 }, had) {
+        let refusal = match self.room_for(id, there.text.len() as u64, had) {
             Ok(()) => {
                 self.arrived(id, there, tell);
                 refused(Code::Changed, "somebody else has changed the file")
@@ -742,7 +730,7 @@ impl Made {
             Found::Nothing => self.room_for(id, bytes, None)?,
             Found::Newer(_) | Found::TooLong(_) => return Err(newer_there()),
             Found::Damaged(why) => {
-                self.room_for(id, bytes, crate::made::off(22).then_some(bytes))?;
+                self.room_for(id, bytes, None)?;
                 self.keep_aside(id, &why)?;
             }
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
@@ -775,10 +763,9 @@ impl Made {
         let id = Id::of(id)?;
         let _order = self.hold();
         let there = match self.look_again(&id) {
-            Found::Good(other) if !self.is_known(&id, &other) && !crate::made::off(16) && (crate::made::off(20) || !self.files().had_no_room(&id)) => return Err(self.take_in(&id, other, tell)),
+            Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, other, tell)),
             there => there,
         };
-        let on = if crate::made::off(13) { self.now(&id.0).rev } else { on };
         self.builds_on(&id, on).and_then(|()| self.take_away(&id, there)).map_err(|e| self.as_it_is(&id, e))?;
         let rev = {
             let mut files = self.files();
@@ -816,9 +803,6 @@ impl Made {
 
     /// What was deleted under this id before gives way, unless it isn't this app's to touch.
     fn may_replace_deleted(&self, id: &Id) -> Result<(), Refused> {
-        if crate::made::off(18) {
-            return Ok(());
-        }
         match look(&self.dir.join(DELETED).join(id.file()), MAX_FILE) {
             Found::Nothing | Found::Good(_) | Found::Damaged(_) => Ok(()),
             Found::Newer(_) | Found::TooLong(_) => {
@@ -833,7 +817,6 @@ impl Made {
     pub fn restore(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
         let id = Id::of(id)?;
         let _order = self.hold();
-        let on = if crate::made::off(14) { self.now(&id.0).rev } else { on };
         let file = self.builds_on(&id, on).and_then(|()| self.bring_back(&id)).map_err(|e| self.as_it_is(&id, e))?;
         let text = file.text.clone();
         let rev = self.arrived(&id, file, tell);
@@ -843,7 +826,7 @@ impl Made {
     fn bring_back(&self, id: &Id) -> Result<Loaded, Refused> {
         let (from, to) = (self.dir.join(DELETED).join(id.file()), self.dir.join(id.file()));
         // (Also one whose file somebody took away: it is still in memory, and wasn't deleted here.)
-        if (self.files().loaded.contains_key(&id.0) && !crate::made::off(21)) || !is_free(&to) {
+        if self.files().loaded.contains_key(&id.0) || !is_free(&to) {
             return Err(refused(Code::NotFound, "it is there, so nothing was brought back"));
         }
         let file = match look(&from, MAX_FILE) {
@@ -853,9 +836,7 @@ impl Made {
             Found::Damaged(why) => return Err(refused(Code::NotACompanion, why)),
             Found::Unreadable { why, .. } => return Err(self.failed(id, &why)),
         };
-        if !crate::made::off(12) {
-            self.room_for(id, file.text.len() as u64, None)?;
-        }
+        self.room_for(id, file.text.len() as u64, None)?;
         fs::rename(&from, &to).map_err(|e| self.failed(id, &e.to_string()))?;
         Ok(file)
     }
@@ -875,15 +856,15 @@ impl Made {
     fn room_for(&self, id: &Id, bytes: u64, had: Option<u64>) -> Result<(), Refused> {
         let mut others = ids_in(&self.dir).map_err(|e| refused(Code::WriteFailed, e.to_string()))?;
         others.retain(|other| other != id);
-        if had.is_none() && others.len() >= MAX_COUNT && !crate::made::off(7) {
+        if had.is_none() && others.len() >= MAX_COUNT {
             return Err(refused(Code::TooMany, format!("there are {} already", others.len())));
         }
-        if bytes <= had.unwrap_or(0) && !crate::made::off(11) {
+        if bytes <= had.unwrap_or(0) {
             return Ok(());
         }
         let lengths = others.iter().filter_map(|other| fs::metadata(self.dir.join(other.file())).ok()).filter(|about| about.is_file()).map(|about| about.len());
         let together = bytes + lengths.filter(|length| *length <= MAX_FILE).sum::<u64>();
-        if together > MAX_TOTAL && !crate::made::off(10) {
+        if together > MAX_TOTAL {
             return Err(refused(Code::TooMuch, format!("together they would have {together} bytes, more than {MAX_TOTAL}")));
         }
         Ok(())
@@ -904,7 +885,7 @@ impl Made {
             let mut files = self.files();
             (files.changed(id), files.loaded.insert(id.0.clone(), file.clone()))
         };
-        let same_shown = !crate::made::off(5) && before.is_some_and(|b| b.shown == file.shown);
+        let same_shown = before.is_some_and(|b| b.shown == file.shown);
         (self.log)(json!({ "kind": "made", "event": "saved", "id": id.0, "format": file.kind.format, "rev": rev, "bytes": file.text.len(), "same_shown": same_shown }));
         tell(Change::Saved { id: &id.0, rev, text: &file.text, shown: (!same_shown).then_some(file.shown.as_str()) });
         rev
@@ -924,7 +905,7 @@ impl Made {
 fn announce(parts: &Parts<'_>, change: Change<'_>) {
     match change {
         Change::Saved { id, rev, text, shown } => {
-            if !crate::made::off(23) && !parts.is_companion(id) && parts.overlays.cast().iter().any(|on_screen| on_screen == id) {
+            if !parts.is_companion(id) && parts.overlays.cast().iter().any(|on_screen| on_screen == id) {
                 let _ = panel::put_on_screen(parts, id, false, None);
             }
             if let Some(shown) = shown {
@@ -967,7 +948,7 @@ pub(crate) fn restore(parts: &Parts<'_>, id: &str, on: u64) -> Result<Kept, Refu
         announce(parts, change);
         let place = parts.made.files().places.remove(id);
         // (What came back can be another kind of file than what was on screen: somebody else can write there.)
-        if let Some(place) = place.filter(|_| crate::made::off(24) || parts.is_companion(id)) {
+        if let Some(place) = place.filter(|_| parts.is_companion(id)) {
             not_listed = panel::put_on_screen(parts, id, true, Some(place)).err();
         }
     })?;
@@ -2279,6 +2260,8 @@ mod tests {
             super::save(&parts, id, &body(other), 0).unwrap();
             assert!(panel::switch(&parts, id, true).is_err(), "{other}");
         }
+        let every = |listing: Listing| listing.files.into_iter().map(|file| file.id).collect::<Vec<_>>();
+        assert_eq!((every(made.whole()), every(made.shown())), (vec![GONE.into(), A.into(), B.into()], vec![GONE.into(), A.into(), B.into()]), "every page gets them all the same");
         panel::switch(&parts, "bit", true).unwrap();
         panel::switch(&parts, A, true).unwrap();
         assert_eq!(overlays.cast(), ["bit", A]);
@@ -2305,52 +2288,5 @@ mod tests {
         super::delete(&parts, A, made.now(A).rev).unwrap();
         super::restore(&parts, A, made.now(A).rev).unwrap();
         assert_eq!(overlays.cast(), ["bit", A]);
-    }
-
-    #[test]
-    fn made_mutants_are_noticed() {
-        if std::env::var("MUTANT").is_ok() {
-            return;
-        }
-        let mut missed = Vec::new();
-        for (n, what) in [
-            (1, "a key twice is damage"),
-            (2, "an unknown kind is not damage"),
-            (3, "a version is judged by its value"),
-            (4, "the overlays get no source"),
-            (5, "the overlays hear nothing of a source"),
-            (6, "a skin is never on screen"),
-            (7, "no save over the count"),
-            (8, "no more than the count at the start"),
-            (9, "no more than 16 MiB at the start"),
-            (10, "no save over 16 MiB"),
-            (11, "a shorter one always has room"),
-            (12, "an undo needs room"),
-            (13, "a delete names its number"),
-            (14, "an undo names its deletion"),
-            (15, "a save looks at the file first"),
-            (16, "a delete looks at the file first"),
-            (17, "what somebody else wrote needs room too"),
-            (18, "nothing goes over a protected deleted file"),
-            (19, "a start removes only what it knows"),
-            (20, "one beyond a limit can be deleted"),
-            (21, "an undo never goes over what is in memory"),
-            (22, "in the place of a damaged one a save needs room"),
-            (23, "a skin in its place takes a companion off the screen"),
-            (24, "an undo puts no skin on screen"),
-            (25, "what was said of a file at the start ends with its change"),
-            (26, "who is on screen is checked without the list of ours"),
-            (27, "a higher version is newer"),
-            (28, "a held file keeps its room"),
-        ] {
-            let run = std::process::Command::new(std::env::current_exe().unwrap()).args(["made::"]).env("MUTANT", n.to_string()).output().unwrap();
-            let said = String::from_utf8_lossy(&run.stdout).into_owned();
-            let failed: Vec<_> = said.lines().filter(|l| l.ends_with("FAILED") && l.starts_with("test ")).map(|l| l.trim_start_matches("test made::tests::").trim_end_matches(" ... FAILED").to_string()).collect();
-            println!("MUTANT {n} {what}: {failed:?}");
-            if failed.is_empty() {
-                missed.push(n);
-            }
-        }
-        panic!("MUTANTS DONE, missed: {missed:?}");
     }
 }
