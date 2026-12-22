@@ -209,7 +209,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings' && shown.typed) {
-        if (!is('a typed name is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, is('a typed name comes late') ? 1500 : 60);
+        if (!is('a typed name is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, is('a typed name comes late') ? 2700 : 60);
         shown.typed = null;
       }
       if (what.do === 'closeSettings') { if (!is('settings stay open')) { if (is('settings stay in the world')) ghost = own; own = null; say({ kind: 'panel', closed: true }); the.changed(); } }
