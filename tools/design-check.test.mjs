@@ -329,7 +329,8 @@ test('each field of an animation: wrong, out of its range or missing, and it is 
     for (const v of [...PATTERNS, 'my-', 'my-7hq2m0c4ztp', 'my-7HQ2M0C4ZTPE', 'my-7hq2m0c4ztpee', undefined]) wrongPlay(id, `${at}.id`, v);
     for (const v of [...PATTERNS, 'hop', 'fly', 'Walk', undefined, ...['walk', 'idle', 'attack'].filter(other => other !== as)]) wrongPlay(id, `${at}.as`, v);
     for (const v of [...PATTERNS, 'back', 'left', view === 'side' ? 'front' : 'side', undefined]) wrongPlay(id, `${at}.view`, v);
-    for (const v of [false, 1, 'yes', null, [true]]) wrongPlay(id, `${at}.back`, v);
+    for (const v of [0, 1, 'yes', null, [true]]) wrongPlay(id, `${at}.back`, v);
+    assert.deepEqual(clean(change(PLAYED, `${at}.back`, false)), clean(change(PLAYED, `${at}.back`, undefined)), 'only forwards, as without it');
     for (const v of [5, null, [], {}, 'x', [first, null], [first, first[0]], [first, [...first, 1]], [first, [first[0]]], more('duck'), more('flap'), more(''), more(null), more('my-nothere00001-0'), more('__proto__'), more('constructor'),
       more(`${id}-7`), more(`${id}-00`), more(`${id}-24`), more(`${id}-`), more(`${id}-x`), more(`${id}-0 `), Array(25).fill([first[0], 80]), undefined]) wrongPlay(id, `${at}.steps`, v);
     for (const v of [79, 5001, 100.5, ...BAD_NUMBERS]) wrongPlay(id, `${at}.steps.1.1`, v);
@@ -405,7 +406,7 @@ test('how many: one of each kind, twelve for now and then, one with an id, as ma
   assert.deepEqual(kept(join([...many('sleep', 2), ...many('walk', 2, 2)])), [2, ['limit plays.*', 'limit plays.*']]);
   assert.deepEqual(kept(join([...many('idle', 12), ...many('sleep', 1, 12), ...many('attack', 1, 13)])), [14, []]);
   assert.deepEqual(kept(join(many('idle', 13))), [12, ['limit plays.*']]);
-  assert.deepEqual(kept(join(many('idle', 17)))[0], 0, 'more than sixteen');
+  assert.deepEqual(kept(join([...many('idle', 14), ...many('sleep', 2, 14), ...many('walk', 1, 16)])), [13, ['limit plays', ...Array(3).fill('limit plays.*')]], 'of more than sixteen the first ones');
   assert.deepEqual(kept(join(many('idle', 5, 0, 12))), [4, ['limit plays.*']], '48 looks');
   const one = playing('idle', 'front', [10, 10]);
   assert.deepEqual(kept({ ...one, plays: [one.plays[0], { ...one.plays[0], label: 'Two' }] }), [1, ['wrong plays.*']]);

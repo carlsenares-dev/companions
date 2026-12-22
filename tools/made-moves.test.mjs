@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { bounds } from '../engine/pixels.js';
 import { BoundsCanvas, BoundsContext } from './lib/bounds-canvas.mjs';
 import { RecordingClock, loadAbilities } from './lib/idle-recording.mjs';   // (sets up a page without a browser first)
 import { seedOf } from '../preview/gallery/random.js';
@@ -520,12 +521,13 @@ test('a long one that turns goes over its corners, not into the ground, and does
   assert.deepEqual([...problems], []);
 });
 
-test('a ball turns by the way it goes, side-on too, and what isn\'t one rolls on the ground', async () => {
+test('a ball turns by the way it goes, side-on too and fresh from a landing, and what isn\'t one rolls on the ground', async () => {
   // How far it turned for each pixel of its way, and how far it was from the ground at most (its pixels).
-  const roll = async (design, side) => {
+  const roll = async (design, how) => {
     let started = false, first = null, last = null, off = 0;
     const { wrong } = await play({ ...design, moves: { ...design.moves, walk: 'roll' } }, 'walk', 'roll', { see: me => {
-      if (side && !started) { setShape(me, 'side', 'side', -1); snapShape(me); setShape(me, 'normal', 'front'); }   // (turning back as it sets off)
+      if (!started && how === 'side') { setShape(me, 'side', 'side', -1); snapShape(me); setShape(me, 'normal', 'front'); }   // (turning back as it sets off)
+      if (!started && how === 'landed') { me.shape = { ...me.shape, bw: me.shape.bw + 1, bh: me.shape.bh - 1 }; me.target = { ...me.shape }; }     // (still squashed)
       started = true;
       if (me.rotAround !== 'center') return;
       if (me.rot) off = Math.max(off, Math.abs(me.jump / S - groundLift(me, me.rot)));
@@ -537,12 +539,13 @@ test('a ball turns by the way it goes, side-on too, and what isn\'t one rolls on
   };
   for (const id of ['chrome', 'firefox', 'yoyo']) {
     const design = JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
-    const front = await roll(design, false), side = await roll(design, true), half = design.body.art.length / 2;
+    const front = await roll(design), side = await roll(design, 'side'), landed = await roll(design, 'landed'), half = design.body.art.length / 2;
     assert.ok(Math.abs(front.turn * half - 1) < 0.02, `${id} turns ${(front.turn * half).toFixed(3)} times as far as it goes`);
     assert.ok(Math.abs(side.turn - front.turn) < 0.002, `${id} turns ${side.turn.toFixed(3)} from the side, ${front.turn.toFixed(3)} from the front`);
+    assert.ok(Math.abs(landed.turn - front.turn) < 0.002, `${id} turns ${landed.turn.toFixed(3)} fresh from a landing, ${front.turn.toFixed(3)} else`);
   }
   for (const size of ['normal', 'big', 'tiny', 'flat', 'tall']) {
-    const { off } = await roll(designOf('roll', MADE_MOVES.roll, 'walk', 'noLegs', size, {}), false);
+    const { off } = await roll(designOf('roll', MADE_MOVES.roll, 'walk', 'noLegs', size, {}));
     assert.ok(off <= 1, `a ${size} one is ${off.toFixed(1)} pixels off the ground`);
   }
 });
@@ -911,15 +914,18 @@ test('the little ones it splits into stand side by side on its surface, near its
   const off = [], { short } = ENDS, bit = JSON.parse(await readFile(new URL('../companions/bit/design.json', import.meta.url), 'utf8'));
   // Each with how far apart its little ones stand: one of their own pixels, and for Bit two of its own.
   const all = [[5, 4], [11, 10], [18, 12], [22, 9], [30, 26], [32, 8]].map(([w, h]) => [plainOne('minibits', w, h), one => one]);
+  const armed = plainOne('minibits', 11, 10);
+  all.push([{ ...armed, id: `${armed.id}-arms`, body: { ...armed.body, arms: { row: 5, color: '#3E8E5A' } } }, one => one]);
   all.push([bit, () => 2 * S]);
   ENDS.short = [170, 216];                                            // (just wide enough to split at all)
   try {
     for (const [design, gap] of all) for (const on of ['low', 'short']) {
-      const [x1, x2] = ENDS[on], w = design.body.art[0].length, h = design.body.art.length;
-      for (const x of [x1 + w / 2, (x1 + x2) / 2, x2 - w / 2]) {
-        let inRow = false, past = 0;
+      const [x1, x2] = ENDS[on], half = design.body.art[0].length / 2, h = design.body.art.length;
+      for (const x of [x1 + half, (x1 + x2) / 2, x2 - half]) {
+        let inRow = false, past = 0, w = 0;                               // (w: how wide it's drawn, with its arms)
         const { wrong } = await play(design, 'idle', 'minibits', { at: [on, x, 'stand'], see: (me, now) => {
           const crowd = [...props].find(q => q.kind === 'minibits');
+          if (!w && me.rig) { const own = bounds(me.rig.px); w = own.c1 - own.c0 + 1; }
           if (!crowd) return;
           const [l, t, r, b] = extent(() => crowd.draw(now)), one = (b - t) / h;      // one: a little one's pixel, when none of them is up in the air
           if (Math.abs(r - l - 4 * w * one - 3 * gap(one)) > 1.5) return;

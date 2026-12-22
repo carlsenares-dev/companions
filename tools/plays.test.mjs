@@ -383,13 +383,15 @@ test('what a skin adds, a hat and sunglasses go with the picture\'s head, or sta
   assert.deepEqual(dots({ variant: cat.plays[0].steps[0][0], bw: 6, bh: 12, leg: 0 }), dots({ bw: 8, bh: 7, leg: 1 }), 'in a narrower picture too');
 });
 
-test('an attack somebody drew fights up close, whatever its own does', () => {
+test('an attack somebody drew fights up close, unless its own has several moves for a duel', () => {
   const far = { ...MADE_DEFAULTS.legs, attack: 'farshot', idle: [] };
-  registerAbilities({ farshot: { attack: async () => {}, range: 'far', moves: [{ id: 'one', attack: async () => {} }] } });
+  registerAbilities({ farshot: { attack: async () => {}, range: 'far' }, farshots: { attack: async () => {}, range: 'far', moves: [{ id: 'one', move: { attack: async () => {} } }] } });
   const { stage, me } = scene(bird('legs', [{ as: 'attack', notIn: ['red'] }], { moves: far })), other = stage.add(bird('legs', [], { moves: far }), 'w', 150);
   assert.deepEqual([rangeOf(me), rangeOf(other)], ['near', 'far']);
   me.look = lookFor(me.design, 'red');
   assert.equal(rangeOf(me), 'far', 'and its own again where that one rests');
+  const several = stage.add(bird('legs', [{ as: 'attack' }], { moves: { ...far, attack: 'farshots' } }), 'w', 250);
+  assert.equal(rangeOf(several), 'far', 'it keeps those');
   stage.done();
 });
 

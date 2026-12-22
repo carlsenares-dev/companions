@@ -544,12 +544,13 @@ const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PI
 const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
 const PLAY = object({
   id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(['walk', 'fly', 'sleep', 'attack', 'idle'])), view: need(oneOf(['front', 'side'])),
-  back: core(only(true)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
+  back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
   steps: need(list(row(value => (typeof value === 'string' && isPicture(value) ? value : WRONG), MS), LIMITS.pictures, 1)),
 }, { then: fitPlay });
 function fitPlay(play, c) {
   const { id, as, steps } = play, numbers = steps.map(([look]) => (look.startsWith(`${id}-`) ? look.slice(id.length + 1) : ''));
   play.label ??= 'Unnamed';
+  if (!play.back) delete play.back;                                             // (false says what leaving it out says)
   if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
   for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
   if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
@@ -571,8 +572,10 @@ function takePictures(figure) {
 
 // Those that fit the body, each with its pictures: [{ play, looks }].
 function cleanPlays(input, pictures, body, c) {
-  if (!Array.isArray(input) || input.length > LIMITS.plays) { c.note('wrong', 'plays'); return []; }
+  if (!Array.isArray(input)) { c.note('wrong', 'plays'); return []; }
   const out = [], had = new Set(), gone = new Set(), floats = kindOf(body) === 'floats', count = { front: Object.keys(body.variants || {}).length, side: Object.keys(body.side?.variants || {}).length };
+  // Of too many the first ones stay.
+  if (input.length > LIMITS.plays) { c.note('limit', 'plays'); for (const value of input.slice(LIMITS.plays)) if (isObject(value)) gone.add(value.id); }
   const read = value => {
     const play = PLAY(value, c);
     if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
@@ -590,7 +593,7 @@ function cleanPlays(input, pictures, body, c) {
     return { play, looks };
   };
   c.within('plays', () => {
-    for (const value of input) {
+    for (const value of input.slice(0, LIMITS.plays)) {
       const start = c.notes.length, got = c.within('*', read, value), leave = code => { c.notes.length = start; c.note(code, '*'); if (isObject(value)) gone.add(value.id); };
       if (got === WRONG) { leave('wrong'); continue; }
       const { play: { id, as, view }, looks } = got, more = Object.keys(looks).length;

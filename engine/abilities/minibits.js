@@ -9,7 +9,7 @@
 import { clockNow } from '../clock.js';
 import { tick, wait, clamp, lerp, rand } from '../core.js';
 import { buildCompanion } from '../rig.js';
-import { blit } from '../pixels.js';
+import { blit, bounds } from '../pixels.js';
 import { props } from '../stage.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
@@ -41,11 +41,15 @@ function littleAt(m, t) {
   return { x: done ? done.x1 : first.x0, y: done ? done.y1 : first.y0, k: 0, eyes: blink ? 'closed' : 'center' };
 }
 
-function drawLittle(me, m, t, X, Y, little, now) {
-  const at = littleAt(m, t), base = me.shapes.normal;
-  // (In an outfit, the little ones wear it too.)
-  const rig = buildCompanion(me.look.design || me.design, { sit: false, legs: 'stand', armL: 'side', armR: 'side', eyes: at.eyes, outfit: { body: 'none', head: 'none' },
+// (In an outfit, the little ones wear it too.)
+function littleRig(me, at, now) {
+  const base = me.shapes.normal;
+  return buildCompanion(me.look.design || me.design, { sit: false, legs: 'stand', armL: 'side', armR: 'side', eyes: at.eyes, outfit: { body: 'none', head: 'none' },
     view: 'front', face: 1, bw: base.bw + at.k, bh: base.bh - at.k, leg: base.leg, extra: me.look.extra, eyeColors: me.look.eyes }, now);
+}
+
+function drawLittle(me, m, t, X, Y, little, now) {
+  const at = littleAt(m, t), rig = littleRig(me, at, now);
   // (Cells smaller than a point of the screen cover it only in part: drawn again, they fill it.)
   for (let n = little < 1 ? 3 : 1; n > 0; n--) blit(rig.px, X + at.x, Y - at.y, little, now, me.look);
 }
@@ -60,12 +64,15 @@ export default {
     let little = tight ? Math.max(0.5, Math.round(s / 2 - 0.5)) : Math.max(1, Math.round(s / 2));
     // All four go in a row on its surface: smaller ones where that's too short for them, and near an end the row
     // moves over as a whole.
-    const gap = () => (painted(me) ? little : 2 * s), long = () => N * bw * little + (N - 1) * gap();
+    // (Somebody painted counts with its arms: how far it's drawn to each side of its middle.)
+    const b = painted(me) && bounds(littleRig(me, { eyes: 'center', k: 0 }, clockNow()).px), left = b ? b.c0 : -bw / 2, right = b ? b.c1 + 1 : bw / 2;
+    const gap = () => (b ? little : 2 * s), step = () => (right - left) * little + gap(), long = () => N * step() - gap();
     while (long() > q.x2 - q.x1 && little > 0.25) little = little > 1 ? little - 1 : little / 2;
-    const w = bw * little, h = bh * little, over = clamp(0, q.x1 + long() / 2 - me.x, q.x2 - long() / 2 - me.x);
+    const w = bw * little, h = bh * little, ends = (N - 1) / 2 * step();
+    const over = clamp(0, q.x1 + ends - left * little - me.x, q.x2 - ends - right * little - me.x);
     // Places relative to where it stands: the stack (two on two, as it was) and the row.
     const stack = i => ({ x: (i % 2 ? 1 : -1) * w / 2, y: i < 2 ? h : 0 });
-    const row = i => ({ x: (i - (N - 1) / 2) * (w + gap()) + over, y: 0 });
+    const row = i => ({ x: (i - (N - 1) / 2) * step() + over, y: 0 });
     // Each one's hops: down and out into the row (the top two first), a ripple twice, and back.
     const minis = Array.from({ length: N }, (_, i) => {
       const a = stack(i), b = row([0, 3, 1, 2][i]), hops = [];

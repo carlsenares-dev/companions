@@ -107,8 +107,8 @@ const LONGEST = 20000;         // ms of fighting before it's decided on hits lef
 
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
 // ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
-// for it (plays.js).
-export const rangeOf = me => (!playNow(me, 'attack') && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
+// for it (plays.js). One whose own attack is made of several moves keeps those in a duel.
+export const rangeOf = me => ((movesOf(me) || !playNow(me, 'attack')) && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
 
 const half = me => (me.shape.bw / 2) * me.s;
 const height = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -128,7 +128,7 @@ const groundOf = me => baseUnder(me) || (me.dest ? baseOf(me.dest) : surfaceBelo
 const goal = me => (me.moving && me.dest && spotPoint(me, me.dest)) || me;
 // The moves of an attack made of several ("moves" in its ability: Ares's), or null, and how far
 // apart the furthest-reaching of them still lands (0 when none reaches further than up close).
-const movesOf = me => (!playNow(me, 'attack') && ability(attackStyle(me.design))?.moves) || null;
+const movesOf = me => ability(attackStyle(me.design))?.moves || null;
 const longReach = me => Math.max(0, ...(movesOf(me) || []).map(m => m.reach || 0));
 
 // Something popping up over its head for a moment (the anger mark, "!", "?").
@@ -495,7 +495,7 @@ async function strike(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), toward = Math.sign(foe.x - me.x) || 1, gap = gapBetween(me, foe);
   g.tempo = f.tempo;
   if (rangeOf(me) === 'near' && gap > (STRIKE_GAP + 1) * env.S && gap <= REACH * env.S) await nudge(g, toward * (gap - STRIKE_GAP * env.S), 1, 200, D);
-  const m = pickMove(D, me, foe), S = standIn(D, me, foe);
+  const m = pickMove(D, me, foe), S = standIn(D, me, foe), attack = m ? null : attackOf(me);   // (what S was made for: its skin can change before the blow)
   if (m) Object.assign(S, { reach: m.reach, power: m.power });
   f.attack = S;
   try {
@@ -503,7 +503,7 @@ async function strike(D, g) {
     pulse(me, 'squash');
     fx.star(me.x + toward * half(me), me.y - height(me) * 0.6, 300);
     await wait(rand(120, 220), g);
-    await (m ? m.move.attack(g, S) : attackOf(me)(g, S));
+    await (m ? m.move.attack(g, S) : attack(g, S));
   } finally {
     S.done = true;
     f.attack = null;
