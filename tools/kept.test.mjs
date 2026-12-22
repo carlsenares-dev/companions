@@ -1,0 +1,138 @@
+// Where the preview keeps a person's own companions (preview/kept.js): in the browser's storage, for every tab.
+// node --test tools/kept.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createKept } from '../preview/kept.js';
+import { MOST_MADE } from '../runtime/made.js';
+
+const id = n => `my-${String(n).padStart(12, '0')}`;
+
+// A browser's storage, its locks and its tabs: a change in one is an event in the others.
+function browser({ room = Infinity } = {}) {
+  const values = new Map(), tabs = [];
+  const size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+  let line = Promise.resolve();
+  const locks = { request(name, job) { const answer = line.then(job); line = answer.catch(() => {}); return answer; } };
+  function tab() {
+    const page = new EventTarget(), heard = [], screen = [];
+    const others = (key, newValue) => { for (const one of tabs) if (one !== page) one.dispatchEvent(Object.assign(new Event('storage'), { key, newValue, storageArea: one.storage })); };
+    const storage = page.storage = {
+      get length() { return values.size; },
+      key: i => [...values.keys()][i] ?? null,
+      getItem: key => values.get(key) ?? null,
+      setItem(key, value) {
+        if (size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        values.set(key, value);
+        others(key, value);
+      },
+      removeItem(key) { if (values.delete(key)) others(key, null); },
+      clear() { values.clear(); others(null, null); },
+    };
+    tabs.push(page);
+    const kept = createKept({ storage, page, locks, setOnScreen: (one, on) => screen.push([one, on]) });
+    kept.subscribe(change => heard.push(change));
+    return { kept, storage, heard, screen };
+  }
+  return { tab, values };
+}
+const all = async ({ kept }) => Object.fromEntries((await kept.list()).files.map(f => [f.id, f.text]));
+const change = (n, rev, text) => ({ id: id(n), rev, text });
+
+test('they are there again when the page is loaded again, and nothing else of the storage is', async () => {
+  const { tab, values } = browser();
+  values.set('onScreen', '[]').set('made.other', 'x').set('companion.' + id(1), '{}');
+  const first = tab();
+  assert.deepEqual(await first.kept.list(), { rev: 0, files: [] });
+  assert.deepEqual(await first.kept.save(id(1), 'one', 0), change(1, 1, 'one'));
+  await first.kept.save(id(2), 'two', 0);
+  await first.kept.save(id(1), 'one, changed\non two lines', 1);
+  assert.deepEqual(await first.kept.remove(id(2)), change(2, 4, null));
+  await first.kept.setOnScreen(id(1), true);
+  assert.deepEqual(first.screen, [[id(1), true]]);
+  assert.deepEqual(await tab().kept.list(), { rev: 4, files: [change(1, 3, 'one, changed\non two lines')] });
+  assert.deepEqual(await first.kept.restore(id(2)), change(2, 5, 'two'));
+  assert.deepEqual(await tab().kept.list(), { rev: 5, files: [change(1, 3, 'one, changed\non two lines'), change(2, 5, 'two')] });
+  assert.equal(values.get('companion.' + id(1)), '{}', 'its settings are not touched');
+});
+
+test('a change in one tab shows in the others, once', async () => {
+  const { tab } = browser(), one = tab(), other = tab();
+  await one.kept.save(id(1), 'one', 0);
+  await other.kept.save(id(1), 'two', 1);
+  await one.kept.remove(id(1));
+  assert.deepEqual([await all(one), await all(other)], [{}, {}]);
+  const said = [change(1, 1, 'one'), change(1, 2, 'two'), change(1, 3, null)];
+  assert.deepEqual([one.heard, other.heard], [said, said]);
+  await assert.rejects(other.kept.restore(id(1)), { code: 'not-found' });   // only where it was deleted
+  await one.kept.restore(id(1));
+  assert.deepEqual(await all(other), { [id(1)]: 'two' }, 'as it was last');
+});
+
+test('two tabs that change the same one: the later save is refused, and what is kept comes with that', async () => {
+  const { tab } = browser(), one = tab(), other = tab();
+  await one.kept.save(id(1), 'one', 0);
+  const both = await Promise.allSettled([one.kept.save(id(1), 'from here', 1), other.kept.save(id(1), 'from there', 1)]);
+  assert.deepEqual([both[0].value, both[1].reason.code, both[1].reason.now], [change(1, 2, 'from here'), 'changed', change(1, 2, 'from here')]);
+  // A save that was on its way when the other tab deleted it doesn't bring it back.
+  const late = await Promise.allSettled([one.kept.remove(id(1)), other.kept.save(id(1), 'late', 2)]);
+  assert.deepEqual([late[1].reason.code, late[1].reason.now], ['changed', change(1, 3, null)]);
+  await assert.rejects(tab().kept.save(id(1), 'later still', 0), { code: 'changed' });
+  assert.deepEqual([await all(one), await all(other)], [{}, {}]);
+  // Deleted here, made anew there on top of that and deleted again: an undo here doesn't bring the old one back.
+  await other.kept.save(id(1), 'anew', 3);
+  await other.kept.remove(id(1));
+  await assert.rejects(one.kept.restore(id(1)), { code: 'not-found' });
+  assert.equal((await other.kept.restore(id(1))).text, 'anew');
+});
+
+test('what changes in the storage in another way is a change with a number of its own', async () => {
+  const { tab, values } = browser();
+  values.set('made.' + id(2), '{"without":"a number"}');
+  const one = tab(), other = tab();
+  assert.deepEqual(await one.kept.list(), { rev: 1, files: [change(2, 1, '{"without":"a number"}')] });
+  await one.kept.save(id(1), 'one', 0);
+  await other.kept.list();
+  // Somebody emptied the browser's storage: they are gone in every tab, and stay gone for a save that was on its way.
+  one.storage.clear();
+  assert.deepEqual([await all(other), await all(one)], [{}, {}]);
+  assert.deepEqual(other.heard.slice(-2), [change(2, 3, null), change(1, 4, null)]);
+  assert.deepEqual(one.heard.slice(-2), [change(2, 3, null), change(1, 4, null)]);
+  await assert.rejects(one.kept.save(id(1), 'late', 2), { code: 'changed' });
+  // Two tabs wrote with the same number, one not having seen the other's yet: both end with what is in the storage.
+  await one.kept.save(id(3), 'mine', 0);
+  await other.kept.list();
+  values.set('made.' + id(3), '5 theirs');
+  assert.deepEqual([await all(one), await all(other)], [{ [id(3)]: 'theirs' }, { [id(3)]: 'theirs' }]);
+  assert.deepEqual([one.heard.at(-1), other.heard.at(-1)], [change(3, 6, 'theirs'), change(3, 6, 'theirs')]);
+});
+
+test('a full storage, too many, and what is not there answer like the app', async () => {
+  const { tab } = browser({ room: 60 }), { kept, heard } = tab();
+  await kept.save(id(1), 'one', 0);
+  await assert.rejects(kept.save(id(2), 'x'.repeat(100), 0), { code: 'write-failed', now: change(2, 0, null) });
+  await assert.rejects(kept.save(id(1), 'x'.repeat(100), 1), { code: 'write-failed', now: change(1, 1, 'one') });
+  await assert.rejects(kept.save('bit', 'one', 0), error => error.code === 'bad-id' && !('now' in error));
+  await assert.rejects(kept.remove(id(3)), { code: 'not-found' });
+  await assert.rejects(kept.restore(id(3)), { code: 'not-found' });
+  assert.deepEqual([heard, (await kept.list()).files], [[change(1, 1, 'one')], [change(1, 1, 'one')]], 'and nothing has changed');
+
+  const many = browser().tab().kept;
+  for (let n = 0; n < MOST_MADE; n++) await many.save(id(n), 'x', 0);
+  await assert.rejects(many.save(id(MOST_MADE), 'x', 0), { code: 'too-many' });
+  await many.save(id(1), 'changed', 2);
+  await many.remove(id(1));
+  await many.save(id(MOST_MADE), 'x', 0);
+  await assert.rejects(many.restore(id(1)), { code: 'too-many' });
+});
+
+test('without a storage, or without locks, they are kept all the same', async () => {
+  const { tab, values } = browser(), { storage } = tab();
+  for (const kept of [createKept({ setOnScreen() {} }), createKept({ setOnScreen() {}, storage })]) {
+    await kept.save(id(1), 'one', 0);
+    assert.deepEqual(await kept.list(), { rev: 1, files: [change(1, 1, 'one')] });
+    await kept.remove(id(1));
+    await kept.restore(id(1));
+    assert.deepEqual(await kept.list(), { rev: 3, files: [change(1, 3, 'one')] });
+  }
+  assert.equal(values.get('made.' + id(1)), '3 one');
+});

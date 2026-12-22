@@ -99,8 +99,12 @@ function longWay(me, spot) {
   const goal = spotPoint(me, spot), s = me.s, dy = goal.y - me.y, dist = Math.hypot(goal.x - me.x, dy);
   if (dist < 26 * s && dy > -12 * s && walkStyle(me.design) !== 'none') return 'hop';
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
-  // Its own ways, except one that only goes down (the baby dragon fluttering) when it isn't going down.
-  for (const way of ownTravel(me.design)) if (ability(way)?.travel && (!ability(way).down || dy > 26 * s)) opts.push([way, 6]);
+  // Its own ways, except one that only goes down (the baby dragon fluttering) or up when it isn't going
+  // there. One that comes only now and then says how likely it is next to the usual 6 ("often").
+  for (const way of ownTravel(me.design)) {
+    const own = ability(way);
+    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)) opts.push([way, own.often ?? 6]);
+  }
   const usable = opts.filter(([way]) => can(me, way));
   // While someone else's sky windows are open it takes another way, if it has one.
   const now = skyBusy(me) && usable.length > 1 ? usable.filter(([way]) => way !== 'skywindows') : usable;

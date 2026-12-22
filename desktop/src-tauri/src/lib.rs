@@ -10,6 +10,9 @@ mod geometry;
 mod identity;
 #[cfg(target_os = "macos")]
 mod macos;
+mod made;
+#[cfg(test)]
+mod made_outside_tests;
 mod overlay;
 mod panel;
 mod places;
@@ -26,11 +29,13 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, RunEvent};
 
 use crate::identity::Identity;
+use crate::made::Made;
 use crate::overlay::Overlays;
 use crate::settings::Settings;
 
-/// Every companion's id (`companions/index.json`, served with the pages), so saved and requested
-/// ids can be checked. None if the list can't be read; then nothing is filtered.
+/// The id of every companion that comes with the app (`companions/index.json`, served with the
+/// pages), so saved and requested ids can be checked. None if the list can't be read; then nothing is
+/// filtered. The made ones come and go while the app runs: `made.rs` knows them.
 struct Companions(Option<Vec<String>>);
 
 fn companions(app: &AppHandle) -> Option<Vec<String>> {
@@ -47,13 +52,49 @@ fn companions(app: &AppHandle) -> Option<Vec<String>> {
 pub(crate) const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
     --enable-features=NetworkServiceInProcess2 --process-per-site";
 
-pub(crate) fn is_companion(app: &AppHandle, id: &str) -> bool {
-    app.state::<Companions>().0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+/// What the app keeps, as far as a change of who there is, or of who is on screen, touches it. A
+/// command takes it from the app; a test brings its own.
+pub(crate) struct Parts<'a> {
+    pub settings: &'a Settings,
+    pub overlays: &'a Overlays,
+    pub panel: &'a panel::Panel,
+    pub made: &'a Made,
+    pub companions: &'a Companions,
 }
 
-/// Where `settings.json` lives: the app's config folder (`%APPDATA%\io.github.ares-empire.companions`
-/// on Windows, `...companions.dev` for a copy that isn't installed: `identity.rs`), or
-/// `COMPANIONS_DEBUG_CONFIG` for tests.
+impl<'a> Parts<'a> {
+    pub fn of(app: &'a AppHandle) -> Parts<'a> {
+        Parts {
+            settings: app.state::<Settings>().inner(),
+            overlays: app.state::<Overlays>().inner(),
+            panel: app.state::<panel::Panel>().inner(),
+            made: app.state::<Made>().inner(),
+            companions: app.state::<Companions>().inner(),
+        }
+    }
+
+    /// Whether there is such a companion now, one of the app's own or a made one.
+    pub fn is_companion(&self, id: &str) -> bool {
+        if made::is_id(id) {
+            return self.made.has(id);
+        }
+        self.companions.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+    }
+}
+
+pub(crate) fn is_companion(app: &AppHandle, id: &str) -> bool {
+    Parts::of(app).is_companion(id)
+}
+
+/// A problem, for whoever started the app from a terminal. Where there is nothing to write to it is
+/// in the debug log only (`eprintln!` would panic, and that ends the app).
+fn complain(mut to: impl std::io::Write, entry: &Value) {
+    let _ = writeln!(to, "companions: {entry}");
+}
+
+/// Where `settings.json` and the folder `made` live: the app's config folder
+/// (`%APPDATA%\io.github.ares-empire.companions` on Windows, `...companions.dev` for a copy that
+/// isn't installed: `identity.rs`), or `COMPANIONS_DEBUG_CONFIG` for tests.
 fn config_dir(app: &AppHandle) -> PathBuf {
     if let Some(dir) = std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
@@ -74,7 +115,7 @@ pub fn run() {
     let builder = tauri::Builder::default();
     // macOS: starting never takes the keyboard from the app you are in.
     #[cfg(target_os = "macos")]
-    let builder = builder.activate_ignoring_other_apps(false);
+    let builder = builder.activate_ignoring_other_apps(false).menu(macos::app_menu);
     let app = builder
         // First, so a second launch exits before anything else starts: it opens the settings
         // window of the running app instead.
@@ -90,10 +131,15 @@ pub fn run() {
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
+            overlay::failed,
             overlay::shown,
             overlay::debug_log,
             settings::store_set,
+            made::made_save,
+            made::made_delete,
+            made::made_restore,
             panel::settings_attach,
+            panel::settings_sent,
             panel::set_on_screen,
             panel::set_start_with_windows,
             panel::open_settings,
@@ -116,13 +162,17 @@ pub fn run() {
             let log = overlays.logger();
             let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
                 if entry.get("problem").is_some() {
-                    eprintln!("companions: {entry}");
+                    complain(std::io::stderr(), &entry);
                 }
                 log(entry);
             });
             let dir = config_dir(handle);
-            let opened = Settings::open(&dir, settings::Timing::default(), report);
-            let known = companions(handle);
+            let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
+            // The made companions are known before who is on screen is restored.
+            let made = Made::open(&dir, report);
+            made.clear_settings(&opened.settings);
+            let ours = companions(handle);
+            let known = made.known(ours.as_deref());
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), known.as_deref());
             overlays.logger()(json!({
                 "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
@@ -134,6 +184,7 @@ pub fn run() {
             // Where companions go, before anything is looked at.
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
             app.manage(opened.settings);
+            app.manage(made);
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
@@ -147,7 +198,7 @@ pub fn run() {
             if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);
             }
-            app.manage(Companions(known));
+            app.manage(Companions(ours));
             app.manage(autostart::Autostart::new(handle));
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
@@ -164,10 +215,10 @@ pub fn run() {
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
         // Quit, and Windows ending the session (tao turns WM_ENDSESSION into this).
         RunEvent::Exit => {
-            // macOS: Cmd+Q (the app menu's Quit, while the settings window is in front) and
-            // logging out end the app through AppKit (`terminate:`), which arrives only here.
-            // Like the menu bar's Quit Companions, they install a waiting update and the app
-            // stays closed (after the menu's Quit nothing waits any more).
+            // macOS: logging out, or another app that asks this one to quit, ends it through AppKit
+            // (`terminate:`), which arrives only here. Like Quit Companions, that installs a waiting
+            // update and the app stays closed (after Quit Companions nothing waits any more). The
+            // settings page isn't asked any more: it could only answer after this.
             #[cfg(target_os = "macos")]
             updater::install(app, updater::When::Quit);
             shut_down(app)
@@ -192,4 +243,26 @@ fn shut_down(app: &AppHandle) {
     }
     overlays.logger()(json!({ "kind": "quit" }));
     overlays.finish_log();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_problem_with_nowhere_to_write_it_ends_nothing() {
+        struct Closed;
+        impl std::io::Write for Closed {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+        }
+        complain(Closed, &json!({ "problem": "damaged" }));
+        let mut written = Vec::new();
+        complain(&mut written, &json!({ "problem": "damaged" }));
+        assert_eq!(written, b"companions: {\"problem\":\"damaged\"}\n");
+    }
 }

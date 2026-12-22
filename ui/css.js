@@ -6,7 +6,7 @@ import { THEME_CSS } from './theme.js';
 import { MOVING_SWATCHES } from './swatches.js';
 
 const rules = String.raw`
-& { container: menu / inline-size; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+& { position: relative; container: menu / inline-size; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
   background: var(--frame); color: var(--ink); text-align: left;
   font: 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Microsoft YaHei UI", "PingFang SC", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
 &:lang(zh-Hans) { font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif; }
@@ -72,6 +72,13 @@ const rules = String.raw`
 & .state i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
 & .pause.paused .state i { background: var(--dim); }
 
+/* what the host has to say, until it's closed */
+& .notices { flex: none; display: grid; gap: 6px; padding: 0 16px 10px 18px; }
+& .notices:empty { display: none; }
+& .notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 10px 9px 14px; border-radius: 11px; background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
+& .notice p { margin: 0; overflow-wrap: break-word; min-width: 0; }
+& .notice .btn { flex: none; }
+
 /* the body: the list | the page */
 & .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px 1fr; }
 & .side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 0 14px; }
@@ -98,6 +105,7 @@ const rules = String.raw`
 & .appentry small { display: block; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 & .appentry.chosen { background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .appentry.chosen .ic, & .appentry.chosen b { color: var(--acc-text); }
+& .entries { flex: none; display: grid; gap: 2px; }
 & .list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 18px 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .group h3 { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 8px 6px 10px;
   font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--frame); }
@@ -108,7 +116,7 @@ const rules = String.raw`
 & .row.chosen { background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
 & .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: var(--row); padding: 0 6px 0 8px; border: 0; background: none; text-align: left; border-radius: 11px; }
 & .thumb { width: 36px; display: grid; place-items: end center; flex: none; }
-& .pick, & .tile-pick { scroll-margin: 38px 0 8px; }   /* clear of its group's name, which stays at the top */
+& .pick, & .tile-pick, & .deleted { scroll-margin: 38px 0 8px; }   /* clear of its group's name, which stays at the top */
 & .list button:focus-visible { outline-offset: -2px; }   /* the list cuts off what goes past its edge */
 & .name { min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 & .row.live .name { color: var(--ink); }
@@ -133,6 +141,11 @@ const rules = String.raw`
 & .tile-on:hover { color: var(--ink); }
 & .tile-on.on { color: var(--acc-ink); }
 & .tile-on.on .ic { background: var(--acc); box-shadow: none; }
+/* in the place of one that was just deleted, with its Undo */
+& .row.deleted { min-height: var(--row); gap: 10px; padding: 4px 6px 4px 12px; }
+& .row.deleted:hover { background: none; }
+& .row.deleted .name { flex: 1; color: var(--muted); font-size: 12.5px; white-space: normal; }
+& .tiles .deleted { grid-column: 1 / -1; }
 & .empty { color: var(--muted); padding: 10px; }
 & .empty p { margin: 0 0 10px; }
 
@@ -251,6 +264,56 @@ const rules = String.raw`
 & .chip:hover { color: var(--ink); }
 & .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 
+/* a line that says what is the matter, with the button that helps */
+& .note { display: grid; gap: 9px; justify-items: start; margin: 12px 0 0; padding: 10px 13px 11px; border-radius: 11px; background: var(--well); color: var(--ink-2); font-size: 13px; }
+& .note p { margin: 0; }
+& .note b { color: var(--ink); font-weight: 650; }
+& .note-does { display: flex; flex-wrap: wrap; gap: 8px; }
+& .card-head + .note { margin: 0 0 12px; }
+
+/* "Make your own": the place to drop a file, and what came of the last ones */
+& .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 16px 28px; margin-bottom: 14px; border: 1.5px dashed var(--line-2); border-radius: 13px; background: var(--well); text-align: center; }
+& .drop p { margin: 0; }
+& .drop-ic { color: var(--acc-text); }
+& .drop-ic svg { width: 30px; height: 30px; }
+& .drop-title { font-size: 16px; font-weight: 650; }
+& .answer { display: grid; gap: 4px; justify-items: start; margin: 0 0 12px; padding: 11px 14px 13px; border-radius: 11px; background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
+& .answer p { margin: 0; }
+& .answer b { font-weight: 650; }
+& .answer .note-does { margin-top: 7px; }
+& .answer-file { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+& .make .hint + .hint { margin-top: 3px; }
+& .where summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; border-radius: 6px; }
+& .where summary::-webkit-details-marker { display: none; }
+& .where summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+& .where .ic, & .eyes-open .ic { color: var(--acc-text); transition: transform .15s; }
+& .where:not([open]) .ic, & .eyes-open[aria-expanded="false"] .ic { transform: rotate(-90deg); }
+& .where p { margin: 9px 0 0; color: var(--ink-2); font-size: 13px; max-width: 68ch; }
+/* files held over the menu: where they will go */
+& .drop-here { position: absolute; inset: 10px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--acc); border-radius: 16px; text-align: center; pointer-events: none;
+  background: color-mix(in srgb, var(--page) 88%, transparent); }
+& .drop-here > div { display: grid; justify-items: center; gap: 5px; padding: 24px 36px 26px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-pop); }
+& .drop-here .ic { color: var(--acc-text); margin-bottom: 4px; }
+& .drop-here .ic svg { width: 34px; height: 34px; }
+& .drop-here b { font-size: 19px; font-weight: 700; }
+& .drop-here b + span { color: var(--muted); }
+
+/* the card that changes one a person made */
+& .name-field { width: 100%; max-width: 280px; height: 32px; padding: 0 11px; border: 0; border-radius: 10px; background: var(--well); box-shadow: 0 0 0 1px var(--line-2); color: var(--ink); font-weight: 600; }
+& .eyes { padding: 9px 0; border-top: 1px solid var(--line); }
+& .eyes-open { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+& .eyes-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; margin: 9px 0 6px; }
+& .eyes-face { position: relative; flex: none; width: 208px; height: 208px; border-radius: 6px; overflow: hidden; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none;
+  background: var(--stage); box-shadow: 0 0 0 1px var(--line-2); }
+& .eyes-face canvas { display: block; width: 100%; height: 100%; }
+& .eye-frame { position: absolute; border: 2.5px solid var(--acc); border-radius: 3px; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff; pointer-events: none; }
+& .eyes-side { flex: 1 1 200px; display: grid; gap: 8px; min-width: 0; }
+& .eyes-side p { margin: 0; font-size: 13px; color: var(--ink-2); }
+& .eyes-side .hint { font-size: 12.5px; color: var(--muted); }
+& .eyes-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+& .btn[aria-pressed="true"] { color: var(--acc-text); background: var(--acc-soft); border-color: var(--acc-line); }
+& .made-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
+
 /* App settings */
 & .langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 & .lang-system { grid-column: 1 / -1; }
@@ -275,6 +338,8 @@ const rules = String.raw`
 @container menu (max-width: 699px) {
   & .top { display: none; }
   & .everyone-card { display: grid; }
+  & .entries { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin-right: 4px; }
+  & .appentry { width: 100%; padding: 9px 10px; gap: 10px; }
   & .body { display: flex; flex-direction: column; }
   & .side { flex: 1; padding: 10px 10px 0 12px; }
   & .main { flex: 1; border-radius: 18px 18px 0 0; }

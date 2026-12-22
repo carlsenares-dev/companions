@@ -22,7 +22,7 @@ npm run build     # release build and installer (below: The installer and update
 npm test          # frame pacing, where they stand, the version, the store, the macOS permission's row and offer (Node), the native logic (settings, placement, worlds, monitors, updates)
 ```
 
-`npm run stage` copies `runtime/`, `engine/`, `ui/`, `companions/`, `i18n/` and `app/` into `dist/`, which
+`npm run stage` copies `runtime/`, `engine/`, `ui/`, `maker/`, `companions/`, `i18n/` and `app/` into `dist/`, which
 the app serves, and writes a small `companions/catalog.json` (ids, names and groups) and
 `LICENSES.txt` (Licenses, under The installer and updates). `dev` and `build` run it for you; there
 is no other build step for the web code.
@@ -72,6 +72,35 @@ The same holds for a damaged file that can't be kept. (A file that can never be 
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
 
+**Made companions** are files of their own in the folder `made` beside it, `made/<id>.json` with
+`{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
+(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 50 files of at most 256 KiB.
+Only native code reads and writes there, and it doesn't look into a design: the pages check that.
+- A damaged file is kept as `<id>.damaged.json` (the next one of that id as `<id>.damaged-2.json`)
+  and the rest goes on. One from a newer version, or a bigger one, stays exactly as it is: not
+  loaded, never written over or deleted. The same for one that can't be read: it is tried again for
+  0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
+  file is read like the file. The settings window hears of all of them (`madeProblems`).
+- A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
+  than 30 days ago are removed, with their settings (`companion.<id>`, `desktop.clickOpens.<id>`).
+  Files with other names are never touched.
+
+Known limits of what is kept:
+- An answer means that the file is in place, not that the disk has written its folder down: a power cut
+  right after it can undo a change. The file is whole either way, the new one or the old one.
+- While the settings window closes (less than a second), nothing in it can be changed, and a file dropped
+  on it then is not taken.
+- Only closing the settings window and Quit save what is still being typed there. The end of a Windows session,
+  logging out of macOS and installing an update from the tray don't ask the page.
+- Quitting waits until the settings are written: on a disk that stalls, as long as it stalls.
+- Two copies of the app that use the same folder and save in the same instant share one temporary file:
+  one of the two changes can be lost, or be refused.
+- Two companions deleted one after the other and brought back in the same order may have swapped places
+  in the list of who is on screen: each gets the place it had when it was deleted.
+- A damaged companion is named (`madeProblems`) only in the run that finds it. Its file stays.
+- When a monitor goes away while one of its companions is stopped by an error, that one is tried again on
+  another monitor, but a settings window that is open goes on saying that it stopped.
+
 ## What it does
 
 - **Settings.** `settings.rs` is the one store: every page gets all values when it starts and
@@ -90,6 +119,54 @@ Delete the file to start over (the first-start hint shows again).
   Language ("Like the system" or one of ten languages, saved as `language`, the same on every
   monitor). A Show me plays on the overlay that has the companion (`show_me`). Made when opened
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
+- **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
+  1. The app sends `closing { ticket }` and waits for a second.
+  2. The page takes over what is typed or picked but not sent yet (a name in its field), takes no more
+     changes, and waits for every request on its way: settings, companions, files still opening. It gives
+     that 0.7 seconds.
+  3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
+     window goes. `stay: true` means that something was refused or isn't through yet: the window stays
+     open, says above the menu what isn't saved, and can be used again.
+  4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
+     answer within the second; native code keeps that limit.
+
+  Closed again while the first question waits, nothing more happens. Asked for again meanwhile, the window
+  stays, or opens again once it is gone if it was too late for that.
+
+  Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way and wait a second for it at
+  most; `stay` counts for nothing then. Asked to quit a second time, the app quits at once.
+- **Made companions** come and go while the app runs. The settings window saves, deletes and brings
+  back (`made_save { id, text, on }`, `made_delete { id }`, `made_restore { id }`), and the answer comes
+  once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
+  text }] }`) and hears each change (`madeSaved { id, rev, text }`, `madeRemoved { id, rev }`): the settings
+  window gets the whole file, the overlays only format, version and design, and nothing when the design
+  stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
+  the screen before it is forgotten.
+  - **`rev` says which of two is newer.** Native code gives every change a number, higher than that of
+    every change before it: one count for all companions and for who is on screen, which starts with the
+    app. The answers carry it too: `{ id, rev, text }`, the text null after a delete and left out after a
+    save, whose page has it. A page takes only what has a higher number than what it has. An answer and its
+    event come in either order: Tauri sends an event of 8 KB or more in two steps, so a file's event
+    usually comes after the answer.
+  - `on` is the number of what the page has for it, 0 for a new one. If that isn't the newest any more, the
+    save is refused with `changed`: it can't write over a newer one or bring back a deleted one.
+  - A refusal is `{ code, message, now }`. `now` is what is kept, as in an answer, where that is known: not
+    for an id or a text that can't be used, nor when a newer version's file is there. With `list-not-saved`
+    from `made_restore` the companion is back and on screen, only who is on screen couldn't be saved.
+  - They are made and changed in the settings window (`maker/companions.js`): the file of a player skin can be
+    dropped anywhere on it, also before its page is ready (`app/drops.js`). The files that couldn't be used
+    are listed on the menu's page "Make your own", with what helps.
+  - `app/made-host.js` is the menu's side of the commands. For each companion one request is on its way at
+    a time, turning it on or off among them.
+  - An overlay brings a changed one in the place of the one before: it goes on where it stands, or drops
+    when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
+    isn't held any more (`set_capture` with its id). Whatever is asked for a companion waits until its
+    last change is there; pausing and the windows' places never wait.
+- **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
+  the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
+  tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
+  the saved list and is tried again at the next start. "Try again" on its page, its switch, or a new design
+  brings it back at once where it was (`appear`); after the third time (`last`) only a new design does.
 - **A click on a companion opens the settings**, when its switch "Clicking it opens the
   settings" is on: the window opens, or comes to the front, showing that companion's page, and the
   companion gives its usual little hop. A drag or a throw is no click (the runtime's own click,
@@ -99,7 +176,16 @@ Delete the file to start over (the first-start hint shows again).
   a click is just the usual hearts and hop.
 - **Who is on screen** is native (`cast.rs`), saved under `desktop.cast` and restored at start,
   everyone on the primary monitor. Turned on in the settings, a companion appears on the primary
-  monitor; turned off, it goes with a puff from wherever it is. Each overlay starts with only
+  monitor; turned off, it goes with a puff from wherever it is. `set_on_screen { id, on }` answers with who
+  is on screen now, `{ rev, companions }`, which the settings window also hears whenever it changes
+  (`cast`). It fails with `list-not-saved` when only that couldn't be saved: the screen has changed all the
+  same (`now` says who is on it), the menu shows that and says that it may be otherwise after a restart. In a run that saves no
+  settings at all (above) the window says that once, at the top. The menu only ever sends what a person
+  switched there; changes of its own runtime's list are never sent. An id the app doesn't know (a made companion
+  whose file is damaged or missing today) is skipped on screen and keeps its place in the saved list,
+  so it is back once its file is. With only such ids Bit is on screen; if the person then takes
+  everyone off, a `null` at the end of the list says so. A deleted companion leaves the list, and
+  Undo gives it its place back. Each overlay starts with only
   its monitor's designs and abilities, and a catalog of everyone it can bring. Arrivals,
   appearances, drag handoffs and Show me partners wait for `runtime.ready`; native events stay
   in order while loading, including a drag's release or a later removal. Settings for unloaded
@@ -131,10 +217,12 @@ Delete the file to start over (the first-start hint shows again).
   The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
-  overlay. Parties and games stay on one monitor.
+  overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
+  companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
+  taken off or deleted meanwhile moves nobody, also when it is on screen again.
 - **The tray.** A click opens the settings; the menu has Settings…, Pause or Resume, Start with
-  Windows and Quit Companions. Start with Windows (`autostart.rs`) is the current user's Run key,
-  off until switched on; the tray and the window show the real state. On macOS it is the menu
+  Windows and Quit Companions. The settings window says when everyone is paused from there. Start with
+  Windows (`autostart.rs`) is the current user's Run key, off until switched on; the tray and the window show the real state. On macOS it is the menu
   bar icon (Bit, colored by the system for light and dark menu bars); a click opens the menu,
   as with every menu bar icon, and the switch is Open at login: the app itself as a login item
   (System Settings > General > Login Items lists it as Companions), only from the app bundle and
@@ -703,7 +791,8 @@ Environment variables, all off by default:
 - `COMPANIONS_DEBUG_LOG=<file>`: write that log to a file instead of stdout.
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
-  stands on with that edge, and whether it is on its way. At once on a change, five a second while
+  stands on with that edge, and whether it is on its way; for one a person made also its name and
+  its looks (a checksum of its drawing and colors). At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
 - `COMPANIONS_DEBUG_DO=<file>`: do what each line added to that file says (tests, below): only
@@ -711,8 +800,16 @@ Environment variables, all off by default:
   app starts. The app people install never takes commands.
   `{"do":"go","id":"bit","to":"win:1f"}` (or `"floor"`, or a surface's id) sends a companion there
   now, `{"do":"showMe","id":"bit","key":"jetpack"}` shows something (`"fromSettings":true`: through
-  the open settings window's page), and `openSettings`, `closeSettings` and `quit` do what they say.
-  Each is logged (`{"kind":"command"}`, with the error if there was one).
+  the open settings window's page), `pause` is the tray's Pause, or Resume while everyone is paused,
+  and `openSettings`, `closeSettings` and `quit` do what they say.
+  In the open settings window, `{"do":"drop","file":"/tmp/Nova.png"}` drops a file on it,
+  `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
+  `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it, and
+  `{"do":"look"}` tells its title and its notices. Its page does these (`app/by-hand.js`) with the
+  events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
+  not switched off, and logs what came of it (`{"kind":"settings_did"}`).
+  Each command is logged (`{"kind":"command"}`, with the error if there was one). Lines added
+  together are done right after each other.
 - `COMPANIONS_DEBUG_CONFIG=<folder>`: keep `settings.json` there instead (tests, a clean start).
 - `COMPANIONS_DEBUG_COMPANIONS=clawd,chrome;terminal`: who is on each monitor at start (primary
   first), instead of the saved list.
@@ -763,6 +860,15 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. It judges positions, never pixels.
 
+The part `made` makes a companion of a person's own and starts the app four times, each time with what
+the start before left. A skin file dropped on the settings window becomes a companion that is saved and
+stands on the screen; it is there again after a restart, with its name and looks; a name still being
+typed when the window closes, or when the app quits, is saved; Pause stops everyone, Resume lets them go on, and the settings
+window knows both; a deleted one is gone, comes back with Undo, and deleted again is not there at the
+next start; and a change made just before Quit is saved. The drop is a drop event with a real `File` in
+it, given to the page. Whether the web view hands the page a file dragged from the system has to be
+tried by hand.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -782,8 +888,9 @@ small), which the report counts and shows on its own. With `--all` that counts a
 runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
-part in `tests/live/cast.mjs`, and the windows are `tests/live/windows.swift` and `windows.cs`. All but
-the windows has tests without a desktop: `tests/live-log.test.mjs` on made-up lines, and
+part and the skin that is dropped in `tests/live/cast.mjs`, and the windows are
+`tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
+`tests/live-log.test.mjs` on made-up lines, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
 with a good app and then with one thing after another going wrong.
 
@@ -799,6 +906,8 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   first-start hint and (macOS) the offer of the Accessibility permission. No bundler;
   `window.__TAURI__` is global.
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
+- `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
+  tested in `tests/by-hand.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
@@ -808,11 +917,16 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`).
 - `app/store.js`: every page's view of the settings store.
+- `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
+  `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
+  before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
+  together, the settings window with two overlays, against `tests/fake-app.mjs`.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
+- `src-tauri/src/made.rs`: the made companions: their folder, its rules, and the commands (tested).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart

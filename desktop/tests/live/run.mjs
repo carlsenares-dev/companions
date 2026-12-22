@@ -11,8 +11,8 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, windows, screen, travel, life, rest. Each starts the app afresh. Prints a
-// line per check and writes results.json, report.md, each part's app.log and, for failed checks, a
+// Parts (--only): start, made, windows, screen, travel, life, rest. Each starts the app afresh (made:
+// four times, each with what the one before left). Prints a line per check and writes results.json, report.md, each part's app.log and, for failed checks, a
 // picture of the screen with whatever is on it to --out: a new or an empty folder, or one from an
 // earlier run. Exit code 1 on a failure, and with --all also when something could not be tested: for a
 // computer that is known to manage everything. The checks themselves are in checks.mjs.
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { programOf, startApp } from './app.mjs';
-import { allDesigns, castOf, designOf } from './cast.mjs';
+import { allDesigns, castOf, designOf, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
 import { openHelper } from './windows.mjs';
 import { look, take } from './picture.mjs';
@@ -79,7 +79,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), windows, screen, picture, tryPicture, only, note,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), windows, screen, picture, tryPicture, only, note,
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },

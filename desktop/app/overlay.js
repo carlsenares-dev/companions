@@ -4,10 +4,14 @@
 // so (src-tauri/src/overlay). Its settings are the app's one store (store.js): a change made in
 // the settings window shows here at once. A Show me from the settings window plays here when this
 // monitor has the companion (or, for one off screen, on the primary monitor, as a visit).
+// The companions a person made come from the app with their designs, never from the repository's folder;
+// the runtime knows each of them before one is put on screen here.
 import { createRuntime } from '../runtime/index.js';
+import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
+import { isMadeId, writeMade } from '../engine/made-file.js';
 import { say } from '../engine/speech.js';
 import { count as effects } from '../engine/particles.js';
 import { clockNow } from '../engine/clock.js';
@@ -17,7 +21,7 @@ import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { languages } from './languages.js';
-import { createReporter } from './whereabouts.js';
+import { createReporter, looksOf } from './whereabouts.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 const canvas = document.getElementById('stage');
@@ -73,6 +77,7 @@ const NATIVE = 'native';
 let feed = null;             // the runtime's input handler while it listens
 const moves = { native: 0, browser: 0 };   // counted for the debug log only
 let grabbedPointer = null;   // the browser pointer holding a companion
+let inHand = null;           // the companion held here: grabbed here or dragged in from another monitor
 let regions = [];            // the latest hit regions, to tell who was grabbed
 const regionAt = (x, y) => regions.findLast(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)?.id ?? null;
 
@@ -80,7 +85,6 @@ function hostInput(browser) {
   return {
     subscribe(handle) {
       const grabbed = new Set();
-      const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
       const stop = browser.subscribe(e => {
         // The webview loses the mouse whenever it lets clicks through again: the cursor is still on
         // this monitor, and the host says when it leaves (pointerOut).
@@ -91,10 +95,10 @@ function hostInput(browser) {
         const hit = handle(e);
         if (e.type === 'down' && hit) {
           grabbed.add(e.pointerId); grabbedPointer = e.pointerId;
-          if (grabbed.size === 1) capture(true, regionAt(e.x, e.y));
+          if (grabbed.size === 1) capture(true, inHand = regionAt(e.x, e.y));
         } else if ((e.type === 'up' || e.type === 'cancel') && grabbed.delete(e.pointerId)) {
           if (grabbedPointer === e.pointerId) grabbedPointer = null;
-          if (!grabbed.size) capture(false);
+          if (!grabbed.size) { inHand = null; capture(false); }
         }
         if (e.type === 'move') moves.browser++;
         if (debug && ['move', 'down', 'up', 'cancel'].includes(e.type)) {
@@ -105,11 +109,12 @@ function hostInput(browser) {
       feed = handle;
       return () => {
         stop(); feed = null;
-        if (grabbed.size) { grabbed.clear(); grabbedPointer = null; capture(false); }
+        if (grabbed.size) { grabbed.clear(); grabbedPointer = inHand = null; capture(false); }
       };
     },
   };
 }
+const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
 
 // Hit regions go to the host only when they change, rounded outwards to whole pixels. Requests
 // can overtake each other, so each carries a number and the host ignores older ones.
@@ -156,7 +161,7 @@ const loading = performance.now();
 const catalogResponse = await fetch(new URL('../companions/catalog.json', import.meta.url));
 if (!catalogResponse.ok) throw new Error(`Could not load the companion catalog (${catalogResponse.status})`);
 const catalog = await catalogResponse.json();
-const designs = await loadApart(loadDesigns, config.companions);   // (the runtime asks again for one that fails, and says so)
+const designs = await loadApart(loadDesigns, config.companions.filter(id => !isMadeId(id)));   // (the runtime asks again for one that fails, and says so)
 const loaded = performance.now();
 runtime = await createRuntime({
   canvas,
@@ -168,10 +173,30 @@ runtime = await createRuntime({
   input: hostInput(createBrowserInput({ target: canvas })),
   clock: pacer,
   languages,
-  options: { companions: config.companions, pixelScale: config.pixelScale || 1, ...store.saved() },
+  options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
+});
+store.bind(runtime);
+// The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
+// carries its number. Nothing is changed here.
+const madeListeners = new Set();
+const made = bindMade(runtime, {
+  list: () => config.made,
+  subscribe(fn) { madeListeners.add(fn); return () => madeListeners.delete(fn); },
+});
+const tellMade = change => { for (const fn of [...madeListeners]) fn(change); };
+await made.ready;
+for (const { id, problem, error } of made.problems()) report(new Error(`${id} can't be shown: ${problem}`, { cause: error }));
+runtime.setOptions({ companions: config.companions });         // everyone of this monitor, now that all of them are known
+// One that belongs here and whose design isn't here (its file is still on the way, or couldn't be shown) comes on
+// screen with its next design.
+const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
+const awaited = new Set(config.companions.filter(id => !isHere(id)));
+runtime.on('change', change => {
+  if (change.type !== 'designs' || change.how !== 'added' || !awaited.delete(change.id)) return;
+  runtime.setOnScreen(change.id, true);
+  update();
 });
 const created = performance.now();
-store.bind(runtime);
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, pacer };
 
@@ -284,12 +309,23 @@ function shown({ ticket, id, key, with: partner }, { played, reason } = { played
   debug?.({ kind: 'shown', id, key, with: partner ?? null, played, reason });
 }
 // A visitor that came for a Show me left again, or one failed and is off: maybe nobody is here now.
-runtime.on('change', change => { if ((change.type === 'visit' && !change.on) || change.type === 'failed') update(); });
+runtime.on('change', change => {
+  if ((change.type === 'visit' && !change.on) || change.type === 'failed') update();
+  // One that failed: the app remembers it for the settings window, and lets it appear again when asked. (It ends a
+  // drag of it too.)
+  if (change.type === 'failed') {
+    if (change.id === inHand) inHand = null;
+    invoke('failed', { id: change.id, text: change.text, last: Boolean(change.last) }).catch(report);
+  }
+  // A new design in the hand's companion (or it's gone): the runtime let it drop, so it isn't dragged any more.
+  if (change.type === 'designs' && change.id === inHand) { inHand = null; capture(false, change.id); }
+});
 
-// Asked to wander off over an edge: it goes if it's free, and the host hears where it went.
-async function wander(id, side) {
+// Asked to wander off over an edge: it goes if it's free, and the host hears where it went. `stay` is the app's
+// number for its time on screen: an answer about an earlier one counts for nothing there.
+async function wander(id, side, stay) {
   const at = running ? await runtime.commands.leave(id, side) : null;
-  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0 }).catch(report);
+  invoke('wandered', { id, side, gone: Boolean(at), x: at?.x ?? 0, stay }).catch(report);
   if (debug) debug({ kind: 'wandered', id, side, gone: Boolean(at), at });
   update();
 }
@@ -304,13 +340,17 @@ function goTo(id, to) {
 }
 
 async function hostEvent(event) {
+  // A person's own companion is as the app said last before anything happens to it.
+  const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
+  if (event.type === 'showMe' && event.with) about.push(event.with);
+  await Promise.all(about.filter(isMadeId).map(made.settled));
+  if (['arrive', 'appear', 'hold'].includes(event.type) && !isHere(event.id)) awaited.add(event.id);
+  if (['remove', 'vanish'].includes(event.type)) awaited.delete(event.id);
   // Native arrivals need their moves before enter/hold. Show me checks a chosen partner's
   // design before it asks for that partner's moves, including for games and duels.
   if (['arrive', 'appear', 'hold', 'showMe'].includes(event.type)) {
-    const ids = [event.id];
-    if (event.type === 'showMe' && event.with) ids.push(event.with);
     try {
-      await runtime.ready(ids);
+      await runtime.ready(about);
     } catch (e) {
       if (event.type === 'showMe') shown(event);
       throw e;
@@ -332,16 +372,21 @@ async function hostEvent(event) {
       break;
     case 'pointer': moves.native++; feed?.({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
     case 'pointerOut': feed?.({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor
-    case 'pointerUp': feed?.({ type: 'up', x: event.x, y: event.y, pointerId: NATIVE }); break;
-    case 'wander': wander(event.id, event.side).catch(report); break;
+    case 'pointerUp': inHand = null; feed?.({ type: 'up', x: event.x, y: event.y, pointerId: NATIVE }); break;
+    case 'wander': wander(event.id, event.side, event.stay).catch(report); break;
     case 'arrive': runtime.commands.enter(event.id, { side: event.side, at: event.at }); update(); break;
     case 'appear': runtime.setOnScreen(event.id, true); update(); break;
-    case 'hold': runtime.commands.hold(event.id, { x: event.x, y: event.y, pointerId: grabbedPointer ?? NATIVE }); pacer.boost(GRAB_BOOST); update(); break;
-    case 'remove': if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
+    case 'hold':
+      if (runtime.commands.hold(event.id, { x: event.x, y: event.y, pointerId: grabbedPointer ?? NATIVE })) inHand = event.id;
+      pacer.boost(GRAB_BOOST); update(); break;
+    case 'remove': if (inHand === event.id) inHand = null; if (runtime.isReady(event.id)) runtime.commands.remove(event.id); update(); break;
     case 'vanish': if (runtime.isReady(event.id)) runtime.setOnScreen(event.id, false); update(); break;
     case 'stored': store.apply(event.key, event.value); break;
     case 'power': pacer.setMode(event.mode); break;
-    case 'showMe': showMe(event).catch(report); break;
+    // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
+    case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
+    case 'madeSaved': tellMade({ id: event.id, rev: event.rev, text: event.text }); break;
+    case 'madeRemoved': tellMade({ id: event.id, rev: event.rev, text: null }); break;
     case 'go': goTo(event.id, event.to); break;
     default: break;
   }
@@ -353,13 +398,19 @@ async function hostEvent(event) {
 
 runtime.on('hitRegions', sendRegions);
 // Keep handoffs and their pointer moves/releases in order while a design loads. Only loading
-// waits here: a Show me or a departure runs freely so later events can interrupt it.
+// waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing and the
+// world never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world']);
 let hostQueue = Promise.resolve();
-onHostEvent = event => { hostQueue = hostQueue.then(() => hostEvent(event)).catch(report); };
+onHostEvent = event => {
+  if (AT_ONCE.has(event.type)) hostEvent(event).catch(report);
+  else hostQueue = hostQueue.then(() => hostEvent(event)).catch(report);
+};
 // The debug log says where everyone is (whereabouts.js).
 if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
-    view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }) });
+    view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }),
+    about: ({ design }) => (isMadeId(design.id) ? { name: design.name, looks: looksOf(design, writeMade) } : null) });
   runtime.on('frame', () => reporter.frame(performance.now()));
   setInterval(() => reporter.beat(performance.now()), 1000);
 }

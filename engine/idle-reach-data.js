@@ -2043,5 +2043,84 @@ export const IDLE_REACH = {
       "solo": true,
       "local": true
     }
+  },
+  "player": {
+    "playerbows": {
+      "up": 24,
+      "left": 14,
+      "right": 14,
+      "solo": true,
+      "local": true
+    },
+    "playerlikeness": {
+      "up": 33,
+      "left": 26,
+      "right": 26,
+      "solo": true,
+      "local": true
+    },
+    "playerpockets": {
+      "up": 38,
+      "left": 34,
+      "right": 34,
+      "solo": true,
+      "local": false
+    },
+    "playerswap": {
+      "up": 18,
+      "left": 7,
+      "right": 7,
+      "solo": true,
+      "local": true
+    },
+    "playerbed": {
+      "up": 18,
+      "left": 7,
+      "right": 7,
+      "solo": true,
+      "local": true
+    },
+    "playerhide": {
+      "up": 18,
+      "left": 7,
+      "right": 7,
+      "solo": true,
+      "local": true
+    },
+    "playerpillows": {
+      "up": 18,
+      "left": 7,
+      "right": 7,
+      "solo": true,
+      "local": false
+    },
+    "playerrace": {
+      "up": 18,
+      "left": 7,
+      "right": 7,
+      "solo": true,
+      "local": false
+    },
+    "playergiant": {
+      "up": 147,
+      "left": 168,
+      "right": 168,
+      "solo": true,
+      "local": false
+    },
+    "playerarmor": {
+      "up": 54,
+      "left": 22,
+      "right": 22,
+      "solo": true,
+      "local": true
+    },
+    "playerkitchen": {
+      "up": 204,
+      "left": 204,
+      "right": 204,
+      "solo": true,
+      "local": true
+    }
   }
 };

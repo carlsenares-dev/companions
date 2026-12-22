@@ -1,0 +1,113 @@
+// The app's side of a person's own companions (app/made-host.js), with an app that answers when the test says so:
+// the answer before or after the event, late, or never.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMadeHost } from '../app/made-host.js';
+
+const A = 'my-aaaaaaaaaaaa', B = 'my-bbbbbbbbbbbb';
+const turn = () => new Promise(done => setImmediate(done));
+const change = (id, rev, text) => ({ id, rev, text });
+const START = { rev: 3, files: [change(A, 2, 'one')] };
+
+// An app whose requests wait: `asked` has them in order, each with ok(answer) and fail(code, now).
+// heard: the changes passed on; screens: who is on screen, each time that was said.
+function setUp(options = {}) {
+  const asked = [], heard = [], screens = [];
+  const invoke = (command, args) => new Promise((ok, no) => asked.push({ command, args, ok, fail: (code, now) => no({ code, message: `the app says ${code}`, ...(now && { now }) }) }));
+  const host = createMadeHost({ made: START, invoke, screen: companions => screens.push(companions), ...options });
+  host.subscribe(one => heard.push(one));
+  return { host, asked, heard, screens, cast: (rev, companions) => host.hear({ type: 'cast', rev, companions }) };
+}
+
+test('it lists what the app had, and asks the app for each change', async () => {
+  const { host, asked } = setUp();
+  assert.deepEqual(await host.list(), START);
+  for (const [ask, command, args, answer, result] of [
+    [() => host.save(B, 'two', 0), 'made_save', { id: B, text: 'two', on: 0 }, { id: B, rev: 4 }, change(B, 4, 'two')],   // (the app doesn't send the text back)
+    [() => host.remove(A), 'made_delete', { id: A }, change(A, 5, null), change(A, 5, null)],
+    [() => host.restore(A), 'made_restore', { id: A }, change(A, 6, 'one'), change(A, 6, 'one')],
+    [() => host.setOnScreen(B, true), 'set_on_screen', { id: B, on: true }, { rev: 7, companions: [B] }, undefined],
+  ]) {
+    const answered = ask();
+    await turn();
+    assert.deepEqual([asked.at(-1).command, asked.at(-1).args], [command, args]);
+    asked.at(-1).ok(answer);
+    assert.deepEqual(await answered, result);
+  }
+});
+
+test('every change the app tells of is passed on with its number, as it comes', () => {
+  const { host, heard } = setUp();
+  host.hear({ type: 'madeSaved', id: A, rev: 5, text: 'two' });
+  host.hear({ type: 'madeRemoved', id: A, rev: 6 });
+  host.hear({ type: 'madeSaved', id: B, rev: 4, text: 'late' });
+  assert.deepEqual(heard, [change(A, 5, 'two'), change(A, 6, null), change(B, 4, 'late')]);
+});
+
+test('one request at a time for each companion, in order; the others go on meanwhile', async () => {
+  const { host, asked } = setUp();
+  const all = [host.save(A, 'two', 2), host.setOnScreen(A, true), host.setOnScreen(A, false), host.remove(A), host.save(B, 'other', 0), host.setOnScreen('clippy', true)];
+  await turn();
+  assert.deepEqual(asked.map(a => a.command + ' ' + a.args.id), [`made_save ${A}`, `made_save ${B}`, 'set_on_screen clippy']);
+  asked[0].fail('write-failed');                             // the next goes on whatever became of this one
+  let done = false;
+  const settled = host.settled().then(() => { done = true; });
+  for (let i = 1; i < 6; i++) {
+    await turn();
+    assert.equal(done, false);
+    asked[i].ok({ rev: 10 + i, companions: [] });
+  }
+  await settled;
+  assert.deepEqual((await Promise.allSettled(all)).map(r => r.status), ['rejected', ...Array(5).fill('fulfilled')]);
+  assert.deepEqual(asked.filter(a => a.args.id === A).map(a => [a.command, a.args.on]), [['made_save', 2], ['set_on_screen', true], ['set_on_screen', false], ['made_delete', undefined]]);
+});
+
+test('what the app refuses rejects with its code and with what is kept', async () => {
+  const { host, asked, heard } = setUp(), now = change(A, 9, 'newer');
+  for (const ask of [() => host.save(A, 'two', 2), () => host.remove(A), () => host.restore(A)]) {
+    const answer = assert.rejects(ask(), { code: 'changed', now });
+    await turn();
+    asked.at(-1).fail('changed', now);
+    await answer;
+  }
+  assert.deepEqual(heard, []);
+});
+
+test('who is on screen is what the app said with the highest number, in whatever order it comes', async () => {
+  // Turned on, then somebody deleted it: two lists, the second one the newer. One of them comes as an answer (or as
+  // a refusal: on screen, but not saved) and as an event, the other as an event.
+  const older = { rev: 4, companions: ['bit', A] }, newer = { rev: 6, companions: ['bit'] };
+  for (const works of [true, false]) for (const order of [['answer', 'older', 'newer'], ['older', 'newer', 'answer'], ['older', 'answer', 'newer'], ['newer', 'answer', 'older'], ['answer', 'newer', 'older'], ['newer', 'older', 'answer']]) {
+    const { host, asked, screens, cast } = setUp();
+    const answer = host.setOnScreen(A, true).then(() => 'done', error => error.code);
+    await turn();
+    for (const what of order) {
+      if (what !== 'answer') { const { rev, companions } = { older, newer }[what]; cast(rev, companions); continue; }
+      if (works) asked[0].ok(older); else asked[0].fail('list-not-saved', older);
+      assert.equal(await answer, works ? 'done' : 'list-not-saved');
+      assert.notEqual(screens.length, 0, 'it is known by the time of the answer');
+    }
+    assert.deepEqual(screens, order.indexOf('newer') === 0 ? [['bit']] : [['bit', A], ['bit']], order.join());
+  }
+  // What the window started with isn't older than itself.
+  const { screens, cast } = setUp();
+  cast(3, ['nobody']);
+  assert.deepEqual(screens, []);
+});
+
+test('in a run that saves nothing, that is no failure of each request', async () => {
+  const { host, asked, screens } = setUp({ savesList: false });
+  const answer = host.setOnScreen(A, true);
+  await turn();
+  asked[0].fail('list-not-saved', { rev: 4, companions: [A] });
+  await answer;
+  assert.deepEqual(screens, [[A]]);
+  const back = host.restore(A);
+  await turn();
+  asked[1].fail('list-not-saved', change(A, 5, 'one'));
+  assert.deepEqual(await back, change(A, 5, 'one'));
+  const other = assert.rejects(host.setOnScreen(A, false), { code: 'not-found' });
+  await turn();
+  asked[2].fail('not-found');
+  await other;
+});

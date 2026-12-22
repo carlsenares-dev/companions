@@ -1,0 +1,483 @@
+// A person's own companions in the app: its settings window and two overlays, the real pages, against an app that
+// answers as src-tauri does (fake-app.mjs). A headless Chrome with a disposable profile; nothing of this computer
+// is touched.   node --test desktop/tests/made.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { launchBrowser, sleep } from '../../web/test/harness.mjs';
+import { readMade, writeMade } from '../../engine/made-file.js';
+import { applyPlan } from '../../engine/plans.js';
+import { encodePng } from '../../maker/skin/index.js';
+import { TEST_SKINS } from '../../tools/skin/test-skins.mjs';
+import { STRINGS } from '../../ui/strings.js';
+import { servePages, startApp } from './fake-app.mjs';
+
+const server = await servePages(), browser = await launchBrowser();
+test.after(async () => { await browser.close(); server.close(); });
+
+// ---------- what a person does ----------
+const node = key => `document.querySelector('[data-focus="${key}"]')`;
+const click = (win, key) => win.evaluate(`${node(key)}.click()`);
+// The file of a skin, in the page: `files` is what is dragged or chosen.
+const withFile = async (skin, name) => `const files = new DataTransfer();
+  files.items.add(new File([Uint8Array.from(atob('${Buffer.from(await encodePng(TEST_SKINS[skin].draw())).toString('base64')}'), ch => ch.charCodeAt(0))], '${name}', { type: 'image/png' }));`;
+const drop = async (win, skin, name) => win.evaluate(`(() => {
+  ${await withFile(skin, name)}
+  return ['dragenter', 'dragover', 'drop'].map(type => !document.documentElement.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files }))).every(Boolean);
+})()`);
+const otherFile = async (win, skin) => win.evaluate(`(() => {
+  ${await withFile(skin, 'other.png')}
+  const input = document.querySelector('input[data-files="other"]');
+  ${node('made:other')}.click();
+  input.files = files.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+})()`);
+const type = (win, text, keep = true) => win.evaluate(`(() => {
+  const field = ${node('made:name')};
+  field.focus(); field.value = ${JSON.stringify(text)};
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  if (${keep}) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+})()`);
+const title = `document.querySelector('.main h1').textContent`;
+const words = (win, selector) => win.evaluate(`[...document.querySelectorAll('${selector}')].map(n => n.textContent).join(' | ')`);
+
+// ---------- what is there ----------
+const mine = `Object.keys(__companions.runtime.inspect.all).filter(id => id.startsWith('my-'))`;
+const designs = win => win.evaluate(`Object.fromEntries(${mine}.map(id => [id, __companions.runtime.inspect.all[id].design]))`);
+const plain = design => { const { format, version, design: d } = JSON.parse(writeMade({ design })); return JSON.stringify({ format, version, d }); };
+const switchedOn = (win, id) => win.evaluate(`__companions.runtime.getOptions().companions.includes('${id}')`);
+
+// Every page shows what the app keeps, and who is on screen is there exactly once.
+async function same(app, what) {
+  const wanted = Object.fromEntries([...app.kept.files].map(([id, text]) => [id, readMade(text, { id })]).filter(([, r]) => r.design).map(([id, r]) => [id, plain(applyPlan(r.design))]).sort());
+  let saw;
+  for (const end = Date.now() + 5000; Date.now() < end; await sleep(50)) {
+    saw = {};
+    for (const [label, win] of Object.entries(app.windows)) saw[label] = Object.fromEntries(Object.entries(await designs(win)).map(([id, d]) => [id, plain(d)]).sort());
+    saw.where = (await app.where()).flat().sort();
+    if (Object.keys(app.windows).every(label => JSON.stringify(saw[label]) === JSON.stringify(wanted))
+      && JSON.stringify(saw.where) === JSON.stringify(app.cast.map(m => m.id).filter(id => !app.failures.has(id)).sort())) break;
+  }
+  for (const label of Object.keys(app.windows)) assert.deepEqual(saw[label], wanted, `${what}: ${label}`);
+  assert.deepEqual(saw.where, app.cast.map(m => m.id).filter(id => !app.failures.has(id)).sort(), `${what}: on the overlays`);
+}
+
+// An app with both overlays and the settings window.
+async function start(kept = {}, options = {}) {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'], ...kept }, ...options });
+  await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
+  app.settings = await app.openSettings();
+  return app;
+}
+// One dropped on the settings window: its id, once its page is open.
+async function dropped(app, skin = 'gardener', name = 'Nova.png') {
+  const before = [...app.kept.files.keys()];
+  assert.equal(await drop(app.settings, skin, name), true, 'the browser never opens the file');
+  await app.settings.until(`${title} === '${name.replace('.png', '')}'`, `the page of ${name}`);
+  return [...app.kept.files.keys()].find(id => !before.includes(id));
+}
+const clean = app => { assert.deepEqual(app.errors, []); return app.close(); };
+// Files as the app would have them, made here once.
+let given;
+async function twoFiles() {
+  if (given) return new Map(given);
+  const app = await start();
+  await dropped(app, 'gardener', 'Nova.png');
+  await dropped(app, 'courier', 'Remy.png');
+  given = [...app.kept.files];
+  await clean(app);
+  return new Map(given);
+}
+
+test('a skin dropped on the settings window walks on the desktop, and stays through every change and a restart', { timeout: 120000 }, async () => {
+  const app = await start(), { settings } = app;
+  const id = await dropped(app);
+  assert.deepEqual(app.cast.map(m => m.id), ['bit', id]);
+  await same(app, 'dropped');
+  // (Asked again when it was busy, with its hello for example.)
+  const overlay = app.windows['overlay-0'], x = `__companions.runtime.inspect.all['${id}'].x`, from = await overlay.evaluate(x);
+  for (let tries = 1, walks = false; !walks; tries++) {
+    overlay.evaluate(`__companions.runtime.showMe.run('${id}', 'walk')`).catch(() => {});
+    walks = await overlay.until(`Math.abs(${x} - ${from}) > 10`, 'it walks', 4000).then(() => true, error => { if (tries === 5) throw error; return false; });
+  }
+
+  const steps = [
+    ['its name', () => type(settings, 'Ada'), file => file.design.name === 'Ada'],
+    ['no eyes', async () => { await click(settings, 'made:eyes'); await settings.until(`!!${node('made:eyes:none')}`); await click(settings, 'made:eyes:none'); }, file => file.source.eyes === 'none'],
+    ['its arms', () => click(settings, 'made:arms:slim'), file => file.source.arms === 'slim'],
+  ];
+  let skin;
+  for (const [what, act, there] of steps) {
+    await act();
+    for (const end = Date.now() + 5000; !there(JSON.parse(app.kept.files.get(id))); await sleep(20)) if (Date.now() > end) assert.fail(`${what} never came`);
+    skin = JSON.parse(app.kept.files.get(id)).source.skin;
+    await same(app, what);
+  }
+  await otherFile(settings, 'courier');
+  for (const end = Date.now() + 5000; JSON.parse(app.kept.files.get(id)).source.skin === skin; await sleep(20)) if (Date.now() > end) assert.fail('the other file never came');
+  await same(app, 'another file');
+
+  await click(settings, 'made:delete');
+  await settings.until(`!!${node(`undo:${id}`)}`, 'the Undo');
+  assert.equal(app.kept.files.size, 0);
+  await same(app, 'deleted');
+  await click(settings, `undo:${id}`);
+  await settings.until(`${title} === 'Ada'`, 'its page');
+  assert.deepEqual(app.cast.map(m => m.id), ['bit', id]);
+  await same(app, 'brought back');
+  await clean(app);
+
+  const again = await start(app.kept);
+  assert.deepEqual(again.cast.map(m => m.id), ['bit', id]);
+  await same(again, 'started again');
+  assert.equal(await switchedOn(again.settings, id), true);
+  for (const win of Object.values(again.windows)) {
+    const asked = await win.evaluate(`performance.getEntriesByType('resource').map(e => e.name).filter(name => name.includes('companions/my-'))`);
+    assert.deepEqual(asked, [], 'nobody looks for it among the companions of the app');
+  }
+  await click(again.settings, `roster:${id}`);
+  await again.settings.until(`${title} === 'Ada'`, 'its page');
+  await clean(again);
+});
+
+test('a skin dropped before the menu is there waits for it', { timeout: 60000 }, async () => {
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
+  await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
+  let open;
+  app.gates.settings_attach = new Promise(done => { open = done; });
+  app.settings = await app.openSettings({ wait: false });
+  for (const end = Date.now() + 5000; !app.asked.some(a => a.command === 'settings_attach'); await sleep(20)) if (Date.now() > end) assert.fail('the page never asked');
+  assert.equal(await drop(app.settings, 'gardener', 'Nova.png'), true, 'the browser never opens it');
+  open();
+  await app.settings.until(`document.querySelector('.main h1')?.textContent === 'Nova'`, 'its page');
+  await same(app, 'dropped early');
+  await clean(app);
+});
+
+test('a run that saves no settings says so once, and everyone can be switched all the same', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit'] }, { saves: false }), { settings } = app;
+  const notices = () => words(settings, '.notice p');
+  assert.equal(await notices(), STRINGS.notSaving);
+  for (const [who, name] of [[id, 'Nova'], ['clawd', 'Clawd']]) for (const on of [true, false]) {
+    await click(settings, `roster:${who}`);
+    await settings.until(`${title} === '${name}'`, 'its page');
+    await click(settings, 'hero:onScreen');
+    await settings.until(`__companions.runtime.getOptions().companions.includes('${who}') === ${on} && ${node('hero:onScreen')}.getAttribute('aria-checked') === '${on}'`, `${who} ${on}`);
+    await sleep(60);
+    assert.deepEqual([await notices(), await words(settings, '.hero .note')], [STRINGS.notSaving, '']);
+    await same(app, `${who} ${on}`);
+  }
+  // Read and put away, it doesn't come again. The tray's pause has a line of its own while it lasts.
+  await click(settings, 'notice:0');
+  await settings.until(`!document.querySelector('.notice')`, 'it to go');
+  settings.send({ type: 'paused', on: true });
+  await settings.until(`document.querySelectorAll('.notice').length === 1 && !document.querySelector('.notice button')`, 'the pause');
+  settings.send({ type: 'paused', on: false });
+  await settings.until(`!document.querySelector('.notice')`, 'its end');
+  await clean(app);
+});
+
+test('whatever fails once, and in whatever order answers and events come, the pages show what is kept', { timeout: 120000 }, async () => {
+  for (const eventsLate of [false, true]) {
+    const app = await start(), { settings } = app, notes = () => words(settings, '.main .note');
+    const refused = async (command, act, what) => {
+      app.fail[command] = 1;
+      await act();
+      for (const end = Date.now() + 5000; app.fail[command]; await sleep(20)) if (Date.now() > end) assert.fail(`${what}: ${command} was never asked`);
+      await sleep(150);
+      await same(app, `${what}, late ${eventsLate}`);
+    };
+    app.eventsLate = eventsLate;
+    await refused('made_save', () => drop(settings, 'gardener', 'Nova.png'), 'not saved');
+    assert.equal(app.kept.files.size, 0);
+    await refused('set_on_screen', () => drop(settings, 'gardener', 'Nova.png'), 'not put on screen');
+    const [id] = app.kept.files.keys();
+    assert.deepEqual([await switchedOn(settings, id), await notes()], [false, STRINGS['made.no.not-on-screen']]);
+    await click(settings, 'hero:onScreen');
+    await settings.until(`__companions.runtime.getOptions().companions.includes('${id}')`, 'on screen');
+    await same(app, 'put on screen');
+    await refused('made_save', () => type(settings, 'Ada'), 'a change not saved');
+    assert.equal(await settings.evaluate(title), 'Nova');
+    await refused('made_delete', () => click(settings, 'made:delete'), 'not deleted');
+    await click(settings, 'made:delete');
+    await settings.until(`!!${node(`undo:${id}`)}`, 'the Undo');
+    await refused('made_restore', () => click(settings, `undo:${id}`), 'not brought back');
+    await click(settings, `undo:${id}`);
+    await settings.until(`${title} === 'Nova'`, 'its page');
+    await same(app, 'brought back');
+
+    // Two saves right after each other, and a delete while a save waits.
+    let open;
+    app.gates.made_save = new Promise(done => { open = done; });
+    await settings.evaluate(`for (const name of ['One', 'Two']) __companions.made.change('${id}', { name }); void 0`);
+    await sleep(50);
+    open();
+    await settings.until(`${title} === 'Two'`, 'the last name');
+    await same(app, 'two saves');
+    app.gates.made_save = new Promise(done => { open = done; });
+    const both = settings.evaluate(`Promise.all([__companions.made.change('${id}', { name: 'Three' }), __companions.made.remove('${id}')])`);
+    await sleep(50);
+    open();
+    assert.deepEqual((await both).map(a => a.id), [id, id]);
+    assert.equal(app.kept.files.size, 0);
+    await same(app, 'deleted while a save waited');
+
+    // One of the app's own: refused, then on screen though the list couldn't be saved.
+    await click(settings, 'roster:clawd');
+    await settings.until(`${title} === 'Clawd'`, 'its page');
+    await refused('set_on_screen', () => click(settings, 'hero:onScreen'), 'a shipped one');
+    assert.equal(await switchedOn(settings, 'clawd'), false);
+    app.listFails = true;
+    await click(settings, 'hero:onScreen');
+    await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS.listNotSaved)})`, 'the notice');
+    assert.equal(await switchedOn(settings, 'clawd'), true);
+    await same(app, 'on screen, not saved');
+    assert.equal(app.errors.every(e => /write-failed|list-not-saved/.test(e)), true, app.errors.join('\n'));
+    await app.close();
+  }
+});
+
+test('what every skin has, its moves and its armor, is on the overlay too, and stays with another picture', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit', id] }), { settings } = app, overlay = app.windows['overlay-0'];
+  const me = `__companions.runtime.inspect.all['${id}']`;
+  const has = async (win, what) => {
+    await win.until(`${me}.outfit.body === 'moonarmor' && ${me}.does.playergiant === false`, `${what}: its armor and its switch`);
+    assert.deepEqual(await win.evaluate(`(async () => {
+      const { broughtClothes } = await import('/engine/outfits.js'), { ability } = await import('/engine/abilities.js'), { moves, clothes } = ${me}.design;
+      return { armor: Object.keys(clothes).filter(key => !broughtClothes(key)), moves: [moves.walk, moves.attack, moves.sleep, ...moves.travel, ...moves.idle].filter(name => name !== 'profile' && !ability(name)) };
+    })()`), { armor: [], moves: [] }, `${what}: nothing of it is missing`);
+  };
+  await click(settings, `roster:${id}`);
+  await settings.until(`!!${node('clothes:moonarmor')} && !!${node('does:playergiant')}`, 'its armor and its moves in the menu');
+  await click(settings, 'clothes:moonarmor');
+  await click(settings, 'does:playergiant');
+  for (const label of ['overlay-0', 'overlay-1', 'settings']) await has(app.windows[label], label);
+  const before = await overlay.evaluate(`JSON.stringify(${me}.design.body.palette)`);
+  await otherFile(settings, 'soot');
+  await overlay.until(`JSON.stringify(${me}.design.body.palette) !== ${JSON.stringify(before)}`, 'the other picture');
+  for (const label of ['overlay-0', 'overlay-1', 'settings']) await has(app.windows[label], `${label}, another picture`);
+  assert.equal(await overlay.evaluate(`__companions.runtime.showMe.run('${id}', 'playerarmor').then(() => true)`), true, 'and it can put some on by itself');
+  await clean(app);
+});
+
+test('changed elsewhere before the window hears of it: a new name goes on the newer picture', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id, other] = files.keys(), app = await start({ files, cast: ['bit', id] }), { settings } = app;
+  await click(settings, `roster:${id}`);
+  await settings.until(`${title} === 'Nova'`, 'its page');
+  const { design, source } = readMade(files.get(other), { id: other, source: true });
+  const first = app.revs.get(id), late = app.elsewhere(id, writeMade({ design: { ...design, id, name: 'Nova' }, source }));
+  await type(settings, 'Ada');
+  await settings.until(`${title} === 'Ada'`, 'the new name');
+  const file = JSON.parse(app.kept.files.get(id));
+  assert.deepEqual([file.design.name, file.source.skin], ['Ada', JSON.parse(files.get(other)).source.skin]);
+  assert.deepEqual(app.asked.filter(a => a.command === 'made_save').map(a => a.args.on), [first, late[0].rev], 'refused once, then on what is kept');
+  for (const event of late) settings.send(event);
+  await sleep(100);
+  await same(app, 'heard late');
+  await clean(app);
+});
+
+test('who is on screen is told before the companion itself: it is on screen once it comes', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [first, late] = files.keys(), text = files.get(late);
+  files.delete(late);
+  const app = await start({ files, cast: ['bit', first] }), { settings } = app;
+  app.kept.files.set(late, text);
+  app.cast.push({ id: late, monitor: 0, stay: 99 });
+  settings.send({ type: 'cast', rev: ++app.rev, companions: ['bit', first, late] });
+  await settings.until(`__companions.runtime.getOptions().companions.join() === 'bit,${first}'`, 'the ones that are there');
+  app.revs.set(late, ++app.rev);
+  settings.send({ type: 'madeSaved', id: late, rev: app.rev, text });
+  await settings.until(`__companions.runtime.getOptions().companions.join() === 'bit,${first},${late}'`, 'the late one');
+  // On an overlay as well: it is told to appear, and its design comes later.
+  const [here, there] = [0, 1].map(i => app.windows[`overlay-${i}`]);
+  here.send({ type: 'appear', id: late });
+  await sleep(100);
+  for (const overlay of [here, there]) overlay.send({ type: 'madeSaved', id: late, rev: app.rev, text });
+  await same(app, 'told late');
+  assert.equal(app.errors.length, 1, 'it said once that it had nobody to show');
+  assert.match(app.errors.pop(), new RegExp(`overlay-0: .*${late}`));
+  assert.deepEqual(app.asked.filter(a => a.command === 'set_on_screen'), [], 'what the app says is never sent back as a choice');
+  await clean(app);
+});
+
+test('files that can not be used cost the others nothing, and the menu names them', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [one] = files.keys(), ids = ['my-damaged00001', 'my-newer0000001', 'my-other00000001'].map(id => id.slice(0, 15));
+  const kept = { files: new Map(files), store: { language: 'en' }, cast: ['bit', ...files.keys(), ...ids] };
+  // The app leaves out what it can't read itself; the page finds a file that isn't one of ours.
+  const problems = [{ id: ids[0], file: `${ids[0]}.json`, problem: 'damaged' }, { id: ids[1], file: `${ids[1]}.json`, problem: 'newer' }];
+  kept.files.set(ids[2], '{"hello":"another program"}');
+  const app = await start(kept, { problems });
+  assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());
+  await click(app.settings, 'makeentry');
+  await app.settings.until(`document.querySelector('.main').textContent.includes(${JSON.stringify(STRINGS['made.problems'])})`, 'the list of them');
+  const said = await words(app.settings, '.main');
+  for (const id of ids) assert.ok(said.includes(id), `${id} is named: ${said}`);
+  assert.ok(!/Error|undefined|at .*js:/.test(said), said);
+  assert.equal(app.kept.files.has(ids[2]), true, 'and it stays');
+  await click(app.settings, `roster:${one}`);
+  await app.settings.until(`${title} === 'Nova'`, 'a good one');
+  assert.ok(app.errors.every(e => e.includes(ids[2])), app.errors.join('\n'));
+  await app.close();
+});
+
+test('one that stops goes from its overlay alone; the settings window says so and tries it again', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id, other] = files.keys();
+  const app = await start({ files, cast: ['bit', id, other] }), overlay = app.windows['overlay-0'];
+  const breakIt = async () => {
+    const was = app.asked.filter(a => a.command === 'failed').length;
+    // (Once: the pose is still the same when it is tried again.)
+    await overlay.evaluate(`(pose => { pose.swap = () => { pose.swap = null; throw new Error('a broken drawing'); }; })(__companions.runtime.inspect.all['${id}'].pose)`);
+    for (const end = Date.now() + 5000; app.asked.filter(a => a.command === 'failed').length === was; await sleep(20)) if (Date.now() > end) assert.fail('nothing was reported');
+  };
+  await click(app.settings, `roster:${id}`);
+  await app.settings.until(`${title} === 'Nova'`, 'its page');
+  await breakIt();
+  await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
+  assert.deepEqual((await app.where())[0].sort(), ['bit', other].sort());
+  assert.equal(await words(app.settings, '.hero .note p'), `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
+  assert.ok(app.kept.cast.includes(id), 'it stays in the saved list');
+  // A window opened later knows it too.
+  await app.windows.settings.close();
+  app.settings = await app.openSettings();
+  await click(app.settings, `roster:${id}`);
+  await app.settings.until(`!!${node('tryAgain')}`, 'the way to try again');
+  await click(app.settings, 'tryAgain');
+  await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
+  await app.settings.until(`!${node('tryAgain')}`, 'nothing more to say');
+  // After the third time it stays off until the next start, or until it gets another design.
+  await breakIt();
+  await click(app.settings, 'tryAgain').catch(() => {});
+  await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
+  await breakIt();
+  await app.settings.until(`document.querySelector('.hero .note')?.textContent === ${JSON.stringify(`${STRINGS.stopped} ${STRINGS.stoppedLastHelp}`)}`, 'that it stays off');
+  await otherFile(app.settings, 'soot');
+  await overlay.until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is back');
+  await app.settings.until(`!document.querySelector('.hero .note')`, 'nothing more to say');
+  assert.ok(app.errors.every(e => e.includes('a broken drawing')), app.errors.join('\n'));
+  await app.close();
+});
+
+test('closing the window loses nothing without saying so', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys(), nameKept = () => JSON.parse(app.kept.files.get(id)).design.name;
+  const app = await start({ files, cast: ['bit', id] });
+  const page = async () => {
+    app.settings = app.windows.settings ?? await app.openSettings();
+    await click(app.settings, `roster:${id}`);
+    await app.settings.until(`!!${node('made:name')}`, 'its page');
+    return app.settings;
+  };
+  // A name that is typed, not kept yet.
+  await type(await page(), 'Ada', false);
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(nameKept(), 'Ada');
+  // A save that takes its time.
+  let settings = await page();
+  app.gates.made_save = sleep(300);
+  await type(settings, 'Bea');
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(nameKept(), 'Bea');
+  delete app.gates.made_save;
+  // One that fails: the window stays once and says so. Then changes are possible again.
+  settings = await page();
+  app.fail.made_save = 1;
+  await type(settings, 'Cleo', false);
+  assert.equal(await app.closeSettings(), false);
+  await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS['closing.again'])})`, 'what is not saved');
+  assert.ok((await words(settings, '.notices')).includes('Bea'), 'with its name');
+  assert.equal(await settings.evaluate(`document.querySelector('.companion-settings').inert`), false);
+  assert.equal(nameKept(), 'Bea');
+  // Another one that can't be saved, and the same window closes all the same.
+  app.fail.made_save = true;
+  await type(settings, 'Dora', false);
+  assert.equal(await app.closeSettings(), true);
+  app.fail.made_save = 0;
+  // One that is never answered: the page says that in time, and the app closes the window the second time.
+  settings = await page();
+  app.gates.made_save = new Promise(() => {});
+  await type(settings, 'Elsa');
+  assert.equal(await app.closeSettings(), false);
+  await settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(STRINGS['closing.notYet'])})`, 'what is not saved yet');
+  assert.equal(app.timeWasUp, undefined, 'the page answered in time, each time');
+  assert.equal(await app.closeSettings(), true);
+  delete app.gates.made_save;
+  // A page that never answers.
+  await page();
+  app.gates.settings_sent = new Promise(() => {});
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(app.timeWasUp, true);
+  await app.close();
+});
+
+test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 120000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys();
+  const app = await start({ files, cast: ['bit', id] }, { width: 360 });   // (small: they walk slowly)
+  const answers = () => app.asked.filter(a => a.command === 'wandered');
+  const monitor = () => app.cast.find(m => m.id === id).monitor;
+  const change = eyes => app.settings.evaluate(`__companions.made.change('${id}', { eyes: '${eyes}' })`);
+  // Asks it to go until it walks (it can be busy). Resolves to its answer, once that is there.
+  async function walks() {
+    const win = app.windows[`overlay-${monitor()}`];
+    for (;;) {
+      const was = answers().length;
+      app.wander(id);
+      await sleep(300);
+      if (answers().length === was) {
+        await win.until(`__companions.runtime.inspect.all['${id}'].moving`, 'it walks');
+        return async () => {
+          for (const end = Date.now() + 25000; answers().length === was; await sleep(20)) if (Date.now() > end) assert.fail('it never answered');
+          return answers().at(-1).args.gone;
+        };
+      }
+    }
+  }
+  // Another design on the way to the edge: it stays, with that.
+  let answer = await walks();
+  await change('none');
+  assert.equal(await answer(), false);
+  await same(app, 'changed while it walked');
+  assert.equal(monitor(), 0, 'it stayed');
+  // It has left, and the app hasn't heard that yet: it arrives, with the new design.
+  let open;
+  app.gates.wandered = new Promise(done => { open = done; });
+  answer = await walks();
+  assert.equal(await answer(), true);
+  await change('auto');
+  open();
+  delete app.gates.wandered;
+  await app.windows['overlay-1'].until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it arrives');
+  await same(app, 'changed when it had left');
+  assert.equal(monitor(), 1);
+  // Deleted when it has left, and brought back before the app hears that.
+  app.gates.wandered = new Promise(done => { open = done; });
+  answer = await walks();
+  assert.equal(await answer(), true);
+  await app.settings.evaluate(`__companions.made.remove('${id}')`);
+  await same(app, 'deleted on its way');
+  await app.settings.evaluate(`__companions.made.restore('${id}')`);
+  open();
+  delete app.gates.wandered;
+  await sleep(200);
+  await same(app, 'brought back before the old answer');
+  assert.equal(monitor(), 0, 'where it appeared');
+  await clean(app);
+});
+
+test('replaced or deleted while it is held: it is let go, and the app hears that', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys();
+  const app = await start({ files, cast: ['bit', id] }), overlay = app.windows['overlay-0'];
+  const letGo = () => app.asked.filter(a => a.command === 'set_capture' && !a.args.active && a.args.companion === id).length;
+  const hold = () => overlay.send({ type: 'hold', id, x: 400, y: 200 }), held = `__companions.runtime.inspect.all['${id}']?.held`;
+  hold();
+  await overlay.until(held, 'it is held');
+  await app.settings.evaluate(`__companions.made.change('${id}', { eyes: 'none' })`);
+  await overlay.until(`!${held}`, 'it is dropped');
+  assert.equal(letGo(), 1);
+  await same(app, 'replaced while it was held');
+  hold();
+  await overlay.until(held, 'it is held');
+  await app.settings.evaluate(`__companions.made.remove('${id}')`);
+  await overlay.until(`!__companions.runtime.inspect.all['${id}']`, 'it is gone');
+  await sleep(50);
+  assert.equal(letGo(), 2);
+  await same(app, 'deleted while it was held');
+  await clean(app);
+});

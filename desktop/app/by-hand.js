@@ -1,0 +1,44 @@
+// Tests only (src-tauri/src/test_commands.rs, tests/live/): what a person does in the settings window, done in its
+// page. Each is the event the browser sends for the mouse or the keyboard, to what is really there: a control that
+// is missing, covered, locked or switched off can't be used here either. So it goes the way a person's own click
+// goes, and can do no more.
+
+// The control the menu calls `key` (data-focus), brought into sight. Throws when the mouse wouldn't reach it.
+function reach(key) {
+  const node = document.querySelector(`[data-focus="${CSS.escape(key)}"]`);
+  if (!node) throw new Error(`there is no ${key}`);
+  node.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const { left, top, width, height } = node.getBoundingClientRect(), hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  if (!node.contains(hit)) throw new Error(`${key} is out of reach${hit ? `, behind ${hit.localName}.${hit.className}` : ''}`);
+  if (node.disabled) throw new Error(`${key} is switched off`);
+  return node;
+}
+
+const HANDS = {
+  // Drops a file in the middle of the window. The page has to take each of these events, or the browser would open
+  // the file in its place.
+  drop({ name, bytes }) {
+    const x = innerWidth / 2, y = innerHeight / 2, dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer, clientX: x, clientY: y });
+      (document.elementFromPoint(x, y) ?? document.documentElement).dispatchEvent(event);
+      if (!event.defaultPrevented) throw new Error(`the page left the ${type} to the browser`);
+    }
+  },
+  press({ on }) { reach(on).click(); },
+  // In place of what is in the field, which isn't left: the menu doesn't know yet that the person is done.
+  type({ into, text }) {
+    const field = reach(into);
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+  },
+  look: () => ({ title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent) }),
+};
+
+// Does it, and returns the debug log's line about it: whether it could, else why not, and what it saw.
+export function byHand({ does, on, into, name, ...more }) {
+  const line = { kind: 'settings_did', does, on: on ?? into ?? name };
+  try { return { ...line, done: true, ...HANDS[does]({ on, into, name, ...more }) }; } catch (e) { return { ...line, done: false, why: e.message }; }
+}

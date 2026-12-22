@@ -3,7 +3,10 @@
 //! (`{"kind":"command"}`), so a test can ask for one thing at a time and read in the log what came of
 //! it. Only a development copy listens (`identity.rs`; the test's own build is one), and only with
 //! both variables there when it starts: the app people install never looks for the file. The commands can do no more than a person at the computer.
+//! What happens in the settings window goes through its page, as the mouse and the keyboard do there
+//! (`app/by-hand.js`), and the page logs whether it could (`{"kind":"settings_did"}`).
 
+use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -14,12 +17,14 @@ use tauri::{AppHandle, Manager};
 
 use crate::identity::Identity;
 use crate::overlay::Overlays;
-use crate::panel;
+use crate::panel::{self, Hand};
 
 /// How often the file is looked at.
 const EVERY: Duration = Duration::from_millis(100);
 /// Bytes read at a look, and kept of a line that isn't whole yet: many times what commands need.
 const MOST: usize = 64 * 1024;
+/// Bytes of a file a test drops: many times what a player skin has.
+const MOST_DROPPED: u64 = 64 * 1024;
 
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(tag = "do", rename_all = "camelCase", deny_unknown_fields)]
@@ -39,6 +44,19 @@ enum Command {
     /// The settings window opens, as from the tray.
     OpenSettings,
     CloseSettings,
+    /// The file `file` is dropped on the open settings window. Its page gets a drop as from the system,
+    /// with the file in it; whether the web view hands one over from the system isn't in this.
+    Drop { file: PathBuf },
+    /// The control of the open settings window that its page calls `on` is clicked (`data-focus`:
+    /// `made:delete`, `roster:bit`).
+    Press { on: String },
+    /// `text` is typed into the field `into` of the open settings window, in place of what is there. The
+    /// field isn't left, so nothing says yet that the person is done.
+    Type { into: String, text: String },
+    /// What the open settings window says: the title of its page and its notices.
+    Look,
+    /// The tray's Pause, or Resume while everyone is paused.
+    Pause,
     /// Quit Companions, as from the tray.
     Quit,
 }
@@ -88,11 +106,30 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
             Ok(())
         }
         Command::CloseSettings => app.get_webview_window(panel::LABEL).ok_or("the settings window is not open")?.close().map_err(|e| e.to_string()),
+        Command::Drop { file } => panel::by_hand(app, dropped(&file)?),
+        Command::Press { on } => panel::by_hand(app, Hand::Press { on }),
+        Command::Type { into, text } => panel::by_hand(app, Hand::Type { into, text }),
+        Command::Look => panel::by_hand(app, Hand::Look),
+        Command::Pause => {
+            crate::tray::switch_pause(app);
+            Ok(())
+        }
         Command::Quit => {
             crate::tray::quit_app(app);
             Ok(())
         }
     }
+}
+
+/// A file as the page gets it: its name and what is in it.
+fn dropped(file: &Path) -> Result<Hand, String> {
+    let name = file.file_name().ok_or("not a file's name")?.to_string_lossy().into_owned();
+    let mut bytes = Vec::new();
+    File::open(file).and_then(|f| f.take(MOST_DROPPED + 1).read_to_end(&mut bytes)).map_err(|e| format!("{name}: {e}"))?;
+    if bytes.len() as u64 > MOST_DROPPED {
+        return Err(format!("{name} is bigger than {MOST_DROPPED} bytes"));
+    }
+    Ok(Hand::Drop { name, bytes })
 }
 
 /// The lines added to a file since the last look: whole lines only (one still being written comes
@@ -110,7 +147,7 @@ impl Lines {
     }
 
     fn added(&mut self) -> Vec<String> {
-        let Ok(mut file) = std::fs::File::open(&self.path) else { return Vec::new() };
+        let Ok(mut file) = File::open(&self.path) else { return Vec::new() };
         let mut new = Vec::new();
         if file.seek(SeekFrom::Start(self.read)).is_err() || file.take(MOST as u64).read_to_end(&mut new).is_err() {
             return Vec::new();
@@ -155,10 +192,29 @@ mod tests {
             Command::ShowMe { id: "bit".into(), key: "hook".into(), from_settings: true }
         );
         assert_eq!(parse(r#"{"do":"openSettings"}"#).unwrap(), Command::OpenSettings);
+        assert_eq!(parse(r#"{"do":"drop","file":"skins/Nova.png"}"#).unwrap(), Command::Drop { file: "skins/Nova.png".into() });
+        assert_eq!(parse(r#"{"do":"press","on":"made:delete"}"#).unwrap(), Command::Press { on: "made:delete".into() });
+        assert_eq!(parse(r#"{"do":"type","into":"made:name","text":"Ada"}"#).unwrap(), Command::Type { into: "made:name".into(), text: "Ada".into() });
+        assert_eq!(parse(r#"{"do":"look"}"#).unwrap(), Command::Look);
+        assert_eq!(parse(r#"{"do":"pause"}"#).unwrap(), Command::Pause);
         assert_eq!(parse(r#"{"do":"quit"}"#).unwrap(), Command::Quit);
         assert!(parse(r#"{"do":"go","id":"bit"}"#).is_err(), "a part is missing");
         assert!(parse(r#"{"do":"dance"}"#).is_err());
         assert!(parse("quit").is_err());
+    }
+
+    #[test]
+    fn a_dropped_file_comes_with_its_name_and_only_a_small_one() {
+        let path = std::env::temp_dir().join(format!("companions-dropped-{}.png", std::process::id()));
+        std::fs::write(&path, [137, 80, 78, 71]).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(dropped(&path), Ok(Hand::Drop { name, bytes: vec![137, 80, 78, 71] }));
+        std::fs::write(&path, vec![0; MOST_DROPPED as usize]).unwrap();
+        assert!(dropped(&path).is_ok());
+        std::fs::write(&path, vec![0; MOST_DROPPED as usize + 1]).unwrap();
+        assert!(dropped(&path).unwrap_err().contains("bigger"));
+        std::fs::remove_file(&path).unwrap();
+        assert!(dropped(&path).is_err(), "it is gone");
     }
 
     #[test]

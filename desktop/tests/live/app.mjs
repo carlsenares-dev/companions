@@ -4,6 +4,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { madeIn } from './cast.mjs';
 import { Log } from './log.mjs';
 
 // The program to start: the one inside a macOS app bundle, or the given file. Throws for a copy that is
@@ -25,19 +26,26 @@ export function programOf(app) {
 }
 
 // `settings`: what its settings.json holds at the start (none: a first start). `env`: more switches.
-export function startApp({ program, folder, settings = null, env = {}, flags = 'log,awake' }) {
-  const config = path.join(folder, 'settings'), logFile = path.join(folder, 'app.log'), commands = path.join(folder, 'commands');
+// `start`: 2 for the second start in the same folder, with what the first one left there; each has a log
+// and commands of its own.
+export function startApp({ program, folder, settings = null, env = {}, flags = 'log,awake', start = 1 }) {
+  const own = name => path.join(folder, start > 1 ? name.replace(/(?=\.|$)/, `-${start}`) : name);
+  const config = path.join(folder, 'settings'), logFile = own('app.log'), commands = own('commands');
   fs.mkdirSync(config, { recursive: true });
   if (settings) fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ version: 1, values: settings }));
   fs.writeFileSync(commands, '');
   const before = process.platform === 'darwin' ? new Set(webkit().map(p => p.pid)) : null;
-  const output = fs.openSync(path.join(folder, 'output.txt'), 'w');
+  const output = fs.openSync(own('output.txt'), 'w');
   const child = spawn(program, [], { stdio: ['ignore', output, output],
     env: { ...process.env, COMPANIONS_DEBUG: flags, COMPANIONS_DEBUG_LOG: logFile, COMPANIONS_DEBUG_CONFIG: config,
       COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: 'mains', ...env } });
   fs.closeSync(output);
   const app = { child, log: new Log(logFile), config, folder, exit: null,
-    command: what => fs.appendFileSync(commands, JSON.stringify(what) + '\n'),
+    // Several at once are done one right after the other.
+    command: (...what) => fs.appendFileSync(commands, what.map(one => JSON.stringify(one) + '\n').join('')),
+    settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,
+    // The companions somebody made whose files are there: [{ id, name, looks }, or { id, problem }].
+    made: () => madeIn(path.join(config, 'made')),
     cpuSeconds: () => cpuSeconds(child.pid, before),
     async end() {
       if (app.exit) return;
