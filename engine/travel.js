@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
@@ -81,6 +81,15 @@ export async function travelTo(spot, g, how) {
 // there when it's interrupted, but that isn't where it's going, so its flight goes on when the window closes (the
 // runtime's groundGone).
 export const wayBack = spot => spot && { ...spot, back: true };
+
+// For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
+// to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
+// seen (the runtime's groundGone).
+export function goalOrShow(me, spot) {
+  const at = spotPoint(me, spot);
+  if (!at) me.alpha = 1;
+  return at;
+}
 
 export function arrive(me, spot) {
   if (spot.back) { spot = { ...spot }; delete spot.back; }
@@ -167,7 +176,8 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     await wait(200, g);
     p.legs = 'walk'; p.stride = 0;
   }
-  const radius = me.shape.bh * me.s / 2;
+  // (By its own size: as it sets off it may still be squashed from a landing, or side-on.)
+  const ball = rolls && isRound(me), size = me.shapes.normal, radius = (ball ? size.bh : (size.bw + size.bh) / 2) * me.s / 2;
   let last = clockNow(), legT = 0, legB = false;
   while (Math.abs(goal - dx) > 0.5) {
     await tick(g);
@@ -177,7 +187,11 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     geo = ledge.geom();
     if (!geo) return false;
     me.x = geo.x1 + dx; me.y = geo.y;
-    if (rolls) { me.rot += stepX / radius; continue; }          // a ball rolls: it turns by the distance covered
+    if (rolls) {                                                // a ball rolls: it turns by the distance covered
+      me.rot += stepX / radius;
+      if (!ball) me.jump = groundLift(me, me.rot) * me.s;       // (any other shape goes over its corners, none of them into the ground)
+      continue;
+    }
     if (profile) { p.stride += Math.abs(stepX) / (2.2 * me.s); continue; }   // the legs swing with the distance
     if (flies) { me.bob = Math.round(Math.sin(now / 150) * 0.7 * me.s); continue; }
     legT += dt;
@@ -185,8 +199,8 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
   }
   if (rolls) {                                                 // settle upright, then legs and arms come back out
     const r0 = me.rot % (2 * Math.PI), r1 = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI;
-    await animate(220, g, t => { me.rot = r0 + (r1 - r0) * t; });
-    me.rot = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
+    await animate(220, g, t => { me.rot = r0 + (r1 - r0) * t; if (!ball) me.jump = groundLift(me, me.rot) * me.s; });
+    me.rot = 0; me.jump = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
   }
   p.legs = 'stand'; p.stride = 0; me.bob = 0; p.eyes = 'center';
   if (profile && !stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }

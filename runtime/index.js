@@ -191,10 +191,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // ---------- running actions ----------
-    // A new action first settles the companion's old one: it lands where it was going, and what it
-    // had put into the world is cleared. A fall keeps its position instead (snap: false).
+    // A new action first settles the companion's old one: it stops where it walks, or lands where it was
+    // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
     function settle(me, snap) {
-      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) arrive(me, me.dest);
+      if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
+        // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
+        const here = surfaceBelow(me.x, me.y - 1, undefined, undefined, l => landsOn(me, l));
+        arrive(me, !me.atHome && Math.abs(here.g.y - me.y) <= 2 ? spotUnder(me, here) : me.dest);
+      }
       me.moving = false; me.dest = me.along = null; me.held = false; me.sleeping = false; me.dancing = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
       if ('restoreHead' in me) { me.outfit = { ...me.outfit, head: me.restoreHead }; delete me.restoreHead; }
@@ -1147,7 +1151,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!started) return;
       scheduler.pause(); started = false;
       scheduler.cancel(loopFrame); loopFrame = null;
-      stopInput?.(); stopWorld?.(); stopInput = stopWorld = null;
+      // (Each by itself: a host's end that fails keeps neither the other nor what comes after it, so a new runtime can start.)
+      for (const end of [stopInput, stopWorld]) try { end?.(); } catch (e) { report(e); }
+      stopInput = stopWorld = null;
       resetPointer();                                          // not listening: where the pointer is is unknown until it moves again
       if (gesture) { gesture.ptr.down = false; gesture = null; }
     }

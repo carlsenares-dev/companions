@@ -14,12 +14,13 @@ import { setShape, snapShape, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { pond, pondRoom, walkOver, rise, sink, inWater, waterLine, waterOf, shakeDry } from './pond.js';
+import { pond, pondRoom, walkOver, rise, sink, inWater, lineRows, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash, ripple } from './water.js';
 import { headTop } from './ontop.js';
 import { standHere } from '../acts.js';
+import { fitted, ownLookOf, ownPart } from './anybody.js';
 
-const R = 15;                    // the spring's size: how far its water reaches either side (its pixels)
+const R = 15;                    // the spring's size: how far its water reaches either side (its pixels), for a body 13 to 18 wide
 const SOAK = [7000, 10000];      // how long it soaks (ms)
 
 // A yuzu, 5 wide, its feet on row 0: a round yellow fruit with a darker side and a leaf on top.
@@ -90,7 +91,7 @@ export async function soakOut(g, prop) {
 
 // A contented sigh: a little cloud from its nose (its design's front "nose").
 export function sigh(me) {
-  const s = me.s, body = me.design.body, q = pointOf(me, body.nose || [body.art[0].length / 2, body.art.length * 0.7]);
+  const s = me.s, body = me.design.body, q = pointOf(me, ownPart(body, 'nose') || [body.art[0].length / 2, body.art.length * 0.7]);
   for (let i = 0; i < 4; i++) fx.emit({ kind: 'square', x: q.x + rand(-2, 2) * s, y: q.y - rand(0, 2) * s, vx: rand(-3, 3) * s, vy: -rand(4, 7) * s,
     life: rand(600, 900), size: rand(0.6, 1), color: '#FFFFFF', fade: 0.6, shrink: true });
 }
@@ -109,7 +110,8 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);                                            // up off an edge it sat on: it stands in the spring
-    const room = pondRoom(me, R);
+    const { bw, bh } = me.shapes.normal, r = Math.round(fitted(R, bw, 13, 18));
+    const room = pondRoom(me, r);
     if (!room) return;
     // Over to where the spring fits, facing you.
     if (!await walkOver(g, room.ledge, room.x)) return;
@@ -117,11 +119,12 @@ export default {
     snapShape(me);
     let prop = null, yuzu = null;
     try {
-      prop = pond(me, room.ledge, me.x, { r: R, look: 'spring' });
+      prop = pond(me, room.ledge, me.x, { r, look: 'spring' });
       const water = waterOf(prop);
       await rise(g, prop);
       await wait(300, g);
-      const h = await soakIn(g, prop);
+      const h = await soakIn(g, prop, Math.min(lineRows(prop), Math.round(fitted(4, bh, 8, 19))));
+      if (!ownLookOf(me, 'bliss')) p.eyes = 'closed';
       springSign(me, me.x, me.bbox ? me.bbox.t - 4 * s : me.y - 16 * s);
       await wait(900, g);
       yuzu = yuzuProp(me);
@@ -139,7 +142,7 @@ export default {
       await rollOff(g, yuzu, prop);
       yuzu = null;
       await wait(400, g);
-      p.variant = null;
+      Object.assign(p, { variant: null, eyes: 'center' });
       await soakOut(g, prop);
       prop = null;
       await shakeDry(g, water);

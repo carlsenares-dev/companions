@@ -243,6 +243,8 @@ function standIn(D, A, B) {
     get alive() { return alive; },
     set alive(v) { if (v || !alive) return; alive = false; blow(true); },
     die() { S.struck = true; },
+    // Over without another blow: it comes down from a throw that hit it as it began (knockback.js).
+    down() { alive = false; },
   };
   return S;
 }
@@ -827,11 +829,12 @@ async function dizzy(g) {
 }
 
 // One attack of A's on B as in a duel, outside one (the gallery shows every attack this way): B
-// just stands there and takes it.
+// just stands there and takes it. Returns how many blows landed.
 export async function attackOnce(gA, gB, { area = null, ledges = null } = {}) {
   const D = newDuel(gA, gB, { hits: [9, 9], area, ledges }), [A, B] = D.fighters;
   Object.assign(fighterOf(D, B), { calm: true, dodgy: 0 });
   await both(perform(D, A, g => strike(D, g), true).finally(() => { D.stop = true; }), fighter(D, B));
+  return D.hits;
 }
 
 // ---------- the end ----------

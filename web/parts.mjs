@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abilityNames } from '../engine/abilities.js';
+import { carefulFields } from '../engine/careful.js';
 import { LANGUAGES } from '../engine/i18n.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
 
@@ -19,6 +20,12 @@ export const companionIds = async () => JSON.parse(await fs.readFile(path.join(R
 // How far a companion's idle animations reach: its own lines of engine/idle-reach-data.js. That table grows with every
 // companion, so a script that loads them one by one has an empty one, and each companion's file brings its lines.
 const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => IDLE_REACH[key]).map(key => [key, IDLE_REACH[key]]));
+
+// What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
+// brings it along as `care`, for a script that goes without (web/build.mjs).
+export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
+const careFor = designs => (designs.some(design => carefulFields(design).length)
+  ? [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`] : []);
 
 // The other companions' designs a companion's abilities draw (designFor('id') in them, or in the
 // helpers they import): they go into its file, so Hades brings Cerberus along.
@@ -36,8 +43,7 @@ async function drawnBy(names) {
 }
 
 // One entry per companion (its design, its abilities, the designs they draw) and one with every design (`designs`).
-// `check(id, design)` sees every design an entry holds, a companion's own and those it brings along.
-export async function companionParts(ids, { check = () => {} } = {}) {
+export async function companionParts(ids) {
   const designs = {}, entries = {};
   for (const id of ids) designs[id] = await readDesign(id);
   for (const id of ids) {
@@ -48,16 +54,16 @@ export async function companionParts(ids, { check = () => {} } = {}) {
       if (other === id) continue;
       extra[other] = designs[other] ?? await readDesign(other);
     }
-    for (const [name, design] of Object.entries({ [id]: designs[id], ...extra })) check(name, design);
     entries[id] = [
       ...names.map((name, i) => `import ability${i} from ${JSON.stringify(`./engine/abilities/${name}.js`)};`),   // (from ROOT: no machine's paths in the output)
       `export const design = ${JSON.stringify(designs[id])};`,
       `export const abilities = { ${names.map((name, i) => `${JSON.stringify(name)}: ability${i}`).join(', ')} };`,
       `export const extra = ${JSON.stringify(extra)};`,
       `export const reach = ${JSON.stringify(reachOf(id, designs[id]))};`,
+      ...careFor([designs[id], ...Object.values(extra)]),
     ].join('\n');
   }
-  entries.designs = `export default ${JSON.stringify(designs)};`;
+  entries.designs = [`export default ${JSON.stringify(designs)};`, ...careFor(Object.values(designs))].join('\n');
   return { designs, entries };
 }
 

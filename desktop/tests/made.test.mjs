@@ -322,6 +322,23 @@ test('files that can not be used cost the others nothing, and the menu names the
   await app.close();
 });
 
+test('a skin and an animation are kept beside the companions, and no page shows them or says a word about them', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [one] = files.keys(), { design } = JSON.parse(files.get(one));
+  const others = ['companion-skin', 'companion-animation'].map((format, i) => [`my-other000000${i}`, JSON.stringify({ format, version: 1, for: 'bit', design })]);
+  const app = await start({ files: new Map([...files, ...others]), cast: ['bit', ...files.keys(), ...others.map(([id]) => id)] });
+  await same(app, 'at the start');
+  assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());
+  // A change of a companion beside them is a change like any other.
+  await click(app.settings, `roster:${one}`);
+  await app.settings.until(`${title} === 'Nova'`, 'its page');
+  await type(app.settings, 'Ada');
+  for (const end = Date.now() + 5000; JSON.parse(app.kept.files.get(one)).design.name !== 'Ada'; await sleep(20)) if (Date.now() > end) assert.fail('the name never came');
+  await same(app, 'changed');
+  assert.deepEqual(others.map(([id]) => app.kept.files.get(id)), others.map(([, text]) => text), 'their texts are what they were');
+  for (const [label, win] of Object.entries(app.windows)) if (label !== 'overlay-0' && label !== 'overlay-1') assert.deepEqual(await win.evaluate('__companions.made.problems().map(p => p.id)'), [], label);
+  await clean(app);
+});
+
 test('one that stops goes from its overlay alone; the settings window says so and tries it again', { timeout: 60000 }, async () => {
   const files = await twoFiles(), [id, other] = files.keys();
   const app = await start({ files, cast: ['bit', id, other] }), overlay = app.windows['overlay-0'];
@@ -476,9 +493,9 @@ test('changed, deleted or brought back on its way to the other monitor: there is
   app.gates.wandered = new Promise(done => { open = done; });
   answer = await walks();
   assert.equal(await answer(), true);
-  await app.settings.evaluate(`__companions.made.remove('${id}')`);
+  const { rev } = await app.settings.evaluate(`__companions.made.remove('${id}')`);
   await same(app, 'deleted on its way');
-  await app.settings.evaluate(`__companions.made.restore('${id}')`);
+  await app.settings.evaluate(`__companions.made.restore('${id}', ${rev})`);
   open();
   delete app.gates.wandered;
   await sleep(200);

@@ -172,9 +172,9 @@ Events:
 | `click` | `{ id }` when a companion is clicked or tapped (pressed and let go without dragging), before its own reaction: hearts and a hop, or waking up. Dragging does not fire it. |
 | `change` | `{ type: 'onScreen', id, on }`, `{ type: 'companion', id }` (its looks or what it does), `{ type: 'loaded', ids, moves }` (their designs arrived; with `moves`, their abilities too), `{ type: 'visit', id, on }` (one came for a Show me, or left again) or `{ type: 'options' }` (also once a language's texts are in). |
 | `settings` | `{ open }` when the settings sheet opens or closes. |
-| `hitRegions` | The same list as `regions()`, after every frame. |
+| `hitRegions` | The same list as `regions()`, after every frame (empty after one that failed). |
 | `frame` | The animation time of every frame. |
-| `destroy` | Nothing, once they are gone. |
+| `destroy` | Nothing, once they are gone, also when they [leave by themselves](#pages-they-cant-work-with). |
 
 A small menu of your own, with a portrait, the skins and an on/off button for each companion:
 
@@ -345,6 +345,22 @@ removes them.
   quiet it fades in at the nearest free spot, or keeps waiting if there is none. Spots on the
   bottom edge of the window keep their usual rules. Picking one up and letting go still works
   as usual. Without this option scrolling keeps its usual behavior.
+- **A page that draws itself anew:** when a page replaces a part of itself by the same again (`innerHTML`, a
+  framework, a copy in the element's place), whoever is on it or on the way to it stays. A new element goes on as the
+  old one when it is equal to it (elements, attributes and texts) and in its place: between the same neighbors that
+  stayed, counted from the same end. New text in an element moves the line's end at once. Everything else is new to
+  them, and a companion there falls and finds another place. So do these, which look the same to the eye:
+  - an element that was off the page for a frame or more before its copy came, and one put back on the other side of
+    something that stayed;
+  - a list drawn anew with entries added or taken away at both ends at once, or in the middle of what is left;
+  - equal parts inside a new element that differs elsewhere;
+  - a part too big to compare between two frames: one look touches at most 30,000 nodes, about three for each
+    node the page took away (a list of 3,000 rows is kept, one of 10,000 isn't);
+  - an element the page changed after taking it away, before the next frame: it is compared as it is then.
+
+  For up to half a second, until the page is looked through again: a live element moved into another box that cuts it
+  off is still cut by the old one; a block replaced by its copy whose text moves with the focus keeps its old line
+  ends; and changes inside a shadow root that is new aren't seen.
 - **Nowhere to stay:** they stay on the bottom edge of the window only where nothing passes under
   it. With no such stretch and no free place on the page either (a dialog covers everything, say),
   a companion fades out instead of standing over the page, and fades back in at the first place
@@ -383,6 +399,28 @@ removes them.
   canvas, the settings button and the sheet) and a hidden `<companions-probe>` in `<html>` that
   reads the phone's safe areas. `destroy()` removes both.
 
+### Pages they can't work with
+
+When something on a page keeps them from being drawn, they get out of its way. A start that fails takes
+away all it had put there, and `start()`'s promise says why. After a frame that fails the page gets its
+clicks where they stand, until the next good one. After 30 that failed (about a second), without as many
+good ones in a row in between, they leave the page as with `destroy()`, with one line in the console that
+has the first error. They don't come back by themselves; `start()` tries again.
+
+Known limits:
+
+- A form, image, embed or iframe whose name is something of the document that the script needs hides it:
+  `createElement`, `addEventListener`, `querySelector`, `createRange`, `elementsFromPoint`, `nodeType`,
+  `defaultView`, `currentScript`, `scripts`, `readyState`, `activeElement`, `fonts`, `hidden` or
+  `visibilityState`. There are no companions on such a page, or they leave it, or what the name stands for
+  (keeping still in a hidden tab, say) doesn't work. Names of form fields do no harm.
+- A page that replaces the DOM's own methods with others (some old libraries) can stop them the same way.
+- What is in a closed shadow root is unknown to them, and an element that came from another document
+  can't be an opening spot (`spots`).
+- They know the first 5,000 elements that show within two screens above and below, and 512 levels of them. Hidden ones,
+  scripts and line breaks don't count among these, but after 20,000 of them they look no further either.
+- One text of tens of thousands of lines that keeps changing costs up to 50 ms a frame.
+
 ## As a module
 
 The source runs unbundled as ES modules, from a copy of this repository on any static server:
@@ -419,14 +457,16 @@ viewport.
 |---|---|
 | `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
 | `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
-| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. |
+| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. It looks into 512 levels of elements, as many as a page's HTML can have, and at no more than 5,000 elements that show and 20,000 that don't (hidden ones, scripts, line breaks), counted before anything else of theirs is read. What is out of reach above is skipped with all it holds, unless that comes down past its own box, as on a page with `body { height: 100% }`. |
+| `dom.js` | How the script reads a page's nodes: with the DOM's own getters and methods, taken from their prototypes once. In a form a field's name hides the form's property of that name (`<input name="children">`), and the document does the same with the names of forms and frames. Everything here that reads the page's own elements does it this way. |
+| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It has a limit of nodes for each look and never throws. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
 | `sheet.js` | The settings sheet: the shared menu (`ui/panel.js`) in a dialog, with its head: the Pause control, the language and close. |
 | `menu.js` | Where the sheet and its menu come from: `sheet.js` and `ui/` when unbundled; in the build, their own file next to the script (`build.mjs`), loaded when the visitor reaches for the settings (a pointer or a finger on the button or a `data-companions-settings` element, or the keyboard's focus there). |
 | `storage.js` | The visitor's choices under a prefix, with a fallback to memory. |
-| `clock.js` | The 30-frames-a-second clock. |
+| `clock.js` | The 30-frames-a-second clock, and what happens when frames fail (`guardFrames`): the page gets its clicks at once, and a fault that stays ends the companions. |
 | `languages.js` | Where the languages' texts come from (the runtime's `languages.load`): `i18n/<code>.json` when unbundled; in the build, the language's own file next to the script (`build.mjs`). |
 | `designs.js` | Where the companions come from: the list of them all (ids, names and groups) and a loader (the runtime's `catalog` and `load`). Fetched from the repo when unbundled; in the build, each companion's own file next to the script (`build.mjs`). |
 | `build.mjs`, `package.json`, `package-lock.json` | The release build (esbuild, pinned). |
@@ -461,10 +501,9 @@ it made itself (it leaves a `.companions-build` file in it).
 The script's first line names it. The bundle holds only this repository's code: esbuild is a build
 tool, and nothing of another package goes in.
 
-The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: only companions
-people make in the app use these fields. The build puts empty functions in its place, and stops when a companion it packs
-has one of them. When the website can show companions people made, that module has to come with them (`WITHOUT_CARE` in
-`build.mjs`).
+The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
+use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
+with one of them brings the code along. When the website can show companions people made, it has to bring it for them too.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 120 kB gzip
@@ -478,7 +517,9 @@ that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
 
 ### Checks
 
-They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found).
+They need Node 22 or newer and Chrome (set `CHROME` to its path if it isn't found). On a Mac they take the test Chrome
+(`npx playwright install chromium`) when there is one: while a hidden run of your own Chrome is open, a click on its icon
+opens nothing.
 
 ```sh
 node web/check.mjs                           # builds, then checks the embed under a strict CSP
@@ -486,6 +527,9 @@ node web/check.mjs --no-build --shots <dir>  # with the file already built; scre
 node web/check-world.mjs                     # the page world on every fixture page
 node web/check-world.mjs --only article,sticky --out <dir>
 node web/check-world.mjs --only glyphs       # companions on headings and line ends change no pixel of the text
+node web/check-world.mjs --only redraw       # lines the page draws anew are kept, with whoever is on them
+node web/check-world.mjs --only forms        # forms whose fields are named like the DOM's own properties
+node web/check-world.mjs --only tall         # far down a page whose body is only as high as the window
 node web/test/floor.mjs                      # time covering text or controls, and on the bottom edge (3 minutes)
 node web/test/floor.mjs --still --only portfolio   # the same in Still, on one page
 node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,portfolio   # with fliers
@@ -493,22 +537,35 @@ node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,p
 
 `check.mjs` drives the test pages with real mouse, touch and key input: clicks on and next to
 companions, the settings sheet, a hidden tab, 30 frames a second, reduced motion, blocked storage,
-phones, a second copy of the script, `destroy()` and `reset()`, `hold()` and `asleep`. Still runs on
+phones, a second copy of the script, `destroy()` and `reset()`, `hold()` and `asleep`. On pages the script
+can't work with, from the start or from later on, the page's own button under a companion gets its click and
+nothing of the script is left; a single bad frame is got over. Still runs on
 the blog, docs and portfolio fixtures at 1280×800, 1440×900 and on a phone while the check scrolls
 through the page and back: nothing under a companion may be a word, a field or a control's icon
 (every third frame), and positions may only stay, ride along with the page or change while out of
 sight (every frame); then switching Moving and Still, and letting go of one in Still.
-`check-world.mjs` checks what the page world finds and leaves out on 16 fixture pages, desktop and
+`check-world.mjs` checks what the page world finds and leaves out on 17 fixture pages, desktop and
 phone, and lets the companions live on each for a while; on the glyphs page it puts 17 companions
 on headings and line ends set in many fonts and checks that no pixel of the text changes, at 1x and
-2x (`--only glyphs` runs just that). Both serve every file with a strict Content-Security-Policy and
+2x (`--only glyphs` runs just that). On the redraw page it draws parts of the page anew and changes
+texts while companions sit there, walk along or are on their way (`test/redraw.js`): the same lines
+are there at once, before the next discovery, and nobody falls; an equal element on the other side of
+one that stayed is another one, a form whose fields are named `parentNode` and `isEqualNode` changes nothing, and
+lists of 3,000 and 20,000 rows are drawn anew. The timing page has a poem of 3,000 lines and a text too long
+to be known whole. Far down a long article the places are the same when its body, or a box around it all, is only as
+high as the window. The forms page (`test/forms.js`) has a booking form with fields named
+`children`, `parentElement`, `contains` and the like, with companions on its lines, fields and buttons; then a form gets every
+name there is on a node or the document, first for a field and then for itself, and the page world has to find the same as
+with a harmless one. `node web/test/redraw-cost.mjs` measures what the page world costs per
+frame on pages that redraw much. Both serve every file with a strict Content-Security-Policy and
 fail on any console error or policy violation. In a restricted test runner only,
 `COMPANIONS_NO_SANDBOX=1` starts Chrome without its sandbox.
 
 To look at a page yourself, build, then run `python tools/serve.py` and open
 <http://127.0.0.1:8765/web/demo/>, or a fixture with the page world drawn over it, like
 <http://127.0.0.1:8765/web/test/world/article.html?debug>. The fixtures' test host also takes
-`?companions=clawd,chrome`, `?size=4` and `?still` (they stay where they are put).
+`?companions=clawd,chrome`, `?size=4`, `?still` (they stay where they are put) and `?ride` (they wait
+on a spot that scrolls out).
 
 ### Releases and GitHub Pages
 

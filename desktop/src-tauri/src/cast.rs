@@ -280,18 +280,17 @@ pub fn saved_with(before: Option<&str>, id: &str, place: usize) -> String {
 
 /// Who is on screen at start, from the saved list (`saved`): the default cast when nothing
 /// was saved or it can't be read; ids listed twice are kept once, and ids that aren't companions
-/// (any more) are skipped when the list of companions (`known`) is there (the saved list keeps
+/// (any more), or can't be on screen, are skipped (`known`; the saved list keeps
 /// them: `saved_after`). With none of them left it is the default cast again, but an empty list, or
 /// one that ends with `null`, stays empty: everyone was taken off screen.
-pub fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
+pub fn restore(saved: Option<&str>, known: impl Fn(&str) -> bool) -> Vec<String> {
     let default = || DEFAULT_CAST.iter().map(|id| id.to_string()).collect::<Vec<_>>();
     let Some(list) = saved.and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(text).ok()) else {
         return default();
     };
     let mut ids: Vec<String> = Vec::new();
     for id in list.iter().filter_map(|v| v.as_str()) {
-        let companion = known.is_none_or(|k| k.iter().any(|x| x == id));
-        if companion && !ids.iter().any(|x| x == id) {
+        if known(id) && !ids.iter().any(|x| x == id) {
             ids.push(id.to_string());
         }
     }
@@ -386,6 +385,11 @@ mod tests {
 
     fn cast(spec: &str, monitors: &[Monitor]) -> Cast {
         Cast::new(&lists(spec), monitors, WANDER_EVERY, Instant::now(), &mut Rng::new(7))
+    }
+
+    /// `restore` with the list of all companions there are, or without one: then none is filtered.
+    fn restore(saved: Option<&str>, known: Option<&[String]>) -> Vec<String> {
+        super::restore(saved, |id| known.is_none_or(|list| list.iter().any(|x| x == id)))
     }
 
     fn sorted(mut v: Vec<String>) -> Vec<String> {

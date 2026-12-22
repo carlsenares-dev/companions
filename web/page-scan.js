@@ -6,6 +6,8 @@
 // box, the page), so a companion can hop between the lines and headings of one group; boxes,
 // images, controls and search fields own themselves. z follows the page: higher up is above, a
 // child is above its parent, sticky and fixed bars are above everything.
+//
+// `dom` is how the page's nodes are read (dom.js): never el.children and the like, which a form's fields can hide.
 
 const SKIP = new Set(['script', 'style', 'noscript', 'template', 'head', 'link', 'meta', 'title', 'br', 'wbr',
   'option', 'optgroup', 'datalist', 'map', 'area', 'track', 'source', 'param']);
@@ -16,6 +18,9 @@ const EDITOR = '.CodeMirror, .cm-editor, .monaco-editor, .ace_editor, [role=text
 const BUTTON_INPUTS = new Set(['button', 'submit', 'reset', 'image']);
 const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', '']);
 const INLINE = /^(inline|ruby)/;   // display values laid out on the parent's lines
+const DEEP = 512;                  // levels of elements looked into. A page's HTML has no more (browsers stop there); a script can nest thousands, too many to walk down
+const HIDDEN = 20000;              // elements a discovery passes by because nothing of them shows (hidden ones, scripts, line breaks). A page can have more
+                                   // of these than of the others, and they cost little: they don't use up the budget of those that show
 
 // ---------- colors: is this box visible against what is behind it? ----------
 function parseColor(text) {
@@ -31,10 +36,10 @@ const over = (top, under) => {
 const differs = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) >= 18;
 
 // The background of the page itself: the root's, else the body's (CSS propagates it), else white.
-function pageBackground(doc, win) {
-  for (const el of [doc.documentElement, doc.body]) {
+function pageBackground(doc, dom) {
+  for (const el of [dom.documentElement(doc), dom.body(doc)]) {
     if (!el) continue;
-    const c = parseColor(win.getComputedStyle(el).backgroundColor);
+    const c = parseColor(dom.style(el).backgroundColor);
     if (c && c[3] > 0.5) return over(c, [255, 255, 255, 1]);
   }
   return [255, 255, 255, 1];
@@ -68,83 +73,110 @@ const clear = cs => {
 // background, else that of what holds it (out of a shadow tree too), down to the page's own, with
 // see-through backgrounds mixed over what's behind them. Null where a picture, an image or a
 // gradient shows, or a color it can't read.
-export function backgroundAt(el, win) {
+export function backgroundAt(el, doc, dom) {
   const layers = [];
-  for (let n = el; n?.nodeType === 1; n = n.parentElement || n.getRootNode().host) {
-    const cs = win.getComputedStyle(n), c = parseColor(cs.backgroundColor);
-    if (MEDIA.has(n.localName) || cs.backgroundImage !== 'none' || !c) return null;
+  for (let n = el, up = 0; n && up < DEEP; n = dom.parentElement(n) || dom.host(dom.getRootNode(n)), up++) {
+    const cs = dom.style(n), c = parseColor(cs.backgroundColor);
+    if (MEDIA.has(dom.localName(n)) || cs.backgroundImage !== 'none' || !c) return null;
     if (c[3] > 0.04) layers.push(c);
     if (c[3] >= 0.99) break;
   }
-  let color = layers.at(-1)?.[3] >= 0.99 ? layers.pop() : pageBackground(el.ownerDocument, win);
+  let color = layers.at(-1)?.[3] >= 0.99 ? layers.pop() : pageBackground(doc, dom);
   while (layers.length) color = over(layers.pop(), color);
   return '#' + color.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-export function seeThrough(el, win) {
-  if (MEDIA.has(el.localName) || isControl(el) || isEditor(el)) return false;
-  const cs = win.getComputedStyle(el);
+export function seeThrough(el, dom) {
+  if (MEDIA.has(dom.localName(el)) || isControl(el, dom) || isEditor(el, dom)) return false;
+  const cs = dom.style(el);
   if (parseFloat(cs.opacity) < 0.05) return true;
   if (!clear(cs)) return false;
-  for (const node of el.childNodes) if (node.nodeType === 3 && /\S/.test(node.data)) return false;
+  for (let n = dom.firstChild(el); n; n = dom.nextSibling(n)) if (dom.nodeType(n) === 3 && /\S/.test(dom.nodeValue(n))) return false;
   for (const pseudo of ['::before', '::after']) {
-    const p = win.getComputedStyle(el, pseudo);
+    const p = dom.style(el, pseudo);
     if (p.content !== 'none' && p.content !== 'normal' && (p.content !== '""' || !clear(p))) return false;
   }
   return true;
 }
 
 // ---------- what an element is ----------
-function isEditor(el) {
-  return el.isContentEditable || el.localName === 'textarea' || el.matches(EDITOR);
+function isEditor(el, dom) {
+  return dom.editable(el) || dom.localName(el) === 'textarea' || dom.matches(el, EDITOR);
 }
-function isSearch(el, inSearch) {
-  if (el.getAttribute('role') === 'searchbox') return true;
-  if (el.localName !== 'input') return false;
-  const type = (el.getAttribute('type') || '').toLowerCase();
+const roleOf = (el, dom) => dom.getAttribute(el, 'role');
+const typeOf = (el, dom) => (dom.getAttribute(el, 'type') || '').toLowerCase();
+function isSearch(el, inSearch, dom) {
+  if (roleOf(el, dom) === 'searchbox') return true;
+  if (dom.localName(el) !== 'input') return false;
+  const type = typeOf(el, dom);
   return type === 'search' || (inSearch && TEXT_INPUTS.has(type));
 }
-function isControl(el) {
-  const name = el.localName;
-  if (name === 'button' || name === 'select' || el.getAttribute('role') === 'button') return true;
+function isControl(el, dom) {
+  const name = dom.localName(el);
+  if (name === 'button' || name === 'select' || roleOf(el, dom) === 'button') return true;
   return name === 'input';
 }
-const buttonLike = el => el.localName === 'button' || el.localName === 'select' || el.getAttribute('role') === 'button'
-  || (el.localName === 'input' && BUTTON_INPUTS.has((el.getAttribute('type') || '').toLowerCase()));
-const isHeading = el => /^h[1-6]$/.test(el.localName) || el.getAttribute('role') === 'heading';
-// A link styled as a button: its text is its label, not a line to sit at the end of.
-const buttonish = (el, cs, look, rect) => el.localName === 'a' && rect.height >= 18 && rect.height <= 64
+const buttonInput = (el, dom) => roleOf(el, dom) === 'button' || BUTTON_INPUTS.has(typeOf(el, dom));   // (of an <input>)
+const isHeading = (el, dom) => /^h[1-6]$/.test(dom.localName(el)) || roleOf(el, dom) === 'heading';
+// A link styled as a button: its text is its label, not a line to sit at the end of. (A link has no fields.)
+const buttonish = (el, name, cs, look, rect) => name === 'a' && rect.height >= 18 && rect.height <= 64
   && (look.shows || /^inline-(block|flex|grid)$/.test(cs.display)) && !el.querySelector('h1,h2,h3,h4,h5,h6,p,li,img,picture,video');
 
+// Whether anything of an element (with this style) is to be seen and looked into: it isn't hidden, nor left out by the page.
+const isShown = (el, cs, dom) => cs.display !== 'none' && dom.getAttribute(el, 'aria-hidden') !== 'true' && !dom.hasAttribute(el, 'data-companions-ignore')
+  && !(parseFloat(cs.opacity) < 0.05) && cs.contentVisibility !== 'hidden';
+
 // The text that belongs to this block's own lines: its text nodes and plain inline elements,
-// not atomic inline boxes (badges, buttons) or controls.
-function ownText(node, win) {
-  if (node.nodeType === 3) return /\S/.test(node.data);
-  if (node.nodeType !== 1 || SKIP.has(node.localName) || isControl(node) || isEditor(node)) return false;
-  if (node.getAttribute('aria-hidden') === 'true') return false;
-  const cs = win.getComputedStyle(node);
+// not atomic inline boxes (badges, buttons) or controls. (Nor what lies too deep in such elements, or past `left.most`.)
+function ownText(node, dom, left, depth = 0) {
+  const type = dom.nodeType(node);
+  if (type === 3) return /\S/.test(dom.nodeValue(node));
+  if (type !== 1 || depth > DEEP || SKIP.has(dom.localName(node)) || (depth && --left.most < 0) || isControl(node, dom) || isEditor(node, dom)) return false;
+  if (dom.getAttribute(node, 'aria-hidden') === 'true') return false;
+  const cs = dom.style(node);
   if (cs.display !== 'inline' || cs.visibility !== 'visible') return false;
-  for (const child of node.childNodes) if (ownText(child, win)) return true;
+  for (let n = dom.firstChild(node); n; n = dom.nextSibling(n)) if (ownText(n, dom, left, depth + 1)) return true;
   return false;
 }
 
-// Children as the page renders them: an open shadow root replaces the light children, a slot
-// shows what is assigned to it.
-function renderedChildren(el) {
-  if (el.shadowRoot) return [...el.shadowRoot.children];
-  if (el.localName === 'slot') {
-    const assigned = el.assignedElements({ flatten: true });
-    return assigned.length ? assigned : [...el.children];
+// Runs of the block's own inline children, split by block children: [first, last] node pairs. No more than `most` elements
+// that show and `hidden` others are looked at (a list can have tens of thousands); `cut` on the runs: there is more, so
+// where the last one ends isn't known. The others go into `unseen`, so that nobody has to read their style again.
+export function textRuns(el, dom, most = Infinity, hidden = HIDDEN, unseen = null) {
+  const runs = [], left = { most, hidden };
+  let first = null, last = null, text = false;
+  const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
+  for (let node = dom.firstChild(el); node; node = dom.nextSibling(node)) {
+    const type = dom.nodeType(node);
+    if (type === 1) {
+      if (SKIP.has(dom.localName(node))) continue;
+      const cs = dom.style(node), { display } = cs, shown = isShown(node, cs, dom);
+      if (!shown) unseen?.add(node);
+      if (--left[shown ? 'most' : 'hidden'] < 0) { runs.cut = true; break; }
+      if (display === 'none') continue;
+      if (!INLINE.test(display) && display !== 'contents') { close(); continue; }
+    } else if (type !== 3) continue;
+    first ??= node; last = node;
+    if (!text && ownText(node, dom, left)) text = true;
   }
-  return [...el.children];
+  close();
+  return runs;
+}
+
+// Children as the page renders them, one after the other: an open shadow root replaces the light children, a slot
+// shows what is assigned to it, text too. (A slot has no fields; one inside SVG or MathML is none.)
+function* renderedChildren(el, dom) {
+  const assigned = dom.localName(el) === 'slot' && el.assignedNodes?.({ flatten: true });
+  if (assigned?.length) { yield* assigned; return; }
+  for (let n = dom.firstChild(dom.shadowRoot(el) || el); n; n = dom.nextSibling(n)) yield n;
 }
 
 // ---------- the walk ----------
 // band: { top, bottom } in client coordinates; whole subtrees outside it are skipped.
-export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, view }) {
-  const owners = [], blocks = [], items = [], shadowRoots = new Set();
-  let visited = 0, truncated = false;
-  const body = root.nodeType === 9 ? (doc.body || doc.documentElement) : root;
+export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, view }) {
+  const owners = [], blocks = [], items = [], shadowRoots = new Set(), unseen = new Set();
+  let visited = 1, passed = 0, truncated = false;   // elements looked into, against the budget, and those passed by because nothing of them shows
+  const html = dom.documentElement(doc), body = root === doc ? dom.body(doc) || html : root;
   const vw = view.width, vh = view.height;
 
   function addItem(rec) { rec.index = items.length; items.push(rec); return rec; }
@@ -168,17 +200,21 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.3], [0.75, 0.7]]) {
       const x = Math.min(vw - 1, Math.max(0, rect.left + fx * rect.width)), y = Math.min(vh - 1, Math.max(0, rect.top + fy * rect.height));
       const top = doc.elementsFromPoint(x, y).find(outside);
-      if (top && (top === el || el.contains(top))) return false;
+      if (top && (top === el || dom.contains(el, top))) return false;
     }
     return true;
   }
 
-  function visit(el, cs, c) {
-    if (++visited > budget) { truncated = true; return; }
-    const name = el.localName;
-    const rect = el.getBoundingClientRect();
+  // Whether what an element above the band holds comes down to it, past its own box: all of a page does with body { height: 100% }.
+  // (What clips its inside doesn't let it; what the body says of that is about the window.)
+  const reaches = (el, cs, rect) => (el === body || cs.overflowY === 'visible') && rect.top + dom.scrollHeight(el) >= band.top;
+
+  function visit(el, cs, c, depth) {
+    if (depth > DEEP) return;
+    const name = dom.localName(el);
+    const rect = dom.getBoundingClientRect(el);
     const pos = cs.position, fixedHere = pos === 'fixed', stickyHere = pos === 'sticky';
-    if (!fixedHere && !stickyHere && c.layer === 0 && rect.height > 0 && (rect.bottom < band.top || rect.top > band.bottom)) return;
+    if (!fixedHere && !stickyHere && c.layer === 0 && rect.height > 0 && (rect.top > band.bottom || (rect.bottom < band.top && !reaches(el, cs, rect)))) return;
     if ((fixedHere || stickyHere) && c.layer === 0 && behind(el, cs, rect)) return;   // a backdrop or decoration, not a bar
     if (fixedHere || stickyHere) {
       c = { ...c, layer: fixedHere ? 2 : Math.max(c.layer, 1), layerRoot: el, ctx: el,
@@ -188,16 +224,16 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
     const big = rect.width >= 48 && rect.height >= 20;
 
     // Leaves: editors and text fields, search fields, controls, media. Nothing inside them counts.
-    if (isEditor(el) || (name === 'input' && !isSearch(el, c.inSearch) && !buttonLike(el))) {
+    if (isEditor(el, dom) || (name === 'input' && !isSearch(el, c.inSearch, dom) && !buttonInput(el, dom))) {
       if (shown && rect.width > 2 && rect.height > 2) addOwner(el, 'control', c, rect);
       return;
     }
-    if (isSearch(el, c.inSearch)) {
+    if (isSearch(el, c.inSearch, dom)) {
       if (shown && big) addOwner(el, 'search', c, rect, { edge: { weight: 4 }, dir: cs.direction,
         radius: radiusOf(cs, rect), input: name === 'input' ? el : null });
       return;
     }
-    if (isControl(el)) {
+    if (isControl(el, dom)) {
       if (shown && rect.width > 2 && rect.height > 2) {
         addOwner(el, 'control', c, rect, { edge: rect.width >= 56 && rect.height >= 24 ? { weight: 1.2 } : null, radius: radiusOf(cs, rect) });
       }
@@ -211,25 +247,25 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
     }
 
     const look = boxLook(cs, c.behind);
-    if (shown && buttonish(el, cs, look, rect)) {
+    if (shown && buttonish(el, name, cs, look, rect)) {
       addOwner(el, 'control', c, rect, { edge: rect.width >= 56 && rect.height >= 24 ? { weight: 1.2 } : null, radius: radiusOf(cs, rect) });
       return;
     }
     let next = { ...c, behind: look.behind };
-    if (el.getAttribute('role') === 'search' || name === 'search') next.inSearch = true;
+    const role = roleOf(el, dom);
+    if (role === 'search' || name === 'search') next.inSearch = true;
     const clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || /paint|strict|content/.test(cs.contain);
-    if (clips && el !== body && el !== doc.documentElement) {
+    if (clips && el !== body && el !== html) {
       if (rect.width <= 2 || rect.height <= 2) return;                  // visually hidden text (sr-only)
       // Its inside is cut to its box; only a box that scrolls moves its inside on its own.
       next = { ...next, clips: [...next.clips, el], ctx: /auto|scroll|overlay/.test(cs.overflowX + cs.overflowY) ? el : next.ctx };
     }
 
     // A box, a hint, a bar, a scroll box or a sectioning element gets an owner of its own.
-    const hint = el.hasAttribute('data-companions-surface');
+    const hint = dom.hasAttribute(el, 'data-companions-surface');
     const box = shown && (hint || (look.shows && big && el !== body) || (c.layerRoot === el && look.opaque && big));
-    const role = el.getAttribute('role');
     const group = el === body || GROUPS.has(name) || NAV_ROLES.has(role) || role === 'dialog'
-      || c.layerRoot === el || (clips && el !== doc.documentElement);
+      || c.layerRoot === el || (clips && el !== html);
     let owner = null;
     if (box) {
       const area = rect.width * rect.height, background = !hint && c.layer === 0 && (rect.height > 0.6 * vh || area > 0.4 * vw * vh);
@@ -246,7 +282,7 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
     if (name === 'pre') next.code = true;                              // code is read line by line: no seats in it
     // Text: a block with lines of its own.
     if (shown && !next.code && !INLINE.test(cs.display) && cs.display !== 'contents') {
-      const runs = textRuns(el);
+      const runs = textRuns(el, dom, budget - visited, HIDDEN - passed, unseen);
       if (runs.length) addBlock(el, cs, next, rect, runs, false);
     }
     // A nav bar or toolbar without a box: companions stand on its row of links.
@@ -254,48 +290,30 @@ export function scanPage({ root, doc, win, exclude, idOf, band, budget = 5000, v
       addBlock(el, cs, next, rect, [[null, null]], true);
     }
 
-    if (el.shadowRoot && !shadowRoots.has(el.shadowRoot)) shadowRoots.add(el.shadowRoot);
-    for (const child of renderedChildren(el)) {
-      if (SKIP.has(child.localName) || exclude.has(child) || child.hasAttribute('data-companions-ignore')) continue;
-      if (child.getAttribute('aria-hidden') === 'true') continue;
-      const ccs = win.getComputedStyle(child);
-      if (ccs.display === 'none' || parseFloat(ccs.opacity) < 0.05 || ccs.contentVisibility === 'hidden') continue;
-      visit(child, ccs, next);
+    const shadow = dom.shadowRoot(el);
+    if (shadow) shadowRoots.add(shadow);
+    for (const child of renderedChildren(el, dom)) {
+      if (dom.nodeType(child) !== 1) continue;
+      const ccs = unseen.has(child) || SKIP.has(dom.localName(child)) || exclude.has(child) ? null : dom.style(child), shown = ccs && isShown(child, ccs, dom);
+      if (shown ? ++visited > budget : ++passed > HIDDEN) truncated = true;
+      if (truncated) return;
+      if (shown) visit(child, ccs, next, depth + 1);
       if (truncated) return;
     }
   }
 
-  // Runs of the block's own inline children, split by block children: [first, last] node pairs.
-  function textRuns(el) {
-    const runs = [];
-    let first = null, last = null, text = false;
-    const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
-    for (const node of el.childNodes) {
-      if (node.nodeType === 1) {
-        if (SKIP.has(node.localName)) continue;
-        const display = win.getComputedStyle(node).display;
-        if (display === 'none') continue;
-        if (!INLINE.test(display) && display !== 'contents') { close(); continue; }
-      } else if (node.nodeType !== 3) continue;
-      first ??= node; last = node;
-      if (!text && ownText(node, win)) text = true;
-    }
-    close();
-    return runs;
-  }
-
   function addBlock(el, cs, c, rect, runs, nav) {
     const fs = parseFloat(cs.fontSize) || 16;
-    const heading = nav || isHeading(el) || (fs >= 22 && rect.height < fs * 3.2);
+    const heading = nav || isHeading(el, dom) || (fs >= 22 && rect.height < fs * 3.2);
     blocks.push(addItem({ el, id: idOf(el), owner: c.group, runs, nav, heading, ends: !nav, fs,
       scale: Math.max(2, Math.min(8, Math.round(fs / 4.6))), dir: cs.direction, rect,
       ctx: c.ctx, clips: c.clips, anc: c.anc, frame: c.frame, scope: c.frame, layer: c.layer, near: true, covered: false, lines: null }));
   }
 
   const start = { owner: null, group: null, frame: null, layer: 0, layerRoot: null, ctx: null, clips: [], anc: new Set(),
-    behind: pageBackground(doc, win), inSearch: false };
-  const rootCs = win.getComputedStyle(body);
-  if (rootCs.display !== 'none') visit(body, rootCs, start);
+    behind: pageBackground(doc, dom), inSearch: false };
+  const rootCs = dom.style(body);
+  if (rootCs.display !== 'none') visit(body, rootCs, start, 0);
   overlays(owners, items);
   stack(owners);
   return { owners, blocks, items, shadowRoots, truncated, visited };

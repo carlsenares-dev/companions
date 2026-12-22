@@ -1,12 +1,10 @@
 // What only two fields of a design's body need: "fit": "careful" (a drawing resized without losing its
-// thin lines) and "hanging" (parts that hang from it and swing). None of the companions here uses them,
+// thin lines) and "hanging" (parts that hang from it and swing). Few of the companions here use them,
 // companions people make can. rig.js calls what's exported here; where a design has neither field that
 // is one early return.
 //
 // The website's script goes without all this: web/build.mjs puts empty functions in place of this module
-// (WITHOUT_CARE) and stops when a companion it packs has one of the fields (carefulFields). Once the
-// website can show companions people made, take that stand-in and that check out of the build (this adds
-// some 2.7 kB of gzip to the script).
+// (WITHOUT_CARE), and the file of a companion with one of the fields (carefulFields) brings it along.
 
 import { clamp } from './core.js';
 

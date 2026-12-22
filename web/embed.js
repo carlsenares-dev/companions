@@ -25,11 +25,13 @@ import { GROUP_ORDER } from '../ui/content.js';
 import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
 import { loadLanguage } from './languages.js';
-import { frameClock } from './clock.js';
+import { report } from '../runtime/clock.js';
+import { frameClock, guardFrames } from './clock.js';
 import { namespaced, forget, prefixOf } from './storage.js';
 import { createOverlay } from './overlay.js';
 import { loadMenu } from './menu.js';
 import { createPageWorld } from './page-world.js';
+import { reading } from './dom.js';
 import { createStill } from './still.js';
 
 export const VERSION = '0.1.0';
@@ -135,7 +137,8 @@ function embedWorld(world, { corner, typing }) {
       out = { ...s, floor };
       return out;
     },
-    subscribe: changed => world.subscribe(changed),
+    // (What goes wrong in a look the page's changes bring is left to the next frame, which looks itself: guardFrames.)
+    subscribe: changed => world.subscribe(() => { try { changed(); } catch { /* there */ } }),
     clearFloor: scale => world.clearFloor(scale),
     colorAt: (x, y) => world.colorAt(x, y),
     destroy: () => world.destroy(),
@@ -147,8 +150,8 @@ const holdStill = on => { holdSkins(on); holdIdle(on); };
 
 // A field the visitor types in (not a button, a box to tick or our own settings sheet).
 const NOT_TYPING = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
-const typesIn = node => node instanceof Element && !node.matches('companions-overlay')
-  && (node.isContentEditable || node.matches('textarea') || (node.matches('input') && !NOT_TYPING.has(node.type)));
+const typesIn = (node, dom) => node instanceof Element && !dom.matches(node, 'companions-overlay')
+  && (dom.editable(node) || dom.matches(node, 'textarea') || (dom.matches(node, 'input') && !NOT_TYPING.has(node.type)));
 
 function install() {
   const events = new Map();
@@ -166,7 +169,25 @@ function install() {
     return current;
   };
 
+  // `undo`: takes away again what a start put on the page, the last first. All of it goes at once, whatever goes wrong in
+  // one of them, and it's over when the slowest is (the runtime waits for what everyone is doing).
+  async function takeAway(undo) {
+    const ended = await Promise.allSettled(undo.splice(0).reverse().map(async off => off()));
+    for (const { reason } of ended) if (reason) report(reason);
+  }
+  // A start that fails on its way leaves nothing behind.
   async function boot(options) {
+    const undo = [];
+    try { return await build(options, undo); }
+    catch (e) { await takeAway(undo); throw e; }
+  }
+  // The page can't be worked with: the companions leave it, and come back only when it calls start().
+  function leave(error) {
+    console.error('Companions have left this page: something in it keeps them from being drawn.', error);
+    destroy();
+  }
+
+  async function build(options, undo) {
     if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
     const prefix = prefixOf(options.storage), store = namespaced('localStorage', prefix), visit = namespaced('sessionStorage', prefix);
     // Every companion is listed; only those on screen load now (their designs and moves), the others
@@ -183,42 +204,43 @@ function install() {
     let typing = false, regions = [], sheet = null, menu = null, sheetWanted = false, gone = false;
     const holds = new Set();
     const listeners = new AbortController(), signal = listeners.signal;
+    const showRegions = list => { regions = list; overlay.setRegions(regions); emit('hitRegions', regions); };
+    // (Without a good frame nobody knows where they are: the pointer is the page's again.)
+    const frames = guardFrames(frameClock(30), { missed: () => showRegions([]), over: leave });
 
     const overlay = createOverlay({ nonce: options.nonce, button: options.settingsButton !== false,
       nameOf: id => names.get(id) || id, onOpen: opener => openSettings(opener) });
+    undo.push(() => overlay.destroy());
     const pageWorld = createPageWorld({ exclude: [overlay.host], riders: scroll === 'ride' ? () => onScreen.flatMap(me =>
       [me.anchor, me.dest].filter(Boolean).flatMap(spot => [spot.ledge.id, baseOf(spot).id])) : null });
+    undo.push(() => pageWorld.destroy());
     const initialSpots = startingSpots(phone ? options.phone?.spots ?? options.spots : options.spots, pageWorld, new Set(names.keys()));
     const world = embedWorld(pageWorld, { corner: overlay.corner, typing: () => typing });
     // Still (still.js) places companions itself wherever the runtime would move them on its own.
     const still = createStill({ on: () => motion === 'still', ride: scroll === 'ride' });
+    undo.push(() => { still.destroy(); holdStill(false); });
     holdStill(motion !== 'moving');
     // The language: 'auto' (unless the visitor chose one in the sheet) takes the page's own first
     // (the option or data-language, else <html lang>), then the browser's. Each language's texts
     // are a file of their own, loaded only when it's the one in use.
     const languages = { load: loadLanguage,
       preferred: () => [options.language, document.documentElement.lang, ...(navigator.languages || [])].filter(Boolean) };
-    let runtime;
-    try {
-      // Newcomers start on the page's own spots (the floor only when there are none); in Still
-      // without the puff and the hop.
-      runtime = await createRuntime({
-        canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frameClock(30), languages,
-        input: createBrowserInput({ target: overlay.host }),
-        options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
-          alive: motion === 'moving', startOn: 'surfaces', place: still.place },
-      });
-    } catch (e) {
-      holdStill(false); world.destroy(); overlay.destroy();
-      throw e;
-    }
+    // Newcomers start on the page's own spots (the floor only when there are none); in Still
+    // without the puff and the hop.
+    const runtime = await createRuntime({
+      canvas: overlay.canvas, designs, catalog: list, load, world, storage: store, clock: frames.clock, languages,
+      input: createBrowserInput({ target: overlay.host }),
+      options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
+        alive: motion === 'moving', startOn: 'surfaces', place: still.place },
+    });
+    undo.push(() => runtime.destroy(), () => { gone = true; listeners.abort(); sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
 
     // Drawing and actions run unless something holds them: a hidden tab, the page (pause()),
     // or the visitor's Hidden.
     const pauseFor = (reason, on) => {
       if (on) holds.add(reason); else holds.delete(reason);
-      if (holds.size) runtime.pause(); else runtime.resume();
+      try { if (holds.size) runtime.pause(); else runtime.resume(); } catch (e) { leave(e); }
     };
     const applyAlive = () => {
       const alive = motion === 'moving' && !typing;
@@ -304,8 +326,8 @@ function install() {
       if (me) paintPortrait(overlay.portrait, me, { room: 2 });
       else runtime.ready(faceOf([...names.keys()]), { moves: false }).catch(e => console.error(e));
     };
-    let size = runtime.getOptions().size;
-    const offs = [
+    let size = runtime.getOptions().size, hits = [];
+    undo.push(
       runtime.on('click', detail => emit('click', detail)),
       runtime.on('change', change => {
         // The runtime keeps the levels and who's on screen; the size is kept here.
@@ -314,13 +336,14 @@ function install() {
         emit('change', change);
         if (change.type !== 'options') paintOpener();          // last: a face that can't be drawn keeps nobody from hearing of it
       }),
-      runtime.on('hitRegions', list => { regions = list.map(regionOf); overlay.setRegions(regions); emit('hitRegions', regions); }),
-      runtime.on('frame', now => {
+      runtime.on('hitRegions', list => { hits = list; }),
+      runtime.on('frame', now => frames.drawn(() => {
+        showRegions(hits.map(regionOf));
         for (const me of kept) if (!ours(me)) kept.delete(me);   // something else moved it: the hold is over
         still.frame(now);
         emit('frame', now);
-      }),
-    ];
+      })),
+    );
     paintOpener();
 
     // Still brings back companions that lost their spot once the page has stopped scrolling.
@@ -329,8 +352,10 @@ function install() {
     globalThis.visualViewport?.addEventListener('resize', () => still.scrolled(), { passive: true, signal });
     document.addEventListener('visibilitychange', () => pauseFor('tab', document.visibilityState === 'hidden'), { signal });
     // Any element with data-companions-settings opens the sheet, including ones added later.
+    const dom = reading(document);                      // (a form's fields can hide its own properties)
+    const openerAt = node => (dom.nodeType(node) === 1 ? dom.closest(node, '[data-companions-settings]') : null);
     document.addEventListener('click', e => {
-      const opener = e.target.closest?.('[data-companions-settings]');
+      const opener = openerAt(e.target);
       if (!opener) return;
       e.preventDefault();
       openSettings(opener);
@@ -344,7 +369,7 @@ function install() {
     const reach = () => { menuPart().catch(() => { /* said when it's opened */ }); };
     for (const type of ['pointerover', 'pointerdown', 'focusin']) {
       overlay.opener?.addEventListener(type, reach, { signal, passive: true });
-      document.addEventListener(type, e => { if (e.target.closest?.('[data-companions-settings]')) reach(); }, { signal, passive: true });
+      document.addEventListener(type, e => { if (openerAt(e.target)) reach(); }, { signal, passive: true });
     }
     function openSheet(opener) {
       sheetWanted = true;
@@ -362,9 +387,9 @@ function install() {
     // On a phone they keep still while the visitor types (the keyboard takes half the screen).
     if (phone) {
       const setTyping = on => { if (typing !== on) { typing = on; applyAlive(); } };
-      document.addEventListener('focusin', e => setTyping(typesIn(e.target)), { signal });
-      document.addEventListener('focusout', e => setTyping(typesIn(e.relatedTarget)), { signal });
-      setTyping(typesIn(document.activeElement));
+      document.addEventListener('focusin', e => setTyping(typesIn(e.target, dom)), { signal });
+      document.addEventListener('focusout', e => setTyping(typesIn(e.relatedTarget, dom)), { signal });
+      setTyping(typesIn(document.activeElement, dom));
     }
 
     overlay.setHidden(motion === 'hidden');
@@ -381,14 +406,7 @@ function install() {
       get regions() { return regions; },
       setMotion, pauseFor, keep, wave, showMe,
       openSheet, closeSheet,
-      async destroy() {
-        gone = true;
-        listeners.abort();
-        sheet?.destroy();
-        for (const off of offs) off();
-        await runtime.destroy();
-        still.destroy(); world.destroy(); overlay.destroy(); holdStill(false);
-      },
+      destroy: () => takeAway(undo),
     };
   }
 

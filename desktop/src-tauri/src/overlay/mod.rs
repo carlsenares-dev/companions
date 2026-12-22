@@ -1348,8 +1348,9 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     let shared = &parts.overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
+    transfer::let_go(shared, &mut st, &[label.to_string()]);
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, drag, hint, offer, power, shows, .. } = &mut *st;
+    let State { overlays: list, cast, hint, offer, power, shows, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
@@ -1360,9 +1361,6 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     o.feed_seen = None;
     o.feed_out = false;
     o.world = snapshot.as_deref().and_then(|s| desktop::world_for(o, s));
-    if drag.as_ref().is_some_and(|d| d.involves(&o.label)) {
-        *drag = None;
-    }
     // Show me's it was playing are over (they answer false: their senders go).
     shows.retain(|_, (label, _)| *label != o.label);
     let companions = cast.on(&o.monitor.id);
@@ -1679,6 +1677,12 @@ mod tests {
     fn save(parts: &Parts<'_>, text: &str) {
         made::save(parts, MADE, text, parts.made.now(MADE).rev).unwrap();
     }
+    fn remove(parts: &Parts<'_>) {
+        made::delete(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
+    fn bring_back(parts: &Parts<'_>) {
+        made::restore(parts, MADE, parts.made.now(MADE).rev).unwrap();
+    }
     const BLUE: &str = r#"{"color":"blue"}"#;
     const GREEN: &str = r#"{"color":"green"}"#;
 
@@ -1709,9 +1713,9 @@ mod tests {
 
         save(parts, &whole(blue, "2")); // another note, the same design
         save(parts, &whole(green, "2"));
-        made::delete(parts, id).unwrap();
+        made::delete(parts, id, 4).unwrap();
         assert!(overlays.cast().is_empty());
-        made::restore(parts, id).unwrap();
+        made::restore(parts, id, 5).unwrap();
 
         // 1 saved, 2 on screen, 3 and 4 saved again, 5 deleted, 6 off the screen, 7 back, 8 on screen again.
         let saved = |rev: u64, text: String| json!({ "type": "madeSaved", "id": id, "rev": rev, "text": text });
@@ -1817,14 +1821,14 @@ mod tests {
                 overlays.shared.lock().cast.get(MADE).map(|m| m.monitor.clone())
             };
             let old = asked();
-            made::delete(parts, MADE).unwrap();
+            remove(parts);
             assert_eq!(answer(old), None);
             // Back before the answer came: it is where it appeared, and only there.
             let old = {
-                made::restore(parts, MADE).unwrap();
+                bring_back(parts);
                 let old = asked();
-                made::delete(parts, MADE).unwrap();
-                made::restore(parts, MADE).unwrap();
+                remove(parts);
+                bring_back(parts);
                 old
             };
             let new = asked();
@@ -1851,6 +1855,41 @@ mod tests {
             assert!(st.drag.is_some(), "only the overlay that shows it knows, and only of that one");
             transfer::captured(shared, &mut st, "overlay-1", false, Some("bit".into()));
             assert!(st.drag.is_none());
+        });
+    }
+
+    #[test]
+    fn a_companion_held_over_another_monitor_is_let_go_there_when_the_page_it_was_grabbed_on_is_gone() {
+        with_two_overlays("stranded", |parts| {
+            let shared = &parts.overlays.shared;
+            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
+            let (_, first) = attached(parts, "overlay-0");
+            let (_, second) = attached(parts, "overlay-1");
+            let hold = |press: &str, host: &str| {
+                let mut st = shared.lock();
+                st.pointer = Some(Pointer { x: 2000, y: 300, pressed: true });
+                st.drag = Some(transfer::Drag { id: "bit".into(), press: press.into(), host: host.into() });
+            };
+            let let_go = [json!({ "type": "pointerUp", "x": 80.0, "y": 300.0 })];
+            // Grabbed on the first monitor, carried to the second: then the first one's page starts anew.
+            hold("overlay-0", "overlay-1");
+            let (_, first_anew) = attached(parts, "overlay-0");
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]), let_go);
+            // Or its monitor is gone; one of another monitor changes nothing.
+            hold("overlay-0", "overlay-1");
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-7".into()]);
+            assert!(shared.lock().drag.is_some());
+            transfer::let_go(shared, &mut shared.lock(), &["overlay-0".into()]);
+            assert!(shared.lock().drag.is_none());
+            assert_eq!(only(&second, &["pointerUp"]).len(), 2);
+            // Held where it was grabbed: that page is gone, and there is nobody else to tell.
+            hold("overlay-1", "overlay-1");
+            let _ = attached(parts, "overlay-1");
+            assert!(shared.lock().drag.is_none());
+            for page in [&first, &first_anew] {
+                assert!(only(page, &["pointerUp"]).is_empty());
+            }
         });
     }
 

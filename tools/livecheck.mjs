@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { findBrowser } from '../web/test/browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budget = Number(process.argv[2] || 180000), mode = process.argv[3] || 'natural';
@@ -66,7 +67,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'companions-live-'));
-const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chrome = findBrowser();
 const page = mode === 'contract' ? '/tools/check-runtime.html' : '/preview/?timer';
 // (English, whatever this computer's languages: the same page in every check.)
 const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',

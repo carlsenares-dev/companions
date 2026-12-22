@@ -1,7 +1,8 @@
 # Runs started by hand (Actions > Long random runs > Run workflow). Three kinds:
 #
-# random (without any choice): trips by sky window, moves cut short at any moment (tools/soak/), and people's own
-# companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs).
+# random (without any choice): trips by sky window, moves cut short at any moment, web pages that scroll and change
+# under whoever is on the way (tools/soak/), and people's own companions, changed by several pages at once that hear of
+# it in any order (tools/made-contract-outside.test.mjs).
 # They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
 # plays the same runs, so another one each time finds more.
 #
@@ -74,6 +75,8 @@ jobs:
             run: node tools/soak/interrupt.mjs --for 540 --seed "$SEED" --sample 12
           - name: Everyone left alone
             run: CHROME="$(command -v google-chrome)" node tools/soak/alone.mjs --for 540 --seed "$SEED"
+          - name: The website, scrolled at random
+            run: CHROME="$(command -v google-chrome)" node tools/soak/scroll.mjs --for 540 --seed "$SEED"
           # (Each number has 1000 seeds of its own: 7 plays 7001 to 8000.)
           - name: Own companions, any host
             run: MADE_HOST=model MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
