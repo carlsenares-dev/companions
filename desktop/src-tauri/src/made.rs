@@ -733,7 +733,7 @@ impl Made {
             Found::Good(there) => {
                 self.room_for(id, bytes, Some(there.text.len() as u64))?;
                 // Somebody else left it there without a design. The page that saves can't have seen what is in it.
-                if false && there.no_design && !file.no_design {
+                if there.no_design && !file.no_design {
                     self.keep_aside(id, "it has no design")?;
                 }
             }

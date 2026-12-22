@@ -205,9 +205,12 @@ impl Draft {
     fn new(kind: Kind, mark: usize) -> Self {
         let bytes = match kind {
             Kind::Companion => {
-                format!(r#"{{"format":"companion","version":1,"note":"draft {mark}"}}"#)
+                // (Every other one has a design.)
+                let design = ["", r#""design":{},"#][mark % 2];
+                format!(r#"{{"format":"companion","version":1,{design}"note":"draft {mark}"}}"#)
                     .into_bytes()
             }
+
             Kind::Skin => {
                 format!(r#"{{"format":"companion-skin","version":1,"note":"draft {mark}"}}"#)
                     .into_bytes()
@@ -250,6 +253,11 @@ impl Draft {
 
     fn text(&self) -> &str {
         std::str::from_utf8(self.bytes.as_deref().unwrap()).unwrap()
+    }
+
+    /// A companion no page can show: a save that is more than that keeps it aside.
+    fn no_design(&self) -> bool {
+        self.kind == Kind::Companion && !self.text().contains(r#""design":{"#)
     }
 
     fn same(&self, other: &Self) -> bool {
@@ -546,10 +554,12 @@ impl Model {
         };
         match edit {
             Edit::Save(_) => {
-                if let Some(damaged) = live.filter(|draft| draft.kind == Kind::Damaged) {
-                    self.quarantine(id, damaged);
-                }
                 let draft = save.unwrap();
+                if let Some(aside) = live.filter(|was| {
+                    was.kind == Kind::Damaged || (was.no_design() && !draft.no_design())
+                }) {
+                    self.quarantine(id, aside);
+                }
                 assert_eq!(text.as_deref(), Some(draft.text()));
                 if draft.kind != Kind::Companion {
                     self.screen.remove(id);
@@ -946,13 +956,14 @@ fn envelope_forms_keep_or_quarantine_the_original_bytes() {
         }
     }
 
-    let target = id(cases.len());
-    made.save(&target, COMPANION, 0, |_| {}).unwrap();
-    for (bytes, result) in cases {
+    let count = cases.len();
+    for (slot, (bytes, result)) in cases.into_iter().enumerate() {
         let Ok(text) = std::str::from_utf8(&bytes) else {
             continue;
         };
-        let on = made.now(&target).rev;
+        let target = id(count + slot);
+        let on = made.save(&target, SKIN, 0, |_| {}).unwrap().rev;
+        expected.insert(name(&target, false), Some(SKIN.as_bytes().to_vec()));
         let answer = made.save(&target, text, on, |change| {
             assert!(result.is_empty(), "refused text announced: {change:?}");
         });
@@ -973,7 +984,9 @@ fn envelope_forms_keep_or_quarantine_the_original_bytes() {
         same_files(&folder, &expected);
     }
     let reopened = folder.open();
-    assert_eq!(reopened.now(&target).text, made.now(&target).text);
+    for slot in 0..count * 2 {
+        assert_eq!(reopened.now(&id(slot)).text, made.now(&id(slot)).text);
+    }
     same_files(&folder, &expected);
 }
 
