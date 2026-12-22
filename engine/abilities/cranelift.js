@@ -9,8 +9,6 @@ import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { dust } from './homes.js';
-import { painted } from './anybody.js';
-import { topAt } from './ontop.js';
 
 const LIFT = 22;                 // how high over the higher end it's carried, its pixels
 const SPEED = 46;                // its pixels per second
@@ -30,17 +28,14 @@ YYYYY
 const HANG = 7;                  // from the cable's end to the roof it holds, its pixels
 
 export default {
-  label: 'Lifted by a crane',
+  label: 'Moves house by crane',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
     if (!end) return;
     const tall = () => (me.shapes.normal.bh + me.shapes.normal.leg) * me.s;
-    // How far under its highest point the hook takes hold: a painted one may be lower in its middle (a long dog's back).
-    let dip = 0;
-    const roofOf = () => me.y - tall() - (HANG - 1 - dip) * me.s;
     const crane = { kind: 'crane', owner: me, x: me.x, y: -10 * s, held: false, drawFront(now) {
-      const q = crane.held ? { x: me.x, y: roofOf() } : crane, w = Math.max(1, Math.round(s * 0.4));
+      const q = crane.held ? { x: me.x, y: me.y - tall() - (HANG - 1) * me.s } : crane, w = Math.max(1, Math.round(s * 0.4));
       env.ctx.fillStyle = '#5A6069';
       env.ctx.fillRect(Math.round(q.x + s / 2 - w / 2), -2, w, Math.max(0, Math.round(q.y) + 4));
       blit(BLOCK, q.x, q.y, s, now, null);
@@ -50,16 +45,12 @@ export default {
     try {
       // It waves it in, and down comes the hook.
       p.eyes = 'up'; p.armR = 'up';
-      const roof = roofOf(), top = Math.min(-10 * s, roof - 30 * s);
-      await animate(620, g, t => {
-        const back = painted(me) && topAt(me, 0);
-        if (back) dip = (back.y - me.y + tall()) / s;
-        crane.x = me.x; crane.y = lerp(top, roof + dip * s, easeOut(t)); p.armR = Math.floor(t * 6) % 2 ? 'side' : 'up';
-      });
+      const roof = me.y - tall() - (HANG - 1) * s, top = Math.min(-10 * s, roof - 30 * s);
+      await animate(620, g, t => { crane.x = me.x; crane.y = lerp(top, roof, easeOut(t)); p.armR = Math.floor(t * 6) % 2 ? 'side' : 'up'; });
       p.armR = 'side';
       crane.held = true;
       pulse(me, 'stretch');
-      fx.burst(me.x, me.y - tall() + dip * s, s, ['#FFFFFF', '#FFE38A'], 5, 6, 0, 220);
+      fx.burst(me.x, me.y - tall(), s, ['#FFFFFF', '#FFE38A'], 5, 6, 0, 220);
       await wait(200, g);
       // Up, over and down, swinging, its legs paddling.
       Object.assign(p, { legs: 'kick', armL: 0.9, armR: 0.9, eyes: 'wide' });
@@ -89,7 +80,7 @@ export default {
       // Down with a bump. The hook lets go, and up it goes.
       pulse(me, 'squash');
       dust(me);
-      Object.assign(crane, { held: false, x: me.x, y: roofOf() });
+      Object.assign(crane, { held: false, x: me.x, y: me.y - tall() - (HANG - 1) * s });
       await wait(160, g);
       const y1 = crane.y, up = Math.min(-10 * s, y1 - 30 * s);
       p.eyes = 'up'; p.armR = 'up';

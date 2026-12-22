@@ -65,7 +65,7 @@ export function headsOf(me) {
 export function cellPoint(me, cell) {
   const body = me.design.body, side = me.view === 'side' && !!body.side, v = me.pose.variant;
   if (body.fit === 'careful') return pointIn(me, cell);                       // (the rig knows which look that is, a form too)
-  return pointIn(me, cell, (side && ((v && body.side.variants?.[v]?.art) || body.side.art)) || (v && body.variants?.[v]?.art) || body.art);
+  return pointIn(me, cell, (side && (body.side.variants?.[v]?.art || body.side.art)) || body.variants?.[v]?.art || body.art);
 }
 
 // Where each head's top-left is in the drawing it's drawn with now (its look's, if it has its own).

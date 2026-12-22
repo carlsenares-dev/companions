@@ -144,6 +144,8 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { breadLine } from '../../engine/abilities/crumbs.js';
+import { courting } from '../../engine/abilities/cooing.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1456,6 +1458,21 @@ const STRIPS = [
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
+  // Coo, a city pigeon (abilities/headbob.js, metroline.js, crumbs.js, cooing.js, nothingthere.js, fromabove.js, fluffup.js).
+  { ...ACT, id: 'pigeon-bread', title: 'Coo and a friend with a roll', S: 3, w: 150, h: 54, frames: 30, wrap: 5, start: ['floor', 100], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'She stares until the friend drops a crumb. That is the mistake: down come the others. The friend lets go of the roll, it is gone, and then nothing at all sends every one of them up in the air.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 72] }] })),
+    run: (g, w, [friend]) => breadLine([g, friend]) },
+  { ...ACT, id: 'pigeon-coo', title: 'Coo bows to a friend', S: 4, w: 72, h: 52, frames: 24, wrap: 6, start: ['floor', 14], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'Her neck puffed out and shimmering in every color, she bows, coos and turns round. In the end the friend bows back, to be polite, and nobody has ever done that.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `To\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
+    run: (g, w, [friend]) => courting([g, friend]) },
+  { ...ACT, id: 'pigeon-metro', title: 'Coo takes the metro', S: 3, w: 130, h: 76, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['pigeon'],
+    about: 'A line draws itself across the screen as on the map, the carriage rolls in, and she looks out of the window all the way. On a longer trip it stops in the middle, where she looks out and decides that this is not it.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(blockSpot(0, 100, w), g, 'metroline') },
+  { ...ACT, id: 'pigeon-steps', title: 'Coo walks', S: 5, w: 44, h: 26, frames: 16, wrap: 8, ms: 1700, start: ['floor', 10], cast: ['pigeon'],
+    about: 'Her head darts ahead, stays where it is while the rest of her walks after it, and darts ahead again.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(floorSpot(34, w), g, 'walk') },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
