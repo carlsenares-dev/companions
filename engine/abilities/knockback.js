@@ -8,8 +8,7 @@ export const IMPACT = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
 
 // Knocked flying `dir`-wards: it leaves the ground and tumbles through the air in an arc, `far`
 // and `high` (its pixels), and it's beaten where it comes down. In a duel this throws the other one
-// about (fights.js) until it lands: the blow that sends it off counts, coming down isn't another one. It may be
-// started and awaited later: cut short before that, it just stops.
+// about (fights.js) until it lands. It may be started and awaited later: cut short before that, it just stops.
 export function knockFlying(...args) {
   const flight = fly(...args);
   flight.catch(() => {});
@@ -28,5 +27,5 @@ async function fly(g, mite, dir, { far = 18, high = 12, ms = 700 } = {}) {
     mite.hit = t < 0.3 ? 1 : 0;
   });
   mite.y = y0;
-  if (mite.foe) mite.down(); else killMite(mite);
+  killMite(mite);
 }

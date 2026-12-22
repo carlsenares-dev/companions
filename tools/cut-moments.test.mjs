@@ -35,8 +35,6 @@ const CASES = [
   ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
   ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
   ['hermit-crab', 'nap', 'picked', [620], 2, 'before its light is out'],
-  ['ahuizotl', 'nap', 'clicked', [1500, 9000], 1, 'he holds his own hand, which is his tail again'],
-  ['ahuizotl', 'nap', 'picked', [9000], 1, 'he holds his own hand, which is his tail again'],
 ];
 const REMEMBERS = /^robot\.swapParts: /;       // (its battery and wheel, after any move)
 

@@ -10,6 +10,7 @@ import { clockNow } from '../clock.js';
 import { tick, wait, clamp, lerp, rand } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { blit } from '../pixels.js';
+import { spanOf } from '../companion.js';
 import { props } from '../stage.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
@@ -60,12 +61,15 @@ export default {
     let little = tight ? Math.max(0.5, Math.round(s / 2 - 0.5)) : Math.max(1, Math.round(s / 2));
     // All four go in a row on its surface: smaller ones where that's too short for them, and near an end the row
     // moves over as a whole.
-    const gap = () => (painted(me) ? little : 2 * s), long = () => N * bw * little + (N - 1) * gap();
+    // (Somebody painted counts with its arms: how far it's drawn to each side of its middle.)
+    const own = painted(me), [left, right] = own ? spanOf(me) : [-bw / 2, bw / 2];
+    const gap = () => (own ? little : 2 * s), step = () => (right - left) * little + gap(), long = () => N * step() - gap();
     while (long() > q.x2 - q.x1 && little > 0.25) little = little > 1 ? little - 1 : little / 2;
-    const w = bw * little, h = bh * little, over = clamp(0, q.x1 + long() / 2 - me.x, q.x2 - long() / 2 - me.x);
+    const w = bw * little, h = bh * little, ends = (N - 1) / 2 * step();
+    const over = clamp(0, q.x1 + ends - left * little - me.x, q.x2 - ends - right * little - me.x);
     // Places relative to where it stands: the stack (two on two, as it was) and the row.
     const stack = i => ({ x: (i % 2 ? 1 : -1) * w / 2, y: i < 2 ? h : 0 });
-    const row = i => ({ x: (i - (N - 1) / 2) * (w + gap()) + over, y: 0 });
+    const row = i => ({ x: (i - (N - 1) / 2) * step() + over, y: 0 });
     // Each one's hops: down and out into the row (the top two first), a ripple twice, and back.
     const minis = Array.from({ length: N }, (_, i) => {
       const a = stack(i), b = row([0, 3, 1, 2][i]), hops = [];

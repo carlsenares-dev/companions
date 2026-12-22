@@ -26,12 +26,13 @@ use tauri::Manager;
 
 #[cfg(not(target_os = "macos"))]
 use crate::identity::Identity;
+use crate::texts::{self, Text};
 
-/// What the switch is called on this system.
+/// What the switch is called on this system, in the tray's menu as in the settings window.
 #[cfg(not(target_os = "macos"))]
-pub const LABEL: &str = "Start with Windows";
+pub const LABEL: Text = texts::START_WITH_WINDOWS;
 #[cfg(target_os = "macos")]
-pub const LABEL: &str = "Open at login";
+pub const LABEL: Text = texts::OPEN_AT_LOGIN;
 
 pub struct Autostart {
     launcher: Result<AutoLaunch, String>,

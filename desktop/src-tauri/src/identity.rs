@@ -120,6 +120,59 @@ fn which(_identifier: &str) -> Kind {
     }
 }
 
+/// Where the installer writes down the folder it put the app into, under the current user's
+/// `Software` (Tauri's template: publisher and product name), and reads where an update goes.
+#[cfg_attr(not(windows), allow(dead_code))]
+const REGISTERED: &str = r"Software\Ares Empire\Companions";
+
+/// Whether an update would go where this copy is. On Windows the installer goes by the registry, so a
+/// copy of the installed folder elsewhere would replace the installed app and not itself. Only asked for
+/// updates from the test address (`updater.rs`): an installed copy mustn't depend on it.
+#[cfg(windows)]
+pub fn is_registered() -> bool {
+    let exe = std::env::current_exe().ok();
+    let folder = exe.as_deref().and_then(std::path::Path::parent);
+    registered_folder().zip(folder).is_some_and(|(registered, folder)| is_same_folder(&registered, folder))
+}
+/// (macOS: the update takes the place of the bundle that runs.)
+#[cfg(not(windows))]
+pub fn is_registered() -> bool {
+    true
+}
+
+#[cfg(windows)]
+fn registered_folder() -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+
+    use ::windows::core::{HSTRING, PCWSTR};
+    use ::windows::Win32::Foundation::ERROR_SUCCESS;
+    use ::windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+
+    let mut text = [0u16; 1024];
+    let mut bytes = std::mem::size_of_val(&text) as u32;
+    // SAFETY: the strings end with a zero and outlive the call, and the buffer is as big as said. (It
+    // always writes a zero at the end.)
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(REGISTERED),
+            PCWSTR::null(),
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    };
+    let end = text.iter().position(|c| *c == 0)?;
+    (read == ERROR_SUCCESS && end > 0).then(|| std::ffi::OsString::from_wide(&text[..end]).into())
+}
+
+/// The same folder, however it is written.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_same_folder(one: &std::path::Path, other: &std::path::Path) -> bool {
+    std::fs::canonicalize(one).is_ok_and(|one| std::fs::canonicalize(other).is_ok_and(|other| one == other))
+}
+
 /// macOS: see the top of this file.
 #[cfg(target_os = "macos")]
 fn which(identifier: &str) -> Kind {
@@ -204,9 +257,20 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_is_the_same_however_it_is_written_and_one_that_isnt_there_is_none() {
+        let temp = std::env::temp_dir();
+        assert!(is_same_folder(&temp, &temp.join(".")));
+        assert!(!is_same_folder(&temp, temp.parent().unwrap()));
+        let gone = temp.join("companions-no-such-folder");
+        assert!(!is_same_folder(&gone, &gone));
+    }
+
+    #[test]
     fn the_shipped_configuration_is_the_release_identity() {
         let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert_eq!(conf["identifier"], "io.github.ares-empire.companions", "installed copies keep their settings folder");
         assert_eq!(conf["productName"], "Companions", "and their Start with Windows value");
+        let registered = format!(r"Software\{}\{}", conf["bundle"]["publisher"].as_str().unwrap(), conf["productName"].as_str().unwrap());
+        assert_eq!(REGISTERED, registered, "where the installer writes its folder");
     }
 }

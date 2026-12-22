@@ -100,6 +100,9 @@ public static class LiveWindows {
                 open[f.Handle.ToInt64()] = f;
                 return Told(f);
             }
+            case "hasKeyboard":
+                if (f == null) break;
+                return new Dictionary<string, object> { { "keyboard", GetForegroundWindow() == f.Handle } };
             case "place":
                 if (f == null) break;
                 Place(f, c);

@@ -167,7 +167,8 @@ async function walk(ledge, toX, g, { stayTurned = false, style = walkStyle(g.me.
     await wait(200, g);
     p.legs = 'walk'; p.stride = 0;
   }
-  const ball = rolls && isRound(me), radius = (ball ? me.shape.bh : (me.target.bw + me.target.bh) / 2) * me.s / 2;
+  // (By its own size: as it sets off it may still be squashed from a landing, or side-on.)
+  const ball = rolls && isRound(me), size = me.shapes.normal, radius = (ball ? size.bh : (size.bw + size.bh) / 2) * me.s / 2;
   let last = clockNow(), legT = 0, legB = false;
   while (Math.abs(goal - dx) > 0.5) {
     await tick(g);

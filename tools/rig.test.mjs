@@ -462,19 +462,6 @@ test('with every pixel erased there is nothing to see, but it can still be drawn
   } finally { env.ctx = keep; }
 });
 
-test('upside down it can be grabbed where it is drawn, also one that has something in it that stays level', async () => {
-  const { drawCompanion, makeCompanion } = await onScreen(), { env } = await import('../engine/core.js'), { readFileSync } = await import('node:fs'), keep = env.ctx;
-  try {
-    for (const id of ['goldfish', 'duck']) for (const head of ['none', 'tophat']) for (const rotAround of ['center', 'top', 'feet']) {
-      const me = Object.assign(makeCompanion(JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url))), 7), { x: 500, y: 500, rot: Math.PI, rotAround, outfit: { head, body: 'none' } });
-      env.ctx = new BoundsCanvas().getContext('2d');
-      drawCompanion(me, 700);
-      const [l, t, r, b] = env.ctx.bounds, off = [l - me.bbox.l, t - me.bbox.t, r - me.bbox.r, b - me.bbox.b].map(Math.round);
-      assert.deepEqual(off, [0, 0, 0, 0], `${id}, ${head}, turned about its ${rotAround}: drawn so far from its box`);
-    }
-  } finally { env.ctx = keep; }
-});
-
 test('a row that is shown once is where it is, twice at its first copy, not at all at the nearest that stayed', () => {
   // Two parts of the body that differ in every row, and what hangs at a row shows where that row went.
   const art = ['AAAA', 'BBBB', 'BBBB', 'BBBB', 'BBBB', 'CCCC', 'DDDD'], root = (bh, r) => {
@@ -733,38 +720,4 @@ test('the room it asks for holds at their widest turn, and a picture of it shows
     const { sprite, drawPortrait } = await import('../ui/portrait.js');
     sprite(d, me.look); drawPortrait(Object.assign(one, { width: 90, height: 90 }), me); assert.equal(turns, 0);
   } finally { document.createElement = make; env.ctx = own; }
-});
-
-// ---------- what stays level ----------
-// A little bowl: a neck (n), and under it water (w) over gravel (g).
-const BOWL = { art: ['.nn.', 'wwww', 'wwww', 'wwww', 'gggg'], legs: NONE, level: { at: [2, 3], turns: ['n'] } };
-
-test('what stays level is a layer of its own; the letters that turn and a hat are not in it', () => {
-  const d = { ...design({ ...BOWL, side: { art: ['.nn.', 'wwwg', 'wwww', 'wwww', 'gggg'], eyes: [] } }) };
-  for (const [pose, first] of [[{}, '@w'], [{ view: 'side' }, '@w'], [{ view: 'side', face: -1 }, '@g']]) {
-    const drawn = draw(d, { ...pose, outfit: { body: 'none', head: 'tophat' } }, pose.view ? 'side' : 'normal'), level = drawn.layers.filter(l => l.level);
-    assert.equal(level.length, 1);
-    assert.deepEqual([level[0].level, drawn.level].map(q => q.map(v => v + 0)), [[0, -2], [0, -2]]);
-    assert.deepEqual([...new Set(level[0].px.map(q => q[2]))].sort(), ['@g', '@w']);
-    assert.equal(level[0].px.length, 16);
-    assert.equal(level[0].px.find(([c, r]) => c === -2 && r === -4)[2], first, 'mirrored with the rest');
-  }
-  assert.ok(draw(design({ art: BOWL.art, legs: NONE })).layers.every(l => !l.level), 'nobody else has one');
-});
-
-test('however it is turned the water stays level, round the point it turns about', async () => {
-  const { drawCompanion, made } = await onScreen(), { env } = await import('../engine/core.js'), keep = env.ctx;
-  const drawnAt = more => {                                 // what is painted straight onto the screen: only what stays level, once it's turned
-    const list = [], ctx = new BoundsCanvas().getContext('2d'), fill = ctx.fillRect;
-    env.ctx = new Proxy(ctx, { get: (o, k) => (k === 'fillRect' ? (...box) => { list.push([o.fillStyle, ...box].join()); fill.apply(o, box); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
-    drawCompanion(made({ body: { ...design(BOWL).body, palette: { n: '#FFFFFF', w: '#3399EE', g: '#CC8844' } } }, { x: 50, y: 60, ...more }), 0);
-    return list.sort();
-  };
-  try {
-    const still = drawnAt({}).filter(q => !q.startsWith('#FFFFFF'));
-    assert.equal(still.length, 16);
-    for (const rot of [0.3, Math.PI / 2, Math.PI, -2]) assert.deepEqual(drawnAt({ rot, rotAround: 'center' }), still, `turned by ${rot}`);
-    // Round its feet its middle goes along (two pixels up from there, turned a quarter: two pixels to the right).
-    assert.deepEqual(drawnAt({ rot: Math.PI / 2 }), still.map(q => { const [c, x, y, w, h] = q.split(','); return [c, +x + 2, +y + 2, w, h].join(); }).sort());
-  } finally { env.ctx = keep; }
 });

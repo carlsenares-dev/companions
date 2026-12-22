@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ACTIONS, airborne, possible } from '../../../engine/catalog.js';
 import { readMade, writeMade } from '../../../engine/made-file.js';
+import { OUTFITS, wardrobe } from '../../../engine/outfits.js';
 import { applyPlan } from '../../../engine/plans.js';
+import { SKINS, skinsFor } from '../../../engine/skins.js';
 import { encodePng, openSkin } from '../../../maker/skin/index.js';
 import { TEST_SKINS } from '../../../tools/skin/test-skins.mjs';
 import { looksOf } from '../../app/whereabouts.js';
@@ -34,6 +36,14 @@ export function castOf(designs) {
   if (players.length < 2 && others.length) players.push(others.shift());
   return { players: players.map(d => d.id), four: [...players, ...others].slice(0, 4).map(d => d.id),
     ways: players.flatMap(d => waysOf(d).map(key => ({ id: d.id, key }))) };
+}
+
+// The companion with the least on its page in the settings, apart from Bit, whose page is open there at the start:
+// the fewest skins of its own, hats and clothes, which are pictures there, and switches for what it does.
+export function smallOf(designs) {
+  const wears = (d, slot) => (d.outfits?.includes(slot) ? Object.keys(slot === 'body' ? wardrobe(d, slot) : OUTFITS[slot]).length : 0);
+  const size = d => skinsFor(d).filter(key => !SKINS[key]).length + wears(d, 'head') + wears(d, 'body') + ACTIONS.filter(a => possible(d, a.id)).length;
+  return designs.filter(d => d.id !== 'bit').reduce((least, d) => (size(d) < size(least) ? d : least));
 }
 
 // ---------- one a person makes ----------

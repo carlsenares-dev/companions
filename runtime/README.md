@@ -267,8 +267,7 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
 
 A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
 it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
-its way, in a wormhole or behind sky windows, comes out first; a way on which that takes longer shows it again itself
-(`goalOrShow` in `engine/travel.js`). A wall to lean on may be gone for a moment (a window being
+its way, in a wormhole or behind sky windows, comes out first. A wall to lean on may be gone for a moment (a window being
 resized): only the surface below it counts on the way there. `node --test tools/closed-window.test.mjs` checks it.
 
 ### When one fails

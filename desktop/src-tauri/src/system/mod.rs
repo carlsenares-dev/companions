@@ -230,6 +230,14 @@ pub struct Snapshot {
     pub web: Vec<WebWindow>,
 }
 
+impl Snapshot {
+    /// The window with the keyboard, when it fills its whole screen (`fullscreen`).
+    pub fn full_screen_in_use(&self) -> Option<u64> {
+        let front = self.windows.iter().find(|w| Some(w.id) == self.foreground)?;
+        self.monitors.iter().any(|m| self.fullscreen.contains(&m.id) && front.bounds.contains(&m.bounds)).then_some(front.id)
+    }
+}
+
 /// A window that shows web content (a browser, an app made with Electron, CEF or WebView2), told
 /// apart before anything in it is read. Its program's page can be switched on
 /// (`SpotRules::page_on`), and the app is listed in the settings once such a window was in front,

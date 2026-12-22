@@ -73,6 +73,24 @@ impl Place {
     }
 }
 
+/// Whether putting another bundle in this app's place (an update) takes an administrator's password:
+/// somebody else put it there, or its folder is somebody else's.
+pub fn replacing_needs_password() -> bool {
+    app_bundle().is_some_and(|bundle| !is_ours(&bundle))
+}
+
+/// Whether this person can move the bundle away: that takes the right to write in its folder and,
+/// since it gets another folder, in the bundle itself.
+fn is_ours(bundle: &Path) -> bool {
+    writable(bundle) && bundle.parent().is_some_and(writable)
+}
+
+pub fn writable(path: &Path) -> bool {
+    let Ok(c_path) = CString::new(path.as_os_str().as_bytes()) else { return false };
+    // SAFETY: a valid C string.
+    unsafe { libc::access(c_path.as_ptr(), libc::W_OK) == 0 }
+}
+
 /// The build output, never a copy anyone installed: a bundle in Tauri's `bundle/macos/` folder
 /// (wherever `CARGO_TARGET_DIR` points) or anywhere under a folder named `target`.
 pub fn is_build_output(bundle: &Path) -> bool {
@@ -162,6 +180,7 @@ fn volume_of(path: &Path) -> Option<(bool, PathBuf)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::macos::installing::Hands;
 
     #[test]
     fn only_an_executable_inside_an_app_bundle_has_one() {
@@ -194,6 +213,34 @@ mod tests {
         assert!(!inside("/Volumes/Companions/Companions.app"));
         assert!(!inside("/Users/me/Downloads/Companions.app"));
         assert!(!in_applications(Path::new("/Users/me/Applications/Companions.app"), None));
+    }
+
+    #[test]
+    fn an_app_somebody_else_put_there_needs_a_password() {
+        // SAFETY: it only returns a number.
+        if unsafe { libc::geteuid() } == 0 {
+            return; // (root can write everywhere)
+        }
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("companions-place-{}", std::process::id()));
+        let bundle = dir.join("Applications/Companions.app");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&bundle).unwrap();
+        std::fs::create_dir_all(dir.join("new")).unwrap();
+        let mode = |path: &Path, mode: u32| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+        // What the plugin does with the new bundle, which is in another folder.
+        let swaps = || crate::macos::installing::Mac.swap(&dir.join("new"), &bundle);
+        assert!(is_ours(&bundle) && swaps().is_ok());
+        mode(&bundle, 0o555);
+        assert!(!is_ours(&bundle), "somebody else's bundle in a folder that is everybody's");
+        assert_eq!(swaps().unwrap_err().kind(), std::io::ErrorKind::PermissionDenied, "the system sees it the same way");
+        mode(&bundle, 0o755);
+        mode(&dir.join("Applications"), 0o555);
+        assert!(!is_ours(&bundle), "somebody else's folder");
+        assert_eq!(swaps().unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+        mode(&dir.join("Applications"), 0o755);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!is_ours(&bundle), "it is gone");
     }
 
     #[test]
