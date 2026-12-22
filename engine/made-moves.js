@@ -39,10 +39,19 @@ export const MADE_MOVES = {
   scoot: { as: ['walk'], needs: { floats: false }, uses: { sized: true } },
   roll: { as: ['walk'], needs: { floats: false }, uses: { round: true } },
   none: { as: ['walk'], needs: { floats: true } },
+  dash: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  gambol: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  shamble: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  bloomwalk: { as: ['walk'], more: true, needs: { floats: false }, uses: { side: true } },
+  pointertrail: { as: ['walk'], more: true, needs: { floats: false } },
 
   // Small jumps, and ways to get far.
   leap: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sideLooks: ['leap'], sized: true }, ownSize: ['leap'] },
   bounce: { as: ['hop', 'travel'], needs: { floats: false }, uses: { side: true, sized: true } },
+  slowhop: { as: ['hop'], more: true, needs: { floats: false } },
+  squeak: { as: ['hop'], more: true, needs: { floats: false } },
+  slink: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
+  rubberband: { as: ['walk', 'hop'], more: true, needs: { floats: false }, uses: { side: true } },
   fly: { as: ['travel'], uses: { side: true } },
   teleport: { as: ['travel'] },
   burrow: { as: ['travel', 'attack'], needs: { floats: false } },
@@ -50,6 +59,13 @@ export const MADE_MOVES = {
   waft: { as: ['travel'], needs: { floats: true }, uses: { side: true } },
   swim: { as: ['travel'], needs: { floats: true } },
   driftdown: { as: ['travel'], down: true, needs: { floats: true }, uses: { side: true } },
+  scatter: { as: ['travel'], more: true },
+  bubble: { as: ['travel'], more: true },
+  rainbowslide: { as: ['travel'], more: true, uses: { side: true } },
+  shootingstar: { as: ['travel'], more: true, uses: { side: true } },
+  cranelift: { as: ['travel'], more: true },
+  lilypads: { as: ['travel'], more: true, needs: { floats: false }, uses: { side: true, sideLooks: ['leap'] }, ownSize: ['leap'] },
+  flowerlift: { as: ['travel'], more: true, down: true },
 
   // Asleep.
   bed: { as: ['sleep'] },
@@ -59,12 +75,6 @@ export const MADE_MOVES = {
   dig: { as: ['sleep'], uses: { looks: ['twitch'] } },
   dreamcloud: { as: ['sleep'], uses: { looks: ['curl', 'tuck'], sideLooks: ['curl'] } },
   hover: { as: ['sleep'], needs: { floats: true }, uses: { looks: ['doze'] } },
-  armchair: { as: ['sleep'], more: true, uses: { arms: 'block' } },
-  coinnap: { as: ['sleep'], more: true },
-  webhammock: { as: ['sleep'], more: true },
-  petalbed: { as: ['sleep'], more: true, uses: { looks: ['snug', 'pollen'] } },
-  moonnap: { as: ['sleep'], more: true },
-  boxnap: { as: ['sleep'], more: true, uses: { side: true, looks: ['snug'] } },
 
   // When a bug turns up.
   sword: { as: ['attack'], needs: { arms: true } },
@@ -73,17 +83,6 @@ export const MADE_MOVES = {
   bite: { as: ['attack'], uses: { side: true, sideLooks: ['bite'] }, ownSize: ['bite'] },
   timber: { as: ['attack'], needs: { floats: false } },
   sting: { as: ['attack'], needs: { floats: true }, uses: { side: true, looks: ['angry'], sideLooks: ['angry'] } },
-  triplefire: { as: ['attack'], more: true, uses: { side: true } },
-  stormcloud: { as: ['attack'], more: true, uses: { arms: 'block', side: true, items: ['weapon'] } },
-  bathwave: { as: ['attack'], more: true, uses: { side: true } },
-  giftwrap: { as: ['attack'], more: true, uses: { looks: ['cheer'] } },
-  bananapeel: { as: ['attack'], more: true, uses: { side: true } },
-  blownkiss: { as: ['attack'], more: true, uses: { arms: 'block', side: true } },
-
-  // With the person's pointer, while it's calm.
-  nekochase: { as: ['pointer'], more: true, uses: { arms: true } },
-  pointertag: { as: ['pointer'], more: true, uses: { arms: true } },
-  fetchball: { as: ['pointer'], more: true, uses: { side: true, marks: ['tail'] } },
 
   // Now and then, while it rests.
   peekaboo: { as: ['idle'], mood: 'funny' },

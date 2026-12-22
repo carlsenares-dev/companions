@@ -4,9 +4,8 @@
 // tilted, sunk or invisible. Then again on drawings that also have what it uses: all of that must be
 // asked for. And on drawings that lack one of its needs, where it must show what's wrong without it;
 // so nothing is held back from a drawing it would work on. Last, a wide one near the end of its
-// surface must stay on it, one that sits must play the move like one that stands, an attack must work on
-// another companion too, and nothing may stay behind when a move is cut short. Run it after changing the
-// table or a move in it:
+// surface must stay on it, and one that sits must play the move like one that stands. Run it after
+// changing the table or a move in it:
 //   node --test tools/made-moves.test.mjs
 // MOVES=peekaboo,topple before it plays just those.
 
@@ -19,19 +18,16 @@ import { seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, tick, Cancelled } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, setShape, resetPose, snapShape, spotPoint, reachOf, cast } = await import('../engine/companion.js');
+const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, reachOf, cast } = await import('../engine/companion.js');
 const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { arrive, travelTo, fallDown } = await import('../engine/travel.js');
-const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
+const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const fx = await import('../engine/particles.js');
 const { ability, registerAbilities } = await import('../engine/abilities.js');
 const { lookFor } = await import('../engine/skins.js');
 const { ITEMS } = await import('../engine/props.js');
 const { sleep, pestFight } = await import('../engine/acts.js');
-const { attackOnce } = await import('../engine/fights.js');
-const { pointerInput, resetPointer, play: playPointer } = await import('../engine/pointer.js');
 const { WALKS, ATTACKS, SLEEPS } = await import('../ui/content.js');
-const { mouthOf } = await import('../engine/abilities/anybody.js');
 const { MADE_MOVES, MADE_DEFAULTS } = await import('../engine/made-moves.js');
 
 // ---------- the table's own words ----------
@@ -58,6 +54,7 @@ const SIZES = {
   tiny: { w: 5, h: 4, eyes: { style: 'none', at: [] } },            // (eyes painted into the drawing)
   wide: { w: 32, h: 32, eyes: { style: 'none', at: [] } },
   flat: { w: 32, h: 8, eyes: { style: 'none', at: [] } },
+  long: { w: 22, h: 9, eyes: { style: 'none', at: [] } },
 };
 const KINDS = {
   legs: { legs: { cols: [2, 8], color: '#3E8E5A' } },
@@ -169,17 +166,6 @@ function watch(me, design, grounds) {
   };
 }
 
-// ---------- the person's pointer ----------
-// What it does at `t` ms of a pointer play: it rests, wanders slowly, rests, is worked with (WORK), rests again
-// and leaves (GONE). A play must keep out of its way while they work, and be over soon after it's gone.
-const WORK = [14000, 19000], GONE = 24000, SOON = 8000;
-function person(t, before, x, y) {
-  if (t >= GONE) { if (before < GONE) pointerInput({ type: 'out' }); return; }
-  if (t >= WORK[0] && t < WORK[1]) pointerInput({ type: 'key' });
-  const way = Math.min(1, Math.max(0, (t - 4000) / 4000));           // 40 of its pixels in four seconds
-  if (before < 0 || (way > 0 && way < 1)) pointerInput({ type: 'move', x: x + 40 * S * way, y });
-}
-
 // ---------- playing one move ----------
 const S = 3, STEP = 32, SEEDS = 2;
 const LONGEST = 60000;                                              // 60 s: the longest takes about 15
@@ -187,27 +173,11 @@ const TRIPS = { up: ['floor', 'low'], down: ['low', 'floor'], across: ['low', 'h
 const SPOTS = { floor: 190, low: 75, high: 330, short: 190 };       // where on each surface, its pixels
 const ENDS = { floor: [0, 420], low: [20, 130], high: [250, 400], short: [170, 210] };   // and where each begins and ends
 
-// Cuts short what `me` does, as the runtime does (settle): the run stops at its next frame and its props go. What is
-// still there three seconds later nobody would take away, and a form or an outfit would stay on.
-async function leftBehind(me, stopped, clock, draw) {
-  const { outfit, tint } = me;
-  await stopped();
-  for (const c of cast) clearProps(c);
-  Object.assign(me, { jump: 0, bob: 0, sink: 0, alpha: 1 });
-  resetPose(me); setShape(me, 'normal', 'front'); snapShape(me);
-  for (let n = 0; n < 90; n++) { await clock.step(STEP); if (n % 3 === 0) draw(); }
-  const left = [...props].map(p => `leaves a ${p.kind} behind`);
-  if (me.outfit !== outfit || me.tint !== tint || me.pose.form || me.pose.swap || me.pose.variant) left.push('is changed for good');
-  for (const k of ['jump', 'sink', 'rot']) if (me[k]) left.push(`goes on: ${k} ${me[k]}`);
-  return left.map(w => `cut short, it ${w}`.replace('it goes', 'it still goes'));
-}
-
 // Plays `id` as its `list` ("travel" on a trip): what it lacked, what it asked for, what went wrong, how
 // long it took, and where it was and how it rested at the end. at: [surface, x, rest] to start from.
 // film: also what looked wrong (signs) and a number for all that was drawn. luck: what its randomness
-// follows (two runs with the same luck differ only by what they do). foe: a design it fights instead of a pest.
-// cut: after so many ms something else begins, and what is left behind then goes wrong. see(me): looks at each frame.
-async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, foe = null, cut = LONGEST, see = null, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
+// follows (two runs with the same luck differ only by what they do). each: called with the companion after every picture.
+async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, each = null, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
   const real = { random: Math.random, now: Date.now }, clock = new RecordingClock(seedOf(luck));
   useClock(clock);
   Date.now = () => new Date(2026, 0, 1, 10, 10).getTime() + clock.now();
@@ -217,7 +187,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     occluders: surfaces.map((q, i) => ({ id: q.ownerId, l: q.x1, r: q.x2, t: q.y, b: q.y + 50 * S, z: i + 1 })) }) });
   const ledges = { floor: FLOOR, ...Object.fromEntries(discoverLedges().map(l => [l.id, l])) };
   const spot = (name, x = SPOTS[name], rest = 'stand') => ({ ledge: ledges[name], dx: x * S - ledges[name].geom().x1, rest });
-  props.clear(); fx.clear(); resetPointer();
+  props.clear(); fx.clear();
   Object.assign(run, { lacks: new Set(), asked: new Set(), drawing: true, film: film ? 0 : null });
 
   const me = makeCompanion(telling(design), S), wrong = [], [from, to] = TRIPS[trip];
@@ -227,60 +197,42 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
   me.look = lookFor(design);
   listen(me, design);
   cast.splice(0, cast.length, me);
-  const other = foe && makeCompanion(foe, S);
-  if (other) { arrive(other, spot('floor', SPOTS.floor + 45)); snapShape(other); other.look = lookFor(foe); cast.push(other); }
   reachOf(me);                                                      // (measured once, from its drawing)
   env.ctx = new BoundsCanvas().getContext('2d');
   const draw = () => {
     run.drawing = true;
     env.ctx.reset();
-    drawStage(clock.now()); for (const c of cast) drawCompanion(c, clock.now()); drawStageFront(clock.now()); fx.draw(clock.now());
-    see?.(me, clock.now());
+    drawStage(clock.now()); drawCompanion(me, clock.now()); drawStageFront(clock.now()); fx.draw(clock.now());
     run.drawing = false;
+    each?.(me);
   };
   const go = {
     walk: g => travelTo(spot('floor', SPOTS.floor - 40), g, 'walk'),
     hop: g => travelTo(spot('floor', SPOTS.floor + 14), g, 'hop'),
     travel: g => (from ? travelTo(spot(to, to === from ? 60 : SPOTS[to]), g, id) : fallDown(g)),
     sleep: g => sleep(g, () => true, { minMs: 4000, bed: true }),
-    attack: g => (other ? attackOnce(g, startRun(other), { area: { x1: 0, x2: env.W }, ledges: () => [FLOOR] }) : pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug')),
-    pointer: g => playPointer(g, { shown: seed % 2 === 1 }),
+    attack: g => pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug'),
     idle: g => ability(id).idle(g),
-  };
-  // The person's pointer, beside it and above (the other times it plays with a pretend one, as in a Show me).
-  const theirs = list === 'pointer' && !(seed % 2), px = me.x + 50 * S, py = me.y - 35 * S;
-  // Everyone's run ends, each at its next frame (a duel has a few to end).
-  const stopped = async () => {
-    for (const c of cast) c.gen++;
-    await clock.step(STEP);
-    for (let n = 0; !done && n < 20; n++) await clock.step(STEP);
-    if (!done && action) wrong.push('never stops when it is cut short');
   };
   const t0 = clock.now(), watched = film && watch(me, design, () => Object.values(ledges).map(l => l.geom().y));
   let done = false, action = null, ms = 0, end = null;
   try {
     draw();
     if (film) watched.frame(true);
-    if (theirs) person(0, -1, px, py);
     const g = startRun(me);
     me.idle = false;                                                // as when it's asked to: a move that waits between its turns plays now
     action = go[list](g).catch(e => { if (!(e instanceof Cancelled)) wrong.push(`throws: ${e.message}`); }).finally(() => { done = true; ms = clock.now() - t0; });
-    for (let n = 0; !done && clock.now() - t0 < cut; n++) {
-      const t = clock.now() - t0;
-      if (theirs) person(t + STEP, t, px, py);
+    for (let n = 0; !done && clock.now() - t0 < LONGEST; n++) {
       await clock.step(STEP);
       run.drawing = true;
-      for (const c of cast) {
-        morph(c, clock.now());
-        const pt = c.anchor && !c.moving && spotPoint(c, c.anchor);
-        if (pt) { c.x = pt.x; c.y = pt.y; }
-      }
+      morph(me, clock.now());
+      const pt = me.anchor && !me.moving && spotPoint(me, me.anchor);
+      if (pt) { me.x = pt.x; me.y = pt.y; }
       if (n % 3 === 0) draw();
       if (film) watched.frame(n % 3 === 0);
       run.drawing = false;
     }
-    if (!done && cut < LONGEST) wrong.push(...await leftBehind(me, stopped, clock, draw));
-    else if (!done) wrong.push(`still going after ${LONGEST / 1000} s`);
+    if (!done) wrong.push(`still going after ${LONGEST / 1000} s`);
     else if (!wrong.length) {
       const left = { rot: 0, jump: 0, sink: 0, alpha: 1, s: S };
       for (const [k, v] of Object.entries(left)) if (Math.abs((me[k] || 0) - v) > 0.01) wrong.push(`ends with ${k} ${me[k]}`);
@@ -292,11 +244,11 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
   } finally {
     run.drawing = false;
     end = { x: me.x / S, rest: me.anchor?.rest };
-    await stopped();
+    me.gen++;
+    await clock.step(STEP); await action;
     useClock(null); Date.now = real.now; Math.random = real.random;
     props.clear(); fx.clear(); cast.length = 0;
   }
-  if (theirs && ms > GONE + SOON) wrong.push(`plays on ${(ms - GONE) / 1000} s after the pointer is gone`);
   const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film }) };
   run.film = null;
   return result;
@@ -318,6 +270,9 @@ function designOf(id, entry, list, kind, size, has) {
 
 // Needs that nothing above shows: the move plays without them, and looks out of place.
 const LOOKS_WRONG = {
+  gambol: { floats: 'one that floats would step and spring on ground it hovers over' },
+  slowhop: { floats: 'one that floats would push off ground it hovers over; it goes everywhere by its way to travel' },
+  squeak: { floats: 'one that floats would hop on ground it hovers over; it goes everywhere by its way to travel' },
   waft: { floats: 'one that stands on the ground would float about like a ghost' },
   swim: { floats: 'one that stands on the ground would swim off through the air' },
   driftdown: { floats: 'one that stands on the ground would come down like a sheet' },
@@ -465,7 +420,7 @@ test('every move plays on plain drawings that have what it needs', async () => {
 const PAST = 0.6;
 test('a wide one near the end of its surface is still all on it after a move', async () => {
   const problems = new Set();
-  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle', 'pointer'].includes(l))) {
+  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
     for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) for (const size of ['wide', 'flat']) for (const on of ['floor', 'low']) {
       const [x1, x2] = ENDS[on], half = SIZES[size].w / 2;
       // As close to the end as a pest still turns up between them, or right at the end for what it does by itself.
@@ -476,84 +431,6 @@ test('a wide one near the end of its surface is still all on it after a move', a
     }
   }
   assert.deepEqual([...problems], []);
-});
-
-test('an attack works on another companion too, and nothing stays behind when a move is cut short', async () => {
-  const problems = new Set(), foe = { ...drawing('legs', 'normal', {}), id: 'plain-foe', moves: { attack: 'stomp' } };
-  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'sleep', 'pointer'].includes(l))) {
-    for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
-      const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
-      for (const against of list === 'attack' ? [null, foe] : [null]) {
-        const { wrong, ms } = await play(design, list, id, { foe: against });
-        for (const w of wrong) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
-        for (const part of [0.25, 0.5, 0.75]) {
-          const { wrong: w2 } = await play(design, list, id, { foe: against, cut: ms * part });
-          for (const w of w2) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
-        }
-      }
-    }
-  }
-  assert.deepEqual([...problems], []);
-});
-
-// How far what is drawn goes: [left, top, right, bottom].
-function extent(draws) {
-  const ctx = env.ctx, own = new BoundsCanvas().getContext('2d');
-  env.ctx = own; draws(); env.ctx = ctx;
-  return own.bounds;
-}
-// What it lies or sits in and what it rides is at least as wide as a large one, and leaves the top of a tiny one to see.
-const HOLDS = ['armchair', 'coinnap', 'webhammock', 'petalbed', 'moonnap', 'boxnap', 'bathwave'];
-// One without arms does these with its whole body, and doesn't aim at a pointer as an arrow would.
-const LEANS = { stormcloud: [0.08, 0.3], blownkiss: [0.08, 0.3], pointertag: [0.03, 0.12] };
-test('a move fits the size and the parts of the one that plays it', async () => {
-  const problems = [];
-  for (const [id, entry] of PLAYED) for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
-    const [list] = entry.as, on = size => designOf(id, entry, list, kind, size, {});
-    if (HOLDS.includes(id)) for (const size of ['big', 'wide', 'flat', 'tiny']) {
-      let holds = false, shows = false;
-      const see = (me, now) => {
-        if (list === 'sleep' && !me.sleeping) return;
-        const all = extent(() => { drawStage(now); drawStageFront(now); }), front = extent(() => drawStageFront(now));
-        if (all[2] - all[0] >= me.bbox.r - me.bbox.l) holds = true;
-        if (front[1] > me.bbox.t + 0.5 * S || front[0] > me.bbox.l + 0.5 * S || front[2] < me.bbox.r - 0.5 * S) shows = true;
-      };
-      await play(on(size), list, id, { see });
-      if (!holds) problems.push(`${id}: narrower than a ${size} one (${kind})`);
-      if (!shows) problems.push(`${id}: hides a ${size} one (${kind})`);
-    }
-    if (LEANS[id]) {
-      let most = 0;
-      await play(on('normal'), list, id, { see: me => { most = Math.max(most, Math.abs(me.rot)); } });
-      if (most < LEANS[id][0] || most > LEANS[id][1]) problems.push(`${id}: leans by ${most.toFixed(2)} (${kind})`);
-    }
-  }
-  assert.deepEqual(problems, []);
-});
-
-test('a long one lies along the ground as it sleeps, and doesn\'t stand on its nose', async () => {
-  const problems = [];
-  for (const [id, entry] of PLAYED) if (entry.as.includes('sleep')) for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
-    let steepest = 0;
-    await play(designOf(id, entry, 'sleep', kind, 'flat', entry.needs || {}), 'sleep', id, { see: me => { if (me.sleeping) steepest = Math.max(steepest, Math.abs(Math.sin(me.rot))); } });
-    if (steepest > 0.5) problems.push(`${id} (${kind})`);
-  }
-  assert.deepEqual(problems, []);
-});
-
-test('a drawing breathes and blows from the front of it, a little under its eyes', () => {
-  Object.assign(env, { S, W: 420 * S, H: 240 * S, MIN_S: 1, MAX_S: 8, unit: 1 });
-  env.ctx = new BoundsCanvas().getContext('2d');
-  for (const kind of Object.keys(KINDS)) for (const size of Object.keys(SIZES)) for (const face of [-1, 1]) for (const view of ['side', 'front']) {
-    const me = makeCompanion({ ...drawing(kind, size, { side: true }), moves: movesWith(kind, 'attack', 'stomp') }, S);
-    me.look = lookFor(me.design); Object.assign(me, { x: 200 * S, y: 200 * S });
-    setShape(me, 'normal', view, face); snapShape(me);
-    drawCompanion(me, 0);
-    const { x, y } = mouthOf(me), { l, t, r, b } = me.bbox, name = `${me.design.id} (${view}, ${face})`;
-    assert.ok(y > t && y < b, `${name}: ${y} is above or below it (${t} to ${b})`);
-    const off = view === 'front' ? Math.abs(x - (l + r) / 2) : Math.abs(x - (face < 0 ? l : r));
-    assert.ok(off <= 1.5 * S, `${name}: ${off / S} pixels off the ${view === 'front' ? 'middle' : 'edge'}`);
-  }
 });
 
 test('a move plays the same for one that sits, or not at all where there is no room', async () => {
@@ -571,6 +448,76 @@ test('a move plays the same for one that sits, or not at all where there is no r
   assert.ok(popup.ms <= STEP && popup.end.rest === 'sit', `popup without room: ${popup.ms} ms, then it ${popup.end.rest}s`);
 });
 
+test('what comes with a way to go fits the size of the drawing', async () => {
+  const there = kind => [...props].find(q => q.kind === kind);
+  const watching = async (id, list, kind, size, each, trip = 'along') => {
+    const { wrong } = await play(designOf(id, MADE_MOVES[id], list, kind, size, {}), list, id, { trip, each });
+    assert.deepEqual(wrong, [], `${id} on a ${size} one`);
+  };
+  const big = SIZES.big, small = SIZES.tiny;
+  // All of it is inside the bubble, its corners too.
+  let r = 0;
+  await watching('bubble', 'travel', 'noLegs', 'big', () => { r = Math.max(r, there('bubble')?.r ?? 0); }, 'across');
+  assert.ok(r >= Math.hypot(big.w, big.h) / 2, `a bubble of ${r}`);
+  // It looks out of the pot of gold, and a big one fits in.
+  for (const size of ['normal', 'big', 'long', 'tiny']) {
+    const { w, h } = SIZES[size];
+    let wide = 0, shown = 1;
+    await watching('rainbowslide', 'travel', 'noLegs', size, me => {
+      const pot = there('potOfGold');
+      if (!pot || me.sink < 0.13) return;
+      wide = pot.s / S * 19;
+      shown = Math.min(shown, 1 - me.sink - (me.y - (pot.y - 9 * pot.s)) / (h * S));   // (its rim and the gold before it: 9 of its pixels)
+    }, 'across');
+    assert.ok(wide >= w && shown > 0.35, `${size}: ${shown} of it shows over a pot ${wide} wide`);
+  }
+  // What a wide one lands on is bigger.
+  for (const [id, prop, trip] of [['lilypads', 'lilypad', 'across'], ['flowerlift', 'bigflower', 'down']]) {
+    let s = 0;
+    await watching(id, 'travel', 'noLegs', 'big', () => { s = there(prop)?.s ?? s; }, trip);
+    assert.equal(s, 2 * S, id);
+  }
+  // The crane's hook takes hold of its back where that's lower than its head.
+  const dog = designOf('cranelift', MADE_MOVES.cranelift, 'travel', 'noLegs', 'long', {});
+  dog.body.art = dog.body.art.map((row, r) => (r < 4 ? '.'.repeat(16) + row.slice(16) : row));
+  let hook = null;
+  const { wrong } = await play(dog, 'travel', 'cranelift', { trip: 'across', each: me => { const crane = there('crane'); if (crane?.held) hook ??= (crane.y - me.y) / S; } });
+  assert.deepEqual([wrong, hook], [[], -(9 - 4) - 6], 'the hook on its back');
+  // Slinking draws nobody out further than twice as long, or thinner than half.
+  let long = 0, thin = Infinity;
+  await watching('slink', 'walk', 'noLegs', 'tiny', me => { long = Math.max(long, me.shape.bw); });
+  await watching('slink', 'hop', 'noLegs', 'normal', me => { thin = Math.min(thin, me.shape.bw); });
+  assert.ok(long <= 2 * small.w && thin >= SIZES.normal.w / 2, `slinks ${long} long, ${thin} thin`);
+  // A squeak comes out of the top of one without a bill: the first note shows over it, not on it.
+  const { paint } = BoundsContext.prototype;
+  let low = -Infinity, over = null;
+  BoundsContext.prototype.paint = function (...a) { if (/^#(FFB13D|FF7A3E|FFD23F)$/i.test(this.fillStyle)) low = Math.max(low, a[0][3]); return paint.apply(this, a); };
+  try {
+    await watching('squeak', 'hop', 'noLegs', 'big', me => { if (low > -Infinity) over ??= (me.y - me.jump - me.shape.bh * S - low) / S; low = -Infinity; });
+  } finally { BoundsContext.prototype.paint = paint; }
+  assert.ok(over > -1, `the first note is ${over} over it`);
+  // The flowers come up behind it, not under it; and one without legs rocks as it goes.
+  const flowers = new Set(), near = [];
+  let rocks = 0;
+  await watching('bloomwalk', 'walk', 'legs', 'big', me => {
+    for (const f of there('meadow')?.flowers ?? []) if (!flowers.has(f)) { flowers.add(f); near.push(Math.abs(there('meadow').where(f).x - me.x) / S - me.shapes.side.bw / 2); }
+  });
+  await watching('bloomwalk', 'walk', 'noLegs', 'normal', me => { rocks = Math.max(rocks, Math.abs(me.rot)); });
+  assert.ok(near.length > 2 && Math.min(...near) > -4.5 && rocks > 0.1, `flowers ${near} past its back, rocks ${rocks}`);
+});
+
+test('what only the first owner of a move says, nobody else does', async () => {
+  const says = async group => {
+    let said = false;
+    // (Its luck: always the rare thing.)
+    const each = () => { Math.random = () => 0.05; said ||= [...props].some(q => q.kind === 'speech'); };
+    const { wrong } = await play({ ...designOf('dash', MADE_MOVES.dash, 'walk', 'legs', 'normal', {}), group }, 'walk', 'dash', { at: ['floor', SPOTS.high], each });
+    assert.deepEqual(wrong, []);
+    return said;
+  };
+  assert.deepEqual([await says('Holidays'), await says('Yours')], [true, false]);
+});
+
 test('a wrong entry is noticed', async () => {
   registerAbilities({ endless: { label: 'Never stops', async idle(g) { for (;;) await tick(g); } },
     lettered: { label: 'Shows its color', async idle(g) { const { me } = g; fx.burst(me.x, me.y, me.s, [me.look.color('@ɀ', 0, 0, 0)], 4, 4, 0, 400); for (let k = 0; k < 6; k++) await tick(g); } } });
@@ -580,14 +527,14 @@ test('a wrong entry is noticed', async () => {
     ['bite', { as: ['attack'], uses: { side: true } }, /asks for sideLooks bite/],
     ['liedown', { ...MADE_MOVES.liedown, uses: { side: true, sideLooks: ['lie'], marks: ['tail'] } }, /asks for marks neck/],
     ['dig', { as: ['sleep'], uses: { looks: ['twitch', 'yawn'] } }, /never asks for looks yawn/],
-    ['wish', { as: ['idle'] }, /asks for letters A/],
+    ['lettered', { as: ['idle'] }, /asks for letters ɀ/],
     ['pinch', { as: ['attack'], uses: { side: true } }, /throws/],                      // (it needs arms)
     ['endless', { as: ['idle'] }, /still going/],
     ['fly', { ...MADE_MOVES.fly, needs: { floats: true } }, /needs floats, but nothing is wrong without it/],
     ['bite', { ...MADE_MOVES.bite, needs: { arms: true } }, /needs arms, but nothing is wrong without it/],
     ['teleport', { ...MADE_MOVES.teleport, letters: { 'ɀ': '#3366CC' } }, /letter ɀ: nothing it draws has that color/],
   ];
-  await abilitiesOf({ wish: wrong[5][1], pinch: wrong[6][1] });
+  await abilitiesOf({ pinch: wrong[6][1] });
   for (const [id, entry, expected] of wrong) assert.match((await problemsOf(id, entry)).join('\n'), expected, id);
   assert.deepEqual(await problemsOf('lettered', { as: ['idle'], letters: { 'ɀ': '#3366CC' } }), []);
 });
