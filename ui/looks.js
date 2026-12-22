@@ -11,7 +11,7 @@ import { drawBlock, HIGH, LONG } from '../engine/abilities/playerblocks.js';
 import { t } from './strings.js';
 import { skinName, hatName, clothesName, blockName, patternName } from './content.js';
 import { h, card, oneStop } from './dom.js';
-import { sprites, canopy, picture, fitScale } from './portrait.js';
+import { sprite, canopy, picture, fitScale } from './portrait.js';
 import { stillSwatch } from './swatches.js';
 
 // A round swatch for a look (swatches.js): a moving skin's picture comes from its CSS class.
@@ -38,10 +38,12 @@ export function looksCard(ctx, me) {
   const clothes = wears.includes('body') ? Object.keys(wardrobe(design, 'body')).filter(k => k !== 'none') : [];
   const original = lookFor(design, 'original');
   // Its own skins, hats and clothes, drawn at one scale for the whole companion, so they compare.
-  const all = sprites([...own.map(k => [design, lookFor(design, k)]),
-    ...hats.map(k => [design, original, { head: k, body: 'none' }]),
-    ...clothes.map(k => [design, original, { head: 'none', body: k }])]);
-  const pics = { own: all.slice(0, own.length), hats: all.slice(own.length, own.length + hats.length), clothes: all.slice(own.length + hats.length) };
+  const pics = {
+    own: own.map(k => sprite(design, lookFor(design, k))),
+    hats: hats.map(k => sprite(design, original, { head: k, body: 'none' })),
+    clothes: clothes.map(k => sprite(design, original, { head: 'none', body: k })),
+  };
+  const all = [...pics.own, ...pics.hats, ...pics.clothes];
   const k = all.length ? fitScale(all, 56, 56, 3) : 1;
 
   const swatch = (look, label, on, pick, extra = '') => paintSwatch(h('button', { type: 'button', title: label, 'aria-label': label, 'aria-pressed': String(on),
@@ -77,7 +79,7 @@ export function looksCard(ctx, me) {
   let chuteRow = null;
   if (possible(design, 'parachute') && can(me, 'parachute')) {
     const chute = settings.parachute;
-    const canopies = sprites(Object.keys(CHUTE_PATTERNS).map(p => [design, me.look, undefined, { color: chute.color, pattern: p }])).map(canopy);
+    const canopies = Object.keys(CHUTE_PATTERNS).map(p => canopy(sprite(design, me.look, { head: 'none', body: 'none' }, { color: chute.color, pattern: p })));
     const kc = fitScale(canopies, 52, 18, 2);
     chuteRow = row(t('parachute'), chute.color === 'match' ? t('chuteMatch') : skinName(design, chute.color),
       strip(t('parachute'),

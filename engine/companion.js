@@ -222,6 +222,29 @@ function leanCorner(me, s) {
   return { x: half * s * cos - top * s * sin, y: half * s * sin + top * s * cos };
 }
 
+// How far to lift it (its pixels; below 0: lower) so that, turned by `angle` around its middle
+// (rotAround 'center'), its lowest pixel rests on the ground: worked out from what it looks like
+// now (me.rig, its last drawing).
+export function groundLift(me, angle) {
+  return me.rig ? lowestOf(me.rig, me.rig.px, angle) : 0;
+}
+// The lowest any of these pixels of it gets, turned by `angle` around its middle (0: the ground).
+function lowestOf(rig, px, angle) {
+  const mid = (rig.top + rig.bottom + 1) / 2, cos = Math.cos(angle), sin = Math.sin(angle);
+  let lowest = -Infinity;
+  for (const [c, r] of px) {
+    for (const [x, y] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) lowest = Math.max(lowest, mid + x * sin + (y - mid) * cos);
+  }
+  return lowest;
+}
+// Whether its body is a ball that rolls smoothly: whichever way it's turned, it reaches as far down (a hat
+// aside) as it does standing, give or take a pixel.
+export function isRound(me) {
+  const { px, top, bottom } = me.rig, body = px.filter(([, r]) => r >= top);
+  for (let i = 1; i < 16; i++) if (Math.abs(lowestOf(me.rig, body, i * Math.PI / 8) - (bottom + 1)) > 1) return false;
+  return true;
+}
+
 export function spotPoint(me, spot) {
   const g = spot.ledge.geom();
   if (!g) return null;

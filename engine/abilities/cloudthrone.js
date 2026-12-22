@@ -4,7 +4,8 @@
 // flickering now and then in the throne's back. Then it gets down, takes its bolt again, and the
 // throne melts away.
 //
-// It needs block arms and a thunderbolt it carries (weapons.js).
+// He needs block arms and the thunderbolt he carries (weapons.js) for that; somebody painted just sits there and looks
+// about, on a cloud as large as it takes.
 
 import { wait, animate, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
@@ -12,8 +13,9 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { EMPTY, weaponOf, itemProp, onSurface } from './weapons.js';
 import { cloud, crackle, lightningOf, WHITE_CLOUD } from './lightning.js';
+import { fitted, painted } from './anybody.js';
 
-const HIGH = 5;                         // how high it sits, its pixels
+const HIGH = 5;                         // how high it sits, its pixels, for a body 19 to 23 high
 const STROKE = [-1.05, -1.45];          // its arm's turn, hand at its beard and drawn down it (radians)
 
 export default {
@@ -22,27 +24,30 @@ export default {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), base = { x: me.x, y: me.y };
     setShape(me, 'normal', 'front');
     await wait(150, g);
+    const { bw, bh, leg } = me.shapes.normal, wide = n => fitted(n, bw, 13, 18), tall = n => fitted(n, bh + leg, 19, 23), high = tall(HIGH), bolt = !painted(me);
     let back = null, seat = null, leaning = null, spark = null;
     try {
       // A wave of its hand, and the cloud billows up behind and under it.
       p.armL = 'up'; p.eyes = 'up';
-      back = cloud(me, { x: base.x, y: base.y, w: 30, h: 22, colors: WHITE_CLOUD, grow: 0, front: false });
-      seat = cloud(me, { x: base.x, y: base.y + s, w: 26, h: 7, colors: WHITE_CLOUD, grow: 0 });
+      back = cloud(me, { x: base.x, y: base.y, w: wide(30), h: tall(22), colors: WHITE_CLOUD, grow: 0, front: false });
+      seat = cloud(me, { x: base.x, y: base.y + s, w: wide(26), h: tall(7), colors: WHITE_CLOUD, grow: 0 });
       await animate(700, g, t => {
         const k = easeOut(t);
         back.grow = k; seat.grow = k;
-        if (Math.random() < 0.6) fx.emit({ kind: 'square', x: base.x + rand(-11, 11) * s, y: base.y - rand(0, 8) * s, vx: rand(-3, 3) * s, vy: -rand(4, 9) * s, life: 500, size: rand(1, 1.8), color: pick(WHITE_CLOUD), shrink: true, fade: 0.7 });
+        if (Math.random() < 0.6) fx.emit({ kind: 'square', x: base.x + rand(-1, 1) * wide(11) * s, y: base.y - rand(0, 8) * s, vx: rand(-3, 3) * s, vy: -rand(4, 9) * s, life: 500, size: rand(1, 1.8), color: pick(WHITE_CLOUD), shrink: true, fade: 0.7 });
       });
       p.armL = 'side';
       // Its bolt leaned against the cloud beside it, crackling softly.
-      p.grip = EMPTY;
-      const at = onSurface(me, base.x + 9 * s);
-      leaning = itemProp(me, weaponOf(me), { x: at, y: base.y - 5 * s, angle: 0.25 });
-      spark = crackle(me, () => ({ x: leaning.x, y: leaning.y - 3 * s }), { r: 2, every: 140, colors, sparks: 0.1 });
+      if (bolt) {
+        p.grip = EMPTY;
+        const at = onSurface(me, base.x + 9 * s);
+        leaning = itemProp(me, weaponOf(me), { x: at, y: base.y - 5 * s, angle: 0.25 });
+        spark = crackle(me, () => ({ x: leaning.x, y: leaning.y - 3 * s }), { r: 2, every: 140, colors, sparks: 0.1 });
+      }
       // Up it climbs, and sits enthroned.
-      await animate(300, g, t => { me.jump = HIGH * s * Math.sin(Math.PI / 2 * t) + 3 * s * Math.sin(Math.PI * t); });
+      await animate(300, g, t => { me.jump = high * s * Math.sin(Math.PI / 2 * t) + 3 * s * Math.sin(Math.PI * t); });
       Object.assign(p, { sit: true, eyes: 'center' });
-      me.jump = HIGH * s;
+      me.jump = high * s;
       pulse(me, 'squash');
       await wait(500, g);
       // It strokes its beard, looking out over its domain.
@@ -60,11 +65,12 @@ export default {
       await wait(400, g);
       // Down it gets, takes its bolt, and the throne melts away.
       p.sit = false;
-      await animate(260, g, t => { me.jump = HIGH * s * (1 - t * t); });
+      await animate(260, g, t => { me.jump = high * s * (1 - t * t); });
       me.jump = 0;
       pulse(me, 'squash');
-      spark.stop(); spark = null;
-      props.delete(leaning); leaning = null;
+      spark?.stop(); spark = null;
+      if (leaning) props.delete(leaning);
+      leaning = null;
       p.grip = null;
       const b = back, c = seat;
       back = seat = null;
