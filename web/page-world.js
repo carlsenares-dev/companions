@@ -27,7 +27,7 @@
 // until it goes. The runtime's `ride` option waits there instead of falling or starting another trip.
 import { env } from '../engine/core.js';
 import { scanPage, textRuns, seeThrough, backgroundAt } from './page-scan.js';
-import { redrawn } from './redraw.js';
+import { redrawn, reading } from './redraw.js';
 import { createInk } from './ink.js';
 
 const MIN_BODY = 7;           // room above a spot for the smallest companion, in its pixels (Clawd)
@@ -41,6 +41,8 @@ const SEAT = 48;              // a line end's seat, in companion pixels: the wid
 const FEET = 0.5;
 const BAND = 2;               // discovery reaches this many screen heights above and below
 const GAP = 450;              // ms between rediscoveries while the page keeps changing
+const WAITING = 2000;         // changes of the page (and the nodes they took off it) that may wait for the next look
+const TRACED = 2000;          // changed nodes whose block of text is looked for, and steps up the page for all of them; beyond that every block is measured anew
 const SAME_FRAME = 4;         // ms: snapshots this close together share their geometry
 const STAY_COVERED = 800;     // ms a ridden spot stays covered after something was last on top of it (a dialog fading in or out)
 const HIT_EVERY = 100, HIT_BATCH = 6;
@@ -67,7 +69,8 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
   let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
-  let changes = [];                      // what the page changed since anybody last looked (MutationRecords)
+  let changes = [], waiting = 0;         // what the page changed since anybody last looked (MutationRecords), and how much that is
+  const dom = reading(win);              // the DOM's own getters: a page can't give its nodes others (null: they can't be had)
   const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
 
   const inExcluded = node => {
@@ -108,27 +111,49 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   // there again (redraw.js), the new elements go on as the old ones, with their ids; and a block whose text changed is
   // measured anew when it's needed (measure()). All that changed since anybody last looked is taken together, before the
   // next look: what was out only in between was never gone.
+  // The changes that wait hold on to what the page took away, so they never wait long or grow without end: with nobody
+  // to look, in a tab that isn't shown (no frames there) and past WAITING they are taken at once.
+  // Nothing in these two may throw into the page's work or the companions': whatever goes wrong, the next discovery tells.
   function pageChanged(records) {
-    if (!records.some(relevant)) return;
-    for (const r of records) changes.push(r);
-    if (!subscribers.size) catchUp();                          // (nobody may look for long)
+    try {
+      if (!records.some(relevant)) return;
+      for (const r of records) { changes.push(r); waiting += 1 + (r.removedNodes?.length || 0); }
+      if (!subscribers.size || doc.hidden || waiting > WAITING) catchUp();
+    } catch { changes = []; waiting = 0; content++; }
     invalidate();
   }
   function catchUp() {
     pageChanged(mutations.takeRecords());
     if (!changes.length) return;
     const records = changes;
-    changes = []; content++;
-    const news = redrawn(records, el => ids.has(el));
-    if (news.size) replace(news);
-    for (const node of new Set(records.map(r => (r.type === 'attributes' ? null : r.target)))) {
-      let el = node, block;
-      while (el && !(block = byElement.get(el)?.find(item => item.runs))) el = el.parentNode;
-      if (block) { block.lines = null; block.rewritten = !block.nav; }
-    }
+    changes = []; waiting = 0; content++;
+    try {
+      const news = redrawn(records, known, dom);
+      if (news.size) replace(news);
+      // The blocks whose text changed. (Up the page with the DOM's own parentNode: a form's field of that name would lead in a circle.)
+      const nodes = new Set(records.map(r => (r.type === 'attributes' ? null : r.target)));
+      let steps = nodes.size, traced = !!dom && steps <= TRACED;
+      for (const node of traced ? nodes : []) {
+        let el = node, block;
+        while (el && !(block = byElement.get(el)?.find(item => item.runs)) && ++steps <= TRACED) el = dom.parent(el);
+        if (steps > TRACED) { traced = false; break; }
+        if (block) { block.lines = null; block.rewritten = !block.nav; }
+      }
+      if (!traced) for (const block of scan?.blocks || []) { block.lines = null; block.rewritten = !block.nav; }
+    } catch { invalidate(); }
+  }
+  // What a redraw has to keep: every element discovery found something on, what cuts those off, and occupied ones from before.
+  function known() {
+    const all = new Set(), take = item => { all.add(item.el); for (const el of item.clips) all.add(el); };
+    for (const item of scan?.items || []) take(item);
+    for (const saved of tracked.values()) take(saved.item);
+    return all;
   }
   function replace(news) {
-    for (const [old, el] of news) { ids.set(el, ids.get(old)); ids.delete(old); }
+    for (const [old, el] of news) {
+      if (ids.has(el)) { news.delete(old); continue; }         // (it is somebody already)
+      if (ids.has(old)) { ids.set(el, ids.get(old)); ids.delete(old); }
+    }
     for (const item of new Set([...scan?.items || [], ...[...tracked.values()].map(saved => saved.item)])) {
       item.clips.forEach((el, i) => { if (news.has(el)) item.clips[i] = news.get(el); });
       const old = item.el;
@@ -162,6 +187,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     scan.ms = now() - t0; scans++;
     scan.modal = modalOpen();
     scannedAt = now(); scannedScrollY = win.scrollY; scannedContent = content; dirty = false; stale = true;
+    for (const sr of watchedRoots) if (!sr.isConnected) watchedRoots.delete(sr);   // (a component the page took away: let go of it)
     for (const sr of scan.shadowRoots) {
       if (watchedRoots.has(sr)) continue;
       watchedRoots.add(sr); mutations.observe(sr, watch); on(sr, 'scroll', onScroll, { capture: true, passive: true });
@@ -609,7 +635,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];
     },
     // Discovery numbers for checks and debugging.
-    stats: () => (scan ? { scans, owners: scan.owners.length, blocks: scan.blocks.length, visited: scan.visited, truncated: scan.truncated, ms: scan.ms } : null),
+    stats: () => (scan ? { scans, roots: watchedRoots.size, waiting, owners: scan.owners.length, blocks: scan.blocks.length, visited: scan.visited, truncated: scan.truncated, ms: scan.ms } : null),
   };
 }
 

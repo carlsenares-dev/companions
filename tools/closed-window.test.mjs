@@ -191,3 +191,30 @@ test('one that is up in the air for something flies on when the window it comes 
   }
 });
 
+test('nobody\'s own way of hopping minds that the place it hops to goes away', async () => {
+  const { hopTo } = await import('../engine/travel.js');
+  const hoppers = E.ids.filter(id => E.ability(E.designs[id].moves?.hop)?.hop);
+  assert.ok(hoppers.includes('octopus') && hoppers.length > 5, `${hoppers}`);
+  for (const id of hoppers) {
+    const errors = await screen([id, 'duck'], `hop ${id}`, async (S, { all, cast }) => {
+      const me = all[id];
+      for (const [dx, dy] of [[90, -120], [-90, 110], [80, 0]]) {
+        for (const ms of [0, 60, 150, 300, 600, 1000]) {
+          let gone = false, over = false;
+          const x = me.x + dx, y = me.y + dy;
+          S.rt.commands.run(me, async g => {
+            me.moving = true;
+            try { await hopTo(() => (gone ? null : { x, y }), g); } finally { me.moving = false; }
+            over = true;
+          });
+          await run(40 + ms);
+          gone = true;
+          await run(9000, () => over && me.idle);
+          assert.ok(over && cast.includes(me), `${id} by ${dx}, ${dy}, gone after ${ms} ms`);
+        }
+      }
+    });
+    assert.deepEqual(errors, [], id);
+  }
+});
+

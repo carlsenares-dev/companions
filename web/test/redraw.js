@@ -40,7 +40,26 @@ export async function redrawChecks(ride) {
     await same('all of the page drawn anew', () => { $('#content').replaceWith($('#content').cloneNode(true)); }, () => [$('#title'), ...$('#list').children, $('#card'), $('#text')]);
     const inner = () => $('#open-card').shadowRoot.querySelector('h3');
     await same('a heading in a shadow root', () => inner().replaceWith(inner().cloneNode(true)), () => [inner()]);
-    await same('a web component replaced by its like', () => { const again = document.createElement('open-card'); again.id = 'open-card'; $('#open-card').replaceWith(again); }, () => [$('#open-card'), inner()]);
+    const likeIt = () => { const again = document.createElement('open-card'); again.id = 'open-card'; $('#open-card').replaceWith(again); };
+    await same('a web component replaced by its like', likeIt, () => [$('#open-card'), inner()]);
+    // The shadow roots of the ones that left the page are let go of.
+    const { roots } = world.stats();
+    for (let i = 0; i < 4; i++) { likeIt(); await settled(); }
+    ok(world.stats().roots <= roots, `a component replaced four times: no more shadow roots are held than before (${roots} -> ${world.stats().roots})`);
+    // A form whose fields are named like the DOM's own properties: form.parentNode is a field of it there.
+    const words = () => $('#form p');
+    await same('a form with fields named parentNode and isEqualNode, replaced by a copy', () => $('#form').replaceWith($('#form').cloneNode(true)), () => [words()]);
+    await same('a change right in such a form', () => $('#form').append(document.createComment('a change')), () => [words()]);
+    // Changes wait for the next look, but not without end: past a limit they are taken at once.
+    const entry = () => $('#list').firstChild, entryId = __t.id(entry()), again = n => { for (let i = 0; i < n; i++) entry().replaceWith(entry().cloneNode(true)); };
+    await __t.frames(2);
+    again(20);
+    await null;
+    const few = world.stats().waiting;
+    again(1500);
+    await null;
+    ok(few > 0 && world.stats().waiting === 0, `many changes before a look don't wait (${few} waited after 20 of them, ${world.stats().waiting} after 1500 more)`);
+    ok(__t.id(entry()) === entryId && __t.has(entry(), ':t0'), 'an entry replaced 1520 times before a look keeps its id and its line');
     $('#content').innerHTML = whole;
     await settled();
     const items = () => [...$('#list').children], at = (el, spot = ':t0') => __t.of(el).find(s => s.id.endsWith(spot));
@@ -57,6 +76,13 @@ export async function redrawChecks(ride) {
     items()[0].replaceWith(other);
     await null;
     ok(__t.id(other) !== ids[0] && !__t.snap().surfaces.some(s => s.id.startsWith(ids[0] + ':')), 'an entry that differs is another one');
+    // Taken out after an entry that stays, and an equal one put in before it: another one, or whoever is on it would jump.
+    $('#content').innerHTML = whole;
+    await settled();
+    const [, , , stays, last] = items(), lastId = __t.id(last), staysId = __t.id(stays), put = last.cloneNode(true);
+    last.remove(); stays.before(put);
+    await null;
+    ok(__t.id(put) !== lastId && __t.id(stays) === staysId && !__t.snap().surfaces.some(s => s.id.startsWith(lastId + ':')), `an equal entry on the other side of one that stayed is another one (${lastId} -> ${__t.id(put)})`);
     const text = $('#text'), textId = __t.id(text), moved = text.cloneNode(true);
     text.remove(); $('#elsewhere').append(moved);
     await null;
@@ -87,6 +113,11 @@ export async function redrawChecks(ride) {
     p.textContent = '';
     await null;
     ok(!__t.of(p).length, 'an empty text has no lines');
+    // (In a box that keeps its size nothing else says that the line went.)
+    const fixed = $('#fixed'), had = __t.of(fixed).length, size = JSON.stringify(__t.rect(fixed)), { scans: before } = world.stats();
+    fixed.textContent = '';
+    await null;
+    ok(had && !__t.of(fixed).length && JSON.stringify(__t.rect(fixed)) === size && world.stats().scans === before, `a text that goes from a box of fixed height leaves no line, at once (${had} before, ${__t.of(fixed).length} after)`);
     $('#content').innerHTML = whole;
     await settled();
 
@@ -139,16 +170,17 @@ export async function redrawChecks(ride) {
     ok(along > 10 && there && on(me) === far.ledge.id, `walking along a heading that is replaced by its copy: it gets there (${along} frames along it, on ${on(me)} for ${far.ledge.id})`);
 
     // The entry somebody sits on goes from the list, or its text does: it leaves, and the one on the next entry stays there.
-    for (const [what, act] of [['its entry goes', () => { $('#list').innerHTML = items().filter((_, i) => i !== 3).map(li => li.outerHTML).join(''); }], ['its text goes', () => { items()[3].textContent = ''; }]]) {
+    for (const [what, act, where = () => items()[3]] of [['its entry goes', () => { $('#list').innerHTML = items().filter((_, i) => i !== 3).map(li => li.outerHTML).join(''); }], ['its text goes', () => { items()[3].textContent = ''; }],
+      ['its text goes from a box of fixed height', () => { $('#fixed').textContent = ''; }, () => $('#fixed')]]) {
       $('#content').innerHTML = whole;
       $('#list').scrollIntoView({ block: 'center' });
       await settled();
-      const gone = await sit(me, items()[3]), stays = await sit(friend, items()[4]);
+      const gone = await sit(me, where()), stays = await sit(friend, items()[4]);
       act();
       await __t.frames(3);
       const moving = on(me) !== gone, still = on(friend) === stays;
       await settled();
-      ok(moving && still && on(friend) === stays, `${what}: that one leaves, the other stays (${on(me)}, ${on(friend)} for ${gone}, ${stays})`);
+      ok(moving && still && on(friend) === stays, `${what}: that one leaves, the other stays (${on(me)}, ${on(friend)} for ${gone}, ${stays}; there: ${JSON.stringify(__t.of(where()).map(q => [q.id, !!q.riding, !!q.covered]))})`);
     }
 
     // With 'ride' they wait on a line that is scrolled out, also when it's drawn anew meanwhile.
@@ -168,6 +200,25 @@ export async function redrawChecks(ride) {
       scrollTo(0, 0);
       await __t.frames(4);
       ok(on(me) === id && Math.abs(me.y - at(items()[0]).y) < 2, `drawn anew while it's scrolled out: it is back on it (${on(me)} for ${id})`);
+    }
+    // Lists too long to walk through between two frames. One of 3,000 rows drawn anew keeps its lines; in one of 20,000
+    // nobody stands for anybody (as if the rows were new), and nothing breaks.
+    $('#content').innerHTML = whole;
+    scrollTo(0, 0);
+    const many = document.createElement('ul'), rows = n => '<li>A row like the others</li>'.repeat(n), titleId = __t.id($('#title'));
+    many.className = 'roomy';
+    for (const [n, kept] of [[3000, true], [20000, false]]) {
+      many.innerHTML = rows(n);
+      $('#content').prepend(many);
+      scrollTo(0, 0);
+      await settled();
+      const firstId = __t.id(many.firstChild), had = __t.has(many.firstChild, ':t0');
+      many.innerHTML = rows(n);
+      await null;
+      ok(had && (__t.id(many.firstChild) === firstId) === kept && __t.id($('#title')) === titleId, `a list of ${n} rows drawn anew: its first row is ${kept ? 'the same' : 'a new one'} (${firstId} -> ${__t.id(many.firstChild)})`);
+      await settled();
+      ok(__t.has(many.firstChild, ':t0') && !__t.invariants().length, `a list of ${n} rows drawn anew: its lines are there after a discovery ${__t.invariants().join(', ')}`);
+      many.remove();
     }
   } catch (e) { bad.push(`broke off: ${e.stack || e}`); }
   return bad;

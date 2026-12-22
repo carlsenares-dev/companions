@@ -7,7 +7,7 @@ import { baseOf } from '../../engine/travel.js';
 import { chooseSpot } from '../../engine/acts.js';
 import { env } from '../../engine/core.js';
 import { randomFrom } from '../../preview/gallery/random.js';
-import { TALL, isLine, sameLine, unchanged, hiddenBy, sameAround, sort } from './lines.js';
+import { TALL, isLine, sameLine, sameStretch, unchanged, hiddenBy, sameAround, sort } from './lines.js';
 
 const FRAME = 1000 / 60;                 // ms of the pretend clock a frame of the screen takes
 const BUSY = 26000, QUIET = 13000;       // ms the page moves and changes, then holds still, twice in a round
@@ -188,7 +188,11 @@ export function createRound({ seed, ride, widths }) {
     if (ride && why === 'scrolled out' && !boxed) {
       if (role === 'along it') { count.midway.lost++; midway.add({ me, at: T.now, text: lost.text }); return; }
       const only = was.width === innerWidth && was.scrollY !== scrollY && done.every(d => d.at < was.at || d.what.startsWith('scrolled'));
-      if (only) { wrong(lost, 'not kept though the page only scrolled'); return; }
+      // What stays on the screen while the page scrolls (a fixed bar, a sticky head that has stuck) didn't go out with the
+      // page: the page moved against it, and what the website keeps is a line that scrolled out.
+      const withPage = Math.abs(then.y - was.look.y - (was.scrollY - scrollY)) < 1;
+      if (only && withPage) { wrong(lost, 'not kept though the page only scrolled'); return; }
+      if (only) { add(count.right, 'on something that stays while the page scrolls under it'); return; }
     }
     add(count.right, why);
   };
@@ -198,9 +202,17 @@ export function createRound({ seed, ride, widths }) {
   }
   // When what is new on the page came there. A line under another id is the lost one only in an element that came since: one
   // that was there all along and looks the same is a neighbor that moved up into its place (the next entry of a list).
-  const came = new WeakMap();
-  new MutationObserver(records => { for (const r of records) for (const n of r.addedNodes) came.set(n, T.now); }).observe(document.body, { childList: true, subtree: true });
+  const came = new WeakMap(), went = new WeakMap();           // (went: when, from where and between which neighbors)
+  new MutationObserver(records => {
+    for (const r of records) {
+      for (const n of r.removedNodes) went.set(n, { at: T.now, parent: r.target, prev: r.previousSibling, next: r.nextSibling });
+      for (const n of r.addedNodes) came.set(n, T.now);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
   const cameSince = (el, at) => { for (let n = el; n; n = n.parentElement) if (came.get(n) >= at) return true; return false; };
+  // When an element went off the page (with what it was in), and when what another one came with was put there.
+  const wentAt = el => { let n = el; while (n.parentNode) n = n.parentNode; return n === document ? null : went.get(n)?.at ?? null; };
+  const cameAt = el => { let at = null; for (let n = el; n; n = n.parentElement) if (came.has(n)) at = Math.max(at ?? 0, came.get(n)); return at; };
   // For a second: whether the line is there again, under its own id or another.
   function lookAgain(lost) {
     let g = lost.there(), id = lost.id, el = lost.el;
@@ -222,6 +234,11 @@ export function createRound({ seed, ride, widths }) {
       return;
     }
     watched.delete(lost);
+    // Under another id because its element was off the page when the website looked: taken out in one frame and a copy
+    // put back in a later one. Then it really was gone, and what came is another one. (Out and in again between two
+    // frames is the page drawing itself anew: that one has to keep its id.)
+    const out = id === lost.id ? null : wentAt(lost.el), back = out === null ? null : cameAt(el);
+    if (back !== null && back > out) { add(count.right, 'off the page for a frame or more, then a copy came'); return; }
     const line = measured(id, el, g), then = lost.photo.all.get(el);
     const place = then && { ...line, x1: line.x1 + then.x - line.look.x, x2: line.x2 + then.x - line.look.x, y: line.y + then.y - line.look.y };
     const verdict = sort({ was: lost.was?.look, then, now: line.look, sameId: id === lost.id, hidden: then && hiddenIn(lost.photo, el, place).why,
@@ -257,16 +274,33 @@ export function createRound({ seed, ride, widths }) {
     try { return !!chooseSpot(me, { near: { x: me.x, y: me.y }, filter: l => !l.pill }); } finally { Math.random = was; }
   }
 
+  // A line that goes on in another element (the page drew a part of itself anew) has to be the same to the eye: it looks
+  // as before, and it is where it was, or where the page's own changes put it, never on the other side of something
+  // that stayed. Looked at for everybody, whether on the way or standing: who stands on a line that jumps, jumps.
+  const lastSeen = new Map();
+  let lastFrame = -Infinity;
+  function sameToTheEye(me, role, id, el, g) {
+    const was = lastSeen.get(id), now = { el, ...measured(id, el, g) };
+    lastSeen.set(id, now);
+    if (!was || was.el === el || told.has(`jumped${id}`)) return;
+    const since = lastFrame, alike = unchanged(was.look, now.look), stretch = sameStretch(was.el, el, went, n => came.get(n) >= since);
+    if (alike && (stretch || (sameLine(was.page, now.page) && cameSince(el, since) && !was.el.isConnected))) return;
+    told.add(`jumped${id}`);
+    finding('jumped', `${seconds(T.now)}  ${me.design.id}, ${role}: ${nameOf(id)}: jumped, the line is in another element now that ${!alike ? 'doesn\'t look the same' : 'isn\'t where the old one was among those that stayed'}`
+      + ` (from ${Math.round(was.page.x1)}, ${Math.round(was.page.y)} to ${Math.round(now.page.x1)}, ${Math.round(now.page.y)} on the page)`);
+  }
   function watch() {
     for (const lost of [...watched]) lookAgain(lost);
     for (const me of cast) {
       whereabouts(me);
-      if (!me.moving || me.idle) continue;
-      for (const { id, there } of grounds(me)) {
+      for (const { role, id, there } of grounds(me)) {
         const el = isLine(id) && elementOf(id), g = el && there();
-        if (g && el.isConnected) lines.set(id, { ...measured(id, el, g), width: innerWidth, scrollY, at: T.now });
+        if (!g || !el.isConnected) continue;
+        sameToTheEye(me, role, id, el, g);
+        if (me.moving && !me.idle) lines.set(id, { ...measured(id, el, g), width: innerWidth, scrollY, at: T.now });
       }
     }
+    lastFrame = T.now;
     for (const one of midway) if (quietSince !== null && T.now - Math.max(quietSince, one.at) > UNSEEN) { midway.delete(one); count.midway.late++; }
   }
   Companions.on('frame', watch);

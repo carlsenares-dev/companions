@@ -30,6 +30,29 @@ export const sameAround = (a, b) => a.length === b.length && a.every(([el, ...at
   const other = b.find(([q]) => q === el);
   return !!other && at.every((v, i) => Math.abs(v - other[i + 1]) <= 0.5);
 });
+// Whether the element `now`, which goes on under the id of `old` (off the page since the last frame), is where old was
+// among its parent's children: between the same two elements that stayed, so nobody on it jumped over one of those. For a
+// part of what went, too: then the two are in the same place of what went and of what came in its stead.
+// went: what the page's changes said of each node that went ({ parent, prev, next }: from where, and its neighbors then);
+// fresh(node): it came since the last frame. The page alone decides here as well.
+export function sameStretch(old, now, went, fresh) {
+  const place = n => { let i = 0; for (let q = n.previousElementSibling; q; q = q.previousElementSibling) i++; return i; };
+  let a = old, b = now;
+  while (a.parentNode) {
+    if (!b.parentNode || place(a) !== place(b)) return false;
+    a = a.parentNode; b = b.parentNode;
+  }
+  const from = went.get(a);
+  if (!from || !fresh(b) || b.parentNode !== from.parent) return false;
+  const stayed = n => n.nodeType === 1 && n.parentNode === from.parent && !fresh(n);
+  // The next one that stayed, from a node on: along the page where the node is on it, else by what was beside it when it went.
+  const along = (n, side, beside) => {
+    for (let i = 0; n && !stayed(n) && i < 100000; i++) n = n.parentNode === from.parent ? n[beside] : went.get(n)?.[side] ?? null;
+    return n ?? null;
+  };
+  return along(from.prev, 'prev', 'previousSibling') === along(b.previousSibling, 'prev', 'previousSibling')
+    && along(from.next, 'next', 'nextSibling') === along(b.nextSibling, 'next', 'nextSibling');
+}
 // The line is there within the second, under its own id or another: was it there all along? `was`: its element when the
 // line was last seen, `then` and `now`: the element it is in now, when the move ended and today; `hidden`: hiddenBy() for
 // the moment the move ended; `around`: sameAround() (when something moved into the room over it and away again, there was

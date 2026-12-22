@@ -17,8 +17,12 @@
 //   - a page that "stands still": ten seconds without a frame, with where its code is then and for whom
 //   - a companion under way that lost its line though it was there, says the page itself: it lay in view, and within a
 //     second it has a place again and looks as it did then. Either it was "missing for a moment" (also right after its
-//     text changed, which leaves the line where it is), or it has "another id" (its element was replaced by a copy). With
-//     'ride' also a line that was "not kept though the page only scrolled".
+//     text changed, which leaves the line where it is), or it has "another id" (its element was replaced by a copy between two frames;
+//     one that was off the page for a frame or more really was gone, and its copy is rightly another). With 'ride' also a
+//     line that was "not kept though the page only scrolled" (one that went out with the page: a fixed bar or a sticky
+//     head that stays on the screen didn't, the page moved against it).
+//   - one that "jumped": the line it is on or goes to went on in another element (the page drew a part of itself anew) that
+//     doesn't look the same, or isn't where the old one was: on the other side of something that stayed, say
 //   - one that is "nowhere": visible, but more than its own size off the page for two seconds, and not on its way to a
 //     place in view (or for ten seconds, whatever it does)
 //   - one that is "out of sight" for ten seconds on a quiet page that has room for it
@@ -46,7 +50,7 @@ const TELL = 4;                          // findings of one kind printed for a r
 // What it needs to see inside, written into the code on its way to the browser: [file, the place, what stands there then].
 const LOOKS = [
   ['/web/page-world.js', 'if (!n) { n = nextId++; ids.set(el, n); }', "if (!n) { n = nextId++; ids.set(el, n); globalThis.__soak.elements.set('w' + n, el); }"],
-  ['/web/page-world.js', 'ids.set(el, ids.get(old));', "ids.set(el, ids.get(old)); globalThis.__soak.elements.set('w' + ids.get(old), el);"],
+  ['/web/page-world.js', 'ids.set(el, ids.get(old));', "ids.set(el, ids.get(old)); globalThis.__soak.elements.set(idOf(el), el);"],
   ['/runtime/index.js', 'const previous = me.anchor || me.dest;', 'if (groundGone(me)) globalThis.__soak.lost(me); const previous = me.anchor || me.dest;'],
   ['/engine/travel.js', 'let ok = true;', 'globalThis.__soak.sent(me, way); let ok = true;'],
   ['/engine/travel.js', 'const me = g.me, s = me.s, lands = l => landsOn(me, l);', "const me = g.me, s = me.s, lands = l => landsOn(me, l); globalThis.__soak.sent(me, 'falling');"],

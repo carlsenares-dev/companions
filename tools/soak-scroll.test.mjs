@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { changed, roundOf, soak, verdict } from './soak/scroll.mjs';
-import { isLine, kindOf, sameLine, unchanged, hiddenBy, sameAround, sort } from './soak/lines.js';
+import { isLine, kindOf, sameLine, sameStretch, unchanged, hiddenBy, sameAround, sort } from './soak/lines.js';
 
 const line = (id, x1, x2, y) => ({ id, x1, x2, y });
 const CLIP = { l: 0, t: 0, r: 1000, b: 700 }, LOOK = { text: 'a line', w: 600, h: 24 };
@@ -53,6 +53,40 @@ test('a line that comes back was there all along only if the page looked the sam
   assert.equal(sameAround([[picture, 0, -80, 300, 60]], []), false, 'it went away');
 });
 
+test('an element that goes on under another one\'s id has to be in the same stretch between those that stayed', () => {
+  // Elements as the page links them: put(parent, ...children) is what the parent has from now on, and writes down who went.
+  const went = new Map(), fresh = new Set(), el = name => ({ name, nodeType: 1, parentNode: null, kids: [] }), isFresh = n => fresh.has(n);
+  const put = (parent, ...kids) => {
+    parent.kids.forEach((n, i) => { if (!kids.includes(n)) { went.set(n, { parent, prev: parent.kids[i - 1] ?? null, next: parent.kids[i + 1] ?? null }); n.parentNode = null; } });
+    kids.forEach((n, i) => Object.assign(n, { parentNode: parent, previousSibling: kids[i - 1] ?? null, nextSibling: kids[i + 1] ?? null, previousElementSibling: kids[i - 1] ?? null }));
+    parent.kids = kids;
+    return parent;
+  };
+  const made = name => { const n = el(name); fresh.add(n); return n; };
+  const [a, x, b, c] = ['a', 'x', 'b', 'c'].map(el), list = put(el('list'), a, x, b, c);
+  const copy = made('x');
+  put(list, a, copy, b, c);
+  assert.equal(sameStretch(x, copy, went, isFresh), true, 'in its place');
+  assert.equal(sameStretch(x, a, went, isFresh), false, 'one that was there all along');
+  const beyond = made('x');
+  put(list, a, b, beyond, c);
+  assert.equal(sameStretch(x, beyond, went, isFresh), false, 'on the other side of one that stayed');
+  assert.equal(sameStretch(copy, beyond, went, isFresh), false);
+  const other = made('x'), more = made('y');
+  put(list, a, more, other, b, c);
+  assert.equal(sameStretch(x, other, went, isFresh), true, 'with another new one beside it, between the same two');
+  assert.equal(sameStretch(beyond, other, went, isFresh), false);
+  const elsewhere = made('x');
+  put(el('another list'), elsewhere);
+  assert.equal(sameStretch(x, elsewhere, went, isFresh), false, 'under another parent');
+  // A part of what went and the part in the same place of what came.
+  const [h, p] = [el('h'), el('p')], card = put(el('card'), h, p), page = put(el('page'), card), [h2, p2] = [made('h'), made('p')], card2 = put(made('card'), h2, p2);
+  put(page, card2);
+  assert.equal(sameStretch(p, p2, went, isFresh), true);
+  assert.equal(sameStretch(p, h2, went, isFresh), false, 'another part of it');
+  assert.equal(sameStretch(h, h2, went, n => false), false, 'the new card was there before');
+});
+
 test('it looks inside where the code still says what it looks for, and stops otherwise', async () => {
   const files = await changed([['/engine/travel.js', 'let ok = true;', 'let ok = true; seen();']]);
   assert.match(files.get('/engine/travel.js'), /let ok = true; seen\(\);/);
@@ -87,7 +121,7 @@ test('it refuses options it doesn\'t understand', () => {
 });
 
 // One round in Chrome each, with something broken on purpose on the way to the browser.
-const played = (more, round = 2) => soak({ seed: 1, round, more }, () => {});
+const played = (more, round = 2, seed = 1) => soak({ seed, round, more }, () => {});
 test('with every line gone for a frame now and then it says so', async () => {
   const { wrong, trips } = await played([['/web/page-world.js', 'cache = compose();', 'cache = compose(); if (t % 900 < 34) cache = { ...cache, surfaces: [] };']]);
   assert.ok(trips > 10, `${trips} trips`);
@@ -97,6 +131,12 @@ test('without the rule that ends such a move it counts none', async () => {
   const { right, wrong, midway, trips } = await played([['/runtime/index.js', 'const groundGone = me =>', 'const groundGone = me => false &&']]);
   assert.ok(trips > 10, `${trips} trips`);
   assert.deepEqual([right, wrong, midway.lost], [{}, {}, 0]);
+});
+// (A round in which the page replaces elements by their copies under those on the way: seed 2, round 1.)
+test('with a line that goes on in the element beside the right one it says that somebody jumped', async () => {
+  const { found } = await played([['/web/redraw.js', 'pairs.set(old, now); taken.add(now);', 'now = now.previousElementSibling ?? now.nextElementSibling ?? now; pairs.set(old, now); taken.add(now);'],
+    ['/web/page-world.js', 'if (ids.has(el)) { news.delete(old); continue; }', '']], 1, 2);
+  assert.ok(found.jumped > 0, JSON.stringify(found));
 });
 // (Here only what the run sees of two of them is changed, not where they are: the page goes on as ever.)
 test('one that is off the page and one that nobody sees are found', async () => {

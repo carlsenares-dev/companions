@@ -2,7 +2,9 @@
 body { font-family: system-ui, sans-serif; }
 .column { padding-top: 90px; }
 .roomy { list-style: none; margin: 0; padding: 0; }
-.roomy li, #text, #elsewhere p { margin: 0; padding-top: 60px; }
+.roomy li, #text, #fixed, #form p, #elsewhere p { margin: 0; padding-top: 60px; }
+#fixed { height: 90px; }   /* (with its padding) */
+#form { margin: 0; }
 #around { overflow: hidden; padding-top: 70px; }
 #card { padding-top: 60px; }
 #card p { padding-top: 40px; margin: 0; }

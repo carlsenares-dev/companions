@@ -255,7 +255,7 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
 
   if (kept) await run('made', ['bit', mine], { ...alone, start: 2 }, async () => {
     await check('after a restart the same companion is there, with its name, its looks and its file', () => isThere('the app started again', skin));
-    await check('a new name is saved within a second when the settings window closes while it is typed', async () => {
+    await check('a new name is saved in time when the settings window closes while it is typed', async () => {
       await openSettings();
       await byHand({ do: 'press', on: `roster:${mine}` });
       // (Its page can take a second to come up on a slow machine, and nobody types before it's there. The name it has.)
@@ -271,7 +271,8 @@ export async function liveTest({ system, cast, skin, windows, screen, startApp, 
       const problem = notKept(renamed);
       if (problem) throw new Error(problem);
       named = renamed;
-      if (ms() > 1000) throw new Error(`it took ${ms()} ms`);
+      // (The app waits three seconds for the page: CLOSE_WAIT in panel.rs. Close to that, a slower computer loses the name.)
+      if (ms() > 2500) throw new Error(`it took ${ms()} ms`);
       await until('the companion on the screen', () => notAsMade(here(mine), renamed), 10000);
       return `${ms()} ms`;
     });

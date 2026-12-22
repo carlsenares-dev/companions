@@ -345,6 +345,21 @@ removes them.
   quiet it fades in at the nearest free spot, or keeps waiting if there is none. Spots on the
   bottom edge of the window keep their usual rules. Picking one up and letting go still works
   as usual. Without this option scrolling keeps its usual behavior.
+- **A page that draws itself anew:** when a page replaces a part of itself by the same again (`innerHTML`, a
+  framework, a copy in the element's place), whoever is on it or on the way to it stays. A new element goes on as the
+  old one when it is equal to it (elements, attributes and texts) and in its place: between the same neighbors that
+  stayed, counted from the same end. New text in an element moves the line's end at once. Everything else is new to
+  them, and a companion there falls and finds another place. So do these, which look the same to the eye:
+  - an element that was off the page for a frame or more before its copy came, and one put back on the other side of
+    something that stayed;
+  - a list drawn anew with entries added or taken away at both ends at once, or in the middle of what is left;
+  - equal parts inside a new element that differs elsewhere;
+  - a part too big to compare between two frames (about 30,000 nodes for all that changed, a list of some 7,000 rows);
+  - an element the page changed after taking it away, before the next frame: it is compared as it is then.
+
+  For up to half a second, until the page is looked through again: a live element moved into another box that cuts it
+  off is still cut by the old one; a block replaced by its copy whose text moves with the focus keeps its old line
+  ends; and changes inside a shadow root that is new aren't seen.
 - **Nowhere to stay:** they stay on the bottom edge of the window only where nothing passes under
   it. With no such stretch and no free place on the page either (a dialog covers everything, say),
   a companion fades out instead of standing over the page, and fades back in at the first place
@@ -420,7 +435,7 @@ viewport.
 | `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
 | `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
 | `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. |
-| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place. The page world lets them keep their ids, so whoever is on one stays there. |
+| `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It reads the page with the DOM's own getters, has a limit of nodes for each look and never throws. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
 | `still.js` | Still: the page's places instead of moves of their own, riding along, back in view once the page stops scrolling, out of sight when there is no room. |
 | `overlay.js` | The layer over the page: one fixed element that lets clicks through, with the canvas, a pointer target over each companion and the round settings button. |
@@ -504,7 +519,10 @@ phone, and lets the companions live on each for a while; on the glyphs page it p
 on headings and line ends set in many fonts and checks that no pixel of the text changes, at 1x and
 2x (`--only glyphs` runs just that). On the redraw page it draws parts of the page anew and changes
 texts while companions sit there, walk along or are on their way (`test/redraw.js`): the same lines
-are there at once, before the next discovery, and nobody falls. Both serve every file with a strict Content-Security-Policy and
+are there at once, before the next discovery, and nobody falls; an equal element on the other side of
+one that stayed is another one, a form whose fields are named `parentNode` and `isEqualNode` changes nothing, and
+lists of 3,000 and 20,000 rows are drawn anew. `node web/test/redraw-cost.mjs` measures what the page world costs per
+frame on pages that redraw much. Both serve every file with a strict Content-Security-Policy and
 fail on any console error or policy violation. In a restricted test runner only,
 `COMPANIONS_NO_SANDBOX=1` starts Chrome without its sandbox.
 

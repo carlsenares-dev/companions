@@ -2,72 +2,184 @@
 // a copy in place of the element), and to the eye nothing happened. page-world.js lets the new elements go on as the old
 // ones, so whoever sits on one stays there.
 //
-//   redrawn(records, known)   // Map of old element -> new one, for the old ones known(element) says yes to
+//   const dom = reading(window);          // once: how to read the page's nodes (null when that can't be done safely)
+//   redrawn(records, known, dom)          // Map of old element -> new one, for the old ones in known() (a Set)
 //
-// A new element stands for an old one when these changes of the page (MutationRecords: all since the last look) took the
-// old one off the page and brought the new one, the two are equal (isEqualNode), and they have the same place under the
-// same parent: between the same neighbors, and several equal ones in the same order. What is in them goes side by side,
-// open shadow roots too.
-// An element that was on the page all along never stands for another, and one that only looks alike elsewhere neither. In
-// a new element that differs nothing is looked for, though parts of it may be as they were: whoever sits there falls.
-const MOST = 250000;          // comparisons in one parent's children (500 old ones by 500 new ones); beyond that only its first and last ones in a row are told
+// The rule, for the children of one parent that is on the page, from these changes of the page (MutationRecords: all
+// since the last look). Its children that were there before and still are stay what they are, and nothing is told across
+// one of them. Between two that stayed (or the parent's ends), the elements that went and those that came:
+//   - as many came as went: the first new one stands for the first old one if the two are equal, the second for the
+//     second, and so on;
+//   - another number: the first for the first, the second for the second as long as they are equal, and the same from
+//     the last ones backwards.
+// Whatever is left over is new, as is all of a parent whose staying children changed their order. Equal means node by
+// node: the same elements, attributes and texts (as isEqualNode), and in two that are equal each part of the new one
+// stands for the part in the same place of the old one. A shadow root is looked into only where something known is
+// inside: the new host has to have an equal one.
+//
+// So nobody jumps: a new element only ever stands for one that went from the same stretch between the same neighbors,
+// and counted from the same end. And one id stays one element's: every pair goes through pair(), which gives no old one
+// two new ones and no new one two old ones. An element that was on the page all along never stands for another, and one
+// that only looks alike elsewhere neither. In a new element that differs nothing is looked for, though parts of it may be
+// as they were: whoever sits there falls.
+//
+// This runs on other people's pages, so it never throws and never takes long. It reads nodes only with the DOM's own
+// getters (a form with a field named "parentNode", or an element with a method of its own, can't give another answer),
+// it walks without recursion (a very deep page doesn't overflow the stack), and one look may touch MOST nodes: beyond
+// that, or when anything at all goes wrong, nobody stands for anybody, as if the page had drawn something new.
+// Not looked for: an old element the page changed after taking it away (it is compared as it is at the look), and equal
+// parts inside a new element that differs.
+const MOST = 30000;           // nodes one look may touch (what a look costs: web/test/redraw-cost.mjs)
 
-export function redrawn(records, known) {
-  const pairs = new Map(), parents = new Map();
+// The DOM's own way to read a node, whatever the page hung on it.
+export function reading(win) {
+  try {
+    const getter = (proto, name) => { const get = Object.getOwnPropertyDescriptor(proto, name).get; return node => get.call(node); };
+    const N = win.Node.prototype, E = win.Element.prototype, host = getter(win.ShadowRoot.prototype, 'host');
+    return { type: getter(N, 'nodeType'), parent: getter(N, 'parentNode'), first: getter(N, 'firstChild'), next: getter(N, 'nextSibling'),
+      connected: getter(N, 'isConnected'), name: getter(N, 'nodeName'), value: getter(N, 'nodeValue'),
+      local: getter(E, 'localName'), space: getter(E, 'namespaceURI'), prefix: getter(E, 'prefix'), attributes: getter(E, 'attributes'), shadow: getter(E, 'shadowRoot'),
+      host: node => { try { return host(node); } catch { return null; } } };   // (null for a fragment that is no shadow root)
+  } catch { return null; }
+}
+
+export function redrawn(records, known, dom, most = MOST) {
+  try { return dom ? look(records, known, dom, most) : new Map(); } catch { return new Map(); }
+}
+
+function look(records, known, dom, most) {
+  const { type, parent, first, next, connected } = dom;
+  const pairs = new Map(), taken = new Set();
+  let left = most;
+  const touch = () => { if (--left < 0) throw new Error('too much'); };
+  const isElement = n => type(n) === 1;
+
+  // The elements that went, and each parent's changes.
+  const gone = new Set(), changes = new Map();
   for (const r of records) {
     if (r.type !== 'childList') continue;
-    if (!parents.has(r.target)) parents.set(r.target, []);
-    parents.get(r.target).push(r);
+    touch();
+    if (!changes.has(r.target)) changes.set(r.target, []);
+    changes.get(r.target).push(r);
+    for (let i = 0; i < r.removedNodes.length; i++) { touch(); const n = r.removedNodes[i]; if (isElement(n) && !connected(n)) gone.add(n); }
   }
-  for (const [parent, list] of parents) {
-    // (Only where something known went and something new came: a page that redraws much pays little.)
-    if (parent.isConnected && list.some(r => some(r.addedNodes, isElement))
-      && list.some(r => some(r.removedNodes, n => isElement(n) && !n.isConnected && holds(n, known)))) align(before(parent, list), [...parent.children]);
+  if (!gone.size) return pairs;
+  // Of what is known, what went with one of them: `wanted`, under `roots`, some of it through the shadow root of `hosts`.
+  const all = known(), wanted = new Set(), roots = new Set(), hosts = new Set();
+  for (const el of all) {
+    touch();
+    if (connected(el)) continue;
+    let top = el;
+    const through = [];
+    for (;;) {                                                 // up to the top of what it went with, out of shadow roots too
+      touch();
+      const up = parent(top), host = up || type(top) !== 11 ? null : dom.host(top);
+      if (host) through.push(host);
+      if (!up && !host) break;
+      top = up || host;
+    }
+    if (!gone.has(top)) continue;
+    wanted.add(el); roots.add(top);
+    for (const host of through) hosts.add(host);
+  }
+  if (!roots.size) return pairs;
+
+  for (const [target, list] of changes) {
+    if (!connected(target) || !list.some(r => { for (let i = 0; i < r.removedNodes.length; i++) { touch(); if (roots.has(r.removedNodes[i])) return true; } return false; })) continue;
+    const old = before(target, list), now = [];
+    for (let n = first(target); n; n = next(n)) { touch(); if (isElement(n)) now.push(n); }
+    const was = new Set(old), here = new Set(now);
+    // (The ones that stayed, in the same order: else there are no stretches between them to tell.)
+    const stayed = now.filter(n => was.has(n));
+    if (old.filter(n => here.has(n)).some((n, i) => n !== stayed[i])) continue;
+    for (let i = 0, j = 0; i <= old.length;) {
+      let a = i, b = j;
+      while (a < old.length && !here.has(old[a])) a++;
+      while (b < now.length && !was.has(now[b])) b++;
+      between(old, i, a, now, j, b);
+      i = a + 1; j = b + 1;
+    }
   }
   return pairs;
 
-  // Pairs up the children a parent had and those it has.
-  function align(old, now) {
-    const were = new Set(old), gone = n => !n.isConnected, fresh = n => !were.has(n);
-    const same = (a, b) => a === b || (gone(a) && fresh(b) && a.isEqualNode(b));
-    let start = 0, a = old.length, b = now.length;
-    while (start < a && start < b && same(old[start], now[start])) sideBySide(old[start], now[start++]);
-    while (a > start && b > start && same(old[a - 1], now[b - 1])) sideBySide(old[--a], now[--b]);
-    const left = old.slice(start, a), right = now.slice(start, b), width = right.length + 1;
-    if (!left.length || !right.length || left.length * right.length > MOST) return;
-    // What is left, in the order that keeps the most of them (the longest common subsequence). One that stayed on the page
-    // is only the same as itself; the others are told by their HTML, so nobody is compared with everybody.
-    const numbers = new Map(), number = key => { if (!numbers.has(key)) numbers.set(key, numbers.size); return numbers.get(key); };
-    const x = left.map(n => number(gone(n) ? n.outerHTML : n)), y = right.map(n => number(fresh(n) ? n.outerHTML : n));
-    const most = new Uint16Array((left.length + 1) * width);
-    for (let p = left.length - 1; p >= 0; p--) for (let q = right.length - 1; q >= 0; q--) {
-      most[p * width + q] = x[p] === y[q] ? most[(p + 1) * width + q + 1] + 1 : Math.max(most[(p + 1) * width + q], most[p * width + q + 1]);
-    }
-    for (let p = 0, q = 0; p < left.length && q < right.length;) {
-      if (x[p] === y[q]) sideBySide(left[p++], right[q++]);
-      else if (most[(p + 1) * width + q] >= most[p * width + q + 1]) p++;
-      else q++;
-    }
+  // One stretch between two children that stayed: old[i..a) went (or went elsewhere), now[j..b) came.
+  function between(old, i, a, now, j, b) {
+    const n = a - i, m = b - j, least = Math.min(n, m);
+    if (!least) return;
+    if (n === m) { for (let k = 0; k < n; k++) if (roots.has(old[i + k])) stands(old[i + k], now[j + k]); return; }
+    // (Only as far as somebody known is.)
+    let firstKnown = -1, lastKnown = -1;
+    for (let k = 0; k < n; k++) if (roots.has(old[i + k])) { if (firstKnown < 0) firstKnown = k; lastKnown = k; }
+    if (lastKnown < 0) return;
+    let k = 0, e = 0;
+    while (k < least && k <= lastKnown && stands(old[i + k], now[j + k])) k++;
+    while (e < least - k && n - 1 - e >= firstKnown && stands(old[a - 1 - e], now[b - 1 - e])) e++;
   }
-  function sideBySide(a, b) {
-    if (a === b) return;
-    if (known(a) && !known(b)) pairs.set(a, b);
-    for (let p = a.firstElementChild, q = b.firstElementChild; p && q; p = p.nextElementSibling, q = q.nextElementSibling) sideBySide(p, q);
-    if (a.shadowRoot && b.shadowRoot) align([...a.shadowRoot.children], [...b.shadowRoot.children]);
+  // Whether the new element b is equal to the old one a, which went; then what is known in a gets its like in b.
+  function stands(a, b) {
+    const found = [];
+    if (!gone.has(a) || !alike(a, b, found)) return false;
+    for (let i = 0; i < found.length; i += 2) pair(found[i], found[i + 1]);
+    return true;
   }
-}
-
-const isElement = n => n.nodeType === 1;
-const some = (list, is) => { for (const n of list) if (is(n)) return true; return false; };
-const holds = (el, known) => known(el) || some(el.children, n => holds(n, known)) || (!!el.shadowRoot && some(el.shadowRoot.children, n => holds(n, known)));
-
-// The elements a parent had before these changes of its children: from those it has, back through every record. Each one
-// says between which two neighbors nodes went and came. (null stands before the first and after the last.)
-function before(parent, records) {
-  const next = new Map(), link = (list, from, to) => { for (const n of list) { next.set(from, n); from = n; } next.set(from, to); };
-  link(parent.childNodes, null, null);
-  for (let i = records.length - 1; i >= 0; i--) link(records[i].removedNodes, records[i].previousSibling, records[i].nextSibling);
-  const had = [], take = n => { const after = next.get(n); next.delete(n); return after; };   // (each link once: this ends whatever the records say)
-  for (let n = take(null); n; n = take(n)) if (isElement(n)) had.push(n);
-  return had;
+  function pair(old, now) {
+    if (pairs.has(old) || taken.has(now) || all.has(now)) return;   // (one that is known already is itself)
+    pairs.set(old, now); taken.add(now);
+  }
+  // Two trees node by node, in step; `found` gets each wanted node of a and the one in its place in b.
+  function alike(a, b, found) {
+    const todo = [a, b];
+    while (todo.length) {
+      const q = todo.pop(), p = todo.pop();
+      let x = p, y = q, down = true;
+      while (x) {
+        if (down) {
+          if (!y || !same(x, y)) return false;
+          if (hosts.has(x)) { const s = dom.shadow(x), t = dom.shadow(y); if (!s || !t) return false; todo.push(s, t); }
+          if (wanted.has(x)) found.push(x, y);
+          const inX = first(x), inY = first(y);
+          if (inX) { x = inX; y = inY; continue; }
+          if (inY) return false;
+        }
+        if (x === p) break;
+        const afterX = next(x), afterY = next(y);
+        if (afterX) { x = afterX; y = afterY; down = true; continue; }
+        if (afterY) return false;
+        x = parent(x); y = parent(y); down = false;
+      }
+    }
+    return true;
+  }
+  function same(x, y) {
+    touch();
+    const kind = type(x);
+    if (kind !== type(y)) return false;
+    if (kind !== 1) return dom.name(x) === dom.name(y) && dom.value(x) === dom.value(y);
+    if (dom.local(x) !== dom.local(y) || dom.space(x) !== dom.space(y) || dom.prefix(x) !== dom.prefix(y)) return false;
+    const mine = dom.attributes(x), theirs = dom.attributes(y);
+    if (mine.length !== theirs.length) return false;
+    for (let i = 0; i < mine.length; i++) {
+      touch();
+      const other = theirs.getNamedItemNS(mine[i].namespaceURI, mine[i].localName);
+      if (!other || other.value !== mine[i].value) return false;
+    }
+    return true;
+  }
+  // The elements a parent had before these changes of its children: from those it has, back through every record. Each
+  // one says between which two neighbors nodes went and came. (null stands before the first and after the last.)
+  function before(target, list) {
+    const after = new Map();
+    let from = null;
+    for (let n = first(target); n; n = next(n)) { touch(); after.set(from, n); from = n; }
+    after.set(from, null);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const r = list[i];
+      from = r.previousSibling;
+      for (let k = 0; k < r.removedNodes.length; k++) { touch(); after.set(from, r.removedNodes[k]); from = r.removedNodes[k]; }
+      after.set(from, r.nextSibling);
+    }
+    const had = [], take = n => { const then = after.get(n); after.delete(n); return then; };   // (each link once: this ends whatever the records say)
+    for (let n = take(null); n; n = take(n)) if (isElement(n)) had.push(n);
+    return had;
+  }
 }
