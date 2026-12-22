@@ -5,11 +5,11 @@
 //
 // How often they are right, on the companions of companions/ with their limbs and eyes painted in
 // (node tools/lib/painted-companions.mjs; "near": all of it within one square):
-//   eyes from one tap   of 112: 67 right, 32 near, 13 wrong. Sure 102 times, 96 of them right or near
-//   legs                of 81: 76 right, 5 wrong. Always sure. (Of 41 without legs 9 have something that looks like
+//   eyes from one tap   of 123: 74 right, 35 near, 14 wrong. Sure 113 times, 106 of them right or near
+//   legs                of 90: 85 right, 5 wrong. Always sure. (Of 44 without legs 9 have something that looks like
 //                       some: tentacles, a skirt. It's only asked for a drawing that should have legs.)
-//   arms                of 40: 15 right, 6 near, 1 wrong, 18 not found. Of 82 without arms at their sides 3 get some
-//   where a hat sits    of 111: 50 right, 46 near, 15 wrong (its middle and its row). Sure 60 times, 55 right or near
+//   arms                of 42: 16 right, 7 near, 1 wrong, 18 not found. Of 92 without arms at their sides 3 get some
+//   where a hat sits    of 123: 53 right, 51 near, 19 wrong (its middle and its row). Sure 69 times, 62 right or near
 // Hanging parts have nothing there to compare with.
 
 import { MOST } from '../engine/made-source.js';

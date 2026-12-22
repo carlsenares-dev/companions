@@ -97,17 +97,23 @@ function letterCounts(art) {
   return count;
 }
 
-// The palette: every color the body is drawn with, by key, and which key is the main color.
+// The palette: every color the body is drawn with, by key, and which key is the main color. Worked out once for a
+// body: all its skins start from it.
+const palettes = new WeakMap();
 function paletteOf(design) {
   const body = design.body;
-  if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set() };
+  if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set(), places: new Map() };
+  if (!palettes.has(body)) palettes.set(body, readPalette(body));
+  return palettes.get(body);
+}
+function readPalette(body) {
   const colors = { ...body.palette, ...limbColors(body) };
   // (Everything erased, in an editor: its first color counts as the main one, or a gray.)
   const main = body.main || [...letterCounts(body.art)].sort((a, b) => b[1] - a[1])[0]?.[0] || Object.keys(colors)[0] || 'main';
   colors[main] ??= '#808080';
   const keep = new Set(body.keep || []), named = (list, k) => list.includes(k) || list.includes(RIGHT_COLORS[k]);
   for (const k of Object.keys(colors)) if (named(body.keep || [], k) || (body.paint && !named(body.paint, k))) keep.add(k);
-  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep };
+  return { colors, main, eye: body.eyes.color || '#1A1A1A', tones: forBoth(body.tones) || {}, keep, places: new Map() };   // (places: see place)
 }
 
 // How much of the drawing each color covers, largest first: [[color, share], ...]. For swatches.
@@ -151,6 +157,11 @@ function spread(offsets, gap) {
 // nearly white (or black), lighter (or darker) details go to the other side instead: a white
 // Termi gets a dark prompt rather than an invisible one.
 function place(design, La) {
+  const { places } = paletteOf(design);
+  if (!places.has(La)) places.set(La, placeAll(design, La));
+  return places.get(La);
+}
+function placeAll(design, La) {
   const { colors, main, tones } = paletteOf(design), ref = lightness(colors[main]), gap = design.body.gap ?? GAP;
   const offsets = new Map();
   for (const [k, hex] of Object.entries(colors)) {
@@ -212,6 +223,12 @@ function outfitOf(design, own) {
   return { ...design, body, items: { ...design.items, ...own.items } };
 }
 
+// The colors a busy skin leaves plain (FEATURE), by key.
+function featuresOf({ colors, main, tones }) {
+  const ref = lightness(colors[main]);
+  return new Set(Object.entries(colors).filter(([k, hex]) => Math.abs(tones[k] ?? (lightness(hex) - ref)) > FEATURE).map(([k]) => k));
+}
+
 function makeLook(design, key) {
   const own = design.skins?.[key];
   const drawn = own && (own.body || own.items) ? outfitOf(design, own) : null;
@@ -229,15 +246,15 @@ function makeLook(design, key) {
   // Rainbow and aurora keep each color's place in light and dark too, as an offset from its middle lightness.
   const kind = own?.fx || skin.fx || null;
   const rainbowAt = kind === 'rainbow' || kind === 'aurora' ? place(design, 0.6) : null;
-  const ref = lightness(pal.colors[main]);
-  const features = new Set(Object.entries(pal.colors).filter(([k, hex]) => Math.abs(pal.tones[k] ?? (lightness(hex) - ref)) > FEATURE).map(([k]) => k));
+  const features = BUSY.has(kind) ? featuresOf(pal) : null;
   const bodyEye = design.body.eyes?.style === 'pupil' ? pal.eye : (own?.eye || skin.eye || pal.eye);
+  let shares = null;
   const look = {
     key, label: own?.label || skin.label, fx: kind,
     main: colors[main],
     // A shared color skin's own color (for its swatch); null for the design's own colors and its own skins.
     skinColor: SKINS[key] && skin.color ? skin.color : null,
-    shares: sharesOf(drawn || design, colors, main),
+    get shares() { return shares ??= sharesOf(drawn || design, colors, main); },
     eye: bodyEye,
     closed: mixHex(colors[main], skin.closed ?? 0.6),
     wear: own?.wear || null,
@@ -276,7 +293,7 @@ function makeLook(design, key) {
   look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
 
   // What a moving skin doesn't paint over: what every skin keeps, and a busy one's features.
-  const plain = k => pal.keep.has(k) || (BUSY.has(kind) && features.has(k));
+  const plain = k => pal.keep.has(k) || !!features?.has(k);
   const painted = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
