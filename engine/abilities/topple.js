@@ -1,6 +1,6 @@
 // Toppling over, like a roly-poly toy (the panda): facing you it sways, further each time, tips past
-// the point of no return and lands on its side with a thump (a long one goes over its head onto its
-// back). It lies there a moment, quite happy, blinks, and rocks back up on its feet. Every tilt is a smooth turn of the whole drawing, resting on
+// the point of no return and lands on its side with a thump. It lies there a moment, quite happy,
+// blinks, and rocks back up on its feet. Every tilt is a smooth turn of the whole drawing, resting on
 // its lowest side.
 //
 // tipOver(), lieThere() and rockUp() are for its other moves too (its dominoes: dominoes.js).
@@ -12,8 +12,7 @@ import * as fx from '../particles.js';
 import { groundLift } from './roll.js';
 
 const DUST = ['#E9E2D8', '#D8CFC2'];
-// Lying down: flat on its side, or on its back for one that is long (on its side it would stand on its nose).
-const lying = me => (me.shape.bw > 1.5 * (me.shape.bh + me.shape.leg) ? Math.PI : Math.PI / 2);
+const SIDE = Math.PI / 2;        // flat on its side
 
 // Turned by `a` around its middle, its lowest side on the ground.
 function lean(me, a) {
@@ -25,13 +24,13 @@ function lean(me, a) {
 // Over it goes to `dir` (1 right, -1 left): slowly at first, then all at once, with a thump and a
 // small bounce.
 export async function tipOver(g, dir, ms = 420) {
-  const me = g.me, p = me.pose, s = me.s, down = lying(me);
+  const me = g.me, p = me.pose, s = me.s;
   p.eyes = 'wide';
   Object.assign(p, { armL: 'up', armR: 'up' });
-  await animate(ms * down / (Math.PI / 2), g, t => lean(me, dir * down * t * t * t));
+  await animate(ms, g, t => lean(me, dir * SIDE * t * t * t));
   fx.burst(me.x + dir * 6 * s, me.y, s, DUST, 8, 6, 0, 340);
-  await animate(200, g, t => lean(me, dir * (down - 0.12 * Math.sin(Math.PI * t))));
-  lean(me, dir * down);
+  await animate(200, g, t => lean(me, dir * (SIDE - 0.12 * Math.sin(Math.PI * t))));
+  lean(me, dir * SIDE);
 }
 
 // Lying there on its `dir` side, happy: its eyes shut, the paw on top waving (it lies on the other).
@@ -48,9 +47,9 @@ export async function lieThere(g, dir, ms = 1500) {
 
 // And up again: a little rock the other way for a swing, then upright, swaying to a stop.
 export async function rockUp(g, dir) {
-  const me = g.me, p = me.pose, from = me.rot;
+  const me = g.me, p = me.pose;
   Object.assign(p, { armL: 'side', armR: 'side' });
-  await animate(620, g, t => lean(me, from * (1 - easeInOut(t))));
+  await animate(620, g, t => lean(me, dir * SIDE * (1 - easeInOut(t))));
   await animate(760, g, t => lean(me, -dir * 0.3 * Math.sin(t * 3 * Math.PI) * (1 - easeOut(t))));
   Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 });
   p.eyes = 'center';

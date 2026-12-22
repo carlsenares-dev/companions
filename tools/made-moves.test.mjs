@@ -7,7 +7,6 @@
 // surface must stay on it, and one that sits must play the move like one that stands. Run it after
 // changing the table or a move in it:
 //   node --test tools/made-moves.test.mjs
-// MOVES=peekaboo,topple before it plays just those.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,8 +30,7 @@ const { WALKS, ATTACKS, SLEEPS } = await import('../ui/content.js');
 const { MADE_MOVES, MADE_DEFAULTS } = await import('../engine/made-moves.js');
 
 // ---------- the table's own words ----------
-const KEYS = new Set(['as', 'down', 'needs', 'uses', 'letters', 'partner', 'ownSize', 'more', 'mood']);
-const MOODS = ['calm', 'funny', 'magic'];
+const KEYS = new Set(['as', 'down', 'needs', 'uses', 'letters', 'partner', 'ownSize']);
 const LISTS = ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer'];
 const yes = v => v === true, bool = v => typeof v === 'boolean';
 const names = v => Array.isArray(v) && v.length > 0 && v.every(n => typeof n === 'string' && n);
@@ -41,7 +39,7 @@ const PARTS = {
   marks: v => names(v) && v.every(m => ['neck', 'tail', 'horn', 'stem', 'hat'].includes(m)), items: names, sized: yes, round: yes,
 };
 const BUILT_IN = { walk: WALKS, attack: ATTACKS, sleep: SLEEPS };   // the engine's own styles, with their words
-const PICKS = 6;                                                    // at most this many choices for each part before "More"
+const PICKS = 6;                                                    // at most this many choices for each part
 const RESERVED = /^[\u0240-\u024F]$/;                               // the only letters a move may take
 
 // ---------- plain drawings ----------
@@ -54,7 +52,6 @@ const SIZES = {
   tiny: { w: 5, h: 4, eyes: { style: 'none', at: [] } },            // (eyes painted into the drawing)
   wide: { w: 32, h: 32, eyes: { style: 'none', at: [] } },
   flat: { w: 32, h: 8, eyes: { style: 'none', at: [] } },
-  long: { w: 22, h: 9, eyes: { style: 'none', at: [] } },            // (a dachshund)
 };
 const KINDS = {
   legs: { legs: { cols: [2, 8], color: '#3E8E5A' } },
@@ -137,7 +134,6 @@ BoundsContext.prototype.paint = function (...a) {
 function watch(me, design, grounds) {
   const signs = {}, { legs } = design.body, hovers = legs?.style === 'none' && legs.length > 0;
   let x = me.x, solid = true, way = 0;                               // way: how far its legs carried it
-  let deep = 0;                                                      // how far a corner went into the ground while it was turned, its pixels
   let first = null, changed = false, step1 = null, stepped = false;  // its first picture, and its first while they do
   // How far above the ground the lowest corner of its drawing is, its pixels.
   const gap = () => {
@@ -156,11 +152,9 @@ function watch(me, design, grounds) {
       const picture = JSON.stringify([me.rig.px, me.rot, me.jump, me.alpha, me.sink]), whole = `${picture} ${me.x} ${me.y}`;
       changed ||= whole !== (first ??= whole);
       if (step && walks) stepped ||= picture !== (step1 ??= picture);
-      if (me.rot && here && grounds().some(y => Math.abs(y - me.y) < 1)) deep = Math.max(deep, -gap());
       const squashed = me.shape.bh < me.shapes[me.view === 'side' ? 'side' : 'normal'].bh, tilted = Math.abs(me.rot) > 0.08;
       if (hovers && (squashed || tilted) && grounds().some(y => Math.abs(y - me.y) < 1) && gap() > 1.5) signs.floats = 'pushes off, lands or rocks on ground it hovers over';
     },
-    deep: () => deep,
     end() {
       if (!changed) signs.any = 'does nothing';
       if (way > 10 * me.s && !stepped) signs.legs = 'slides along stiffly: only its legs would move';
@@ -251,7 +245,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     useClock(null); Date.now = real.now; Math.random = real.random;
     props.clear(); fx.clear(); cast.length = 0;
   }
-  const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film, deep: watched.deep() }) };
+  const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film }) };
   run.film = null;
   return result;
 }
@@ -354,8 +348,6 @@ globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(await 
 const abilitiesOf = entries => loadAbilities({ made: { id: 'made', body: {}, moves: { idle: Object.entries(entries)
   .filter(([id, { as }]) => !as.every(list => BUILT_IN[list] && Object.hasOwn(BUILT_IN[list], id))).map(([id]) => id) } } });
 await abilitiesOf(MADE_MOVES);
-const only = process.env.MOVES?.split(',');
-const PLAYED = Object.entries(MADE_MOVES).filter(([id]) => !only || only.includes(id));
 
 // ---------- the tests ----------
 test('every entry has only known keys, and is a move that exists', () => {
@@ -365,8 +357,6 @@ test('every entry has only known keys, and is a move that exists', () => {
     for (const has of ['needs', 'uses']) for (const [part, v] of Object.entries(entry[has] || {})) assert.ok(PARTS[part]?.(v), `${id}: ${has}.${part}`);
     const looks = [entry.needs, entry.uses].flatMap(has => [...(has?.looks || []), ...(has?.sideLooks || [])]);
     for (const look of entry.ownSize || []) assert.ok(looks.includes(look), `${id}: ownSize "${look}" is none of its looks`);
-    assert.ok(entry.more === undefined || entry.more === true, `${id}: more`);
-    assert.ok(entry.as.includes('idle') ? MOODS.includes(entry.mood) : entry.mood === undefined, `${id}: mood "${entry.mood}"`);
     for (const letter of Object.keys(entry.letters || {})) assert.match(letter, RESERVED, `${id}: letter "${letter}" may be a painted color`);
     for (const list of entry.as) {
       const part = ability(id)?.[list];
@@ -390,19 +380,16 @@ test('its words fit any companion, and differ within a list', async () => {
   }
 });
 
-test('every kind of body can do something in each part, and has at most six choices at first', () => {
+test('every kind of body can do something in each part, and has at most six choices', () => {
   const plain = ({ needs = {} }) => Object.keys(needs).every(part => ['legs', 'floats'].includes(part));
   for (const [kind, defaults] of Object.entries(MADE_DEFAULTS)) {
     const choices = list => Object.entries(MADE_MOVES).filter(([, e]) => e.as.includes(list) && fitsKind(e, kind));
-    for (const list of LISTS) {
-      const first = choices(list).filter(([, e]) => !e.more).length;
-      assert.ok(first <= PICKS, `${kind}: ${first} choices for ${list}`);
-    }
+    for (const list of LISTS) assert.ok(choices(list).length <= PICKS, `${kind}: ${choices(list).length} choices for ${list}`);
     for (const list of ['walk', 'travel', 'sleep', 'attack', 'idle']) assert.ok(choices(list).some(([, e]) => plain(e)), `${kind}: no ${list}`);
     assert.ok(choices('travel').some(([, e]) => plain(e) && !e.down), `${kind}: no way up and across`);
-    // What it starts with is among the first, and asks for nothing more than its kind of body.
+    // What it starts with is among them, and asks for nothing more than its kind of body.
     for (const [list, picks] of Object.entries(defaults)) for (const id of [picks].flat()) {
-      assert.ok(choices(list).some(([other, e]) => other === id && plain(e) && !e.more), `${kind}: starts with the ${list} "${id}"`);
+      assert.ok(choices(list).some(([other, e]) => other === id && plain(e)), `${kind}: starts with the ${list} "${id}"`);
     }
   }
   assert.deepEqual(Object.keys(MADE_DEFAULTS).sort(), Object.keys(KINDS).sort());
@@ -411,7 +398,7 @@ test('every kind of body can do something in each part, and has at most six choi
 
 test('every move plays on plain drawings that have what it needs', async () => {
   const problems = [];
-  for (const [id, entry] of PLAYED) problems.push(...(await problemsOf(id, entry)).map(p => `${id}: ${p}`));
+  for (const [id, entry] of Object.entries(MADE_MOVES)) problems.push(...(await problemsOf(id, entry)).map(p => `${id}: ${p}`));
   assert.deepEqual(problems, []);
 });
 
@@ -419,7 +406,7 @@ test('every move plays on plain drawings that have what it needs', async () => {
 const PAST = 0.6;
 test('a wide one near the end of its surface is still all on it after a move', async () => {
   const problems = new Set();
-  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
+  for (const [id, entry] of Object.entries(MADE_MOVES)) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
     for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) for (const size of ['wide', 'flat']) for (const on of ['floor', 'low']) {
       const [x1, x2] = ENDS[on], half = SIZES[size].w / 2;
       // As close to the end as a pest still turns up between them, or right at the end for what it does by itself.
@@ -432,23 +419,9 @@ test('a wide one near the end of its surface is still all on it after a move', a
   assert.deepEqual([...problems], []);
 });
 
-// These go into the ground on purpose.
-const DIGS = new Set(['burrow', 'popup', 'dig', 'grave']);
-const DEEP = 1.5;                                                   // (the engine draws whole pixels, and a pixel's corner is no harm)
-test('a long one that turns goes over its corners, not into the ground', async () => {
-  const problems = new Set();
-  for (const [id, entry] of PLAYED.filter(([id]) => !DIGS.has(id))) for (const list of entry.as) {
-    for (const kind of Object.keys(KINDS).filter(k => k !== 'floats' && fitsKind(entry, k))) for (const trip of tripsOf(list, entry, kind)) {
-      const { deep } = await play(designOf(id, entry, list, kind, 'long', entry.needs || {}), list, id, { trip, film: true });
-      if (deep > DEEP) problems.add(`${id}: ${deep.toFixed(1)} pixels of it go into the ground (${list}, ${kind}, ${trip})`);
-    }
-  }
-  assert.deepEqual([...problems], []);
-});
-
 test('a move plays the same for one that sits, or not at all where there is no room', async () => {
   const problems = [];
-  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
+  for (const [id, entry] of Object.entries(MADE_MOVES)) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
     for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
       const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
       const ms = {};

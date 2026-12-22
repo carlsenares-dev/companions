@@ -18,8 +18,6 @@
 //              round      a round drawing
 //   letters  palette letters it reads, each with its color when the drawing has none
 //   partner  it needs another companion on screen
-//   more     true: the picker shows it only behind "More"
-//   mood     what it does while it rests: calm, funny or magic, to choose by
 //   ownSize  the looks above that may have a size of their own (the others are as big as the drawing
 //            they stand for)
 // Arms and legs move along in every move, if it has any: they're listed only where they matter.
@@ -27,7 +25,7 @@
 // No move here reads a palette letter, so no letter is taken from the people who paint. That stays so:
 // a new move uses the look's own colors, or letters from U+0240 to U+024F.
 //
-// Each kind of body sees at most six choices for each part at first, and the rest behind "More". tools/made-moves.test.mjs plays every
+// Each kind of body sees at most six choices for each part. tools/made-moves.test.mjs plays every
 // entry on plain drawings that have what it needs and nothing else.
 
 export const MADE_MOVES = {
@@ -69,12 +67,12 @@ export const MADE_MOVES = {
   sting: { as: ['attack'], needs: { floats: true }, uses: { side: true, looks: ['angry'], sideLooks: ['angry'] } },
 
   // Now and then, while it rests.
-  peekaboo: { as: ['idle'], mood: 'funny' },
-  topple: { as: ['idle'], mood: 'funny' },
-  tailchase: { as: ['idle'], mood: 'funny' },
-  popup: { as: ['idle'], mood: 'funny' },
-  colorcycle: { as: ['idle'], mood: 'magic', uses: { sized: true } },
-  camouflage: { as: ['idle'], mood: 'magic' },
+  peekaboo: { as: ['idle'] },
+  topple: { as: ['idle'] },
+  tailchase: { as: ['idle'] },
+  popup: { as: ['idle'] },
+  colorcycle: { as: ['idle'], uses: { sized: true } },
+  camouflage: { as: ['idle'] },
 };
 
 // What a made companion starts with, by its kind of body, as the "moves" of its design. Complete as
