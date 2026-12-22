@@ -234,10 +234,13 @@ test('the place it is going to can go away at any look, whichever way it goes', 
         for (const goal of ['left', 'right']) {
           const spot = spotOn(goal, 0.5), { ledge } = spot;
           let left = looks;
-          S.rt.commands.run(me, g => {
+          S.rt.commands.run(me, async g => {
+            const at = me.anchor;
             set++;
+            me.pose.sit = false;                               // (getting up first would use up the looks)
             if (!way) me.anchor = null;                        // (with no ground of its own there's no route by hops: it picks a longer way)
-            return travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way);
+            await travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way);
+            me.anchor ??= at;                                  // (it never set off)
           });
           await run(60);
           await run(20000, still);

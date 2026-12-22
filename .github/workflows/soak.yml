@@ -1,14 +1,57 @@
-# Long random runs, started by hand (Actions > Long random runs > Run workflow): trips by sky window, moves cut
-# short at any moment (tools/soak/), and people's own companions, changed by several pages at once that hear of it in
-# any order (tools/made-contract-outside.test.mjs). They look for what stays behind; a finding makes the job red, and
-# its log says how to play it again. The same seed plays the same runs, so another one each time finds more.
+# Runs started by hand (Actions > Long random runs > Run workflow). Three kinds:
+#
+# random (without any choice): trips by sky window, moves cut short at any moment (tools/soak/), and people's own
+# companions, changed by several pages at once that hear of it in any order (tools/made-contract-outside.test.mjs).
+# They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
+# plays the same runs, so another one each time finds more.
+#
+# settings: a measurement, not a check (desktop/tests/live/answers.mjs): how fast the settings window answers a click
+# on an entry of its companion list, at the commit `before` and at the commit `after`, both built and run on the same
+# machine, on macOS and on Windows. The numbers are in the run's summary.
+#
+# tests: only some test files, and one script of ours with its arguments, on Linux; or only some of the desktop app's own
+# tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
 name: Long random runs
+run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || 'Long random runs' }}
 
 on:
   workflow_dispatch:
     inputs:
+      kind:
+        description: What to run (settings = how fast the settings window answers, tests = only some test files).
+        type: choice
+        options: [random, settings, tests]
+        default: random
       seed:
-        description: A whole number. Empty = the number of this run.
+        description: random - a whole number. Empty = the number of this run.
+        type: string
+        default: ''
+      before:
+        description: settings - the commit before the change.
+        type: string
+        default: ''
+      after:
+        description: settings - the commit with it. Empty = the one this runs at.
+        type: string
+        default: ''
+      commit:
+        description: tests - the commit to test, all 40 digits. Empty = the one this runs at.
+        type: string
+        default: ''
+      files:
+        description: tests - the test files, with spaces between them (tools/rig.test.mjs).
+        type: string
+        default: ''
+      script:
+        description: tests - a script of ours to run after them, with its arguments (tools/soak/interrupt.mjs kratt --for 50).
+        type: string
+        default: ''
+      rust:
+        description: tests - which of the desktop app's own tests, by words in their names (made cast). all = every one.
+        type: string
+        default: ''
+      label:
+        description: The run's name in the list.
         type: string
         default: ''
 
@@ -19,7 +62,7 @@ jobs:
   soak:
     name: ${{ matrix.name }}
     # (Only where these machines are free, as in test.yml.)
-    if: toJSON(github.event.repository.private) == 'false'
+    if: inputs.kind == 'random' && toJSON(github.event.repository.private) == 'false'
     strategy:
       fail-fast: false
       matrix:
@@ -55,3 +98,157 @@ jobs:
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           echo "seed $SEED"
           ${{ matrix.run }}
+
+  settings:
+    name: How fast the settings window answers (${{ matrix.name }})
+    if: inputs.kind == 'settings' && toJSON(github.event.repository.private) == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      BEFORE: ${{ inputs.before }}
+      AFTER: ${{ inputs.after || github.sha }}
+    steps:
+      - name: The two commits
+        run: |
+          for commit in "$BEFORE" "$AFTER"; do
+            [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::'$commit' is no commit: before and after are 7 to 40 of its digits."; exit 2; }
+          done
+      # (With every branch: the two commits can be on any.)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version
+      # Each from a checkout of its own that measures (--into), and otherwise as the live test's app is built
+      # (test.yml). They share what cargo has compiled, so the second one takes a few minutes.
+      - name: Build both
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          build() {
+            git worktree add --detach "$RUNNER_TEMP/$1" "$2"
+            node desktop/tests/live/answers.mjs --into "$RUNNER_TEMP/$1"
+            mkdir -p "$RUNNER_TEMP/apps/$1"
+            pushd "$RUNNER_TEMP/$1/desktop"
+            npm ci
+            if [ "$RUNNER_OS" = macOS ]; then
+              npx tauri build --bundles app --config tests/live/build.json
+              ditto "$CARGO_TARGET_DIR/release/bundle/macos/Companions.app" "$RUNNER_TEMP/apps/$1/Companions.app"
+            else
+              npx tauri build --no-bundle --config tests/live/build.json
+              cp "$CARGO_TARGET_DIR/release/companions.exe" "$RUNNER_TEMP/apps/$1/"
+            fi
+            popd
+          }
+          build before "$BEFORE"
+          build after "$AFTER"
+      - name: WebView2 and the screen
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\desktop\tests\live\windows-screen.ps1
+      - name: Measure
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then program=Companions.app; else program=companions.exe; fi
+          node desktop/tests/live/answers.mjs --before "$RUNNER_TEMP/apps/before/$program" --after "$RUNNER_TEMP/apps/after/$program" \
+            --out "$RUNNER_TEMP/answers" --note "Before: $BEFORE, after: $AFTER"
+      - name: Keep the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: settings-window-${{ matrix.name }}
+          path: ${{ runner.temp }}/answers
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tests:
+    name: Some tests
+    if: inputs.kind == 'tests' && !inputs.rust && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit || github.sha }}
+      FILES: ${{ inputs.files }}
+      SCRIPT: ${{ inputs.script }}
+    steps:
+      # (Words only, never anything a shell would read as more.)
+      - name: What to run
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
+          [[ "$FILES" =~ ^[A-Za-z0-9\ ./_-]*$ && "$SCRIPT" =~ ^[A-Za-z0-9\ ./_=,:-]*$ && -n "$FILES$SCRIPT" ]] || { echo "::error::Give test files, a script, or both: names and arguments with spaces between them."; exit 2; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: The test files
+        if: inputs.files != ''
+        run: |
+          read -ra files <<< "$FILES"
+          export CHROME; CHROME="$(command -v google-chrome)"
+          node --test "${files[@]}"
+      - name: The script
+        if: ${{ !cancelled() && inputs.script != '' }}
+        run: |
+          read -ra words <<< "$SCRIPT"
+          export CHROME; CHROME="$(command -v google-chrome)"
+          node "${words[@]}"
+
+  rust:
+    name: The desktop app's own tests
+    if: inputs.kind == 'tests' && inputs.rust != '' && toJSON(github.event.repository.private) == 'false'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit || github.sha }}
+      WORDS: ${{ inputs.rust }}
+    steps:
+      - name: What to run
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit is all 40 of its digits."; exit 2; }
+          [[ "$WORDS" =~ ^[a-z0-9_:\ ]+$ ]] || { echo "::error::Words of the tests' names, with spaces between them."; exit 2; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop/src-tauri -> target
+          cache-on-failure: true
+      - run: node desktop/scripts/stage.mjs
+      - name: Compile and test
+        run: |
+          read -ra words <<< "$WORDS"; [ "$WORDS" = all ] && words=()
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib -- "${words[@]}"

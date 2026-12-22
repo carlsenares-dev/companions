@@ -1,5 +1,5 @@
 // Pictures of companions for the menu, drawn by the engine. A companion's still picture is drawn
-// once at one art pixel and cropped (sprite), then shown at a whole number of pixels per art pixel
+// once at one art pixel and cropped (sprites), then shown at a whole number of pixels per art pixel
 // (picture), so it stays crisp at any size. Pictures are drawn when they come into view, so a list
 // of a hundred companions or a dog's twenty skins doesn't hold up opening the menu.
 import { env } from '../engine/core.js';
@@ -28,41 +28,73 @@ export function drawPortrait(canvas, me, { room = 6 } = {}) {
   try { drawCompanion(c, clockNow()); } finally { env.ctx = keep; }
 }
 
-// A design in a look and outfit, drawn still at one art pixel and cropped to what was drawn:
-// { canvas, w, h }. With a parachute ({ color, pattern }) it hangs under it, open. Kept, so the
-// same picture is drawn once (a few hundred at most). A companion a person changes gets a new design
-// under the same id, so it's the design that counts.
-const sprites = new Map(), numbers = new WeakMap();
-const KEEP = 600;
+// Designs in a look and outfit, each drawn still at one art pixel and cropped to what was drawn:
+// [{ canvas, w, h }] for a list of [design, look, outfit, parachute]. With a parachute ({ color, pattern })
+// it hangs under it, open. Kept, so the same picture is drawn once (a few hundred at most). A companion a
+// person changes gets a new design under the same id, so it's the design that counts.
+//
+// To crop them their pixels are read, and the page stands still until what is drawn has come back from the
+// process that draws. For each picture alone that was most of the time a companion's page took to open. So
+// those that are missing are put side by side (AT_ONCE at most: a canvas can only be so wide) and read
+// together. (A canvas with `willReadFrequently` is quicker to read, but smooths turned parts another way.)
+const kept = new Map(), numbers = new WeakMap();
+const KEEP = 600, AT_ONCE = 40, BARE = { head: 'none', body: 'none' };
 let designs = 0;
-export function sprite(design, look, outfit = { head: 'none', body: 'none' }, parachute = null) {
-  if (!numbers.has(design)) numbers.set(design, ++designs);
-  const key = `${numbers.get(design)}|${look.key}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`;
-  if (sprites.has(key)) return sprites.get(key);
-  const art = design.body.art;
-  const W = (art?.[0].length ?? 12) + 60, H = (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60;   // room for hats, wings and tails
+export function sprites(list) {
+  const wanted = list.map(([design, look, outfit = BARE, parachute = null]) => {
+    if (!numbers.has(design)) numbers.set(design, ++designs);
+    const art = design.body.art;
+    return { design, look, outfit, parachute,
+      key: `${numbers.get(design)}|${look.key}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`,
+      W: (art?.[0].length ?? 12) + 60, H: (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60 };   // room for hats, wings and tails
+  });
+  const missing = wanted.filter(({ key }) => !kept.has(key));
+  for (let i = 0; i < missing.length; i += AT_ONCE) drawTogether(missing.slice(i, i + AT_ONCE));
+  const all = wanted.map(({ key }) => kept.get(key));
+  for (const key of kept.keys()) { if (kept.size <= KEEP) break; kept.delete(key); }
+  return all;
+}
+export const sprite = (...one) => sprites([one])[0];
+
+// Each is drawn into a canvas of its own (W by H); all of them are read from one sheet.
+function drawTogether(missing) {
+  const sheet = document.createElement('canvas'), width = sheet.width = missing.reduce((sum, { W }) => sum + W, 0);
+  const height = sheet.height = Math.max(...missing.map(({ H }) => H)), all = sheet.getContext('2d');
+  let end = 0;
+  const drawn = missing.map(one => {
+    const left = end;
+    let work;
+    try { work = draw(one); } catch (error) {                // (one that can't be drawn stays empty, and the others are there)
+      console.error(error);
+      work = Object.assign(document.createElement('canvas'), { width: one.W, height: one.H });
+    }
+    all.drawImage(work, left, 0);
+    end += one.W;
+    return { ...one, work, left };
+  });
+  const px = all.getImageData(0, 0, width, height).data;
+  for (const { key, work, left, W, H } of drawn) {
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (px[(y * width + left + x) * 4 + 3] === 0) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, x1 - x0 + 1); out.height = Math.max(1, y1 - y0 + 1);
+    if (x1 >= 0) out.getContext('2d').drawImage(work, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    kept.set(key, { canvas: out, w: out.width, h: out.height });
+  }
+}
+function draw({ design, look, outfit, parachute, W, H }) {
   const work = document.createElement('canvas');
   work.width = W; work.height = H;
-  const ctx = work.getContext('2d'), keep = env.ctx;
-  const c = makeCompanion(design, 1);
+  const c = makeCompanion(design, 1), keep = env.ctx;
   Object.assign(c, { look, outfit: { ...outfit }, x: Math.round(W / 2), y: H - 20 });
   hangStill(c);
   if (parachute) Object.assign(c, { chute: 1, parachute: { ...parachute } });
-  env.ctx = ctx;
+  env.ctx = work.getContext('2d');
   try { drawCompanion(c, clockNow()); } finally { env.ctx = keep; }
-  const px = ctx.getImageData(0, 0, W, H).data;
-  let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (px[(y * W + x) * 4 + 3] === 0) continue;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  const out = document.createElement('canvas');
-  out.width = Math.max(1, x1 - x0 + 1); out.height = Math.max(1, y1 - y0 + 1);
-  if (x1 >= 0) out.getContext('2d').drawImage(work, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-  const made = { canvas: out, w: out.width, h: out.height };
-  sprites.set(key, made);
-  if (sprites.size > KEEP) sprites.delete(sprites.keys().next().value);
-  return made;
+  return work;
 }
 
 // Just the canopy of a sprite drawn with its parachute: its top rows (props.js: six rows high).
@@ -93,36 +125,31 @@ export function picture(sp, k, cls = 'spr') {
   return canvas;
 }
 
-// A picture that draws itself once it comes into view: an empty canvas of the right size until
-// then. `make()` returns the sprite; k its scale.
-let watcher = null;
-const pending = new WeakMap();
-export function lazyPicture(make, size, cls = 'spr') {
-  const canvas = document.createElement('canvas');
-  canvas.width = size.w; canvas.height = size.h;
-  canvas.className = cls;
-  canvas.setAttribute('aria-hidden', 'true');
-  if (typeof IntersectionObserver !== 'function') { paintInto(canvas, make()); return canvas; }
-  watcher ??= new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const draw = pending.get(entry.target);
-      watcher.unobserve(entry.target);
-      pending.delete(entry.target);
-      draw?.();
-    }
-  }, { rootMargin: '200px' });
-  pending.set(canvas, () => paintInto(canvas, make()));
-  watcher.observe(canvas);
-  return canvas;
-}
-// A companion's small picture in its looks, drawn when it comes into view. The list of companions
+// A companion's small picture in its looks, drawn when it comes into view: an empty canvas of the right
+// size until then. Those that come into view together are drawn together. The list of companions
 // shows them in LIST_BOX (by its spacing), and so does a Show me's partner picker, so the two show
 // everyone alike.
 export const LIST_BOX = { comfortable: { w: 36, h: 32 }, compact: { w: 30, h: 26 } };
+let watcher = null;
+const pending = new WeakMap();               // canvas -> what to draw into it (sprites)
 export function smallPicture(me, size) {
-  const outfit = settingsOf(me).outfit;
-  return lazyPicture(() => sprite(me.design, me.look, outfit), size);
+  const canvas = document.createElement('canvas'), what = [me.design, me.look, settingsOf(me).outfit];
+  canvas.width = size.w; canvas.height = size.h;
+  canvas.className = 'spr';
+  canvas.setAttribute('aria-hidden', 'true');
+  if (typeof IntersectionObserver !== 'function') { paintInto(canvas, sprite(...what)); return canvas; }
+  watcher ??= new IntersectionObserver(entries => {
+    const seen = entries.filter(entry => entry.isIntersecting && pending.has(entry.target)).map(entry => entry.target);
+    const drawn = sprites(seen.map(canvas => pending.get(canvas)));
+    seen.forEach((canvas, i) => {
+      watcher.unobserve(canvas);
+      pending.delete(canvas);
+      paintInto(canvas, drawn[i]);
+    });
+  }, { rootMargin: '200px' });
+  pending.set(canvas, what);
+  watcher.observe(canvas);
+  return canvas;
 }
 
 // A sprite into a canvas made for it, as big as fits at a whole scale, standing on its bottom edge.

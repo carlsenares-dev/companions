@@ -1,7 +1,6 @@
 // What the web checks share (web/check.mjs, web/check-world.mjs, web/test/floor.mjs): a web server
 // for the repository that sends a Content-Security-Policy with every response, a headless Chrome
-// with a throwaway profile, and a minimal DevTools protocol client over Node's own WebSocket.
-// Needs Node 22+ and Chrome, Edge or Chromium (CHROME selects one); no packages.
+// with a throwaway profile, and a minimal DevTools protocol client. Needs Node 22+ and Chrome, Edge or Chromium (CHROME selects one); no packages.
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -64,69 +63,80 @@ function findBrowser() {
   return found;
 }
 
-const PROFILE = 'companions-web-';
+const PROFILE = `companions-web-${process.pid}-`;   // (whose browser it is: several checks can run on one computer)
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
 // the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).
-export async function launchBrowser() {
+// `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
+// They talk over a pipe and not a port: when this process ends, in whatever way, the pipe closes and the browser quits.
+// (On a port it went on without anybody, at full speed, when a check was killed.)
+export async function launchBrowser({ more = [] } = {}) {
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
-  const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', 'about:blank'];
+  const args = ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
+    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];
   if (process.env.COMPANIONS_NO_SANDBOX) args.unshift('--no-sandbox');
-  const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  // (3 and 4: where the browser reads and writes the protocol)
+  const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   async function close() {
     if (browser.exitCode === null) {
       const exited = new Promise(resolve => { browser.once('exit', resolve); setTimeout(resolve, 3000); });
       browser.kill();
       await exited;
     }
-    // Chrome's helpers (its crash reporter, the updater) inherit the pipe and can outlive it: let go
-    // of it, or Node waits for them before it exits.
-    browser.stderr.destroy();
+    // Chrome's helpers (its crash reporter, the updater) inherit the pipes and can outlive it: let go
+    // of them, or Node waits for them before it exits.
+    for (const pipe of browser.stdio) pipe?.destroy();
     browser.unref();
     if (path.basename(profile).startsWith(PROFILE)) await fsp.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }
+  let timer, log = '';
   try {
-    const wsUrl = await new Promise((resolve, reject) => {
-      let log = '';
-      const timer = setTimeout(() => reject(new Error(`The browser didn't start:\n${log}`)), 30000);
-      browser.stderr.on('data', chunk => {
-        log += chunk;
-        const m = log.match(/DevTools listening on (ws:\/\/\S+)/);
-        if (m) { clearTimeout(timer); resolve(m[1]); }
-      });
-      browser.on('exit', code => { clearTimeout(timer); reject(new Error(`The browser quit (${code}):\n${log}`)); });
-    });
-    const cdp = await connect(wsUrl);
-    return { cdp, async close() { cdp.close(); await close(); } };
+    const cdp = connect(browser.stdio[3], browser.stdio[4]);
+    browser.stderr.on('data', chunk => { if (log.length < 20000) log += chunk; });
+    await Promise.race([cdp.send('Browser.getVersion'), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("The browser didn't start")), 30000);
+      browser.on('error', reject);
+      browser.on('exit', code => reject(new Error(`The browser quit (${code})`)));
+    })]);
+    return { cdp, pid: browser.pid, close };
   } catch (e) {
     await close();
-    throw e;
-  }
+    throw new Error(`${e.message}\n${log}`);
+  } finally { clearTimeout(timer); }
 }
 
-// A minimal DevTools protocol client: send(method, params, sessionId), on(listener) returns off().
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('Could not connect to the browser')); });
-  let nextId = 0;
+// A minimal DevTools protocol client over the browser's two pipes, each message ended by a zero:
+// send(method, params, sessionId), on(listener) returns off().
+function connect(to, from) {
+  let nextId = 0, parts = [], closed = false;
   const pending = new Map(), listeners = new Set();
-  ws.onmessage = event => {
-    const msg = JSON.parse(event.data);
+  function hear(text) {
+    const msg = JSON.parse(text);
     if (msg.id !== undefined) {
       const p = pending.get(msg.id);
       pending.delete(msg.id);
       if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`)); else p.resolve(msg.result);
     } else for (const fn of listeners) fn(msg);
-  };
-  ws.onclose = () => { for (const p of pending.values()) p.reject(new Error(`${p.method}: the browser connection closed`)); pending.clear(); };
+  }
+  from.setEncoding('utf8');
+  from.on('data', chunk => {
+    const [first, ...rest] = chunk.split('\0');
+    parts.push(first);
+    for (const next of rest) { const text = parts.join(''); parts = [next]; hear(text); }
+  });
+  function gone() {
+    closed = true;
+    for (const p of pending.values()) p.reject(new Error(`${p.method}: the browser connection closed`));
+    pending.clear();
+  }
+  for (const pipe of [to, from]) { pipe.on('close', gone); pipe.on('error', gone); }
   return {
     send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      if (closed) { reject(new Error(`${method}: the browser connection closed`)); return; }
       const id = ++nextId;
       pending.set(id, { resolve, reject, method });
-      ws.send(JSON.stringify({ id, method, params, sessionId }));
+      to.write(JSON.stringify({ id, method, params, sessionId }) + '\0');
     }),
     on: fn => { listeners.add(fn); return () => listeners.delete(fn); },
-    close: () => ws.close(),
   };
 }
 
