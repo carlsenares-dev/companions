@@ -14,7 +14,7 @@ import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
-import { beside, sameSurface, asOne } from './company.js';
+import { beside, sameSurface } from './company.js';
 import { drops } from './water.js';
 import { LOOKS } from './pond.js';
 import { flick } from './tonguesnap.js';
@@ -128,7 +128,7 @@ export default {
     standHere(me);
     const due = !me.idle || clockNow() - (me.oopsAt ?? -Infinity) > AGAIN * gatherings().wait;
     const bee = due && (await friendNow(g, 'bee'));
-    if (bee && hooks.playWith?.(me, [bee], asOne(([gF, gB]) => oops(gF, gB)))) { me.oopsAt = clockNow(); return; }   // together from here
+    if (bee && hooks.playWith?.(me, [bee], ([gF, gB]) => oops(gF, gB))) { me.oopsAt = clockNow(); return; }   // together from here
     await lookAround(g);
   },
 };

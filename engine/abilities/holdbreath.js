@@ -16,7 +16,7 @@ import { gatherings } from '../activity.js';
 import { blendHex } from '../color.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { turnTo } from './jump.js';
 import { quiver, stiffJump, dip } from './stiffhop.js';
 
@@ -154,7 +154,7 @@ export default {
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.taggedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    if (friend && hooks.playWith?.(me, [friend], asOne(tag))) { me.taggedAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], tag)) { me.taggedAt = clockNow(); return; }   // together from here
     await vanish(g);
   },
 };

@@ -1,0 +1,41 @@
+// What a host keeps, for somebody who follows it: the companions a person made (made.js) and the drawings they still
+// work on (maker/drafts.js). The one rule for everything that comes from a host, in any order and any number of
+// times: a change { id, rev, text } counts when its rev is higher than what is known of that id. Answers and refusals
+// are changes like the ones it tells. (The contract: README.md.)
+//
+//   const store = follow(host, change => ...);   // hears each change that counts, once
+//   await store.ready;                            // the whole list is in; rejects when there is none
+//   await store.ask(host.save(id, text, on));     // its change, heard already; rejects as the host does
+export function follow(host, take) {
+  const known = new Map();                                     // id -> the rev of its newest change
+  let listed = 0;                                              // the list's: older than that is what isn't in it
+  function hear(change) {
+    if (!(change.rev > (known.get(change.id) ?? listed))) return;
+    known.set(change.id, change.rev);
+    try { take(change); } catch (error) { console.error(error); }   // (one that can't be taken costs the others nothing)
+  }
+  const stop = host.subscribe(hear);
+  const ready = (async () => {
+    const list = await host.list(), here = new Set(list.files.map(({ id }) => id));
+    list.files.forEach(hear);
+    // (one that was told before the list came and isn't in it has gone since)
+    for (const id of known.keys()) if (!here.has(id)) hear({ id, rev: list.rev, text: null });
+    listed = list.rev;
+    return list;
+  })();
+  ready.catch(() => {});
+  return {
+    ready,
+    async ask(request) {
+      try {
+        const change = await request;
+        hear(change);
+        return change;
+      } catch (error) {
+        if (error?.now) hear(error.now);
+        throw error;
+      }
+    },
+    stop: () => stop?.(),
+  };
+}

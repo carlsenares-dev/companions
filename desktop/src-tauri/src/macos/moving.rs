@@ -65,7 +65,7 @@ pub fn offer(identity: &Identity, settings: &Settings, log: &dyn Fn(Value)) -> b
         }
         Err(problem) => {
             log(json!({ "kind": "move", "event": "failed", "problem": problem }));
-            eprintln!("companions: moving to Applications failed: {problem}");
+            crate::complain(std::io::stderr(), format_args!("moving to Applications failed: {problem}"));
             tell_failure(mtm, identity.name(), &problem);
             super::give_keyboard_back(before);
             false

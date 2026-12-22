@@ -18,7 +18,7 @@ test('a good app passes everything, on both systems', async () => {
   for (const system of ['macOS', 'Windows']) {
     const r = await run([], { system });
     assert.deepEqual([names(r.failed), names(r.open), r.pictures], [[], [], []]);
-    assert.ok(r.results.length > 35);
+    assert.ok(r.results.length > 60);
     assert.match(r.one('goes full screen').detail, system === 'Windows' ? /hidden and paused/ : /bit on floor/);
   }
 });
@@ -105,6 +105,85 @@ test("a Show me from the settings window counts only when the window's page got 
   const deaf = await run(['settings hear nothing'], { only: ['windows'] });
   only(deaf.failed, 'Show me in the settings window');
   assert.match(deaf.failed[0].detail, /never got an answer/);
+});
+
+// ---------- a companion somebody makes ----------
+const making = wrong => run([].concat(wrong), { only: ['made'] });
+test('a made companion: four starts, and each check says what it saw', async () => {
+  const r = await making([]);
+  only(r.failed); only(r.open);
+  assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 4);
+  assert.equal(new Set(names(r.results)).size, r.results.length, 'no two have the same name');
+  assert.match(r.one('saved within a second').detail, /^\d+ ms$/);
+  assert.match(r.one('Pause stops').detail, /^Mila on its way/);
+  assert.match(r.one('Resume').detail, /px further/);
+  assert.match(r.one('before Quit').detail, /not in the file yet/);
+});
+
+test('a dropped skin that becomes no companion, or another one, fails there, and nothing later is blamed', async () => {
+  const nothing = await making('a drop does nothing');
+  only(nothing.failed, 'a skin file dropped');
+  assert.match(nothing.failed[0].detail, /the app saved no companion/);
+  const other = await making('drawn differently');
+  only(other.failed, 'a skin file dropped');
+  assert.match(other.failed[0].detail, /it looks different \(bad, not c0ffee00\)/);
+  assert.equal(nothing.results.filter(x => x.name.startsWith('the app starts')).length, 1);
+  assert.equal((await making('stays off the screen')).failed[0].name, 'a skin file dropped on the settings window becomes a companion, saved and on its page there');
+});
+
+test('one that is not back as it was after a restart fails', async () => {
+  for (const wrong of ['gone after a restart', 'off the screen after a restart']) {
+    const r = await making(wrong);
+    assert.match(r.failed[0].name, /^the app starts.*\(start 2\)/, wrong);
+    assert.match(r.failed[0].detail, /my-000000000001 did not come/, wrong);
+  }
+  const drawn = await making('looks different after a restart');
+  assert.match(drawn.failed[0].name, /^after a restart the same companion/);
+  assert.match(drawn.failed[0].detail, /it looks different/);
+});
+
+test('a name that is lost or late when the window closes fails', async () => {
+  const lost = await making('a typed name is lost');
+  only(lost.failed, 'saved within a second');
+  only(lost.open);
+  const late = await making('a typed name comes late');
+  only(late.failed, 'saved within a second');
+  assert.match(late.failed[0].detail, /it took 15\d\d ms/);
+});
+
+test('a name that is lost when the app quits fails', async () => {
+  const lost = await making('a name typed at Quit is lost');
+  only(lost.failed, 'when the app quits');
+  assert.match(lost.failed[0].detail, /in its file/);
+  only(lost.open);
+  only((await making(['a typed name is lost', 'a name typed at Quit is lost'])).open, 'after another start it has its new name');
+});
+
+test('Pause and Resume: who goes on, who stays, and what the settings window says', async () => {
+  const goes = await making('Pause stops nobody');
+  assert.match(goes.failed[0].name, /^Pause stops/);
+  assert.match(goes.failed[0].detail, /my-000000000001 went from/);
+  const stays = await making('stays paused');
+  assert.match(stays.failed[0].name, /^Resume lets/);
+  only((await making('the settings miss the pause')).failed, 'Pause stops');
+  only((await making('the settings miss the end of the pause')).failed, 'Resume lets');
+});
+
+test('one that is deleted has to go, for good, and Undo has to bring it back as it was', async () => {
+  for (const wrong of ['its file stays', 'stays on the screen when deleted']) assert.match((await making(wrong)).failed[0].name, /^deleted in the settings window/, wrong);
+  const none = await making('no Undo');
+  only(none.failed, 'Undo brings it back');
+  assert.match(none.failed[0].detail, /there is no undo:my-/);
+  assert.match((await making('comes back different')).failed[0].detail, /it looks different/);
+  only((await making('back after a restart')).failed, 'a deleted companion is not back');
+});
+
+test('a change that Quit loses fails, and so does an app that ends badly', async () => {
+  const lost = await making('a change is lost on Quit');
+  only(lost.failed, 'before Quit');
+  assert.match(lost.failed[0].detail, /the file has the size undefined, not 1/);
+  const crash = await making('crashes on quit');
+  only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
 });
 
 // ---------- Show me ----------

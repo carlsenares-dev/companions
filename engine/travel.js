@@ -4,7 +4,7 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still } from './core.js';
-import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, seatX, resetPose, handPoint, cast } from './companion.js';
+import { setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
@@ -28,10 +28,12 @@ function allowed(me, spot) {
   const x = seatX(me, g, spotScale(me, { ledge: l }));
   if (x == null) return spot;
   const mine = o => (o.anchor && baseOf(o.anchor) === l) || (o.dest && baseOf(o.dest) === l);
-  if (cast.some(o => o !== me && (o.alpha > 0 || o.moving) && mine(o))) return null;   // (on its way unseen: in a wormhole, behind sky windows)
+  if (cast.some(o => o !== me && takesPlace(o) && mine(o))) return null;
   return { ...spot, dx: x - g.x1 };
 }
 
+// Goes to a spot. When it returns, the companion is there, or it never set off (the spot isn't there or isn't free). If
+// the spot goes away meanwhile, the move ends there and it falls (follow in runtime/index.js): this doesn't return then.
 export async function travelTo(spot, g, how) {
   still(g);
   const me = g.me;
@@ -73,7 +75,13 @@ export async function travelTo(spot, g, how) {
   arrive(me, spot);
 }
 
+// The spot of one that flies off it for something up in the air and comes back later, as its `dest` meanwhile: it lands
+// there when it's interrupted, but that isn't where it's going, so its flight goes on when the window closes (the
+// runtime's groundGone).
+export const wayBack = spot => spot && { ...spot, back: true };
+
 export function arrive(me, spot) {
+  if (spot.back) { spot = { ...spot }; delete spot.back; }
   me.moving = false; me.dest = null; me.anchor = spot;
   me.s = spotScale(me, spot);
   const pt = spotPoint(me, spot);
@@ -99,8 +107,12 @@ function longWay(me, spot) {
   const goal = spotPoint(me, spot), s = me.s, dy = goal.y - me.y, dist = Math.hypot(goal.x - me.x, dy);
   if (dist < 26 * s && dy > -12 * s && walkStyle(me.design) !== 'none') return 'hop';
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
-  // Its own ways, except one that only goes down (the baby dragon fluttering) when it isn't going down.
-  for (const way of ownTravel(me.design)) if (ability(way)?.travel && (!ability(way).down || dy > 26 * s)) opts.push([way, 6]);
+  // Its own ways, except one that only goes down (the baby dragon fluttering) or up when it isn't going
+  // there. One that comes only now and then says how likely it is next to the usual 6 ("often").
+  for (const way of ownTravel(me.design)) {
+    const own = ability(way);
+    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)) opts.push([way, own.often ?? 6]);
+  }
   const usable = opts.filter(([way]) => can(me, way));
   // While someone else's sky windows are open it takes another way, if it has one.
   const now = skyBusy(me) && usable.length > 1 ? usable.filter(([way]) => way !== 'skywindows') : usable;
@@ -255,7 +267,7 @@ async function followRoute(route, spot, g) {
 // it that keeps its margin from the ends (the middle of a floor too short for that); a seat's one place.
 export function spotUnder(me, { ledge, g }, rest = 'stand') {
   const s = spotScale(me, { ledge }), half = Math.min(marginOn(me, g, s), (g.x2 - g.x1) / 2);
-  return { ledge, dx: (seatX(me, g, s) ?? clamp(me.x, g.x1 + half, g.x2 - half)) - g.x1, rest };
+  return { ledge, dx: (seatX(me, g, s) ?? clamp(me.x, ...onScreen(me, s, g.x1 + half, g.x2 - half))) - g.x1, rest };
 }
 
 // `dropped`: the person let go of it. What they aimed at is what is nearest to its feet: a surface

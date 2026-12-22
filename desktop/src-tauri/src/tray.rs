@@ -30,9 +30,16 @@ pub const HINT: &str = "Find me up in the menu bar";
 /// settings and the right button the menu.
 const MENU_ON_CLICK: bool = cfg!(target_os = "macos");
 
+/// Quit: the item's id, for the tray's menu and the app's own on macOS (what is chosen in either comes to the
+/// same place, below), and its text.
+pub const QUIT: &str = "quit";
+pub const QUIT_LABEL: &str = "Quit Companions";
+
 /// The menu and the items whose state changes.
 pub struct Tray {
     menu: Menu<Wry>,
+    /// "Pause", or "Resume" while everyone is paused from here.
+    pause: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     /// "Install update" and the separator under it, while an update waits.
     update: Mutex<Option<(MenuItem<Wry>, PredefinedMenuItem<Wry>)>>,
@@ -43,9 +50,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let pause = MenuItem::with_id(app, "pause", "Pause", true, None::<&str>)?;
     let on = app.state::<Autostart>().is_on();
     let autostart = CheckMenuItem::with_id(app, "autostart", autostart::LABEL, true, on, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Companions", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT, QUIT_LABEL, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&settings, &pause, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), autostart: autostart.clone(), update: Mutex::new(None) });
+    app.manage(Tray { menu: menu.clone(), pause, autostart: autostart.clone(), update: Mutex::new(None) });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -65,13 +72,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "settings" => panel::open(app),
             "pause" => {
                 // Off the UI thread: pausing talks to every overlay and waits for their windows.
-                let (app, pause) = (app.clone(), pause.clone());
-                std::thread::spawn(move || {
-                    let overlays = app.state::<Overlays>();
-                    let paused = !overlays.is_paused();
-                    overlays.set_paused(paused);
-                    let _ = pause.set_text(if paused { "Resume" } else { "Pause" });
-                });
+                let app = app.clone();
+                std::thread::spawn(move || switch_pause(&app));
             }
             "autostart" => {
                 // The item has already toggled its check: that is the wish. Writing the registry
@@ -86,7 +88,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 std::thread::spawn(move || updater::install(&app, When::Tray));
             }
-            "quit" => quit_app(app),
+            QUIT => quit_app(app),
             _ => {}
         });
     // macOS: Bit as a template image, colored by the system for light and dark menu bars.
@@ -107,8 +109,46 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Quit Companions.
+/// Pause, or Resume while everyone is paused from here: the item says which, and an open settings
+/// window hears of it. Not on the UI thread, which it waits for.
+pub fn switch_pause(app: &AppHandle) {
+    let overlays = app.state::<Overlays>();
+    let paused = !overlays.is_paused();
+    overlays.set_paused(paused);
+    if let Some(tray) = app.try_state::<Tray>() {
+        let _ = tray.pause.set_text(if paused { "Resume" } else { "Pause" });
+    }
+    app.state::<panel::Panel>().paused(paused);
+}
+
+/// Quit Companions, from the tray's menu or with Cmd+Q (`macos::app_menu`). What is typed in the open settings
+/// window is saved first (`panel::quit_waits`); asked a second time, the app quits at once.
 pub fn quit_app(app: &AppHandle) {
+    if !panel::quit_waits(app) {
+        quit_now(app);
+    }
+}
+
+/// The app quits, and waits for no page any more, only for what is still being written (`save_all`). From any
+/// thread. It waits on one of its own, so Quit can be asked for a second time meanwhile.
+pub fn quit_now(app: &AppHandle) {
+    let quitting = app.clone();
+    let waiting = std::thread::Builder::new().name("companions-quitting".into()).spawn(move || {
+        crate::save_all(&quitting);
+        end(&quitting);
+    });
+    if waiting.is_err() {
+        end(app);
+    }
+}
+
+fn end(app: &AppHandle) {
+    let ending = app.clone();
+    let _ = app.run_on_main_thread(move || leave(&ending));
+}
+
+/// On the UI thread.
+fn leave(app: &AppHandle) {
     // A waiting update installs now (the app stays closed); on Windows that ends the app here,
     // after saving the settings.
     updater::install(app, When::Quit);

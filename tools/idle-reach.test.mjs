@@ -11,9 +11,14 @@ const { env, wait } = await import('../engine/core.js');
 const { registerAbilities } = await import('../engine/abilities.js');
 const fx = await import('../engine/particles.js');
 const { makeCompanion, cast } = await import('../engine/companion.js');
+const { applyPlan, PLANS } = await import('../engine/plans.js');
+const { build } = await import('../maker/plans/player.js');
+const { normalize, readSkin } = await import('../maker/skin/read.js');
+const { TEST_SKINS } = await import('./skin/test-skins.mjs');
+const player = id => ({ id: `skin-${id}`, name: id, ...applyPlan(build(readSkin(normalize(TEST_SKINS[id].draw()))).design) });
 const designs = Object.fromEntries(await Promise.all(['hamster', 'snail', 'easter-bunny'].map(async id =>
   [id, JSON.parse(await readFile(new URL(`../companions/${id}/design.json`, import.meta.url)))])));
-await loadAbilities(designs);
+await loadAbilities({ ...designs, player: player('courier') });
 
 test('recorder transforms offscreen ink, clips, and ignores transparent pixels', () => {
   const source = new BoundsCanvas(), ctx = new BoundsCanvas().getContext('2d');
@@ -94,6 +99,41 @@ test('picker preserves unknown room and checks missing data, scale, span, hats',
   assert.equal(idleFitsRoom(me, 'hamsterwheel'), false);
   me.outfit.head = 'none'; me.s = 2; q.room = entry.up*2;
   assert.equal(idleFitsRoom(me, 'hamsterwheel'), false, 'text shrinking must cover screen-sized props');
+});
+
+test('companions made from a plan are found by it, whatever their id', () => {
+  for (const [plan, { adds }] of Object.entries(PLANS)) assert.deepEqual(Object.keys(IDLE_REACH[plan]), adds.moves.idle);
+  const me = makeCompanion(player('knight'), 4), entry = IDLE_REACH.player.playerlikeness;
+  env.S = 4; me.x = 500; me.s = 4;
+  const q = { x1: 0, x2: 1000, y: 500, room: entry.up*4 };
+  me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  assert.equal(idleFitsRoom(me, 'playerlikeness'), true);
+  q.room -= 0.01; assert.equal(idleFitsRoom(me, 'playerlikeness'), false);
+});
+
+test('at both ends of a text line that names its room, one from a plan does only what stays inside', () => {
+  const me = makeCompanion(player('courier'), 4), reach = Object.entries(IDLE_REACH.player);
+  // (9 of its pixels from the end is as far out as it stands: chooseSpot in engine/acts.js.)
+  const inside = room => reach.filter(([, q]) => q.local && q.left <= room && q.right <= room).map(([id]) => id);
+  assert.ok(inside(9).length && inside(50).length > inside(9).length && inside(50).length < reach.length);
+  env.S = 4; me.s = 4;
+  const q = { x1: 300, x2: 700, y: 400, room: 400 };
+  me.anchor = { ledge: { kind: 'text', geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  const plays = x => { me.x = x; return PLANS.player.adds.moves.idle.filter(id => idleFitsRoom(me, id)); };
+  assert.deepEqual(plays(q.x1 + 9*4), inside(9));
+  assert.deepEqual(plays(q.x2 - 9*4), inside(9));
+  assert.deepEqual(plays(500), inside(50));
+});
+
+test('the plan\'s entry has room for every skin, slim arms, the old layout and a drawn-on hat too', async () => {
+  // (One that needs other places than its own isn't played where a surface names its room.)
+  const moves = PLANS.player.adds.moves.idle.filter(move => IDLE_REACH.player[move].local);
+  for (const id of ['gardener', 'keeper', 'courier', 'reefling']) for (const move of moves) for (const seed of [0, 1]) {
+    const [up, left, right] = await recordIdle(player(id), move, { seed }), entry = IDLE_REACH.player[move];
+    assert.ok(up <= entry.up && left <= entry.left && right <= entry.right, `${id} ${move} ${[up, left, right]}`);
+  }
 });
 
 test('solo recordings cannot authorize group branches on measured spots', () => {

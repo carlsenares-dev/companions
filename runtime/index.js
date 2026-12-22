@@ -1,8 +1,8 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
 import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
-import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { wardrobe } from '../engine/outfits.js';
+import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, onScreen, applyRest, resetPose, snapShape, setShape, letGo, takesPlace } from '../engine/companion.js';
 import { pace, ACTIVITY, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -18,7 +18,7 @@ import { applySettings, settingsOf } from '../engine/settings.js';
 import { can, airborne } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { pointerInput, pointerAt, travelled, resetPointer, stopHere } from '../engine/pointer.js';
+import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';
@@ -107,7 +107,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const slot of ['head', 'body']) {
         const key = page.outfit?.[slot];
         if (key === undefined) continue;
-        if (design.outfits?.includes(slot) && Object.hasOwn(OUTFITS[slot], key)) defaults.outfit[slot] = key;
+        if (design.outfits?.includes(slot) && Object.hasOwn(wardrobe(design, slot), key)) defaults.outfit[slot] = key;
         else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
       }
       applySettings(me, loadSettings(store, id, defaults));
@@ -210,6 +210,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       me.pose.stride = 0;
     }
 
+    // On somebody's head or back (ontop.js) it is only while a meeting has it there.
+    const mounted = me => me.anchor?.ledge?.kind === 'top';
+
     const mainBusy = me => busy.has(me);
     // After an action: its own life (aliveLoop), or staying where it is (stayLoop) at Still, while
     // a Show me holds it or while it's only visiting; a visitor whose Show me is over goes again.
@@ -236,7 +239,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (g.n !== me.gen) return;                            // replaced again while it waited
         if (destroyed || !cast.includes(me)) return;
         try {
-          settle(me, snap);
+          const down = snap && mounted(me);                    // (not when it's picked up: it's in the hand at once)
+          if (down) { me.anchor = null; me.y -= me.jump; }
+          settle(me, snap && !down);
+          if (down) await fallDown(g);
           await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -245,15 +251,18 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
 
     // After something done together, back to its own life. When that ended early (a friend was taken
-    // away) while it was on its way somewhere, or moved by hand off its spot, it stops where it is:
-    // no jump to the far end, or back to where it began. Asked twice (the group's end, then the Show me's), it's stopping already.
+    // away) while it was on its way somewhere, moved by hand off its spot, or up in the air (on its friend's
+    // head), it stops where it is or comes down: no jump to the far end, to the ground, or back to where it
+    // began. Asked twice (the group's end, then the Show me's), it's stopping already.
     const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
       if (!me.idle && stopping.get(me) === me.gen) return;
       const pt = me.anchor && spotPoint(me, me.anchor);
-      const away = me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
+      const feet = me.y - me.jump, below = surfaceBelow(me.x, feet - 1, undefined, undefined, l => landsOn(me, l));
+      const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
+      const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me, async () => {}); return; }
-      const ledges = [surfaceBelow(me.x, me.y - 1).ledge, baseOf(me.dest || me.anchor)];
+      const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
       stopping.set(me, me.gen);
@@ -263,6 +272,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // go back to their own lives. Their run tokens say so (g.together), so an ability can tell it's
     // part of something bigger and doesn't start a game of its own.
     const groups = new WeakMap();                              // companion -> the run tokens of its last group
+    const inGroup = me => !!groups.get(me)?.some(g => g.me === me && g.n === me.gen);
     function runGroup(members, script) {
       if (destroyed) return;
       const gs = members.map(me => Object.assign(startRun(me), { together: true })), before = Promise.all(members.map(stopped));
@@ -283,9 +293,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // One that goes off the screen ends that for all of them at once: a script may be waiting on the
     // others only, and would keep them for the rest of its part.
     function endGroup(me) {
-      const gs = groups.get(me) ?? [], still = g => g.n === g.me.gen;
-      if (!gs.some(g => g.me === me && still(g))) return;      // it had left it already
-      for (const g of gs) if (g.me !== me && still(g)) goOn(g.me);
+      if (!inGroup(me)) return;                                // (it had left it already)
+      for (const g of groups.get(me)) if (g.me !== me && g.n === g.me.gen) goOn(g.me);
     }
     const runPair = (A, B, script) => runGroup([A, B], ([gA, gB]) => script(gA, gB));
 
@@ -313,8 +322,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // one that couldn't be put on screen), is said then.
     const unsaid = [];
     let everStarted = false;
+    const failedChange = (id, text) => ({ type: 'failed', id, text, ...(barred(id) && { last: true }) });
     function sayFailed(id, text) {
-      const change = { type: 'failed', id, text };
+      const change = failedChange(id, text);
       if (everStarted) emit('change', change); else unsaid.push(change);
     }
     for (const [id, error] of missed) sayFailed(id, report(error));
@@ -418,30 +428,34 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else
-    // (not one at Still, visiting or in a Show me: it stays where it is).
+    // (not one at Still, visiting or in a Show me, nor one doing something with others itself: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S) => {
       for (const me of cast) {
-        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me)) continue;
+        if (players.includes(me) || me.held || me.sleeping || me.riding || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, g => acts.goNear(g));
       }
     };
 
     // A companion asks others to play a game of its own (an ability: Ferris racing Clawd). If they're
     // all free, everyone leaves what they're doing and plays script(gs), the asker's run token first.
-    // True when it starts.
+    // True when it starts. It's over as soon as one of them has something else to do (picked up, clicked, its
+    // place gone): a script that waits for one of them would else go on with another one, who has left. With one
+    // friend that ends it for both. With more it goes on without a friend that leaves (the script looks whether
+    // it's still there: isCurrent), and is over for all when the asker leaves. `alone`: so it is with one friend, too.
+    const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
-    acts.hooks.playWith = (me, others, script) => {
+    acts.hooks.playWith = (me, others, script, { alone = false } = {}) => {
       if (!others.length || !others.every(o => joins(o, me))) return false;
-      runGroup([me, ...others], script);
+      runGroup([me, ...others], shared(others, script, alone));
       return true;
     };
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable and not in a duel. True when it starts.
-    acts.hooks.takeAlong = (me, others, script) => {
+    acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
       const duel = fights.duelOn(), ok = o => reachable(o) && !duel?.fighters.includes(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
-      runGroup([me, ...others], script);
+      runGroup([me, ...others], shared(others, script, alone));
       return true;
     };
 
@@ -457,6 +471,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // screen that its whole body wouldn't show up there any more (a window zoomed or gone full screen).
     const tooHigh = me => [me.anchor && baseOf(me.anchor), me.along, me.dest && baseOf(me.dest)]
       .some(l => l && l.kind !== 'air' && !clearsTop(me, l));
+    // Whether one that is under way has lost its ground: what it is going to, moves along or goes round on. (Out of
+    // sight, in a wormhole or behind sky windows, it comes out first. A wall to lean on can be gone for a moment while a
+    // window is resized: the surface below it counts then. And `back` is only where it would return to.)
+    const gone = (me, spot) => !(spot.rest === 'lean' ? baseOf(spot).geom() : spotPoint(me, spot));
+    const groundGone = me => me.moving && me.alpha > 0
+      && ((me.dest && !me.dest.back && gone(me, me.dest)) || (me.along && !me.along.geom()) || (me.anchor && !baseOf(me.anchor).geom()));
 
     // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
     // or went). Smaller steps, and those of a window made bigger, just take along whoever is on it.
@@ -501,12 +521,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me.held || me.atHome) return;
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
       const pt = resting ? spotPoint(me, me.anchor) : null;
-      // What it sat on went away or shrank: it falls. So it does, resting or under way, awake or asleep,
-      // once that is too high up: from where it is, before it is carried up there. Hanging under
-      // something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
+      // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
+      // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
+      // does, awake or asleep, once that is too high up: from where it is, before it is carried up there. Hanging
+      // under something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
       // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
-      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || offFloor || tooHigh(me)) {
+      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest;
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)
@@ -735,7 +756,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const wanted = new Map();
     function setOnScreen(id, on) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      if (on && barred(id)) { emit('change', { type: 'failed', id, text: failures.get(id).text }); return; }   // stays off, and says why again
+      if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
       if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
@@ -769,9 +790,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const s = spotScale(me, opening), half = marginOn(me, g, s);
         const taken = cast.some(o => o !== me && [o.anchor, o.dest].some(a => a && baseOf(a).id === ledge.id));
         if (g.x2 - g.x1 < 2 * half || !fits(me, ledge) || taken) continue;
-        opening.dx = clamp(g.x1 + opening.dx, g.x1 + half, g.x2 - half) - g.x1;
+        opening.dx = clamp(g.x1 + opening.dx, ...onScreen(me, s, g.x1 + half, g.x2 - half)) - g.x1;
         const at = g.x1 + opening.dx;
-        const crowded = cast.some(o => o !== me && (o.alpha > 0 || o.moving) && [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]
+        const crowded = cast.some(o => o !== me && takesPlace(o) && [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]
           .filter(Boolean).some(p => Math.hypot(p.x - at, p.y - g.y) < 20 * s));
         if (!crowded && visibleOn(ledge, at, g.y, s)) return opening;
       }

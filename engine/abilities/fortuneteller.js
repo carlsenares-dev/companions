@@ -120,7 +120,7 @@ export default {
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.fortuneAt ?? -Infinity) > AGAIN * gatherings().wait;
     const near = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (near && hooks.playWith?.(me, [near], fortune)) { me.fortuneAt = clockNow(); return; }   // together from here
+    if (near && hooks.playWith?.(me, [near], fortune, { alone: true })) { me.fortuneAt = clockNow(); return; }   // together from here
     await fortune([g]);
   },
 };

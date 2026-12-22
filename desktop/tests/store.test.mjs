@@ -38,6 +38,45 @@ test("switching it is saved under the companion's own key and sent once", async 
   assert.deepEqual(sent, [[CLICK_OPENS + 'chrome', 'true'], [CLICK_OPENS + 'clawd', 'false']]);
 });
 
+test('a closing window knows when every change has gone, the waiting ones too', async () => {
+  const sent = [], answers = [], problems = [];
+  const s = createStore({ report: e => problems.push(e.message),
+    send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
+  let gone = false;
+  await s.allSent();                                       // nothing on its way: at once
+  s.set('activity', 'calm');
+  s.set('activity', 'lively');                             // waits for the one before it
+  s.set('activity', 'still');                              // (only the latest does)
+  s.set('language', 'de');
+  s.allSent().then(() => { gone = true; });
+  await settle();
+  assert.deepEqual(sent, [['activity', 'calm'], ['language', 'de']]);
+  answers[1].fail(new Error('refused'));                   // a refused one is over too
+  answers[0].ok();
+  await settle();
+  assert.deepEqual(sent.at(-1), ['activity', 'still']);
+  assert.equal(gone, false, 'the last one is still on its way');
+  answers[2].ok();
+  await settle();
+  assert.equal(gone, true);
+  assert.deepEqual(problems, ['refused']);
+  await s.allSent();
+});
+
+test('it knows which settings the app did not take, until their next change goes through', async () => {
+  let works = false;
+  const s = createStore({ report() {}, send: async () => { if (!works) throw new Error('refused'); } });
+  s.set('activity', 'calm');
+  s.set('language', 'de');
+  assert.deepEqual((await s.allSent()).sort(), ['activity', 'language']);
+  assert.deepEqual((await s.allSent()).sort(), ['activity', 'language'], 'asked again, with nothing on its way');
+  works = true;
+  s.set('activity', 'still');
+  assert.deepEqual(await s.allSent(), ['language']);
+  s.set('language', 'fr');
+  assert.deepEqual(await s.allSent(), []);
+});
+
 test('saved values win over the default, and a change from another page applies at once', async () => {
   const { s, sent } = store({ [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + 'zeus']: 'true' });
   assert.equal(s.opensSettings('clawd'), false);

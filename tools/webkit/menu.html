@@ -8,6 +8,7 @@
   import { createRuntime } from '/runtime/index.js';
   import { mountSettings } from '/ui/panel.js';
   import * as steps from './steps.js';
+  import { runHere } from './run.js';
   window.steps = steps;
   const values = window.saved = new Map();   // (what another tab of the site would write to)
   window.runtime = await createRuntime({
@@ -26,13 +27,5 @@
   };
   window.openMenu();
   window.ready = true;
-  // Chrome has no way in from outside without a debugger: with ?run it runs the script itself and
-  // sends back what it returns (tools/check-menu.mjs).
-  const run = new URLSearchParams(location.search).get('run');
-  if (run) {
-    const AsyncFunction = (async () => {}).constructor;
-    const work = new AsyncFunction(await (await fetch(run)).text());
-    const result = await work().catch(error => JSON.stringify([{ what: 'the script', saw: String(error?.stack || error), ok: false }]));
-    await fetch(run, { method: 'POST', body: result });
-  }
+  await runHere();
 </script>

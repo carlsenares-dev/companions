@@ -21,7 +21,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { target, chase, calm, eyesOn } from '../pointer.js';
 import { drawTurned } from './weapons.js';
-import { free, beside, sameSurface, asOne } from './company.js';
+import { free, beside, sameSurface } from './company.js';
 import { cellPoint } from './heads.js';
 import { sitDown, standUp } from './sitdown.js';
 import { onFeet, strike } from './catposes.js';
@@ -309,7 +309,7 @@ export default {
     // asked to, whenever one is free.
     const due = !me.idle || clockNow() - (me.fetchedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && !me.evil ? cast.filter(o => free(me, o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], asOne(([gD, gF]) => fetchWith(gD, gF)))) { me.fetchedAt = clockNow(); return; }
+    if (friend && hooks.playWith?.(me, [friend], ([gD, gF]) => fetchWith(gD, gF))) { me.fetchedAt = clockNow(); return; }
     await alone(g);
   },
 };

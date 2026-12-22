@@ -1,0 +1,43 @@
+// The app's settings window as it is (desktop/app/settings.html), with a stand-in for the app: tools/check-menu.mjs
+// puts this before the page's own scripts. It keeps nothing, and a script can have it refuse a request (`fail`) or
+// answer late (`wait`). Then a script's way in, as in the preview (preview.js).
+import * as steps from './steps.js';
+import { runHere } from './run.js';
+
+const ASKED = 'refused because the script asked for it';
+let events = null, rev = 0, cast = ['bit'];
+const files = new Map(), deleted = new Map();
+const app = window.app = {
+  fail: {},                                  // command -> the code it is refused with
+  wait: {},                                  // command -> a promise its answer waits for
+  plays: false,                              // whether a Show me finds room
+  given: false,                              // whether a Mac lets it look at the screen (desktop/app/access.js)
+  errors: [],                                // what went wrong in the page
+  tell: event => events.onmessage(event),
+};
+const screen = () => ({ rev: ++rev, companions: [...cast] });
+const commands = {
+  settings_attach: args => {
+    events = args.events;
+    return { debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'],
+      cast, made: { rev, files: [] }, madeProblems: [], store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]) } };
+  },
+  set_on_screen: ({ id, on }) => { cast = [...cast.filter(one => one !== id), ...on ? [id] : []]; return screen(); },
+  made_save: ({ id, text }) => { files.set(id, text); return { id, rev: ++rev }; },
+  made_delete: ({ id }) => { deleted.set(id, files.get(id)); files.delete(id); return { id, rev: ++rev, text: null }; },
+  made_restore: ({ id }) => { files.set(id, deleted.get(id)); return { id, rev: ++rev, text: files.get(id) }; },
+  accessibility_state: () => app.given,
+  app_icon: () => [],                        // (none: the menu shows the name's first letter)
+  show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),
+  debug_log: ({ entry }) => { if (entry.kind === 'error' && !entry.message.includes(ASKED)) app.errors.push(entry.message); },
+};
+window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {}) {
+  await app.wait[command];
+  const code = app.fail[command];
+  if (code) throw { code, message: ASKED, now: screen() };
+  return commands[command]?.(args) ?? null;
+} } };
+
+while (!window.__companions) await new Promise(done => setTimeout(done, 50));
+Object.assign(window, { steps, runtime: window.__companions.runtime, panel: window.__companions.panel, ready: true });
+await runHere();

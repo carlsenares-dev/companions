@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The settings window's page: its setup, changing a setting, turning companions on or off, Show me, starting with the system, the icons of the apps companions have been in, the Accessibility permission (macOS: whether it is given, asking for it) and the debug log. Nothing else.",
+  "description": "The settings window's page: its setup, its answer when the window closes, changing a setting, saving, deleting and bringing back made companions and the drawings somebody still works on, turning companions on or off, Show me, starting with the system, the icons of the apps companions have been in, the Accessibility permission (macOS: whether it is given, asking for it) and the debug log. Nothing else.",
   "windows": ["settings"],
-  "permissions": ["allow-settings-attach", "allow-store-set", "allow-set-on-screen", "allow-show-me", "allow-set-start-with-windows", "allow-app-icon", "allow-accessibility-state", "allow-ask-accessibility", "allow-debug-log"]
+  "permissions": ["allow-settings-attach", "allow-settings-sent", "allow-made-save", "allow-made-delete", "allow-made-restore", "allow-draft-save", "allow-draft-delete", "allow-draft-restore", "allow-store-set", "allow-set-on-screen", "allow-show-me", "allow-set-start-with-windows", "allow-app-icon", "allow-accessibility-state", "allow-ask-accessibility", "allow-debug-log"]
 }

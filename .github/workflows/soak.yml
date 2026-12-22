@@ -1,6 +1,8 @@
-# Long random runs, started by hand (Actions > Long random runs > Run workflow): trips by sky window, and moves cut
-# short at any moment (tools/soak/). They look for what stays behind; a finding makes the job red, and its log says how
-# to play it again. The same seed plays the same runs, so another one each time finds more.
+# Long random runs, started by hand (Actions > Long random runs > Run workflow): trips by sky window, moves cut
+# short at any moment (tools/soak/), and people's own companions, changed by several pages at once that hear of it in
+# any order (tools/made-contract-outside.test.mjs), and drawings somebody still works on (tools/drafts.test.mjs).
+# They look for what stays behind; a finding makes the job red, and its log says how to play it again. The same seed
+# plays the same runs, so another one each time finds more.
 name: Long random runs
 
 on:
@@ -23,9 +25,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Trips by sky window, script: sky.mjs }
+          - name: Trips by sky window
+            run: node tools/soak/sky.mjs --for 540 --seed "$SEED"
           # (--sample: a few cuts for each, so that everyone gets a turn.)
-          - { name: Moves cut short, script: interrupt.mjs, options: --sample 12 }
+          - name: Moves cut short
+            run: node tools/soak/interrupt.mjs --for 540 --seed "$SEED" --sample 12
+          - name: Everyone left alone
+            run: CHROME="$(command -v google-chrome)" node tools/soak/alone.mjs --for 540 --seed "$SEED"
+          # (Each number has 1000 seeds of its own: 7 plays 7001 to 8000. Drawings: 70001 to 73000.)
+          - name: Own companions, any host
+            run: MADE_HOST=model MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
+          - name: Own companions, in a browser
+            run: MADE_HOST=kept MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
+          - name: Own companions, in the app
+            run: MADE_HOST=desktop MADE_RUNS=1000 MADE_START="${SEED}001" node --test tools/made-contract-outside.test.mjs
+          - name: Drawings somebody works on
+            run: DRAFT_RUNS=3000 DRAFT_START="${SEED}0001" node --test tools/drafts.test.mjs
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,4 +57,4 @@ jobs:
         run: |
           [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed is a whole number of up to nine digits."; exit 2; }
           echo "seed $SEED"
-          node tools/soak/${{ matrix.script }} --for 540 --seed "$SEED" ${{ matrix.options }}
+          ${{ matrix.run }}

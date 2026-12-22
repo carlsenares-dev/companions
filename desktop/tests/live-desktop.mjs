@@ -2,11 +2,14 @@
 // its debug log, all as numbers on a clock that jumps from one event to the next. It does what the
 // app should do, except for what `wrong` names (each is something the live test has to notice, or must
 // not blame on the app).
+import { STRINGS } from '../../ui/strings.js';
 import { Log } from './live/log.mjs';
 
 const W = 1200, H = 800, TALL = 39;
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
   ways: ['bit', 'robot'].flatMap(id => ['jetpack', 'hook', 'wormhole', 'parachute'].map(key => ({ id, key }))) };
+// A skin's file, and what comes of it.
+const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 
 export function desktop({ wrong = [], system = 'macOS' } = {}) {
   const is = what => wrong.includes(what);
@@ -48,15 +51,24 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
   };
 
   // ---------- the app ----------
-  function startApp(part, { settings, env = {} }) {
+  // What it keeps on the disk, for each part: a later start finds what the one before left.
+  const disks = new Map();
+  function startApp(part, { settings, env = {}, start = 1 }) {
+    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), values: { ...settings } });
+    const disk = disks.get(part);
+    if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
+    if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
+    if (start > 1 && is('looks different after a restart')) for (const c of disk.made.values()) c.looks = 'bad';
+    if (start === 4 && is('back after a restart')) { disk.made.set(MADE, { name: 'Ada', looks: SKIN.looks }); disk.cast = ['bit', MADE]; }
     const t0 = time, log = new Log(null);
     log.read = () => log.entries.length;
     const label = 'overlay-0', FLOOR = { id: 'floor', ownerId: null, kind: 'edge', x1: 0, x2: W, y: 780 };
     const say = e => log.entries.push(JSON.parse(JSON.stringify({ t: time - t0, overlay: label, ...e })));
-    const ids = (env.COMPANIONS_DEBUG_COMPANIONS ?? 'bit').split(',').filter(id => !(is('one never comes') && id === 'robot'));
-    const cast = ids.map((id, i) => ({ id, on: 'floor', dx: 200 + i * 60, x: 200 + i * 60, y: 780, trip: 0 }));
-    const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05) };
-    let world, own = null, ghost = null, full = false, paused = false, tickets = 0, silent = false, asks = 0;
+    const ids = (env.COMPANIONS_DEBUG_COMPANIONS?.split(',') ?? [...disk.cast]).filter(id => !(is('one never comes') && id === 'robot'));
+    const placed = (id, i) => ({ id, on: 'floor', dx: 200 + i * 60, x: 200 + i * 60, y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
+    const the = { log, exit: null, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
+      settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
+    let world, own = null, ghost = null, full = false, paused = false, halted = false, tickets = 0, silent = false, asks = 0;
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
@@ -64,7 +76,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
         const s = c.on && surface(c.on), body = { l: c.x - 20, t: c.y - TALL, r: c.x + 20, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
-          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, shown: true, held: false };
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, shown: true, held: false,
+          ...(c.looks && { name: c.name, looks: c.looks }) };
       }) });
     }
     // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
@@ -72,15 +85,19 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       const mine = ++c.trip, y = c.y;
       Object.assign(c, { on: null, to: to.id });
       where();
-      at(ms / 2, () => { if (c.trip === mine) { c.y = Math.min(y, to.y) - up; c.x += sideways; where(); } });
-      at(ms, () => {
-        if (c.trip === mine) {
-          const s = surface(to.id) ?? FLOOR;
-          c.dx = 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
-          Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
-          where();
-        }
-        then();
+      // (While everyone is paused nothing goes on.)
+      const later = (wait, fn) => at(wait, () => (halted && !is('Pause stops nobody') ? later(100, fn) : fn()));
+      later(ms / 2, () => {
+        if (c.trip === mine) { c.y = Math.min(y, to.y) - up; c.x += sideways; where(); }
+        later(ms / 2, () => {
+          if (c.trip === mine) {
+            const s = surface(to.id) ?? FLOOR;
+            c.dx = 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
+            Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
+            where();
+          }
+          then();
+        });
       });
     }
     the.changed = () => {
@@ -121,8 +138,62 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       if (is('says no and stays') || (is('no room on the floor') && to === FLOOR && key !== 'far')) return at(100, () => over(false, 'room'));
       trip(c, to, { up: air || to !== FLOOR ? 60 : 0, then: played });
     }
-    the.command = what => at(60, () => {
+    // The settings window's page: whose page is open, the name typed there, and what a person can press.
+    const shown = { id: 'bit', typed: null, undo: null, says: [] };
+    const keep = (id, companion, ms = 60) => at(ms, () => {
+      disk.made.set(id, companion);
+      say({ kind: 'made', event: 'saved', id });
+      const c = cast.find(x => x.id === id);
+      if (c) Object.assign(c, companion);
+    });
+    const comes = id => { disk.cast.push(id); cast.push(placed(id, cast.length)); where(); };
+    const hands = {
+      drop() {
+        if (is('a drop does nothing')) return;
+        keep(MADE, { name: SKIN.name, looks: is('drawn differently') ? 'bad' : SKIN.looks });
+        if (is('stays off the screen')) return;
+        at(80, () => { shown.id = MADE; comes(MADE); });
+      },
+      press({ on }) {
+        const [what, which] = on.split(':');
+        if (what === 'roster') shown.id = which;
+        if (on === 'made:delete') {
+          const id = shown.id;
+          const undo = { ...disk.made.get(id) };
+          shown.undo = null;
+          at(400, () => { shown.undo = undo; });   // (its list is drawn again a moment later)
+          if (!is('its file stays')) disk.made.delete(id);
+          if (is('stays on the screen when deleted')) return;
+          cast.splice(cast.findIndex(c => c.id === id), 1);
+          disk.cast = disk.cast.filter(x => x !== id);
+          where();
+        }
+        if (what === 'undo') {
+          if (!shown.undo || is('no Undo')) throw new Error(`there is no ${on}`);
+          keep(which, { ...shown.undo, ...(is('comes back different') && { looks: 'bad' }) }, 0);
+          at(20, () => comes(which));
+        }
+        if (what === 'size') {
+          at(5, () => say({ kind: 'host', event: 'stored', key: 'companion.bit' }));
+          if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ size: Number(which) }); });
+        }
+      },
+      type({ text }) { shown.typed = text; },
+      look: () => ({ title: shown.id === MADE ? disk.made.get(MADE)?.name : 'Bit', notices: shown.says }),
+    };
+    the.command = (...list) => list.forEach(what => at(60, () => {
       if (the.exit) return;
+      if (hands[what.do]) {
+        let answer;
+        try { answer = { done: true, ...hands[what.do](what) }; } catch (e) { answer = { done: false, why: e.message }; }
+        say({ kind: 'settings_did', overlay: 'settings', does: what.do, ...answer });
+      }
+      if (what.do === 'pause') {
+        paused = halted = !(halted && !is('stays paused'));
+        say({ kind: 'paused', paused });
+        if (!is(paused ? 'the settings miss the pause' : 'the settings miss the end of the pause')) shown.says = paused ? [STRINGS[system === 'macOS' ? 'pausedMac' : 'pausedWindows']] : [];
+        where();
+      }
       const c = cast.find(x => x.id === what.id);
       if (what.do === 'go') {
         const s = what.to === 'floor' ? FLOOR : world.surfaces.find(x => x.ownerId === what.to);
@@ -137,14 +208,20 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         the.changed();
         at(500, () => say({ kind: 'panel', cast: ids, overlay: 'settings' }));
       }
+      if (what.do === 'closeSettings' && shown.typed) {
+        if (!is('a typed name is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, is('a typed name comes late') ? 1500 : 60);
+        shown.typed = null;
+      }
       if (what.do === 'closeSettings') { if (!is('settings stay open')) { if (is('settings stay in the world')) ghost = own; own = null; say({ kind: 'panel', closed: true }); the.changed(); } }
       if (what.do === 'quit') {
+        if (shown.typed && !is('a name typed at Quit is lost')) disk.made.set(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
+        for (const save of the.last ?? []) save();
         say({ kind: 'quit' });
         silent = true;
         the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
       }
       say({ kind: 'command', line: JSON.stringify(what), error: null });
-    });
+    }));
 
     say({ kind: 'overlay', primary: true, bounds: { left: 0, top: 0, right: W, bottom: H } });
     say({ kind: 'page', config: { unit: 1 } });
@@ -157,6 +234,6 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     if (settings?.activity === 'lively') at(9000, () => { if (!is('never a window')) trip(cast[0], world.surfaces.at(-1) ?? FLOOR); });
     return the;
   }
-  return { system, cast: CAST, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, cast: CAST, skin: SKIN, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

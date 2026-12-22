@@ -46,16 +46,36 @@ test('a sound move is played whole and cut short, and nothing is found', () => b
 
 test('a move that can\'t be shown tested nothing, and a run of only those is red', async () => {
   const got = await soak(E, { ...options, moves: ['nosuchmove'] }, () => {});
-  assert.deepEqual([got.runs, got.wholes, got.cuts, got.bad], [1, 0, 0, 0]);
+  assert.deepEqual([got.runs, got.wholes, got.cuts], [1, 0, 0]);
   assert.deepEqual(got.wasted, { "can't be shown: unknown": 1 });
   assert.equal(verdict(got).ok, false);
+});
+
+test('a move nobody has is a finding, also beside one that is fine', () => broken(async g => { await wait(3000, g); }, async (say, lines) => {
+  const got = await soak(E, { ...options, moves: [key, 'nosuchmove'] }, say);
+  assert.equal(got.cuts, 2);
+  assert.equal(got.bad, 1);
+  assert.match(lines.join('\n'), /nosuchmove: none of them has it/);
+}));
+
+test('a cut counts only while the move is still going, to the very frame', () => {
+  let done = false;
+  return broken(async g => { done = false; await wait(500, g); done = true; }, async () => {
+    const { took } = await trial(E, mover, key, { company, seed: 1 }), counted = [];
+    for (let ms = took - 150; ms <= took + 50; ms += 25) {
+      const got = await trial(E, mover, key, { kind: 'clicked', when: 1, length: ms, company, seed: 1 });
+      assert.equal(got.tested, !done, `at ${ms} of ${took} ms`);
+      counted.push(got.tested);
+    }
+    assert.ok(counted[0] && !counted.at(-1), 'some were in time and some were not');
+  });
 });
 
 test('a cut after the move is over, or one that doesn\'t happen, tested nothing', () => broken(async g => { await wait(500, g); }, async () => {
   const late = await trial(E, mover, key, { kind: 'clicked', when: 1, length: 5000, company, seed: 1 });
   assert.deepEqual([late.tested, late.note, late.errors], [false, 'over already', []]);
   const alone = await trial(E, mover, key, { kind: 'partner', when: 1, length: 200, company: [], seed: 1 });
-  assert.deepEqual([alone.tested, alone.note, alone.errors], [false, 'nobody else there', []]);
+  assert.deepEqual([alone.tested, alone.note, alone.errors], [false, 'nobody else in it then', []]);
   const cut = await trial(E, mover, key, { kind: 'picked', when: 1, length: 200, company, seed: 1 });
   assert.deepEqual([cut.tested, cut.note, cut.errors], [true, null, []]);
 }));
@@ -82,3 +102,101 @@ test('letters left swapped by a cut are a finding, the colors a companion wears 
     assert.match(await play(me => { me.pose.swap = { L: 'K' }; }), /clicked at .*corner\.pose\.swap/);
   } finally { own.idle = was; }
 });
+
+// ---------- what stays on purpose ----------
+const { props } = await import('../engine/stage.js');
+const { lookFor } = await import('../engine/skins.js');
+const { clockNow } = await import('../engine/clock.js');
+const found = lines => lines.filter(l => /whole: | at [\d. s,]+: /.test(l)).join('\n');
+// A thing put down that says it stays for `ms`, and does for `really` ms.
+const putDown = (kind, ms, really) => async g => {
+  const thing = { kind, owner: null, until: clockNow() + ms, draw(now) { if (now > thing.until - ms + really) props.delete(thing); } };
+  props.add(thing);
+  await wait(300, g);
+};
+
+test('something that says how long it stays has that long, and is a finding if it stays on', async () => {
+  await broken(putDown('egg', 60000, 60000), async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  await broken(putDown('egg', 60000, Infinity), async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: egg/); });
+  props.clear();
+  // (And only that waits: something else that's left lying about is seen at once, though it's gone by then.)
+  await broken(async g => { await putDown('egg', 60000, 60000)(g); const at = clockNow(); const bubble = { kind: 'bubble', owner: null, draw(now) { if (now > at + 20000) props.delete(bubble); } }; props.add(bubble); },
+    async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: bubble/); assert.doesNotMatch(found(lines), /egg/); });
+  await broken(async g => { props.add({ kind: 'crumb', owner: null, draw() {} }); await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: crumb/); });
+  props.clear();
+});
+
+test('each thing has its own time, also beside one that stays longer, and so has what it leaves in its place', async () => {
+  const both = async g => { await putDown('berry', 20000, 42000)(g); await putDown('egg', 60000, 60000)(g); };
+  await broken(both, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: a prop stays: berry/); assert.doesNotMatch(found(lines), /egg/); });
+  // (An egg, and the chick that comes out of it, which goes when it said it would.)
+  const hatches = async g => {
+    const egg = { kind: 'egg', owner: null, until: clockNow() + 20000, draw(now) {
+      if (now <= egg.until) return;
+      props.delete(egg);
+      const chick = { kind: 'chick', owner: null, until: now + 30000, draw(t) { if (t > chick.until) props.delete(chick); } };
+      props.add(chick);
+    } };
+    props.add(egg);
+    await wait(300, g);
+  };
+  await broken(hatches, async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  props.clear();
+});
+
+test('one that only stands by takes no part: what happens to it tested nothing', () => broken(async g => { await wait(3000, g); }, async () => {
+  for (const kind of ['friendclicked', 'friend', 'friendwin', 'partner']) {
+    const got = await trial(E, mover, key, { kind, when: 1, length: 1000, company, seed: 1 });
+    assert.deepEqual([got.tested, got.note, got.helpers], [false, 'nobody else in it then', []], kind);
+  }
+}));
+
+test('a coat of paint has the time it lasts, a look that just stays on is a finding', async () => {
+  const { coat } = await import('../engine/abilities/paintover.js');
+  await broken(async g => { coat(g.me, 'gold', 30000).progress = 1; await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.equal(found(lines), ''); });
+  await broken(async g => { g.me.look = lookFor(g.me.design, 'gold'); await wait(300, g); }, async (say, lines) => { await soak(E, options, say); assert.match(found(lines), /whole: .*another look/); });
+});
+
+test('a season is remembered, but a change of it stopped halfway is a finding', async () => {
+  const { lookIn } = await import('../engine/abilities/seasons.js');
+  const seasons = E.ability('seasons'), was = seasons.idle, play = async idle => {
+    const lines = [];
+    seasons.idle = idle;
+    try { await soak(E, { ...options, names: ['cactus'], moves: ['seasons'] }, l => lines.push(l)); } finally { seasons.idle = was; }
+    return lines.join('\n');
+  };
+  const turned = await play(async g => { g.me.look = lookIn(g.me, 'winter'); await wait(300, g); });
+  assert.match(turned, /remembers cactus\.season/);
+  assert.equal(found(turned.split('\n')), '');
+  assert.match(await play(async g => { g.me.look = Object.create(lookIn(g.me, 'winter')); await wait(300, g); }), /whole: cactus: another look/);
+  // (Also one that says it is the winter look and isn't.)
+  const wrong = async g => { const spring = g.me.look; g.me.look = Object.assign(Object.create(spring), { season: 'winter', spring, color: () => '#FF00FF' }); await wait(300, g); };
+  assert.match(await play(wrong), /whole: cactus: another look/);
+});
+
+test('what a companion wears on its drawing for good is no finding, on anyone else it is', async () => {
+  const swapped = async (id, key, letters = { L: 'K' }) => {
+    const move = E.ability(key), was = move.idle, lines = [];
+    move.idle = async g => { if (typeof letters === 'function') letters(g.me); else g.me.pose.swap = letters; await wait(300, g); };
+    try { await soak(E, { ...options, names: [id], moves: [key] }, l => lines.push(l)); } finally { move.idle = was; }
+    return found(lines);
+  };
+  const { show } = await import('../engine/abilities/goo.js'), { showCharge } = await import('../engine/abilities/robotparts.js'), { worriesOf } = await import('../engine/abilities/worries.js');
+  const wears = [['slime', 'lostfound', me => show(me, 'key')], ['robot', 'oilcan', me => showCharge(me)], ['unread', 'deepbreath', me => worriesOf(me)]];
+  for (const [id, move, letters] of wears) {
+    assert.doesNotMatch(await swapped(id, move, letters), /pose\.swap/, `${id} wears it`);
+    assert.match(await swapped(id, move), /pose\.swap/, `${id} with a stray letter`);
+  }
+  assert.match(await swapped(mover, key), /pose\.swap/);
+});
+
+test('one that has turned evil and hasn\'t begun its hunt can still be cut short', async () => {
+  const got = await trial(E, 'clawd', 'fight.evil', { kind: 'clicked', when: 1, length: 1900, company, seed: 1 });
+  assert.equal(got.tested, true, got.note);
+});
+
+test('a move that a sample left out isn\'t one that nobody has', () => broken(async g => { await wait(3000, g); }, async (say, lines) => {
+  await soak(E, { ...options, moves: [key, 'near'], times: 1, sample: 1 }, say);
+  assert.match(lines.join('\n'), /(near|\w+): not in the sample/);
+  assert.doesNotMatch(lines.join('\n'), /none of them has it/);
+}));

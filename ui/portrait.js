@@ -6,6 +6,11 @@ import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
+import { broughtClothes } from '../engine/outfits.js';
+
+// What hangs from a companion hangs straight down in a picture, whenever it's drawn: a part turned a
+// little is blurred at one art pixel and changes how wide the picture is.
+const hangStill = c => { if ((c.look.design || c.design).body.hanging) c.pose.pace = 0; };
 
 // A companion drawn still into a canvas, as big as fits, standing on its bottom edge. room: spare
 // columns beside it. (The website's page API draws its pictures with this.)
@@ -15,6 +20,7 @@ export function drawPortrait(canvas, me, { room = 6 } = {}) {
   const s = Math.max(1, Math.floor(Math.min(canvas.width / W, canvas.height / H)));
   const c = makeCompanion(d, s);
   Object.assign(c, { look: me.look, outfit: { ...me.outfit }, x: canvas.width / 2, y: canvas.height - 2 * s });
+  hangStill(c);
   const ctx = canvas.getContext('2d'), keep = env.ctx;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
@@ -24,11 +30,14 @@ export function drawPortrait(canvas, me, { room = 6 } = {}) {
 
 // A design in a look and outfit, drawn still at one art pixel and cropped to what was drawn:
 // { canvas, w, h }. With a parachute ({ color, pattern }) it hangs under it, open. Kept, so the
-// same picture is drawn once (a few hundred at most).
-const sprites = new Map();
+// same picture is drawn once (a few hundred at most). A companion a person changes gets a new design
+// under the same id, so it's the design that counts.
+const sprites = new Map(), numbers = new WeakMap();
 const KEEP = 600;
+let designs = 0;
 export function sprite(design, look, outfit = { head: 'none', body: 'none' }, parachute = null) {
-  const key = `${design.id}|${look.key}|${outfit.head}|${outfit.body}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`;
+  if (!numbers.has(design)) numbers.set(design, ++designs);
+  const key = `${numbers.get(design)}|${look.key}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`;
   if (sprites.has(key)) return sprites.get(key);
   const art = design.body.art;
   const W = (art?.[0].length ?? 12) + 60, H = (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60;   // room for hats, wings and tails
@@ -37,6 +46,7 @@ export function sprite(design, look, outfit = { head: 'none', body: 'none' }, pa
   const ctx = work.getContext('2d'), keep = env.ctx;
   const c = makeCompanion(design, 1);
   Object.assign(c, { look, outfit: { ...outfit }, x: Math.round(W / 2), y: H - 20 });
+  hangStill(c);
   if (parachute) Object.assign(c, { chute: 1, parachute: { ...parachute } });
   env.ctx = ctx;
   try { drawCompanion(c, clockNow()); } finally { env.ctx = keep; }
