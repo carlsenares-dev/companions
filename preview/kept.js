@@ -10,9 +10,10 @@
 // An entry is the number of its last change and its file's text, "7 { ... }", or only the number once it's deleted:
 // such an entry stays, so a tab that was behind can't bring the companion back. The next number is one more than the
 // highest there is. A tab that changed something tells its own page; the others read again when the storage says
-// that it changed. What somebody wrote or cleared there in another way gets a number of its own then.
-import { isMadeId } from '../engine/made-file.js';
-import { MOST_MADE } from '../runtime/made.js';
+// that it changed. What somebody wrote or cleared there in another way gets a number of its own then, also when the
+// storage has no room to write that down: so nothing goes over what this page hasn't seen.
+// The limits are the app's (LIMITS in engine/made-file.js), though a browser's storage is usually full long before.
+import { LIMITS, bytesIn, isMadeId } from '../engine/made-file.js';
 
 const KEY = 'made.';                                           // + its id
 const LOCK = 'companions.made';
@@ -29,6 +30,7 @@ function read(entry) {
 export function createKept({ setOnScreen, storage = null, page = null, locks = null }) {
   const files = new Map();                                     // id -> { rev, text }: as this page was told; text null: deleted
   const deleted = new Map();                                   // id -> { rev, text }: deleted in this tab, for an undo
+  const unwritten = new Map();                                 // id -> its entry there, whose number isn't the one in `files`: that couldn't be written
   const listeners = new Set();
   let last = 0;                                                // the highest number so far
 
@@ -44,21 +46,40 @@ export function createKept({ setOnScreen, storage = null, page = null, locks = n
   function keep(id, text) {
     const file = { rev: ++last, text };
     try { storage?.setItem(KEY + id, write(file)); } catch (error) { throw no('write-failed', String(error), id); }   // (it's full)
+    unwritten.delete(id);
     return tell(id, file);
+  }
+  // A save, a delete and an undo name the change they build on: this page's newest.
+  function buildsOn(id, on) {
+    if (!isMadeId(id)) throw no('bad-id', `${id} isn't the id of one.`);
+    if (now(id).rev !== on) throw no('changed', `This builds on change ${on}, and the newest is ${now(id).rev}.`, id);
+  }
+  // Every kind counts, as in the app's folder. A text no longer than the one before always has room.
+  function roomFor(id, text) {
+    const had = now(id).text, others = there().filter(file => file.id !== id), bytes = bytesIn(text);
+    if (had === null && others.length >= LIMITS.count) throw no('too-many', `There are ${others.length} already.`, id);
+    if (had !== null && bytes <= bytesIn(had)) return;
+    if (others.reduce((sum, file) => sum + bytesIn(file.text), bytes) > LIMITS.together) throw no('too-much', `Together they would be longer than ${LIMITS.together} bytes.`, id);
   }
   // Reads what other tabs changed since.
   function catchUp() {
     const entries = new Map();
     for (let i = 0; i < (storage?.length ?? 0); i++) {
       const id = idIn(storage.key(i));
-      if (id) entries.set(id, read(storage.getItem(storage.key(i))));
+      if (id) entries.set(id, storage.getItem(storage.key(i)));
     }
-    for (const { rev } of entries.values()) last = Math.max(last, rev);
+    for (const entry of entries.values()) last = Math.max(last, read(entry).rev);
     for (const id of storage ? new Set([...entries.keys(), ...files.keys()]) : []) {
-      const entry = entries.get(id) ?? nothing, had = files.get(id);
+      const written = entries.get(id) ?? null, entry = written === null ? nothing : read(written), had = files.get(id);
+      if (unwritten.has(id) && unwritten.get(id) === written) continue;   // (this page has heard of it)
+      unwritten.delete(id);
       if (entry.rev > (had?.rev ?? 0)) tell(id, entry);
       else if (entry.rev !== had?.rev || entry.text !== had.text) {
-        try { keep(id, entry.text); } catch (error) { console.error(error); }   // (no room for its number: the others go on)
+        try { keep(id, entry.text); } catch (error) {          // (no room for its number)
+          console.error(error);
+          unwritten.set(id, written);
+          tell(id, { rev: last, text: entry.text });
+        }
       }
     }
   }
@@ -75,22 +96,25 @@ export function createKept({ setOnScreen, storage = null, page = null, locks = n
   return {
     list: () => inTurn(() => ({ rev: last, files: there() })),
     save: (id, text, on) => inTurn(() => {
-      if (!isMadeId(id)) throw no('bad-id', `${id} isn't the id of one.`);
-      if (now(id).rev !== on) throw no('changed', `This builds on change ${on}, and the newest is ${now(id).rev}.`, id);
-      if (now(id).text === null && there().length >= MOST_MADE) throw no('too-many', `There are ${MOST_MADE} already.`, id);
+      if (bytesIn(text) > LIMITS.file) throw no('too-big', `It is longer than ${LIMITS.file} bytes.`);
+      buildsOn(id, on);
+      roomFor(id, text);
       return keep(id, text);
     }),
-    remove: id => inTurn(() => {
+    remove: (id, on) => inTurn(() => {
+      buildsOn(id, on);
       const { text } = now(id);
       if (text === null) throw no('not-found', `There is no ${id}.`, id);
       const gone = keep(id, null);
       deleted.set(id, { rev: gone.rev, text });
       return gone;
     }),
-    restore: id => inTurn(() => {
+    // on: the number of the deletion.
+    restore: (id, on) => inTurn(() => {
+      buildsOn(id, on);
       const was = deleted.get(id);
-      if (!was || was.rev !== now(id).rev) throw no('not-found', `Nothing was deleted here as ${id}.`, id);
-      if (there().length >= MOST_MADE) throw no('too-many', `There are ${MOST_MADE} already.`, id);
+      if (was?.rev !== on) throw no('not-found', `Nothing was deleted here as ${id}.`, id);
+      roomFor(id, was.text);
       return keep(id, was.text);
     }),
     setOnScreen: async (id, on) => { await setOnScreen(id, on); },

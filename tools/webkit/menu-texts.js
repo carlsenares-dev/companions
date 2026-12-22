@@ -202,7 +202,7 @@ async function pressed(key, done, what = key) { focusOn(key).click(); await unti
 const REFUSALS = Object.keys(STRINGS).filter(key => key.startsWith('made.no.')).map(key => key.slice('made.no.'.length));
 const refused = which => ({ refused: { code: which, text: t(`made.no.${which}`) } });
 const page = () => one('.main'), side = () => one('.side');
-const { addSkin, useFile, change, restore, get } = made;
+const { addSkin, useFile, change, remove, restore, get } = made;
 
 // The Mac asks before the app may look at the screen, once: afterwards the row says where that is switched on.
 async function beforeAccess() {
@@ -255,7 +255,10 @@ async function tour([nova, zuzu]) {
   await press(focusOn('filter:all'), () => !one('.empty'));
   await onScreen(['bit', 'clawd', nova]);
   await openPage(zuzu);
+  let gone;
+  made.remove = async id => (gone = await remove(id));
   await pressed('made:delete', () => focusOn(`undo:${zuzu}`));
+  made.remove = remove;
   await visit('Zuzu deleted', side);
   await press(focusOn('list:grid'), () => one('.tile-pick') !== null);
   for (const why of ['not-restored', 'gone']) {                // (after the second there is nothing left to undo)
@@ -269,7 +272,7 @@ async function tour([nova, zuzu]) {
   await until(() => one('.tag'), 'what only Nova can do');
   await visit('the only one a person made, with the longest name', page);
   made.restore = restore;
-  await made.restore(zuzu);
+  await made.restore(zuzu, gone.rev);
   await until(() => companions[zuzu], 'Zuzu coming back');
   await press(focusOn('list:list'), () => !one('.tile-pick'));
   await press(focusOn('filter:on'), () => all('.pick').length < 9);   // (a short list from here on: it's drawn sooner)

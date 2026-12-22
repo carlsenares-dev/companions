@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { play, skinsFor } from './lib/play-companion.mjs';   // (before the engine)
-import { checkPlayer, cleanName, isMadeId, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readMade, writeMade } from '../engine/made-file.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { encodePng, normalize, openSkin, readSkin, SKIN_BY } from '../maker/skin/index.js';
@@ -294,8 +294,8 @@ test(`${CHANGED} designs changed by chance that still pass run without an error`
 });
 
 test('the check answers at once, for a good file and for the worst of 256 KiB', async () => {
-  const { design, source } = await opened('courier'), good = writeMade({ design, source }), LIMIT = 256 * 1024;
-  const full = make => { let n = 1024; while (make(n * 2).length <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (make(n + step).length <= LIMIT) n += step; return make(n); };
+  const { design, source } = await opened('courier'), good = writeMade({ design, source }), LIMIT = 256 * 1024, bytes = Buffer.byteLength;
+  const full = make => { let n = 1024; while (bytes(make(n * 2)) <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (bytes(make(n + step)) <= LIMIT) n += step; return make(n); };
   const fileWith = change => { const d = copy(design); change(d); return JSON.stringify({ format: 'companion', version: 1, design: d }); };
   const many = (n, of) => Array.from({ length: n }, (_, i) => of(i));
   const texts = {
@@ -312,10 +312,10 @@ test('the check answers at once, for a good file and for the worst of 256 KiB', 
     'a source of many fields': full(n => writeMade({ design, source: Object.fromEntries(many(n, i => [`k${i}`, 0])) })),
   };
   for (const [what, text] of Object.entries(texts)) {
-    assert.ok(what === 'good' || text.length > LIMIT * 0.9, what);
+    assert.ok(what === 'good' || (bytes(text) > LIMIT * 0.9 && bytes(text) <= LIMIT), what);
     let best = Infinity;
     for (let i = 0; i < 5; i++) { const t = performance.now(); readMade(text, { source: true }); best = Math.min(best, performance.now() - t); }
-    if (process.env.TIMES) console.log(what, text.length, best.toFixed(2));
+    if (process.env.TIMES) console.log(what, bytes(text), best.toFixed(2));
     assert.ok(best < 25, `${what}: ${best} ms`);                    // (a few on a normal computer)
   }
   assert.equal(readMade(good, { source: true }).locked, undefined);
@@ -344,11 +344,33 @@ test('damaged, newer, refused', () => {
   for (const format of [undefined, null, 'Companion', 'picture', 1, ['companion']]) assert.equal(problem(textWith({ format })), 'damaged');
   for (const version of [undefined, null, 0, -1, 0.5, 1.5, '1', '2', [1], true, {}]) assert.equal(problem(textWith({ version })), 'damaged', JSON.stringify(version));
   for (const version of [2, 3, 1e9, 1e300]) assert.deepEqual(readMade(textWith({ version, design: 'whatever comes then' })), { problem: 'newer' });
+  // A version is what its number is worth, however it is written; one too high to count with is a higher one.
+  const written = version => good.replace('"version":1', `"version":${version}`);
+  for (const version of ['1.0', '1e0', '10e-1']) assert.equal(problem(written(version)), undefined, version);
+  for (const version of ['2.0', '0.2e1', '1e400']) assert.equal(problem(written(version)), 'newer', version);
+  for (const version of ['1.5', '-1e400', '1e-400']) assert.equal(problem(written(version)), 'damaged', version);
   assert.equal(problem(textWith({ version: 2, format: 'x' })), 'damaged');
   for (const design of [undefined, null, 1, 'x', [], [player('gardener')]]) assert.equal(problem(textWith({ design })), 'damaged');
   assert.equal(problem(textWith({ design: {} })), 'refused');
-  assert.equal(problem(good + ' '.repeat(256 * 1024 - good.length)), undefined);
-  assert.equal(problem(good + ' '.repeat(256 * 1024 - good.length + 1)), 'damaged');
+  // In bytes, not in characters.
+  assert.equal(problem(good + ' '.repeat(256 * 1024 - Buffer.byteLength(good))), undefined);
+  assert.equal(problem(good + ' '.repeat(256 * 1024 - Buffer.byteLength(good) + 1)), 'damaged');
+  const name = wide => writeMade({ design: player('gardener'), source: { name: wide } });
+  const room = 256 * 1024 - Buffer.byteLength(name(''));
+  assert.equal(problem(name('é'.repeat(room >> 1))), undefined);
+  assert.equal(problem(name('é'.repeat((room >> 1) + 1))), 'damaged');
+});
+
+test('what kind of file it is, and whether that is another kind than a companion', () => {
+  const others = ['{"format":"companion-skin","version":1}', '{"format":"later","version":9}'], damaged = ['', '{', '{}', '{"format":"companion"}', '{"format":"Skin","version":1}'];
+  assert.deepEqual([...others, ...damaged, '{"format":"companion","version":2}'].map(isOtherKind), [true, true, false, false, false, false, false, false]);
+  const good = writeMade({ design: player('gardener') });
+  assert.equal(kindOf(good), 'companion');
+  for (const [format, version] of [['companion', 1], ['companion', 2], ['companion-skin', 1], ['companion-song', 7], ['a'.repeat(32), 1], ['-', 1]]) assert.equal(kindOf(JSON.stringify({ version, format })), format);
+  assert.equal(kindOf('{"format":"later","version":1e400}'), 'later');
+  for (const text of ['', '{', 'null', '[]', '{}', '"companion"', '{"format":"companion"}', '{"version":1}', undefined, null, 5]) assert.equal(kindOf(text), null, String(text));
+  for (const format of ['', 'Companion', 'companion ', 'companion\n', 'companion2', 'a'.repeat(33), 1, null, ['companion']]) assert.equal(kindOf(JSON.stringify({ format, version: 1 })), null, JSON.stringify(format));
+  for (const version of [0, -1, 1.5, '1', null, true, [1]]) assert.equal(kindOf(JSON.stringify({ format: 'later', version })), null, JSON.stringify(version));
 });
 
 test('the design has to have the id its file is kept under', () => {
