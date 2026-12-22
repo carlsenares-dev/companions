@@ -33,10 +33,10 @@ const root = values.root ? resolve(values.root) : here;
 const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTINGS = '/app/settings.html', SCRIPTS = {
   scroll: { file: '/tools/webkit/menu-scroll.js', checks: 27 },
   nav: { file: '/tools/webkit/menu-nav.js', checks: 80 },
-  steps: { file: '/tools/webkit/menu-steps.js', checks: 13 },
+  steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
   work: { file: '/tools/webkit/menu-work.js', checks: 16 },
   made: { file: '/tools/webkit/menu-made.js', checks: 61, page: PREVIEW },
-  texts: { file: '/tools/webkit/menu-texts.js', checks: 28, page: SETTINGS, long: 900000 },
+  texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);
 const unknown = chosen.filter(name => !Object.hasOwn(SCRIPTS, name));
