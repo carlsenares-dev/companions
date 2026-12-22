@@ -81,7 +81,7 @@ export default {
           if (dx >= e.hi) { dx = e.hi; dir = -1; } else if (dx <= e.lo) { dx = e.lo; dir = 1; }
         }
         me.x = e.x1 + dx; me.y = e.y;
-        if (me.anchor) me.anchor = { ...me.anchor, dx };
+        me.anchor = { ...me.anchor, dx };
         me.rot = dir * lean;
         p.eyes = dir > 0 ? 'right' : 'left';
         gone += d;
