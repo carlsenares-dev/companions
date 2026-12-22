@@ -43,6 +43,16 @@ per companion at a time), and `runtime.isReady(id, { moves })` says whether they
 before it mounts the menu; a companion's page in the menu loads its moves before it shows its
 switches. Without `catalog` and `load`, `designs` is everyone and nothing of this applies.
 
+**Fights a host brings later.** Duels and evil spells (`engine/fights.js`) are here from the start. A host for which
+that is a lot to load for something this rare passes `fights`, a function that returns a promise of that module; the
+website's build puts one in the place of `runtime/fights-source.js`, which is what the runtime uses without the option.
+The runtime calls it when a duel or an evil spell is due and somebody is there for it, for a Show me of one, or for a
+host's `startDuel` or `turnEvil`, and only once while it loads. Nobody waits for it but that Show me or command: the
+companions go on, and the duel begins once it's here. When it can't be had (it rejects, or brings nothing), the console
+gets one warning, there are no duels, that Show me answers `failed`, and it's asked for again after ten minutes at the
+earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
+any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
+
 `canvas` belongs to the host. The runtime sizes its backing store to the world's viewport
 and device scale, draws the companions, and clears it on destruction. Keep the canvas
 transparent and arrange pointer acceptance in the host. `createBrowserInput` defaults to
@@ -57,7 +67,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
   releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
   removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
-- `setOptions({ size, alive, activity, gatherings, companions, language })` changes any supplied fields.
+- `setOptions({ size, alive, activity, gatherings, companions, language, weather })` changes any supplied fields.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion
@@ -67,7 +77,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `never`) is the host's own choice, never saved and not in the panel: it makes that clock and the
   abilities' get-togethers that much rarer or more frequent (`never`: none on their own).
   `size` is the shared pixel scale (3–8); per-companion size remains a relative step (−2–2).
-  `language` is `'auto'` or a language's code (Languages, below), saved like `activity`.
+  `language` is `'auto'` or a language's code (Languages, below), saved like `activity`; so is `weather` (Weather, below).
   At creation, optional `pixelScale` (default 1) is the host's canvas pixels per size step: the
   drawing scale is `size × pixelScale` rounded to whole pixels (a per-companion step too), and
   `getOptions().size` stays the person's choice. A host whose canvas pixels are device pixels on
@@ -515,7 +525,8 @@ and `later()` from `engine/clock.js`; Ticki's wall clock stays real. The gallery
 pretend browser clock directly, without creating a runtime. `?timer` is a preview option.
 
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
-`runGroup`, `startParty`, `startDuel`, `turnEvil`, and `setBusy(id, on)` (chat suppresses games).
+`runGroup`, `startParty`, `startDuel`, `turnEvil`, `startShower` (Weather, below) and `setBusy(id, on)` (chat
+suppresses games).
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
@@ -611,8 +622,10 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
-  over before it began: nothing came of it), `replaced` (a newer Show me took it over) or `failed`
-  (an error in it or its partner ended it, or it failed too often and stays off). It throws for an
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
+  for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
+  (an error in it or its partner ended it, it failed too often and stays off, or it's a fight and the host
+  couldn't bring the fights). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
@@ -670,6 +683,61 @@ first (`web/README.md`). `tools/strings.mjs` collects every English text with it
 website gets each language in two parts: what the companions say at the start (about 1 kB) and the
 menu's texts with the menu (`web/build.mjs`; `addTexts` in `engine/i18n.js` adds them to the table
 in use).
+
+## Weather
+
+A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power:
+
+```js
+createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver });
+```
+
+Without `weather` there is none, and `runtime.hasWeather` is false. With it, the module is loaded the first time somebody
+chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
+window) can bring it too and never loads it. `runtime/weather.js` does all of this.
+
+`setOptions({ weather: { kind, often, started } })` changes any of the three, and `getOptions().weather` gives them:
+
+- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
+  are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
+- `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
+  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
+
+They are saved as `weather.started`, `weather.often` and `weather`, in this order. A host with several pages passes on
+what another page saved, with the `started` that is stored, and every page has the same shower.
+
+The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
+now), `idle()` (ms since the last input, the whole computer's if the host knows it), `saving()` (whether the computer
+saves power now), `wallNow()` (the computer's time) and `report(error)` (puts an error in the console). It takes the rest
+from the engine, as an ability does. What it returns is called in this order:
+
+- `set({ kind, often, started })`: right after it was made, and before the next step after each change. With the kind
+  `'off'` it melts quickly.
+- `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
+  have jumped, after a pause or while nobody was on screen.
+- `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
+- `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
+  things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
+  over everything. They draw with `env.ctx`, and leave it as it was. A frame can be drawn a second time when a companion
+  failed in it: then these are called again, without a step.
+- `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
+  `'still'`, `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
+- `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
+  when it's made, and takes them away here.
+
+While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
+keeps what it has until then.
+
+An error in any of them ends the weather and costs nobody else anything: it's reported once, `destroy()` is called, and
+the same frame is drawn again without it. `change` `{ type: 'weather-failed', text }` says so with the error's message. A module that can't be loaded is reported once too. Weather is tried again
+when somebody changes the choice or asks for a shower, and at the next start. Known limits:
+
+- An error in what companions call themselves (`hooks.weather`) counts as theirs, as in any other move.
+- What the module waits for by itself (a promise) it has to catch itself, and can `report`.
+
+The website has no weather yet: its script has an empty `runtime/weather.js` (`WITHOUT_WEATHER` in `web/build.mjs`).
+
+`node --test tools/weather-slot.test.mjs` checks this in Node, `desktop/tests/weather.test.mjs` with the app's pages.
 
 ## The settings menu
 

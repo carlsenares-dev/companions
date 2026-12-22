@@ -11,7 +11,7 @@ import { env, wait, animate, lerp, rand, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
-import { duelOn } from '../fights.js';
+import { duelOn } from '../duel.js';
 import { bringClothes } from '../outfits.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';

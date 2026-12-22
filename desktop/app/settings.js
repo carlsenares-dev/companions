@@ -25,6 +25,7 @@ import { createMade } from '../maker/companions.js';
 import { languages } from './languages.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
+import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
@@ -66,6 +67,7 @@ const runtime = await createRuntime({
   designs,
   storage: store.storage,
   languages,
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);
@@ -248,6 +250,7 @@ const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHi
 const sections = [
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,

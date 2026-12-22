@@ -12,7 +12,7 @@ import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, morph, spotPoint, snapShape, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, morph, spotPoint, setShape, snapShape, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -20,6 +20,8 @@ import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { travelTo, arrive, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
+import { catchFlake } from '../../engine/weather/moves.js';
+import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
@@ -164,12 +166,14 @@ import { admire } from '../../engine/abilities/secretcolors.js';
 import { court as falseCourt } from '../../engine/abilities/falseking.js';
 import { bout } from '../../engine/abilities/bowback.js';
 import { cheese } from '../../engine/abilities/tailears.js';
+import { createWeather } from '../../engine/weather/index.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
 let shelf = null;
-initWorld({ ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER });
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [] }), colorAt: () => PAPER };
+initWorld(emptyDesk);
 
 // Every design as it runs: the animations somebody drew for it are among its idle moves (plays.js).
 async function loadDesigns(ids) {
@@ -481,6 +485,60 @@ function pestsSheet() {
   return sheet;
 }
 
+// Snow on a little desktop of its own: windows as { name: [left, top, right, bottom] } in units, the last one in front (c is a dark one), and who stands where. The
+// real weather runs through each scene from the start of a shower; `scene` moves its time on and changes its windows.
+const SNOWY = { S: 3, w: 210, h: 104, floor: 97, sky: '#3A4A6E', desk: '#262B3A', window: ['#F4F1EC', '#DAD5CD'], dark: ['#1E1F24', '#2C2D33'] };
+function weatherSheet(designs) {
+  const { S, w, h } = SNOWY, SECOND = 1000, MINUTE = 60 * SECOND, A = [14, 40, 96, 88], B = [120, 30, 196, 80], both = { a: A, b: B };
+  const scenes = [
+    ['at the start', both, async o => { await o.play(3 * SECOND); }],
+    ['after 20 seconds', both, async o => { await o.pass(20 * SECOND); }],
+    ['full', both, async o => { await o.pass(4.9 * MINUTE); }],
+    ['a window in front', both, async o => { await o.pass(4.9 * MINUTE); o.windows = { ...both, c: [74, 14, 150, 70] }; await o.play(100); }],
+    ['a maximized window: thin flakes over it, and a low floor', { c: [0, 0, w, 97] }, async o => { await o.pass(4.9 * MINUTE); }],
+    ['half melted', both, async o => { await o.pass(54 * MINUTE); }],
+    ['a window is dragged', both, async o => { await o.pass(4.9 * MINUTE); for (let i = 1; i <= 8; i++) { o.windows = { a: A.map((v, k) => v + (k % 2 ? 0.5 : 2) * i), b: B }; await o.play(33); } }],
+    ['a window was closed', both, async o => { await o.pass(4.9 * MINUTE); o.windows = { b: B }; await o.play(580); }],
+  ];
+  const sheet = makeSheet({ file: 'weather-snow.png', group: 'Weather', title: 'Snow', rows: scenes.length / 2, cols: 2, cellW: w * S, cellH: h * S,
+    about: 'A shower of five minutes: flakes, the snow that lies on windows and the floor, and what falls off when a window moves or closes.' });
+  return scenes.reduce((before, [label, windows, scene], i) => before.then(async () => {
+    const cell = sheet.open(Math.floor(i / 2), i % 2);
+    await snowScene(designs, `weather-snow:${label}`, windows, scene, draw => inCell(sheet.ctx, cell, draw));
+    drawText(sheet.ctx, label, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
+  }), Promise.resolve()).then(() => sheet);
+}
+async function snowScene(designs, seed, windows, scene, paint) {
+  const { S, w, h, floor } = SNOWY, noon = Date.UTC(2026, 11, 22, 12);
+  clock.reset(START, seedOf(seed));
+  Object.assign(env, { S, W: w * S, H: h * S });
+  let wall = noon;
+  const o = { windows,
+    // On, frame by frame; `pass` goes through a longer time in few frames.
+    async play(ms, wallMs = 33) { for (let t = 0; t < ms; t += wallMs) { await clock.step(33); wall += Math.min(wallMs, ms - t); refreshWorld(); weather.step(clock.now()); env.ctx = scratch; weather.drawBehind(clock.now()); } },
+    pass: ms => o.play(ms, 1900) };
+  const boxes = () => Object.entries(o.windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l: l * S, t: t * S, r: r * S, b: b * S }));
+  initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, ceiling: 0, floor: { x1: 0, x2: env.W, y: floor * S, z: 99 }, occluders: boxes(),
+    surfaces: boxes().map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t })) }) });
+  // (Who stands on a window that isn't there isn't there either.)
+  const who = [['snowman', 'a', 26], ['fox', 'b', 52], ['clawd', 'floor', 108]].map(([id, on, dx]) => ({ me: makeCompanion(designs[id], S), on, dx }));
+  const here = () => who.filter(({ on }) => on === 'floor' || o.windows[on]).map(({ me, on, dx }) => { const [l, t] = o.windows[on] ?? [0, floor]; me.x = Math.round((l + dx) * S); me.y = t * S; return me; });
+  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; } });
+  try {
+    weather.set({ kind: 'snow', often: 'only when asked for', started: noon });
+    await scene(o);
+    paint(ctx => {
+      const now = clock.now(), all = here();
+      ctx.fillStyle = SNOWY.sky; ctx.fillRect(0, 0, env.W, env.H);
+      ctx.fillStyle = SNOWY.desk; ctx.fillRect(0, floor * S, env.W, env.H - floor * S);
+      for (const { id, l, t, r, b } of boxes()) { const [page, bar] = id === 'c' ? SNOWY.dark : SNOWY.window; ctx.fillStyle = page; ctx.fillRect(l, t, r - l, b - t); ctx.fillStyle = bar; ctx.fillRect(l, t, r - l, 7 * S); }
+      weather.drawBehind(now);
+      for (const me of all) drawCompanion(me, STILL_AT);
+      weather.drawFeet(now); weather.drawFront(now);
+    });
+  } finally { weather.destroy(); initWorld(emptyDesk); }
+}
+
 // ---------- animations ----------
 const FRAME = 16;            // ms per frame, like a 60 Hz screen
 const START = 100000;        // the clock's reading when a recording starts
@@ -613,6 +671,17 @@ async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
 const floorSpot = (x, world) => ({ ledge: FLOOR, dx: x * world.k * world.S, rest: 'stand' });
 const blockSpot = (i, x, world) => { const b = world.blocks[i]; return { ledge: b.ledge, dx: x * world.k * world.S - b.x1, rest: 'stand' }; };
 
+// How it rests as the snow begins: on the narrow window (sit, lounge), against the wall, side-on, in open air, hanging.
+function restAs(me, how, world) {
+  const wall = { id: 'wall', kind: 'edge', win: null, weight: 0, geom: () => ({ ...FLOOR.geom(), wallX: world.blocks[1].x1 }) }, air = { x: me.x, y: me.y - 8 * me.s };
+  const spot = { sit: () => ({ ...blockSpot(0, 13, world), rest: 'sit' }), lounge: () => ({ ...blockSpot(0, 13, world), rest: 'lounge' }), hang: () => hangSpot(me, { near: me }),
+    lean: () => ({ ledge: wall, base: FLOOR, wallSide: 'R', dx: 0, rest: 'lean' }),
+    air: () => ({ ledge: { id: 'air', kind: 'air', win: null, weight: 0, geom: () => ({ x1: air.x, x2: air.x, y: air.y }) }, dx: 0, rest: 'air' }) }[how]?.();
+  if (spot) arrive(me, spot);
+  if (how === 'side') setShape(me, 'side', 'side', -1);
+  snapShape(me);
+}
+
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
   const t0 = performance.now(), beatMs = 60000 / BPM;
@@ -706,6 +775,17 @@ const STRIPS = [
   { ...ACT, id: 'hop', title: 'Hop', about: 'A hop up onto something close by: crouch, jump, land with a squash.', w: 48, h: 34, frames: 7, start: ['floor', 8], blocks: [[28, 46, 8]],
     run: (g, w) => travelTo(blockSpot(0, 36, w), g, 'hop') },
   { ...ACT, id: 'happy', title: 'Happy (clicked)', about: 'Clicked: eyes shut, hearts and two little hops.', run: g => acts.clicked(g) },
+  // What they do when it snows (engine/weather/moves.js).
+  { ...ACT, id: 'catch-flake', title: 'Catches a snowflake', S: 4, w: 50, h: 44, start: ['floor', 34], blocks: [[4, 22, 8], [46, 50, 38]],
+    cast: ['clawd', 'chrome', 'terminal', 'bit', 'cat', 'tux', 'duck', 'ghost', 'docker', 'slonik', 'snowman', 'baby-dragon', 'zeus', 'ares', 'bat', 'sloth'],
+    about: 'The first flakes: it notices them, looks up and holds out a hand, a flake sinks onto it, twinkles gold and is gone, and it hops for joy. Without a free hand it catches it on its nose or on top of its head, hat and all. Here also on a narrow window, leaning, up in the air and hanging.',
+    rows: ds => [['clawd'], ['chrome', 'sit', 'on a\nwindow'], ['terminal', 'lean', 'leaning'], ['bit'], ['cat'], ['tux'], ['duck', 'stand', 'in a hat', { head: 'tophat' }],
+      ['ghost', 'air', 'floating'], ['docker'], ['slonik'], ['snowman'], ['baby-dragon', 'side', 'side-on'], ['zeus'], ['ares', 'sit', 'on a\nwindow'], ['bat', 'hang', 'hanging'], ['sloth', 'lounge', 'lounging']]
+      .map(([id, rest = 'stand', how = '', outfit]) => ({ design: ds[id], label: [ds[id].name, how].filter(Boolean).join('\n'),
+        setup: me => { me.stripRest = rest; me.outfit = { ...me.outfit, ...outfit }; } }))
+      .concat({ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', setup: me => { me.stripRest = 'stand'; } }),
+    hangs: design => design.id === 'bat',
+    run: async (g, w) => { restAs(g.me, g.me.stripRest, w); await catchFlake(g, e => { throw e; }); } },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },
@@ -1048,7 +1128,7 @@ const STRIPS = [
       const id = a.me.design.id;
       if (id === 'aphrodite') return cupidHug(g, a);
       if (id === 'ares') return fights.duel(g, a, { hits: [5, 3], area: pictureOf(w), ledges: () => [FLOOR] });
-      a.me.evil = { until: Infinity, chased: new Set() };   // (evil, for him to cure)
+      a.me.evil = { until: Infinity, chased: new Set(), calmDown: fights.calmDown };   // (evil, for him to cure)
       return cure(g, a);
     } },
   // The Unicorn's horn magic on a friend (abilities/hornmagic.js).
@@ -1925,7 +2005,7 @@ async function movesSheet(design) {
 // node tools/gallery.mjs --only duck,snail --out <folder> draws, for each one: a close-up, its pose
 // sheet, its skins, a walk and a nap, and how big it is next to Clawd and Chromie. Nothing in
 // gallery/ changes, and companions don't need to be in index.json yet. An animation strip's id
-// (--only duel) draws that strip, and everyone, parachutes, props or pests that sheet.
+// (--only duel) draws that strip, and everyone, parachutes, props, pests or weather-snow that sheet.
 
 function portraitSheet(design) {
   const W = design.body.art?.[0].length ?? 12, H = design.body.art?.length ?? 6;
@@ -1961,7 +2041,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, parachutes: parachutesSheet, props: propsSheet, pests: pestsSheet };
+  const shared = { everyone: lineupSheet, parachutes: parachutesSheet, props: propsSheet, pests: pestsSheet, 'weather-snow': weatherSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -1999,6 +2079,7 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => parachutesSheet(designs));
   await add(() => propsSheet());
   await add(() => pestsSheet());
+  await add(() => weatherSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = only(REFERENCE);
   for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : only(castOf(strip))));

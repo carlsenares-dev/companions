@@ -64,11 +64,12 @@ function propLooks(p) {
 
 // The level the next frame needs. `inspect` is the runtime's (cast, props), `effects()` how many
 // short-lived effects are alive (engine/particles.js), `calmMs()` the time between calm frames,
+// `weather()` the level the weather needs (the runtime's inspect.weatherLevel),
 // `clock()` the runtime's own time (blinks are timed by it). Keeps what it saw last time, so call
 // it once a frame, after the frame's actions ran. `level.due()` is when the next frame must come
 // at the latest (a blink ending), `level.reasons()` counts why frames were faster than still
 // since it was last asked (diagnostics).
-export function createMotion({ inspect, effects = () => 0, now = () => performance.now(), clock = now, calmMs = () => 200 }) {
+export function createMotion({ inspect, effects = () => 0, weather = () => 'still', now = () => performance.now(), clock = now, calmMs = () => 200 }) {
   let seen = new Map(), changedAt = -Infinity, propsSeen = '', settling = 'change', dueAt = Infinity;
   const reasons = new Map();
   function level() {
@@ -108,6 +109,8 @@ export function createMotion({ inspect, effects = () => 0, now = () => performan
       if (everyone.length && everyone.every(me => me.sleeping)) raise('calm', 'z');
       else raise('active', 'effects');
     }
+    const sky = weather();
+    raise(LEVELS.includes(sky) ? sky : 'active', 'weather');   // (a level this version doesn't know still moves)
     if (changed) { changedAt = t; settling = changed; }
     if (t - changedAt < SETTLE_MS) raise('active', settling);
     if (why) reasons.set(why, (reasons.get(why) || 0) + 1);

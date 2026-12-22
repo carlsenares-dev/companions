@@ -1,0 +1,81 @@
+// Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, heaps.js,
+// flakes.js and clumps.js: how it looks, index.js: what makes one weather of them).
+// Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
+// column is one unit wide), times in ms, unless something else is said.
+const SECOND = 1000, MINUTE = 60 * SECOND;
+
+export const SNOW_WEATHER = {
+  id: 'snow',
+
+  // Time is cut into slots; a share of them has a shower, which begins within `latest` and is over before its slot is.
+  showers: {
+    slot: 20 * MINUTE, latest: 10 * MINUTE, shortest: 4 * MINUTE, longest: 7 * MINUTE,
+    share: { rarely: 1 / 18, sometimes: 1 / 6, often: 1 / 3 },   // (about every 6, 2 and 1 hours: the card in App settings says so)
+    asked: 5 * MINUTE,                                           // one somebody asked for
+    wind: 0.2,                                                   // at most so far sideways per unit fallen, either way
+  },
+
+  // How high it lies: at most, on a window and on the floor. A window's top with less free height above it than that and
+  // `air` gets none, nor does a narrow one. On the floor in front of a window that reaches down to it (within `near`, from more
+  // than `under` above it) only `under` units are drawn: that window's text stays readable.
+  heights: { window: 5, floor: 7, air: 2, narrow: 12, under: 3, near: 1 },
+
+  // It grows fast up to `soon` units (within `soonIn`) and slowly after that (`slow` units a second). Every column has a pace of
+  // its own that both are multiplied by, so they rise in scattered order.
+  growing: { soon: 3, soonIn: 20 * SECOND, slow: 0.02, pace: [0.7, 1.3] },
+
+  // How long it lies after it last snowed there, and how long the highest heap then takes to melt. A gap in time (the
+  // computer slept) is gone through shower by shower as far back as `replay`, and before that only melted.
+  melting: { lies: 45 * MINUTE, melts: 10 * MINUTE, replay: 60 * MINUTE },
+
+  // Steps of the clock: the lying snow is brought up to now so often while it falls, and so often when it doesn't. A frame that comes later than
+  // `gap` is one after a gap (the computer slept), and in one frame nothing falls further than in `longest`.
+  steps: { falling: 250, lying: 5 * SECOND, gap: 2 * SECOND, longest: 250 },
+
+  // Switched off, the flakes are gone after `flakes` and the lying snow after `heaps`.
+  clearing: { flakes: 1 * SECOND, heaps: 10 * SECOND },
+
+  // A window that moves more than `nudge` page pixels shakes off `shaken` of its snow, once until it has stood still for `still`; of what
+  // is left, a column under `least` units is gone. The snow of a closed one hangs in the air for `hangs` before it falls. Of windows
+  // that are away (another Space, minimized) at most `away` keep their snow.
+  windows: { nudge: 1, shaken: 0.7, still: 500, least: 0.5, hangs: 250, away: 40 },
+
+  // What falls off a window: at most `most` lumps per heap, each from `wide` columns or more, with `gravity` in units per second squared. One
+  // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
+  lumps: { most: 24, wide: 3, gravity: 300, leaves: 0.5, spread: [0.04, 0.07, 0.11, 0.16, 0.24, 0.16, 0.11, 0.07, 0.04] },
+
+  // How a heap is drawn: each column evened out over `even` more on either side, with lumps of its own up to `lumps` units high or deep and
+  // about `wide` columns across, and at most `more` units above what really lies there.
+  mounds: { even: 4, lumps: 0.6, wide: 7, more: 0.75 },
+
+  // Every `every` one grain of a heap may catch the light, with this `chance`.
+  glints: { every: 900, chance: 0.5 },
+
+  // What a lump that falls looks like: a chunk, a `bigger` one from so many units of snow on, let go within `lets`, and around it `crumbs` (how
+  // many units across), which fall `lighter` than it does and drift `aside` (units a second, at most, either way). Where it comes down `splash`
+  // specks jump up, for `splashes`: `up` and `out` units a second, half as heavy. `shadow`: how strong the color `under` is behind it all.
+  chunks: { bigger: [10, 20], lets: 160, crumbs: [2, 1, 1, 0.5, 0.5], lighter: [0.4, 0.9], aside: 6, splash: 5, splashes: 380, up: [18, 44], out: 9, shadow: 0.45 },
+
+  // The flakes: one to so many square page pixels (`per`), at most `most`. `far` of them fall behind the windows, the others in front of
+  // everything; of those some are small crosses and a few gold sparkles (shares of all). `speed` in units a second, times a pace of
+  // each one's own; they sway by `sway` units a second, each in a rhythm of `swing`. In front of a window that has no room for snow on
+  // top only `veil` of the near ones fall on. They come in within `comes`; when the shower is over they fall on for `after`, then fade within `fades`.
+  // A sparkle twinkles every `twinkles`. How strong the far ones are (`faint`), and the color `under` behind all (`shadow`).
+  flakes: {
+    per: 11000, most: 520, far: 0.5, crosses: 0.125, sparkles: 1 / 70,
+    speed: { far: 9, near: 14, pace: [0.75, 1.25] }, sway: 0.9, swing: 5600, veil: 0.4,
+    comes: 1 * SECOND, after: 15 * SECOND, fades: 2 * SECOND, twinkles: 260, faint: 0.75, shadow: 1,
+  },
+
+  // No flakes, though the snow still grows, when nobody has touched the computer for `idle`, with more than `companions` on the page, or when
+  // its frames take longer than `slow` on average over `over` (then until the shower ends).
+  without: { idle: 10 * MINUTE, companions: 20, slow: 12, over: 2 * SECOND },
+
+  // A shower wakes one that naps, if somebody was there within `there`. Each companion notices the snow once, from a moment of its own within
+  // the first `within` of a shower until `until`.
+  noticing: { there: 5 * MINUTE, within: 20 * SECOND, until: 60 * SECOND },
+
+  // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a glint. Flakes: what
+  // shows them on a light wallpaper, the middle of a cross, a sparkle.
+  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
+};
