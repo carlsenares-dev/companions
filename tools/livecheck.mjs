@@ -31,12 +31,14 @@ const inject = `<script>
   Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const { error } = console;
   console.error = (...list) => error.call(console, ...list.map(v => (v instanceof Error ? String(v.stack || v).replaceAll(location.origin, '').replace(/\\s*\\n\\s*/g, ' | ') : v)));
-  const watch = setInterval(() => {
-    const runtime = window.__companion?.runtime;
-    if (!runtime) return;
-    clearInterval(watch);
-    runtime.on('change', change => { if (change.type === 'failed') console.error('TAKEN OFF', change.id); });
-  }, 50);
+  // Chrome's clock runs ahead whenever nothing is being fetched, also while it still reads the page's code, and
+  // the whole time could be over before anybody is there. So one request stays open until the preview is up.
+  fetch('/until-up').catch(() => {});
+  Object.defineProperty(window, '__companion', { configurable: true, set(preview) {
+    Object.defineProperty(window, '__companion', { value: preview, configurable: true, writable: true });
+    preview.runtime.on('change', change => { if (change.type === 'failed') console.error('TAKEN OFF', change.id); });
+    fetch('/up').catch(() => {});
+  } });
 }
 addEventListener('error', e => console.error('PAGE ERROR', e.message, e.filename, e.lineno));
 addEventListener('unhandledrejection', e => console.error('PAGE REJECTION', String(e.reason?.stack || e.reason)));
@@ -46,10 +48,15 @@ localStorage.setItem('onScreen', JSON.stringify(${JSON.stringify(ids)}));
 setInterval(() => { const ids = window.__companion?.runtime.getOptions().companions; if (ids) document.documentElement.dataset.onScreen = ids.length; }, 500);
 </script>` + (mode === 'exercise' ? '<script type="module">import { exercisePreview } from "/tools/check-preview.js"; exercisePreview();</script>' : '');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png' };
+let isUp;
+const up = new Promise(done => { isUp = done; });
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local');
     if (url.pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
+    // (Never for longer than two minutes: a page that can't start has to end too.)
+    if (url.pathname === '/until-up') { const free = () => { if (!res.headersSent) res.writeHead(204).end(); }; up.then(free); setTimeout(free, 120000).unref(); return; }
+    if (url.pathname === '/up') { isUp(); res.writeHead(204).end(); return; }
     const file = path.resolve(ROOT, '.' + decodeURIComponent(url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname));
     if (!file.startsWith(ROOT + path.sep)) throw Error('outside root');
     let body = await fs.readFile(file);
