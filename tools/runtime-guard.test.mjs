@@ -146,6 +146,54 @@ for (const order of [['bit', 'duck', 'clippy'], ['duck', 'bit', 'clippy']]) {
   });
 }
 
+test("several together: another one's part ends in the frame one throws in, so nobody is blamed", async () => {
+  const { bit, duck, clippy } = await stage(['bit', 'duck', 'clippy']);
+  live.runtime.commands.runGroup([bit, duck, clippy], gs => Promise.all(gs.map(async g => {
+    await wait(200, g);
+    if (g.me === duck) throw new Error('a broken part');
+    if (g.me === clippy) await animate(5000, g, () => {});
+  })));
+  await live.step(12);
+  assert.deepEqual(live.failed(), []);
+  assert.deepEqual(live.errors.map(String).filter(e => /a broken part/.test(e)).length, 1, 'the error is reported');
+  for (const me of [bit, duck, clippy]) await goesOn(me);
+});
+
+test('several together: something new begins while it is found out whose part threw', async () => {
+  const { bit, duck } = await stage(['bit', 'duck']);
+  let ended = false;
+  live.runtime.commands.runGroup([bit, duck], gs => Promise.all(gs.map(async g => {
+    await wait(200, g);
+    if (g.me === bit) { await animate(5000, g, () => {}); return; }
+    // (Right after the error, while the guard is still looking.)
+    Promise.resolve().then(() => null).then(() => null).then(() => null).then(() => null).then(() => null).then(() => {
+      live.runtime.commands.runGroup([bit, duck], async ([a]) => { await wait(300, a); ended = true; });
+    });
+    throw new Error('a broken part');
+  })));
+  assert.ok(await live.until(() => ended, 3000), 'the new one runs to its end');
+  assert.deepEqual(live.failed(), []);
+  assert.deepEqual(ids(), ['bit', 'duck']);
+});
+
+test('let go before the drag began, while the move it interrupts still cleans up', async () => {
+  const { bit, duck } = await stage(['bit', 'duck']);
+  let cleaned;
+  live.runtime.commands.run(duck, async g => {
+    try { await animate(5000, g, () => {}); } finally { await new Promise(done => { cleaned = done; }); }
+  });
+  await live.step(5);
+  const { l, r, t, b } = duck.bbox, x = (l + r) / 2, y = (t + b) / 2, at = (type, dx = 0) => live.input({ type, x: x + dx, y, pointerId: 1 });
+  at('down'); at('move', 12);
+  await live.step(2);
+  at('move', 20); at('up', 20);
+  cleaned?.();
+  await live.step(30);
+  assert.deepEqual(live.failed(), []);
+  assert.equal(duck.held, false);
+  for (const me of [bit, duck]) await goesOn(me);
+});
+
 test('a duel ends when one side fails, and the other goes on', async () => {
   const { bit, duck } = await stage(['bit', 'duck']);
   // It breaks when it has to run at the other, which it does in most duels.

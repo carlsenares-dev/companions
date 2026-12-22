@@ -38,7 +38,7 @@ export const design = id => JSON.parse(readFileSync(new URL(`../companions/${id}
 
 // step(n) draws n frames, 33 ms apart, and lets everything they set off run in between. `changes` are
 // the runtime's `change` events, `errors` what it reported to the console. `saved` is what the storage
-// holds at the start ({ key: string }), and afterwards the storage itself.
+// holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's.
 export async function startLive({ designs, surfaces = [], home = null, saved: before = {}, ...rest }) {
   let time = 1000, callbacks = new Map(), id = 0;
   const changes = [], errors = [], saved = new Map(Object.entries(before)), consoleError = console.error;
@@ -46,8 +46,10 @@ export async function startLive({ designs, surfaces = [], home = null, saved: be
   console.error = e => { errors.push(e); };
   Math.random = randomFrom(seedOf(Object.keys(designs).join()));
   const canvas = new PaintedCanvas();
+  let input = null;
   const runtime = await createRuntime({ canvas, designs, ...rest,
     clock: { now: () => time, requestFrame: cb => { callbacks.set(++id, cb); return id; }, cancelFrame: n => callbacks.delete(n) },
+    input: { subscribe: listener => { input = listener; return () => { input = null; }; } },
     storage: { get: key => saved.get(key) ?? null, set: (key, value) => saved.set(key, value) },
     world: { snapshot: () => ({ viewport: { width: 1200, height: 800, dpr: 1 }, surfaces, home, occluders: [] }) } }).catch(e => { putBack(); throw e; });
   runtime.on('change', change => changes.push(change));
@@ -67,6 +69,6 @@ export async function startLive({ designs, surfaces = [], home = null, saved: be
     await gone;
     putBack();
   };
-  return { runtime, canvas, changes, errors, saved, step, until, stop, all: runtime.inspect.all, cast: runtime.inspect.cast,
+  return { runtime, canvas, changes, errors, saved, step, until, stop, input: event => input(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
     failed: () => changes.filter(c => c.type === 'failed'), painted: color => canvas.ctx.colors.has(color) };
 }

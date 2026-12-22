@@ -1,7 +1,7 @@
 // The live test: starts the built app on a real desktop, opens ordinary windows of its own, and
 // checks where the companions are from the app's debug log (positions, never pixels).
 //
-//   node desktop/tests/live/run.mjs --app <Companions.app | companions.exe> [--out <folder>] [--only windows,travel] --take-the-screen
+//   node desktop/tests/live/run.mjs --app <Companions.app | companions.exe> [--out <folder>] [--only windows,travel] [--all] --take-the-screen
 //
 // The app has to be built for it (`--config tests/live/build.json`): with an identity of its own it
 // never asks to move to Applications and never meets a copy of Companions someone uses. It gets
@@ -14,7 +14,8 @@
 // Parts (--only): start, windows, screen, travel, life, rest. Each starts the app afresh. Prints a
 // line per check and writes results.json, report.md, each part's app.log and, for failed checks, a
 // picture of the screen with whatever is on it to --out: a new or an empty folder, or one from an
-// earlier run. Exit code 1 on a failure. The checks themselves are in checks.mjs.
+// earlier run. Exit code 1 on a failure, and with --all also when something could not be tested: for a
+// computer that is known to manage everything. The checks themselves are in checks.mjs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,7 @@ import { look, take } from './picture.mjs';
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const stop = why => { console.error(why); process.exit(2); };
 const system = process.platform === 'darwin' ? 'macOS' : 'Windows', GITHUB = Boolean(process.env.GITHUB_ACTIONS);
-if (!arg('--app')) stop('Usage: node desktop/tests/live/run.mjs --app <the built app> [--out <folder>] [--only <parts>] --take-the-screen');
+if (!arg('--app')) stop('Usage: node desktop/tests/live/run.mjs --app <the built app> [--out <folder>] [--only <parts>] [--all] --take-the-screen');
 if (!process.env.CI && !process.argv.includes('--take-the-screen')) {
   stop('This opens windows, goes full screen and takes the focus for a few minutes. Add --take-the-screen to run it on this computer.');
 }
@@ -110,4 +111,4 @@ fs.writeFileSync(path.join(OUT, 'report.md'), report);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ system, notes: done.notes, results }, null, 2));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
 console.log(`\n${sum}. ${OUT}`);
-process.exitCode = count('FAIL') ? 1 : 0;
+process.exitCode = count('FAIL') || (process.argv.includes('--all') && count('not tested')) ? 1 : 0;

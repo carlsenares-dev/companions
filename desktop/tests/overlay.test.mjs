@@ -139,7 +139,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.until(`${shown}.length === 1`);
     assert.deepEqual(await p.evaluate(shown), [{ ticket: 3, played: false, reason: 'paused' }]);
     await p.send({ type: 'resume' });
-    await p.until(`shows.some(e => !e.playing)`);
+    await p.until(`shows.some(e => !e.playing)`, 60000);   // (the whole trip: 7 s, more on a busy computer)
     assert.equal(await p.evaluate(`${shown}.length`), 1);
     await p.clean();
   });

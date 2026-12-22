@@ -291,7 +291,7 @@ jobs:
       - name: Run it
         run: |
           if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi
-          node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live"
+          node desktop/tests/live/run.mjs --app "$app" --out "$RUNNER_TEMP/live" --all
       - name: Keep the logs and pictures of a failed test
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

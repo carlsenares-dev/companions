@@ -316,21 +316,27 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       else report(e);
     }
     // The same for several together: cut short when any of them was given something else. Else the one
-    // whose part threw fails, and the others go back to their own lives (runGroup).
+    // whose part threw fails, and the others go back to their own lives (runGroup). When it can't be told
+    // whose part it was, nobody goes: the script is over for all of them, and the error is reported.
     async function groupFailed(gs, e) {
       if (e instanceof Cancelled) return;
-      if (gs.some(g => g.n !== g.me.gen)) { report(e); return; }
-      fail(faultOf(e) ?? await whosePart(gs.map(g => g.me)), e);
+      const cut = () => gs.some(g => g.n !== g.me.gen);
+      const whose = cut() ? null : faultOf(e) ?? await whosePart(gs.map(g => g.me));
+      if (whose && !cut()) { fail(whose, e); return; }          // (finding out took a moment: something else may have begun)
+      report(e);
+      for (const g of gs) { const show = showMe.of(g.me); if (show && g.n === g.me.gen) show.failed = true; }
     }
     // Whose part of a script threw, when the error doesn't say (theirs in core.js). Every part waits on
     // its companion's run token, so it's the one whose wait ended in this frame and that isn't waiting
     // again, as the parts that go on are. Before anyone's first wait it's the one whose script it is.
+    // Null when another one's part came to its end in the same frame: they look alike.
     const SAME_FRAME = 4;                                      // ms
     async function whosePart(members) {
       const last = Math.max(...members.map(me => me.ranAt ?? -Infinity));
       const ran = members.filter(me => me.ranAt != null && last - me.ranAt < SAME_FRAME);
       for (let i = 0; i < 20; i++) await null;                 // (the others get to their next wait: promise jobs, no time)
-      return ran.find(me => !me.waits) ?? ran[0] ?? members[0];
+      const over = ran.filter(me => !me.waits);
+      return over.length > 1 ? null : over[0] ?? ran[0] ?? members[0];
     }
 
     // Free to join in: on screen, waiting around, not asleep, carried, at home or already dancing.
@@ -680,7 +686,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (gesture && gesture.id === e.pointerId) {
           Object.assign(gesture.ptr, p);
           if (!gesture.dragging && Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) > 5) {
-            gesture.dragging = true; run(gesture.me, g => acts.dragged(g, gesture.ptr, land), { snap: false });
+            const { me, ptr } = gesture;                       // (let go before the run starts, there is no gesture any more)
+            gesture.dragging = true; run(me, g => acts.dragged(g, ptr, land), { snap: false });
           }
         }
       }

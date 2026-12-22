@@ -777,7 +777,8 @@ starts with `--take-the-screen`. `--only windows,travel` runs some parts. `--out
 empty one, or one from an earlier run, which is emptied) gets the report, the logs and a picture of the
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
 it needs didn't come about on this computer (the window never went full screen, the screen is too
-small), which the report counts and shows on its own.
+small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
+runners manage every check.
 
 The checks are in `tests/live/checks.mjs`, how they read the log in `tests/live/log.mjs`, who takes
 part in `tests/live/cast.mjs`, and the windows are `tests/live/windows.swift` and `windows.cs`. All but
