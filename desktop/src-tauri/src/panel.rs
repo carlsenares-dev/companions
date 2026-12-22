@@ -35,6 +35,9 @@ const HEIGHT: f64 = 744.0;
 const HEIGHT: f64 = 744.0 + 96.0;
 const MIN_WIDTH: f64 = 760.0;
 const MIN_HEIGHT: f64 = 520.0;
+/// Free above the window where the screen allows it, so companions can stand on it: they show whole or
+/// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
+const ABOVE: f64 = 72.0;
 /// The page's background, also shown while it loads (no white flash): the menu's frame in its
 /// Blue colors (ui/theme.js), light or dark like the system.
 const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xdc, 0xe7, 0xf2, 0xff);
@@ -229,21 +232,33 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Centered on the primary monitor's work area, and no bigger than it. Moving onto a monitor at
-/// another scale makes Windows resize the window, so the second pass centers the final size.
+/// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
+/// bigger than the area. Moving onto a monitor at another scale makes Windows resize the window, so the
+/// second pass places the final size.
 fn place_on_primary(app: &AppHandle, window: &WebviewWindow) {
     let Ok(Some(monitor)) = app.primary_monitor() else { return };
     let work = *monitor.work_area();
     let scale = monitor.scale_factor();
-    let fit = |w: f64, h: f64| (w.min(f64::from(work.size.width) / scale - 16.0), h.min(f64::from(work.size.height) / scale - 48.0));
-    let (w, h) = fit(WIDTH, HEIGHT);
+    let (w, h) = size_in(f64::from(work.size.width) / scale, f64::from(work.size.height) / scale);
     let _ = window.set_size(tauri::LogicalSize::new(w, h));
     for _ in 0..2 {
         let Ok(outer) = window.outer_size() else { return };
         let x = work.position.x + (work.size.width as i32 - outer.width as i32) / 2;
-        let y = work.position.y + (work.size.height as i32 - outer.height as i32).max(0) / 2;
+        let y = work.position.y + room_above(work.size.height as i32 - outer.height as i32, scale);
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
+}
+
+/// The page's size in a work area (all in logical pixels). 48: the title bar and a little space around.
+fn size_in(width: f64, height: f64) -> (f64, f64) {
+    let most = height - 48.0;
+    (WIDTH.min(width - 16.0), HEIGHT.min(most).min((most - ABOVE).max(MIN_HEIGHT)))
+}
+
+/// How much of the `spare` height goes above the window: half, or what companions need.
+fn room_above(spare: i32, scale: f64) -> i32 {
+    let spare = spare.max(0);
+    (spare / 2).max((ABOVE * scale).ceil() as i32).min(spare)
 }
 
 // ---------- commands (the settings page calls these) ----------
@@ -414,4 +429,33 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
     }
     let size = size.clamp(16, 64);
     crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn companions_have_room_above_the_window() {
+        // A title bar of 32, on work areas from a small laptop's to a large monitor's.
+        for height in [674.0, 728.0, 800.0, 875.0, 950.0, 1032.0, 1400.0] {
+            for scale in [1.0, 1.25, 2.0] {
+                let (_, h) = size_in(1440.0, height);
+                let spare = ((height - h - 32.0) * scale) as i32;
+                let above = room_above(spare, scale);
+                assert!(f64::from(above) >= ABOVE * scale, "{height} at {scale}: {above} above");
+                assert!(above <= spare && h >= MIN_HEIGHT, "{height} at {scale}: it stays in the area, {h} high");
+            }
+        }
+        assert_eq!(size_in(2560.0, 1400.0), (WIDTH, HEIGHT), "its own size where there is room");
+        assert_eq!(room_above(400, 1.0), 200, "and then in the middle");
+    }
+
+    #[test]
+    fn on_a_very_small_screen_it_still_fits() {
+        let (w, h) = size_in(800.0, 560.0);
+        assert_eq!((w, h), (784.0, 512.0));
+        assert_eq!(room_above(16, 1.0), 16);
+        assert_eq!(room_above(-20, 1.0), 0);
+    }
 }

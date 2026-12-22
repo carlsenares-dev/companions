@@ -355,8 +355,9 @@ without telling the accessibility interface (Settings' theme preview is one), so
 trusts room above an edge up to the nearest box, row of the layout or holder it knows of.
 
 **The app's own settings window** is a window like any other: they stand on its top, and when it
-closes they fall. It is never looked into, so its top is its only place, and it isn't in the list
-of apps under Where companions go. The overlays themselves never count.
+closes they fall. It opens with room for them above it, on a small screen a little less high for
+that (`ABOVE` in `panel.rs`). It is never looked into, so its top is its only place, and it isn't in
+the list of apps under Where companions go. The overlays themselves never count.
 
 **Dropped by hand.** A companion goes to what is nearest to its feet (`fallDown` in
 `engine/travel.js`). Let go above a window's top, it falls onto it. Let go with the edge across its
