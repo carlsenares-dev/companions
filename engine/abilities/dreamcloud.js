@@ -48,7 +48,7 @@ function starsProp(me, at) {
 }
 
 export default {
-  label: 'Naps on a little cloud',
+  label: 'Naps on a little cloud under the stars',
   sleep: {
     zeds: me => aboveHead(me),
     async fallAsleep(g) {

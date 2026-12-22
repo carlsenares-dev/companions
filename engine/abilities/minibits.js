@@ -13,7 +13,6 @@ import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
-import { painted } from './anybody.js';
 import { squish, wobble } from './bounce.js';
 
 const N = 4;
@@ -46,22 +45,19 @@ function drawLittle(me, m, t, X, Y, little, now) {
   // (In an outfit, the little ones wear it too.)
   const rig = buildCompanion(me.look.design || me.design, { sit: false, legs: 'stand', armL: 'side', armR: 'side', eyes: at.eyes, outfit: { body: 'none', head: 'none' },
     view: 'front', face: 1, bw: base.bw + at.k, bh: base.bh - at.k, leg: base.leg, extra: me.look.extra, eyeColors: me.look.eyes }, now);
-  // (Cells smaller than a point of the screen cover it only in part: drawn again, they fill it.)
-  for (let n = little < 1 ? 3 : 1; n > 0; n--) blit(rig.px, X + at.x, Y - at.y, little, now, me.look);
+  blit(rig.px, X + at.x, Y - at.y, little, now, me.look);
 }
 
 export default {
-  label: 'Splits into little ones',
+  label: 'Splits into little Bits',
   async idle(g) {
     const me = g.me, s = me.s, base = me.anchor && me.anchor.rest !== 'lean' ? baseOf(me.anchor) : null, q = base?.geom();
     if (!q || q.x2 - q.x1 < 44 * s) return;
-    // A little one's pixel: half of its own, or less for somebody painted who is wide, so all four stay near.
-    const { bw, bh } = me.shapes.normal, tight = painted(me) && (s < 2 || bw > 18);
-    const little = tight ? Math.max(0.5, Math.round(s / 2 - 0.5)) : Math.max(1, Math.round(s / 2)), w = bw * little, h = bh * little;
+    const little = Math.max(1, Math.round(s / 2)), w = me.shapes.normal.bw * little, h = me.shapes.normal.bh * little;
     // Places relative to where it stands: the stack (two on two, as it was) and the row.
     const lo = q.x1 + 6 * s - me.x, hi = q.x2 - 6 * s - me.x;
     const stack = i => ({ x: (i % 2 ? 1 : -1) * w / 2, y: i < 2 ? h : 0 });
-    const gap = painted(me) ? little : 2 * s, row = i => ({ x: clamp((i - (N - 1) / 2) * (w + gap), lo, hi), y: 0 });
+    const row = i => ({ x: clamp((i - (N - 1) / 2) * (w + 2 * s), lo, hi), y: 0 });
     // Each one's hops: down and out into the row (the top two first), a ripple twice, and back.
     const minis = Array.from({ length: N }, (_, i) => {
       const a = stack(i), b = row([0, 3, 1, 2][i]), hops = [];
@@ -92,7 +88,7 @@ export default {
     }
     // Click: one again, and it wobbles into shape.
     fx.burst(me.x, me.y - h / 2, s, POP, 10, 8, 0, 340);
-    fx.star(me.x + 6 * s, me.y - (bh + 2) * s, 500);
+    fx.star(me.x + 6 * s, me.y - 15 * s, 500);
     squish(me, 3);
     await wait(90, g);
     await wobble(g, 3);

@@ -53,53 +53,49 @@ export function setSize(me, bw, bh) {
   me.shape = { bw: Math.round(bw), bh: Math.round(bh), leg: 0 };
   me.target = { ...me.shape, view: me.view, face: me.face };
 }
-// As a puddle and as itself: the slime is 17 by 15 and a puddle of 22 by 6, anybody else the same in proportion.
-const sizes = me => { const { bw, bh } = me.shapes.normal; return { full: [bw, bh], flat: [bw * 22 / 17, Math.max(2, bh * 6 / 15)] }; };
-const low = (me, h) => h < me.shapes.normal.bh * 9.5 / 15;       // so flat that it's a puddle
+const FLAT = [22, 6], FULL = [17, 15];
 const between = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 
 // Down into a puddle: it sags, wider and flatter, until it lies there with its eyes on top.
 export async function melt(g, ms = 520) {
-  const me = g.me, p = me.pose, { full, flat } = sizes(me);
+  const me = g.me, p = me.pose;
   me.view = 'front';
-  p.legs = 'none';
   await animate(ms, g, t => {
-    const k = easeInOut(t), [w, h] = between(full, flat, k);
-    p.variant = low(me, h) ? 'puddle' : null;
+    const k = easeInOut(t), [w, h] = between(FULL, FLAT, k);
+    p.variant = h < 9.5 ? 'puddle' : null;
     setSize(me, w, h);
   });
 }
 // ...and up again, a bit too far, and settled.
 export async function wellUp(g, ms = 480) {
-  const me = g.me, p = me.pose, { full, flat } = sizes(me);
+  const me = g.me, p = me.pose;
   me.view = 'front';
   await animate(ms, g, t => {
-    const k = easeInOut(clamp(t / 0.75, 0, 1)), [w, h] = between(flat, full, k), over = t > 0.75 ? Math.sin((t - 0.75) / 0.25 * Math.PI) * 2 : 0;
-    p.variant = low(me, h) ? 'puddle' : null;
+    const k = easeInOut(clamp(t / 0.75, 0, 1)), [w, h] = between(FLAT, FULL, k), over = t > 0.75 ? Math.sin((t - 0.75) / 0.25 * Math.PI) * 2 : 0;
+    p.variant = h < 9.5 ? 'puddle' : null;
     setSize(me, w - over * 0.7, h + over);
   });
-  Object.assign(p, { variant: null, legs: 'stand' });
-  setSize(me, ...full);
+  p.variant = null;
+  setSize(me, ...FULL);
 }
 
-// Drops of its goo, or of something else in `colors` (two of them).
-export function drops(me, x, y, n = 4, { spread = 6, up = 8, colors = null } = {}) {
+// Drops of its goo.
+export function drops(me, x, y, n = 4, { spread = 6, up = 8 } = {}) {
   const s = me.s, now = clockNow();
   for (let i = 0; i < n; i++) {
     fx.emit({ kind: 'square', x: x + rand(-1, 1) * s, y, vx: rand(-spread, spread) * s, vy: -rand(up * 0.3, up) * s, g: 45 * s,
-      life: rand(320, 560), size: rand(0.6, 1), color: colors ? colors[i % 3 ? 0 : 1] : me.look.color(i % 3 ? '@G' : '@h', 0, 0, now), fade: 1 });
+      life: rand(320, 560), size: rand(0.6, 1), color: me.look.color(i % 3 ? '@G' : '@h', 0, 0, now), fade: 1 });
   }
 }
 
-// A round bubble of radius r (its pixels), its film see-through, around (0, 0): of goo, or in the colors of its rim,
-// its film and its shine.
-export function bubblePx(r, [rim, film, shine] = ['@h', '@v', '@W']) {
+// A round bubble of goo of radius r (its pixels), its film see-through, around (0, 0).
+export function bubblePx(r) {
   const px = [], R = Math.ceil(r);
   for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
     const d = Math.hypot(x, y);
-    if (d <= r + 0.35) px.push([x, y, d > r - 0.75 ? rim : film]);
+    if (d <= r + 0.35) px.push([x, y, d > r - 0.75 ? '@h' : '@v']);
   }
-  if (r >= 2) px.push([-Math.round(r * 0.45), -Math.round(r * 0.45), shine]);
-  if (r >= 4) px.push([-Math.round(r * 0.45) + 1, -Math.round(r * 0.45), shine], [-Math.round(r * 0.45), -Math.round(r * 0.45) + 1, shine]);
+  if (r >= 2) px.push([-Math.round(r * 0.45), -Math.round(r * 0.45), '@W']);
+  if (r >= 4) px.push([-Math.round(r * 0.45) + 1, -Math.round(r * 0.45), '@W'], [-Math.round(r * 0.45), -Math.round(r * 0.45) + 1, '@W']);
   return px;
 }

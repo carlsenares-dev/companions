@@ -3,14 +3,12 @@
 // blinks, and then a cat rises out of it as if nothing had happened.
 //
 // melt() and rise() are for its other moves too (pourdown.js, bowlnap.js), as is furOf(), the colors
-// of its fur in the skin it wears. The puddle is the design's "melt" look; without one it's itself, very wide and
-// flat, its eyes shut (open ones may be higher than it is by then).
+// of its fur in the skin it wears. The puddle is the design's "melt" look.
 
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, easeInOut, rand } from '../core.js';
 import { setShape, snapShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
-import { ownPart } from './anybody.js';
 
 const LOW = 0.45;                // how far it sinks before it's a puddle, of its height
 
@@ -23,19 +21,13 @@ export function hold(me, bw, bh, leg = 0) {
   me.target = { ...me.shape, view: 'front', face: me.face };
 }
 
-// Its puddle: how wide and high it is, how low it sinks before it turns into it, and the look it wears.
-function puddleOf(me) {
-  const art = ownPart(me.design.body.variants, 'melt')?.art, { bw, bh } = me.shapes.normal;
-  if (art) return { w: art[0].length, h: art.length, low: bh * LOW, look: 'melt' };
-  const h = Math.max(2, Math.round(bh * 0.35));
-  return { w: Math.round(bw * 1.4), h, low: h, look: null };
-}
+const puddleOf = me => { const a = me.design.body.variants.melt.art; return { w: a[0].length, h: a.length }; };
 
 // Into the puddle look at once.
 export function puddle(me) {
   const q = puddleOf(me);
   me.view = 'front';
-  Object.assign(me.pose, { variant: q.look, legs: 'none' });
+  Object.assign(me.pose, { variant: 'melt', legs: 'none' });
   hold(me, q.w, q.h);
 }
 
@@ -48,7 +40,7 @@ export async function melt(g, ms = 900) {
   await animate(ms, g, t => {
     const u = easeInOut(t);
     if (u > 0.3) p.legs = 'none';
-    hold(me, lerp(n.bw, q.w, u), lerp(n.bh, q.low, u), u > 0.3 ? 0 : n.leg);
+    hold(me, lerp(n.bw, q.w, u), lerp(n.bh, n.bh * LOW, u), u > 0.3 ? 0 : n.leg);
   });
   puddle(me);
 }
@@ -60,7 +52,7 @@ export async function rise(g, ms = 650) {
   await animate(ms, g, t => {
     const u = easeInOut(t);
     if (u > 0.7) p.legs = 'stand';
-    hold(me, lerp(q.w, n.bw - 1, u), lerp(q.low, n.bh + 2, u), u > 0.7 ? n.leg : 0);
+    hold(me, lerp(q.w, n.bw - 1, u), lerp(n.bh * LOW, n.bh + 2, u), u > 0.7 ? n.leg : 0);
   });
   p.legs = 'stand';
   setShape(me, 'normal', 'front');

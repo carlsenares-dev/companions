@@ -222,26 +222,6 @@ function leanCorner(me, s) {
   return { x: half * s * cos - top * s * sin, y: half * s * sin + top * s * cos };
 }
 
-// How far to lift it (its pixels; below 0: lower) so that, turned by `angle` around its middle
-// (rotAround 'center'), its lowest pixel rests on the ground: worked out from what it looks like
-// now (me.rig, its last drawing).
-export function groundLift(me, angle) {
-  const rig = me.rig;
-  if (!rig) return 0;
-  const mid = (rig.top + rig.bottom + 1) / 2, cos = Math.cos(angle), sin = Math.sin(angle);
-  let lowest = -Infinity;
-  for (const [c, r] of rig.px) {
-    for (const [x, y] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) lowest = Math.max(lowest, mid + x * sin + (y - mid) * cos);
-  }
-  return lowest;
-}
-// Whether its body is a ball that rolls smoothly: no corner of it (a hat aside) reaches further from its
-// middle than it is high.
-export function isRound(me) {
-  const { px, top, bottom } = me.rig, mid = (top + bottom + 1) / 2;
-  return px.every(([c, r]) => r < top || Math.hypot(Math.max(-c, c + 1), Math.max(mid - r, r + 1 - mid)) <= (bottom + 1 - top) / 2 + 1);
-}
-
 export function spotPoint(me, spot) {
   const g = spot.ledge.geom();
   if (!g) return null;
@@ -407,10 +387,15 @@ function drawTurned(layers, X, Y, s, now, look, me, rig) {
   off.width = Math.ceil(w * dpr); off.height = Math.ceil(h * dpr);
   offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   offCtx.clearRect(0, 0, w, h);
-  paintLayers(offCtx, layers, -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
+  paintLayers(offCtx, layers.filter(l => !l.level), -(b.c0 - pad) * s, -(b.r0 - pad) * s, s, now, look, me.tint);
   const ox = Math.round(X), oy = Math.round(Y);
-  const py = me.rotAround === 'top' ? oy + rig.top * s : me.rotAround === 'center' ? oy + (rig.top + rig.bottom + 1) * s / 2 : oy;
+  const py = me.rotAround === 'top' ? oy + rig.top * s : me.rotAround === 'center' ? oy + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : oy;
   const ctx = env.ctx;
+  // What stays level ("level" in its body) goes where its middle turns to, upright.
+  for (const { px: upright, level } of layers) if (level) {
+    const cos = Math.cos(me.rot), sin = Math.sin(me.rot), x = level[0] * s, y = oy + level[1] * s - py;
+    blit(upright, ox + x * cos - y * sin - x, py + x * sin + y * cos - level[1] * s, s, now, look, me.tint, ctx);
+  }
   ctx.save();
   ctx.translate(ox, py); ctx.rotate(me.rot); ctx.translate(-ox, -py);
   ctx.imageSmoothingEnabled = true;

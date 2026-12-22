@@ -144,6 +144,11 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { breadLine } from '../../engine/abilities/crumbs.js';
+import { courting } from '../../engine/abilities/cooing.js';
+import castleagain from '../../engine/abilities/castleagain.js';
+import prismbowl from '../../engine/abilities/prismbowl.js';
+import { hello } from '../../engine/abilities/nicetomeetyou.js';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -1456,6 +1461,38 @@ const STRIPS = [
     run: g => acts.sleep(g, () => true, { minMs: 7000, bed: false }) },
   { ...TRAVEL_UP, id: 'travel-up', own: true, title: 'Travel up', about: 'Up onto something far: its own way, or the jetpack.', run: (g, w) => travelTo(blockSpot(0, 33, w), g, preferredWay(g.me, 'up')) },
   { ...TRAVEL_DOWN, id: 'travel-down', own: true, title: 'Travel down', about: 'Down from something high: its own way, or the parachute.', run: (g, w) => travelTo(floorSpot(44, w), g, preferredWay(g.me, 'down')) },
+  // Coo, a city pigeon (abilities/headbob.js, metroline.js, crumbs.js, cooing.js, nothingthere.js, fromabove.js, fluffup.js).
+  { ...ACT, id: 'pigeon-bread', title: 'Coo and a friend with a roll', S: 3, w: 150, h: 54, frames: 30, wrap: 5, start: ['floor', 100], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'She stares until the friend drops a crumb. That is the mistake: down come the others. The friend lets go of the roll, it is gone, and then nothing at all sends every one of them up in the air.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `With\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 72] }] })),
+    run: (g, w, [friend]) => breadLine([g, friend]) },
+  { ...ACT, id: 'pigeon-coo', title: 'Coo bows to a friend', S: 4, w: 72, h: 52, frames: 24, wrap: 6, start: ['floor', 14], cast: ['pigeon', 'clawd', 'gopher'],
+    about: 'Her neck puffed out and shimmering in every color, she bows, coos and turns round. In the end the friend bows back, to be polite, and nobody has ever done that.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.pigeon, label: `To\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 48] }] })),
+    run: (g, w, [friend]) => courting([g, friend]) },
+  { ...ACT, id: 'pigeon-metro', title: 'Coo takes the metro', S: 3, w: 130, h: 76, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['pigeon'],
+    about: 'A line draws itself across the screen as on the map, the carriage rolls in, and she looks out of the window all the way. On a longer trip it stops in the middle, where she looks out and decides that this is not it.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(blockSpot(0, 100, w), g, 'metroline') },
+  { ...ACT, id: 'pigeon-steps', title: 'Coo walks', S: 5, w: 44, h: 26, frames: 16, wrap: 8, ms: 1700, start: ['floor', 10], cast: ['pigeon'],
+    about: 'Her head darts ahead, stays where it is while the rest of her walks after it, and darts ahead again.',
+    rows: ds => [{ design: ds.pigeon, label: '' }], run: (g, w) => travelTo(floorSpot(34, w), g, 'walk') },
+  // Marigold, a goldfish in her bowl (abilities/bowlroll.js, fishleap.js, castleagain.js, nicetomeetyou.js, prismbowl.js, surprisespit.js, castlenap.js).
+  { ...ACT, id: 'goldfish-roll', title: 'Marigold gets about', S: 5, w: 96, h: 30, frames: 20, wrap: 5, ms: 5600, start: ['floor', 14], cast: ['goldfish'],
+    about: 'She swims against the glass and the bowl rolls. It turns over with its opening, and the water stays level: higher at the back when it sets off, at the front when it stops, and with bubbles while the opening is under it.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(floorSpot(80, w), g, 'walk') },
+  { ...ACT, id: 'goldfish-leap', title: 'Marigold leaps ahead', S: 3, w: 130, h: 90, frames: 18, wrap: 6, start: ['floor', 20], blocks: [[70, 128, 36]], cast: ['goldfish'],
+    about: 'Out at the top and off in a high arc. The bowl stands there, looks about, hurries after her, goes too far, and is under her just in time.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: (g, w) => travelTo(blockSpot(0, 98, w), g, 'fishleap') },
+  { ...ACT, id: 'goldfish-castle', title: 'Marigold discovers her castle', S: 5, w: 50, h: 40, frames: 24, wrap: 8, start: ['floor', 20], cast: ['goldfish'],
+    about: 'A castle! She turns round, blinks and turns back. A castle! And at the other end of the glass there is another fish.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => castleagain.idle(g) },
+  { ...ACT, id: 'goldfish-hello', title: 'Marigold meets a friend, three times', S: 4, w: 76, h: 46, frames: 30, wrap: 6, start: ['floor', 14], cast: ['goldfish', 'clawd', 'gopher'],
+    about: 'Every time she turns round there is somebody new. The third time the friend gives in and says yes, and half the water comes out at the top.',
+    rows: ds => ['clawd', 'gopher'].map(id => ({ design: ds.goldfish, label: `Meets\n${ds[id].name}`, with: [{ design: ds[id], start: ['floor', 50] }] })),
+    run: (g, w, [friend]) => hello([g, friend]) },
+  { ...ACT, id: 'goldfish-rainbow', title: 'Marigold discovers a rainbow', S: 5, w: 70, h: 44, frames: 16, wrap: 4, start: ['floor', 32], cast: ['goldfish'],
+    about: 'The sun comes through the bowl and leaves a little rainbow on the ground, which swings to and fro with the water.',
+    rows: ds => [{ design: ds.goldfish, label: '' }], run: g => prismbowl.idle(g) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,

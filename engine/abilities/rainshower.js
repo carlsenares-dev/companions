@@ -24,12 +24,11 @@ import { mouthOf } from './firebreath.js';
 import { turnTo } from './jump.js';
 import { beside, free } from './company.js';
 import { tremble } from './snailshell.js';
-import { fitted, painted } from './anybody.js';
 
 const RAIN_CLOUD = ['#F4F7FB', '#DCE3EE', '#C3CDDD', '#A9B5C9'];
 const DROPS = ['#BFE2FA', '#E3F3FF', '#FFFFFF'];
 const STEAM = ['#FFFFFF', '#F2F4F7', '#E6EAF0'];
-const HIGH = 24, OVER = 4;           // how high the cloud's underside is over its surface (its pixels), and at least over its head (close over it, for somebody painted)
+const HIGH = 24;                     // how high over its surface the cloud's underside is, its pixels
 const FIRE = 9;                      // the room between them for the campfire, its pixels
 const AGAIN = 3 * 60000;             // the dragon comes at most once in this long (ms), at normal activity
 // The campfire's twigs, crossed, their middle bottom on (0, 0).
@@ -37,9 +36,8 @@ const TWIGS = sprite(['d...d', '.dDd.', 'DdDdD'].join('\n'), { d: '#8A5A36', D: 
 
 // The cloud over it, growing in and drizzling down to its surface.
 async function gather(g, ground) {
-  const me = g.me, s = me.s, { bw, bh, leg } = me.shapes.normal, tall = bh + leg;
-  const high = painted(me) ? tall + OVER : Math.max(HIGH, tall + OVER), w = Math.max(18, bw);
-  const c = cloud(me, { x: me.x, y: ground - high * s, w, h: Math.round(w / 3), colors: RAIN_CLOUD, grow: 0, ground: () => ground });
+  const me = g.me, s = me.s;
+  const c = cloud(me, { x: me.x, y: ground - HIGH * s, w: 18, h: 6, colors: RAIN_CLOUD, grow: 0, ground: () => ground });
   me.pose.eyes = 'up';
   await animate(800, g, t => { c.grow = easeOut(t); });
   await animate(500, g, t => { c.rain = t; });
@@ -50,7 +48,7 @@ async function gather(g, ground) {
 function patter(me) {
   const s = me.s, b = me.bbox;
   if (!b || Math.random() > 0.3) return;
-  const x = me.x - (me.face || 1) * rand(1, fitted(7, me.shape.bw, 13, 18)) * s, y = b.t + 3 * s;
+  const x = me.x - (me.face || 1) * rand(1, 7) * s, y = b.t + 3 * s;
   fx.emit({ kind: 'square', x, y, vx: rand(-6, 6) * s, vy: -rand(4, 8) * s, g: 60 * s, life: 260, size: rand(0.3, 0.5), color: pick(DROPS), fade: 1 });
   if (Math.random() < 0.15) fx.star(x, y + rand(1, 5) * s, 380);
 }
@@ -167,7 +165,7 @@ export default {
       await clearUp(g, sky);
       // All shiny: it glistens, and a happy wiggle.
       me.pose.eyes = 'center';
-      if (me.bbox) for (let k = 0; k < 3; k++) fx.star(me.x + rand(-1, 1) * fitted(7, me.shape.bw, 13, 18) * me.s, me.bbox.t + rand(3, 9) * fitted(1, me.shape.bh, 13, 23) * me.s, 450);
+      if (me.bbox) for (let k = 0; k < 3; k++) fx.star(me.x + rand(-7, 7) * me.s, me.bbox.t + rand(3, 9) * me.s, 450);
       pulse(me, 'stretch');
       await wait(400, g);
     } finally {

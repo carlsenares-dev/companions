@@ -13,8 +13,7 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
-import { potProp, popIn, popOut, splash, glitter, HEAP, RIM, POT_W } from './potofgold.js';
-import { ownLookOf } from './anybody.js';
+import { potProp, popIn, popOut, splash, glitter, HEAP } from './potofgold.js';
 
 // Its seven bands, from the outside (the top, where it's ridden) in.
 const BANDS = ['#F0524A', '#F8973A', '#FFD84A', '#5CCB6A', '#4AA8F0', '#6A6AE0', '#B06AE0'];
@@ -83,21 +82,19 @@ const sparkle = (x, y, s) => fx.emit({ kind: 'square', x: x + rand(-2, 2) * s, y
 export const lean = (angle, dir) => clamp(0.45 * dir * Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle))), -0.5, 0.5);
 
 const SUNK = 0.14;               // how deep he stands in the pot (of his height): his face shows over the coins
-const HIDDEN = 0.45;             // the most of anyone the pot's front may hide: a short one stands higher up in the gold
 
 async function slide(spot, g) {
   const me = g.me, p = me.pose, s = me.s, end = spotPoint(me, spot);
-  const u = Math.max(s, Math.ceil(s * me.shapes.normal.bw / POT_W));   // the pot's pixels: a wide one's pot is as wide as it is
   const base = baseOf(spot), q = base.geom();
   if (!end || !q) return;
   // The pot goes just past the spot, on its surface, and not right over or under him (the rainbow
   // needs some room to arch).
   let side = Math.sign(end.x - me.x) || (end.x > env.W / 2 ? -1 : 1);
-  const potAt = d => clamp(end.x + d * 10 * u, q.x1 + 8 * u, Math.max(q.x1 + 8 * u, q.x2 - 8 * u));
+  const potAt = d => clamp(end.x + d * 10 * s, q.x1 + 8 * s, Math.max(q.x1 + 8 * s, q.x2 - 8 * s));
   let px = potAt(side);
-  if (Math.abs(px - me.x) < 14 * u && Math.abs(potAt(-side) - me.x) > Math.abs(px - me.x)) px = potAt(-side);
+  if (Math.abs(px - me.x) < 14 * s && Math.abs(potAt(-side) - me.x) > Math.abs(px - me.x)) px = potAt(-side);
   const dir = Math.sign(px - me.x) || side;
-  const a = { x: me.x, y: me.y }, low = Math.min(a.y, q.y - HEAP * u);
+  const a = { x: me.x, y: me.y }, low = Math.min(a.y, q.y - HEAP * s);
   // How high it arches: higher the further it goes, but not off the top of the screen (if it can help it).
   let top = low - clamp(0.3 * Math.abs(px - a.x) + 8 * s, 14 * s, 64 * s);
   if (top < 28 * s) top = Math.min(low - 6 * s, 28 * s);
@@ -111,13 +108,13 @@ async function slide(spot, g) {
     await wait(160, g);
     p.armR = 'side';
     fx.burst(me.x + 4 * s, me.y, s, SPARKLE, 6, 6, 0, 300);
-    pot = potProp(me, { ledge: base, x: px, s: u });
+    pot = potProp(me, { ledge: base, x: px, s });
     popIn(pot);
     await wait(420, g);
     // A rainbow springs up from his feet, and he rides up on its end.
-    bow = rainbowProp(me, a, { x: pot.x, y: pot.y - HEAP * u }, top, s);
+    bow = rainbowProp(me, a, { x: pot.x, y: pot.y - HEAP * s }, top, s);
     turnTo(me, dir);
-    Object.assign(p, { sit: true, armL: 'up', armR: 'up', variant: ownLookOf(me, 'cheer'), eyes: dir > 0 ? 'right' : 'left' });
+    Object.assign(p, { sit: true, armL: 'up', armR: 'up', variant: 'cheer', eyes: dir > 0 ? 'right' : 'left' });
     me.rotAround = 'feet';
     pulse(me, 'sideSquash');
     const up = clamp(bow.peak / s * 9, 700, 1800);
@@ -147,10 +144,10 @@ async function slide(spot, g) {
       if (Math.random() < 0.3 + 0.6 * t) sparkle(me.x - dir * 2 * s, me.y - 2 * s, s);
     });
     // Splash, into the gold.
-    const x0 = me.x, y0 = me.y, tall = me.shapes.normal.bh + me.shapes.normal.leg, raised = Math.max(0, (RIM + 1) * u - HIDDEN * tall * s);
+    const x0 = me.x, y0 = me.y;
     Object.assign(p, { sit: false, armL: 'side', armR: 'side' });
     turnTo(me, 0);
-    await animate(160, g, t => { me.x = lerp(x0, pot.x, t); me.y = lerp(y0, pot.y - raised, t); me.rot *= 1 - t; me.sink = SUNK * t; });
+    await animate(160, g, t => { me.x = lerp(x0, pot.x, t); me.y = lerp(y0, pot.y, t); me.rot *= 1 - t; me.sink = SUNK * t; });
     me.rot = 0;
     splash(pot, 12);
     pulse(me, 'squash');

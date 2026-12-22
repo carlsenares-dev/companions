@@ -11,15 +11,10 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 
-// Whether the letters of its palette mean what they mean here. Not in a companion somebody painted (its group
-// is "Yours", or none while it's being made): there they're just the colors of the drawing, in the order they
-// were picked, and an A in it is no color for a flame.
-export const knowsLetters = ({ group }) => !!group && group !== 'Yours';
 // The color its look gives letter k: from its own skin's "colors" or its palette; null if neither
 // has it. (Letters only some outfits have stay out of the palette: there they'd change how the
 // shared skins shade the rest.)
-export const letterColor = (me, k) => (knowsLetters(me.design) && (me.design.skins?.[me.look.key]?.colors?.[k] || me.design.body.palette?.[k])
-  ? me.look.color('@' + k, 0, 0, 0) : null);
+export const letterColor = (me, k) => (me.design.skins?.[me.look.key]?.colors?.[k] || me.design.body.palette?.[k] ? me.look.color('@' + k, 0, 0, 0) : null);
 
 const LETTERS = ['I', 'O', 'A', 'C', 'Z'], PLAIN = ['#FFF3B0', '#FFD54A', '#FFA024', '#F2541B', '#B8240E'];
 export const fireOf = me => LETTERS.map((k, i) => letterColor(me, k) || PLAIN[i]);

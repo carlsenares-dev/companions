@@ -24,7 +24,6 @@ import { baseOf } from '../travel.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { bloomOf, petalsOf, petals, ring, WITHERED } from './blossoms.js';
-import { fitted } from './anybody.js';
 
 const EDGE = 0.16;                          // the shimmer along the change, a share of her height
 const FROST = ['#F4EEFF', '#D6C8F4', '#A898D0'];
@@ -163,9 +162,9 @@ async function hopForJoy(g) {
 }
 
 // One season only: flowers come up around her, petals swirl up, and she turns about among them.
-export async function stir(g) {
+async function stir(g) {
   const me = g.me, s = me.s, p = me.pose, ledge = me.anchor ? baseOf(me.anchor) : null;
-  const blooms = ring(me, me.x, me.y, { ledge, n: 8, w: fitted(11, me.shapes.normal.bw, 13, 18), size: Math.max(1, Math.round(fitted(1, me.shapes.normal.bw, 13, 18))), grow: 400, stagger: 360, life: Infinity });
+  const blooms = ring(me, me.x, me.y, { ledge, n: 8, w: 11, grow: 400, stagger: 360, life: Infinity });
   try {
     p.eyes = 'down';
     await wait(700, g);
