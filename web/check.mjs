@@ -1034,6 +1034,82 @@ try {
     await page.close();
   }
 
+  // ---------- the colors a person chose: a file of their own, for a visitor who has some ----------
+  {
+    // The duck in red, its own yellow left as it is: what each frame shows of it is one of these, by the colors on the canvas.
+    const CHOICE = { skin: 'red', paint: { Y: false } }, KEY = 'companions.companion.duck';
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/paint-[A-Z0-9]+\.js$/.test(u)).length;
+    const watch = page => page.eval(`window.__shows = [];
+      Companions.on('hitRegions', list => {
+        const at = list.find(r => r.id === 'duck'), canvas = ${SHADOW}?.querySelector('canvas');
+        if (!at || !canvas) return;
+        const { data } = canvas.getContext('2d').getImageData(at.x, at.y, at.width, at.height), seen = new Set();
+        for (let i = 0; i < data.length; i += 4) seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]);
+        const its = seen.has(0xD8343F) ? 'all red' : !seen.has(0xFFD43B) ? null : seen.has(0xF5A29E) ? 'as chosen' : 'its own';
+        if (its && its !== __shows.at(-1)) __shows.push(its);
+      });`);
+    const shows = page => page.eval('return __shows.join();');
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['duck'] } });
+    await page.waitFor('return window.__started && Companions.regions().length === 1;');
+    await watch(page);
+    await page.eval("Companions.setCompanion('duck', { skin: 'red' });");
+    await page.waitFor("return __shows.at(-1) === 'all red';", 5000);
+    check(files(page) === 0 && await shows(page) === 'all red', "chosen colors: a visitor without some never loads their file, in a skin's color either", `${await shows(page)}, loaded ${files(page)} times`);
+    // Chosen while it's on screen (by the page), and saved from before.
+    await page.eval(`__shows.length = 0; Companions.setCompanion('duck', ${JSON.stringify(CHOICE)});`);
+    await page.waitFor("return __shows.at(-1) === 'as chosen';", 5000);
+    check(/^(all red,)?as chosen$/.test(await shows(page)) && files(page) === 1, 'chosen colors: a choice made on the page loads them, and shows', `${await shows(page)}, loaded ${files(page)} times`);
+    reportLogs(page, 'chosen colors');
+    await page.close();
+    const saved = `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(CHOICE))});`;
+    const next = await openPage('/web/test/spots.html');
+    await next.waitFor('return !!window.Companions;');
+    await watch(next);
+    await next.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
+    await next.waitFor('return __shows.length > 0;', 5000);
+    await sleep(1000);
+    check(await shows(next) === 'as chosen' && files(next) === 1, 'chosen colors: saved ones are there from the first frame', `${await shows(next)}, loaded ${files(next)} times`);
+    reportLogs(next, 'chosen colors: saved');
+    await next.eval('localStorage.clear(); sessionStorage.clear();');
+    await next.close();
+
+    // Their file isn't there: the design's own colors for that skin, the choice stays saved, and the menu brings them.
+    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/paint-*.js'] });
+    await without.waitFor('return !!window.Companions;');
+    await watch(without);
+    await without.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
+    await without.waitFor('return __shows.length > 0;', 5000);
+    await sleep(500);
+    const kept = await without.eval(`return JSON.parse(localStorage.getItem('${KEY}')).paint.Y;`), first = await shows(without);
+    check(first === 'all red' && kept === false && files(without) === 1, "chosen colors: with their file missing it's as its design has that skin, and the choice stays saved", JSON.stringify({ first, kept, files: files(without) }));
+    await click(without, await rectOf(without, `${SHADOW}.querySelector('.opener')`));
+    await without.waitFor("return __shows.at(-1) === 'as chosen';", 5000);
+    check(await shows(without) === 'all red,as chosen', 'chosen colors: and the menu brings them', await shows(without));
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(!errors.length, 'chosen colors: and no error on the page', errors.map(e => e.text).join(' | ').slice(0, 300));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+
+    // destroy() while they load, and another start.
+    const gone = await openPage('/web/test/spots.html');
+    await gone.waitFor('return !!window.Companions;');
+    await watch(gone);
+    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/paint-*.js' }] });
+    await gone.eval(`${saved} Companions.start({ companions: ['duck'] }).catch(() => {});`);
+    for (let i = 0; i < 50 && !files(gone); i++) await sleep(100);
+    await sleep(300);
+    const waiting = await shows(gone);
+    await gone.eval("window.__again = Companions.destroy().then(() => Companions.start({ companions: ['duck'] }));");
+    await gone.send('Fetch.disable');
+    await gone.eval('await __again;');
+    await gone.waitFor('return __shows.length > 0;', 5000);
+    await sleep(500);
+    check(files(gone) > 0 && !waiting && await shows(gone) === 'as chosen', "chosen colors: nobody is seen while they load, and destroy() then and a start after it go well", `${waiting || 'nobody'}, then ${await shows(gone)}`);
+    reportLogs(gone, 'chosen colors: destroy() while they load');
+    await gone.eval('localStorage.clear(); sessionStorage.clear();');
+    await gone.close();
+  }
+
   // ---------- the language: the page's, its own file, the visitor's choice ----------
   {
     const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['clawd'], language: 'de' } });

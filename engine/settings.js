@@ -16,12 +16,20 @@
 // the defaults instead of breaking the companion.
 
 import { ownLook, skinsFor } from './skins.js';
-import { checkPaint } from './paint.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { actionsFor, canByDefault } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
 import { OWN_LEVELS } from './activity.js';
+
+const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
+
+// A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
+// belong to may come after it.
+export function checkPaint(paint) {
+  if (typeof paint !== 'object' || paint === null || Array.isArray(paint) || Object.keys(paint).length > MOST) return {};
+  return Object.fromEntries(Object.entries(paint).filter(([name, on]) => NAME.test(name) && (on === null || typeof on === 'boolean')));
+}
 
 // What it builds with when nobody chose.
 const firstBlock = design => Object.keys(design.blocks)[0];
@@ -31,12 +39,17 @@ export function settingsOf(me) {
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), does: { ...me.does } };
 }
 
+// It and its little ones in this look from now on.
+export function wear(me, look) {
+  me.look = look;
+  for (const b of me.babies) b.c.look = look;
+}
+
 export function applySettings(me, s = {}) {
   const design = me.design, skins = skinsFor(design);
   me.paint = checkPaint(s.paint);
   me.skin = skins.includes(s.skin) ? s.skin : 'original';
-  me.look = ownLook(me);
-  for (const b of me.babies) b.c.look = me.look;
+  wear(me, ownLook(me));
   const outfit = { body: 'none', head: 'none' };
   for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];
   if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
