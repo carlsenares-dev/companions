@@ -940,6 +940,14 @@ impl Overlays {
         self.shared.config.behind
     }
 
+    /// Brings an ordinary window of ours in front of the other apps', minimized or not, without the keyboard:
+    /// whoever types goes on where they are, also in that window. Someone in a full-screen app isn't pulled out
+    /// of it: the window is right behind that then (macOS: in front on its own Space). Main thread only.
+    pub fn raise_quietly(&self, window: &WebviewWindow) {
+        let behind = self.shared.lock().snapshot.as_ref().and_then(|s| s.full_screen_in_use());
+        platform::raise_quietly(window, behind);
+    }
+
     /// Quitting: the cursor tracker and the once-a-second tick stop.
     pub fn stop(&self) {
         self.shared.stopping.store(true, Ordering::SeqCst);

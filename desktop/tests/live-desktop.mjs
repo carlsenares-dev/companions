@@ -8,7 +8,7 @@ import { Log } from './live/log.mjs';
 const W = 1200, H = 800, TALL = 39;
 export const CAST = { players: ['bit', 'robot'], four: ['bit', 'robot', 'byte', 'qubit'],
   ways: ['bit', 'robot'].flatMap(id => ['jetpack', 'hook', 'wormhole', 'parachute'].map(key => ({ id, key }))) };
-const OWN = { x: 300, y: 200, width: 500, height: 400 };   // the settings window
+const OWN = { key: 'win:5e7', x: 300, y: 200, width: 500, height: 400 };   // the settings window
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 
@@ -29,7 +29,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
 
   // ---------- windows ----------
   const open = new Map();   // key -> frame
-  let stack = [], wholeScreen = null;   // every window's key, the front one last; the full-screen one's
+  let stack = [], wholeScreen = null, keyboard = null;   // every window's key, the front one last; the full-screen one's; the one that is typed in
   const front = key => { stack = [...stack.filter(k => k !== key), key]; };
   // On macOS a full-screen window is on a Space of its own: either it is on the screen, or all others are.
   const onScreen = key => system !== 'macOS' || !wholeScreen || (stack.at(-1) === wholeScreen) === (key === wholeScreen);
@@ -38,7 +38,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
   if (is('another window')) { open.set('win:7', { x: 700, y: 200, width: 400, height: 300 }); front('win:7'); }
   const held = new Set();
   const windows = {
-    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); changed(); return w; },
+    async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
+    async hasKeyboard(w) { return keyboard === w.key; },
     async place(w, frame) { w.frame = frame; open.set(w.key, frame); changed(); return w; },
     async close(w) { if (held.delete(w)) { open.delete(w.key); if (wholeScreen === w.key) wholeScreen = null; changed(); } },
     async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
@@ -52,6 +53,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       }
       open.set(w.key, w.frame);
       front(w.key);
+      if (is('a full-screen window never comes in front')) front(OWN.key);
       changed();
       return { frame: w.frame, full: Boolean(w.before) };
     },
@@ -121,7 +123,8 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
         if (s) { if (!is('left behind')) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
-      if (inView() && !is('never drawn again')) for (const fn of pictures.splice(0)) at(16, fn);
+      dark = Boolean(own) && (dark || (is('never drawn again') && !inView()));
+      if (inView() && !dark) for (const fn of pictures.splice(0)) at(16, fn);
     };
     the.full = on => {
       if (on === full) return;
@@ -153,11 +156,23 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     const pictures = [];
     const covers = f => f.x <= OWN.x && f.y <= OWN.y && f.x + f.width >= OWN.x + OWN.width && f.y + f.height >= OWN.y + OWN.height;
     const inView = () => Boolean(own) && !minimized && onScreen(own) && ![...open].some(([key, f]) => stack.indexOf(key) > stack.indexOf(own) && covers(f));
-    const drawn = () => inView() || is('the system goes on drawing it');
+    let dark = false;                        // (nobody could see this window once, and it is never drawn again)
+    const drawn = () => (inView() && !dark) || is('the system goes on drawing it');
+    // Asked for from the tray, with the keyboard.
     function comeForward() {
       minimized = false;
       front(own);
+      keyboard = own;
       if (system === 'macOS') the.full(false);   // (its Space is the one on the screen now)
+      the.changed();
+    }
+    // With something to say: without the keyboard, and right behind a full-screen window.
+    function comeForwardQuietly() {
+      if (wholeScreen && is('pulls everyone out of full screen to say something')) { comeForward(); return; }
+      minimized = false;
+      front(own);
+      if (wholeScreen) front(wholeScreen);
+      if (is('takes the keyboard to say something')) keyboard = own;
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
@@ -206,8 +221,10 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
     function closeSettings() {
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
         shown.kept = true;
-        if (!is('does not say what is not saved')) shown.says = [...shown.says, `Nova: ${STRINGS['made.no.write-failed']} ${STRINGS['closing.again']}`];
-        if (!is('stays away though it has something to say')) comeForward();
+        const what = is('does not name what is not saved') ? '' : `${disk.made.get(shown.id).name}: ${STRINGS['made.no.write-failed']} `;
+        if (!is('does not say that something is not saved')) shown.says = [...shown.says, what + STRINGS['closing.again']];
+        say({ kind: 'panel', says_first: 1, raised: true });
+        if (!is('stays away though it has something to say')) comeForwardQuietly();
         return;
       }
       if (shown.typed && !refuses) {
@@ -249,7 +266,7 @@ export function desktop({ wrong = [], system = 'macOS' } = {}) {
       if (what.do === 'showMe') show(what);
       if (what.do === 'openSettings' && own) { if (!is('stays behind when opened from the tray')) comeForward(); }
       else if (what.do === 'openSettings') {
-        own = 'win:5e7';
+        own = keyboard = OWN.key;
         front(own);
         say({ kind: 'panel', window: own });
         if (is('settings left out')) open.set('win:99', { x: 100, y: 300, width: 300, height: 200 });   // another new window, at the same moment

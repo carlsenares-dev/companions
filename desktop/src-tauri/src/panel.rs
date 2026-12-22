@@ -329,6 +329,14 @@ impl Panel {
         true
     }
 
+    /// Whether the window that stayed open for `ticket` still has that to say, when it is about to come to the front
+    /// for it (`say_first`): not once it is gone or going, even if there is a new one, nor when it was asked to close
+    /// again, everything is saved, or the app quits.
+    fn still_says(&self, ticket: u64) -> bool {
+        let st = self.lock();
+        st.stayed && st.tickets == ticket && st.closing.is_none() && !st.going && st.quits.is_none()
+    }
+
     /// The page of a window that stayed open says that nothing is unsaved there any more, with the ticket it
     /// stayed for: what it has to say the next time is new, and keeps the window once again.
     fn all_saved(&self, ticket: u64) {
@@ -424,14 +432,18 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
 }
 
 /// The page of the closing window has something to say first (`Panel::keeps`), and now it is where that can be read:
-/// it can be closed from the taskbar, while it's minimized or other windows are over it. From any thread.
-fn say_first(app: &AppHandle) {
+/// it can be closed from the taskbar, while it's minimized or other windows are over it. Never with the keyboard:
+/// whoever closed it may be typing somewhere else by now. From any thread.
+fn say_first(app: &AppHandle, ticket: u64) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
-        crate::macos::settings_opening();
-        if let Some(window) = handle.get_webview_window(LABEL) {
-            let _ = come_forward(&handle, &window);
+        let overlays = handle.state::<Overlays>();
+        let window = handle.get_webview_window(LABEL).filter(|_| handle.state::<Panel>().still_says(ticket));
+        overlays.logger()(serde_json::json!({ "kind": "panel", "says_first": ticket, "raised": window.is_some() }));
+        match window {
+            Some(window) if overlays.stays_behind() => crate::overlay::show_behind(&window),
+            Some(window) => overlays.raise_quietly(&window),
+            None => {}
         }
     });
 }
@@ -714,8 +726,8 @@ pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
 }
 
 /// The page's answer to `Closing`: everything it had to send is in the app, and the window goes. With
-/// `stay` something of it isn't: the window stays open, once, and comes to the front, where its page says
-/// what (`say_first`). Once nothing is unsaved there any more, the page answers the same ticket again
+/// `stay` something of it isn't: the window stays open, once, and comes to the front (without the keyboard),
+/// where its page says what (`say_first`). Once nothing is unsaved there any more, the page answers the same ticket again
 /// without `stay` (`Panel::all_saved`).
 #[tauri::command]
 pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>, ticket: u64, stay: bool) -> Result<(), String> {
@@ -724,7 +736,7 @@ pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>
         panel.all_saved(ticket);
     }
     if stay && panel.keeps(ticket) {
-        say_first(window.app_handle());
+        say_first(window.app_handle(), ticket);
     } else {
         go(window.app_handle(), ticket);
     }
@@ -862,6 +874,40 @@ mod tests {
         panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(3));
         assert!(panel.keeps(3));
+    }
+
+    #[test]
+    fn a_window_that_stayed_comes_to_the_front_only_while_that_still_counts() {
+        let stayed = || {
+            let panel = Panel::default();
+            panel.listen();
+            assert_eq!(panel.ask_to_close(), Close::Asked(1));
+            assert!(!panel.still_says(1), "nothing was said yet");
+            assert!(panel.keeps(1));
+            assert!(panel.still_says(1));
+            panel
+        };
+        // Asked for from the tray meanwhile, it is the same window.
+        let panel = stayed();
+        assert!(panel.stays());
+        assert!(panel.still_says(1));
+        // Closed meanwhile, and opened again: that one has nothing to say.
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert!(!panel.still_says(1), "its page was asked again");
+        assert!(panel.may_go(2));
+        assert!(!panel.still_says(1) && !panel.still_says(2), "it goes");
+        panel.closed();
+        assert!(!panel.still_says(1) && !panel.still_says(2), "it is gone");
+        panel.listen();
+        assert!(!panel.still_says(1) && !panel.still_says(2), "a new one");
+        // Quitting meanwhile.
+        let panel = stayed();
+        assert_eq!(panel.ask_to_quit(), Close::Asked(2));
+        assert!(!panel.still_says(1));
+        // Everything was saved meanwhile.
+        let panel = stayed();
+        panel.all_saved(1);
+        assert!(!panel.still_says(1));
     }
 
     #[test]
