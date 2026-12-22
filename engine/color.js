@@ -57,6 +57,16 @@ export function fromLab([L, A, B]) {
 
 export const lightness = hex => toLab(hex)[0];
 
+// How far apart two colors look: 0.02 can hardly be seen, black to white is 1.
+export function apart(a, b) {
+  const p = toLab(a), q = toLab(b);
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+// How far apart two of a drawing's colors are as things (points from toLab): a lighter or darker shade of one is
+// still the same thing, so light and dark count less. Two that touch and are closer than ALIKE are one to a person.
+export const farApart = (p, q) => Math.hypot((p[0] - q[0]) * 0.3, p[1] - q[1], p[2] - q[2]);
+export const ALIKE = 0.08;
+
 // A ramp: colors from dark to light. at(L) is the ramp's color with lightness L, blended in
 // OKLab between the two stops around it. Asking for a stop's own lightness returns that stop exactly.
 export function ramp(stops) {

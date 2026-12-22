@@ -321,7 +321,7 @@ const MOVES = {
     me.pose.armL = me.pose.armR = b.n % 2 ? 'up' : 'side';
   },
   wave(me, b) {                         // arms up in turn, a dip on every beat
-    Object.assign(me.pose, inTurn(me.design.body, b.n % 2 === 1));
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
     me.bob = b.f < 0.25 ? Math.max(1, Math.round(me.s * 0.6)) : 0;
   },
   sway(me, b) {                         // arms up, feet apart, swaying side to side
@@ -333,7 +333,7 @@ const MOVES = {
     // A dancer can lose its place mid-party (its window goes away): then it only steps in place.
     if (me.anchor && st.baseDx !== undefined) me.anchor.dx = st.baseDx + 3 * me.s * Math.sin(Math.PI * (b.n + b.f) / 2);
     me.pose.legs = b.f < 0.5 ? 'walkB' : 'walkA';
-    Object.assign(me.pose, inTurn(me.design.body, b.n % 2 === 1));
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
   },
   turn(me, b, on) {                     // front, turned right, front, turned left
     if (on) {
@@ -367,7 +367,7 @@ const MOVES = {
   pulse(me, b) {                        // its "pulse" look on every beat (Spotify's sound waves swelling), a dip and a fist pump
     me.pose.variant = b.f < 0.35 ? 'pulse' : null;
     me.bob = b.f < 0.25 ? Math.max(1, Math.round(me.s * 0.6)) : 0;
-    Object.assign(me.pose, inTurn(me.design.body, b.n % 2 === 1));
+    Object.assign(me.pose, inTurn((me.look.design || me.design).body, b.n % 2 === 1));
   },
 };
 

@@ -1,32 +1,42 @@
-// What somebody says about a drawing by pointing at it: where its eyes, arms, legs and what dangles are, ready ones that
+// What somebody says about a drawing by pointing at it: where its eyes, mouth, arms, legs and what dangles are, ready ones that
 // lie over it, the dot an arm turns at, and where its hat sits. All of these can be taken hold of, moved and made
 // larger or smaller in the same way. Pure, like tools.js: a source in, another one out, or the very same one when
 // nothing changed.
 //
 //   marksOf(source, view, part)   what there is to take hold of: [{ id, part, i, box, how, sizes, goes }]
-//     part    "eyes", "arms", "legs", "hanging" (with the dots of its arms), or "head" (the line its hat sits on)
-//     id      "eyes:0", "turn:1" (an arm's dot), "head"
+//     part    "eyes", "mouth", "arms", "legs", "hanging" (with the dots of its arms), or "head" (the line its hat sits on)
+//     id      "eyes:0", "turn:1" (an arm's dot), "head". Ready arms in front: "arms:0" is the left one, "arms:1" the right one
 //     box     [first column, first row, last column, last row]; a dot has `at` instead, [x, y] in half squares
 //     how     "auto", "painted", "added" (as in the source), "turn" or "head"
 //     sizes   whether it can be larger or smaller: [across, down]     goes: whether it can be taken away
 //   markMoved(source, view, id, by, mirror)         moved by [columns, rows], a dot by half squares
 //   markSized(source, view, id, way, by, mirror)    way: the sides that move, [-1 left | 0 | 1 right, -1 top | 0 | 1 bottom]
 //   markGone(source, view, id, mirror)              without it; the hat sits where it looks right again
-//   framed(source, view, part, box, mirror)         one more, over colored squares
+//   framed(source, view, part, box, mirror)         one more, over colored squares (of its mouth: that one and no other)
 //   added(source, view, part, kind)                 ready ones: a kind of READY
-//   tinted(source, view, part, color)               ready ones in another color
+//   tinted(source, view, part, color, i)            ready ones in another color; i: only that arm
 //   eyeTaken(source, view, eye)                     what eyeAt (../guess.js) found under a click
 //   without(source, view, part), lookedFor(source, view, part)      none, and found by itself again
 //   unmixed(source)                                 without what may not be beside each other, see below
-// mirror: what lies just as far on the other side goes along.
+//   mouthAgain(source)                              its mouth found by itself, in both views, where a person hasn't said anything
+// mirror: its other half goes along, by as much as it goes itself. Of two arms that's the other one, whatever each looks like; of
+// eyes and legs the one that lies as far on the other side, or nearest to that. Nothing gets a new place because mirror is
+// switched. Without mirror each is changed alone. Ready eyes and ready legs have one size and color for all of them, ready arms
+// one kind for both. In the side view one arm is seen (the left one, or the one there is); mirror then says whether the other one
+// gets the same size.
 //
 // Ready ones and colored ones are never mixed: a kind that is ready in one view is in the other one too, or isn't there at
 // all (../README.md, "Known limits of that mix"). So adding some takes the marks off the colored ones in both views, and
 // marking colored ones takes the ready ones out of both. What was colored stays colored. Those see to it themselves, because what
 // is done says which of them go; unmixed sees to it after everything else (work.js keeps no step without it).
-import { armsIn, foundAgain, hangingIn, legsIn, runs } from '../guess.js';
+import { armsIn, foundAgain, hangingIn, legsIn, mouthIn, runs } from '../guess.js';
+import { eachArm } from '../../engine/arms.js';
+import { alone, apart, asideOf, together } from '../arms.js';
 import { addedIn, build, turnOf } from '../plans/free.js';
-import { LARGEST, MOST, PARTS, resize, setPart, viewOf } from '../source.js';
+import { LARGEST, MOST, partIn, PARTS, resize, setPart, viewOf } from '../source.js';
+import { isBlank } from './tools.js';
+
+export { isBlank };
 
 // The ready ones there are, the first is what somebody most likely wants.
 export const READY = {
@@ -34,7 +44,7 @@ export const READY = {
   legs: { thin2: { n: 2 }, thin4: { n: 4 }, block2: { n: 2, style: 'block' }, block4: { n: 4, style: 'block' } },
   arms: { thin: {}, block: { style: 'block' } },
 };
-const PLACE = { eyes: ['at'], legs: ['cols'], arms: ['row', 'at'] };   // what each view has of its own of a ready one
+const PLACE = { eyes: ['at'], legs: ['cols'] };               // what each view has of its own of a ready one (of arms: asideOf in ../arms.js)
 const INSET = 8, WIDEST = { legs: 8, arms: 6 }, LONGEST = 16;  // as many squares as the engine takes
 const NONE = { how: 'none' }, FOUND = { how: 'auto', boxes: [] };
 const DARK = '#1b2a40', PALE = '#ffffff';
@@ -75,17 +85,17 @@ function tight(art, [c0, r0, c1, r1]) {
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (art[r][c] !== '.') { cs.push(c); rs.push(r); }
   return cs.length ? [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)] : [c0, r0, c1, r1];
 }
-export const isBlank = (art, [c0, r0, c1, r1]) => art.slice(r0, r1 + 1).every(row => !/[^.]/.test(row.slice(c0, c1 + 1)));
 
 export function marksOf(source, name, part) {
   const view = viewOf(source, name);
   if (!view) return [];
   if (part === 'head') { const head = headAt(source, name); return head ? [{ id: 'head', part, i: 0, box: [head.cols[0], head.top, head.cols[1], head.top], how: 'head', sizes: [true, false], goes: !!view.head }] : []; }
-  const { how, boxes, style } = view[part];
+  const { how, boxes, style } = partIn(view, part);
   if (how === 'added') {
     if (!READY[part]) return [];                               // (what dangles can only be framed, not added)
     const block = style === 'block', sizes = { eyes: [block || style === 'bead', style === 'bead'], legs: [block, true], arms: [block, block] }[part];
-    return (readyOn(source, name).boxes[part] ?? []).map((box, i) => ({ id: `${part}:${i}`, part, i, box, how, sizes, goes: true }));
+    const first = part === 'arms' && name === 'front' && view.arms.only === 'right' ? 1 : 0;
+    return (readyOn(source, name).boxes[part] ?? []).map((box, k) => ({ id: `${part}:${k + first}`, part, i: k + first, box, how, sizes, goes: true }));
   }
   if (how === 'none') return [];
   return [...boxes.map((box, i) => ({ id: `${part}:${i}`, part, i, box, how, sizes: [true, true], goes: true, blank: isBlank(view.art, box) })),
@@ -109,45 +119,78 @@ function changed(source, name, id, way, by, mirror) {
   if (how === 'head') { const box = boxAfter(mark.box, way && [way[0], 0], by, size); return setPart(source, name, 'head', { cols: [box[0], box[2]], top: box[1] }); }
   if (how === 'turn') {
     // (It stays on its arm.)
-    const [c0, r0, c1, r1] = view.arms.boxes[i], at = [clamp(mark.at[0] + by[0], 2 * c0, 2 * (c1 + 1)), clamp(mark.at[1] + by[1], 2 * r0, 2 * (r1 + 1))], j = twinOf(view.arms.boxes, i, w, mirror);
-    return equal(at, mark.at) ? source : setPart(source, name, 'arms', { ...view.arms, how: 'painted', turn: view.arms.boxes.map((_, k) => (k === i ? at : k === j ? [2 * w - at[0], at[1]] : view.arms.turn?.[k] ?? null)) });
+    const { boxes, turn } = view.arms, j = twinOf(boxes, i, w, mirror, part), put = (k, [x, y], dx) => { const [c0, r0, c1, r1] = boxes[k]; return [clamp(x + dx, 2 * c0, 2 * (c1 + 1)), clamp(y + by[1], 2 * r0, 2 * (r1 + 1))]; }, at = put(i, mark.at, by[0]);
+    return equal(at, mark.at) ? source : setPart(source, name, 'arms', { ...view.arms, how: 'painted', turn: boxes.map((_, k) => (k === i ? at : k === j ? put(k, turnAt(view, k, name), -by[0]) : turn?.[k] ?? null)) });
   }
-  if (how === 'added') return readyChanged(source, name, mark, way, by, mirror);
-  const { boxes, turn } = view[part], j = twinOf(boxes, i, w, mirror), next = boxAfter(boxes[i], way, by, size);
-  if (equal(next, boxes[i])) return source;
-  const along = way ? [0, 0] : [2 * (next[0] - boxes[i][0]), 2 * (next[1] - boxes[i][1])], put = (list, a, b) => list.map((one, k) => (k === i ? a(one) : k === j ? b(one) : one));
-  return setPart(source, name, part, { ...view[part], how: 'painted', boxes: put(boxes, () => next, () => mirrored(next, w)),
-    ...(turn && { turn: put(turn, p => p && [p[0] + along[0], p[1] + along[1]], p => p && [p[0] - along[0], p[1] + along[1]]) }) });
+  if (how === 'added') return part === 'arms' ? armsChanged(source, name, mark, way, by, mirror) : readyChanged(source, name, mark, way, by, mirror);
+  const value = partIn(view, part), { boxes, turn } = value, j = twinOf(boxes, i, w, mirror, part), next = boxes.map((box, k) => (k === i ? boxAfter(box, way, by, size) : k === j ? boxAfter(box, ...turned(way, by), size) : box));
+  if (next.every((box, k) => equal(box, boxes[k]))) return source;
+  return setPart(source, name, part, { ...value, how: 'painted', boxes: next, ...(turn && { turn: turn.map((p, k) => p && (way ? p : p.map((v, x) => v + 2 * (next[k][x] - boxes[k][x])))) }) });
 }
-const twinOf = (boxes, i, w, mirror) => (mirror ? boxes.findIndex((box, k) => k !== i && equal(box, mirrored(boxes[i], w))) : -1);
+// The same as it's done on the other half.
+const turned = (way, [dx, dy]) => [way && [-way[0], way[1]], [-dx, dy]];
+// Which one is its other half, or -1: see above, "mirror".
+function twinOf(boxes, i, w, mirror, part) {
+  if (!mirror) return -1;
+  if (part === 'arms') return boxes.length === 2 ? 1 - i : -1;
+  const half = ([c0, , c1]) => Math.sign(c0 + c1 - (w - 1)), off = (a, b) => mirrored(a, w).reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0);
+  const nearest = a => boxes.reduce((best, box, k) => (half(box) * half(boxes[a]) < 0 && (best < 0 || off(boxes[a], box) < off(boxes[a], boxes[best])) ? k : best), -1);
+  const j = nearest(i);
+  return j >= 0 && nearest(j) === i ? j : -1;
+}
 
 function readyChanged(source, name, { part, i, box }, way, by, mirror) {
   const view = viewOf(source, name), value = view[part], all = readyOn(source, name).boxes[part], size = sizeOf(view), [w, h] = size, block = value.style === 'block';
   if (part === 'eyes') {
-    const bead = value.style === 'bead', next = boxAfter(box, way && [block || bead ? way[0] : 0, bead ? way[1] : 0], by, size, block ? [2, 1] : bead ? [1, 2] : undefined, block ? [6, 1] : [4, 6]);
+    const bead = value.style === 'bead', sized = (one, way, by) => boxAfter(one, way && [block || bead ? way[0] : 0, bead ? way[1] : 0], by, size, block ? [2, 1] : bead ? [1, 2] : undefined, block ? [6, 1] : [4, 6]), next = sized(box, way, by);
     if (equal(next, box)) return source;
-    const j = twinOf(all, i, w, mirror), at = value.at.map((place, k) => (k === i ? next.slice(0, 2) : k === j ? mirrored(next, w).slice(0, 2) : place));
+    const j = twinOf(all, i, w, mirror, part), at = value.at.map((place, k) => (k === i ? next.slice(0, 2) : k === j ? sized(all[k], ...turned(way, by)).slice(0, 2) : place));
     return withReady(source, name, part, { ...value, at, ...(way && { w: next[2] - next[0] + 1, ...(bead && { h: next[3] - next[1] + 1 }) }) });
   }
   if (part === 'legs') {
     // (They begin right under it: only how long they are can be said, and where they are across.)
-    const next = boxAfter(box, way && [block ? way[0] : 0, way[1] > 0 ? 1 : 0], way ? by : [by[0], 0], [w, Math.max(h, box[1] + 1)], undefined, [WIDEST.legs, LONGEST]);
+    const sized = (one, way, by) => boxAfter(one, way && [block ? way[0] : 0, way[1] > 0 ? 1 : 0], way ? by : [by[0], 0], [w, Math.max(h, one[1] + 1)], undefined, [WIDEST.legs, LONGEST]), next = sized(box, way, by);
     if (equal(next, box)) return source;
-    const j = twinOf(all, i, w, mirror);
-    return withReady(source, name, part, { ...value, cols: value.cols.map((c, k) => (k === i ? next[0] : k === j ? mirrored(next, w)[0] : c)), ...(way && { ...(block && { width: next[2] - next[0] + 1 }), length: next[3] - next[1] + 1 }) });
+    const j = twinOf(all, i, w, mirror, part);
+    return withReady(source, name, part, { ...value, cols: value.cols.map((c, k) => (k === i ? next[0] : k === j ? sized(all[k], ...turned(way, by))[0] : c)), ...(way && { ...(block && { width: next[2] - next[0] + 1 }), length: next[3] - next[1] + 1 }) });
   }
-  // Both arms begin as far in: what is done to one is done to both. (outward: how many columns further out it goes.)
-  const aside = name === 'side', out = aside ? 1 : i ? 1 : -1, { width = 2, length = 4, at = 0, row } = value;
-  if (!way) {
-    const next = { ...value, row: clamp(row + by[1], 0, h - 1), ...((block || !aside) && { at: clamp(at + (aside ? by[0] : -out * by[0]), -INSET, INSET) }) };
-    return withReady(source, name, part, next);
+  return source;
+}
+// Ready arms: each has its own place in front, its own size and color, and the side view has the same ones in a place of its own.
+function armsChanged(source, name, { i }, way, by, mirror) {
+  const own = viewOf(source, name).arms, arms = readyArms(source, name), block = arms.style === 'block', aside = name === 'side', { left, right } = apart(arms);
+  if (way && !block) return source;
+  // (It begins on a row of the body: no further out than that.)
+  const [first, last] = readyOn(source, name).stands;
+  // One of them, whose outer edge is on the right (out 1) or on the left (-1), after that; what it is from the side is said by `out` 1.
+  const after = (arm, out, way, by) => {
+    const { at = 0, width, length } = arm, row = clamp(arm.row, first, last);
+    if (!way) return { ...arm, row: clamp(row + by[1], first, last), ...((block || !aside) && { at: clamp(at + (aside ? by[0] : -out * by[0]), -INSET, INSET) }) };
+    const wide = way[0] ? clamp(width + way[0] * by[0], 1, WIDEST.arms) : width, more = wide - width;
+    const long = way[1] ? clamp(length + way[1] * by[1], way[1] < 0 ? Math.max(1, length + row - last) : 1, Math.min(LONGEST, way[1] < 0 ? length + row - first : LONGEST)) : length;
+    // (An arm's place is its inner edge; from the side its left one.)
+    const inner = aside ? (way[0] < 0 ? -more : 0) : way[0] === out ? 0 : more;
+    return { ...arm, width: wide, length: long, row: way[1] < 0 ? row - (long - length) : row, at: clamp(at + inner, -INSET, INSET) };
+  };
+  const isLeft = aside ? !!left : i === 0, seen = isLeft ? left : right, other = mirror ? (isLeft ? right : left) : null;
+  if (aside) {
+    // (Its place is this view's, its size that of the arm.)
+    const { row, at, ...size } = after({ ...seen, row: own.row, at: own.at }, 1, way, by), resized = arm => arm && { ...arm, width: size.width, length: size.length };
+    const { width, length } = other ? after({ ...other, row: own.row, at: own.at }, 1, way, by) : {}, theirs = other && { ...other, width, length };
+    return withArms(source, way ? (isLeft ? together(arms, resized(left), theirs ?? right) : together(arms, null, resized(right))) : arms, { row, ...(at !== undefined && { at }) });
   }
-  if (!block) return source;
-  const outer = way[0] === out, wide = way[0] ? clamp(width + way[0] * by[0], 1, WIDEST.arms) : width, more = wide - width;
-  const long = way[1] ? clamp(length + way[1] * by[1], 1, Math.min(LONGEST, way[1] < 0 ? length + row : LONGEST)) : length;
-  // (An arm's place is its inner edge; from the side its left one.)
-  const inner = aside ? (way[0] < 0 ? -more : 0) : outer ? 0 : more;
-  return withReady(source, name, part, { ...value, width: wide, length: long, row: way[1] < 0 ? row - (long - length) : row, at: clamp(at + inner, -INSET, INSET) });
+  const out = isLeft ? -1 : 1, next = after(seen, out, way, by), theirs = other ? after(other, -out, ...turned(way, by)) : isLeft ? right : left;
+  return withArms(source, isLeft ? together(arms, next, theirs) : together(arms, theirs, next));
+}
+// The ready arms a view has, with their places in front if there are any.
+const readyArms = (source, name) => (source.front.arms.how === 'added' ? source.front.arms : viewOf(source, name).arms);
+// These in front, and from the side in the place they have there or get now. (As a whole or not at all: too far out one would be left out.)
+function withArms(source, arms, place) {
+  const theirs = viewOf(source, 'side')?.arms, { row, at } = theirs ?? {};
+  let next = source;
+  if (source.front.arms.how === 'added') next = setPart(next, 'front', 'arms', arms);
+  if (theirs?.how === 'added') next = setPart(next, 'side', 'arms', asideOf(arms, place ?? { row, ...(at !== undefined && { at }) }));
+  return ['front', 'side'].some(name => { const got = viewOf(next, name)?.arms; return got?.how === 'added' && !got.right !== !arms.right; }) ? source : next;
 }
 // A ready one in a view; the other view's is the same but for its place.
 function withReady(source, name, part, value) {
@@ -161,11 +204,17 @@ function withReady(source, name, part, value) {
 export function markGone(source, name, id, mirror) {
   const view = viewOf(source, name), mark = view && marksOf(source, name, partOf(id)).find(one => one.id === id);
   if (!mark?.goes) return source;
-  const { part, i, how } = mark, [w] = sizeOf(view), value = view[part];
+  const { part, i, how } = mark, [w] = sizeOf(view), value = partIn(view, part);
   if (how === 'head') return setPart(source, name, 'head', null);
-  if (how === 'turn') return withTurns(source, name, value.turn.map((p, k) => (k === i || k === twinOf(value.boxes, i, w, mirror) ? null : p)));
-  const all = how === 'added' ? readyOn(source, name).boxes[part] : value.boxes, j = twinOf(all, i, w, mirror), stays = (_, k) => k !== i && k !== j;
-  if (!all.some(stays) || (how === 'added' && part === 'arms')) return without(source, name, part);   // (ready arms are always two)
+  if (how === 'turn') return withTurns(source, name, value.turn.map((p, k) => (k === i || k === twinOf(value.boxes, i, w, mirror, part) ? null : p)));
+  if (how === 'added' && part === 'arms') {
+    if (mirror || name === 'side' || value.only) return without(source, name, part);
+    // (The one that stays is as much higher or lower from the side as it is in front.)
+    const next = alone(value, i ? 'left' : 'right'), { row, at } = viewOf(source, 'side')?.arms ?? {};
+    return withArms(source, next, { row: Math.max(0, row + next.row - value.row), ...(at !== undefined && { at }) });
+  }
+  const all = how === 'added' ? readyOn(source, name).boxes[part] : value.boxes, j = twinOf(all, i, w, mirror, part), stays = (_, k) => k !== i && k !== j;
+  if (!all.some(stays)) return without(source, name, part);
   if (how === 'added') { const [key] = PLACE[part]; return setPart(source, name, part, { ...value, [key]: value[key].filter(stays) }); }
   return setPart(source, name, part, { ...value, how: 'painted', boxes: value.boxes.filter(stays), ...(value.turn && { turn: value.turn.filter(stays) }) });
 }
@@ -175,6 +224,7 @@ function withTurns(source, name, turn) {
 }
 // It takes the place of those it lies on. Null when there are as many as there can be.
 export function framed(source, name, part, box, mirror) {
+  if (part === 'mouth') return setPart(source, name, part, box);   // (there is one)
   const view = viewOf(source, name), [w] = sizeOf(view), value = view[part], own = value.how === 'auto' || value.how === 'painted' ? value : { boxes: [] };
   const twin = mirrored(box, w), pair = mirror && !equal(twin, box) && (twin[0] > box[2] || twin[2] < box[0]) ? [box, twin] : [box];
   if (own.how === 'painted' && pair.every(one => own.boxes.some(old => equal(old, one)))) return source;
@@ -183,10 +233,11 @@ export function framed(source, name, part, box, mirror) {
   const all = [...stays, ...pair.map(one => ({ box: one, turn: null }))].sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
   return setPart(withoutReady(source, name, part), name, part, { ...own, how: 'painted', boxes: all.map(q => q.box), ...(own.turn && { turn: all.map(q => q.turn) }) });
 }
+const addedAt = (source, name, part) => { const view = viewOf(source, name); return !!view && partIn(view, part).how === 'added'; };
 // Ready ones taken out of the other view: what is colored there is looked for instead.
 function withoutReady(source, name, part) {
   const other = otherOf(name);
-  return viewOf(source, other)?.[part].how === 'added' ? lookedForIn(source, other, part) : source;
+  return addedAt(source, other, part) ? lookedForIn(source, other, part) : source;
 }
 const lookedForIn = (source, name, part) => foundAgain(setPart(source, name, part, FOUND), name);
 export const lookedFor = (source, name, part) => lookedForIn(withoutReady(source, name, part), name, part);
@@ -196,13 +247,23 @@ export function unmixed(source) {
   const { front } = source, side = viewOf(source, 'side');
   return Object.keys(READY).filter(part => side && side[part].how !== 'none' && (side[part].how === 'added') !== (front[part].how === 'added')).reduce((next, part) => setPart(next, 'side', part, NONE), source);
 }
+// Its mouth goes by its eyes, whatever is said of those or happens to them, so this is asked after every step (work.js).
+export function mouthAgain(source) {
+  return ['front', 'side'].filter(name => viewOf(source, name)).reduce((next, name) => {
+    if (partIn(viewOf(next, name), 'mouth').how !== 'auto') return next;
+    const box = mouthOf(next, name);
+    return setPart(next, name, 'mouth', box && { how: 'auto', boxes: [box] });
+  }, source);
+}
+const mouthOf = (source, name) => { const { art, eyes } = viewOf(source, name); return mouthIn(art, (eyes.how === 'added' ? readyOn(source, name).boxes.eyes : eyes.boxes) ?? []); };
 // Whether something would be found by itself. (Eyes need a click to begin with.)
 export function canBeFound(source, name, part) {
+  if (part === 'mouth') return !!mouthOf(source, name);
   const { art } = viewOf(source, name), look = { legs: source.kind === 'legs' && legsIn, hanging: source.kind === 'floats' && hangingIn, arms: name === 'front' && armsIn }[part];
   return !!look && look(art).boxes.length > 0;
 }
 // (One that is ready in front and not there from the side is fine. The other way round it would be mixed.)
-export const without = (source, name, part) => setPart(name === 'front' && viewOf(source, 'side')?.[part].how === 'added' ? setPart(source, 'side', part, NONE) : source, name, part, NONE);
+export const without = (source, name, part) => setPart(name === 'front' && addedAt(source, 'side', part) ? setPart(source, 'side', part, NONE) : source, name, part, NONE);
 
 const touch = ([a0, b0, a1, b1], [c0, d0, c1, d1]) => a0 <= c1 && c0 <= a1 && b0 <= d1 && d0 <= b1;
 // An eye the finder is sure about is looked for again when it's colored anew; one a person said yes to stays where it is.
@@ -221,12 +282,17 @@ function mainColor(source, view) {
   return source.colors[[...count].sort((a, b) => b[1] - a[1])[0]?.[0]]?.toLowerCase() ?? DARK;
 }
 export const kindOf = (part, value) => (value.how !== 'added' ? null : Object.keys(READY[part]).find(kind => { const { style, n } = READY[part][kind]; return (style ?? null) === (part === 'eyes' ? value.style ?? 'pupil' : value.style ?? null) && (part !== 'legs' || (n > 2) === (value.cols.length > 2)); }));
-export const colorOf = value => (value.style === 'block' && value.iris ? value.iris : value.color)?.toLowerCase();
+// i: of that arm (1: the right one).
+export const colorOf = (value, i = 0) => (value.style === 'block' && value.iris ? value.iris : (i && value.right?.color) || value.color)?.toLowerCase();
 const inColor = (part, style, color) => (part === 'arms' && style === 'block' ? { color, hand: color } : part === 'eyes' && style === 'block' ? { color, iris: color, white: PALE }
   : part === 'eyes' && (style === 'bead' || style === 'pupil') ? { color, white: lightness(color) > 170 ? DARK : PALE } : { color });
-export function tinted(source, name, part, color) {
+export function tinted(source, name, part, color, i = null) {
   const value = viewOf(source, name)?.[part];
-  return value?.how === 'added' ? withReady(source, name, part, { ...value, ...inColor(part, value.style, color) }) : source;
+  if (value?.how !== 'added') return source;
+  const own = inColor(part, value.style, color);
+  if (part !== 'arms') return withReady(source, name, part, { ...value, ...own });
+  const arms = readyArms(source, name), { left, right } = apart(arms), all = i === null || !left || !right;
+  return withArms(source, together(arms, left && (all || i === 0) ? { ...left, ...own } : left, right && (all || i === 1) ? { ...right, ...own } : right));
 }
 // The body's stretch in a row: the widest one, or in the nearest row that has something.
 function stretch(art, r) {
@@ -262,19 +328,25 @@ function placed(source, name, part, kind, color) {
 export function added(source, name, part, kind) {
   const was = viewOf(source, name)[part], views = ['front', 'side'].filter(one => viewOf(source, one));
   if (kindOf(part, was) === kind) return source;
-  const front = source.front, main = mainColor(source, front), color = was.how === 'added' ? colorOf(was) : part !== 'eyes' ? main : lightness(main) < 70 ? PALE : DARK;
+  const { front } = source, main = mainColor(source, front), color = was.how === 'added' ? colorOf(was) : part !== 'eyes' ? main : lightness(main) < 70 ? PALE : DARK;
   let next = source, shared = null;
   for (const one of views) {
     const old = viewOf(source, one)[part], value = placed(source, one, part, kind, color), n = value.cols?.length ?? value.at?.length;
     // (Another kind of them stays where they were put, if there are as many. Larger eyes go as far in as they need to be on it.)
-    const stay = old.how === 'added' && (part === 'arms' || (old.cols ?? old.at).length === n) ? Object.fromEntries(PLACE[part].filter(key => old[key] !== undefined).map(key => [key, old[key]])) : {};
+    const stay = old.how === 'added' && part !== 'arms' && (old.cols ?? old.at).length === n ? Object.fromEntries(PLACE[part].filter(key => old[key] !== undefined).map(key => [key, old[key]])) : {};
     const { at, cols, row, ...rest } = value;
     shared ??= rest;
     if (part === 'eyes' && stay.at) { const size = sizeOf(viewOf(source, one)), eye = sizeOfEye[shared.style]; stay.at = stay.at.map(place => place.map((v, i) => clamp(v, 0, size[i] - eye[i]))); }
     next = setPart(next, one, part, { how: 'added', ...value, ...shared, ...stay });
   }
+  if (part === 'arms' && front.arms.how === 'added') next = withPlaces(next, source);
   for (const one of views) next = withRoom(next, one, part);
   return next;
+}
+// Ready arms of another kind where the ones before were, each in its color, or just the one there was.
+function withPlaces(source, before) {
+  const { arms } = source.front, [is, was] = [arms, before.front.arms].map(apart), theirs = viewOf(before, 'side')?.arms, put = (arm, old) => old && { ...arm, row: old.row, at: old.at, ...inColor('arms', arms.style, old.color) };
+  return withArms(source, together(arms, put(is.left, was.left), put(is.right, was.right)), theirs?.how === 'added' ? { row: theirs.row, ...(theirs.at !== undefined && { at: theirs.at }) } : undefined);
 }
 function withRoom(source, name, part) {
   const [w, h] = sizeOf(viewOf(source, name)), all = readyOn(source, name)?.boxes[part] ?? [];
@@ -285,7 +357,7 @@ function withRoom(source, name, part) {
 // Which of its marks go when an edge is cut off: "eyes", "legs" ..., the first of them, or null. (What was found by itself
 // goes with its squares, and the drawing says how many of those go.)
 export function marksCut(source, next, name) {
-  const count = ({ how, boxes, at, cols, parts }) => ({ painted: boxes, added: at?.length ? at : cols ?? parts ?? [0] })[how]?.length ?? 0;
+  const count = (part, value) => ({ painted: value.boxes, added: part === 'arms' ? value.how === 'added' && eachArm(value) : value.cols ?? value.parts ?? value.at })[value.how]?.length ?? 0;
   const [was, is] = [source, next].map(one => viewOf(one, name));
-  return PARTS.find(part => count(is[part]) < count(was[part])) ?? null;
+  return [...PARTS, 'mouth'].find(part => count(part, partIn(is, part)) < count(part, partIn(was, part))) ?? null;
 }

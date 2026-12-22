@@ -241,12 +241,15 @@ test('Matrix leaves both sleeves out of the rain and runs on both hands, as on a
   assert.ok(seen.has(hands) && seen.size > 1);
 });
 
-test('A sword attack with one arm turns toward the pest and then faces front', async () => {
-  for (const [only, direction] of [['left', 1], ['right', -1]]) {
+test('A sword attack with one arm turns toward the pest and then faces front, also when only its skin has just one', async () => {
+  const cases = [['left', 1], ['right', -1]].flatMap(([only, direction]) => [
+    [direction, { only }, null], [direction, {}, { only }], [direction, { only: only === 'left' ? 'right' : 'left' }, { only }],
+  ]);
+  for (const [direction, arms, worn] of cases) {
     const stage = makeStage({});
     try {
-      const d = design({ ...bar, only, art: ['a', 'b'] }, { side: { art: picture, armCol: 1 } });
-      const me = stage.add(d, 'floor', 150);
+      const d = design({ ...bar, art: ['a', 'b'], ...arms }, { side: { art: picture, armCol: 1 } }, worn && { skins: { worn: { label: 'Worn', body: { arms: worn } } } });
+      const me = stage.add(d, 'floor', 150, { skin: worn ? 'worn' : 'original' });
       const ledge = stage.ledge('floor'), x = me.x + direction * 24 * stage.s;
       const pest = makePest('bug', { ledge, x, y: me.y, dx: x - ledge.geom().x1, face: -direction, seed: 1 });
       const attack = stage.run(me, g => attackWith('sword')(g, pest));

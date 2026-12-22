@@ -162,6 +162,12 @@ test('a sword is in the one hand, turns with it, and what each hand always carri
   assert.deepEqual([carried({ grip: 'sword', gripL: 'shield' }, { view: 'side' }), carried({ grip: 'sword', gripL: 'shield' }, { view: 'side', face: -1 })], ['K', 'K'], 'two alike: as before');
   assert.deepEqual([carried({ grip: 'sword', gripL: 'shield', only: 'left' }), carried({ grip: 'sword', gripL: 'shield', only: 'right' })], ['S', 'K']);
   for (const only of ['left', 'right']) for (const pose of [{}, { view: 'side' }, { view: 'side', face: -1 }]) assert.equal(carried({ grip: 'sword', only }, pose), 'K', `${only} ${JSON.stringify(pose)}`);
+  // One painted for the side view is the near hand's too: it shows both ways, and what is in it is that hand's.
+  const painted = arms => [1, -1].map(face => carried({ side: { width: 1 }, sideArt: ['s', 't'], ...arms }, { view: 'side', face }));
+  assert.deepEqual(painted(both), ['S', 'K']);
+  assert.deepEqual(painted({ ...TWO, grip: 'sword' }), ['', 'K'], 'the left hand has nothing');
+  assert.deepEqual([painted({ grip: 'sword', gripL: 'shield', only: 'left' }), painted({ grip: 'sword', gripL: 'shield', only: 'right' })], [['S', 'S'], ['K', 'K']]);
+  assert.deepEqual([painted({ grip: 'sword', only: 'left' }), painted({ grip: 'sword', gripL: 'shield' })], [['K', 'K'], ['K', 'K']]);
   // A move's own sword is in the near hand, whichever that is.
   for (const face of [1, -1]) assert.equal(carried(TWO, { view: 'side', face, grip: 'sword', armR: 1 }), 'K');
 });
@@ -210,6 +216,10 @@ test('the right arm in one color has its own, and a skin that names the arms col
   assert.deepEqual(colors(d, 'each'), ['#111111', '#00AA00', '#333333', '#444444']);
   assert.equal(evilLook(d, lookFor(d, 'original')).color('@armsR', 0, 0, 0), '#FF0000');
   assert.deepEqual(colors(d, 'thin').map(hex => hex.length), [9, 7, 9, 9]);
+  // Also a right arm that only the skin has: in the left one's color, and as see-through as the skin says.
+  const own = design({}, {}, { skins: { own: { label: 'Own', body: { arms: { right: RIGHT } }, opacity: { armsR: 0.5, hands: 0.25 } } } });
+  assert.deepEqual(colors(own, 'own'), ['#AA0000', '#00AA0040', '#AA000080', '#00AA0040']);
+  assert.deepEqual(colors(own, 'original').map(hex => hex.length), [7, 7, 7, 7]);
   // The falling code of "matrix" leaves both arms out.
   const rain = lookFor(d, 'rain');
   for (let i = 0; i < 400; i++) assert.equal(rain.color('@armsR', i % 9, -(i % 7), i * 97), '#0000AA');

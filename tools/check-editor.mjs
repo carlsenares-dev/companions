@@ -2,10 +2,12 @@
 // Xcode's tools) and Chrome (Windows; CHROME can name its path). An engine this computer doesn't have is skipped, and
 // with none the check fails. Nothing shows on the screen. The parts are in tools/webkit/editor.js:
 //   mouse, finger, keyboard   from the first question to a companion that moves, and what each hand does
-//   eyes, marks, ready   clicking its eyes, frames around its arms and legs, adding some, and where its hat sits
+//   eyes, marks, mouth, ready   clicking its eyes, frames around its arms, legs and mouth, adding some, and where its hat sits
+//   sides    "Both sides at once": the switch, the button and the key are one, and off, each arm goes alone
 //   figures  the five drawings of tools/maker/, made from an empty grid
 //   shapes   starting from one of them (maker/shapes.json)
-//   strokes, undo, tools, colors, side, words   what somebody does with it, and what it says
+//   strokes, undo, tools, copying, colors, side, words   what somebody does with it, and what it says
+//   squishy  the switch: the companion beside it hops, flatter and taller only while it's on, for each kind of body
 //   meanwhile   everything that can happen in the middle of a stroke     late   checks that answer late
 //   held     a real mouse, and in Chrome real fingers: what only the browser itself can do
 //   sizes    every size of the window, light and dark: nothing cut off, nothing covered
@@ -13,16 +15,16 @@
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
 import { execFile, spawn } from 'node:child_process';
-import { browserHere } from '../web/test/browser.mjs';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
+import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'ready', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'colors', 'side', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
@@ -44,8 +46,10 @@ function talkTo(child) {
 // What the page asks for with a mouse or fingers: { type, x, y } or { type, fingers: [[x, y], ...] }. To end, no finger
 // means all of them, and [x, y, which] only that one (1: the second).
 let use = null;
-async function hand({ type, x, y, fingers }) {
-  if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
+// { key }: a key of the keyboard, pressed and let go.
+async function hand({ type, x, y, fingers, key, code }) {
+  if (key) for (const way of ['rawKeyDown', 'keyUp']) await use('Input.dispatchKeyEvent', { type: way, key, code: key, windowsVirtualKeyCode: code });
+  else if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
   else await use('Input.dispatchMouseEvent', { type: { down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' }[type], x, y, button: 'left', buttons: type === 'up' ? 0 : 1, clickCount: 1 });
 }
 let handIn;
@@ -87,6 +91,7 @@ const ENGINES = {
       const { sessionId } = await ask('Target.attachToTarget', { targetId: tab.targetId, flatten: true });
       use = (method, params) => ask(method, params, sessionId);
       await use('Emulation.setFocusEmulationEnabled', { enabled: true });   // (else it hears of no focus; in WebKit too the window counts as the one in use)
+      await use('Emulation.setDeviceMetricsOverride', { width: 1040, height: 840, deviceScaleFactor: 0, mobile: false });   // (some take their own bars off the window's size)
       await use('Page.navigate', { url: `${page}&run` });
       return fromChrome;
     };

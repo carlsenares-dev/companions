@@ -41,7 +41,7 @@ test('the settings window gets what makes a companion from a skin or a drawing, 
   const isEditor = file => file.startsWith('editor/');
   assert.deepEqual(files.filter(isEditor).sort(), readdirSync(resolve(desktop, '../maker/editor')).map(name => `editor/${name}`).sort());
   assert.ok(files.includes('editor/editor.js'));
-  assert.deepEqual(files.filter(file => !isEditor(file)).sort(), ['companions.js', 'guess.js', 'plans/free.js', 'plans/player.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
+  assert.deepEqual(files.filter(file => !isEditor(file)).sort(), ['arms.js', 'companions.js', 'drafts.js', 'guess.js', 'plans/free.js', 'plans/player.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
     'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js']);
 });
 

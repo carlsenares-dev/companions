@@ -27,7 +27,8 @@ export function makeCompanion(design, s) {
   const shapes = shapesOf(design);
   return {
     design, shapes, gen: 0,
-    look: lookFor(design),                                  // its colors: the design in a skin
+    skin: 'original',                                       // the one that was chosen for it (settings.js)
+    look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
     x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
     sink: 0,                                            // how far it's dug into the ground, 0..1 (the gopher)
@@ -400,7 +401,7 @@ export function drawCompanion(me, now) {
     const { color, pattern } = me.parachute;
     const ch = chutePixels(me.chute, rig.hatTop, rig.hand.L, rig.hand.R, pattern);
     blit(ch.strings, X, Y, s, now, null);
-    blit(ch.canopy, X, Y, s, now, color === 'match' ? look : lookFor(me.design, color));
+    blit(ch.canopy, X, Y, s, now, color === 'match' ? look.whole ?? look : lookFor(me.design, color));
   }
   // Everything that turns with the body: its layers and the item in its hand, in front.
   const layers = [...(rig.layers || [{ px: rig.px }])];
