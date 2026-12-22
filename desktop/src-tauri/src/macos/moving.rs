@@ -16,11 +16,14 @@
 //!
 //! The app has no Dock icon, so it is activated for the question; afterwards the app you were in
 //! gets the keyboard back. The `COMPANIONS_*` debug switches go along to the new copy.
+//!
+//! What it says is in the app's language (`texts.rs`); no page is there yet.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use objc2::rc::Retained;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication};
 use objc2_foundation::NSString;
@@ -33,6 +36,7 @@ use super::place::{home, in_applications, Place};
 use crate::identity::Identity;
 use crate::overlay::Overlays;
 use crate::settings::Settings;
+use crate::texts::{self, Language, Text};
 use crate::updater::main_thread_answers;
 
 /// Set (`true`) once the person said "Not Now".
@@ -50,13 +54,14 @@ pub fn offer(identity: &Identity, settings: &Settings, dir: &Path, log: &dyn Fn(
     if !identity.release() {
         return false;
     }
+    let says = Says { language: Language::now(settings), name: identity.name() };
     match Handover::read(dir).map(|note| note.part(place.real())) {
         // `arrived` sees to it, once everything runs.
         Some(Part::New) => return false,
         Some(Part::Old) => {
             log(json!({ "kind": "move", "event": "failed", "problem": "the copy in Applications didn't start" }));
             Handover::end(dir);
-            in_front(mtm, || tell_not_started(mtm, identity.name()));
+            in_front(mtm, || tell(mtm, &says.not_started()));
             return false;
         }
         Some(Part::None) => {
@@ -70,8 +75,8 @@ pub fn offer(identity: &Identity, settings: &Settings, dir: &Path, log: &dyn Fn(
     }
     log(json!({ "kind": "move", "event": "ask", "place": describe(&place) }));
     in_front(mtm, || {
-        if ask(mtm, identity.name()) {
-            return move_into_applications(mtm, identity.name(), &place, home.as_deref(), dir, log);
+        if ask(mtm, &says) {
+            return move_into_applications(mtm, &says, &place, home.as_deref(), dir, log);
         }
         log(json!({ "kind": "move", "event": "not now" }));
         let _ = settings.set(ASKED, "true");
@@ -92,27 +97,27 @@ fn in_front(mtm: MainThreadMarker, question: impl FnOnce() -> bool) -> bool {
 }
 
 /// True when the copy in Applications is about to start.
-fn move_into_applications(mtm: MainThreadMarker, name: &str, place: &Place, home: Option<&Path>, dir: &Path, log: &dyn Fn(Value)) -> bool {
+fn move_into_applications(mtm: MainThreadMarker, says: &Says, place: &Place, home: Option<&Path>, dir: &Path, log: &dyn Fn(Value)) -> bool {
     let failed = |problem: &str| {
         log(json!({ "kind": "move", "event": "failed", "problem": problem }));
         crate::complain(std::io::stderr(), format_args!("moving to Applications failed: {problem}"));
     };
     // Always under the app's own name, so "Companions 2.app" doesn't end up beside the installed one.
     let folders: Vec<PathBuf> = [Some(PathBuf::from("/Applications")), home.map(|home| home.join("Applications"))].into_iter().flatten().collect();
-    let (app, outcome) = match installing::install(&Mac, &place.bundle, &format!("{name}.app"), &folders) {
+    let (app, outcome) = match installing::install(&Mac, &place.bundle, &format!("{}.app", says.name), &folders) {
         Ok(done) => done,
         Err(problem) => {
             failed(&problem);
-            return tell(mtm, &format!("{name} could not be moved to Applications"), &format!("{STAYS} You can drag it into Applications yourself.\n\n{problem}"));
+            return tell(mtm, &says.failed(&problem));
         }
     };
     log(json!({ "kind": "move", "event": "in place", "app": app, "outcome": format!("{outcome:?}") }));
     match &outcome {
         Outcome::Left(why) => {
-            return tell(mtm, &format!("{name} could not be moved to Applications"), &format!("{} {STAYS}", left(*why, name)));
+            return tell(mtm, &says.left(*why));
         }
         Outcome::Newer(version) => {
-            tell(mtm, &format!("A newer {name} is already in Applications"), &format!("Version {version} is there. It opens now."));
+            tell(mtm, &says.newer(version));
         }
         Outcome::Put | Outcome::Replaced { .. } | Outcome::Same => {}
     }
@@ -126,7 +131,7 @@ fn move_into_applications(mtm: MainThreadMarker, name: &str, place: &Place, home
     if let Err(problem) = started {
         Handover::end(dir);
         failed(&problem);
-        return tell_not_started(mtm, name);
+        return tell(mtm, &says.not_started());
     }
     log(json!({ "kind": "move", "event": "moving", "to": handover.to, "eject": eject }));
     true
@@ -174,38 +179,77 @@ fn activate(mtm: MainThreadMarker) {
 }
 
 /// The question; true for "Move to Applications" (also Return), false for "Not Now" (also Esc).
-fn ask(mtm: MainThreadMarker, name: &str) -> bool {
-    let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str(&format!("Move {name} to your Applications folder?")));
-    alert.setInformativeText(&NSString::from_str(&format!(
-        "{name} then starts from there and keeps itself up to date."
-    )));
-    alert.addButtonWithTitle(&NSString::from_str("Move to Applications"));
-    alert.addButtonWithTitle(&NSString::from_str("Not Now"));
+fn ask(mtm: MainThreadMarker, says: &Says) -> bool {
+    let alert = alert(mtm, &says.question());
+    alert.addButtonWithTitle(&NSString::from_str(&says.say(texts::MOVE_YES)));
+    alert.addButtonWithTitle(&NSString::from_str(&says.say(texts::MOVE_NO)));
     alert.runModal() == NSAlertFirstButtonReturn
 }
 
-const STAYS: &str = "This copy keeps running from where it is.";
+/// A message: its title, the text under it, and OK's.
+#[derive(Debug)]
+struct Message {
+    title: String,
+    text: String,
+    ok: String,
+}
 
-/// Why what is in Applications was left alone.
-fn left(why: Why, name: &str) -> String {
-    match why {
-        Why::AnotherApp => format!("There is another app called {name} in it, which was left alone."),
-        Why::Unreadable => format!("There is a {name} in it that can't be read, which was left alone."),
-        Why::Running => format!("The {name} in it is older, but it is open, maybe in another account. Quit it there, then open this one again."),
+/// What it says, in the app's language and with the app's name.
+struct Says<'a> {
+    language: Language,
+    name: &'a str,
+}
+
+impl Says<'_> {
+    fn say(&self, text: Text) -> String {
+        self.language.say(text, &[("name", self.name)])
+    }
+
+    fn message(&self, title: Text, text: Text) -> Message {
+        Message { title: self.say(title), text: self.say(text), ok: self.say(texts::OK) }
+    }
+
+    fn question(&self) -> Message {
+        self.message(texts::MOVE_ASK, texts::MOVE_WHY)
+    }
+
+    /// `problem` is the system's or the log's word for it, in English.
+    fn failed(&self, problem: &str) -> Message {
+        let message = self.message(texts::MOVE_FAILED, texts::MOVE_BY_HAND);
+        Message { text: format!("{}\n\n{problem}", message.text), ..message }
+    }
+
+    /// Why what is in Applications was left alone.
+    fn left(&self, why: Why) -> Message {
+        let text = match why {
+            Why::AnotherApp => texts::MOVE_ANOTHER_APP,
+            Why::Unreadable => texts::MOVE_UNREADABLE,
+            Why::Running => texts::MOVE_RUNNING,
+        };
+        self.message(texts::MOVE_FAILED, text)
+    }
+
+    fn newer(&self, version: &str) -> Message {
+        let text = self.language.say(texts::MOVE_NEWER_OPENS, &[("version", version)]);
+        Message { text, ..self.message(texts::MOVE_NEWER, texts::MOVE_NEWER_OPENS) }
+    }
+
+    fn not_started(&self) -> Message {
+        self.message(texts::MOVE_NOT_STARTED, texts::MOVE_OPEN_IT)
     }
 }
 
-fn tell_not_started(mtm: MainThreadMarker, name: &str) -> bool {
-    tell(mtm, &format!("{name} didn't start from Applications"), &format!("{STAYS} Try to open the one in Applications yourself."))
+fn alert(mtm: MainThreadMarker, message: &Message) -> Retained<NSAlert> {
+    let alert = NSAlert::new(mtm);
+    alert.setMessageText(&NSString::from_str(&message.title));
+    alert.setInformativeText(&NSString::from_str(&message.text));
+    alert
 }
 
 /// Says something, with OK. Always false: the app doesn't quit for it.
-fn tell(mtm: MainThreadMarker, title: &str, text: &str) -> bool {
-    let alert = NSAlert::new(mtm);
-    alert.setMessageText(&NSString::from_str(title));
-    alert.setInformativeText(&NSString::from_str(text));
-    alert.addButtonWithTitle(&NSString::from_str("OK"));
+fn tell(mtm: MainThreadMarker, message: &Message) -> bool {
+    let alert = alert(mtm, message);
+    alert.addButtonWithTitle(&NSString::from_str(&message.ok));
     alert.runModal();
     false
 }
@@ -215,4 +259,41 @@ fn is_disk_image(volume: &Path) -> bool {
     let Ok(info) = Command::new("/usr/bin/hdiutil").arg("info").output() else { return false };
     let mount = volume.to_string_lossy();
     String::from_utf8_lossy(&info.stdout).lines().any(|line| line.rsplit('\t').next() == Some(mount.as_ref()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::texts::testing::{language, languages};
+
+    fn messages(says: &Says) -> Vec<Message> {
+        let left = [Why::AnotherApp, Why::Unreadable, Why::Running].map(|why| says.left(why));
+        [says.question(), says.failed("disk full"), says.newer("1.2.3"), says.not_started()].into_iter().chain(left).collect()
+    }
+
+    #[test]
+    fn every_message_is_whole_in_every_language() {
+        let english: Vec<String> = messages(&Says { language: language("en"), name: "Companions" }).into_iter().map(|m| m.text).collect();
+        for language in languages() {
+            let says = Says { language, name: "Companions" };
+            for (n, message) in messages(&says).into_iter().enumerate() {
+                assert!(message.title.contains("Companions"), "{language:?}: {message:?}");
+                assert!(!message.text.trim().is_empty() && !message.ok.trim().is_empty(), "{language:?}: {message:?}");
+                assert!(!message.title.contains('{') && !message.text.contains('{'), "{language:?}: {message:?}");
+                assert!(language == crate::texts::testing::language("en") || message.text != english[n], "{language:?} says it in English: {message:?}");
+            }
+            assert!(says.failed("disk full").text.ends_with("\n\ndisk full"));
+            assert!(says.newer("1.2.3").text.contains("1.2.3"));
+        }
+    }
+
+    #[test]
+    fn the_question_names_the_folder_as_the_system_does() {
+        let german = Says { language: language("de"), name: "Companions" };
+        assert_eq!(german.question().title, "Companions in den Ordner „Programme“ bewegen?");
+        assert_eq!((german.say(texts::MOVE_YES), german.say(texts::MOVE_NO)), ("In „Programme“ bewegen".into(), "Jetzt nicht".into()));
+        let english = Says { language: language("en"), name: "Companions" };
+        assert_eq!(english.question().title, "Move Companions to your Applications folder?");
+        assert!(english.not_started().text.contains("move it to the Bin"), "not only: open the same one again");
+    }
 }

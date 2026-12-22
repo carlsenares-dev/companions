@@ -229,6 +229,15 @@ Known limits of what is kept:
   system's preferred languages) or one of ten, picked in the settings window and saved as
   `language`; every page applies it at once, the overlays too (`app/languages.js`, `store.js`).
   The tables are `i18n/<code>.json`, staged into `dist/i18n/` with the app; one missing is English.
+  What the app writes itself, without a page (the tray's menu, the Mac's messages about moving to
+  Applications), follows the same choice (`texts.rs`): `build.rs` takes the texts listed in
+  `texts/keys.rs` out of the same tables and builds them into the program, so a new one gets its
+  English in `ui/strings.js` like any other (then `node tools/strings.mjs`). For "Like the system" the app
+  asks the system for its first language and picks by the pages' rule (`tests/language-cases.json` holds
+  both to it). A text that is missing or damaged is English. The tray's menu changes at once with the
+  setting. Not translated: the technical reason under "could not be moved to Applications", the rest of
+  the app's own menu on macOS (Tauri's), and the Windows installer (English only: `languages` in
+  `tauri.conf.json`).
 - **Who is where.** Now and then (about every 15 minutes) a free companion wanders to a
   neighbouring monitor: it leaves over the shared edge its own way and comes in on the other
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
@@ -1117,6 +1126,8 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
   (tested); `windows_apps/exe_icon.rs` draws an app's icon for it.
 - `src-tauri/src/test_commands.rs`: what a test asks of the running app (`COMPANIONS_DEBUG_DO`).
 - `src-tauri/src/tray.rs`: the tray icon and its menu; `autostart.rs`: starting with the system.
+- `src-tauri/src/texts.rs`: what the app writes itself, in the app's language (tested, also in
+  `tests/texts.test.mjs`); `texts/keys.rs`: which texts those are.
 - `src-tauri/src/updater.rs`: updates: the feed, the downloads, the quiet moment, the installer, the
   test switches. `updates.rs`: the update that waits, and when it may be installed (tested without a
   network). `starts.rs`: whether the last starts went well (tested).

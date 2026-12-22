@@ -20,6 +20,7 @@ mod settings;
 mod starts;
 mod system;
 mod test_commands;
+mod texts;
 mod tray;
 mod updater;
 mod updates;

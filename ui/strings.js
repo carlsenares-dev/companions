@@ -261,6 +261,27 @@ export const STRINGS = {
   'access.open': 'Open System Settings…',
   'access.change': 'Change in System Settings…',
 
+  // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
+  // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications
+  'tray.settings': 'Settings…',
+  'tray.update': 'Install update {version}',
+  'tray.updating': 'Installing update {version}…',
+  'tray.quit': 'Quit Companions',
+  'move.ask': 'Move {name} to your Applications folder?',
+  'move.why': '{name} then starts from there and keeps itself up to date.',
+  'move.yes': 'Move to Applications',
+  'move.no': 'Not Now',                      // (it isn't asked again)
+  'move.failed': '{name} could not be moved to Applications',
+  // (under move.failed: "it" is the Applications folder)
+  'move.byHand': 'This copy keeps running from where it is. You can drag it into Applications yourself.',
+  'move.anotherApp': 'There is another app called {name} in it, which was left alone. This copy keeps running from where it is.',
+  'move.unreadable': 'There is a {name} in it that can’t be read, which was left alone. This copy keeps running from where it is.',
+  'move.running': 'The {name} in it is older, but it is open, maybe in another account. Quit it there, then open this one again. This copy keeps running from where it is.',
+  'move.newer': 'A newer {name} is already in Applications',
+  'move.newerOpens': 'Version {version} is there. It opens now.',
+  'move.notStarted': '{name} didn’t start from Applications',
+  'move.openIt': 'This copy keeps running from where it is. Quit it before you try the one in Applications. If that one doesn’t open, move it to the Bin and open this copy again.',
+
   // the preview's own row (preview/main.js)
   chatsWithYou: 'Chats with you',
   chat: 'Chat',

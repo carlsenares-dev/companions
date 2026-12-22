@@ -291,16 +291,21 @@ pub fn main_thread_answers(run: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::
     asked.is_ok() && answered.recv().is_ok()
 }
 
+/// The app has run for `time`: `good`, if its main thread answers then.
+fn good_after(time: Duration, run: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::Result<()>, good: impl FnOnce()) {
+    std::thread::sleep(time);
+    if main_thread_answers(run) {
+        good();
+    }
+}
+
 /// Starts looking for updates (from the app's setup, once there is a tray).
 pub fn start(app: &AppHandle, switches: Switches) {
     if app.try_state::<Starts>().is_some() {
         let started = app.clone();
         // (Without the thread only an orderly end makes this a good start.)
         let _ = std::thread::Builder::new().name("companions-started".into()).spawn(move || {
-            std::thread::sleep(starts::GOOD_AFTER);
-            if main_thread_answers(|answer| started.run_on_main_thread(answer)) {
-                started_well(&started);
-            }
+            good_after(starts::GOOD_AFTER, |answer| started.run_on_main_thread(answer), || started_well(&started));
         });
     }
     if let Some(version) = updates(app).and_then(|updates| updates.waiting()) {
@@ -475,6 +480,21 @@ mod tests {
 
     fn moment(idle_s: u64) -> Moment {
         Moment { idle_ms: idle_s * 1000, ..Moment::default() }
+    }
+
+    #[test]
+    fn a_start_is_good_only_when_the_app_answers_after_its_time() {
+        for (answers, good) in [(true, true), (false, false)] {
+            let (mut asked, mut was) = (false, false);
+            good_after(Duration::ZERO, |answer| {
+                asked = true;
+                if answers {
+                    answer();
+                }
+                Ok(())
+            }, || was = true);
+            assert_eq!((asked, was), (true, good));
+        }
     }
 
     #[test]

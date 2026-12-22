@@ -21,6 +21,8 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::{AppHandle, Wry};
 
+use crate::texts::{self, Language};
+
 /// The app that was in front when the settings window was asked for (its process id), to give
 /// the keyboard back to when the window closes.
 static BEFORE_SETTINGS: Mutex<Option<libc::pid_t>> = Mutex::new(None);
@@ -85,14 +87,24 @@ const BIT: [&str; 16] = [
 const ART: usize = 2;
 /// The menu at the top of the screen while the settings window is in front: Tauri's usual one, but with the
 /// tray's Quit (Cmd+Q). The system's own would end the app before the settings page can save what is typed.
+/// It is made before the settings are read, so in the system's language; `tray::create` writes it again.
 pub fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
     let items = menu.items()?;
     if let Some(ours) = items.first().and_then(|item| item.as_submenu()) {
         ours.remove_at(ours.items()?.len().saturating_sub(1))?; // Quit is its last one
-        ours.append(&MenuItem::with_id(app, crate::tray::QUIT, crate::tray::QUIT_LABEL, true, Some("CmdOrCtrl+Q"))?)?;
+        let quit = Language::of_the_system().say(texts::QUIT, &[]);
+        ours.append(&MenuItem::with_id(app, crate::tray::QUIT, quit, true, Some("CmdOrCtrl+Q"))?)?;
     }
     Ok(menu)
+}
+
+/// Writes the Quit of that menu.
+pub fn write_quit(app: &AppHandle, text: &str) {
+    let ours = app.menu().and_then(|menu| menu.items().ok()?.into_iter().next());
+    if let Some(quit) = ours.as_ref().and_then(|item| item.as_submenu()?.get(crate::tray::QUIT)) {
+        let _ = quit.as_menuitem().map(|quit| quit.set_text(text));
+    }
 }
 
 /// The menu bar draws its icons 18 points high (36 pixels at 2x).

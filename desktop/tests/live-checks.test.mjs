@@ -114,7 +114,7 @@ test('a made companion: four starts, and each check says what it saw', async () 
   only(r.failed); only(r.open);
   assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 4);
   assert.equal(new Set(names(r.results)).size, r.results.length, 'no two have the same name');
-  assert.match(r.one('saved within a second').detail, /^\d+ ms$/);
+  assert.match(r.one('saved in time').detail, /^\d+ ms$/);
   assert.match(r.one('Pause stops').detail, /^Mila on its way/);
   assert.match(r.one('Resume').detail, /px further/);
   assert.match(r.one('before Quit').detail, /not in the file yet/);
@@ -144,11 +144,11 @@ test('one that is not back as it was after a restart fails', async () => {
 
 test('a name that is lost or late when the window closes fails', async () => {
   const lost = await making('a typed name is lost');
-  only(lost.failed, 'saved within a second');
+  only(lost.failed, 'saved in time');
   only(lost.open);
   const late = await making('a typed name comes late');
-  only(late.failed, 'saved within a second');
-  assert.match(late.failed[0].detail, /it took 15\d\d ms/);
+  only(late.failed, 'saved in time');
+  assert.match(late.failed[0].detail, /it took 2[78]\d\d ms/);
 });
 
 test('a name that is lost when the app quits fails', async () => {
