@@ -72,14 +72,24 @@ The same holds for a damaged file that can't be kept. (A file that can never be 
 are wrong, means that nothing is ever saved; the debug log says so at each start, `"saving":false`.)
 Delete the file to start over (the first-start hint shows again).
 
-**Made companions** are files of their own in the folder `made` beside it, `made/<id>.json` with
+**What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
 `{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
-(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 50 files of at most 256 KiB.
-Only native code reads and writes there, and it doesn't look into a design: the pages check that.
+(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 200 files of at most 256 KiB, and
+16 MiB together. Only native code reads and writes there, and it looks at no more than the format and the
+version: whether a design can be used is for the pages to say.
+- There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
+  `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
+  No page reads those two yet.
+- A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
+  not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days. When such a file
+  lies in `made/deleted/`, a delete of the same id is refused.
+- Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
+  its id is taken: a save is refused, a delete looks at the file first and then takes it away.
+- Another program can write there while the app runs. A save and a delete look at the file first: if it isn't what
+  was read or written last, it is loaded, the pages are told, and what was asked for is refused with `changed`.
 - A damaged file is kept as `<id>.damaged.json` (the next one of that id as `<id>.damaged-2.json`)
-  and the rest goes on. One from a newer version, or a bigger one, stays exactly as it is: not
-  loaded, never written over or deleted. The same for one that can't be read: it is tried again for
-  0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
+  and the rest goes on. One that is too big stays as it is, like one from a newer version, and so does one
+  that can't be read: it is tried again for 0.6 s at the start. A folder or a link to nothing with such a name can't be read either; a link to a
   file is read like the file. The settings window hears of all of them (`madeProblems`). When the whole
   folder can't be read, it is tried again for as long and is then one entry without an id and a file.
 - A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
@@ -99,8 +109,6 @@ Known limits of what is kept:
 - On a disk that stalls, Quit loses what isn't written when its time is over (Closing the settings window,
   below). It waits for the change of a companion that is running then, not for others that wait behind it.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
-- A deleted companion that a newer version of the app wrote can be replaced by one with the same id that is
-  deleted later.
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -154,11 +162,11 @@ Known limits of what is kept:
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
-  back (`made_save { id, text, on }`, `made_delete { id }`, `made_restore { id }`), and the answer comes
+  back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
   text }] }`) and hears each change (`madeSaved { id, rev, text }`, `madeRemoved { id, rev }`): the settings
-  window gets the whole file, the overlays only format, version and design, and nothing when the design
-  stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
+  window gets the whole file, the overlays all of it but `source`, which is the editor's, and nothing when the
+  rest stayed the same. An overlay knows a companion before it is told to show it, and a deleted one leaves
   the screen before it is forgotten.
   - **`rev` says which of two is newer.** Native code gives every change a number, higher than that of
     every change before it: one count for all companions and for who is on screen, which starts with the
@@ -167,7 +175,8 @@ Known limits of what is kept:
     event come in either order: Tauri sends an event of 8 KB or more in two steps, so a file's event
     usually comes after the answer.
   - `on` is the number of what the page has for it, 0 for a new one. If that isn't the newest any more, the
-    save is refused with `changed`: it can't write over a newer one or bring back a deleted one.
+    save or delete is refused with `changed`: it can't touch a newer one or bring back a deleted one. For an Undo it
+    is the number of the deletion, 0 after a new start, so it never brings back what a later deletion left.
   - A refusal is `{ code, message, now }`. `now` is what is kept, as in an answer, where that is known: not
     for an id or a text that can't be used, nor when a newer version's file is there. With `list-not-saved`
     from `made_restore` the companion is back and on screen, only who is on screen couldn't be saved.
@@ -1143,7 +1152,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
-- `src-tauri/src/made.rs`: the made companions: their folder, its rules, and the commands (tested).
+- `src-tauri/src/made.rs`: what a person made: its folder, its rules, and the commands (tested, with a table of what
+  each command does with whatever lies there).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
