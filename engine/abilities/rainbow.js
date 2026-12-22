@@ -6,26 +6,34 @@ import { env, wait, animate, rand, easeInOut, isCurrent } from '../core.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { takeBrush, tipOf } from './paintover.js';
+import { fitted } from './anybody.js';
 
 const BANDS = ['#E8453C', '#F39C2B', '#F4D03F', '#4CBB5E', '#3B8FE0', '#5B5BD6', '#8E5BD6'];
-const R = 20;                       // the outer band's radius, in its pixels
+const R = 20;                       // the outer band's radius, in its pixels, for a body 13 to 18 wide
+
+// The outer band's radius for this one: over its head, too.
+function radiusOf(me) {
+  const { bw, bh, leg } = me.shapes.normal;
+  return Math.round(Math.max(fitted(R, bw, 13, 18), Math.hypot(bw / 2, bh + leg) + 4));
+}
 
 // The rainbow's cells as [col, row, color, angle], around (0, 0) on the ground under its middle;
 // angle runs from pi (its left end) to 0 (its right end).
-const CELLS = [];
-for (let y = -R; y < 0; y++) {
-  for (let x = -R; x < R; x++) {
-    const cx = x + 0.5, cy = y + 0.5, band = Math.floor(R - Math.hypot(cx, cy));
-    if (band >= 0 && band < BANDS.length) CELLS.push([x, y, BANDS[band], Math.atan2(-cy, cx)]);
+function cellsOf(r) {
+  const cells = [];
+  for (let y = -r; y < 0; y++) for (let x = -r; x < r; x++) {
+    const cx = x + 0.5, cy = y + 0.5, band = Math.floor(r - Math.hypot(cx, cy));
+    if (band >= 0 && band < BANDS.length) cells.push([x, y, BANDS[band], Math.atan2(-cy, cx)]);
   }
+  return cells;
 }
 
 // The rainbow as a prop behind its painter, `shown` of the way across (0..1).
 function rainbowProp(me) {
-  const bow = { kind: 'rainbow', owner: me, x: me.x, y: me.y, shown: 0, alpha: 1 };
+  const cells = cellsOf(radiusOf(me)), bow = { kind: 'rainbow', owner: me, x: me.x, y: me.y, shown: 0, alpha: 1 };
   bow.draw = () => {
     const ctx = env.ctx, s = me.s, from = Math.PI * (1 - bow.shown);
-    for (const [c, r, color, a] of CELLS) {
+    for (const [c, r, color, a] of cells) {
       if (a < from) continue;
       ctx.fillStyle = color;
       ctx.fillRect(Math.round(bow.x) + c * s, Math.round(bow.y) + r * s, s, s);
@@ -39,7 +47,7 @@ export default {
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;
-    const bow = rainbowProp(me);
+    const bow = rainbowProp(me), R = radiusOf(me);
     p.eyes = 'up';
     const brush = await takeBrush(g, 'R');
     props.add(bow);

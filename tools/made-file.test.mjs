@@ -174,7 +174,7 @@ test('what no import writes is refused, also when each field by itself is right'
     moves: (b, d) => { d.moves = { walk: 'profile' }; }, 'a move by path': (b, d) => { d.moves = { travel: ['../../runtime/clock'] }; }, does: (b, d) => { d.does = {}; }, items: (b, d) => { d.items = {}; }, shapes: (b, d) => { d.shapes = { normal: [30000, 30000, 1], side: [1, 1, 1] }; },
     skins: (b, d) => { d.skins = {}; }, about: (b, d) => { d.about = 'Hello'; }, fight: (b, d) => { d.fight = { hits: 9 }; }, colors: (b, d) => { d.colors = {}; },
     'no plan': (b, d) => { delete d.plan; }, 'another plan': (b, d) => { d.plan = 'giant'; }, 'a plan every object has': (b, d) => { d.plan = 'toString'; },
-    'another group': (b, d) => { d.group = 'Minecraft'; },
+    'another group': (b, d) => { d.group = 'Garden'; },
     'the id of one of ours': (b, d) => { d.id = 'bit'; }, 'an id in capitals': (b, d) => { d.id = 'my-ABCDEF012345'; }, 'an id with a line end': (b, d) => { d.id = `${ID}\n`; }, 'a path as id': (b, d) => { d.id = 'my-../../../ab'; },
     'no name': (b, d) => { d.name = ''; }, 'a space as name': (b, d) => { d.name = ' '; }, 'a name that turns text around': (b, d) => { d.name = 'a\u202Eb'; }, '25 letters': (b, d) => { d.name = 'x'.repeat(25); }, 'a space at its end': (b, d) => { d.name = 'Mia '; },
     'a letter the palette doesn\'t have': b => swapIn(b.art, 3, 3, '\u014B'), 'a hole in the front': b => swapIn(b.art, 3, 3, '.'), 'a hole in an arm': b => swapIn(b.arms.art, 1, 1, '.'), 'a hole in the side of the head': b => swapIn(b.side.art, 2, 2, '.'),

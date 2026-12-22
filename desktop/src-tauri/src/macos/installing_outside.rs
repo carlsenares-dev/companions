@@ -1,4 +1,4 @@
-//! Tests from outside: written from what `installing.rs` promises, by somebody who hadn't seen its code.
+//! What `installing.rs` promises, tested against small bundles in a real folder.
 
 use super::installing::*;
 use std::cell::{Cell, RefCell};
