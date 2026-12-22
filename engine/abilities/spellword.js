@@ -66,7 +66,6 @@ export async function spell([g, ...gFs], word = null) {
   const tiles = [];
   try {
     if (row && Math.abs(row.at - me.x) > s) await travelTo({ ledge: row.base, dx: row.at - row.base.geom().x1, rest: 'stand' }, g, 'walk');
-    if (row && (!me.anchor || baseOf(me.anchor) !== row.base || !row.base.geom())) return;   // (its window went away under it)
     turn(me, 0);
     // Over they come, into the row.
     if (row) {

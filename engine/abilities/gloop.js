@@ -45,7 +45,7 @@ export default {
       try {
         await animate(360, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 8 * s * t * (1 - t); });
       } finally { if (isCurrent(g)) { me.moving = false; me.jump = 0; } }
-      if (geo) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
+      if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
       const from = { x: mite.x, y: mite.y }, s0 = mite.s;
       mite.hit = 1;
       mite.alive = false;

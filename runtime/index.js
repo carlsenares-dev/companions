@@ -210,6 +210,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       me.pose.stride = 0;
     }
 
+    // On somebody's head or back (ontop.js) it is only while a meeting has it there.
+    const mounted = me => me.anchor?.ledge?.kind === 'top';
+
     const mainBusy = me => busy.has(me);
     // After an action: its own life (aliveLoop), or staying where it is (stayLoop) at Still, while
     // a Show me holds it or while it's only visiting; a visitor whose Show me is over goes again.
@@ -236,7 +239,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (g.n !== me.gen) return;                            // replaced again while it waited
         if (destroyed || !cast.includes(me)) return;
         try {
-          settle(me, snap);
+          const down = mounted(me);
+          if (down) { me.anchor = null; me.y -= me.jump; }
+          settle(me, snap && !down);
+          if (down) await fallDown(g);
           await action(g);
           if (g.n === me.gen) await thenLive(me, g);           // not when it handed itself over (a race, a duel: playWith)
         }
@@ -251,12 +257,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const stopping = new WeakMap();                            // companion -> the run it stops in
     function goOn(me) {
       if (!me.idle && stopping.get(me) === me.gen) return;
-      const pt = me.anchor && spotPoint(me, me.anchor), mounted = me.anchor?.ledge?.kind === 'top';   // (on somebody: ontop.js)
+      const pt = me.anchor && spotPoint(me, me.anchor);
       const feet = me.y - me.jump, below = surfaceBelow(me.x, feet - 1, undefined, undefined, l => landsOn(me, l));
-      const up = !me.atHome && !me.riding && (mounted || !me.anchor && below.g.y - feet > 2);
+      const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
       const away = up || me.moving && me.dest || (pt && Math.hypot(pt.x - me.x, pt.y - me.y) > 2);
       if (!away) { run(me, async () => {}); return; }
-      const ledges = [below.ledge, !mounted && (me.dest || me.anchor) ? baseOf(me.dest || me.anchor) : null];
+      const ledges = [below.ledge, me.dest || me.anchor ? baseOf(me.dest || me.anchor) : null];
       me.y -= me.jump; me.jump = 0; me.anchor = null;
       run(me, g => stopHere(g, ledges), { snap: false });
       stopping.set(me, me.gen);
@@ -465,6 +471,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // screen that its whole body wouldn't show up there any more (a window zoomed or gone full screen).
     const tooHigh = me => [me.anchor && baseOf(me.anchor), me.along, me.dest && baseOf(me.dest)]
       .some(l => l && l.kind !== 'air' && !clearsTop(me, l));
+    // Whether one that is under way has lost its ground: what it is going to, moves along or goes round on. (Out of
+    // sight, in a wormhole or behind sky windows, it comes out first.)
+    const groundGone = me => me.moving && !me.idle && me.alpha > 0
+      && ((me.dest && !spotPoint(me, me.dest)) || (me.along && !me.along.geom()) || (me.anchor && !baseOf(me.anchor).geom()));
 
     // Whether the floor jumped since the last frame while the screen stayed the same (a Dock that came
     // or went). Smaller steps, and those of a window made bigger, just take along whoever is on it.
@@ -509,12 +519,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me.held || me.atHome) return;
       const resting = !!me.anchor && !me.moving, hang = resting && me.anchor.rest === 'hang';
       const pt = resting ? spotPoint(me, me.anchor) : null;
-      // What it sat on went away or shrank: it falls. So it does, resting or under way, awake or asleep,
-      // once that is too high up: from where it is, before it is carried up there. Hanging under
-      // something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
+      // What it sat on went away or shrank: it falls. So it does under way, when what it's going to or moving along
+      // is gone: its move ends there, resting or not, and never goes on to read where a closed window is. And so it
+      // does, awake or asleep, once that is too high up: from where it is, before it is carried up there. Hanging
+      // under something, it lets go as soon as that moves. When the floor jumps, whoever is on it falls to it
       // or is lifted onto it from where it is (fallDown does both), if companions move at all just now.
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
-      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || offFloor || tooHigh(me)) {
+      if ((resting && (!pt || (hang && Math.hypot(pt.x - me.x, pt.y - me.y) > 1))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest;
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)

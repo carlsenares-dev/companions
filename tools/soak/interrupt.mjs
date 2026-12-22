@@ -18,6 +18,7 @@
 //   picked     it's picked up by the pointer, carried a bit and let go
 //   window     the window it's on goes away
 //   startwindow  the window it was on when the move began goes away, also when it's on its way elsewhere
+//   walking    what it's on or going to goes away at a random moment while it is under way
 //   removed    it's taken off screen
 //   partner    a friend that takes part is taken off screen
 //   friend     a friend that takes part is picked up
@@ -50,7 +51,7 @@ import { fileURLToPath } from 'node:url';
 import { readOptions, refuse } from './options.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
-const KINDS = ['picked', 'window', 'startwindow', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
+const KINDS = ['picked', 'window', 'startwindow', 'walking', 'removed', 'partner', 'friend', 'friendwin', 'clicked', 'friendclicked'];
 const FRAME = 25;                        // ms a frame
 const LONGEST = 150000;                  // ms after which a move counts as never ending
 const REST = 9000, SAMPLES = 6;          // ms everyone rests before the first look, and looks 700 ms apart
@@ -112,7 +113,7 @@ export async function open() {
 }
 
 // A runtime with these companions standing on the middle window, the first one in its middle.
-async function stage(E, list, seed) {
+async function stage(E, list, seed, first) {
   Math.random = E.randomFrom(E.seedOf(seed));
   pretend.frames = []; pretend.timers = [];
   let windows = [
@@ -129,7 +130,7 @@ async function stage(E, list, seed) {
   const rt = await E.createRuntime({ canvas: fakeCanvas(), designs: Object.fromEntries(list.map(id => [id, E.designs[id]])), world,
     input: { subscribe(fn) { feed = fn; return () => { feed = null; }; } },
     clock: { now: () => pretend.t, requestFrame: cb => { pretend.frames.push(cb); return cb; }, cancelFrame: cb => { pretend.frames = pretend.frames.filter(f => f !== cb); } },
-    options: { companions: list, alive: false, size: 5, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: at(i) }])) } });
+    options: { companions: list, alive: false, size: 5, initialSpots: Object.fromEntries(list.map((id, i) => [id, { surfaceId: 'mid:top', at: i ? at(i) : first }])) } });
   rt.start();
   return { rt, input: e => feed?.(e), removeWindow: id => { windows = windows.filter(w => w.id !== id); }, windows: () => windows };
 }
@@ -248,14 +249,16 @@ async function differences(E, S, before, stays) {
 // Gives { left, errors, took, helpers, tested, note }: what stays behind, what went wrong, how long the move took,
 // who took part, whether it tested anything (see above), and what to say about it, mostly why it didn't.
 const spotId = me => (me.dest || me.anchor) && (me.dest || me.anchor).ledge?.id;
-export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed }) {
+// `at`: where on its window it starts, 0 to 1.
+export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, company, seed, at = 0.5 }) {
   const errors = [], say = console.error, warn = console.warn;
   console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' | ') || String(x)).join(' '));
   const rejected = e => errors.push('unhandled: ' + (e?.stack?.split('\n').slice(0, 3).join(' | ') || e));
   process.on('unhandledRejection', rejected);
   let S = null, note = null, tested = true, left = [], took = 0, helpers = new Set();
+  const walks = [];                      // from when to when it was under way, ms into the move
   try {
-    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`);
+    S = await stage(E, [id, ...company], `${id}:${key}:${seed}`, at);
     const { rt } = S, me = rt.inspect.all[id], cast = rt.inspect.cast;
     let effects = false;                 // (embers, smoke or sparkles some have about them at rest too)
     const settled = () => { effects ||= E.fx.count() > 0; return false; };
@@ -267,7 +270,13 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     let over = null;                     // how the Show me went, once it is over: { played, reason }
     const shown = rt.showMe.play(id, key).then(how => { over = how; });
     const unplayed = () => (over.reason === 'failed' ? 'it failed' : `can't be shown: ${over.reason}`);
-    const busy = () => { for (const o of cast) if (o !== me && !o.idle) helpers.add(o); };
+    let under = false;
+    const busy = () => {
+      for (const o of cast) if (o !== me && !o.idle) helpers.add(o);
+      if (me.moving && !under) walks.push([pretend.t - t0, Infinity]);
+      if (!me.moving && under) walks.at(-1)[1] = pretend.t - t0;
+      under = me.moving;
+    };
     if (!kind) {
       await run(LONGEST, () => { busy(); return over; });
       took = pretend.t - t0;
@@ -295,7 +304,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
       if (over || (me.idle && !(key === 'fight.evil' && me.evil))) { tested = false; note = over && !over.played ? unplayed() : 'over already'; }
       else switch (kind) {
         case 'picked': await grab(me); break;
-        case 'window': lose(me); break;
+        case 'window': case 'walking': lose(me); break;
         case 'startwindow': lose(me, began); break;
         case 'removed': rt.setOnScreen(id, false); break;
         case 'partner': { const o = friend(); if (o) rt.setOnScreen(o.design.id, false); else alone(); break; }
@@ -316,7 +325,7 @@ export async function trial(E, id, key, { kind = null, when = 0.5, length = 0, c
     await breathe();
     process.off('unhandledRejection', rejected); console.error = say; console.warn = warn;
   }
-  return { left, errors: [...new Set(errors)], took, note, tested, helpers: [...helpers].map(o => o.design.id) };
+  return { left, errors: [...new Set(errors)], took, note, tested, walks, helpers: [...helpers].map(o => o.design.id) };
 }
 
 // ---------- the report ----------
@@ -356,7 +365,9 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
     const told = new Set();              // what a whole move leaves is said once: something it keeps after every move, such as Unread's number
     for (const key of keys) {
       if (late()) { got.unreached.push(`${id} ${key}`); continue; }
-      const whole = await trial(E, id, key, { company, seed });
+      const random = E.randomFrom(E.seedOf(`${id}:${key}:when:${seed}`));
+      const at = [0.5, 0.5, 0.04, 0.96][Math.floor(E.randomFrom(E.seedOf(`${id}:${key}:at:${seed}`))() * 4)];   // (often near an end: many moves first make room)
+      const whole = await trial(E, id, key, { company, seed, at });
       got.runs++;
       say(`  ${key}: ${(whole.took / 1000).toFixed(1)} s${whole.helpers.length ? `, with ${whole.helpers.join(', ')}` : ''}${whole.note ? ` (${whole.note})` : ''}`);
       for (const e of whole.errors) finding(`whole: ${e}`);
@@ -369,14 +380,18 @@ export async function soak(E, { names: ids = [], moves = null, kinds = KINDS, ti
       for (const f of whole.left) if (!memory(f) && !told.has(f)) { told.add(f); finding(`whole: ${f}`); }
       if (!whole.tested) { waste(whole); continue; }          // (it failed, or it's another companion's move, named with --moves)
       got.wholes++;
-      const random = E.randomFrom(E.seedOf(`${id}:${key}:when:${seed}`));
       for (const kind of kinds) {
         const found = new Map(); let tried = 0, skipped = 0;
         for (let k = 0; k < times; k++) {
-          const when = (k + random()) / times;                // spread over the move, at a random moment of each part
+          let when = (k + random()) / times;                  // spread over the move, at a random moment of each part
+          if (kind === 'walking') {                           // (the first walks more often than the later ones)
+            const walks = whole.walks.filter(([, to]) => to < Infinity), [from, to] = walks[Math.floor(walks.length * random() ** 2)] || [];
+            if (!walks.length) continue;
+            when = (from + (to - from) * random()) / whole.took;
+          }
           if (!planned.some(c => c.key === key && c.kind === kind && c.k === k)) continue;
           if (late()) { got.unreached.push(`${id} ${key} ${kind}`); continue; }
-          const r = await trial(E, id, key, { kind, when, length: whole.took, company, seed });
+          const r = await trial(E, id, key, { kind, when, length: whole.took, company, seed, at });
           got.runs++; tried++;
           if (r.tested) got.cuts++; else { waste(r); skipped++; }
           // (An error the whole move has too, word for word, was said already.)

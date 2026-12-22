@@ -32,6 +32,8 @@ function allowed(me, spot) {
   return { ...spot, dx: x - g.x1 };
 }
 
+// Goes to a spot. When it returns, the companion is there, or it never set off (the spot isn't there or isn't free). If
+// the spot goes away meanwhile, the move ends there and it falls (follow in runtime/index.js): this doesn't return then.
 export async function travelTo(spot, g, how) {
   still(g);
   const me = g.me;

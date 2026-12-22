@@ -72,7 +72,7 @@ export default {
       me.moving = false;
       p[key] = 'side';
       const q = base?.geom();
-      if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it fought
+      if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it fought
     }
     setShape(me, 'normal', 'front');
     p.eyes = 'center';

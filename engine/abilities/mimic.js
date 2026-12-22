@@ -96,11 +96,11 @@ export async function slipIn(g, who, side) {
 }
 // ... and down again, flat, out beside them, and itself once more.
 export async function slipOut(g, who, shadow) {
-  const me = g.me;
+  const me = g.me, x = who.x + shadow.side * nextTo(me, who);   // (beside where they are now: they may leave)
   await animate(380, g, t => { shadow.k = 1 - easeInOut(t); });
   props.delete(shadow);
   me.alpha = 1;
-  await slideTo(g, () => who.x + shadow.side * nextTo(me, who), 260);
+  await slideTo(g, () => x, 260);
   await getUp(g);
 }
 // Flat along the ground, by its hand: where it lies now is its place from then on.

@@ -28,7 +28,7 @@ export default {
       try {
         await animate(320, g, t => { me.x = lerp(x0, x1, t); me.jump = 4 * 3 * s * t * (1 - t); });
       } finally { if (isCurrent(g)) { me.moving = false; me.jump = 0; } }
-      if (geo) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
+      if (geo && me.anchor) me.anchor = { ...me.anchor, dx: me.x - geo.x1 };
       pulse(me, 'squash');
       await wait(150, g);
       // In it goes: up off the ground in an arc into its open top, smaller and smaller.

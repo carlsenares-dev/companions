@@ -27,8 +27,10 @@ const CASES = [
   ['capybara', 'company', 'friendwin', [8100, 8200], 5, 'the window goes as its friends climb down'],
   ['capybara', 'company', 'clicked', [6000], 1, 'it is called away with a friend on its back', ['duck', 'clawd']],
   ['voxel', 'voxelstack', 'friendclicked', [3000], 1, 'the friend it stands on is called away', ['duck']],
+  ['voxel', 'voxelstack', 'clicked', [3000], 1, 'it is called away on the friend\'s head', ['duck']],
   ['cupid', 'lovematch', 'friendclicked', [1000, 2500], 5, 'one of the two he brings together is called away', ['ares', 'aphrodite', 'duck']],
   ['hades', 'earthchariot', 'startwindow', [50, 150, 250], 1, 'the window he sets off from closes before the earth splits open'],
+  ['leprechaun', 'rainbowslide', 'window', [100, 220, 400, 700], 7, 'the window goes before the rainbow is up'],
   ['cerberus', 'nap', 'window', [2970], 1, 'one head on watch'],
   ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
   ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
@@ -71,4 +73,17 @@ test('glyph, spellword, window: its window closes while it makes room for the fr
     assert.ok(walks, 'they get together');
     assert.deepEqual([got.tested, got.left, got.errors], [true, [], []], JSON.stringify(got));
   } finally { own.idle = was; }
+});
+
+test('every move that leaves a companion where it got to asks first whether it has a place at all', async () => {
+  // (`me.anchor = { ...me.anchor, dx }` without one makes a place on nothing, and the next frame takes the companion away.)
+  const { readdir, readFile } = await import('node:fs/promises');
+  const dir = new URL('../engine/abilities/', import.meta.url), found = [];
+  for (const name of (await readdir(dir)).filter(n => n.endsWith('.js'))) {
+    for (const [i, line] of (await readFile(new URL(name, dir), 'utf8')).split('\n').entries()) {
+      const who = line.match(/\b(\w+)\.anchor = \{ \.\.\.\1\.anchor/)?.[1];
+      if (who && !new RegExp(`if \\(.*\\b${who}\\.anchor\\b.*\\) .*${who}\\.anchor = |if \\((.*&& )?${who}\\.anchor\\) `).test(line)) found.push(`${name}:${i + 1}`);
+    }
+  }
+  assert.deepEqual(found, []);
 });

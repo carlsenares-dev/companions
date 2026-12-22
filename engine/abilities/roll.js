@@ -43,7 +43,7 @@ export default {
       });
     } finally { me.moving = false; me.rot = 0; me.rotAround = 'feet'; me.jump = 0; }
     const q = base.geom();
-    if (q) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
+    if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     fx.burst(me.x, me.y, s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 320);
     p.eyes = 'wide';
     await wait(400, g);

@@ -263,6 +263,12 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
 
 `node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
 
+### When its ground goes away
+
+A window can close while a companion stands on it, moves along it or is on its way to it. Its move ends there, as when
+it is picked up, and it falls to what is below (or `place` puts it somewhere, as `'lost'`). One that is out of sight on
+its way, in a wormhole or behind sky windows, comes out first. `node --test tools/closed-window.test.mjs` checks it.
+
 ### When one fails
 
 An error in one companion never stops the others. Wherever it comes from, that one goes off the
