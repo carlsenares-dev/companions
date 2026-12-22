@@ -19,6 +19,7 @@ import { MAX_BYTES } from './skin/file.js';
 import { openSkin, skinBytes } from './skin/index.js';
 
 const GROUP = 'Yours';
+const isDrawn = design => design.plan === undefined;           // not made from a player skin (engine/made-file.js)
 
 // What didn't work, in words for a person (ui/strings.js: made.no.<code>); one that has no words of its own: "failed".
 const known = code => Object.hasOwn(STRINGS, `made.no.${code}`);
@@ -153,6 +154,7 @@ export function createMade({ runtime, host }) {
     return again(id, async ({ design, source }) => {
       const name = cleanName(what.name ?? '') || design.name;
       if (what.eyes === undefined && what.arms === undefined) return { name, design, source };
+      if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
       const opened = await openSkin(skinBytes(source), { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms, confirmed: true });
       return opened.design ? { name, ...opened } : refuse('no-picture');
@@ -161,6 +163,7 @@ export function createMade({ runtime, host }) {
   // Another file for the same companion. Where the eyes were and how wide the arms belonged to the old picture.
   function useFile(id, bytes, { confirmed = false } = {}) {
     return again(id, async ({ design }) => {
+      if (isDrawn(design)) return refuse('failed');            // (a skin would take the place of the whole drawing)
       if (!bytes) return refuse('unreadable');
       const opened = await openSkin(bytes, { confirmed });
       return opened.design ? { name: design.name, ...opened } : opened.unsure ? opened : refuse(opened.refused.code);
@@ -209,13 +212,14 @@ export function createMade({ runtime, host }) {
     });
   }
 
-  // { source, notes, locked } of one, or null when it isn't one of these. source: what it's made from
-  // (openSkin), null when the file has none that can be used. locked: its file says more than this version
-  // knows, so nothing is written over it. notes: what openSkin found; null until its picture was looked at
-  // again (after a start), then on() hears of it.
+  // { source, notes, locked } of one, or null when it isn't one of these. source: what it's made from (openSkin; a
+  // drawing: engine/made-source.js), null when the file has none that can be used. locked: its file says more than
+  // this version knows, so nothing is written over it. notes: what openSkin found; null for a drawing, and until its
+  // picture was looked at again (after a start), then on() hears of it.
   function get(id) {
     const now = files.kept(id);
     if (!now) return null;
+    if (isDrawn(now.design)) return { source: now.source, notes: null, locked: now.locked };
     if (now.source && seen.get(id)?.text !== now.text) {
       const looked = { text: now.text, notes: null }, { eyes, arms } = now.source;
       seen.set(id, looked);

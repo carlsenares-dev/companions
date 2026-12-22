@@ -67,11 +67,13 @@ export function bindMade(runtime, host) {
     } catch (error) { unshown.set(id, error); }
   }
 
+  // Whatever goes wrong with one file stays with that one: the files after it are read.
+  const readOne = (id, text) => { try { return readMade(text, { id, source: true }); } catch { return { problem: 'refused' }; } };
   // The only way in for what the host keeps.
   function hear({ id, rev, text }) {
     const was = known.get(id);
     if (!(rev > (was?.rev ?? listed))) return;
-    const read = text === null ? { design: null } : isMadeId(id) ? readMade(text, { id, source: true }) : { problem: 'refused' };
+    const read = text === null ? { design: null } : isMadeId(id) ? readOne(id, text) : { problem: 'refused' };
     if (read.problem) known.set(id, { ...(was ?? { text, design: null }), rev, locked: read.problem !== 'damaged', problem: read.problem });
     else {
       known.set(id, { rev, text, design: read.design, source: read.source ?? null, locked: !!read.locked });

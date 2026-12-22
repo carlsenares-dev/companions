@@ -6,6 +6,7 @@ import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleO
 import { pace, ACTIVITY, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
+import { clickBoxes, takesClick } from '../engine/clickable.js';
 import * as fx from '../engine/particles.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
@@ -592,6 +593,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
+    // The order they're drawn in: as they came, and the host's topCompanion in front of all.
+    const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
     // Draws everyone and their things. False when something failed: that is gone now.
     function draw(now) {
       let who = null, stage = true;                            // whose drawing it is, or a thing's on the stage (stage.js: drawing)
@@ -599,7 +602,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         env.ctx.clearRect(0, 0, env.W, env.H);
         drawStage(now);
         for (const me of cast) for (const b of me.babies) { who = me; drawCompanion(b.c, now); }
-        for (const me of [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion))) { who = me; drawCompanion(me, now); }   // host drawing order
+        for (const me of backToFront()) { who = me; drawCompanion(me, now); }
         who = null;
         drawStageFront(now);
         stage = false;
@@ -701,13 +704,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       ? list.filter(b => b !== a && ok(b) && can(b, 'basketball.catch')).map(b => [a, b]) : []));
 
 
-    function hit(pt) {
-      for (const me of [...cast].reverse()) {
-        const b = me.bbox, pad = 4;
-        if (b && me.alpha >= 0.5 && !me.atHome && pt.x >= b.l - pad && pt.x <= b.r + pad && pt.y >= b.t - pad && pt.y <= b.b + pad) return me;
-      }
-      return null;
-    }
+    // Who takes a click at a point: the front one of which something can be seen there (clickable.js).
+    const clickableNow = me => me.hit?.parts.length > 0 && me.alpha >= 0.5 && !me.atHome;
+    const hit = pt => backToFront().reverse().find(me => clickableNow(me) && takesClick(me.hit, pt.x, pt.y)) ?? null;
 
     let gesture = null;
     function inputEvent(e) {
@@ -732,7 +731,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const me = hit(e);
         if (!me || gesture) return false;
         gesture = { id: e.pointerId, me, start: e, ptr: { x: e.x, y: e.y, down: true }, dragging: false };
-        return true;
+        return me.design.id;                                   // (who it is, for the host)
       }
       if ((e.type === 'up' || e.type === 'cancel') && gesture?.id === e.pointerId) {
         const { me, ptr, dragging } = gesture; ptr.down = false; gesture = null;
@@ -746,9 +745,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     async function land(g) {
       if (!place(g.me, 'dropped')) await fallDown(g, { dropped: true });
     }
+    // Where they take clicks: of each the box around it all, and in it the parts that do (what hit() takes; of
+    // a turned one a little more).
     function hitRegions() {
-      return cast.filter(me => me.bbox && me.alpha >= 0.5 && !me.atHome).map(me => {
-        const b = me.bbox; return { id: me.design.id, x: b.l - 4, y: b.t - 4, width: b.r - b.l + 8, height: b.b - b.t + 8 };
+      return cast.filter(clickableNow).map(me => {
+        const parts = clickBoxes(me.hit), x = Math.min(...parts.map(q => q.x)), y = Math.min(...parts.map(q => q.y));
+        return { id: me.design.id, x, y, width: Math.max(...parts.map(q => q.x + q.width)) - x, height: Math.max(...parts.map(q => q.y + q.height)) - y, parts };
       });
     }
     // One that isn't here yet comes on screen once it has loaded (a promise), unless it was taken off

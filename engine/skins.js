@@ -272,6 +272,9 @@ function makeLook(design, key) {
     return p;
   };
 
+  // Whether it has a color for what's tagged so: another skin's drawings can have letters only that one colors.
+  look.has = tag => tag[0] !== '@' || kind === 'rainbow' || kind === 'aurora' || Object.hasOwn(colors, parse(tag).key);
+
   look.color = (tag, c, r, now) => {
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
