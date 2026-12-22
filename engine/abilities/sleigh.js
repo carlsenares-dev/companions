@@ -183,9 +183,8 @@ export default {
   label: 'Flies in his sleigh',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
-    const to = spotPoint(me, spot);
-    if (!to) return;
-    const dir = Math.sign(to.x - me.x) || (me.x > env.W / 2 ? -1 : 1);
+    if (!spotPoint(me, spot)) return;
+    const dir = Math.sign(spotPoint(me, spot).x - me.x) || (me.x > env.W / 2 ? -1 : 1);
     // He raises a hand, and high in the sky there's a twinkle and a jingle.
     setShape(me, 'normal', 'front');
     Object.assign(p, { eyes: 'up', armR: 'up' });

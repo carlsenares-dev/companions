@@ -234,9 +234,11 @@ test('the place it is going to can go away at any look, whichever way it goes', 
         for (const goal of ['left', 'right']) {
           const spot = spotOn(goal, 0.5), { ledge } = spot;
           let left = looks;
-          // (Left to itself it finds no route by hops there: the place isn't among those there are any more.)
-          const id = way ? ledge.id : 'gone:top';
-          S.rt.commands.run(me, g => { set++; return travelTo({ ...spot, ledge: { ...ledge, id, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way); });
+          S.rt.commands.run(me, g => {
+            set++;
+            if (!way) me.anchor = null;                        // (with no ground of its own there's no route by hops: it picks a longer way)
+            return travelTo({ ...spot, ledge: { ...ledge, geom: () => (left-- > 0 ? ledge.geom() : null) } }, g, way);
+          });
           await run(60);
           await run(20000, still);
           if (!still() || !cast.includes(me)) { wrong.push(`${id}, ${way}, to ${goal}, gone after ${looks} looks: ${cast.includes(me) ? 'never still again' : 'taken off'}`); return; }

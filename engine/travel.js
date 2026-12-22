@@ -49,15 +49,13 @@ export async function travelTo(spot, g, how) {
   const sg = start?.geom();
   if (sg && Math.abs(sg.y - me.y) > 2) await hopTo(() => { const q = start.geom(); return q && { x: clamp(me.x, q.x1, q.x2), y: q.y }; }, g, Math.min(env.S, sg.s ?? env.S));
   // Where it was going can go away meanwhile (a page scrolled it off): it stays where it is.
-  // (Looked up once for all that follows here: planning a route can look at the page anew, and it's gone after that.)
-  const goal = spotPoint(me, spot);
-  if (!goal) { await fallDown(g); return; }
+  if (!spotPoint(me, spot)) { await fallDown(g); return; }
   let way = how;
   if (!way) {
     if (start && start.id === target.id) way = 'walk';
     else {
       const route = start && start.kind !== 'chair' && start.kind !== 'caret' ? planRoute(start, target, env.S) : null;
-      way = route && route.length <= 4 ? { route } : longWay(me, goal);
+      way = route && route.length <= 4 ? { route } : longWay(me, spot);
     }
   }
   // A companion that can't walk goes its own way for everything; a flier flies instead of
@@ -105,8 +103,8 @@ export const generalWay = (me, dir, ok = way => can(me, way)) => GENERAL_WAYS[di
 // How to get somewhere far: one of the ways this companion may use (see catalog.js): its own
 // ways (flying, burrowing, swinging) and the general ones, weighted by where the spot is. With
 // none of them allowed it just hops there.
-function longWay(me, goal) {
-  const s = me.s, dy = goal.y - me.y, dist = Math.hypot(goal.x - me.x, dy);
+function longWay(me, spot) {
+  const goal = spotPoint(me, spot), s = me.s, dy = goal.y - me.y, dist = Math.hypot(goal.x - me.x, dy);
   if (dist < 26 * s && dy > -12 * s && walkStyle(me.design) !== 'none') return 'hop';
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
   // Its own ways, except one that only goes down (the baby dragon fluttering) or up when it isn't going
@@ -445,7 +443,7 @@ function siteBeside(ledge, nearX, s, half, tall, prefer) {
     if (cx - half < geo.x1 + 2 || cx + half > geo.x2 - 2) continue;
     if (geo.y - tall < 4) continue;
     const clear = [-half + 2, 0, half - 2].every(dx => visibleOn(ledge, cx + dx, geo.y, s, wins) && visibleOn(ledge, cx + dx, geo.y - (tall * 3) / 5, s, wins));
-    if (clear) return { x: cx, y: geo.y, dx: cx - geo.x1, dir };
+    if (clear) return { x: cx, y: geo.y, dir };
   }
   return null;
 }
@@ -602,7 +600,7 @@ export async function wormholeTo(spot, g, fromLedge) {
   if (!here || !there) return jetpackTo(spot, g);     // no room for one: fly instead
   setShape(me, 'normal', 'front');
   const dir = here.dir, arm = dir > 0 ? 'R' : 'L', armKey = 'arm' + arm;
-  const hole = (site, ledge) => ({ kind: 'wormhole', owner: me, ledge, dx: site.dx, x: site.x, y: site.y, s, w, h, open: 0, disc: null, seed: rand(0, 99) });
+  const hole = (site, ledge) => ({ kind: 'wormhole', owner: me, ledge, dx: site.x - ledge.geom().x1, x: site.x, y: site.y, s, w, h, open: 0, disc: null, seed: rand(0, 99) });
   const entry = hole(here, fromLedge), exit = hole(there, baseOf(spot));
   // Out comes the disc, and it's thrown to where the wormhole goes.
   Object.assign(p, { holdArm: arm, hold: 'disc', [armKey]: 'hold', eyes: dir > 0 ? 'right' : 'left' });
