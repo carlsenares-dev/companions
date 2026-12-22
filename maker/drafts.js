@@ -1,0 +1,376 @@
+// The drawings somebody still works on, for the menu and the pixel editor: kept while they are colored, turned into a
+// companion with "Use it", discarded and brought back. No page in here. The host keeps their files (host.drafts,
+// runtime/README.md), maker/companions.js the companions.
+//
+//   const drafts = createDrafts({ host, made });               // made: createMade's
+//   const { source, name, from } = await drafts.open(id);      // from: 'draft' or 'companion'; or { refused: { code, text } }
+//   const answer = await drafts.keep(id, source, name);        // after every change, right away: it waits a moment itself
+//   const answer = await drafts.use(id, { design, source, name });
+//
+// A new one gets its id from newMadeId() (engine/made-file.js) and needs no open. Nothing is kept of it before its
+// first square is colored. Every answer says what became of the drawing:
+//   { id, became: 'kept' }                    the host has it (use: it's this companion now)
+//   { id, became: 'as-new', from, text }      it goes on under another id, with why in words: from here on, use that id
+//   { id, became: 'refused', refused: { code, text } }      it isn't kept yet. This page still has it and tries again
+//   { id, became: 'empty' }                   a new one with nothing in it: there is nothing to keep
+//   { id, became: 'discarded' }               it was discarded, or deleted with its companion, before it was sent
+//
+// Two things hold whatever happens. What was kept is never lost: a companion is saved and confirmed before its draft
+// goes, and nobody's work is written over. When somebody else has changed or deleted the same one meanwhile, this
+// drawing goes on as one of its own. And a companion changes by use() only.
+//
+// A draft has the id of its companion. `was` in its file is the mark of the companion's drawing when the work on it
+// began: use() changes the companion only if that is still how it looks.
+import { cleanName, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
+import { follow } from '../runtime/follow.js';
+import { STRINGS, t } from '../ui/strings.js';
+
+const WAIT = 800;                                              // ms: a change is sent this long after it at the latest
+const AGAIN = 5000;                                            // ms: and what was refused is tried again after this
+
+const marks = new WeakMap();                                   // (a source never changes: maker/source.js gives a new one)
+function mark(source) {
+  if (!marks.has(source)) marks.set(source, markOf(source));
+  return marks.get(source);
+}
+const isEmpty = source => ![source.front, source.side].some(view => view?.art?.some(row => /[^.]/.test(row)));
+
+// What didn't work, in words for a person: those for a drawing (ui/strings.js: made.draft.no.… or made.draft.use.…),
+// or else those for any companion (made.no.…).
+function refuse(code, otherwise = 'failed', words = 'made.draft.no.') {
+  const at = one => [words + one, `made.no.${one}`].find(key => Object.hasOwn(STRINGS, key)), c = at(code) ? code : otherwise;
+  return { refused: { code: c, text: t(at(c)) } };
+}
+
+export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
+  // id -> { rev, text, name, was, source, locked, problem }: the newest change of each, and its file, read (readDraft).
+  // text null: it's gone.
+  const files = new Map();
+  const left = new Set();                                      // the ids of files the host has left alone: locked, and never read
+  const listeners = new Set();
+  let problems = [], stopped = false;
+  const tell = (id, answer) => { for (const fn of [...listeners]) fn(id, answer); };
+
+  const store = follow(host.drafts, ({ id, rev, text }) => {
+    const read = text === null ? {} : readDraft(text);
+    files.set(id, { rev, text, ...read, locked: !!(read.locked || read.problem) });
+    left.delete(id);
+    tell(id);
+  });
+  const there = id => { const file = files.get(id); return file && file.text !== null && !file.problem ? file : null; };
+  const isLocked = id => left.has(id) || !!files.get(id)?.locked;
+  // Whether a draft says what its companion says already: nothing is lost with it.
+  function saysNothingNew(id, { source, name }) {
+    const now = made.drawing(id);
+    return !!(now?.source && source) && mark(now.source) === mark(source) && (name === null || name === now.name);
+  }
+  // Takes one like that away, unless somebody has changed it since. (When it can't be done, it's tried at the next start.)
+  const clear = id => store.ask(host.drafts.remove(id, files.get(id).rev)).catch(() => {});
+
+  const ready = (async () => {
+    await made.ready;
+    try {
+      const { problems: found = [] } = await store.ready;
+      for (const { id, problem } of found) if (id && problem !== 'damaged' && !files.has(id)) left.add(id);
+      problems = found.filter(({ id }) => !left.has(id));
+    } catch (error) { problems = [{ id: null, problem: 'unreadable', error }]; }
+    for (const id of files.keys()) if (there(id) && !isLocked(id) && saysNothingNew(id, there(id))) clear(id);
+  })();
+
+  // ---------- what this page works on ----------
+  // id -> { id, state, unsent, ... }. state { source, name }: how the drawing is on this page. unsent: the host hasn't
+  // confirmed that yet; the page still holds it.
+  //   base { rev, text }: what the next save builds on, which this page has read or written itself, never only heard of
+  //   was, called, named: for its file; what its companion is called; the name its file has when none is given
+  //   sending: the save under way, one at a time, of the state `sent`; soon: another one right after it; timer: when the
+  //   next one is due
+  //   retry: that is only because the last one was refused; waiting: who waits for an answer
+  //   tried: the texts that were sent and never confirmed; paused: nothing is sent while it's being taken away
+  const work = new Map();
+  const moved = new Map();                                     // id -> the one this page's drawing goes on under
+  const turns = new Map();                                     // id -> the last thing asked for it (inTurn)
+  function at(id) {
+    while (moved.has(id)) id = moved.get(id);
+    if (!work.has(id)) work.set(id, { id, state: null, unsent: false, base: null, sending: null, sent: null, soon: false, timer: null, retry: false, waiting: [], tried: new Set(), refused: null, paused: false });
+    return work.get(id);
+  }
+  // file: the draft this page has read. Without one it goes on from the companion, or it's new; a draft that is there
+  // all the same is somebody else's then (its number isn't 0, so the host refuses).
+  function begin(w, file = null) {
+    const now = made.drawing(w.id);
+    w.was = file ? file.was : now?.source ? mark(now.source) : null;
+    w.called = now?.name ?? null;
+    w.named = file?.name ?? null;
+    w.base = file ? { rev: file.rev, text: file.text } : { rev: there(w.id) ? 0 : files.get(w.id)?.rev ?? 0, text: null };
+  }
+  function move(w, id) {
+    moved.set(w.id, id);
+    work.delete(w.id);
+    // (What is asked for under the new id waits for what is under way under the old one.)
+    if (turns.has(w.id)) turns.set(id, turns.get(w.id));
+    w.id = id;
+    work.set(id, w);
+  }
+  const nameIn = (w, name) => (name === null ? w.named : name === w.called ? null : name);
+
+  // Asks the host to keep this text: { rev } when it does, else { code, now }.
+  async function put(id, text, on) {
+    if (isTooLong(text)) return { code: 'too-big' };
+    try { return { rev: (await store.ask(host.drafts.save(id, text, on))).rev }; } catch (error) {
+      if (!error?.code) console.error(error);
+      return error?.now?.text === text ? { rev: error.now.rev } : { code: error?.code, now: error?.now };   // (it's there: only the answer was lost)
+    }
+  }
+  const refused = (w, code) => ({ id: w.id, became: 'refused', ...refuse(code, 'not-saved') });
+
+  async function save(w, { source, name }) {
+    await ready;
+    if (!w.base) begin(w);
+    if (w.base.text === null && !made.drawing(w.id) && isEmpty(source)) return { id: w.id, became: 'empty' };
+    if (isLocked(w.id)) return asNew(w, source, name);
+    const text = writeDraft({ name: nameIn(w, name), was: w.was, source });
+    for (;;) {
+      if (text === w.base.text && files.get(w.id)?.rev === w.base.rev) return { id: w.id, became: 'kept', rev: w.base.rev };
+      const { rev, code, now } = await put(w.id, text, w.base.rev);
+      if (rev) {
+        w.base = { rev, text };
+        w.tried.clear();
+        return { id: w.id, became: 'kept', rev };
+      }
+      // What is there now is this page's own (an answer to it never came), or there is nothing, and what went had
+      // nothing to lose: this drawing goes on from there. Anything else is somebody's work.
+      const own = now?.rev > w.base.rev && (w.tried.has(now.text) || (now.text === null && (w.base.text === null || saysNothingNew(w.id, readDraft(w.base.text)))));
+      w.tried.add(text);
+      if (own) w.base = { rev: now.rev, text: now.text };
+      if (own && code === 'changed') continue;
+      return code === 'changed' || code === 'newer' ? asNew(w, source, name) : refused(w, code);
+    }
+  }
+  // The new id counts once the host has it. Until then everything is as before, and the next try begins again.
+  async function asNew(w, source, name) {
+    const id = newMadeId(), from = w.id, named = name ?? w.named ?? w.called, text = writeDraft({ name: named, was: null, source });
+    const { rev, code } = await put(id, text, 0);
+    if (!rev) return refused(w, code);
+    move(w, id);
+    Object.assign(w, { was: null, called: null, named, base: { rev, text } });
+    w.tried.clear();
+    return { id, became: 'as-new', from, rev, text: t('made.draft.keptAsNew') };
+  }
+
+  // Sends what is newest now, and once more when that has changed by then and it was asked for again.
+  function send(w) {
+    clearTimeout(w.timer);
+    w.timer = null;
+    if (w.sending) { w.soon ||= w.state !== w.sent; return w.sending; }
+    if (!w.unsent || w.paused || stopped) return Promise.resolve();
+    w.sending = (async () => {
+      do {
+        const state = w.sent = w.state, asked = w.waiting.splice(0);
+        w.soon = false;
+        const answer = await save(w, state).catch(error => { console.error(error); return refused(w, 'failed'); });
+        w.refused = answer.refused ?? null;
+        if (!w.refused && w.state === state) w.unsent = false;
+        for (const resolve of asked) resolve(answer);
+        tell(w.id, answer);
+      } while (w.soon && w.unsent && !w.paused);
+      w.sending = null;
+      if (w.unsent && !w.timer && !w.paused) later(w, w.refused ? again : wait);
+    })();
+    return w.sending;
+  }
+  function later(w, ms) {
+    clearTimeout(w.timer);
+    w.retry = ms === again;
+    w.timer = stopped ? null : setTimeout(send, ms, w);
+  }
+  function keep(id, source, name = null) {
+    const w = at(id);
+    w.state = { source, name: cleanName(name ?? '') || null };
+    w.unsent = true;
+    if (!w.timer || w.retry) later(w, wait);
+    return new Promise(resolve => w.waiting.push(resolve));
+  }
+  function goOn(w) {
+    w.paused = false;
+    if (w.unsent) later(w, wait);
+  }
+
+  // Everything else asked for one id happens one after the other, in the order it was asked for.
+  function inTurn(id, job) {
+    const turn = (turns.get(id) ?? ready).then(job).catch(error => { console.error(error); return { id, became: 'refused', ...refuse('failed') }; });
+    turns.set(id, turn);
+    turn.then(() => { if (turns.get(id) === turn) turns.delete(id); });
+    return turn;
+  }
+
+  const open = id => inTurn(id, async () => {
+    moved.delete(id);
+    if (there(id) && !isLocked(id) && !work.get(id)?.unsent && saysNothingNew(id, there(id))) await clear(id);
+    const held = work.get(id), file = there(id), now = made.drawing(id);
+    if (held?.unsent) return { source: held.state.source, name: held.state.name ?? held.named ?? held.called ?? null, from: 'draft' };
+    if (isLocked(id)) return refuse('locked');
+    if (!file) {
+      if (!now) return refuse('gone');
+      if (now.locked) return refuse('locked');
+      if (!now.source) return refuse('no-drawing');
+    }
+    work.delete(id);
+    begin(at(id), file);
+    return file ? { source: file.source, name: file.name ?? now?.name ?? null, from: 'draft' } : { source: now.source, name: now.name, from: 'companion' };
+  });
+
+  // ---------- Use it ----------
+  // In this order: the drawing is kept as it is now, the companion is saved and looked at, a new one goes on screen,
+  // and then the draft goes, if it's still the one from the beginning. Whatever fails, it stays.
+  function use(id, what) {
+    const w = at(id);
+    keep(id, what.source, what.name);                          // (right away: whatever is colored from here on is newer)
+    const { state } = w;
+    return inTurn(w.id, () => useNow(id, w, state, what));
+  }
+  async function useNow(id, w, state, { design, source }) {
+    await send(w);
+    if (w.refused) return refused(w, w.refused.code);
+    const draft = w.id, { rev, text } = w.base ?? {};
+    if (!text || work.get(draft) !== w) return refused(w, 'failed');   // (nothing was drawn, or it was discarded)
+    const its = mark(source), called = nameIn(w, state.name);
+    const isHere = one => { const now = made.drawing(one); return !!now?.source && mark(now.source) === its; };
+    // (The same drawing: a use that was stopped before its draft went.)
+    const fits = now => mark(now) === w.was || mark(now) === its;
+    let into = draft, done;
+    if (made.drawing(into)) done = await made.changeDrawn(into, { design, source, name: called }, fits);
+    else done = w.was === null ? await made.addDrawn(into, { design, source, name: called }) : refuse('gone');
+    // Somebody has changed or deleted it meanwhile, or did so right after: then it's a companion of its own.
+    if (['changed', 'gone', 'newer'].includes(done.refused?.code) || (done.id && !isHere(into))) {
+      into = newMadeId();
+      done = await made.addDrawn(into, { design, source, name: called ?? w.called });
+      if (done.id && !isHere(into)) done = refuse('gone');
+    }
+    if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', 'made.draft.use.') };
+
+    await w.sending;
+    w.paused = true;                                           // (what is colored from here on is a draft of the companion as it is now)
+    const last = there(draft);
+    let gone = null;
+    if (last?.rev === rev && mark(last.source) === its && done.onScreen !== false) {
+      gone = await store.ask(host.drafts.remove(draft, rev)).catch(() => null);
+    }
+    if (work.get(draft) === w) {
+      if (into !== draft) move(w, into);
+      if (into !== draft || gone) w.base = { rev: gone && into === draft ? gone.rev : 0, text: null };
+      Object.assign(w, { was: its, called: made.drawing(into)?.name ?? null, named: null, unsent: w.state !== state });
+    }
+    goOn(w);
+    const { onScreen, unsaved } = done;
+    return { id: into, became: into === id ? 'kept' : 'as-new', ...(into !== id && { from: id, text: t('made.draft.usedAsNew') }),
+      ...(onScreen !== undefined && { onScreen }), ...(unsaved && { unsaved }) };
+  }
+
+  // ---------- discarding, deleting, and undo ----------
+  const taken = new Map();                                     // id -> { by, file, held }: what discard or remove took away, for its undo
+  // Takes the draft away, with what this page holds of it. Resolves to null, or to the code for why not.
+  async function take(id, by) {
+    let w = work.get(id);
+    if (w) {
+      w.paused = true;
+      clearTimeout(w.timer);
+      w.timer = null;
+      await w.sending;
+      if (w.id !== id) {                                       // (it goes on as new since: what has this id is somebody else's)
+        goOn(w);
+        if (by === 'discard') return 'changed';
+        w = null;
+      }
+    }
+    const file = there(id), no = why => { if (w) goOn(w); return why; };
+    if (!file && !w?.unsent) return no('gone');
+    if (file) {
+      try { await store.ask(host.drafts.remove(id, by === 'discard' ? file.rev : undefined)); } catch (error) {
+        if (there(id)) return no(error?.code === 'newer' ? 'locked' : error?.code ?? 'failed');
+      }
+    }
+    if (w) {
+      work.delete(id);
+      for (const resolve of w.waiting.splice(0)) resolve({ id, became: 'discarded' });
+    }
+    taken.set(id, { by, file: !!file, held: w?.unsent ? w : null });
+    return null;
+  }
+  async function bringBack(id) {
+    const was = taken.get(id);
+    let back = false;
+    if (was.file && !there(id)) {
+      try { await store.ask(host.drafts.restore(id)); back = true; } catch (error) {
+        if (!there(id) && (error?.code !== 'not-found' || !was.held)) return error?.code === 'not-found' ? 'gone' : error?.code ?? 'failed';
+      }
+    }
+    taken.delete(id);
+    const w = was.held;
+    if (!w) return null;
+    const file = there(id);
+    if (back || !file) w.base = { rev: files.get(id)?.rev ?? 0, text: file?.text ?? null };
+    // (Another drawing was begun with this id since: then this one goes on beside it.)
+    if (work.get(id)?.unsent) Object.assign(w, { id: newMadeId(), was: null, named: w.state.name ?? w.named ?? w.called, called: null, base: { rev: 0, text: null } });
+    w.paused = false;
+    work.set(w.id, w);
+    send(w);
+    return null;
+  }
+
+  const discard = id => inTurn(id, async () => {
+    const why = isLocked(id) ? 'locked' : await take(id, 'discard');
+    return why ? refuse(why, 'not-deleted') : { id };
+  });
+  const undoDiscard = id => inTurn(id, async () => {
+    const why = taken.get(id)?.by === 'discard' ? await bringBack(id) : 'gone';
+    return why ? refuse(why, 'not-restored') : { id };
+  });
+  // A companion and its draft, for the menu's Delete and its undo (made.remove and made.restore). The draft goes first
+  // and comes first, so a stop in between leaves something that can be seen. A locked draft stays.
+  const remove = id => inTurn(id, async () => {
+    if (taken.get(id)?.by === 'remove') taken.delete(id);
+    const why = isLocked(id) ? 'gone' : await take(id, 'remove');
+    if (why && why !== 'gone') return refuse('not-deleted');
+    const answer = await made.remove(id);
+    if (answer.refused && !why) await bringBack(id);
+    return answer;
+  });
+  // draft: why the draft couldn't come back, when only that didn't work. Asked again, it's tried again.
+  const restore = id => inTurn(id, async () => {
+    const why = taken.get(id)?.by === 'remove' ? await bringBack(id) : null, answer = await made.restore(id);
+    return why && why !== 'gone' && answer.id ? { ...answer, draft: refuse(why, 'not-restored').refused } : answer;
+  });
+
+  // ---------- for the list ----------
+  // [{ id, name, new, locked, source }]. new: there is no companion yet. name null: it has none so far. source: for its
+  // picture, also of a drawing nothing can be built of yet; null when a locked one can't be shown.
+  function all() {
+    const list = new Map();
+    const add = (id, name, source, locked = false) => { const now = made.drawing(id); list.set(id, { id, name: name ?? now?.name ?? null, new: !now, locked, source }); };
+    for (const id of left) add(id, null, null, true);
+    for (const id of files.keys()) {
+      const file = there(id);
+      if (file && (file.locked || !saysNothingNew(id, file))) add(id, file.name, file.source, file.locked);
+    }
+    for (const [id, w] of work) if (w.unsent && !isLocked(id) && !(isEmpty(w.state.source) && !there(id))) add(id, w.state.name ?? w.named, w.state.source);
+    return [...list.values()];
+  }
+  // What this page holds and the host hasn't confirmed: changed, waiting, under way or refused. text: why, when it was refused.
+  const unsent = () => [...work.values()].filter(w => w.unsent).map(w => ({ id: w.id, text: w.refused?.text ?? null }));
+
+  return {
+    ready, open, keep, use, discard, undoDiscard, remove, restore, all, unsent,
+    // Sends all of that now, for a page that is hidden or closed. Resolves to what is unsent then. refused: false asks no
+    // more for what was refused before (that is tried again on its own).
+    async flush({ refused: also = true } = {}) {
+      await Promise.all([...work.values()].filter(w => w.unsent && (also || w.sending || !w.refused)).map(send));
+      return unsent();
+    },
+    // The ones left out, [{ id, problem, file }]: "damaged" (put aside), and with id null "unreadable": there was no list.
+    problems: () => [...problems, ...[...files].filter(([, { problem }]) => problem).map(([id, { problem }]) => ({ id, problem }))],
+    // fn(id, answer) hears of every change of a draft; answer as from keep, when it's about one this page has sent.
+    on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    // Nothing is sent or heard any more.
+    stop() { stopped = true; store.stop(); for (const w of work.values()) clearTimeout(w.timer); },
+  };
+}

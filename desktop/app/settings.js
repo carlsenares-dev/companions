@@ -16,12 +16,14 @@
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
+// Drawings somebody still works on are kept beside them (maker/drafts.js); no overlay ever hears of those.
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
 import { isMadeId } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
 import { languages } from './languages.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
@@ -84,8 +86,9 @@ const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: opt
 
 // ---------- a person's own companions, and who is on screen ----------
 const follow = followScreen(runtime, config.cast);
-const host = createMadeHost({ made: config.made, invoke, screen: follow, savesList: config.savesSettings !== false });
+const host = createMadeHost({ made: config.made, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
+const drawing = createDrafts({ host, made: making });
 const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
   addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)) };
 const names = new Map();                   // id -> its name, also of one that was deleted
@@ -94,7 +97,14 @@ function nameOf(id) {
   if (name) names.set(id, name);
   return names.get(id) ?? t('made.mySkin');
 }
-for (const what of ['change', 'useFile', 'remove', 'restore', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+// (A companion's draft goes and comes back with it.)
+for (const what of ['remove', 'restore']) made[what] = id => closing.track(nameOf(id), drawing[what](id));
+// What isn't kept yet of a drawing is asked for when the window closes (settled, below): not here, or one refused
+// save would be said twice.
+const drafts = { ...drawing };
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how));
+const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -254,19 +264,24 @@ const panel = mountSettings({ root: document.getElementById('panel'), runtime, s
   made, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, made };
+if (debug) window.__companions = { runtime, store, config, panel, made, drafts };
 
 // The access row draws its own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
 
-// The window is about to close (closing.js): everything changed here reaches the app first.
+// The window is about to close (closing.js): everything changed here reaches the app first. Drawings are sent right
+// away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
+  sendNow: () => { drawing.flush(); },
   async settled() {
-    const [unsent] = await Promise.all([store.allSent(), host.settled(), ...queues.values()]);
-    return unsent.length ? [t('closing.setting')] : [];
+    const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
+    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`)];
   },
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
+
+// A window that is hidden may be gone soon.
+document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });
 
 // Those that stopped on their overlay before this window was open.
 for (const { id, last } of config.failed ?? []) panel.stopped(id, { last });
@@ -294,7 +309,7 @@ onEvent = event => {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (['cast', 'madeSaved', 'madeRemoved'].includes(event.type)) host.hear(event);
+    } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') say('paused', pausedNotice(event.on));
     else if (event.type === 'closing') closing.close(event.ticket).catch(report);

@@ -108,6 +108,7 @@ export const STRINGS = {
   'made.openPage': 'Open its page',
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
+  'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.change': 'Change it',
   'made.name': 'Name',
@@ -151,6 +152,19 @@ export const STRINGS = {
   'made.no.not-deleted': 'It couldn’t be deleted. Try again.',
   'made.no.not-restored': 'It couldn’t be brought back. Try again.',
   'made.no.failed': 'That didn’t work. Try again.',
+  // The same for a drawing somebody still works on (maker/drafts.js): it isn't a companion yet, or its companion
+  // still looks as before. (What isn't here is said as above.)
+  'made.draft.keptAsNew': 'It was changed or deleted in another window meanwhile. Your drawing goes on as one of its own.',
+  'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so your drawing is a companion of its own now.',
+  'made.draft.no.locked': 'This drawing can’t be opened with this version of the app. Update the app to go on with it.',
+  'made.draft.no.no-drawing': 'This one wasn’t colored here, so there’s no drawing of it to change.',
+  'made.draft.no.too-big': 'This drawing is too big to be saved. Make it smaller, or take away some of what you added last.',
+  'made.draft.no.too-many': 'You have 50 unfinished drawings, and that’s the most. Use or discard another one, then this one is saved.',
+  'made.draft.no.write-failed': 'It couldn’t be saved. Make sure there’s room on this computer, and leave this window open until then.',
+  'made.draft.no.not-saved': 'It couldn’t be saved yet. Leave this window open: it’s tried again.',
+  // … and for turning it into a companion.
+  'made.draft.use.not-shown': 'This drawing couldn’t be brought on screen. It’s saved: change it, then try again.',
+  'made.draft.use.half': 'This drawing couldn’t be brought on screen, and the old look couldn’t be saved again. The drawing is saved: change it, then try again.',
 
   // its actions
   'group.travel': 'Getting around',

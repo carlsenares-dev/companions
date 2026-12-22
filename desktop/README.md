@@ -87,6 +87,11 @@ Only native code reads and writes there, and it doesn't look into a design: the 
   file was damaged or taken away while the app ran, the text the app has in memory goes there.
   Files with other names are never touched.
 
+**Drawings somebody still works on** are kept the same way in `made/drafts/`, deleted ones in
+`made/drafts/deleted/` (`src-tauri/src/drafts.rs`; both folders' rules are in `src-tauri/src/kept.rs`). A
+draft has the id of its companion. The limits are the same and count apart: 50 drafts beside 50 companions.
+Neither waits for the other. A draft with a field this version doesn't know is one from a newer version.
+
 Known limits of what is kept:
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
@@ -130,9 +135,9 @@ Known limits of what is kept:
   (the tray icon, launching the app again, or a click on a companion), destroyed when closed.
 - **Closing the settings window** loses nothing without saying so (`app/closing.js`, `panel.rs`):
   1. The app sends `closing { ticket }` and waits for a second.
-  2. The page takes over what is typed or picked but not sent yet (a name in its field), takes no more
-     changes, and waits for every request on its way: settings, companions, files still opening. It gives
-     that 0.7 seconds.
+  2. The page takes over what is typed or picked but not sent yet (a name in its field), sends every drawing
+     that isn't kept yet, takes no more changes, and waits for every request on its way: settings, companions,
+     drawings, files still opening. It gives that 0.7 seconds.
   3. It answers `settings_sent { ticket, stay }`. With `stay: false` everything is in the app, and the
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again.
@@ -145,8 +150,8 @@ Known limits of what is kept:
   stays, or opens again once it is gone if it was too late for that.
 
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
-  then. After that Quit waits for a made companion that is still being saved, deleted or brought back, and
-  for the settings. All of this together takes 2 seconds at most, counted from when Quit was asked for
+  then. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
+  brought back, and for the settings. All of this together takes 2 seconds at most, counted from when Quit was asked for
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. An update that is waiting
   is installed after that and takes its own time.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
@@ -176,6 +181,11 @@ Known limits of what is kept:
     when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
     isn't held any more (`set_capture` with its id). Whatever is asked for a companion waits until its
     last change is there; pausing and the windows' places never wait.
+- **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
+  of them, and nothing about them changes who is on screen or what they look like. The commands are
+  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: whatever its number is) and
+  `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -934,13 +944,16 @@ every job passed or had nothing to test (`tools/ci.mjs`), so that one name can b
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
   before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
-  together, the settings window with two overlays, against `tests/fake-app.mjs`.
+  together, the settings window with two overlays, against `tests/fake-app.mjs`, and `tests/drafts.test.mjs`
+  the drawings somebody still works on.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
-- `src-tauri/src/made.rs`: the made companions: their folder, its rules, and the commands (tested).
+- `src-tauri/src/kept.rs`: a folder of files with numbers for their changes, its rules and limits.
+  `src-tauri/src/made.rs`: the made companions kept in one, and their commands (tested).
+  `src-tauri/src/drafts.rs`: the drawings somebody still works on, the same (tested).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart

@@ -11,6 +11,7 @@ import { createBrowserInput } from '../runtime/input.js';
 import { createStorage } from '../runtime/storage.js';
 import { isMadeId } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
 import { takeDrops } from '../ui/files.js';
 import { mountSettings } from '../ui/panel.js';
 import { t } from '../ui/strings.js';
@@ -94,8 +95,11 @@ on(document, 'keydown', e => {
 
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
 // takes the files that are dropped.
-const made = createMade({ runtime, host: kept });
+const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
+const made = { ...making, remove: drafts.remove, restore: drafts.restore };   // (a companion's draft goes and comes back with it)
 await made.ready;
+on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); });
+on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
 const panel = mountSettings({ root: $('settings'), runtime, made, dropOn: document.documentElement,
@@ -141,10 +145,10 @@ runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
 runtime.start();
 
 // A handle for poking at the preview from the console.
-window.__companion = { runtime, panel, made, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
+window.__companion = { runtime, panel, made, drafts, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
   run, runPair, runGroup, startParty, startDuel, turnEvil, setOnScreen, state, showMe: runtime.showMe };
 runtime.on('destroy', () => {
-  hostEvents.abort(); world.writing.destroy();
+  hostEvents.abort(); world.writing.destroy(); drafts.stop();
   chatOpen = false; chatbar.classList.remove('open');
   delete window.__companion;
 });

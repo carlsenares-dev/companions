@@ -245,6 +245,18 @@ Known limits of the preview, when it is open in two tabs:
 - When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
 - A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
 
+**Drawings somebody still works on.** `host.drafts` has the same functions once more for these files
+(`writeDraft` and `readDraft` in `engine/made-file.js`), without `setOnScreen`: a draft is never on screen and
+changes no companion. Its id is that of the companion it's for. `maker/drafts.js` uses it; a runtime never
+does. What is different:
+- Its `rev`s are a count of their own, and neither store waits for the other.
+- `remove(id, on)`: with `on`, only if that is still the newest, else refused with `changed`.
+- `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
+  under the name `file`. Any other was left as it is, and nothing is saved under its id.
+- The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host
+  doesn't know counts as a newer version's: `newer` refuses to save over it, delete it or bring it back.
+- Both stores count the bytes of the text as UTF-8 (256 KiB), and 50 files each.
+
 `node --test tools/made-orders.test.mjs` feeds it every order and every repeat of list, event and answer, and
 `tools/made-contract-outside.test.mjs` plays random ones with several pages on each host (`MADE_RUNS=1000` for more).
 

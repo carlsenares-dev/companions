@@ -1,19 +1,26 @@
-// The file of a made companion: one a person made, not one of the repo's. The only place that knows its
-// text, its id and its name, and that decides what may be in it. Pure: nothing from Node or the browser.
+// The file of a made companion: one a person made, not one of the repo's; and at the end that of a draft, a
+// drawing somebody still works on. The only place that knows their text, their id and their name, and that
+// decides what may be in them. Pure: nothing from Node or the browser.
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "source": { ... } }
 //
+// There are two kinds. One made from a player skin has "plan": "player" in its design; one that was drawn
+// has no plan.
+//
 // `design` is what runs, without what its plan adds: applyPlan (plans.js) comes after the check here,
-// never before. `source` is what it was made from (maker/skin/index.js), to change it later; a design
-// runs without one.
+// never before. `source` is what it was made from, to change it later: a skin (maker/skin/index.js) or a
+// drawing (made-source.js), its "plan" says which. A design runs without one.
 //
 // The file lies where anything on the computer can change it, so nothing in it is believed: what comes
-// out is new, built field by field from what the skin import can write (maker/plans/player.js).
+// out is new, built field by field, for a skin from what its import can write (maker/plans/player.js), for
+// a drawing from what the engine can draw (design-check.js).
 
+import { cleanDesign } from './design-check.js';
+import { cleanSource } from './made-source.js';
 import { PLANS } from './plans.js';
 
 const FORMAT = 'companion', VERSION = 1;
-const MAX_FILE = 256 * 1024;            // a longer text isn't read
+export const MAX_FILE = 256 * 1024;     // a longer text isn't read, and hosts keep none with more bytes (isTooLong)
 const GROUP = 'Yours';                  // where the menu lists every made companion
 // The newest import this version knows ("by" in a source): SKIN_BY in maker/skin/index.js.
 const SOURCE_BY = 1;
@@ -41,12 +48,13 @@ export function writeMade({ design, source = null }) {
 // text: the file's. Never throws. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
-//   "refused"  its design isn't one the import makes, or not the one it should be
+//   "refused"  its design isn't one that can be made, or not the one it should be
 // Options:
 //   id      the id the file is kept under: the design has to have it
 //   source  true: also give the source. It's null when there is none, or none this version can use
 // `locked: true` beside a design: the file has something that would be lost by writing it again, from a
-// newer version or not readable. The companion runs, but nothing may write over its file.
+// newer version or not readable. The companion runs, but nothing may write over its file. (A skin's design
+// with something unknown is refused, a drawn one runs without it.)
 export function readMade(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || text.length > MAX_FILE) return { problem: 'damaged' };
   let file;
@@ -54,12 +62,21 @@ export function readMade(text, { id, source: wanted = false } = {}) {
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
   if (file.version !== VERSION) return { problem: Number.isInteger(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
-  const design = checkPlayer(file.design);
-  if (!design || (id !== undefined && design.id !== id)) return { problem: 'refused' };
-  const source = checkSource(file.source);
-  const whole = hasOnly(file, ['format', 'version', 'design'], ['source'])
-    && (file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)));
-  return { design, source: wanted ? source : null, ...(!whole && { locked: true }) };
+  const read = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  if (!read || (id !== undefined && read.design.id !== id)) return { problem: 'refused' };
+  const whole = read.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
+  return { design: read.design, source: wanted ? read.source : null, ...(!whole && { locked: true }) };
+}
+
+// Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
+function readSkin(file) {
+  const design = checkPlayer(file.design), source = checkSource(file.source);
+  return design && { design, source, whole: file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)) };
+}
+// A source from a later version ("by") is null here: nothing can be changed then, and the file stays as it is.
+function readDrawn(file) {
+  const drawn = checkDrawn(file.design), source = cleanSource(file.source);
+  return drawn && { design: drawn.design, source, whole: !drawn.left && (file.source == null || same(source, file.source)) };
 }
 
 // What a player skin's companion was made from, as openSkin gave it: a new object with the fields known
@@ -105,6 +122,16 @@ export function checkPlayer(design) {
   const { id, name, group = GROUP, plan } = design;   // (the import gives no group: all of them are in this one)
   if (!isMadeId(id) || !name || cleanName(name) !== name || group !== GROUP || plan !== 'player') return null;
   try { return { id, name, group, plan, body: checkBody(design.body, PLANS.player.body) }; } catch { return null; }
+}
+
+// The same for one that was drawn: { design, left }, or null. The check of designs (cleanDesign) leaves out
+// what it doesn't know or can't be right; left says that it did.
+function checkDrawn({ id, group = GROUP, ...design }) {
+  if (!isMadeId(id) || group !== GROUP) return null;
+  try {
+    const { design: { name, ...checked }, notes } = cleanDesign(design, { made: true });
+    return { design: { id, name, group, ...checked }, left: notes.length > 0 };
+  } catch { return null; }
 }
 
 // body: the design's; plan: the measures it has to have. Throws at the first thing that isn't right.
@@ -217,6 +244,7 @@ function checkBody(body, plan) {
 }
 
 // ---------- its id ----------
+// (A draft has the id of its companion, or the one its companion is going to have.)
 
 const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 export const isMadeId = id => typeof id === 'string' && /^my-[a-z0-9]{12}$/.test(id);
@@ -259,3 +287,54 @@ export function cleanName(text) {
   } while (name !== before);   // (what is left can have come together anew; it only gets shorter)
   return SHOWS.test(name) ? name : '';
 }
+
+// ---------- a draft ----------
+//
+//   { "format": "companion-draft", "version": 1, "name": text or null, "was": text or null, "source": { ... } }
+//
+// A drawing somebody still works on (made-source.js), kept apart from its companion: it has no design, and it can be
+// anything between an empty grid and a finished one. name null: it's called what its companion is called. was: the
+// mark (markOf) of the companion's source when the work on it began, null for a companion that is still to come.
+const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
+
+// How long a text is counts in bytes, as in the app (src-tauri/src/kept.rs), not in letters.
+const bytes = new TextEncoder();
+export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytes.encode(text).length > MAX_FILE);
+
+// The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
+export function writeDraft({ name = null, was = null, source }) {
+  return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
+}
+
+// text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
+// { name, was, source }. With locked: true it says more than this version knows (a newer version wrote it, or
+// something in it would be lost by writing it again): source is then what can still be shown of it, or null, and
+// nothing may write over the file or take it away.
+export function readDraft(text) {
+  if (typeof text !== 'string') return { problem: 'damaged' };
+  const closed = { name: null, was: null, source: null, locked: true };
+  if (isTooLong(text)) return closed;
+  let file;
+  try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
+  if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
+  if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
+  if (!isObject(file.source)) return { problem: 'damaged' };
+  const { name = null, was = null } = file, source = cleanSource(file.source);
+  const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
+    && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
+  return whole ? { name, was, source } : { ...closed, name: cleanName(name) || null, source };
+}
+
+// A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
+// restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)
+export function markOf(source) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (const byte of bytes.encode(JSON.stringify(inOrder(source)))) {
+    a = Math.imul(a ^ byte, 2654435761);
+    b = Math.imul(b ^ byte, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const isMark = text => typeof text === 'string' && /^[a-z0-9]{1,16}$/.test(text);

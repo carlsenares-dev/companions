@@ -1,6 +1,6 @@
 # maker
 
-Makes companions out of what a person brings. So far that is a player skin, the 64 x 64 PNG block games use for a player's looks: one file in, one companion out, nothing to mark or set. Everything runs in the page; the file never leaves it. Plain modules without dependencies, the same in Node and in every browser.
+Makes companions out of what a person brings: a player skin, the 64 x 64 PNG block games use for a player's looks (one file in, one companion out, nothing to mark or set), or a drawing of their own in the pixel editor. The editor's screen isn't here yet, only everything under it. Everything runs in the page; nothing leaves it. Plain modules without dependencies, the same in Node and in every browser.
 
 | File | What it does |
 |---|---|
@@ -10,7 +10,11 @@ Makes companions out of what a person brings. So far that is a player skin, the 
 | `skin/read.js` | `normalize` brings a picture to 64 wide, `looksLikeSkin` says whether it is a skin at all (which places it looks at and the limits are written there), `readSkin` gives the figure's parts and finds the eyes |
 | `plans/player.js` | `build`: the parts as a design with `"plan": "player"` |
 | `shades.js` | comparing colors and merging those that look alike |
+| `source.js` | a drawing in the pixel editor (its source), every change to it, undo; what a source is and its check are in [`engine/made-source.js`](../engine/made-source.js) |
+| `guess.js` | finds eyes from one tap, legs, arms, hanging parts and where a hat sits; says how often it's right |
+| `plans/free.js` | `build`: a drawing as a design |
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
+| `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
 
 ## Opening a skin
 
@@ -34,13 +38,34 @@ else {
 - `result.source` is what to keep with the companion: `{ plan, by, skin, eyes, arms }`, `skin` the picture at 64 wide as a PNG in base64. The design is made from exactly the pixels in it, so `openSkin(skinBytes(source), { eyes: source.eyes, arms: source.arms, confirmed: true })` gives the same design again.
 - `result.notes`: `eyes` is `"found"`, `"unsure"` (show the person where they are and let them correct it) or `"none"`; `patch` where they are; `arms`; `old` for the 64 x 32 layout; `creature` for one that is one color all over; `colors` and `kept`.
 
+## A drawing
+
+```js
+import { createHistory, emptySource, paint, setPart } from './maker/source.js';
+import { eyeAt, foundAgain } from './maker/guess.js';
+import { build } from './maker/plans/free.js';
+
+const history = createHistory(emptySource('legs', 16, 16));
+const change = next => history.push(foundAgain(next, 'front', history.now()));   // after each stroke
+change(paint(history.now(), 'front', [[4, 3], [11, 3]], '#1b2a40'));
+const eye = eyeAt(history.now().front.art, [4, 3]);                              // a tap on an eye: { box, twin, sure }
+change(setPart(history.now(), 'front', 'eyes', { how: 'painted', boxes: [eye.box, eye.twin].filter(Boolean) }));
+const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' });
+```
+
+- A source never changes: every function gives a new one, or the same object when there is nothing to do or it can't be done. `cleanSource(json)` gives one from anywhere, or `null`.
+- What a person painted is never changed. Its limbs and eyes are painted into `art`; the parts only say where they are: `"auto"` (found, and looked for again after a stroke: `foundAgain`), `"painted"` (marked by the person), `"added"` (not in the drawing, in the engine's own fields) or `"none"`.
+- `build` always answers for a source that `cleanSource` gave: with a design that `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)) gives back unchanged, or with a `problem`. The codes in `problem` and `notes`, and what `parts` has for the outlines, are at the top of `plans/free.js`.
+- Five whole drawings are in [`tools/maker/`](../tools/maker), with a companion's file as the first version wrote it (`saved-free-1.json`): it always has to open and build the same design.
+
 ## Keeping it
 
 [`engine/made-file.js`](../engine/made-file.js) has the file of a made companion: `{ "format": "companion", "version": 1, "design", "source" }`, one JSON text.
 
 - `writeMade({ design, source })` gives the text. The same companion always gives the same text, and the design's part of it stays the same whatever changes in the source.
 - `readMade(text, { id, source: true })` never throws. It gives `{ design, source }`, or `{ problem }`: `"damaged"` (not such a file), `"newer"` (from a later version) or `"refused"` (a design this app doesn't make, or not the one with this `id`). `source` is `null` when there is none, when it can't be used, and when it wasn't asked for. `locked: true` beside a design means that the file has something this version would lose by writing it again: the companion runs, but its file has to stay as it is.
-- A design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused.
+- A skin's design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused.
+- One that was drawn has no `"plan"` in its design and `"plan": "free"` in its source. Its design goes through `cleanDesign`, its source through `cleanSource`. What this version doesn't know in either is left out, the companion runs, and the file is `locked`.
 - `newMadeId()` and `cleanName(text)` make its id and its name: at most 24 characters as a person counts them, nothing invisible, `""` when nothing is left.
 
 ## Making, changing and deleting them
@@ -54,9 +79,31 @@ const answer = await made.addSkin(bytes, 'nova.png');    // { id, onScreen }, { 
 
 - `addSkin(bytes, fileName, { confirmed })` opens the file, shows the companion, has it kept and puts it on screen, in this order. What can't be shown or kept leaves nothing behind. `onScreen: false`: it's there, but putting it on screen failed. `unsaved: true` beside `onScreen: true`: it's on screen, but the host couldn't save that.
 - `change(id, { name, eyes, arms })` and `useFile(id, bytes, { confirmed })` give `{ id }` or the same answers. The new file is kept first, then shown; if it can't be shown, the old one is kept again, unless somebody has changed it since. When somebody else changed it before it was kept, the same change is made once more on what is kept by then. `{ refused, kept: 'new' }`: that failed too.
+  One that was drawn has no skin: `change` takes only a name for it, and `useFile` refuses.
 - `remove(id)`, `restore(id)` (as it was when it was deleted, on screen if it was) and `setOnScreen(id, on)`.
 - `get(id)`: `{ source, notes, locked }`. `notes` is what `openSkin` found, null until its picture was looked at again after a start (`on(fn)` hears of it). `locked`: its file is from a newer version, so `change` and `useFile` refuse. `isMade(id)`, `problems()`, `ready` and `maxBytes` (more of a file needn't be read).
 - Everything for one companion happens in the order it was asked for, and nothing is kept for one after its `remove` until its `restore`. `text` in a refusal is a sentence from `ui/strings.js` (`made.no.<code>`) that says what to do.
+
+## Drawings somebody still works on
+
+[`drafts.js`](drafts.js) keeps them while they are colored and makes them companions. No page in it either.
+
+```js
+const drafts = createDrafts({ host, made });             // made: createMade's; host.drafts keeps the files
+const { source, name, from } = await drafts.open(id);    // from: 'draft' or 'companion'; or { refused: { code, text } }
+drafts.keep(id, source, name).then(({ id, became }) => …);   // after every change, right away
+const answer = await drafts.use(id, { design, source, name });   // "Use it"
+```
+
+Nothing that was confirmed as kept is lost, and a companion changes only by `use`.
+
+- **The file**: `{ "format": "companion-draft", "version": 1, "name", "was", "source" }`, one JSON text (`writeDraft`, `readDraft`). `name` is null while it's called what its companion is called. `was` is null for a new one, else the mark (`markOf`) of the companion's drawing when the work on it began. A draft can be unfinished or empty, and needs no design. One with anything in it that this version doesn't know is `locked`: listed, never opened, written over or deleted.
+- **`keep`** sends the newest state 0.8 seconds after a change at the latest, one save at a time. A new drawing (its id is from `newMadeId()`) is first kept when a square is colored. `became` in the answer: `'kept'`; `'as-new'` with the new `id` (somebody else has changed, used or deleted the same draft since: this one goes on beside it, and `text` says so); `'refused'` with `refused: { code, text }` (the last kept state stays, this page holds the newer one and tries again every 5 seconds); `'empty'`; `'discarded'`.
+- **`use`** keeps the drawing as it is now, saves the companion and looks whether that is what is kept, puts a new one on screen (one that is off stays off), and only then takes the draft away. Whatever fails, the draft stays. When the companion doesn't look any more as it did when the work began, or is gone, it becomes one of its own (`'as-new'`). A draft that says what its companion says goes away at the next start.
+- `discard(id)` and `undoDiscard(id)`; `remove(id)` and `restore(id)` for a companion with its draft, the draft first each time. They answer `{ id }` or `{ refused }`, the last two like `createMade`'s. `restore` has `draft: { code, text }` when only the draft couldn't come back.
+- `all()`: `[{ id, name, new, locked, source }]` for a list, `on(fn)` for its changes, `problems()`, `ready`. `unsent()` is what this page holds and the host hasn't confirmed, and `flush()` sends it now: for a page that is hidden or closed.
+
+Known limits: a browser tab that is closed within 0.8 seconds of the last stroke can lose that stroke, since the browser doesn't wait for its storage (the desktop app's window does). A drawing that goes on as one of its own exists twice until one is discarded.
 
 ## Its own PNG reader, and the tests
 
@@ -70,6 +117,9 @@ To look at a skin as a companion: `node tools/skin-to-design.mjs skin.png`, then
 
 ```sh
 node --test --test-concurrency=2 tools/skin-to-design.test.mjs tools/skin-outside.test.mjs tools/plans.test.mjs tools/made-file.test.mjs tools/made-companions.test.mjs tools/made-orders.test.mjs tools/made-menu.test.mjs
+node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
+node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance (long)
+node tools/lib/painted-companions.mjs -v                   # how often the guesses are right, and where they're wrong
 node tools/check-skin-decode.mjs    # the same pixels in Chrome, WebKit (on a Mac) and Node
 ```
 

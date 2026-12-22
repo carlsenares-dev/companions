@@ -6,8 +6,10 @@
 
 mod autostart;
 mod cast;
+mod drafts;
 mod geometry;
 mod identity;
+mod kept;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -29,6 +31,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, RunEvent};
 
+use crate::drafts::Drafts;
 use crate::identity::Identity;
 use crate::made::Made;
 use crate::overlay::Overlays;
@@ -139,6 +142,9 @@ pub fn run() {
             made::made_save,
             made::made_delete,
             made::made_restore,
+            drafts::draft_save,
+            drafts::draft_delete,
+            drafts::draft_restore,
             panel::settings_attach,
             panel::settings_sent,
             panel::set_on_screen,
@@ -170,7 +176,8 @@ pub fn run() {
             let dir = config_dir(handle);
             let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
             // The made companions are known before who is on screen is restored.
-            let made = Made::open(&dir, report);
+            let made = Made::open(&dir, Arc::clone(&report));
+            let drafts = Drafts::open(&dir, report);
             made.clear_settings(&opened.settings);
             let ours = companions(handle);
             let known = made.known(ours.as_deref());
@@ -186,6 +193,7 @@ pub fn run() {
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
             app.manage(opened.settings);
             app.manage(made);
+            app.manage(drafts);
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
@@ -236,8 +244,8 @@ pub fn run() {
     });
 }
 
-/// The app may end now: writes the settings, and waits for a made companion that is still being saved, deleted
-/// or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
+/// The app may end now: writes the settings, and waits for a made companion or a draft that is still being saved,
+/// deleted or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
 pub(crate) fn save_all(app: &AppHandle) {
     save_with(app, |settings| {
         let _ = settings.flush(); // (what goes wrong is logged there)
@@ -249,6 +257,10 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
     let saving = app.clone();
     let save = move || {
         write_all(saving.try_state::<Settings>().as_deref(), saving.try_state::<Made>().as_deref(), write);
+        // Last: a draft that hangs keeps neither the settings nor a companion waiting.
+        if let Some(drafts) = saving.try_state::<Drafts>() {
+            drafts.finish();
+        }
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
         Ok(true) => {}
