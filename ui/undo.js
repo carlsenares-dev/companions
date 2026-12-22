@@ -1,50 +1,62 @@
-// Undo for a change of many things at once: a button beside the one that made the change, for a few
-// seconds or until the next change. There is one at a time, and screen readers hear of it.
+// Undo for what was just done: a button beside the one that made a change of many things at once, or in the place
+// of something that was deleted. It stays for a few seconds, and screen readers hear of it.
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
 
 const STAYS = 10000;   // ms; longer while the pointer or the keyboard's focus is on it
+const NEXT = 'undo';   // the key (data-focus) of the one that goes at the next change
 
 // container: the menu; redraw(): draws the page again (its buttons ask for theirs with `beside`).
 export function createUndo({ container, redraw }) {
-  let last = null, timer = 0;   // last: { from, back }
+  const offers = new Map();   // from -> { key, back, timer }
   const said = h('div', { class: 'said', role: 'status' });
   container.append(said);
   const say = text => said.replaceChildren(h('span', {}, text));   // (a new element, so the same words are read again)
   const find = key => container.querySelector(`[data-focus="${CSS.escape(key)}"]`);
-  const focused = () => { const button = find('undo'); return button !== null && button === container.getRootNode().activeElement; };
+  const focused = key => { const button = find(key); return button !== null && button === container.getRootNode().activeElement; };
 
   // The keyboard's focus goes back to the button that made the change.
-  function clear() {
-    if (!last) return;
-    clearTimeout(timer);
-    if (focused()) find(last.from)?.focus({ preventScroll: true });
-    last = null;
+  function end(from) {
+    const offer = offers.get(from);
+    if (!offer) return;
+    clearTimeout(offer.timer);
+    if (focused(offer.key)) find(from)?.focus({ preventScroll: true });
+    offers.delete(from);
     redraw();
   }
-  function wait() {
-    timer = setTimeout(() => (focused() || find('undo')?.matches(':hover') ? wait() : clear()), STAYS);
+  function wait(from) {
+    const offer = offers.get(from);
+    offer.timer = setTimeout(() => (focused(offer.key) || find(offer.key)?.matches(':hover') ? wait(from) : end(from)), STAYS);
+  }
+  // At the next change.
+  function clear() {
+    for (const [from, { key }] of [...offers]) if (key === NEXT) end(from);
   }
   return {
+    say,                         // (for whatever else has to be heard)
     clear,
     // After a change: `from` is the key (data-focus) of the button that made it, `what` says what it
-    // did, back() puts things as they were, or returns false when it can't any more.
-    offer(from, what, back) {
-      clear();
-      last = { from, back };
-      wait();
+    // did, back() puts things as they were, or returns false when it can't any more (or promises to).
+    // There is one at a time, until the next change. One with a `key` of its own has its own place and only goes
+    // with its time, whatever else changes or can be undone.
+    offer(from, what, back, { key = NEXT } = {}) {
+      if (key === NEXT) clear();
+      end(from);
+      offers.set(from, { key, back });
+      wait(from);
       say(t('undoReady', { what }));
       redraw();
     },
     // The button, for whoever draws one of these buttons; null while there is nothing of theirs to undo.
     beside(...keys) {
-      if (!keys.includes(last?.from)) return null;
-      return h('button', { type: 'button', class: 'undo', 'data-focus': 'undo', onclick: () => {
-        const { back } = last;
-        clear();
-        if (back()) say(t('undone'));
+      const from = keys.find(key => offers.has(key));
+      if (from === undefined) return null;
+      const { key, back } = offers.get(from);
+      return h('button', { type: 'button', class: 'undo', 'data-focus': key, onclick: () => {
+        end(from);
+        Promise.resolve(back()).then(done => { if (done) say(t('undone')); }, e => console.error(e));
       } }, icon('undo'), t('undo'));
     },
-    destroy: () => clearTimeout(timer),
+    destroy: () => { for (const { timer } of offers.values()) clearTimeout(timer); },
   };
 }

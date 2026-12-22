@@ -33,7 +33,8 @@ const names = () => changes.filter(c => c.type !== 'showMe').map(c => [c.type, c
 async function check(what, expected, act, seen = () => true, errors = 0) {
   changes.length = reported.length = 0;
   let threw = null, sees = null;
-  try { await act(); await pause(200); sees = seen(); } catch (e) { threw = e.message; }
+  // (What it should say comes when it comes, on a slow computer later. Then a moment more, for what it shouldn't.)
+  try { await act(); await until(() => names() === expected); await pause(200); sees = seen(); } catch (e) { threw = e.message; }
   const heard = names(), goesOn = await bitGoesOn();
   results.push({ what, ok: !threw && !!sees && heard === expected && goesOn && reported.length === errors && !uncaught.length,
     heard, threw, sees, bit: goesOn, reported: reported.length, uncaught: uncaught.splice(0) });

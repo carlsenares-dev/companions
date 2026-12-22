@@ -4,7 +4,7 @@
 // fits; the chosen one's name stands under the row's name.
 import { possible, can } from '../engine/catalog.js';
 import { SKINS, skinsFor, lookFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { settingsOf } from '../engine/settings.js';
 import { t } from './strings.js';
@@ -26,7 +26,7 @@ export function looksCard(ctx, me) {
   const keys = skinsFor(design), shared = keys.filter(k => SKINS[k]), own = keys.filter(k => !SKINS[k]);
   const wears = design.outfits || [];
   const hats = wears.includes('head') ? Object.keys(OUTFITS.head).filter(k => k !== 'none') : [];
-  const clothes = wears.includes('body') ? Object.keys(OUTFITS.body).filter(k => k !== 'none') : [];
+  const clothes = wears.includes('body') ? Object.keys(wardrobe(design, 'body')).filter(k => k !== 'none') : [];
   const original = lookFor(design, 'original');
   // Its own skins, hats and clothes, drawn at one scale for the whole companion, so they compare.
   const pics = {
@@ -54,9 +54,9 @@ export function looksCard(ctx, me) {
   const hatRow = hats.length ? row(t('hat'), hat === 'none' ? t('nothing') : hatName(hat),
     strip(t('hat'), chip(t('nothing'), null, hat === 'none', () => ctx.setCompanion({ outfit: { head: 'none' } }), 'hat:none'),
       hats.map((key, i) => chip(hatName(key), pics.hats[i], hat === key, () => ctx.setCompanion({ outfit: { head: key } }), `hat:${key}`)))) : null;
-  const clothesRow = clothes.length ? row(t('clothes'), body === 'none' ? t('nothing') : clothesName(body),
+  const clothesRow = clothes.length ? row(t('clothes'), body === 'none' ? t('nothing') : clothesName(body, design),
     strip(t('clothes'), chip(t('nothing'), null, body === 'none', () => ctx.setCompanion({ outfit: { body: 'none' } }), 'clothes:none'),
-      clothes.map((key, i) => chip(clothesName(key), pics.clothes[i], body === key, () => ctx.setCompanion({ outfit: { body: key } }), `clothes:${key}`)))) : null;
+      clothes.map((key, i) => chip(clothesName(key, design), pics.clothes[i], body === key, () => ctx.setCompanion({ outfit: { body: key } }), `clothes:${key}`)))) : null;
 
   // The parachute, only while it uses one (Getting around › Parachute).
   let chuteRow = null;

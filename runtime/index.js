@@ -1,7 +1,7 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
 import { env, clamp, rand, pick, weighted, Cancelled, frame, startRun, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { wardrobe } from '../engine/outfits.js';
 import { cast, makeCompanion, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, landsOn, clearsTop, heightOf, marginOn, applyRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { pace, ACTIVITY, GATHERINGS, gatherings, activity, keepsStill } from '../engine/activity.js';
 import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
@@ -107,7 +107,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const slot of ['head', 'body']) {
         const key = page.outfit?.[slot];
         if (key === undefined) continue;
-        if (design.outfits?.includes(slot) && Object.hasOwn(OUTFITS[slot], key)) defaults.outfit[slot] = key;
+        if (design.outfits?.includes(slot) && Object.hasOwn(wardrobe(design, slot), key)) defaults.outfit[slot] = key;
         else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
       }
       applySettings(me, loadSettings(store, id, defaults));
@@ -313,8 +313,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // one that couldn't be put on screen), is said then.
     const unsaid = [];
     let everStarted = false;
+    const failedChange = (id, text) => ({ type: 'failed', id, text, ...(barred(id) && { last: true }) });
     function sayFailed(id, text) {
-      const change = { type: 'failed', id, text };
+      const change = failedChange(id, text);
       if (everStarted) emit('change', change); else unsaid.push(change);
     }
     for (const [id, error] of missed) sayFailed(id, report(error));
@@ -735,7 +736,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const wanted = new Map();
     function setOnScreen(id, on) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      if (on && barred(id)) { emit('change', { type: 'failed', id, text: failures.get(id).text }); return; }   // stays off, and says why again
+      if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
       if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off

@@ -1,12 +1,12 @@
-// LICENSES.txt in the desktop app: the stage script (scripts/stage.mjs) puts it among the files the
-// app serves, a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
+// What the stage script (scripts/stage.mjs) puts among the files the app serves: the code that makes a
+// companion from a skin, whole and without its notes, and LICENSES.txt, to which a build of the app adds the crates' licenses (scripts/crate-licenses.mjs), and the
 // bundle ships it as a file of its own.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { licenses } from '../../tools/licenses.mjs';
 import { crateLicenses, shipped, textsOf } from '../scripts/crate-licenses.mjs';
@@ -31,6 +31,14 @@ test('the stage script writes LICENSES.txt beside the pages, a build with the cr
   for (const name of ['tauri', 'serde', 'windows', 'objc2-app-kit', 'webview2-com']) assert.match(built, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+ \\(.*MIT.*\\): https://crates\\.io/crates/${name}/`, 'm'));
   assert.doesNotMatch(built, /^tauri-build /m, 'only what is in the app');
   assert.match(built, /Copyright \(C\) Microsoft Corporation/, "the WebView2 loader's own license");
+});
+
+test('the settings window gets what makes a companion from a skin', t => {
+  const out = temp(t);
+  execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const files = readdirSync(join(out, 'maker'), { recursive: true, withFileTypes: true }).filter(f => f.isFile())
+    .map(f => relative(join(out, 'maker'), join(f.parentPath, f.name)).replaceAll('\\', '/'));
+  assert.deepEqual(files.sort(), ['companions.js', 'plans/player.js', 'shades.js', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js']);
 });
 
 test('the bundle ships it, from a build with the crates', () => {

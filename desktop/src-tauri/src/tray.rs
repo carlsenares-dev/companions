@@ -71,6 +71,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     let paused = !overlays.is_paused();
                     overlays.set_paused(paused);
                     let _ = pause.set_text(if paused { "Resume" } else { "Pause" });
+                    app.state::<panel::Panel>().paused(paused);
                 });
             }
             "autostart" => {

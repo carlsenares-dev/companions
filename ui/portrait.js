@@ -6,6 +6,7 @@ import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
+import { broughtClothes } from '../engine/outfits.js';
 
 // A companion drawn still into a canvas, as big as fits, standing on its bottom edge. room: spare
 // columns beside it. (The website's page API draws its pictures with this.)
@@ -24,11 +25,14 @@ export function drawPortrait(canvas, me, { room = 6 } = {}) {
 
 // A design in a look and outfit, drawn still at one art pixel and cropped to what was drawn:
 // { canvas, w, h }. With a parachute ({ color, pattern }) it hangs under it, open. Kept, so the
-// same picture is drawn once (a few hundred at most).
-const sprites = new Map();
+// same picture is drawn once (a few hundred at most). A companion a person changes gets a new design
+// under the same id, so it's the design that counts.
+const sprites = new Map(), numbers = new WeakMap();
 const KEEP = 600;
+let designs = 0;
 export function sprite(design, look, outfit = { head: 'none', body: 'none' }, parachute = null) {
-  const key = `${design.id}|${look.key}|${outfit.head}|${outfit.body}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`;
+  if (!numbers.has(design)) numbers.set(design, ++designs);
+  const key = `${numbers.get(design)}|${look.key}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}`;
   if (sprites.has(key)) return sprites.get(key);
   const art = design.body.art;
   const W = (art?.[0].length ?? 12) + 60, H = (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60;   // room for hats, wings and tails

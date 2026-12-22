@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Skins, decoded in a browser</title>
+<!-- For tools/check-skin-decode.mjs: opens the skins it serves with the code a page uses, and with a canvas to compare. -->
+<script type="module">
+  import { checkSkinFile, decodePng, openSkin, skinBytes } from '/maker/skin/index.js';
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  // How many pixels come out otherwise when the browser decodes the file and a canvas gives them back.
+  async function throughCanvas(bytes, { width, height, data }) {
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = Object.assign(document.createElement('canvas'), { width, height }), ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    const got = ctx.getImageData(0, 0, width, height).data;
+    let other = 0;
+    for (let i = 0; i < data.length; i += 4) if ([0, 1, 2, 3].some(k => got[i + k] !== data[i + k])) other++;
+    return other;
+  }
+  async function decode(name) {
+    const bytes = new Uint8Array(await (await fetch(`/skins/${name}.png`)).arrayBuffer()), start = performance.now();
+    const { design, source } = await openSkin(bytes), ms = Math.round(performance.now() - start);
+    const picture = await decodePng(checkSkinFile(bytes).png);
+    const again = await openSkin(skinBytes(source), { eyes: source.eyes, arms: source.arms, confirmed: true });
+    return { name, width: picture.width, height: picture.height, pixels: [...picture.data], design, ms, skin: source.skin,
+      again: same([...JSON.stringify(again.design)], [...JSON.stringify(design)]), canvas: await throughCanvas(bytes, picture) };
+  }
+  // One after the other, so that each has a time of its own.
+  window.decodeSkins = async () => {
+    const all = [];
+    for (const name of await (await fetch('/skins.json')).json()) all.push(await decode(name));
+    return JSON.stringify(all);
+  };
+  window.ready = true;
+</script>

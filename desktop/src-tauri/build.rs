@@ -7,11 +7,16 @@ fn main() {
         "set_hit_regions",
         "set_capture",
         "wandered",
+        "failed",
         "shown",
         "open_settings",
         "offer_accessibility", // macOS only (the Accessibility permission)
         // the settings window
         "settings_attach",
+        "settings_sent",
+        "made_save",
+        "made_delete",
+        "made_restore",
         "set_on_screen",
         "set_start_with_windows",
         "app_icon",

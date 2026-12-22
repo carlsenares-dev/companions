@@ -11,7 +11,7 @@ import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
 import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { lookFor, skinsFor, skinEffects } from '../../engine/skins.js';
-import { OUTFITS } from '../../engine/outfits.js';
+import { wardrobe } from '../../engine/outfits.js';
 import { cast, makeCompanion, drawCompanion, morph, spotPoint, snapShape, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, FLOOR, floorY } from '../../engine/world.js';
@@ -63,6 +63,7 @@ import { hug as cupidHug } from '../../engine/abilities/hugmother.js';
 import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
+import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -142,6 +143,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixe
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
+import { testDesign } from '../../tools/skin/test-design.mjs';
 
 // An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
@@ -319,7 +321,7 @@ function companionSheet(design) {
 // Every outfit on one companion, facing front and turned.
 function outfitsSheet(design) {
   const outfits = ['body', 'head'].flatMap(slot => (design.outfits || []).includes(slot)
-    ? Object.entries(OUTFITS[slot]).filter(([k]) => k !== 'none').map(([key, name]) => ({ slot, key, name })) : []);
+    ? Object.entries(wardrobe(design, slot)).filter(([k]) => k !== 'none').map(([key, name]) => ({ slot, key, name })) : []);
   const { w, h } = sizeOf(design), W = Math.max(26, w + 10), H = Math.max(26, h + 16), S = scaleFor(W, 104);
   const sheet = makeSheet({
     file: `${folder(design)}/outfits.png`, group: groupOf(design), title: `${design.name}: outfits`,
@@ -702,6 +704,16 @@ const STRIPS = [
     about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
     run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
+  // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
+  { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
+    about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.bit, start: [1, 117] }] }],
+    run: async (g, w) => {
+      const from = g.me.anchor.ledge, spot = blockSpot(1, 102, w);
+      Object.assign(g.me, { anchor: null, moving: true, dest: spot });
+      await buildAcross(spot, g, from, { slip: true });
+      arrive(g.me, spot);
+    } },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: true }) },

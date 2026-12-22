@@ -19,8 +19,10 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 
 use crate::autostart::{self, Autostart};
 use crate::identity::Identity;
-use crate::overlay::{Overlays, Shown};
+use crate::made::{asked_by_settings, on_disk, refused, Code, Now, Refused};
+use crate::overlay::{Failed, Overlays, Shown};
 use crate::settings::Settings;
+use crate::Parts;
 
 pub const LABEL: &str = "settings";
 const PAGE: &str = "app/settings.html";
@@ -50,15 +52,36 @@ pub enum PanelEvent {
     /// Another page changed a setting.
     Stored { key: String, value: String },
     /// Who is on screen now.
-    Cast { companions: Vec<String> },
+    Cast(OnScreen),
+    /// A made companion was saved, new or changed (`made::made_save`), or came back: its whole file.
+    /// `rev`: the number of the change (`made.rs`).
+    MadeSaved { id: String, rev: u64, text: String },
+    /// A made companion was deleted.
+    MadeRemoved { id: String, rev: u64 },
+    /// A companion stopped with an error on its overlay (`overlay::failed`).
+    Failed(Failed),
+    /// The window is about to close: the page sends what it hasn't sent yet, then answers with
+    /// `settings_sent` and the same `ticket` (`app/closing.js`). It may stay open after all, so nothing
+    /// ends here.
+    Closing { ticket: u64 },
     /// Starting with the system was switched (from the tray).
     StartWithWindows { on: bool },
+    /// The tray's Pause, or its Resume.
+    Paused { on: bool },
     /// Show this companion's card (it was clicked).
     Show { id: String },
     /// Scroll to this part of the window and point it out (a companion's offer was clicked).
     Reveal { part: String },
     /// Tests only (`test_commands.rs`): Show me, as the companion's button does.
     TryShowMe { id: String, key: String },
+}
+
+/// Who is on screen since the change `rev` (`made.rs`: one count for all changes). The page takes a list
+/// only when its number is higher than that of the one it has.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct OnScreen {
+    pub rev: u64,
+    pub companions: Vec<String>,
 }
 
 /// The parts of the window a click on a companion's offer opens it at (`overlay::Offer`).
@@ -75,7 +98,18 @@ pub const CLICK_HINT: &str = "Click me for settings";
 #[serde(rename_all = "camelCase")]
 pub struct PanelConfig {
     store: BTreeMap<String, String>,
+    /// Who is on screen, as of the number of `made`.
     cast: Vec<String>,
+    /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
+    /// and the files found at start that couldn't be used.
+    made: crate::made::Listing,
+    made_problems: Vec<crate::made::Problem>,
+    /// Who stopped with an error in this run and wasn't tried again since (later ones come as `Failed`).
+    failed: Vec<Failed>,
+    /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
+    saves_settings: bool,
+    /// The tray's Pause is on.
+    paused: bool,
     start_with_windows: bool,
     /// What the switch is called on this system.
     start_label: &'static str,
@@ -112,6 +146,27 @@ struct PanelState {
     /// Asked for before the page was ready: it gets them when it attaches.
     show: Option<String>,
     reveal: Option<String>,
+    /// The window waits for the page's answer to this `Closing`.
+    closing: Option<u64>,
+    /// It stayed open once because its page had something to say first (`keeps`).
+    stayed: bool,
+    /// The last ticket given. It goes on over every window, so an old answer never meets a new one.
+    tickets: u64,
+    /// The window is going, and nothing stops it any more.
+    going: bool,
+    /// It was asked for since: it opens again once it is gone.
+    again: bool,
+}
+
+/// What becomes of the window when it is asked to close (`Panel::ask_to_close`).
+#[derive(Debug, PartialEq, Eq)]
+enum Close {
+    /// No page to wait for.
+    Now,
+    /// The page was asked, with this ticket.
+    Asked(u64),
+    /// The page was asked before and hasn't answered yet.
+    Waiting,
 }
 
 impl Panel {
@@ -163,8 +218,106 @@ impl Panel {
         self.send(PanelEvent::StartWithWindows { on });
     }
 
-    fn closed(&self) {
-        *self.lock() = PanelState::default();
+    /// A companion stopped with an error on its overlay.
+    pub fn failed(&self, who: Failed) {
+        self.send(PanelEvent::Failed(who));
+    }
+
+    /// The tray's Pause was switched.
+    pub fn paused(&self, on: bool) {
+        self.send(PanelEvent::Paused { on });
+    }
+
+    /// A made companion was saved: its whole file.
+    pub fn made_saved(&self, id: &str, rev: u64, text: &str) {
+        self.send(PanelEvent::MadeSaved { id: id.to_string(), rev, text: text.to_string() });
+    }
+
+    pub fn made_removed(&self, id: &str, rev: u64) {
+        self.send(PanelEvent::MadeRemoved { id: id.to_string(), rev });
+    }
+
+    /// The window should close: asks the page to send what still waits there.
+    fn ask_to_close(&self) -> Close {
+        let mut st = self.lock();
+        if st.closing.is_some() {
+            return Close::Waiting;
+        }
+        let ticket = st.tickets + 1;
+        if !st.events.as_ref().is_some_and(|events| events.send(PanelEvent::Closing { ticket }).is_ok()) {
+            st.goes();
+            return Close::Now;
+        }
+        st.tickets = ticket;
+        st.closing = Some(ticket);
+        Close::Asked(ticket)
+    }
+
+    /// Whether the window goes now that the page answered `ticket`, or had its time: once for a
+    /// ticket, and not when the window was asked for again meanwhile.
+    fn may_go(&self, ticket: u64) -> bool {
+        let mut st = self.lock();
+        if st.closing != Some(ticket) {
+            return false;
+        }
+        st.goes();
+        true
+    }
+
+    /// The page answered `ticket` with something to say first, so the window stays open: true, but only
+    /// the first time. The next time it is closed it goes, whatever its page answers.
+    fn keeps(&self, ticket: u64) -> bool {
+        let mut st = self.lock();
+        if st.stayed || st.closing != Some(ticket) {
+            return false;
+        }
+        st.closing = None;
+        st.stayed = true;
+        true
+    }
+
+    /// Asked for again while it was about to close: true when it stays, false when it is too late for
+    /// that and it opens again once it is gone.
+    fn stays(&self) -> bool {
+        let mut st = self.lock();
+        st.closing = None;
+        st.again = st.going;
+        !st.going
+    }
+
+    /// It is gone. True when it was asked for meanwhile; the new one shows what was asked for.
+    fn closed(&self) -> bool {
+        let mut st = self.lock();
+        let old = std::mem::take(&mut *st);
+        st.tickets = old.tickets;
+        if old.again {
+            st.show = old.show;
+            st.reveal = old.reveal;
+        }
+        old.again
+    }
+
+    /// A page that is there, for tests: what it hears, in order.
+    #[cfg(test)]
+    pub(crate) fn listen(&self) -> std::sync::Arc<Mutex<Vec<serde_json::Value>>> {
+        let heard = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let into = std::sync::Arc::clone(&heard);
+        self.lock().events = Some(Channel::new(move |body| {
+            if let tauri::ipc::InvokeResponseBody::Json(text) = body {
+                into.lock().unwrap().push(serde_json::from_str(&text).unwrap());
+            }
+            Ok(())
+        }));
+        heard
+    }
+}
+
+impl PanelState {
+    /// The window goes, and its page with it: what is to be shown from now on is for the next one.
+    fn goes(&mut self) {
+        self.closing = None;
+        self.going = true;
+        self.events = None;
     }
 }
 
@@ -176,7 +329,9 @@ pub fn open(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();
         if let Some(window) = handle.get_webview_window(LABEL) {
-            let _ = come_forward(&handle, &window);
+            if handle.state::<Panel>().stays() {
+                let _ = come_forward(&handle, &window);
+            }
             return;
         }
         if let Err(e) = build(&handle) {
@@ -204,6 +359,8 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .background_color(BACKGROUND_LIGHT)
         .additional_browser_args(crate::BROWSER_ARGS)
+        // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
+        .disable_drag_drop_handler()
         .visible(false);
     // macOS: Tauri's usual title bar lays the page under it, so the page would be the title bar's
     // height short (the desktop row at the bottom cut off). This one has the page below it, in
@@ -217,12 +374,22 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     }
     let closing = app.clone();
     window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            if waits_for_page(&closing) {
+                api.prevent_close();
+            }
+        }
         if let WindowEvent::Destroyed = event {
-            closing.state::<Panel>().closed();
+            let again = closing.state::<Panel>().closed();
             closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
             // macOS: the app you were in gets the keyboard back.
             #[cfg(target_os = "macos")]
             crate::macos::settings_closed();
+            if again {
+                // From another thread, so it is built after this event and not in the middle of it.
+                let app = closing.clone();
+                tauri::async_runtime::spawn(async move { open(&app) });
+            }
         }
     });
     place_on_primary(app, &window);
@@ -230,6 +397,40 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     // Which window it is, for the debug log: it can stand in the companions' world like any other.
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "window": crate::overlay::world_name(&window) }));
     Ok(())
+}
+
+/// The longest the closing window waits for its page.
+const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The window was asked to close. True when it has to wait: its page may still have changes to send,
+/// since a change waits for the one before it (`app/store.js`, `app/made-host.js`), or something typed
+/// that isn't saved yet. It then goes when the page answers (`settings_sent`; the page can keep it
+/// once), or after CLOSE_WAIT without an answer: the limit is kept here, so a page that hangs can't
+/// keep the window. Quitting doesn't ask the page and waits for none of this.
+fn waits_for_page(app: &AppHandle) -> bool {
+    match app.state::<Panel>().ask_to_close() {
+        Close::Now => false,
+        Close::Waiting => true,
+        Close::Asked(ticket) => {
+            let later = app.clone();
+            let limit = std::thread::Builder::new().name("companions-closing".into()).spawn(move || {
+                std::thread::sleep(CLOSE_WAIT);
+                go(&later, ticket);
+            });
+            // Without the limit it doesn't wait at all.
+            limit.is_ok() || !app.state::<Panel>().may_go(ticket)
+        }
+    }
+}
+
+/// The window goes, if it is still waiting on `ticket`. From any thread.
+fn go(app: &AppHandle, ticket: u64) {
+    if !app.state::<Panel>().may_go(ticket) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(LABEL) {
+        let _ = window.destroy();
+    }
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
@@ -295,6 +496,7 @@ pub fn try_show_me(app: &AppHandle, id: &str, key: &str) -> Result<(), String> {
 
 /// The page is ready: every setting, who is on screen and whether the app starts with the system.
 /// The channel is in place before any of them is read, so nothing changed meanwhile is missed.
+/// The made companions come along, and none comes or goes meanwhile: everyone on screen is known.
 #[tauri::command]
 pub async fn settings_attach(
     window: WebviewWindow,
@@ -302,9 +504,11 @@ pub async fn settings_attach(
     overlays: tauri::State<'_, Overlays>,
     settings: tauri::State<'_, Settings>,
     autostart: tauri::State<'_, Autostart>,
+    made: tauri::State<'_, crate::made::Made>,
     events: Channel<PanelEvent>,
 ) -> Result<PanelConfig, String> {
     check(&window)?;
+    let _still = made.hold();
     let (show, reveal) = {
         let mut st = panel.lock();
         st.events = Some(events);
@@ -313,6 +517,11 @@ pub async fn settings_attach(
     let config = PanelConfig {
         store: settings.values(),
         cast: overlays.cast(),
+        made: made.whole(),
+        made_problems: made.problems(),
+        failed: overlays.failures(),
+        saves_settings: settings.saves(),
+        paused: overlays.is_paused(),
         start_with_windows: autostart.is_on(),
         start_label: autostart::LABEL,
         click_opens_by_default: crate::cast::DEFAULT_CAST,
@@ -334,25 +543,64 @@ pub async fn settings_attach(
     Ok(config)
 }
 
-/// A companion turned on or off in the settings. Saved, and the page hears who is on screen now
-/// (also when nothing changed, so a page that was behind catches up).
+/// A companion turned on or off in the settings, or on again after it stopped with an error. Answers
+/// with who is on screen now (also when nothing changed), once that is saved in the file too. With the
+/// code `list-not-saved` the screen has changed all the same, and the refusal's `now` says who is on it,
+/// but at the next start it may be as it was before; the settings try again.
 #[tauri::command]
-pub async fn set_on_screen(
-    window: WebviewWindow,
-    panel: tauri::State<'_, Panel>,
-    overlays: tauri::State<'_, Overlays>,
-    settings: tauri::State<'_, Settings>,
-    id: String,
-    on: bool,
-) -> Result<(), String> {
-    check(&window)?;
-    if !crate::is_companion(window.app_handle(), &id) {
-        return Err(format!("{id} is not a companion"));
-    }
-    overlays.set_on_screen(&id, on, |companions| {
-        let _ = settings.set(crate::cast::SAVED_KEY, &crate::cast::saved(companions));
-        panel.send(PanelEvent::Cast { companions: companions.to_vec() });
+pub async fn set_on_screen(window: WebviewWindow, id: String, on: bool) -> Result<OnScreen, Refused> {
+    // Off the threads the pages' commands share: saving waits for the disk.
+    on_disk(asked_by_settings(&window)?, move |parts| {
+        // No made companion comes or goes meanwhile: nobody who was just deleted appears, and every
+        // overlay knows a new one before it is told to show it.
+        let _still = parts.made.hold();
+        if !parts.is_companion(&id) {
+            return Err(refused(Code::NotFound, format!("{id} is not a companion")));
+        }
+        put_on_screen(parts, &id, on, None)
+    })
+    .await
+}
+
+/// Puts `id` on screen or takes it off, tells the settings window who is on screen now, and saves
+/// that at once. `place` is where in the saved list it comes back (none: where it is, or at the end).
+/// The caller holds `Made::hold`. Refused with `list-not-saved` when it couldn't be saved; the settings
+/// try again.
+pub(crate) fn put_on_screen(parts: &Parts<'_>, id: &str, on: bool, place: Option<usize>) -> Result<OnScreen, Refused> {
+    let Parts { settings, overlays, panel, made, .. } = parts;
+    let mut stored = Ok(false);
+    let mut now = OnScreen::default();
+    overlays.set_on_screen(id, on, |companions| {
+        let mut before = settings.get(crate::cast::SAVED_KEY);
+        if let Some(place) = place {
+            before = Some(crate::cast::saved_with(before.as_deref(), id, place));
+        }
+        let removed = (!on).then_some(id);
+        let list = crate::cast::saved_after(before.as_deref(), companions, removed, |x| parts.is_companion(x));
+        stored = settings.set(crate::cast::SAVED_KEY, &list);
+        now = OnScreen { rev: made.next_rev(), companions: companions.to_vec() };
+        panel.send(PanelEvent::Cast(now.clone()));
     });
+    let saved = stored.map_err(|e| e.to_string()).and_then(|_| settings.flush().map_err(|e| e.to_string()));
+    match saved {
+        Ok(()) => Ok(now),
+        Err(e) => Err(Refused { now: Some(Now::Screen(now)), ..refused(Code::ListNotSaved, format!("who is on screen could not be saved: {e}")) }),
+    }
+}
+
+/// Where `id` is in the saved list of who is on screen, if it is in there.
+pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
+    crate::cast::place(parts.settings.get(crate::cast::SAVED_KEY).as_deref(), id)
+}
+
+/// The page's answer to `Closing`: everything it had to send is in the app, and the window goes. With
+/// `stay` something of it isn't: the window stays open, once, and its page says what.
+#[tauri::command]
+pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>, ticket: u64, stay: bool) -> Result<(), String> {
+    check(&window)?;
+    if !(stay && panel.keeps(ticket)) {
+        go(window.app_handle(), ticket);
+    }
     Ok(())
 }
 
@@ -434,6 +682,105 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_closing_window_waits_for_its_page_and_goes_once() {
+        let panel = Panel::default();
+        assert_eq!(panel.ask_to_close(), Close::Now, "no page yet: nothing to wait for");
+        assert!(!panel.closed());
+        let heard = panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(1));
+        assert_eq!(panel.ask_to_close(), Close::Waiting, "a second click asks no second time");
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1 })]);
+        assert!(!panel.may_go(7), "not its ticket");
+        assert!(panel.may_go(1), "the page answered");
+        assert!(!panel.may_go(1), "its time is over too, but the window went already");
+    }
+
+    #[test]
+    fn a_window_asked_for_again_stays_and_old_answers_close_nothing() {
+        let panel = Panel::default();
+        panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(1));
+        assert!(panel.stays());
+        assert!(!panel.may_go(1));
+        // Closed again: a new ticket, and the old answer or limit doesn't cut its wait short.
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert!(!panel.may_go(1));
+        assert!(panel.may_go(2));
+        // The same over two windows.
+        assert!(!panel.closed(), "nobody asked for it again");
+        assert_eq!(panel.ask_to_close(), Close::Now, "the page went with its window");
+        panel.closed();
+        panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(3));
+    }
+
+    #[test]
+    fn a_page_with_something_to_say_keeps_its_window_once() {
+        let panel = Panel::default();
+        panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(1));
+        assert!(!panel.keeps(7), "not its ticket");
+        assert!(panel.keeps(1));
+        assert!(!panel.may_go(1), "its time is over later, and that closes nothing any more");
+        // Closed again: it goes, whatever the page answers.
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert!(!panel.keeps(2));
+        assert!(panel.may_go(2));
+        assert!(!panel.keeps(2), "too late");
+        panel.closed();
+        // The next window can say something again.
+        panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(3));
+        assert!(panel.keeps(3));
+    }
+
+    #[test]
+    fn a_window_asked_for_while_it_goes_opens_again_with_what_was_asked_for() {
+        // Its page answered, or there was none: either way it can't be kept any more.
+        for with_page in [true, false] {
+            let panel = Panel::default();
+            if with_page {
+                panel.listen();
+                assert_eq!(panel.ask_to_close(), Close::Asked(1));
+                assert!(panel.may_go(1));
+            } else {
+                assert_eq!(panel.ask_to_close(), Close::Now);
+            }
+            panel.show("bit");
+            assert!(!panel.stays(), "too late");
+            assert!(panel.closed(), "so it opens again");
+            assert_eq!(panel.lock().show.as_deref(), Some("bit"));
+            assert!(panel.stays(), "and the new one is a window like any other");
+            assert!(!panel.closed());
+            assert_eq!(panel.lock().show, None);
+        }
+    }
+
+    #[test]
+    fn the_page_hears_of_the_trays_pause() {
+        let panel = Panel::default();
+        panel.paused(true);
+        let heard = panel.listen();
+        panel.paused(false);
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "paused", "on": false })], "and gets how it is when it attaches");
+    }
+
+    #[test]
+    fn the_page_hears_of_made_companions_and_who_is_on_screen() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        panel.made_saved("my-aaaaaaaaaaaa", 3, r#"{"a":1}"#);
+        panel.made_removed("my-aaaaaaaaaaaa", 4);
+        panel.send(PanelEvent::Cast(OnScreen { rev: 5, companions: vec!["bit".into()] }));
+        assert_eq!(*heard.lock().unwrap(), [
+            json!({ "type": "madeSaved", "id": "my-aaaaaaaaaaaa", "rev": 3, "text": r#"{"a":1}"# }),
+            json!({ "type": "madeRemoved", "id": "my-aaaaaaaaaaaa", "rev": 4 }),
+            json!({ "type": "cast", "rev": 5, "companions": ["bit"] }),
+        ]);
+    }
 
     #[test]
     fn companions_have_room_above_the_window() {

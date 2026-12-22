@@ -1,0 +1,251 @@
+// The app as its pages see it, for tests: the settings window and one overlay for each of two monitors, side by
+// side, in one headless Chrome. The pages are the real ones, staged into a folder; what src-tauri does with
+// the made companions, who is on screen and the closing window is done here in the same order (made.rs, panel.rs,
+// overlay/mod.rs, overlay/transfer.rs), without a desktop. A test can make any request fail, wait or answer late.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
+
+// What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
+export async function servePages() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
+  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const { csp } = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/src-tauri/tauri.conf.json'), 'utf8')).app.security;
+  const server = await serve({ root, csp: Object.entries(csp).map(([what, from]) => `${what} ${[].concat(from).join(' ')}`).join('; ') });
+  return { base: server.base, close() { server.close(); fs.rmSync(root, { recursive: true, force: true }); } };
+}
+
+const BRIDGE = `
+  const waiting = new Map(), channels = [];
+  let last = 0;
+  window.bridge = {
+    send: event => channels.at(-1).onmessage(event),
+    answer(n, value, error) { const { ok, no } = waiting.get(n); waiting.delete(n); if (error) no(error); else ok(value); },
+  };
+  window.__TAURI__ = { core: { Channel: class {}, invoke: (command, { events, ...args } = {}) => new Promise((ok, no) => {
+    waiting.set(++last, { ok, no });
+    if (events) channels.push(events);
+    toApp(JSON.stringify({ n: last, command, args }));
+  }) } };
+`;
+
+// The design alone, as the overlays get it.
+const shown = text => { const { format, version, design } = JSON.parse(text); return JSON.stringify({ format, version, design }); };
+const refused = (code, now) => ({ code, message: code, ...(now && { now }) });
+
+// kept: { files: Map id -> text, store, cast: the saved list }: what is on the disk. Give the same one to another app and
+// it is the app started again. problems: the files it couldn't use. width: of each monitor.
+// saves: false for a run that couldn't read the settings, and so saves none.
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
+  const SIZE = { width, height: 800 };
+  const deleted = new Map(), places = new Map();
+  const app = {
+    kept, asked: [], errors: [], windows: {},
+    fail: {},                                // command -> a number of times to fail, or true; `code`: with which code
+    code: 'write-failed',
+    gates: {},                               // command -> a promise its answer waits for, before anything happens
+    eventsLate: false,                       // the events of a change come after its answer
+    rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
+    failures: new Map(), cast: [], stays: 0,
+    stayed: false, closing: null, tickets: 0,
+  };
+  const known = id => (id.startsWith('my-') ? kept.files.has(id) : true);
+  const member = id => app.cast.find(m => m.id === id);
+  const put = (id, monitor) => app.cast.push({ id, monitor, stay: ++app.stays });
+  for (const id of kept.cast) if (known(id)) put(id, 0);
+  const ids = () => app.cast.map(m => m.id);
+  const changed = id => { app.revs.set(id, ++app.rev); return app.rev; };
+  for (const id of [...kept.files.keys()].sort()) changed(id);
+  const now = id => ({ id, rev: app.revs.get(id) ?? 0, text: kept.files.get(id) ?? null });
+  const listing = text => ({ rev: app.rev, files: [...kept.files].map(([id, file]) => ({ id, rev: app.revs.get(id), text: text(file) })) });
+
+  // ---------- a page ----------
+  async function open(label, file, handle) {
+    const page = await openTarget(browser.cdp), queue = [];
+    const evaluate = async expression => {
+      const { result, exceptionDetails: e } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (e) throw new Error(`${label}: ${e.exception?.description || e.text}`);
+      return result.value;
+    };
+    const win = app.windows[label] = {
+      label, page, evaluate, ready: false,
+      // (Without waiting for it: a page can close meanwhile.)
+      send: event => { if (win.ready) page.send('Runtime.evaluate', { expression: `bridge.send(${JSON.stringify(event)})` }).catch(() => {}); },
+      async until(expression, what = expression, ms = 12000) {
+        for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await evaluate(expression)) return;
+        throw new Error(`${label}, timed out: ${what}\n${JSON.stringify([...app.errors, ...page.logs].slice(-8))}`);
+      },
+      close: async () => { win.ready = false; if (app.windows[label] === win) delete app.windows[label]; await page.close(); },
+    };
+    page.on(async (method, params) => {
+      if (method !== 'Runtime.bindingCalled') return;
+      const { n, command, args } = JSON.parse(params.payload);
+      if (command === 'debug_log') { if (args.entry.kind === 'error') app.errors.push(`${label}: ${args.entry.message}`); }
+      else app.asked.push({ from: label, command, args });
+      const later = [];                      // events kept until the answer is out
+      const reply = (value, error = null) => page.send('Runtime.evaluate', { expression: `bridge.answer(${n}, ${JSON.stringify(value ?? null)}, ${JSON.stringify(error)})` }).catch(() => {});
+      await app.gates[command];
+      const failing = app.fail[command];
+      if (failing) {
+        if (failing !== true) app.fail[command]--;
+        reply(null, refused(app.code, command.startsWith('made_') ? now(args.id) : null));
+        return;
+      }
+      const tell = (to, event) => (app.eventsLate ? later.push([to, event]) : app.windows[to]?.send(event));
+      try { reply(await handle(win, command, args, tell)); } catch (error) { reply(null, error); }
+      if (later.length) { await sleep(60); for (const [to, event] of later) app.windows[to]?.send(event); }
+    });
+    await page.send('Runtime.addBinding', { name: 'toApp' });
+    await page.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: 1, mobile: false });
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: BRIDGE });
+    await page.send('Page.navigate', { url: `${server.base}/app/${file}` });
+    return win;
+  }
+  const overlays = event => [0, 1].map(i => [`overlay-${i}`, event]);
+
+  // ---------- what the commands do ----------
+  function onScreen(id, on, tell, place = null) {
+    const was = member(id);
+    if (on) {
+      if (!was) { put(id, 0); tell('overlay-0', { type: 'appear', id }); }
+      else if (app.failures.delete(id)) tell(`overlay-${was.monitor}`, { type: 'appear', id });
+    } else if (was) {
+      app.cast.splice(app.cast.indexOf(was), 1);
+      app.failures.delete(id);
+      tell(`overlay-${was.monitor}`, { type: 'vanish', id });
+    }
+    const screen = { rev: ++app.rev, companions: ids() };
+    tell('settings', { type: 'cast', ...screen });
+    const list = kept.cast.filter(one => ids().includes(one) || (one !== id && !known(one)));
+    if (on && !list.includes(id)) list.splice(place ?? list.length, 0, id);
+    for (const one of ids()) if (!list.includes(one)) list.push(one);
+    if (app.listFails || !saves) throw refused('list-not-saved', screen);
+    kept.cast = list;
+    return screen;
+  }
+  function saved(id, text, tell) {
+    const before = kept.files.get(id), rev = changed(id);
+    kept.files.set(id, text);
+    if (!before || shown(before) !== shown(text)) {
+      for (const [to, event] of overlays({ type: 'madeSaved', id, rev, text: shown(text) })) tell(to, event);
+      if (app.failures.delete(id)) tell(`overlay-${member(id).monitor}`, { type: 'appear', id });
+    }
+    tell('settings', { type: 'madeSaved', id, rev, text });
+  }
+  const commands = {
+    made_save({ id, text, on }, tell) {
+      if (now(id).rev !== on) throw refused('changed', now(id));
+      saved(id, text, tell);
+      return { id, rev: now(id).rev };
+    },
+    made_delete({ id }, tell) {
+      if (!kept.files.has(id)) throw refused('not-found', now(id));
+      deleted.set(id, kept.files.get(id));
+      kept.files.delete(id);
+      const rev = changed(id);
+      if (kept.cast.includes(id)) places.set(id, kept.cast.indexOf(id)); else places.delete(id);
+      try { onScreen(id, false, tell); } catch { /* the settings try again */ }
+      for (const [to, event] of overlays({ type: 'madeRemoved', id, rev })) tell(to, event);
+      tell('settings', { type: 'madeRemoved', id, rev });
+      return { id, rev, text: null };
+    },
+    made_restore({ id }, tell) {
+      if (kept.files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
+      const text = deleted.get(id);
+      deleted.delete(id);
+      saved(id, text, tell);
+      const back = now(id);
+      if (places.has(id)) try { onScreen(id, true, tell, places.get(id)); } catch { throw refused('list-not-saved', back); }
+      return back;
+    },
+    set_on_screen({ id, on }, tell) {
+      if (!known(id)) throw refused('not-found');
+      return onScreen(id, on, tell);
+    },
+    // (Every page but the one that changed it hears of it.)
+    store_set({ key, value }, tell, from) {
+      kept.store[key] = value;
+      for (const to of Object.keys(app.windows)) if (to !== from) tell(to, { type: 'stored', key, value });
+    },
+    async settings_sent({ ticket, stay }) {
+      if (app.closing !== ticket) return;
+      app.closing = null;
+      if (stay && !app.stayed) { app.stayed = true; return; }
+      await gone();
+    },
+  };
+  // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
+  app.elsewhere = (id, text) => {
+    const events = [];
+    saved(id, text, (to, event) => { if (to === 'settings') events.push(event); else app.windows[to]?.send(event); });
+    return events;
+  };
+  let closed = null;                         // tells who waits for the window to go
+  async function gone() {
+    const settings = app.windows.settings;
+    Object.assign(app, { stayed: false, closing: null });
+    await settings?.close();
+    closed?.();
+  }
+
+  // ---------- the settings window ----------
+  app.openSettings = async ({ wait = true } = {}) => {
+    const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
+      if (command === 'settings_attach') {
+        self.ready = true;
+        return { store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems,
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: false, startWithWindows: false,
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, places: false, dock: true, accessibility: null, show: null, reveal: null, debug: true };
+      }
+      return commands[command]?.(args, tell, self.label) ?? null;
+    });
+    if (wait) await win.until('!!window.__companions', 'the menu is there');
+    return win;
+  };
+  // The window is asked to close. Resolves to whether it went: true, or false when its page kept it.
+  app.closeSettings = async () => {
+    const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
+    app.windows.settings.send({ type: 'closing', ticket });
+    const limit = sleep(1000).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
+    const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
+    const result = await Promise.race([went, stays]);
+    limit.catch(() => {});
+    return result;
+  };
+
+  // ---------- the overlays ----------
+  app.openOverlay = async i => {
+    const label = `overlay-${i}`;
+    const win = await open(label, 'overlay.html', async (self, command, args, tell) => {
+      if (command === 'attach') {
+        self.ready = true;
+        const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
+        return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'],
+          debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
+      }
+      const m = member(args.id);
+      if (command === 'failed' && m?.monitor === i) {
+        app.failures.set(args.id, { text: args.text, last: args.last });
+        app.windows.settings?.send({ type: 'failed', ...args });
+      }
+      if (command === 'wandered' && m?.stay === args.stay && m.monitor === i && args.gone) {
+        m.monitor = 1 - i;
+        tell(`overlay-${1 - i}`, { type: 'arrive', id: args.id, side: args.side === 'right' ? 'left' : 'right', at: 0.5 });
+      }
+      return commands[command]?.(args, tell, self.label) ?? null;
+    });
+    await win.until('!!window.__companions && __companions.runtime.inspect.cast.every(c => c.bbox)', 'the overlay runs');
+    return win;
+  };
+  // Asks one to go over to the other monitor.
+  app.wander = id => {
+    const { monitor, stay } = member(id);
+    app.windows[`overlay-${monitor}`].send({ type: 'wander', id, side: monitor ? 'left' : 'right', stay });
+  };
+  app.where = async () => Promise.all([0, 1].map(i => app.windows[`overlay-${i}`].evaluate(`__companions.runtime.inspect.cast.map(c => c.design.id)`)));
+  app.close = async () => { for (const win of Object.values(app.windows)) await win.close(); };
+  return app;
+}

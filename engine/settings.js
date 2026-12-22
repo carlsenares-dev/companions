@@ -12,7 +12,7 @@
 // the defaults instead of breaking the companion.
 
 import { lookFor, skinsFor } from './skins.js';
-import { OUTFITS } from './outfits.js';
+import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { actionsFor, canByDefault } from './catalog.js';
 import { SIZES, scaleOf, spotScale } from './companion.js';
@@ -28,8 +28,9 @@ export function applySettings(me, s = {}) {
   me.look = lookFor(design, skins.includes(s.skin) ? s.skin : 'original');
   for (const b of me.babies) b.c.look = me.look;
   const outfit = { body: 'none', head: 'none' };
-  for (const slot of design.outfits || []) if (OUTFITS[slot][s.outfit?.[slot]]) outfit[slot] = s.outfit[slot];
+  for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];
   if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
+  if (outfit.body !== me.outfit.body) me.over = null;                // other clothes chosen: what it had put on itself comes off
   me.outfit = outfit;
   me.size = String(s.size) in SIZES ? Number(s.size) : 0;
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);

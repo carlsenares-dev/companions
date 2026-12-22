@@ -9,11 +9,18 @@ import { loadEveryone } from '../engine/designs.js';
 import { createRuntime } from '../runtime/index.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { createStorage } from '../runtime/storage.js';
+import { isMadeId } from '../engine/made-file.js';
+import { createMade } from '../maker/companions.js';
+import { takeDrops } from '../ui/files.js';
 import { mountSettings } from '../ui/panel.js';
 import { t } from '../ui/strings.js';
+import { createKept } from './kept.js';
 import { createPreviewWorld } from './world.js';
 import { createWriting } from './writing.js';
 
+// A player skin's file can be dropped anywhere on the page. One that comes before the menu is there waits for it; the
+// browser would open it in place of the page. (So this comes first, before anything is waited for.)
+const early = [], endEarly = takeDrops(document.documentElement, { over() {}, take: files => early.push(...files) });
 const $ = id => document.getElementById(id);
 const hostEvents = new AbortController();
 const on = (node, type, handler, options = {}) => node.addEventListener(type, handler, { ...options, signal: hostEvents.signal });
@@ -26,8 +33,13 @@ world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
 let local;
 try { local = localStorage; } catch { /* storage is optional */ }
 const store = createStorage(local);
+const kept = createKept({ storage: local, page: window, locks: navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
+const madeOnes = (await kept.list()).files.map(({ id }) => id);
 function savedOnScreen() {
-  try { const ids = JSON.parse(store.get('onScreen', 'null')); if (Array.isArray(ids)) return ids; } catch { /* defaults */ }
+  try {
+    const ids = JSON.parse(store.get('onScreen', 'null'));
+    if (Array.isArray(ids)) { const here = ids.filter(id => !isMadeId(id) || madeOnes.includes(id)); if (here.length || !ids.length) return here; }
+  } catch { /* defaults */ }
   return ['clawd', ...['chrome', 'terminal', 'explorer'].filter(id => store.get('friend.' + id, '1') === '1')];
 }
 const params = new URLSearchParams(location.search), timer = params.has('timer');
@@ -40,10 +52,11 @@ const languages = {
     return res.ok ? res.json() : null;
   },
 };
+const starting = savedOnScreen();
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { companions: savedOnScreen(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { companions: starting, size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
@@ -78,9 +91,16 @@ on(document, 'keydown', e => {
 });
 
 
-// The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime.
-const panel = mountSettings({ root: $('settings'), runtime,
+// The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
+// takes the files that are dropped.
+const made = createMade({ runtime, host: kept });
+await made.ready;
+for (const id of starting) if (made.isMade(id)) runtime.setOnScreen(id, true);
+scene.dataset.drop = t('made.dropNow');
+const panel = mountSettings({ root: $('settings'), runtime, made, dropOn: document.documentElement,
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
+endEarly();
+if (early.length) panel.takeFiles(early);
 const reopen = $('reopen');
 // ---------- windows: drag by the title bar; the dots close or shrink them ----------
 windows.forEach(win => {
@@ -120,7 +140,7 @@ runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
 runtime.start();
 
 // A handle for poking at the preview from the console.
-window.__companion = { runtime, panel, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
+window.__companion = { runtime, panel, made, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,
   run, runPair, runGroup, startParty, startDuel, turnEvil, setOnScreen, state, showMe: runtime.showMe };
 runtime.on('destroy', () => {
   hostEvents.abort(); world.writing.destroy();

@@ -8,6 +8,28 @@ export const OUTFITS = {
   head: { none: 'Nothing', tophat: 'Top hat', crown: 'Crown', party: 'Party hat', nightcap: 'Nightcap', fedora: 'Fedora' },
 };
 
+// A design can have clothes of its own that one of its abilities draws ("clothes" in its design.json:
+// { key: label }; the player skins' armor: playerarmor.js). The ability brings them along when it loads:
+// { high: how many rows they reach above the head, state(me, now) → how they are just now (`bare`: nothing
+// on the head), draw(body, outfit, state, pose) → the highest row they reach; body.seat, if it sets
+// that, is the row where something sits on its head (between two antlers), and body.hatOn the row a hat
+// sits on, if that isn't its head; hatted: how many rows above the head that is }.
+const brought = new Map();
+export const bringClothes = (key, clothes) => { brought.set(key, clothes); };
+export const broughtClothes = key => brought.get(key);
+// What a design can wear in a slot: { key: label }.
+export const wardrobe = (design, slot) => (slot === 'body' && design.clothes ? { ...OUTFITS.body, ...design.clothes } : OUTFITS[slot]);
+
+// All a companion has on now: what was chosen for it, over it what it put on itself for a while
+// (me.over: { key, ... }, the ability's own), and its skin's hat (`wear`) when no other is on.
+export const clothesOf = me => brought.get(me.over?.key ?? me.outfit.body);
+export function wornNow(me, wear, now) {
+  const clothes = clothesOf(me), state = clothes?.state(me, now);
+  if (clothesOf(me) !== clothes) return wornNow(me, wear, now);          // (it came off just now)
+  const head = me.outfit.head === 'none' && wear?.head && (!clothes || state.bare) ? wear.head : me.outfit.head;
+  return clothes ? { ...me.outfit, head, own: { clothes, state } } : head === me.outfit.head ? me.outfit : { ...me.outfit, head };
+}
+
 // How many rows a hat reaches above the top of the head it sits on (the room it needs on a web
 // page), worked out from its own drawing.
 const hatRows = new Map();
@@ -22,12 +44,13 @@ export function hatHeight(name, capDown = false) {
 export function drawOutfit(outfit, p, b) {
   if (!outfit) return b.top;
   CLOTHES[outfit.body]?.(withBody(b));
-  const head = outfit.head;
-  if (!head || head === 'none') return b.top;
+  const own = outfit.own || { clothes: brought.get(outfit.body) }, head = outfit.head;
+  const high = own.clothes?.draw(b, outfit, own.state, p) ?? b.top;
+  if (!head || head === 'none') return high;
   // A hat sits on the head: the whole top of the body, or the head the design marks (a
   // head between its wings). b.putHat, if given, draws it
   // (so the hat goes along when the head turns at the neck).
-  return HATS[head] ? HATS[head]({ ...b, ...b.hat, put: b.putHat || b.put }, p) : b.top;
+  return HATS[head] ? Math.min(high, HATS[head]({ ...b, ...b.hat, top: b.hatOn ?? b.hat?.top ?? b.top, put: b.putHat || b.put }, p)) : b.top;
 }
 
 // ---------- clothes ----------
