@@ -2,7 +2,7 @@
 // stomp, a bite, a nap) use these, so each works on a plain drawing too. Not an ability itself.
 
 import { clamp } from '../core.js';
-import { aboveHead, reachOf } from '../companion.js';
+import { aboveHead, pointOf, reachOf } from '../companion.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
 
@@ -29,6 +29,23 @@ export function restingX(me, base, x) {
   const q = base?.geom(), half = reachOf(me) * me.s;
   if (!q) return x;
   return q.x2 - q.x1 > 2 * half ? clamp(x, q.x1 + half, q.x2 - half) : (q.x1 + q.x2) / 2;
+}
+
+// Its mouth on screen, as it was last drawn and turned with it: what it breathes or blows comes out there. A
+// drawing marks none, so it's a little under its eyes, or under the middle of one that has none drawn on, and
+// side-on at the very front of it at that height.
+export function mouthOf(me) {
+  const { rig, s } = me, b = me.design.body, Y = me.y - me.jump + me.bob;
+  if (!rig) return { x: me.x, y: Y - 6 * s };
+  const eyes = (me.view === 'side' && b.side?.eyes) || b.eyes?.at || [], tall = rig.bottom - rig.top + 1;
+  const under = eyes.length ? (pointOf(me, eyes[0]).y - Y) / s + Math.max(1.5, tall * 0.12) : rig.top + tall * 0.55;
+  const row = Math.round(clamp(under - 0.5, rig.top, rig.bottom)), dir = me.face || 1;
+  // Between its eyes as one sees it from the front (a long one's are at one end of it).
+  let front = me.view !== 'side' && eyes.length ? ((pointOf(me, eyes[0]).x + pointOf(me, eyes.at(-1)).x) / 2 - me.x) / s : 0;
+  if (me.view === 'side') for (const [c, r] of rig.px) if (Math.abs(r - row) <= 1 && c * dir > front * dir) front = c;
+  const at = { x: (front + 0.5) * s, y: (row + 0.5) * s }, pivot = (me.rotAround === 'center' ? (rig.top + rig.bottom + 1) / 2 : me.rotAround === 'top' ? rig.top : 0) * s;
+  const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
+  return { x: me.x + at.x * cos - (at.y - pivot) * sin, y: Y + pivot + at.x * sin + (at.y - pivot) * cos };
 }
 
 // Where its z's rise: above its head, or above all of it when its design marks no head.

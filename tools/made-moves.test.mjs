@@ -4,9 +4,11 @@
 // tilted, sunk or invisible. Then again on drawings that also have what it uses: all of that must be
 // asked for. And on drawings that lack one of its needs, where it must show what's wrong without it;
 // so nothing is held back from a drawing it would work on. Last, a wide one near the end of its
-// surface must stay on it, and one that sits must play the move like one that stands. Run it after
-// changing the table or a move in it:
+// surface must stay on it, one that sits must play the move like one that stands, an attack must work on
+// another companion too, and nothing may stay behind when a move is cut short. Run it after changing the
+// table or a move in it:
 //   node --test tools/made-moves.test.mjs
+// MOVES=peekaboo,topple before it plays just those.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,20 +19,24 @@ import { seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, tick, Cancelled } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, reachOf, cast } = await import('../engine/companion.js');
+const { makeCompanion, drawCompanion, morph, setShape, resetPose, snapShape, spotPoint, reachOf, cast } = await import('../engine/companion.js');
 const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { arrive, travelTo, fallDown } = await import('../engine/travel.js');
-const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
+const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
 const fx = await import('../engine/particles.js');
 const { ability, registerAbilities } = await import('../engine/abilities.js');
 const { lookFor } = await import('../engine/skins.js');
 const { ITEMS } = await import('../engine/props.js');
 const { sleep, pestFight } = await import('../engine/acts.js');
+const { attackOnce } = await import('../engine/fights.js');
+const { pointerInput, resetPointer, play: playPointer } = await import('../engine/pointer.js');
 const { WALKS, ATTACKS, SLEEPS } = await import('../ui/content.js');
+const { mouthOf } = await import('../engine/abilities/anybody.js');
 const { MADE_MOVES, MADE_DEFAULTS } = await import('../engine/made-moves.js');
 
 // ---------- the table's own words ----------
-const KEYS = new Set(['as', 'down', 'needs', 'uses', 'letters', 'partner', 'ownSize']);
+const KEYS = new Set(['as', 'down', 'needs', 'uses', 'letters', 'partner', 'ownSize', 'more', 'mood']);
+const MOODS = ['calm', 'funny', 'magic'];
 const LISTS = ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer'];
 const yes = v => v === true, bool = v => typeof v === 'boolean';
 const names = v => Array.isArray(v) && v.length > 0 && v.every(n => typeof n === 'string' && n);
@@ -39,7 +45,7 @@ const PARTS = {
   marks: v => names(v) && v.every(m => ['neck', 'tail', 'horn', 'stem', 'hat'].includes(m)), items: names, sized: yes, round: yes,
 };
 const BUILT_IN = { walk: WALKS, attack: ATTACKS, sleep: SLEEPS };   // the engine's own styles, with their words
-const PICKS = 6;                                                    // at most this many choices for each part
+const PICKS = 6;                                                    // at most this many choices for each part before "More"
 const RESERVED = /^[\u0240-\u024F]$/;                               // the only letters a move may take
 
 // ---------- plain drawings ----------
@@ -73,7 +79,7 @@ function drawing(kind, size, has, { letters = {}, ownSize = [] } = {}) {
     body.side = { art: box(w, h), eyes: eyes.at.slice(1), legs: kind === 'legs' ? [1, w - 2] : [], variants: looks(has.sideLooks) };
     for (const m of has.marks || []) body.side[m] = sideMarks[m];
   }
-  return { id: `plain-${kind}-${size}`, name: 'Plain', group: 'Originals', about: '', outfits: ['head'], body };
+  return { id: `plain-${kind}-${size}`, name: 'Plain', group: 'Yours', about: '', outfits: ['head'], body };
 }
 
 // ---------- what a move asks for ----------
@@ -163,6 +169,17 @@ function watch(me, design, grounds) {
   };
 }
 
+// ---------- the person's pointer ----------
+// What it does at `t` ms of a pointer play: it rests, wanders slowly, rests, is worked with (WORK), rests again
+// and leaves (GONE). A play must keep out of its way while they work, and be over soon after it's gone.
+const WORK = [14000, 19000], GONE = 24000, SOON = 8000;
+function person(t, before, x, y) {
+  if (t >= GONE) { if (before < GONE) pointerInput({ type: 'out' }); return; }
+  if (t >= WORK[0] && t < WORK[1]) pointerInput({ type: 'key' });
+  const way = Math.min(1, Math.max(0, (t - 4000) / 4000));           // 40 of its pixels in four seconds
+  if (before < 0 || (way > 0 && way < 1)) pointerInput({ type: 'move', x: x + 40 * S * way, y });
+}
+
 // ---------- playing one move ----------
 const S = 3, STEP = 32, SEEDS = 2;
 const LONGEST = 60000;                                              // 60 s: the longest takes about 15
@@ -170,11 +187,27 @@ const TRIPS = { up: ['floor', 'low'], down: ['low', 'floor'], across: ['low', 'h
 const SPOTS = { floor: 190, low: 75, high: 330, short: 190 };       // where on each surface, its pixels
 const ENDS = { floor: [0, 420], low: [20, 130], high: [250, 400], short: [170, 210] };   // and where each begins and ends
 
+// Cuts short what `me` does, as the runtime does (settle): the run stops at its next frame and its props go. What is
+// still there three seconds later nobody would take away, and a form or an outfit would stay on.
+async function leftBehind(me, stopped, clock, draw) {
+  const { outfit, tint } = me;
+  await stopped();
+  for (const c of cast) clearProps(c);
+  Object.assign(me, { jump: 0, bob: 0, sink: 0, alpha: 1 });
+  resetPose(me); setShape(me, 'normal', 'front'); snapShape(me);
+  for (let n = 0; n < 90; n++) { await clock.step(STEP); if (n % 3 === 0) draw(); }
+  const left = [...props].map(p => `leaves a ${p.kind} behind`);
+  if (me.outfit !== outfit || me.tint !== tint || me.pose.form || me.pose.swap || me.pose.variant) left.push('is changed for good');
+  for (const k of ['jump', 'sink', 'rot']) if (me[k]) left.push(`goes on: ${k} ${me[k]}`);
+  return left.map(w => `cut short, it ${w}`.replace('it goes', 'it still goes'));
+}
+
 // Plays `id` as its `list` ("travel" on a trip): what it lacked, what it asked for, what went wrong, how
 // long it took, and where it was and how it rested at the end. at: [surface, x, rest] to start from.
 // film: also what looked wrong (signs) and a number for all that was drawn. luck: what its randomness
-// follows (two runs with the same luck differ only by what they do).
-async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
+// follows (two runs with the same luck differ only by what they do). foe: a design it fights instead of a pest.
+// cut: after so many ms something else begins, and what is left behind then goes wrong. see(me): looks at each frame.
+async function play(design, list, id, { seed = 0, trip = 'along', at = null, film = false, foe = null, cut = LONGEST, see = null, luck = `${design.id}:${list}:${id}:${trip}:${seed}` } = {}) {
   const real = { random: Math.random, now: Date.now }, clock = new RecordingClock(seedOf(luck));
   useClock(clock);
   Date.now = () => new Date(2026, 0, 1, 10, 10).getTime() + clock.now();
@@ -184,7 +217,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     occluders: surfaces.map((q, i) => ({ id: q.ownerId, l: q.x1, r: q.x2, t: q.y, b: q.y + 50 * S, z: i + 1 })) }) });
   const ledges = { floor: FLOOR, ...Object.fromEntries(discoverLedges().map(l => [l.id, l])) };
   const spot = (name, x = SPOTS[name], rest = 'stand') => ({ ledge: ledges[name], dx: x * S - ledges[name].geom().x1, rest });
-  props.clear(); fx.clear();
+  props.clear(); fx.clear(); resetPointer();
   Object.assign(run, { lacks: new Set(), asked: new Set(), drawing: true, film: film ? 0 : null });
 
   const me = makeCompanion(telling(design), S), wrong = [], [from, to] = TRIPS[trip];
@@ -194,12 +227,15 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
   me.look = lookFor(design);
   listen(me, design);
   cast.splice(0, cast.length, me);
+  const other = foe && makeCompanion(foe, S);
+  if (other) { arrive(other, spot('floor', SPOTS.floor + 45)); snapShape(other); other.look = lookFor(foe); cast.push(other); }
   reachOf(me);                                                      // (measured once, from its drawing)
   env.ctx = new BoundsCanvas().getContext('2d');
   const draw = () => {
     run.drawing = true;
     env.ctx.reset();
-    drawStage(clock.now()); drawCompanion(me, clock.now()); drawStageFront(clock.now()); fx.draw(clock.now());
+    drawStage(clock.now()); for (const c of cast) drawCompanion(c, clock.now()); drawStageFront(clock.now()); fx.draw(clock.now());
+    see?.(me, clock.now());
     run.drawing = false;
   };
   const go = {
@@ -207,28 +243,44 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     hop: g => travelTo(spot('floor', SPOTS.floor + 14), g, 'hop'),
     travel: g => (from ? travelTo(spot(to, to === from ? 60 : SPOTS[to]), g, id) : fallDown(g)),
     sleep: g => sleep(g, () => true, { minMs: 4000, bed: true }),
-    attack: g => pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug'),
+    attack: g => (other ? attackOnce(g, startRun(other), { area: { x1: 0, x2: env.W }, ledges: () => [FLOOR] }) : pestFight(g, me.anchor, seed % 2 ? 'glitch' : 'bug')),
+    pointer: g => playPointer(g, { shown: seed % 2 === 1 }),
     idle: g => ability(id).idle(g),
+  };
+  // The person's pointer, beside it and above (the other times it plays with a pretend one, as in a Show me).
+  const theirs = list === 'pointer' && !(seed % 2), px = me.x + 50 * S, py = me.y - 35 * S;
+  // Everyone's run ends, each at its next frame (a duel has a few to end).
+  const stopped = async () => {
+    for (const c of cast) c.gen++;
+    await clock.step(STEP);
+    for (let n = 0; !done && n < 20; n++) await clock.step(STEP);
+    if (!done && action) wrong.push('never stops when it is cut short');
   };
   const t0 = clock.now(), watched = film && watch(me, design, () => Object.values(ledges).map(l => l.geom().y));
   let done = false, action = null, ms = 0, end = null;
   try {
     draw();
     if (film) watched.frame(true);
+    if (theirs) person(0, -1, px, py);
     const g = startRun(me);
     me.idle = false;                                                // as when it's asked to: a move that waits between its turns plays now
     action = go[list](g).catch(e => { if (!(e instanceof Cancelled)) wrong.push(`throws: ${e.message}`); }).finally(() => { done = true; ms = clock.now() - t0; });
-    for (let n = 0; !done && clock.now() - t0 < LONGEST; n++) {
+    for (let n = 0; !done && clock.now() - t0 < cut; n++) {
+      const t = clock.now() - t0;
+      if (theirs) person(t + STEP, t, px, py);
       await clock.step(STEP);
       run.drawing = true;
-      morph(me, clock.now());
-      const pt = me.anchor && !me.moving && spotPoint(me, me.anchor);
-      if (pt) { me.x = pt.x; me.y = pt.y; }
+      for (const c of cast) {
+        morph(c, clock.now());
+        const pt = c.anchor && !c.moving && spotPoint(c, c.anchor);
+        if (pt) { c.x = pt.x; c.y = pt.y; }
+      }
       if (n % 3 === 0) draw();
       if (film) watched.frame(n % 3 === 0);
       run.drawing = false;
     }
-    if (!done) wrong.push(`still going after ${LONGEST / 1000} s`);
+    if (!done && cut < LONGEST) wrong.push(...await leftBehind(me, stopped, clock, draw));
+    else if (!done) wrong.push(`still going after ${LONGEST / 1000} s`);
     else if (!wrong.length) {
       const left = { rot: 0, jump: 0, sink: 0, alpha: 1, s: S };
       for (const [k, v] of Object.entries(left)) if (Math.abs((me[k] || 0) - v) > 0.01) wrong.push(`ends with ${k} ${me[k]}`);
@@ -240,11 +292,11 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
   } finally {
     run.drawing = false;
     end = { x: me.x / S, rest: me.anchor?.rest };
-    me.gen++;
-    await clock.step(STEP); await action;
+    await stopped();
     useClock(null); Date.now = real.now; Math.random = real.random;
     props.clear(); fx.clear(); cast.length = 0;
   }
+  if (theirs && ms > GONE + SOON) wrong.push(`plays on ${(ms - GONE) / 1000} s after the pointer is gone`);
   const result = { lacks: run.lacks, asked: run.asked, wrong, ms, end, ...(film && { signs: watched.end(), film: run.film }) };
   run.film = null;
   return result;
@@ -348,6 +400,8 @@ globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(await 
 const abilitiesOf = entries => loadAbilities({ made: { id: 'made', body: {}, moves: { idle: Object.entries(entries)
   .filter(([id, { as }]) => !as.every(list => BUILT_IN[list] && Object.hasOwn(BUILT_IN[list], id))).map(([id]) => id) } } });
 await abilitiesOf(MADE_MOVES);
+const only = process.env.MOVES?.split(',');
+const PLAYED = Object.entries(MADE_MOVES).filter(([id]) => !only || only.includes(id));
 
 // ---------- the tests ----------
 test('every entry has only known keys, and is a move that exists', () => {
@@ -357,6 +411,8 @@ test('every entry has only known keys, and is a move that exists', () => {
     for (const has of ['needs', 'uses']) for (const [part, v] of Object.entries(entry[has] || {})) assert.ok(PARTS[part]?.(v), `${id}: ${has}.${part}`);
     const looks = [entry.needs, entry.uses].flatMap(has => [...(has?.looks || []), ...(has?.sideLooks || [])]);
     for (const look of entry.ownSize || []) assert.ok(looks.includes(look), `${id}: ownSize "${look}" is none of its looks`);
+    assert.ok(entry.more === undefined || entry.more === true, `${id}: more`);
+    assert.ok(entry.as.includes('idle') ? MOODS.includes(entry.mood) : entry.mood === undefined, `${id}: mood "${entry.mood}"`);
     for (const letter of Object.keys(entry.letters || {})) assert.match(letter, RESERVED, `${id}: letter "${letter}" may be a painted color`);
     for (const list of entry.as) {
       const part = ability(id)?.[list];
@@ -380,16 +436,19 @@ test('its words fit any companion, and differ within a list', async () => {
   }
 });
 
-test('every kind of body can do something in each part, and has at most six choices', () => {
+test('every kind of body can do something in each part, and has at most six choices at first', () => {
   const plain = ({ needs = {} }) => Object.keys(needs).every(part => ['legs', 'floats'].includes(part));
   for (const [kind, defaults] of Object.entries(MADE_DEFAULTS)) {
     const choices = list => Object.entries(MADE_MOVES).filter(([, e]) => e.as.includes(list) && fitsKind(e, kind));
-    for (const list of LISTS) assert.ok(choices(list).length <= PICKS, `${kind}: ${choices(list).length} choices for ${list}`);
+    for (const list of LISTS) {
+      const first = choices(list).filter(([, e]) => !e.more).length;
+      assert.ok(first <= PICKS, `${kind}: ${first} choices for ${list}`);
+    }
     for (const list of ['walk', 'travel', 'sleep', 'attack', 'idle']) assert.ok(choices(list).some(([, e]) => plain(e)), `${kind}: no ${list}`);
     assert.ok(choices('travel').some(([, e]) => plain(e) && !e.down), `${kind}: no way up and across`);
-    // What it starts with is among them, and asks for nothing more than its kind of body.
+    // What it starts with is among the first, and asks for nothing more than its kind of body.
     for (const [list, picks] of Object.entries(defaults)) for (const id of [picks].flat()) {
-      assert.ok(choices(list).some(([other, e]) => other === id && plain(e)), `${kind}: starts with the ${list} "${id}"`);
+      assert.ok(choices(list).some(([other, e]) => other === id && plain(e) && !e.more), `${kind}: starts with the ${list} "${id}"`);
     }
   }
   assert.deepEqual(Object.keys(MADE_DEFAULTS).sort(), Object.keys(KINDS).sort());
@@ -398,7 +457,7 @@ test('every kind of body can do something in each part, and has at most six choi
 
 test('every move plays on plain drawings that have what it needs', async () => {
   const problems = [];
-  for (const [id, entry] of Object.entries(MADE_MOVES)) problems.push(...(await problemsOf(id, entry)).map(p => `${id}: ${p}`));
+  for (const [id, entry] of PLAYED) problems.push(...(await problemsOf(id, entry)).map(p => `${id}: ${p}`));
   assert.deepEqual(problems, []);
 });
 
@@ -406,7 +465,7 @@ test('every move plays on plain drawings that have what it needs', async () => {
 const PAST = 0.6;
 test('a wide one near the end of its surface is still all on it after a move', async () => {
   const problems = new Set();
-  for (const [id, entry] of Object.entries(MADE_MOVES)) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
+  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle', 'pointer'].includes(l))) {
     for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) for (const size of ['wide', 'flat']) for (const on of ['floor', 'low']) {
       const [x1, x2] = ENDS[on], half = SIZES[size].w / 2;
       // As close to the end as a pest still turns up between them, or right at the end for what it does by itself.
@@ -419,9 +478,87 @@ test('a wide one near the end of its surface is still all on it after a move', a
   assert.deepEqual([...problems], []);
 });
 
+test('an attack works on another companion too, and nothing stays behind when a move is cut short', async () => {
+  const problems = new Set(), foe = { ...drawing('legs', 'normal', {}), id: 'plain-foe', moves: { attack: 'stomp' } };
+  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'sleep', 'pointer'].includes(l))) {
+    for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
+      const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
+      for (const against of list === 'attack' ? [null, foe] : [null]) {
+        const { wrong, ms } = await play(design, list, id, { foe: against });
+        for (const w of wrong) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
+        for (const part of [0.25, 0.5, 0.75]) {
+          const { wrong: w2 } = await play(design, list, id, { foe: against, cut: ms * part });
+          for (const w of w2) problems.add(`${id}: ${list} on ${design.id}${against ? ' in a duel' : ''}: ${w}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...problems], []);
+});
+
+// How far what is drawn goes: [left, top, right, bottom].
+function extent(draws) {
+  const ctx = env.ctx, own = new BoundsCanvas().getContext('2d');
+  env.ctx = own; draws(); env.ctx = ctx;
+  return own.bounds;
+}
+// What it lies or sits in and what it rides is at least as wide as a large one, and leaves the top of a tiny one to see.
+const HOLDS = ['armchair', 'coinnap', 'webhammock', 'petalbed', 'moonnap', 'boxnap', 'bathwave'];
+// One without arms does these with its whole body, and doesn't aim at a pointer as an arrow would.
+const LEANS = { stormcloud: [0.08, 0.3], blownkiss: [0.08, 0.3], pointertag: [0.03, 0.12] };
+test('a move fits the size and the parts of the one that plays it', async () => {
+  const problems = [];
+  for (const [id, entry] of PLAYED) for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
+    const [list] = entry.as, on = size => designOf(id, entry, list, kind, size, {});
+    if (HOLDS.includes(id)) for (const size of ['big', 'wide', 'flat', 'tiny']) {
+      let holds = false, shows = false;
+      const see = (me, now) => {
+        if (list === 'sleep' && !me.sleeping) return;
+        const all = extent(() => { drawStage(now); drawStageFront(now); }), front = extent(() => drawStageFront(now));
+        if (all[2] - all[0] >= me.bbox.r - me.bbox.l) holds = true;
+        if (front[1] > me.bbox.t + 0.5 * S || front[0] > me.bbox.l + 0.5 * S || front[2] < me.bbox.r - 0.5 * S) shows = true;
+      };
+      await play(on(size), list, id, { see });
+      if (!holds) problems.push(`${id}: narrower than a ${size} one (${kind})`);
+      if (!shows) problems.push(`${id}: hides a ${size} one (${kind})`);
+    }
+    if (LEANS[id]) {
+      let most = 0;
+      await play(on('normal'), list, id, { see: me => { most = Math.max(most, Math.abs(me.rot)); } });
+      if (most < LEANS[id][0] || most > LEANS[id][1]) problems.push(`${id}: leans by ${most.toFixed(2)} (${kind})`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('a long one lies along the ground as it sleeps, and doesn\'t stand on its nose', async () => {
+  const problems = [];
+  for (const [id, entry] of PLAYED) if (entry.as.includes('sleep')) for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
+    let steepest = 0;
+    await play(designOf(id, entry, 'sleep', kind, 'flat', entry.needs || {}), 'sleep', id, { see: me => { if (me.sleeping) steepest = Math.max(steepest, Math.abs(Math.sin(me.rot))); } });
+    if (steepest > 0.5) problems.push(`${id} (${kind})`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('a drawing breathes and blows from the front of it, a little under its eyes', () => {
+  Object.assign(env, { S, W: 420 * S, H: 240 * S, MIN_S: 1, MAX_S: 8, unit: 1 });
+  env.ctx = new BoundsCanvas().getContext('2d');
+  for (const kind of Object.keys(KINDS)) for (const size of Object.keys(SIZES)) for (const face of [-1, 1]) for (const view of ['side', 'front']) {
+    const me = makeCompanion({ ...drawing(kind, size, { side: true }), moves: movesWith(kind, 'attack', 'stomp') }, S);
+    me.look = lookFor(me.design); Object.assign(me, { x: 200 * S, y: 200 * S });
+    setShape(me, 'normal', view, face); snapShape(me);
+    drawCompanion(me, 0);
+    const { x, y } = mouthOf(me), { l, t, r, b } = me.bbox, name = `${me.design.id} (${view}, ${face})`;
+    assert.ok(y > t && y < b, `${name}: ${y} is above or below it (${t} to ${b})`);
+    const off = view === 'front' ? Math.abs(x - (l + r) / 2) : Math.abs(x - (face < 0 ? l : r));
+    assert.ok(off <= 1.5 * S, `${name}: ${off / S} pixels off the ${view === 'front' ? 'middle' : 'edge'}`);
+  }
+});
+
 test('a move plays the same for one that sits, or not at all where there is no room', async () => {
   const problems = [];
-  for (const [id, entry] of Object.entries(MADE_MOVES)) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
+  for (const [id, entry] of PLAYED) for (const list of entry.as.filter(l => ['attack', 'idle'].includes(l))) {
     for (const kind of Object.keys(KINDS).filter(k => fitsKind(entry, k))) {
       const design = designOf(id, entry, list, kind, 'normal', entry.needs || {});
       const ms = {};

@@ -24,6 +24,15 @@ export function sprite(art, legend, ox = 0, oy = 0) {
   return px;
 }
 
+// Art (its rows) made w wide and h tall: larger by repeating its column `col` and its row `row`, smaller
+// by leaving out its middle, so its edges and corners stay as they were drawn. For a prop that has to fit
+// a companion of any size.
+export function fitArt(rows, w, h, { col = rows[0].length >> 1, row = rows.length >> 1 } = {}) {
+  const from = (n, to, mid) => Array.from({ length: to }, (_, i) => (to >= n ? (i <= mid ? i : Math.max(mid, i - (to - n))) : i < to / 2 ? i : i + n - to));
+  const cols = from(rows[0].length, w, col);
+  return from(rows.length, h, row).map(r => cols.map(c => rows[r][c]).join(''));
+}
+
 export const mirror = px => px.map(([c, r, t]) => [-1 - c, r, t]);
 export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
 
