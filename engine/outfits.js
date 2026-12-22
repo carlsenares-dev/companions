@@ -23,10 +23,14 @@ export const wardrobe = (design, slot) => (slot === 'body' && design.clothes ? {
 // All a companion has on now: what was chosen for it, over it what it put on itself for a while
 // (me.over: { key, ... }, the ability's own), and its skin's hat (`wear`) when no other is on.
 export const clothesOf = me => brought.get(me.over?.key ?? me.outfit.body);
+// The hat it has on. Asking changes nothing: whether its clothes leave its head bare is as wornNow last found it.
+const bare = new WeakMap();
+export const hatOn = (me, wear) => (me.outfit.head === 'none' && wear?.head && (!clothesOf(me) || bare.get(me)) ? wear.head : me.outfit.head);
 export function wornNow(me, wear, now) {
   const clothes = clothesOf(me), state = clothes?.state(me, now);
   if (clothesOf(me) !== clothes) return wornNow(me, wear, now);          // (it came off just now)
-  const head = me.outfit.head === 'none' && wear?.head && (!clothes || state.bare) ? wear.head : me.outfit.head;
+  if (clothes) bare.set(me, !!state.bare);
+  const head = hatOn(me, wear);
   return clothes ? { ...me.outfit, head, own: { clothes, state } } : head === me.outfit.head ? me.outfit : { ...me.outfit, head };
 }
 
