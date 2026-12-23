@@ -28,10 +28,11 @@
 //   result(about)        { out, design, problem, at, less, seconds, eyes, mirrored }, worked out once for each. known(about): whether it
 //                        has been
 //       out              { play, colors, follows, on }, to be kept: what cleanPlay gives back unchanged and layPlays takes whole.
-//                        Opened and not changed it's what was given. null with a problem.  (on: only where `reserved` isn't given)
+//                        Opened and not changed it's what was given. null with a problem, but not with "size" and "kind": then it's
+//                        kept and waits.  (on: only where `reserved` isn't given)
 //       design           the companion with this animation and the others laid in, for the preview, or with this one alone when there is
 //                        no room for it beside them; its play is the one with the work's `id`. null with a problem
-//       problem          null, or why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
+//       problem          null, or why it can't play, and with all but the two that wait why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
 //                        pictures `at`), "room" (too many pictures or colors, also without the others), "size" or "kind" (the
 //                        companion has another drawing or another kind of body than when it was made). "wrong": anything else
 //       less             what the moment made shorter: "ms", "times"
@@ -134,7 +135,7 @@ import { cleanAnimation, cleanPlay } from '../../engine/own-file.js';
 import { roundMs as roundOfSteps } from '../../engine/play-pictures.js';
 import { lookFor, skinsFor } from '../../engine/skins.js';
 import { standingFigure } from '../../engine/standing.js';
-import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../beginnings.js';
+import { begin as beginWith, beginnings, hasMoment, headIn, headOn, numbered, retimed } from '../beginnings.js';
 import { createHistory } from '../source.js';
 import { seenOn } from '../ways-seen.js';
 import { STARTER } from './colors.js';
@@ -147,6 +148,7 @@ export const PACES = { quick: 100, normal: 200, slow: 400 };   // ms a picture s
 const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
 const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
+const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
 const FREE = { top: 4, sides: [2, 1, 0] };                     // the room around it when it's moved by hand: rows, and columns at each side, as many of them as there can be
 
@@ -416,7 +418,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   }
   const sizeOf = ({ pictures: [{ art }] }) => [art[0].length, art.length];
   // As it plays in its moment: retimed() in ../beginnings.js.
-  const timed = once(({ as, view, back, set, pictures }) => retimed({ as, view, ...(back && { back }), ...set, pictures }, { design, floats: hovers, set: Object.keys(set) }));
+  const plain = ({ as, view, back, set, pictures }) => ({ as, view, ...(back && { back }), ...set, pictures });
+  const timed = once(about => retimed(plain(about), { design, floats: hovers, set: Object.keys(about.set) }));
   // The state with its pictures for another moment: { next } or { why }.
   function inMoment(about, as) {
     if (as === about.as) return { next: about };
@@ -485,8 +488,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   function worked(about) {
     const none = { out: null, design: null, at: [], less: [], seconds: null, eyes: null, mirrored: false };
     if (!about.pictures.length) return { ...none, problem: 'none' };
-    const { as, view, back, name: called } = about, { play: numbers, less, why } = timed(about);
-    if (why) return { ...none, problem: why };
+    const { as, view, back, name: called } = about, { play: numbers, less } = timed(about).play ? timed(about) : numbered(plain(about), { set: Object.keys(about.set) });
     const { times, stride, hit } = numbers, pictures = numbers.pictures.map(({ ms }, i) => { const one = about.pictures[i], head = headFor(about, one); return { art: one.art, ms, ...(head && { head }) }; });
     const made = { id: mine, name: called || UNNAMED, as, view, ...(back && { back }), ...only({ stride, times, hit }, name => numbers[name] !== undefined), pictures };
     // (Without the letters that only this one had, and hasn't any more.)
@@ -494,9 +496,12 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, notes = { ...none, less, seconds: secondsOf(numbers) };
     let { next, why: left } = withOthers(made, colors, follows);
     if (left && others) ({ next, why: left } = byItself(made, colors, follows));
-    if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
+    // (Another companion than it was made for, now: it can't play, but whoever colors it has it all the same. It waits.)
+    const waits = WAITS.includes(left);
+    if (left && !waits) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
-    if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
+    if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
+    if (waits) return { ...notes, out, problem: left };
     return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });

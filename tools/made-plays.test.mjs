@@ -11,6 +11,7 @@ import { withoutPlays } from '../engine/lay-plays.js';
 import { LIMITS, bytesIn, isMadeId, newMadeId, readDraft, readKept, readMade, withId, writeDraft, writeMade } from '../engine/made-file.js';
 import { MADE_DEFAULTS } from '../engine/made-moves.js';
 import { LIMBS } from '../engine/own-file.js';
+import { PICTURE_LETTERS } from '../engine/plays-here.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
@@ -745,6 +746,48 @@ test('in the editor: a stroke that is too much for the file isn\'t there, and it
 });
 
 // ---------- in this app, and in one from before ----------
+
+test('opening one whose animations would look or play otherwise says which, and writes nothing', async t => {
+  const source = withAll(bit), text = fileOf(source), [walk, sleep, attack, idle] = source.plays, only = playId(60);
+  const other = changed(text, (s, file) => {
+    const { plays, body } = file.design, of = id => plays.find(play => play.id === id), look = id => (of(id).view === 'side' ? body.side : body).variants[of(id).steps[0][0]];
+    of(walk.id).stride += 1;                                   // plays otherwise
+    const [mine, its] = [look(sleep.id).art, look(attack.id).art], row = mine.findIndex((one, i) => one !== its[i]);
+    mine[row] = its[row];                                      // looks otherwise (the first rows can be empty in both)
+    of(attack.id).label = 'Another name';                      // that is nothing anybody sees
+    plays.push({ ...of(idle.id), id: only, label: 'Only here', steps: of(idle.id).steps.map(([name, ms]) => [name.replace(idle.id, only), ms]) });
+    for (const [name] of of(idle.id).steps) body.variants[name.replace(idle.id, only)] = body.variants[name];
+  });
+  assert.equal(opened(other).locked, undefined);
+  const expected = [{ id: walk.id, name: walk.name, what: 'other' }, { id: sleep.id, name: sleep.name, what: 'other' }, { id: only, name: 'Only here', what: 'gone' }], byId = list => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const [files, from] of [[{ made: { [ID]: other } }, 'companion'], [{ made: { [ID]: other }, drafts: { [ID]: draftOf(change.paint(source, 'front', [[5, 5]], TEAL)) } }, 'draft']]) {
+    const { host, texts, writes } = await pretendHost(files), { drafts } = await windowOn(t, host), found = await drafts.open(ID);
+    assert.deepEqual([found.from, byId(found.plays), 'skins' in found], [from, byId(expected), false]);
+    await drafts.flush();
+    assert.deepEqual([texts.made.get(ID), writes], [other, []], 'nothing is written');
+  }
+  // One that is in the design and isn't picked any more.
+  const off = changed(text, s => { delete s.picks.walk; }), first = await pretendHost({ made: { [ID]: off } }), { drafts } = await windowOn(t, first.host);
+  assert.deepEqual((await drafts.open(ID)).plays, [{ id: walk.id, name: walk.name, what: 'other' }]);
+  // Where both are the same there is nothing to say, whatever letters the colors of its pictures have there.
+  const letters = changed(text, (s, file) => {
+    const { body } = file.design, [a, b] = Object.keys(body.palette).filter(ch => PICTURE_LETTERS.includes(ch)), swap = rows => rows.map(row => [...row].map(ch => ({ [a]: b, [b]: a })[ch] ?? ch).join(''));
+    [body.palette[a], body.palette[b]] = [body.palette[b], body.palette[a]];
+    for (const view of [body, body.side]) for (const [name, look] of Object.entries(view.variants ?? {})) if (name.startsWith('my-')) look.art = swap(look.art);
+  });
+  for (const file of [text, letters]) {
+    const again = await pretendHost({ made: { [ID]: file } }), { drafts: others } = await windowOn(t, again.host), found = await others.open(ID);
+    assert.deepEqual(['plays' in found, 'skins' in found], [false, false]);
+  }
+  assert.notEqual(letters, text);
+});
+
+test('an animation that plays another number of times is one that plays otherwise', async t => {
+  const source = withAll(bit), idle = source.plays.at(-1), text = fileOf(source), more = changed(text, (s, file) => { const its = file.design.plays.find(({ id }) => id === idle.id); its.times += its.times < 5 ? 1 : -1; });
+  assert.equal(opened(more).locked, undefined);
+  const { host } = await pretendHost({ made: { [ID]: more } }), { drafts } = await windowOn(t, host);
+  assert.deepEqual((await drafts.open(ID)).plays, [{ id: idle.id, name: idle.name, what: 'other' }]);
+});
 
 test('a new one with its squares wiped away and an animation or a skin still there isn\'t nothing: it\'s kept', async t => {
   const wiped = source => ({ ...source, front: { ...source.front, art: source.front.art.map(row => '.'.repeat(row.length)) } }), start = small();
