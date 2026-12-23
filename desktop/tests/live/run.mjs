@@ -51,6 +51,8 @@ function result({ part, name, status, detail }) {
   if (GITHUB && status !== 'pass') console.log(`::${status === 'FAIL' ? 'error' : 'warning'} title=Live test on ${system}, ${status}::${part}: ${name}: ${detail.replaceAll('\n', ' ')}`);
 }
 const note = text => console.log(`note        ${text}`);
+// What the part `files` sees of the system's window for saving and does to it, with the time.
+const trace = text => fs.appendFileSync(path.join(OUT, 'files', 'saving.log'), `${new Date().toISOString()}  ${text}\n`);
 
 // A picture of the screen for a failed check, one each. Where the first can't be taken, no other is
 // tried: each could wait for a question on the screen that nobody answers.
@@ -73,8 +75,12 @@ function tryPicture({ window, id, body }) {
 }
 
 // (Its real name: macOS says that one of a folder. And somebody's own documents are left alone: how macOS is answered there
-// holds from then on, for whoever started this.)
-const places = placesIn(path.join(fs.realpathSync.native(tmp), 'saved'), { documents: system === 'macOS' && lentOut() ? path.join(os.homedir(), 'Documents') : null });
+// holds from then on, for whoever started this. It would ask about the other usual folders, too, so nobody looks there.)
+const home = (...folder) => path.join(os.homedir(), ...folder);
+const places = placesIn(path.join(fs.realpathSync.native(tmp), 'saved'), {
+  documents: system === 'macOS' && lentOut() ? home('Documents') : null,
+  usual: system === 'macOS' ? [] : [home('Documents'), home('Desktop'), home('Downloads'), home()],
+});
 let windows, screen, done = { results: [], notes: [] };
 const results = [];
 try {
@@ -84,7 +90,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, only, note, trace,
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },

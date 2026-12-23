@@ -40,6 +40,23 @@ test('a locked folder takes no new file, but what is in it can be read and writt
   assert.deepEqual(places.names(folder), ['new', 'old']);
 });
 
+test('a file that ended up in one of the usual folders is found and taken away, and whatever was there before stays', t => {
+  const folder = folderFor(t), base = path.join(folder, 'saved'), [home, other] = ['home', 'other'].map(name => path.join(folder, name));
+  for (const one of [home, other]) { fs.mkdirSync(one); fs.writeFileSync(path.join(one, 'Pebble.companion.json'), 'theirs'); }
+  const places = placesIn(base, { usual: [home, path.join(folder, 'not there')] }), starts = ['Pebble.companion', '.companions-12-'];
+  const own = places.fresh('own');
+  for (const at of [other, own, 'Documents', '']) places.opensIn(at);
+  assert.deepEqual(places.lookedIn(), [home, path.join(folder, 'not there'), other]);
+  assert.deepEqual(places.strays(starts), []);
+  for (const [at, name] of [[home, 'Pebble.companion (2).json'], [home, 'letter.txt'], [other, '.companions-12-1.tmp'], [other, '.companions-123-1.tmp'], [own, 'Pebble.companion.json']]) places.write(at, name, 'new');
+  fs.mkdirSync(path.join(home, 'Pebble.companions'));
+  assert.deepEqual(places.strays(starts), [{ folder: home, name: 'Pebble.companion (2).json' }, { folder: other, name: '.companions-12-1.tmp' }]);
+  assert.deepEqual(places.clearStrays(starts), [path.join(home, 'Pebble.companion (2).json'), path.join(other, '.companions-12-1.tmp')]);
+  assert.deepEqual(places.strays(starts), []);
+  assert.deepEqual([home, other, own].map(places.names), [['Pebble.companion.json', 'Pebble.companions', 'letter.txt'], ['.companions-123-1.tmp', 'Pebble.companion.json'], ['Pebble.companion.json']]);
+  assert.equal(places.read(home, 'Pebble.companion.json'), 'theirs');
+});
+
 test("in somebody's documents nothing of theirs is touched, and nothing of the test's stays", t => {
   const folder = folderFor(t), base = path.join(folder, 'saved'), documents = path.join(folder, 'Documents');
   assert.equal(placesIn(base).documents, null);

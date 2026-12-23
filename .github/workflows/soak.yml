@@ -25,8 +25,8 @@
 # (desktop/tests/live/pairs.mjs). The summary says what differs by more than two turns of the same one do. That is the way
 # to compare two versions: the machines of two runs differ by up to a quarter. Under two hours.
 #
-# tests: only some test files, and one script of ours with its arguments, on Linux; or only some of the desktop app's own
-# tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
+# tests: only some test files, and one script of ours with its arguments, on Linux or on Windows; or only some of the desktop
+# app's own tests, compiled on Windows: for a state that isn't ready for everything test.yml does.
 name: Long random runs
 run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || 'Long random runs' }}
 
@@ -75,6 +75,10 @@ on:
         description: tests - a script of ours to run after them, with its arguments (tools/soak/interrupt.mjs kratt --for 50).
         type: string
         default: ''
+      windows:
+        description: tests - the files and the script run on Windows, not on Linux.
+        type: boolean
+        default: false
       rust:
         description: tests - which of the desktop app's own tests, by words in their names (made cast). all = every one.
         type: string
@@ -310,7 +314,7 @@ jobs:
   tests:
     name: Some tests
     if: inputs.kind == 'tests' && !inputs.rust && toJSON(github.event.repository.private) == 'false'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.windows && 'windows-latest' || 'ubuntu-latest' }}
     timeout-minutes: 30
     defaults:
       run:
@@ -337,13 +341,13 @@ jobs:
         if: inputs.files != ''
         run: |
           read -ra files <<< "$FILES"
-          export CHROME; CHROME="$(command -v google-chrome)"
+          if [ "$RUNNER_OS" = Linux ]; then export CHROME; CHROME="$(command -v google-chrome)"; fi
           node --test "${files[@]}"
       - name: The script
         if: ${{ !cancelled() && inputs.script != '' }}
         run: |
           read -ra words <<< "$SCRIPT"
-          export CHROME; CHROME="$(command -v google-chrome)"
+          if [ "$RUNNER_OS" = Linux ]; then export CHROME; CHROME="$(command -v google-chrome)"; fi
           node "${words[@]}"
 
   rust:

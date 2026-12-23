@@ -335,7 +335,8 @@ enum Savers {
         let (panels, questions, saw) = look(app)
         return ["saw": saw, "open": panels.map { panel -> [String: Any] in
             let name = panel.named(nameField)?.text(kAXValueAttribute) ?? "", behind = whyNotAbove(panel, own)
-            var told: [String: Any] = ["name": name, "above": behind == nil, "how": behind ?? "it hangs on the settings window, in front of it"]
+            let at = panel.parts.filter { $0.role == kAXPopUpButtonRole }.map { $0.words }.joined(separator: ", ")
+            var told: [String: Any] = ["name": name, "at": at, "above": behind == nil, "how": behind ?? "it hangs on the settings window, in front of it"]
             if let question = questions.last {
                 let buttons = titles(question), text = said(question)
                 told["asks"] = ["text": text, "buttons": buttons, "replaces": buttons.contains("Replace") || (buttons.count == 2 && text.contains(name))]
@@ -375,7 +376,15 @@ enum Savers {
             button = panels.first?.named(what == "save" ? "OKButton" : "CancelButton")
         }
         guard let button else { return "there is no button for \"\(what)\": \(saw)" }
-        return press(button)
+        guard let why = press(button) else { return nil }
+        // (The press can come through and be answered with an error all the same, as when it opens a question at once. So it
+        // counts when a window or a question has come or gone since.)
+        for _ in 0..<20 {
+            let now = look(app)
+            if now.panels.count != panels.count || now.questions.count != questions.count { return nil }
+            usleep(100_000)
+        }
+        return why
     }
 
     static func press(_ button: Part) -> String? {

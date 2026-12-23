@@ -9,9 +9,10 @@ import { desktop } from './live-desktop.mjs';
 import { CORNERS, RIBBONS } from './live/cast.mjs';
 
 async function run(wrong = [], { system, only } = {}) {
-  const pictures = [], there = desktop({ wrong, system }), { results, notes } = await liveTest({ ...there, ...(only ? { only } : {}), picture: (part, name) => pictures.push(name) });
+  const pictures = [], traced = [], there = desktop({ wrong, system });
+  const { results, notes } = await liveTest({ ...there, ...(only ? { only } : {}), picture: (part, name) => pictures.push(name), trace: text => traced.push(text) });
   const of = status => results.filter(r => r.status === status);
-  return { results, notes, pictures, left: there.saving(), failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
+  return { results, notes, pictures, traced, left: there.saving(), failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
 }
 const names = list => list.map(r => r.name);
 const only = (list, ...parts) => { assert.equal(list.length, parts.length, names(list).join(' | ') || 'none'); parts.forEach((part, i) => assert.ok(list[i].name.includes(part), `${list[i].name}: not ${part}`)); };
@@ -237,7 +238,7 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
     assert.match(said(MEANWHILE), /^Bit went \d+ px/);
     assert.match(said(CLOSES), /went with it$/);
     assert.match(said(QUITS), /^\d+ ms$/);
-    assert.match(said(BIN), /^Ada \(my-/);
+    assert.match(said(BIN), /^Ada \(my-.*, once it was switched on$/);
     assert.deepEqual(r.notes, system === 'macOS' ? ['into the Documents folder: macOS asks nothing, and the app says "saved"'] : []);
     assert.deepEqual(r.left, NOTHING);
   }
@@ -248,24 +249,26 @@ test('each thing that can go wrong with saving fails its own check, and leaves n
     ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
     ['it proposes another name', /the app proposes companion\.companion\.json, not Nova\.companion\.json/, OPENS],
     ['it writes other bytes', /has another text, (\d+) bytes and not \1, and differs from byte 9 on/, EMPTY, TAKEN],
-    ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, Nova\.companion\.json, not just Nova\.companion\.json/, EMPTY, TAKEN, CLOSES],
+    ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, companions-live-test\.companion\.json, not just companions-live-test\.companion\.json$/, EMPTY, TAKEN, CLOSES],
     ['the page does not say that it is saved', /the page does not say "Saved as a file"/, EMPTY],
-    ['cancelled, it writes all the same', /the folder has Nova\.companion\.json, not none/, CANCELLED],
+    ['cancelled, it writes all the same', /the folder has companions-live-test\.companion\.json, not none/, CANCELLED],
     ['cancelled, the page says something', /the page says .*oops/, CANCELLED],
     ['the system never asks first', /nobody was asked first, and the app says "saved"/, TAKEN],
-    ['it writes before the answer', /^before the answer Nova\.companion\.json has another text, 3 bytes and not 22/, TAKEN],
-    ['it leaves the old text there', /Nova\.companion\.json has another text, 22 bytes/, TAKEN],
+    ['it writes before the answer', /^before the answer companions-live-test\.companion\.json has another text, 3 bytes and not 22/, TAKEN],
+    ['its question goes away by itself', /^its question went away before anybody answered it, and the app says "saved"$/, TAKEN, LOCKED],
+    ['it leaves the old text there', /companions-live-test\.companion\.json has another text, 22 bytes/, TAKEN],
     ['a second press opens a second window', /another one comes when the first is closed/, TWICE],
     ['the window for saving stops everyone', /^Bit was sent somewhere: after 60 s/, MEANWHILE],
     ['a name typed meanwhile is lost', /^the new name: after 5 s in its file/, MEANWHILE],
     ['the page does not say why it is not saved', /the page does not say "Nothing can be saved in that folder/, LOCKED],
-    ['it writes where it may not', /Nova\.companion\.json has another text, \d+ bytes and not 22/, LOCKED],
+    ['it writes where it may not', /companions-live-test\.companion\.json has another text, \d+ bytes and not 22/, LOCKED],
     ['the settings window hangs while it is open', /the settings window closes: after 10 s it is still open/, CLOSES],
     ['nothing can be saved after that', /no window comes, and the app says "closed"/, CLOSES, QUITS],
     ['Quit waits for the window for saving', /^it took 6\d\d\d ms, and should take 4000 at most$/, QUITS],
     ['the system notes a hang', /the system noted companions\.hang/, QUITS],
     ['a deleted one is not in the list', /there is no made:bin/, BIN],
     ['its file comes back different', /its file is another one/, BIN],
+    ['brought back, it can not be switched on', /^it was switched on: after 60 s /, BIN],
   ]) {
     const r = await filing(wrong);
     only(r.failed, ...failed);
@@ -277,6 +280,39 @@ test('each thing that can go wrong with saving fails its own check, and leaves n
   const both = await filing('a second press opens a second window', 'Windows');
   only(both.failed, TWICE);
   assert.match(both.failed[0].detail, /there are 2 windows/);
+});
+
+test('one that is on the screen by itself when it is brought back stays there', async () => {
+  const r = await filing('brought back, it is on the screen by itself');
+  only(r.failed); only(r.open);
+  assert.match(r.one(BIN).detail, /, without being switched on$/);
+});
+
+test('a file that is said to be saved and is not where it was typed fails, with the place where it is instead, and is taken away there', async () => {
+  const elsewhere = await filing('what is typed there does not count', 'Windows'), nowhere = await filing('it says "saved" and writes nothing', 'Windows');
+  only(elsewhere.failed, EMPTY);
+  assert.equal(elsewhere.failed[0].detail, 'the app says "saved", and the folder has no file, not just companions-live-test.companion.json. Instead there is Nova.companion.json in /documents, to the byte what the app keeps');
+  assert.deepEqual(elsewhere.notes, ['"Save as a file": a file went to /documents/Nova.companion.json, and was taken away there']);
+  only(nowhere.failed, EMPTY);
+  assert.equal(nowhere.failed[0].detail, 'the app says "saved", and the folder has no file, not just companions-live-test.companion.json. There is no new one either in /documents');
+  // (What comes later would go there again, perhaps over a file of somebody's.)
+  for (const r of [elsewhere, nowhere]) {
+    only(r.open, TAKEN, LOCKED, CLOSES);
+    for (const { detail } of r.open) assert.equal(detail, 'no file has gone yet where this test typed it');
+    assert.deepEqual(r.left, NOTHING);
+  }
+  const onMac = await filing('it says "saved" and writes nothing', 'macOS');
+  assert.match(onMac.failed[0].detail, /There is no new one either in any other folder this test may look into$/);
+  assert.deepEqual(onMac.notes, ['into the Documents folder: not tried: no file has gone yet where this test typed it']);
+});
+
+test("what the system asks is answered once all of it is there, and each step can be followed afterwards", async () => {
+  const r = await filing('its question is built slowly', 'Windows');
+  only(r.failed); only(r.open);
+  const from = r.traced.findIndex(text => text.includes(TAKEN)), steps = r.traced.slice(from, r.traced.findIndex(text => text.includes(TWICE)));
+  assert.deepEqual(steps.map(text => text.replace(/^(the (?:app's log|system's windows)): .*?("asks":(?:null|\{"text)|"proposed"|"done"|"open":\[\]).*$/, '$1 $2')).slice(1), [
+    `the app's log "proposed"`, `the system's windows "asks":null`, 'types companions-live-test.companion.json in /saved/taken', 'done', 'presses "save"', 'done',
+    `the system's windows "asks":{"text`, `the system's windows "asks":{"text`, 'presses "yes"', 'done', `the system's windows "open":[]`, `the app's log "done"`]);
 });
 
 test('a window for saving that never comes fails once, and nothing more is asked of it', async () => {
@@ -295,6 +331,7 @@ test("what the system does not let the test do, or refuses itself, is not tested
       ['nothing can be typed there', /^made up$/, EMPTY, CANCELLED, TAKEN, LOCKED, CLOSES],
       ['the system refuses the folder itself', /^the system says: You may not save there\.$/, LOCKED],
       ['every folder can be written to', /^here everything can be written to$/, LOCKED],
+      ['its question stays after "yes"', /^after "yes": after 5 s it still asks: companions-live-test\.companion\.json is there already\. Replace it\?$/, TAKEN, LOCKED],
     ]) {
       const r = await filing(wrong, system);
       only(r.failed);

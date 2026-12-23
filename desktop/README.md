@@ -1172,7 +1172,8 @@ test sees. The test opens it from the page of a companion somebody made, types a
 
 - one window opens, above the settings window, with the proposed name, also when the button is pressed twice quickly;
 - confirmed into an empty folder, the file is there, equal to the byte to the one the app keeps, and no `.companions-*.tmp`
-  beside it; cancelled, there is none, and the page is as before;
+  beside it (if it isn't, the check says where there is a new one instead, or that there is none); cancelled, there is none,
+  and the page is as before;
 - over a file that is there the system asks first, and after yes the new text is in it;
 - where nothing can be written the page says so, and what was there is unchanged;
 - while the window is open the companions go on, and a new name typed in the settings is saved;
@@ -1180,13 +1181,17 @@ test sees. The test opens it from the page of a companion somebody made, types a
   system's window went with it);
 - Quit with the window open ends the app within the 4 seconds above, and one more for the test to hear of it, and the system
   has written no report about a crash or a hang;
-- the companion, deleted, is in the list of deleted ones after a restart, and comes back with the same file.
+- the companion, deleted, is in the list of deleted ones after a restart, and comes back with the same file. It is on the
+  screen once it is switched on: whether it was there before, the app only knows until it is started again.
 
 On macOS the helper reads the window through accessibility and types with the real keyboard (Cmd+Shift+G for the folder);
-on Windows it writes the whole path into the field for the name and presses the buttons with window messages. It never
-presses "Save" before it has seen that the place is the one it means. What the system doesn't let it do, or refuses itself in
-its own window, is not tested, never a failure. macOS needs the permission for Accessibility here as for the pointer below. All files go into a
-folder of the test's own. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
+on Windows it types the whole path into the field for the name, with the real keyboard too, and Enter saves. It never saves
+before it has seen that the place is the one it means. What the system doesn't let it do, or refuses itself in its own
+window, is not tested, never a failure. macOS needs the permission for Accessibility here as for the pointer below. All files go into a
+folder of the test's own, under a name the app doesn't propose. One that ends up in one of the usual folders on Windows
+all the same (Documents, Desktop, Downloads, the home folder, or where the system's window opened) is taken away there, and
+nothing more is saved after that. `saving.log` beside the app's log has everything that was seen of the system's window and
+done to it, with the time. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
 moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
 screen for each check that could not be tested.
 

@@ -35,8 +35,9 @@ export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 //   cpuLimit      percent of one processor core at rest
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
+//   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {} }) {
+export async function liveTest({ system, cast, skin, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
@@ -525,7 +526,17 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
   // second deletes the companion, and in the third it comes back.
   const QUIT_IN = 4000, NOTICED_IN = 1000;   // (QUIT_WAIT in panel.rs, and until the test hears of it)
   let own = null, as = skin, whole = null, which = null;   // the settings window; the companion as it is by now, its file, and as what it was deleted
-  const { sees, asksWhere, fillIn, press, confirm, outcome, inWords, ended, endsAs, asksFirst, closeAll, unable } = saving({ clock, running: () => app, until, windows, settings: () => own, note });
+  const { sees, asksWhere: asked, fillIn, press, confirm, outcome, inWords, ended, endsAs, asksFirst, closeAll, unable } = saving({ clock, running: () => app, until, windows, settings: () => own, note, trace });
+  // The name typed for every file is another than the app proposes. So a file with the proposed name tells that what was
+  // typed didn't count, and none of somebody's own is ever meant.
+  const NAME = 'companions-live-test.companion.json', RENAMED = 'Ada';
+  const ours = () => [NAME, `${skin.name}.companion`, `${RENAMED}.companion`, `.companions-${app.pid}-`];
+  let counts = false;                        // whether a file has gone yet where it was typed
+  async function asksWhere(times) {
+    const window = await asked(times);
+    places.opensIn(window.at);
+    return window;
+  }
   // Whether that folder has these files ({ name: text }) and nothing else. Null when it has, else what is wrong.
   function notJust(folder, wanted) {
     const names = places.names(folder), all = Object.keys(wanted).sort();
@@ -539,6 +550,21 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     return null;
   }
   const hasJust = (folder, wanted) => { const problem = notJust(folder, wanted); if (problem) throw new Error(problem); };
+  // The app has said "saved": then the file is in that folder, to the byte what the app keeps, and nothing beside it. If it isn't
+  // there at all, the error says where there is a new one instead, or that there is none.
+  function arrivesIn(folder) {
+    const text = app.text(mine), problem = notJust(folder, { [NAME]: text });
+    counts ||= places.names(folder).includes(NAME);
+    if (!problem) return;
+    if (places.names(folder).includes(NAME)) throw new Error(problem);
+    const instead = places.strays(ours()).map(({ folder: at, name }) => `${name} in ${at}, ${places.read(at, name) === text ? 'to the byte what the app keeps' : 'with another text'}`);
+    throw new Error(`the app says "saved", and ${problem}. ${instead.length ? `Instead there is ${instead.join(', and ')}` : `There is no new one either in ${places.lookedIn().join(', ') || 'any other folder this test may look into'}`}`);
+  }
+  // Has the system's window save there. (Not when the file would go somewhere else, perhaps over one of somebody's.)
+  async function saveIn(folder) {
+    if (!counts) throw new NotTested('no file has gone yet where this test typed it');
+    await confirm(folder, NAME);
+  }
   // What the settings window says, and that it says something within a few seconds.
   const saysNow = async () => { const { title, notices, notes, said } = await byHand({ do: 'look' }); return { title, notices, notes, said }; };
   async function says(where, words) {
@@ -564,7 +590,11 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     if (unable()) throw new NotTested(unable());
     app.log.read();
     await itsPage();
-    try { return await fn(); } catch (e) { picture(part, name); throw e; } finally { await closeAll(); }
+    trace(name);
+    try { return await fn(); } catch (e) { trace(`${e.message} (now a picture is taken)`); picture(part, name); throw e; } finally {
+      await closeAll();
+      for (const file of places.clearStrays(ours())) note(`"Save as a file": a file went to ${file}, and was taken away there`);
+    }
   });
 
   await run('files', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) }, start: 1 }, async () => {
@@ -589,15 +619,15 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     });
     await saves('confirmed into an empty folder, the file is there, to the byte what the app keeps, and nothing beside it', async () => {
       const folder = places.fresh('empty'), { from } = await asksWhere();
-      await confirm(folder, FILE);
+      await confirm(folder, NAME);
       await endsAs('saved', from);
-      hasJust(folder, { [FILE]: app.text(mine) });
+      arrivesIn(folder);
       await says('said', STRINGS['made.fileSaved']);
       return `${app.text(mine).length} bytes`;
     });
     await saves('cancelled, there is no file, and the page is as before', async () => {
       const folder = places.fresh('cancelled'), before = await saysNow(), { from } = await asksWhere();
-      await fillIn(folder, FILE);
+      await fillIn(folder, NAME);
       await press('cancel');
       await endsAs('closed', from);
       await sleep(1000);                     // (the page hears of it a moment later)
@@ -607,14 +637,14 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     });
     await saves('over a file that is there the system asks first, and after "yes" the new text is in it', async () => {
       const folder = places.fresh('taken');
-      places.write(folder, FILE, OLD);
+      places.write(folder, NAME, OLD);
       const { from } = await asksWhere();
-      await confirm(folder, FILE);
-      const words = await asksFirst(from), early = notJust(folder, { [FILE]: OLD });
+      await saveIn(folder);
+      const words = await asksFirst(from), early = notJust(folder, { [NAME]: OLD });
       if (early) throw new Error(`before the answer ${early}`);
       await press('yes');
       await endsAs('saved', from);
-      hasJust(folder, { [FILE]: app.text(mine) });
+      arrivesIn(folder);
       return words;
     });
     await saves('pressed twice quickly, it opens one window all the same', async () => {
@@ -633,7 +663,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       await until('Bit was sent somewhere', () => (here('bit')?.moving ? null : 'it never set off'), 20000);
       await until('Bit was sent somewhere', rests, 60000);
       const far = Math.abs(u(here('bit').x - x));
-      const next = { ...skin, name: 'Ada' };
+      const next = { ...skin, name: RENAMED };
       await byHand({ do: 'type', into: 'made:name', text: next.name });
       await byHand({ do: 'press', on: 'roster:bit' });
       try { await until('the new name', () => notKept(next), 5000); } finally { if (!notKept(next)) as = next; }
@@ -644,16 +674,16 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     });
     await saves('where nothing can be written the page says so, and what was there is unchanged', async () => {
       const folder = places.fresh('locked');
-      places.write(folder, FILE, OLD);
+      places.write(folder, NAME, OLD);
       try {
         if (!places.lock(folder)) throw new NotTested('here everything can be written to');
         const { from } = await asksWhere();
-        await confirm(folder, FILE);
+        await saveIn(folder);
         await sees('an answer', ([one]) => (one?.asks || outcome(from) ? null : 'there is none'), 10000, NotTested);
         if (!outcome(from)) { await asksFirst(from); await press('yes'); }
         const did = await ended(from);
         places.unlock(folder);
-        hasJust(folder, { [FILE]: OLD });
+        hasJust(folder, { [NAME]: OLD });
         if (did.code !== 'no-rights') throw new Error(`${inWords(did)}, not that it has no rights there`);
         await says('notes', STRINGS['made.save.no.no-rights']);
       } finally { places.unlock(folder); }
@@ -668,10 +698,10 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       const goes = await sees("the system's window", open => (open.length ? 'it stays' : null), 3000).then(() => true, e => { if (app.exit || e instanceof NotTested) throw e; return false; });
       await closeAll();
       await itsPage();
-      const folder = places.fresh('again'), again = await asksWhere();
-      await confirm(folder, again.proposed);
-      await endsAs('saved', again.from);
-      hasJust(folder, { [again.proposed]: app.text(mine) });
+      const folder = places.fresh('again'), { from: again } = await asksWhere();
+      await saveIn(folder);
+      await endsAs('saved', again);
+      arrivesIn(folder);
       return `the system's window ${goes ? 'went with it' : 'stayed, until it was cancelled'}`;
     });
     await saves("Quit with the system's window open ends the app in time, and the system notes no hang", async () => {
@@ -693,7 +723,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
   // whatever it is, it is no failure and nothing of it stays.
   async function intoDocuments() {
     const { folder, name } = places.documents, noted = text => note(`into the Documents folder: ${text}`);
-    if (unable()) return noted(`not tried: ${unable()}`);
+    if (unable() || !counts) return noted(`not tried: ${unable() ?? 'no file has gone yet where this test typed it'}`);
     // Whatever macOS asks in front of everything gets a no. Returns what that was.
     const refuse = async () => {
       const asked = new Set();
@@ -738,12 +768,18 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     return went ? ['bit'] : ['bit', ...(files().length ? [mine] : [])];
   });
   if (which !== null) await run('files', ['bit'], { ...alone, start: 3 }, async () => {
-    const back = await check('after a restart it is among the deleted ones, and comes back whole', async () => {
+    // (Whether it was on the screen when it was deleted, the app only knows until it is started again: `restore` in
+    // runtime/README.md. So it isn't put there by itself.)
+    const back = await check('after a restart it is among the deleted ones, comes back whole, and stands on the screen once it is switched on', async () => {
       own = await openSettings();
       for (const on of ['makeentry', 'made:bin', `back:${mine}:${which}`]) await byHand({ do: 'press', on });
-      const seen = await isThere('it was brought back', as);
+      await until('it was brought back', () => notKept(as), 10000);
       if (app.text(mine) !== whole) throw new Error(`its file is another one: ${app.text(mine).length} bytes, before it had ${whole.length}`);
-      return seen;
+      await itsPage();
+      await sleep(2000);                     // (by then it would be there)
+      const off = absent(app.log.entries, [mine]).length > 0;
+      if (off) await byHand({ do: 'press', on: `onscreen:${mine}` });
+      return `${await isThere(off ? 'it was switched on' : 'it was brought back', as)}, ${off ? 'once it was switched on' : 'without being switched on'}`;
     });
     return back ? ['bit', mine] : ['bit'];
   });

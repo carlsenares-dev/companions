@@ -8,22 +8,39 @@ const SAVE = { do: 'press', on: 'made:save' };
 const LOOKS_EVERY = 200;
 
 // clock: { now(), sleep(ms) }; running(): the app that runs now (app.mjs); until: driving.mjs; windows: windows.mjs;
-// settings(): the key of the settings window; note(text): told what stays open.
-export function saving({ clock: { now, sleep }, running, until, windows, settings, note }) {
+// settings(): the key of the settings window; note(text): told what stays open; trace(text): told everything that is seen of
+// the system's window and done to it, as it happens, for whoever wants to know afterwards what came of what.
+export function saving({ clock: { now, sleep }, running, until, windows, settings, note, trace = () => {} }) {
   let came = false, unable = null;           // whether there ever was such a window, and why none can be looked at here
 
   // What came of it: the app's line about it from that place in the log on, or null as long as there is none.
   const outcome = from => running().log.find(e => e.kind === 'save_as' && 'done' in e, from)?.entry ?? null;
   const inWords = ({ done, code, error }) => (done ? `the app says "${done}"` : `the app says ${code} (${error})`);
-  const does = async problem => { const why = await problem; if (why) throw new NotTested(why); };
+  async function does(what, doing) {
+    trace(what);
+    const why = await doing();
+    trace(why ?? 'done');
+    return why;
+  }
+  const has = async (what, doing) => { const why = await does(what, doing); if (why) throw new NotTested(why); };
+
+  // The system's windows as they are now. What is new there is traced, and what the app's log says of saving.
+  let last = { app: null };
+  async function looks(app) {
+    if (last.app !== app) last = { app, heard: 0, seen: '' };
+    const all = await windows.savers(app.pid, settings()), seen = JSON.stringify(all), upTo = app.log.read();
+    if (seen !== last.seen) trace(`the system's windows: ${seen}`);
+    for (const e of app.log.since(last.heard)) if (e.kind === 'save_as') trace(`the app's log: ${JSON.stringify(e)}`);
+    Object.assign(last, { heard: upTo, seen });
+    return all;
+  }
 
   // Looks at the system's windows until `problem(those that are open)` says null, and returns them. What takes longer than
   // `ms` is an error of the `Kind`. (Something the helper doesn't know in its place says nothing about the app.)
   async function sees(what, problem, ms, Kind = Error) {
     const app = running();
     for (const end = now() + ms; ; await sleep(LOOKS_EVERY)) {
-      const { open, saw, why } = await windows.savers(app.pid, settings());
-      app.log.read();
+      const { open, saw, why } = await looks(app);
       if (app.exit) throw new Error(`${what}: the app is gone (${app.exit.why})`);
       if (why) throw new NotTested(why);
       const p = problem(open);
@@ -35,8 +52,8 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
   }
 
   // The person's hand presses "Save as a file" in the settings window, so many `times` one right after the other, and the
-  // system's window comes. Returns the name the app has `proposed`, and the place in the log `from` which on something comes
-  // of it.
+  // system's window comes. Returns the name the app has `proposed`, the folder the window says it is `at`, and the place in
+  // the log `from` which on something comes of it.
   async function asksWhere(times = 1) {
     const app = running(), from = app.log.read(), presses = () => app.log.since(from).filter(e => e.kind === 'settings_did' && e.does === 'press');
     const asked = () => app.log.find(e => e.kind === 'save_as' && 'proposed' in e, from), what = '"Save as a file"';
@@ -54,15 +71,21 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
       const { proposed } = asked().entry;
       await sees('the name for the file', ([one]) => (one?.name && proposed.startsWith(one.name) ? null : 'is not there'), 3000).catch(e => { if (e instanceof NotTested) throw e; });
       await sleep(500);
-      return { proposed, from: asked().at + 1 };
+      const [one] = (await looks(app)).open;
+      return { proposed, at: one?.at ?? '', from: asked().at + 1 };
     } catch (e) {
       if (!came) unable = e.message;
       throw e;
     }
   }
   // Types a place into the system's window. `confirm` presses its "Save" then.
-  const fillIn = (folder, name) => does(windows.fill(running().pid, { folder, name }));
-  const press = button => does(windows.press(running().pid, button));
+  const fillIn = (folder, name) => has(`types ${name} in ${folder}`, () => windows.fill(running().pid, { folder, name }));
+  async function press(button) {
+    const asked = button === 'yes' ? (await looks(running())).open[0]?.asks?.text : null;
+    await has(`presses "${button}"`, () => windows.press(running().pid, button));
+    // (It takes a moment until a question is gone. The system may have something else to say then.)
+    if (asked) await sees('after "yes"', ([one]) => (one?.asks?.text === asked ? `it still asks: ${asked}` : null), 5000, NotTested);
+  }
   async function confirm(folder, name) { await fillIn(folder, name); await press('save'); }
 
   // Waits until the app says what came of it, and returns its line.
@@ -80,11 +103,19 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
   }
   // After "Save" over a file that is there: the system asks whether it may be replaced. Returns its words.
   async function asksFirst(from) {
-    const [{ asks }] = await sees('whether the system asks first', ([one]) => {
+    let before = null;
+    const question = async () => (await sees('whether the system asks first', ([one]) => {
       if (one?.asks) return null;
-      if (outcome(from)) throw new Error(`nobody was asked first, and ${inWords(outcome(from))}`);
-      return 'it asks nothing';
-    }, 10000, NotTested);
+      if (outcome(from)) throw new Error(`${before ? 'its question went away before anybody answered it' : 'nobody was asked first'}, and ${inWords(outcome(from))}`);
+      return before ? 'its question went away before anybody answered it' : 'it asks nothing';
+    }, 10000, NotTested))[0].asks;
+    // (It is on the screen before all of it is there: it can be read and answered once it stays the same.)
+    let asks = await question();
+    for (let times = 0; times < 10 && JSON.stringify(asks) !== JSON.stringify(before); times++) {
+      before = asks;
+      await sleep(500);
+      asks = await question();
+    }
     if (!asks.replaces) throw new NotTested(`the system says: ${asks.text}`);
     return asks.text;
   }
@@ -94,9 +125,10 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
     const app = running();
     for (let times = 0; times < 8; times++) {
       if (app.exit) return;
-      const { open, why } = await windows.savers(app.pid, settings());
+      const { open, why } = await looks(app);
       if (why || !open.length) return;
-      await windows.press(app.pid, open[0].asks ? 'no' : 'cancel');
+      const button = open[0].asks ? 'no' : 'cancel';
+      await does(`clears up: presses "${button}"`, () => windows.press(app.pid, button));
       await sleep(500);
     }
     note("the system's window for saving could not be closed; it goes with the app");

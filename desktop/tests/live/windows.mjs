@@ -105,14 +105,15 @@ export async function openHelper(tmp) {
     // How often the left button went down and up on that window: { down, up }.
     async clicks(window) { const { down, up } = await ask({ do: 'clicks', id: window.id }); return { down, up }; },
     // The system's windows for saving a file that belong to the process `app`: { open, saw }. Each of `open` has the `name`
-    // it proposes, whether it is `above` the window `own` (its key) and `how` that was seen, and what the system asks in
-    // front of it, `asks`: { text, buttons, replaces } or null; `replaces`: whether a file may be replaced. `saw` says in
-    // words what there was. When the system doesn't let this program look, { open: [], why }.
+    // it proposes, the folder it is `at` as it says it itself, whether it is `above` the window `own` (its key) and `how` that
+    // was seen, and what the system asks in front of it, `asks`: { text, buttons, replaces } or null; `replaces`: whether a
+    // file may be replaced. `saw` says in words what there was. When the system doesn't let this program look, { open: [], why }.
     savers: (app, own) => ask({ do: 'savers', app, own: parseInt(own.slice(4), 16) })
-      .then(({ open = [], saw = '', why = null }) => ({ open: open.map(one => ({ asks: null, ...one })), saw, why }), e => ({ open: [], saw: '', why: e.message })),
-    // Types a folder and a name into it. Answers null, or why that wasn't possible. Nothing is saved by that.
+      .then(({ open = [], saw = '', why = null }) => ({ open: open.map(one => ({ asks: null, at: '', ...one })), saw, why }), e => ({ open: [], saw: '', why: e.message })),
+    // Types a folder and a name into it, with the real keyboard. Answers null, or why that wasn't possible. Nothing is saved
+    // by that.
     fill: (app, { folder, name }) => ask({ do: 'fill', app, folder, name }).then(a => a.why ?? null, e => e.message),
-    // Presses 'save' or 'cancel' there, or 'yes' or 'no' to what the system asks. Answers null, or why not.
+    // Presses 'save' (after `fill`) or 'cancel' there, or 'yes' or 'no' to what the system asks. Answers null, or why not.
     press: (app, button) => ask({ do: 'press', app, button }).then(a => a.why ?? null, e => e.message),
     // What macOS itself asks in front of everything, as whether an app may into the documents: { text, why }, null when it asks
     // nothing. `refuse`: it is answered with no, and `why` says when that didn't work.

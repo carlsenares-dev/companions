@@ -76,6 +76,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     lock(folder) { if (is('every folder can be written to')) return false; locked.add(folder); return true; },
     unlock(folder) { locked.delete(folder); },
     clearDocuments() { folders.get(DOCUMENTS).clear(); },
+    // (On macOS nobody looks into somebody's folders.)
+    opensIn() {},
+    lookedIn: () => (system === 'macOS' ? [] : [DOCUMENTS]),
+    strays: starts => places.lookedIn().flatMap(folder => places.names(folder).filter(name => starts.some(start => name.startsWith(start))).map(name => ({ folder, name }))),
+    clearStrays: starts => places.strays(starts).map(({ folder, name }) => { folders.get(folder).delete(name); return `${folder}/${name}`; }),
   };
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
@@ -136,19 +141,25 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (is('other programs can not be looked at')) return { open: [], saw: '', why: 'made up' };
       const behind = own !== OWN.key || is('the window for saving opens behind'), shown = system === 'macOS' ? savers.slice(0, 1) : savers;   // (there the second waits for the first)
       if (is('the window for saving looks unknown') && shown.length) return { open: [], saw: 'a sheet with 3 parts', why: null };
-      return { open: shown.map(({ place, name, asks }) => ({ name: place?.name ?? name, above: !behind, how: behind ? 'the settings window is in front of it' : 'in front of it', asks })), saw: shown.length ? 'a sheet' : '', why: null };
+      const building = asks => (asks && time < asks.ready ? { ...asks, buttons: [] } : asks);
+      return { open: shown.map(({ place, name, asks }) => ({ name: place?.name ?? name, at: DOCUMENTS, above: !behind, how: behind ? 'the settings window is in front of it' : 'in front of it', asks: building(asks) })), saw: shown.length ? 'a sheet' : '', why: null };
     },
     async fill(pid, place) { if (is('nothing can be typed there')) return 'made up'; savers[0].place = place; return null; },
     async press(pid, button) {
-      const [one] = savers, { place, asks } = one ?? {};
-      if (!one || Boolean(asks) !== ['yes', 'no'].includes(button)) return `there is no button for "${button}"`;
+      const [one] = savers, { asks } = one ?? {};
+      if (!one || Boolean(asks) !== ['yes', 'no'].includes(button) || time < asks?.ready) return `there is no button for "${button}"`;
+      const place = one.place && is('what is typed there does not count') ? { folder: DOCUMENTS, name: one.name } : one.place;
+      if (button === 'yes') {
+        if (!is('its question stays after "yes"')) at(100, () => { one.asks = null; choose(one, place); });
+        return null;
+      }
       one.asks = null;
       if (button === 'cancel') choose(one, null);
-      if (button === 'yes') choose(one, place);
       if (button !== 'save') return null;
       if (locked.has(place.folder) && is('the system refuses the folder itself')) one.asks = { text: 'You may not save there.', buttons: ['OK'], replaces: false };
       else if (folders.get(place.folder).has(place.name) && !is('the system never asks first')) {
-        one.asks = { text: `${place.name} is there already. Replace it?`, buttons: ['Cancel', 'Replace'], replaces: true };
+        one.asks = { text: `${place.name} is there already. Replace it?`, buttons: ['Cancel', 'Replace'], replaces: true, ready: is('its question is built slowly') ? time + 400 : 0 };
+        if (is('its question goes away by itself')) { const { asks } = one; at(300, () => { if (one.asks === asks) { one.asks = null; choose(one, place); } }); }
         if (is('it writes before the answer') && !locked.has(place.folder)) places.write(place.folder, place.name, 'new');
       } else if (place.folder === DOCUMENTS && is('macOS asks about the documents')) question = { text: 'It would like to access your Documents folder.', no() { locked.add(DOCUMENTS); choose(one, place); } };
       else choose(one, place);
@@ -438,7 +449,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           tell({ done: 'closed' });
           return;
         }
-        if (!no) write(is('it writes other bytes') ? the.text(id).replace('N', 'M') : is('it leaves the old text there') && places.read(folder, as) ? places.read(folder, as) : the.text(id));
+        if (!no && !is('it says "saved" and writes nothing')) write(is('it writes other bytes') ? the.text(id).replace('N', 'M') : is('it leaves the old text there') && places.read(folder, as) ? places.read(folder, as) : the.text(id));
         if (!no && is('something half written stays beside it')) places.write(folder, '.companions-1-1.tmp', '');
         if (no && is('it writes where it may not')) write(the.text(id));
         shown.said = STRINGS[no ? 'made.save.no.no-rights' : 'made.fileSaved'];
@@ -477,7 +488,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!shown.bin || !gone) throw new Error(`there is no ${on}`);
           disk.bin.delete(number);
           keep(which, { ...gone, ...(is('its file comes back different') && { more: 1 }) }, 0);
-          at(20, () => comes(which));
+          if (is('brought back, it is on the screen by itself')) at(20, () => comes(which));   // (the app itself doesn't know any more whether it was)
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
@@ -497,7 +508,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
         if (what === 'onscreen') {
           const i = cast.findIndex(c => c.id === which);
-          if (is('a switch does nothing') && time - t0 > HOUR) return;
+          if ((is('a switch does nothing') && time - t0 > HOUR) || (which === MADE && is('brought back, it can not be switched on'))) return;
           at(300, () => { if (i < 0) { if (!(is('one does not come back') && time - t0 > HOUR && which === ids[1])) comes(which); } else { cast.splice(i, 1); where(); } });
         }
         if (on === 'made:delete') {
