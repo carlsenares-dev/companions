@@ -126,8 +126,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   they aren't offered as new destinations. Without `ride`
   the runtime keeps its usual following behavior.
 - `setCompanion(id, settings)` applies and saves settings. Outfit and parachute fields merge;
-  a supplied `does` object replaces the overrides (`does: {}` restores action defaults). So does `plays`: which animations
-  somebody made it walks, flies, sleeps and fights a bug with (Skins and animations somebody made, below).
+  a supplied `does` object replaces the overrides (`does: {}` restores action defaults).
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
@@ -168,7 +167,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
   parachute: { color: 'gold', pattern: 'stripes' } } }`. Each field is optional: `skin`,
   `outfit: { head, body }`, relative `size` (−2–2), and `parachute: { color, pattern }` are the same
-  as in `setCompanion`; `does`, `plays`, `paint` and `activity` are ignored. Built-in defaults come first, then these
+  as in `setCompanion`; `does`, `paint` and `activity` are ignored. Built-in defaults come first, then these
   looks, then saved `companion.<id>` settings (outfit and parachute fields merge). Old individual
   choices win too. These starting looks are never saved; `setCompanion` saves the settings in
   effect as usual. `getCompanion` returns those in effect, including for a companion brought later
@@ -191,8 +190,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
-  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone, rests }`:
-  Skins and animations somebody made, below) changes. `showMe` supplies
+  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone }`:
+  Skins somebody made, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
@@ -232,8 +231,8 @@ which the runtime itself notices only among those it knows.
   saved settings (`companion.<id>`) stay, so one that is added again has its look back; a host that
   wants them gone clears them in its storage.
 
-Each is followed by `change` `{ type: 'designs', id, how }`, but `setSkins` by `{ type: 'own', id, again, gone, rests }`
-(the next section), with all three empty. The runtime keeps a copy of a design, so
+Each is followed by `change` `{ type: 'designs', id, how }`, but `setSkins` by `{ type: 'own', id, again, gone }`
+(the next section), with both empty. The runtime keeps a copy of a design, so
 changing the object later changes nothing. A replacement is a new companion object: ask `inspect.all[id]`
 again after a `designs` change instead of keeping the old one. A replacement that is still loading when
 the next one comes, and an add or a replacement when its companion is removed, resolve to `false` and
@@ -254,31 +253,15 @@ Known limits:
 
 `node --test tools/made-designs.test.mjs tools/skins-in-place.test.mjs` checks this section in Node.
 
-### Skins and animations somebody made for a companion
+### Skins somebody made for a companion
 
-`setOwn(id, { skins, animations })` gives a companion what a person made for it: all of each kind, as `cleanOwnSkin` and
-`cleanAnimation` (`engine/own-file.js`) give them, the skins in the order they are to be listed in and of an animation
-`{ colors, follows, on, play }`. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
-into the design as it was loaded or replaced last; the skins come after ours. Each list takes the place of the one before: `[]`
-takes them all away, and a kind that is left out stays as it was.
-A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
-animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
-`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
-begins anew. A choice of a skin or an animation that isn't here is kept there too.
-
-`baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
-be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
-has the person's own things in it.
-
-**Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
-
-- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
-  by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`.
-- One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
-  is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
+`setOwn(id, { skins })` gives a companion the skins a person made for it: all of them, as `cleanOwnSkin`
+(`engine/own-file.js`) gives them, in the order they are to be listed in. They come after ours, each fitted
+to the companion as it is drawn today (`effective` in `runtime/own.js`), always into the design as it was
+loaded or replaced last. The set takes the place of the one before; an empty one takes them all away.
+A companion somebody made has its skins in its own design and needs no `setOwn`: `setSkins` (above) changes those.
+`runtime/own-skins.js` does all this. The website's script goes without it, because no website keeps such skins:
+`setOwn` throws there. A choice of a skin that isn't here is kept there too.
 
 - **On screen** the companion goes on with what it does, where it is. From the next frame on it wears what
   was chosen, if that is here now. What lies over its skin for a while (a coat of paint, Persephone's winter)
@@ -287,31 +270,13 @@ has the person's own things in it.
 - **Not here yet,** or an id nobody knows: the set waits and is laid in when the design comes, by a load,
   `addDesign` or `replaceDesign`. `removeDesign` leaves it for when the companion comes back. The newest set
   always counts.
-- **An animation that is on** goes on in the middle, as long as it is still picked and its file has the same in it (another name is
-  no change). If not, its picture is off at once and what it kept for itself is put back, and the companion goes on: it walks the
-  rest of the way by itself, sleeps on, fights the bug its own way, flies on without pictures; one for now and then is over.
-  All that also holds in the hand, asleep, in a duel, in a group and in a Show me.
-- **An animation that throws** never costs the companion its place on the screen, and nobody else either. It rests from then on
-  (`"wrong"`), the companion goes on as above, and the error is reported once. It gets another try when its file has something else
-  in it, a new name too, or was gone meanwhile. (An error of the way it flies, or of anything else, is the companion's, as ever.)
-- **`change`** `{ type: 'own', id, again, gone, rests }` follows, for a set that waited after the `loaded` or
-  `designs` change its companion came with, and also when an animation has thrown or a setting changed which of them play:
-  `again[id of the skin]` is the list of drawings the person should look at (we have changed them since, or added them), `gone`
-  the ids of the skins that couldn't be fitted at all, `rests` the animations that can't play now, `[{ id, why }]`, `why` as in
-  `runtime/own.js` or `"wrong"`. The same set again changes nothing and tells nothing, nor does a setting that is nothing to them.
+- **`change`** `{ type: 'own', id, again, gone }` follows, for a set that waited after the `loaded` or
+  `designs` change its companion came with: `again[id of the skin]` is the list of drawings the person should
+  look at (we have changed them since, or added them), `gone` the ids of the skins that couldn't be fitted at
+  all. The same set again changes nothing and tells nothing.
 - Settings aren't saved by it.
 
-Known limits:
-
-- An animation counts for how much room the companion needs as soon as it is laid in, also one that is switched off. One that is much
-  taller than the companion wakes a sleeper just under the top of the screen, which drops to the floor.
-- With more than 100 switches of missing files, an older switch can be dropped before the file it belongs to has come.
-- Each change lays all of them in anew: up to 50 ms for a drawing with many looks, twelve animations and twelve skins.
-- Drawings a file was compared with stay in memory as long as the companion's design does.
-- A setting is saved with all others of that companion: of two pages that change one at the same moment, the last one counts.
-- An error of a surface or of a pest in the middle of an animation is taken for the animation's.
-
-`node --test tools/own-runtime.test.mjs tools/own-plays-kept.test.mjs tools/own-plays-running.test.mjs` checks this section in Node.
+`node --test tools/own-runtime.test.mjs` checks this section in Node.
 
 ### Where a person's own companions are kept
 
@@ -367,8 +332,9 @@ gives numbers under one lock. Files changed from outside count from the next sta
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
 animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
 the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
-animations are kept at hand, by the companion they are for. All skins and animations of one companion go to
-`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+animations are kept at hand, by the companion they are for. All skins of one companion go to
+`setOwn` together, at the start and after each change; without any skin the runtime isn't asked for that, and animations
+aren't given to it. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
 100 skins and 50 animations (`MOST_OF`).
 
@@ -949,11 +915,9 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
 - `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".
-- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
-  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
-- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
+- `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
   card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
-  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
+  `title` a string or a function. Without any, that page is "Look and language" with only those two.
   The desktop app's are where companions go, starting with the system and its licenses.
 - `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
   buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,

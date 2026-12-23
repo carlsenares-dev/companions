@@ -6,7 +6,6 @@ import { env, clamp } from './core.js';
 import { FARTHEST, isNear, buildCompanion, shapesOf, squareAt } from './rig.js';
 import { colorOf, blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
-import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
@@ -486,7 +485,6 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
 // WebKit, where another process does the drawing. Not those whose colors change all the time (a moving skin, a tint):
 // they would push out all the others.
 const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas');
-keeps(() => limbs.clear());
 function limbPicture(limb, s, now, look, tint) {
   const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
   let key = '', canvas = spareLimb;

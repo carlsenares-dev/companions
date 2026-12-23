@@ -11,7 +11,6 @@ import { env } from '../engine/core.js';
 import { props } from '../engine/stage.js';
 import { spotPoint } from '../engine/companion.js';
 import { travelTo, baseOf } from '../engine/travel.js';
-import { goAlong } from '../engine/abilities/goalong.js';
 import { spawnPest } from '../engine/pests.js';
 import { discoverLedges } from '../engine/world.js';
 
@@ -32,19 +31,10 @@ const MOVES = {
   tux: ['dinnerserved', 'eggonfeet', 'icefloe', 'startsup'],
   docker: ['boxinbox', 'breach', 'landahoy', 'onemorebox'],
   gopher: ['afteryou', 'handalong', 'lastminute', 'seesaw'],
-  'cheshire-cat': ['allmad', 'grinbite', 'grinlast', 'grinstays'],
-  pinocchio: ['birdnose', 'fibs', 'nosepoke', 'noseride'],
-  sherlock: ['burningglass', 'deduce', 'footprints', 'threepipes', 'threeyears', 'violin'],
-  dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass'],
-  frankenstein: ['learnswords', 'patpat', 'sewover', 'wrongstitch'],
-  scream: ['blownaway', 'inthepainting', 'jarscream', 'recoil', 'silentscream'],
-  snake: ['boxedin', 'framed', 'rightangles', 'tailbite'],
-  mine: ['blast', 'fiftyfifty', 'minefield', 'nextdoor', 'stepon'],
 };
 // Those that also have a way of going with a friend.
-const TOGETHER = ['allmad', 'attachment', 'dinnerserved', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'handalong', 'jarscream', 'landahoy',
-  'learnswords', 'littlehelpers', 'mayi', 'minefield', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall', 'noglass', 'pipette', 'remotecontrol', 'sharedbuds',
-  'silentscream', 'stopwatch', 'straighten', 'violin', 'wireseat'];
+const TOGETHER = ['attachment', 'dinnerserved', 'filefriend', 'foxscarf', 'goodasnew', 'handalong', 'landahoy', 'littlehelpers', 'mayi', 'multicursor',
+  'newrole', 'nobodyatall', 'pipette', 'remotecontrol', 'sharedbuds', 'stopwatch', 'straighten', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
 const THINGS = { attachment: 'bigclip', forgood: 'binthing', stopwatch: 'stillDust' };
 const FRAME = 16, LATE = 300;                             // ms: a frame, and how long somebody may be late
@@ -148,36 +138,6 @@ async function movedUnder(id, key, friend) {
 for (const [id, keys] of Object.entries(MOVES)) test(`${id}: whoever is on a window goes along when it is moved`, async () => {
   const wrong = [];
   for (const key of keys) for (const friend of TOGETHER.includes(key) ? [null, id === 'clawd' ? 'gopher' : 'clawd'] : [null]) wrong.push(...await movedUnder(id, key, friend));
-  assert.deepEqual(wrong, []);
-});
-
-// A few steps in the middle of a move (abilities/goalong.js), each in its own way of walking: some end with a turn or a jerk on
-// the spot, and the window can be moved just then.
-test('a few steps end where they were going, whenever the window is moved', async () => {
-  const wrong = [];
-  for (const id of ['pinocchio', 'sherlock', 'frankenstein', 'mine']) {
-    const world = await live([id], { surfaces: [HERE, THERE], seed: id }), me = world.me(id), here = world.screen.surfaces[0], x1 = here.x1;
-    try {
-      let steps = null;
-      for (let at = -1; at < (steps ?? 1); at += at < 0 ? 1 : 3) {
-        here.x1 = x1; here.x2 = HERE.x2;
-        world.place(id, 'here', 500);
-        await world.play(100);
-        let n = 0;
-        world.runtime.commands.run(me, g => goAlong(g, baseOf(me.anchor), here.x1 + 420).then(() => { g.me.stepped = true; }));
-        for (me.stepped = false; !me.stepped; n++) {
-          assert.ok(n < 600, `${id} gets nowhere`);
-          if (n === at) BY.side(here);
-          await world.play(FRAME);
-        }
-        await world.play(100);
-        steps ??= n;
-        const off = me.x - here.x1 - 420;
-        if (Math.abs(off) > 1) wrong.push(`${id}, moved in frame ${at} of ${steps}: ${Math.round(off)} off`);
-      }
-      assert.deepEqual(world.errors, []);
-    } finally { await world.close(); }
-  }
   assert.deepEqual(wrong, []);
 });
 

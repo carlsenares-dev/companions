@@ -1,8 +1,8 @@
 // Throws itself over there (Binny). It crumples itself up, with a good deal of rustling, takes aim, and goes over in a
-// high arc: a crumpled ball with two eyes. Over there stands a basket, there's always one. It hits the rim, runs round
+// high arc: a ball of paper with two eyes. Over there stands a bin, there's always one. It hits the rim, runs round
 // it, once and a half, stops on the very edge, tips this way, tips that way, and drops in. The bin opens its eyes. Yes!
 //
-// Its look "still" is its drawing without a face: a basket like any other, an empty one, until somebody has landed in it.
+// Its look "still" is its drawing without a face: a bin like any other, until somebody has landed in it.
 
 import { clockNow } from '../clock.js';
 import { env, animate, wait, lerp, clamp, easeInOut } from '../core.js';
@@ -15,7 +15,7 @@ import { drawCopy } from './superposition.js';
 import { BALL, thing } from './binparts.js';
 import { keptAt, placeOn, settingOff } from './footing.js';
 
-const RIM = 10.5;                // how far its rim is above its feet, its squares (its drawing's rim and its legs)
+const RIM = 15.5;                // how far its rim is above its feet, its squares (its drawing's rim and its legs)
 const ROUND = 4;                 // how far the ball is from the middle of the rim on its way round
 
 export default {
@@ -110,7 +110,7 @@ export default {
       await wait(260 * quick, there);
       p.eyes = 'wide'; p.armL = p.armR = 'up';
       pulse(me, 'stretch');
-      fx.burst(me.x, me.y - (RIM + 2) * s1, s1, ['#FFE38A', '#FF9CBF', '#7FD98A', '#FFFFFF'], 12, 12, 26, 600);
+      fx.burst(me.x, me.y - (RIM + 2) * s1, s1, ['#FFE38A', '#3BAA4A', '#7FD98A', '#FFFFFF'], 12, 12, 26, 600);
       const t0 = clockNow();
       await animate(420 * quick, there, () => { me.jump = Math.abs(Math.sin((clockNow() - t0) / 140)) * 1.5 * s1; });
       me.jump = 0;

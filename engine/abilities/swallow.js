@@ -1,4 +1,4 @@
-// Swallowing it whole, the way a basket takes a note: it opens wide and lets the pest come,
+// Swallowing it whole, the way a bin takes a deleted file: it opens wide and lets the pest come,
 // hops right up to it, and the pest is sucked up into its open top, shrinking as it goes. A
 // gulp, a chew or two with its eyes shut, and a little purple burp.
 //

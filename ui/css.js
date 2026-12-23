@@ -206,8 +206,6 @@ const rules = String.raw`
 & .about { margin: 0; color: var(--ink-2); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 & .about.open { display: block; }
 & .link { border: 0; background: none; padding: 2px 0; color: var(--acc-text); font-size: 12.5px; font-weight: 600; }
-& .source-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0; padding: 0 var(--pad); color: var(--muted); font-size: 12.5px; }
-& .source-row a { overflow-wrap: anywhere; }
 & .switches { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; }
 & .tune { display: grid; grid-template-columns: max-content 1fr auto; align-items: center; gap: 10px 14px; }
 & .tune .seg { justify-self: start; }

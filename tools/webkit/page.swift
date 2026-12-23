@@ -2,13 +2,8 @@
 // script in it once the page has set `window.ready`, and prints what the script returns.
 // Usage: page <url> <script file>. Its window is outside every screen and never takes the keyboard; the page
 // believes its window is the one in use, else WebKit shows no focus (:focus, :focus-visible).
-// WebKit draws canvases in a process of its own, and a page that reads one back waits for it. When no answer comes (15 s), the
-// read fails or gives an empty picture. What there was of that is told on stderr: each read that failed or took more than
-// 2 s, and all of them in a line at the end, with that process and what it uses.
 // The page can use a real mouse, which only this window has (nothing on the screen moves):
 //   await webkit.messageHandlers.mouse.postMessage({ type: 'down' | 'move' | 'up', x, y })     CSS pixels; move: held down
-// and see what happens when the process that draws is gone:
-//   await webkit.messageHandlers.drawing.postMessage('end')
 import AppKit
 import WebKit
 
@@ -52,55 +47,6 @@ final class Mouse: NSObject, WKScriptMessageHandlerWithReply {
   }
 }
 settings.userContentController.addScriptMessageHandler(Mouse(), contentWorld: .page, name: "mouse")
-// Ends the process that draws this page's canvases (this program's own), as the system does when it needs the memory.
-final class Drawing: NSObject, WKScriptMessageHandlerWithReply {
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-    let name = "_gpuProcessIdentifier"
-    guard let view = message.webView, view.responds(to: NSSelectorFromString(name)), let pid = view.value(forKey: name) as? Int32, pid > 0 else { replyHandler(nil, "no process that draws"); return }
-    kill(pid, SIGKILL)
-    replyHandler(nil, nil)
-  }
-}
-settings.userContentController.addScriptMessageHandler(Drawing(), contentWorld: .page, name: "drawing")
-// ---------- reading canvases back ----------
-let countsReads = """
-  (() => {
-    const read = CanvasRenderingContext2D.prototype.getImageData, now = performance.now.bind(performance);
-    const all = window.canvasReads = { reads: 0, failed: 0, empty: 0, slowest: 0 };
-    CanvasRenderingContext2D.prototype.getImageData = function (...area) {
-      const from = now();
-      let image = null, error = null;
-      try { return image = read.apply(this, area); } catch (e) { error = e; throw e; } finally {
-        const ms = Math.round(now() - from), empty = !!image && !image.data.some(v => v);
-        all.reads++; all.failed += error ? 1 : 0; all.empty += empty ? 1 : 0; all.slowest = Math.max(all.slowest, ms);
-        if (error || ms > 2000) webkit.messageHandlers.reads.postMessage(`${this.canvas.width} x ${this.canvas.height}, after ${ms} ms: ${error ? error.message : empty ? 'nothing in it' : 'there'}`);
-      }
-    };
-  })();
-  """
-func tell(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
-// The process that draws: its number, the memory it has and the processor time it took. And how busy the computer is.
-@MainActor func drawing(_ view: WKWebView?) -> String {
-  let name = "_gpuProcessIdentifier"
-  guard let view, view.responds(to: NSSelectorFromString(name)), let pid = view.value(forKey: name) as? Int32, pid > 0 else { return "no process that draws" }
-  let ps = Process(), out = Pipe()
-  ps.executableURL = URL(fileURLWithPath: "/bin/ps")
-  ps.arguments = ["-o", "rss=,time=", "-p", String(pid)]
-  ps.standardOutput = out
-  try? ps.run()
-  let said = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: " ").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-  var load = [0.0]
-  getloadavg(&load, 1)
-  let uses = said.count == 2 ? "\((Int(said[0]) ?? 0) / 1024) MB, \(said[1]) of a processor" : "gone"
-  return "drawn by process \(pid) (\(uses)), load \(String(format: "%.1f", load[0]))"
-}
-final class Reads: NSObject, WKScriptMessageHandler {
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    tell("a canvas read back, \(message.body); \(drawing(message.webView))")
-  }
-}
-settings.userContentController.addUserScript(WKUserScript(source: countsReads, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-settings.userContentController.add(Reads(), name: "reads")
 settings.websiteDataStore = .nonPersistent()   // (what a page saves is gone afterwards, as in the throwaway Chrome)
 let web = WKWebView(frame: size, configuration: settings)
 let unseen = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
@@ -126,11 +72,8 @@ Task { @MainActor in
     ready = (try? await web.callAsyncJavaScript("return window.ready === true", contentWorld: .page)) as? Bool ?? false
   }
   if !ready { fail("the page was not ready after a minute") }
-  let before = drawing(web)
   do {
     print(try await web.callAsyncJavaScript(script, contentWorld: .page) as? String ?? "")
-    let reads = "const { reads, failed, empty, slowest } = canvasReads; return `${reads} canvases read back: ${failed} failed, ${empty} empty, the slowest took ${slowest} ms`"
-    tell("\((try? await web.callAsyncJavaScript(reads, contentWorld: .page)) as? String ?? "?"); at the start \(before); now \(drawing(web))")
     exit(0)
   } catch { fail("the script failed: \(error)") }
 }

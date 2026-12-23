@@ -1,4 +1,4 @@
-// The beginnings of animations (engine/beginnings.js) as pictures: a PNG for each companion and view, a row for each
+// The beginnings of animations (maker/beginnings.js) as pictures: a PNG for each companion and view, a row for each
 // beginning, its pictures from the left to the right on their ground, with where a hat sits as a line over the head.
 //
 //   node tools/beginnings.mjs <folder> [ids]     without ids: eight of all kinds of bodies. "all": every one of ours
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { airborne } from '../engine/catalog.js';
 import { standingFigure } from '../engine/standing.js';
 import { encodePng } from '../maker/skin/png.js';
-import { begin, beginnings, headOn, withHeads } from '../engine/beginnings.js';
+import { begin, beginnings, headOn, withHeads } from '../maker/beginnings.js';
 import { freshFolder } from './lib/out-folder.mjs';
 
 const EIGHT = ['snail', 'spider', 'jellyfish', 'bee', 'goldfish', 'snowman', 'zombie', 'cat'];

@@ -6,6 +6,9 @@
 //     "kind": "legs" | "noLegs" | "floats",  "height": 1-12 (only floats: rows above the ground),
 //     "firm": true (or missing: it squashes and stretches),  "faces": "right" (or missing: it looks at you),
 //     "colors": { letter: "#rrggbb" },
+//     "names": { letter: name }, or missing: for letters of "colors", which thing it is (made-name.js). A letter can go to something
+//              else once nothing has it any more, and that gets a name nothing else ever had. So a letter with the same name is the
+//              same thing for good, whatever color it has by now, and one without a name is what had that letter first,
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
 //     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
@@ -49,7 +52,7 @@
 
 import { MADE_MOVES } from './made-moves.js';
 import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
-import { isMadeId } from './made-name.js';
+import { isColorName, isMadeId } from './made-name.js';
 import { LIMBS, cleanOwnSkin, cleanPlay, followsOf } from './own-file.js';
 
 export const FREE_BY = 1;
@@ -89,12 +92,12 @@ export function cleanSource(json) {
 }
 function sourceOf(json) {
   if (!isObject(json) || json.plan !== 'free' || json.by !== FREE_BY || !KINDS.includes(json.kind)) return null;
-  const colors = colorsOf(json.colors);
+  const colors = colorsOf(json.colors), names = colors && namesOf(json.names, colors);
   const front = colors && viewOf(json.front, colors);
   if (!front) return null;
   const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors), skins = Array.isArray(json.skins) ? skinsOf(json.skins) : null;
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), ...(skins && { skins }),
+    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, ...(names && { names }), front, ...(side && { side }), ...(skins && { skins }),
     ...(Array.isArray(json.plays) && { plays: playsOf(json.plays, colors, skins ?? []) }), ...(isObject(json.follows) && { follows: followsOf(json.follows, colors, { ...colors, ...Object.fromEntries(LIMBS.map(name => [name, true])) }) }), picks: picksOf(json.picks) };
 }
 
@@ -123,6 +126,12 @@ function colorsOf(json) {
   const letters = Object.keys(json);
   if (!letters.every(ch => ch.length === 1 && PAINT_LETTERS.includes(ch) && isColor(json[ch]))) return null;
   return Object.fromEntries(letters.map(ch => [ch, json[ch]]));
+}
+
+// Of the colors that are there. None at all is no "names".
+function namesOf(json, colors) {
+  const named = isObject(json) ? Object.keys(json).filter(ch => Object.hasOwn(colors, ch) && isColorName(json[ch])) : [];
+  return named.length ? Object.fromEntries(named.map(ch => [ch, json[ch]])) : null;
 }
 
 function sideOf(json, colors) {

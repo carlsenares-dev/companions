@@ -12,7 +12,7 @@ import { env } from '../engine/core.js';
 import { cast } from '../engine/companion.js';
 import { turnedAbout } from '../engine/abilities/whaleparts.js';
 
-const OURS = ['boxinbox', 'cargo', 'gull', 'sea', 'island', 'flag', 'paperhat', 'globe', 'fox', 'frost', 'fireRing', 'spark', 'paws', 'scarf', 'binthing', 'spin', 'bin'];
+const OURS = ['boxinbox', 'cargo', 'gull', 'sea', 'island', 'flag', 'paperhat', 'globe', 'fox', 'frost', 'fireRing', 'spark', 'paws', 'scarf', 'binthing', 'arrows', 'bin'];
 const left = () => [...props].map(p => p.kind).filter(k => OURS.includes(k));
 const upright = me => {
   assert.equal(me.rot, 0); assert.equal(me.jump, 0); assert.equal(me.alpha, 1); assert.equal(me.sink || 0, 0); assert.ok(!me.moving);
@@ -71,7 +71,7 @@ test('with no room at all beside it, each has a way of its own', async () => {
 });
 
 // What each does with a friend, and what is there while they're in the middle of it.
-const TOGETHER = [['docker', 'landahoy', 'sea'], ['firefox', 'foxscarf', 'scarf'], ['recycle-bin', 'goodasnew', 'spin']];
+const TOGETHER = [['docker', 'landahoy', 'sea'], ['firefox', 'foxscarf', 'scarf'], ['recycle-bin', 'goodasnew', 'arrows']];
 
 test('a friend is taken along, and both are where they were', async () => {
   for (const [id, name, middle] of TOGETHER) await inWorld([id, 'clawd'], { seed: `friend ${name}` }, async world => {

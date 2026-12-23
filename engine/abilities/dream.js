@@ -1,4 +1,4 @@
-// Dreaming in color, Painty's way of sleeping: it lays its brush down on the ground beside it, shuts
+// Dreaming in color, Paint's way of sleeping: it lays its brush down on the ground beside it, shuts
 // its eyes, and as it sleeps little dots of paint in every color of its palette float up from it
 // and drift away between the z's. Waking, it picks its brush up again.
 
@@ -6,13 +6,11 @@ import { wait } from '../core.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { BRUSH_INK } from './paintover.js';
 
 const COLORS = ['#E8453C', '#F39C2B', '#F4D03F', '#4CBB5E', '#3B8FE0', '#8E5BD6'];
 // The brush lying on the ground, its bristles to the right: handle, ferrule, bristles.
-const { handle, metal, metalDark, hair, hairDark } = BRUSH_INK;
-const LYING = [[-4, -1, handle], [-3, -1, handle], [-2, -1, handle], [-1, -1, handle], [0, -1, metal], [1, -1, hair], [2, -1, hairDark],
-  [0, -2, metalDark], [1, -2, '#F2DDB5'], [2, -2, hair]];
+const LYING = [[-4, -1, '#8B4A16'], [-3, -1, '#8B4A16'], [-2, -1, '#8B4A16'], [-1, -1, '#8B4A16'], [0, -1, '#D8DCE2'], [1, -1, '#E3BE8A'], [2, -1, '#C99A5E'],
+  [0, -2, '#A9B0BA'], [1, -2, '#F2DDB5'], [2, -2, '#E3BE8A']];
 const naps = new WeakMap();
 
 export default {

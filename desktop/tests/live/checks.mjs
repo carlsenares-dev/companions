@@ -1141,16 +1141,6 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
       note(`pictures of the screen: ${tryPicture({ window: w, id: ONE, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } })}`);
     } catch (e) { note(`pictures of the screen: not tried (${e.message})`); }
-    // The very last: the browser it opens stays open, over everything else. (On a computer in use none opens: app.mjs.)
-    await check('"Source code" opens the page with the code in the browser', async () => {
-      await openSettings();
-      const from = app.log.read();
-      for (const on of ['appentry', 'source']) await byHand({ do: 'press', on });
-      await until('"Source code"', () => (app.log.find(e => e.kind === 'panel' && e.source, from) ? null : 'the app says nothing of it'), 20000);
-      const { source, opened, error } = app.log.find(e => e.kind === 'panel' && e.source, from).entry;
-      if (error) throw new Error(`${source}: ${error}`);
-      return `${source}${opened ? '' : ' (no browser on a computer in use)'}`;
-    });
   });
   return { results, notes };
 }

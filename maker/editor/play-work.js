@@ -1,6 +1,6 @@
 // The work of the editor in which somebody makes an animation of a companion, without a page: its pictures, when it plays, and
 // every action. The hand (hand.js) has the tools, the colors and the rule that one thing is open at a time; play-selection.js has the
-// selection; engine/beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
+// selection; ../beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
 // them, and what comes out: an animation as it's kept (cleanPlay in engine/own-file.js), or why there is none yet.
 //
 //   const work = createPlayWork({ design, play, colors, follows, reserved, on, others, as, name, id, floats }, { kept, changed, release, clipboard })
@@ -132,7 +132,7 @@ import { cleanAnimation, cleanPlay } from '../../engine/own-file.js';
 import { roundMs as roundOfSteps } from '../../engine/play-pictures.js';
 import { lookFor, skinsFor } from '../../engine/skins.js';
 import { standingFigure } from '../../engine/standing.js';
-import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../../engine/beginnings.js';
+import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../beginnings.js';
 import { createHistory } from '../source.js';
 import { seenOn } from '../ways-seen.js';
 import { STARTER } from './colors.js';
@@ -413,7 +413,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     return withPictures(about, list.map(({ spare, ...one }) => one), hit === undefined ? {} : { set: { ...about.set, hit: at < 0 ? Math.min(hit, list.length - 1) : at } });
   }
   const sizeOf = ({ pictures: [{ art }] }) => [art[0].length, art.length];
-  // As it plays in its moment: retimed() in engine/beginnings.js.
+  // As it plays in its moment: retimed() in ../beginnings.js.
   const timed = once(({ as, view, back, set, pictures }) => retimed({ as, view, ...(back && { back }), ...set, pictures }, { design, floats: hovers, set: Object.keys(set) }));
   // The state with its pictures for another moment: { next } or { why }.
   function inMoment(about, as) {
