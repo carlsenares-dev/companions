@@ -504,12 +504,9 @@ test('too many colors from the first picture on: it’s said, nobody leaves unaw
       await me.undoAll(); me.click('back'); await me.home();
       assert.equal(me.last() ?? start, start, what);
     } else {
-      const [w, h] = me.size();
-      if (me.find('tip:1')) me.click('tip:1');
-      me.click('tool:eraser');
-      for (let r = h - 1; r > 0 && isTight(me); r--) { me.stroke(...Array.from({ length: w }, (_, c) => [c, r])); await pause(60); t.diagnostic(`${what}: without row ${r} of ${h} tight ${isTight(me)} told ${me.told.length}`); }
-      assert.ok(!isTight(me), `${what}: it never got small enough`);
-      await until(() => me.told.length && playsOf(me.last()).length === 3, `${what}: kept now, but it says: ${me.says().split('\n').filter((one, i, all) => all.indexOf(one) === i).join(' | ')}`);
+      wipe(me); me.click('tool:pencil'); me.color(start.colors[LETTERS[0]]);      // (a color its body has, and nothing else)
+      for (let r = 0; r < 5; r++) me.stroke(...[0, 1, 2, 3, 4].map(c => [c + 1, r + 1]));
+      await until(() => me.told.length && playsOf(me.last()).length === 3, `${what}: kept now`).catch(e => { throw new Error(`${e.message}. It says: ${me.says().split('\n').filter((one, i, all) => all.indexOf(one) === i).join(' | ')}`); });
       const good = playsOf(me.last());
       me.click('back'); await me.home();
       assert.deepEqual(playsOf(me.last()), good, what);
@@ -958,7 +955,7 @@ test('one whose moment is gone gets another: each can be reached with the keyboa
 });
 
 // What makes an animation wait: its companion's kind of body, or a drawing its pictures are too big for.
-const small = () => drawing(['BBBB', 'BKKB', 'D..D'], { kind: 'legs', eyes: marked([1, 1, 1, 1], [2, 1, 2, 1]), legs: marked([0, 2, 0, 2], [3, 2, 3, 2]) });
+const small = () => drawing(['........', '........', '........', '..BBBB..', '..BKKB..', '..BBBB..', '..D..D..', '..D..D..'], { kind: 'legs', eyes: marked([3, 4, 3, 4], [4, 4, 4, 4]), legs: marked([2, 6, 2, 7], [5, 6, 5, 7]) });
 const WAITS = {
   'it has no legs any more': ['walk', () => cleanSource({ ...withOne('walk'), kind: 'floats', height: 3 }), 'own.no.walk'],
   'it doesn’t float any more': ['fly', () => cleanSource({ ...withOne('fly'), kind: 'legs' }), 'own.no.fly'],
@@ -975,8 +972,8 @@ for (const [what, [as, make, why]] of Object.entries(WAITS)) test(`${what}, and 
     // (Not letting anybody leave before it can be kept would do as well, as when there is no room.)
     if (way === 'Back') me.click('back'); else if (way === 'the key Escape') { me.find('grid').focus(); escape(me); } else await WAYS[way](me);
     await pause(60);
-    const held = ['Back', 'the key Escape'].includes(way) && me.pictures(), last = me.last() ?? start;
-    if (!held && at(playIn(last, id), 0, [0, 0]) !== RED) lost.push(`${way}${!me.making() && me.says().includes(words('kept')) ? ', and the bar says “Draft kept”' : ''}`);
+    const stays = ['Back', 'the key Escape'].includes(way), held = stays && me.pictures(), last = me.last() ?? start;
+    if (!held && at(playIn(last, id), 0, [0, 0]) !== RED) lost.push(`${way}${stays && me.says().includes(words('kept')) ? ', and the bar says “Draft kept”' : ''}`);
     me.close();
   }
   assert.deepEqual(lost, [], 'gone after');
