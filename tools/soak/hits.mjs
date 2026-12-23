@@ -21,6 +21,7 @@ import { readOptions, refuse } from './options.mjs';
 const { props } = await import('../../engine/stage.js');
 const SMALL = 2, BIG = MIDDLE + 1, FRAME = 33, AGAIN = 4200;       // ms after which it can be hit again
 const UNDER = { id: 'under', ownerId: null, x1: 250, x2: 750, y: 100, room: 290 };
+const UNSEEN = Symbol('unseen');         // (what flies there is something else, like Athena's owl: a ball goes through)
 const frames = ms => Math.ceil(ms / FRAME);
 
 // What happens to it: begin(w, id) hits it, `lasts` is how long that goes on at least (ms).
@@ -29,7 +30,7 @@ export const REACTIONS = {
   flinches: { lasts: 1300, begin: (w, id) => w.throwAt(id, SMALL) },
   'is bowled over': { lasts: 2800, begin: (w, id) => w.throwAt(id, BIG, { dir: -1 }) },
   'falls off the edge': { lasts: 1200, begin: async (w, id) => { const me = w.place(id, 'shelf', 500); w.place(id, 'shelf', SHELF.x2 - me.shape.bw / 2 * me.s - 12); await w.live.step(); w.throwAt(id, BIG); } },
-  'is knocked out of the air': { lasts: 700, begin: async (w, id) => { await w.letGo(id, 1000, 160, 1); w.throwAt(id, BIG); } },
+  'is knocked out of the air': { lasts: 700, begin: async (w, id) => { await w.letGo(id, 1000, 160, 1); return w.host.hittable(w.me(id)) === 'no' ? UNSEEN : w.throwAt(id, BIG); } },
   'swings': { lasts: 5000, begin: async (w, id) => { w.hang(id); await w.live.step(3); w.throwAt(id, SMALL); } },
   'wakes with a start': { lasts: 2800, begin: async (w, id) => { w.sleep(id); await w.live.step(3); w.throwAt(id, BIG); } },
   'ducks': { lasts: 18000, begin: (w, id) => thrice(w, id, SMALL) },
@@ -51,7 +52,7 @@ export const CUTS = {
   party(w, id) { w.shown = w.live.runtime.showMe.play(id, 'party.host'); },
 };
 
-// One cut: { wrong: [...], at: how far into it (ms) }. `late`: 0 cuts it before its first wait is over, up to 1 near its end.
+// One cut: { wrong: [...], at: how far into it (ms), unseen: it wasn't there to be hit }. `late`: 0 cuts it before its first wait is over, up to 1 near its end.
 export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
   const friend = id === 'duck' ? 'bit' : 'duck', { begin, lasts } = REACTIONS[reaction], wrong = [];
   const w = await snowy({ ids: [id, friend], surfaces: [{ ...SHELF }], undersides: [{ ...UNDER }] }), { live } = w;
@@ -61,7 +62,7 @@ export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
     Math.random = randomFrom(seedOf(`${id}:${reaction}:${how}:${seed}`));
     w.place(id, 'shelf', 500); w.place(friend, 'floor', 300);
     await live.step(3);
-    await begin(w, id);
+    if (await begin(w, id) === UNSEEN) return { at, wrong, unseen: true };
     if (!await live.until(() => w.log.includes('begins'), 60)) return { at, wrong: ['it never began'] };
     // (One that hangs or flies has no window to lose, but everybody else has.)
     const wait = Math.round(frames(lasts) * late);
@@ -90,13 +91,14 @@ export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
 export async function soak({ names = [], sample = Infinity, for: seconds = Infinity, seed = 1, verbose = false }, say = console.log) {
   const all = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url))), random = randomFrom(seedOf(`hits:${seed}`)), t0 = Date.now();
   const mixed = list => list.map(one => [random(), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
-  const who = names.length ? names : mixed(all), got = { cuts: 0, bad: 0, who: 0, of: who.length };
+  const who = names.length ? names : mixed(all), got = { cuts: 0, bad: 0, who: 0, of: who.length, unseen: new Set() };
   for (const id of who) {
     if ((Date.now() - t0) / 1000 > seconds) break;
     got.who++;
     const plan = Object.keys(REACTIONS).flatMap(reaction => Object.keys(CUTS).flatMap(how => [0, 0.1 + 0.85 * random()].map(late => ({ reaction, how, late }))));
     for (const { reaction, how, late } of mixed(plan).slice(0, sample)) {
-      const { wrong, at } = await cut(id, reaction, how, { late, seed });
+      const { wrong, at, unseen } = await cut(id, reaction, how, { late, seed });
+      if (unseen) { got.unseen.add(id); continue; }
       got.cuts++; got.bad += wrong.length > 0;
       if (verbose || wrong.length) say(`${id} ${reaction}, ${how} after ${at} ms: ${wrong.join('; ') || 'clean'}`);
     }
@@ -109,7 +111,8 @@ async function main() {
   const options = readOptions(usage, { sample: 'count', for: 'seconds', seed: 'seed', verbose: 'flag' }, process.argv.slice(2), { names: true });
   const known = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url))), odd = options.names.find(id => !known.includes(id));
   if (odd) refuse(`${odd}: there is no such companion.`, usage);
-  const { cuts, bad, who, of } = await soak(options);
+  const { cuts, bad, who, of, unseen } = await soak(options);
+  if (unseen.size) console.log(`Not to be hit in the air, since they aren't seen there: ${[...unseen].join(', ')}`);
   console.log(`${cuts} reactions cut short, of ${who} of ${of} companions: ${bad ? `${bad} findings` : 'nothing left behind'}`);
   process.exitCode = bad || !cuts ? 1 : 0;
 }

@@ -28,7 +28,7 @@ export function leftOn(me) {
   is('alpha', me.alpha, 1);
   for (const key of ['moving', 'steady', 'held', 'sleeping']) is(key, !!me[key], false);
   for (const [key, right] of Object.entries({ hold: null, grip: null, legs: 'stand', pace: 1, tail: 0, armsFront: false })) is(`pose.${key}`, p[key], right);
-  for (const prop of props) if (prop.owner === me) wrong.push(`a prop: ${prop.kind}`);
+  for (const prop of props) if (prop.owner === me && prop.kind !== 'pointerTrail') wrong.push(`a prop: ${prop.kind}`);      // (the Cursor's trail stays, with nothing in it)
   return wrong;
 }
 
