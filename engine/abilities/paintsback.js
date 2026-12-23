@@ -17,7 +17,7 @@ import { mouthOf } from './anybody.js';
 import { roomBeside } from './roombeside.js';
 import { itsTurn } from './nowandthen.js';
 import { easelProp } from './easel.js';
-import { takeBrush, tipOf } from './paintover.js';
+import { BRUSH_INK, takeBrush, tipOf } from './paintover.js';
 
 const INK = '#2A2024', GOLD = '#FFC82E', AROUND = '#FFF4D6';
 const MARGIN = 2;                            // paper round the picture (its pixels)
@@ -38,14 +38,14 @@ function mustacheProp(me, from) {
 // The picture's own arm with its own little brush, out of the sheet toward the point `to()`: `k` how far (0 to 1).
 function reachProp(me, easel, side, to) {
   const prop = { kind: 'pictureArm', owner: me, k: 0, stir: 0, drawFront(now) {
-    const a = easel.at(side > 0 ? 0 : easel.w, MARGIN + 9), b = to(), s = me.s, ctx = env.ctx;
+    const a = easel.at(side > 0 ? 0 : easel.w, MARGIN + me.design.body.arms.row), b = to(), s = me.s, ctx = env.ctx;
     if (!a || prop.k <= 0) return;
     const long = Math.hypot(b.x - a.x, b.y - a.y) * prop.k;
     const rect = (x, y, w, h, color) => { if (x + w > 0) { ctx.fillStyle = color; ctx.fillRect(Math.max(0, x), y, w + Math.min(0, x), h); } };
     ctx.save();
     ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x) + prop.stir * 0.12 * Math.sin(now / 70));
     rect(0, -s / 2, long - 5 * s, s, me.look.color('@arms', 0, 0, now));
-    rect(long - 6 * s, -s / 2, 3 * s, s, '#8B4A16'); rect(long - 3 * s, -s / 2, s, s, '#D8DCE2'); rect(long - 2 * s, -s / 2, s, s, '#E3BE8A'); rect(long - s, -s / 2, s, s, INK);
+    rect(long - 6 * s, -s / 2, 3 * s, s, BRUSH_INK.handle); rect(long - 3 * s, -s / 2, s, s, BRUSH_INK.metal); rect(long - 2 * s, -s / 2, s, s, BRUSH_INK.hair); rect(long - s, -s / 2, s, s, INK);
     ctx.restore();
   } };
   props.add(prop);

@@ -5,11 +5,12 @@ import '../live-runtime.mjs';                                 // (what the engin
 export function pretendRuntime() {
   const all = Object.create(null), companions = new Set(), refuses = new Set(), settings = new Map();   // (settings: also of one that is gone, as in the real one)
   const show = (id, design) => { if (refuses.has(design.name)) throw new Error(`${design.name} can't be shown`); all[id] = { design }; return true; };
-  const USUAL = { skin: 'original', paint: {}, outfit: { body: 'none', head: 'none' }, size: 0, activity: null, parachute: { color: 'match', pattern: 'plain' }, does: {} };
+  const USUAL = { skin: 'original', paint: {}, outfit: { body: 'none', head: 'none' }, size: 0, activity: null, parachute: { color: 'match', pattern: 'plain' }, plays: {}, does: {} };
   const settingsOf = id => { if (!all[id]) throw new Error(`no ${id}`); return { ...USUAL, ...settings.get(id) }; };
-  const own = new Map();                                       // a companion's id -> the skins somebody made that it was given last
+  const own = new Map(), moves = new Map();                    // a companion's id -> the skins, and the animations, somebody made that it was given last
+  const keep = (kept, id, list) => { if (list?.length) kept.set(id, list); else if (list) kept.delete(id); };
   return {
-    own, setOwn(id, { skins }) { if (skins.length) own.set(id, skins); else own.delete(id); },
+    own, moves, setOwn(id, { skins, animations }) { keep(own, id, skins); keep(moves, id, animations); },
     getCompanion: settingsOf, setCompanion: (id, next) => { settings.set(id, { ...settingsOf(id), ...next }); },
     inspect: { all }, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => otherwise,
     addDesign: async design => show(design.id, design), replaceDesign: async (id, design) => show(id, design),

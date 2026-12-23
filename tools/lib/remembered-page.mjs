@@ -13,7 +13,8 @@ export class Node extends EventTarget {
   click() { this.dispatchEvent(new Event('click')); }
   get textContent() { return this.children.map(node => node.textContent).join(''); }
 }
-globalThis.document = { activeElement: null, createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag),
+const silent = { addEventListener() {}, removeEventListener() {} };   // (nothing happens on it by itself)
+globalThis.document = { ...silent, defaultView: silent, activeElement: null, createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag),
   createTextNode: textContent => ({ nodeType: 3, textContent }) };
 globalThis.CSS = { escape: String };
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} };   // (no picture ever comes into view)

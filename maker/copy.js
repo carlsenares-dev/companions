@@ -60,7 +60,7 @@ const DRAWN = { clawd: { plan: 'free', by: FREE_BY, kind: 'legs', colors: { B: '
 
 export function copyOf(design) {
   const { body } = design;
-  if (body.kind !== 'art') {
+  if (!mainOf(design, 'front')) {
     const source = Object.hasOwn(DRAWN, design.id) ? cleanSource(DRAWN[design.id]) : null;
     return source && { source, lost: lostOf(design, { source, views: [], how: {} }) };
   }

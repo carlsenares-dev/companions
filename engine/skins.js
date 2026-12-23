@@ -35,8 +35,8 @@
 // "ink", where nothing is painted square by square), that skin's color, the design's. What they chose or painted stays
 // still: no effect ("fx") moves over it. Everywhere else "colors" is read as in any skin.
 //
-// Body pixels carry tags like '@R' (palette letter R), '@arms', '@legs', '@body' (a block body, whose
-// letter is B: block-shape.js) or '@main' (whatever the design's main color is). A role character after the '@' asks for a
+// Body pixels carry tags like '@R' (palette letter R), '@arms', '@legs', '@body' (a block body)
+// or '@main' (whatever the design's main color is). A role character after the '@' asks for a
 // variant of that color: '^' the top row, '_' the bottom row, '~' the darker back side, '+' a
 // tint that stands out from it (lighter, or darker on very light colors).
 //
@@ -45,7 +45,6 @@
 // like the letter its paint goes along with ("follows"), or without one like the letter under it.
 
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
-import { LETTER } from './block-shape.js';
 import { hash, rand } from './core.js';
 import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
 import { HERE, chosenPalette, clearEyes, namesOf } from './paint.js';
@@ -117,18 +116,13 @@ function letterCounts(art) {
 // choice a person makes, which gets one of its own (chosenPalette).
 // The colors that only the pictures of its animations have (PICTURE_LETTERS) are apart from them, so a skin does with the
 // drawing what it does without them. like: letter -> the limb it is for (LIMB_LETTERS), or the first letter or limb of the
-// drawing with the same color; it goes wherever that one goes, which can be like another one itself (a block's arms). added: letter -> color, for the others.
+// drawing with the same color; it goes wherever that one goes. added: letter -> color, for the others.
 const palettes = new WeakMap();
 function paletteOf(design) {
   const body = design.body;
-  if (!palettes.has(body)) palettes.set(body, body.kind === 'art' && !body.edged ? readPalette(body) : blockPalette(design));
+  if (body.kind !== 'art') return { colors: { body: design.colors.body }, main: 'body', eye: design.colors.eye, tones: {}, keep: new Set(), around: [['body', ['body']]], placed: new Map(), like: {}, added: {} };
+  if (!palettes.has(body)) palettes.set(body, readPalette(body));
   return palettes.get(body);
-}
-// A block has one color, by the letter that its drawing has (block.js: the same for both, and that one is "edged"). Its arms and legs go wherever that one
-// goes, as long as no skin has another color for them.
-function blockPalette({ body, colors }) {
-  const its = readPalette({ palette: { ...body.palette, [LETTER]: colors.body }, main: LETTER, eyes: { color: colors.eye } });
-  return { ...its, like: { ...its.like, body: LETTER, arms: LETTER, legs: LETTER, [LIMB_LETTERS.arms]: 'arms', [LIMB_LETTERS.legs]: 'legs' } };
 }
 function readPalette(body) {
   const limbs = limbColors(body), all = { ...body.palette, ...limbs }, colors = {}, like = {}, added = {};
@@ -395,13 +389,13 @@ function makeLook(design, key, paint = null) {
   const isStill = (k, from) => still.get(from).has(k) || pal.keep.has(k) || !!features?.has(k);
   // What a tag says, and the color it always has (`still`, or `stillPlain` where no square is painted; null when the skin
   // moves on it).
-  const tags = new Map(), nameOf = k => (k === 'main' ? main : !Object.hasOwn(colors, k) && pal.like[k] ? nameOf(pal.like[k]) : k);
+  const tags = new Map();
   const parse = tag => {
     let p = tags.get(tag);
     if (!p) {
       const role = '^_~+'.includes(tag[1]) ? tag[1] : '';
       // (A picture's letter goes by the one it is like, and a right arm only its skin has by both arms' color.)
-      const name = nameOf(tag.slice(1 + role.length));
+      const k = tag.slice(1 + role.length), name = k === 'main' ? main : (!Object.hasOwn(colors, k) && pal.like[k]) || k;
       const key = RIGHT_COLORS[name] && !Object.hasOwn(colors, name) ? RIGHT_COLORS[name] : name;
       const always = from => (!kind || isStill(key, from) ? staticColor(key, role, from) : null);
       p = { role, name, key, still: always(colors), stillPlain: always(plain) };

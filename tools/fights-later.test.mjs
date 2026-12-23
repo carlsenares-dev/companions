@@ -378,7 +378,7 @@ test('the website has one copy of the fights, in a file no companion brings, and
   const fightsFile = files.find(name => /^fights-[A-Z0-9]{8}\.js$/.test(name));
   assert.deepEqual(await holding('engine/fights.js'), ['companions/' + fightsFile]);
   assert.deepEqual(await holding('engine/duel.js'), ['c.js'], 'and who duels is known to the script alone');
-  assert.ok(script.includes(fightsFile), 'the script knows its name');
+  assert.ok(script.includes('fights,' + fightsFile.slice(-11, -3)), 'the script knows its name');
   assert.deepEqual(files.filter(name => name !== fightsFile && text.get(name).includes(fightsFile)), [], 'nobody else brings it');
   // Its duel, in a runtime that has everything else from the start: the files take the engine from the script, here the real one.
   const modules = globalThis[Symbol.for('companions.modules')] = {};

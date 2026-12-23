@@ -115,7 +115,7 @@ function partsOf({ design, pose, rig }, squares) {
 function armThatHolds(layers, marked, thing) {
   const whose = marked.map(layer => pixelsOf(layer).length > 0 && [...new Set(pixelsOf(layer).map(q => partOf(q[2])))].join()), lie = i => layers[i].px || underLimb(layers[i].limb);
   if (whose[thing] !== 'items') return null;
-  const far = i => Math.min(...lie(i).flatMap(([c, r]) => lie(thing).map(q => Math.hypot(q[0] - c, q[1] - r))));
+  const its = lie(thing), far = i => Math.min(...lie(i).flatMap(([c, r]) => its.map(q => Math.hypot(q[0] - c, q[1] - r))));
   return whose.flatMap((part, i) => (part === 'arms' ? [[far(i), i]] : [])).reduce((near, one) => (one[0] < near[0] ? one : near), [Infinity, thing])[1];
 }
 
