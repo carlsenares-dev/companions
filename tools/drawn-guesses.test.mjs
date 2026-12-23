@@ -163,7 +163,7 @@ test('an outline stays one square thick all round, and a shaded edge at the edge
 // Heads by chance, the same for a number every time: any size, with a band at the side, a slant, patches round the eyes or
 // round one, stripes through them, a blaze, a muzzle that goes on as the belly, or hair; the nose in that color or in its own.
 function anyFace(i) {
-  const kinds = ['band', 'slanted', 'patches', 'one patch', 'stripes', 'blaze', 'muzzle and belly', 'hair', 'plain'];
+  const kinds = ['band', 'slanted', 'patches', 'one patch', 'stripes', 'blaze', 'muzzle and belly', 'hair', 'plain', 'muzzle'];
   const random = randomFrom(seedOf(`face ${i}`)), k = (a, b) => a + Math.floor(random() * (b - a + 1)), W = k(5, 12) * 2, H = k(9, 22), mid = W / 2, kind = kinds[i % kinds.length], t = k(1, Math.max(1, Math.round(W / 4)));
   const cells = Array.from({ length: H }, (_, r) => { const half = mid - (r === 0 || r === H - 1 ? 1 : 0); return Array.from({ length: W }, (_, c) => (c >= mid - half && c < mid + half ? 'O' : '.')); });
   const paint = (c0, r0, c1, r1, ch) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (cells[r]?.[c] && cells[r][c] !== '.') cells[r][c] = ch; };
@@ -175,6 +175,7 @@ function anyFace(i) {
   if (kind === 'stripes') { paint(mid - gap - ew, 0, mid - gap - 1, H, 'B'); paint(mid + gap, 0, mid + gap + ew - 1, H, 'B'); }
   if (kind === 'blaze') { paint(0, 0, W, H, 'B'); const w = k(1, Math.max(1, mid >> 1)); paint(mid - w, 0, mid + w - 1, H, 'W'); }
   if (kind === 'muzzle and belly') { paint(0, 0, W, H, 'B'); const w = k(2, Math.max(2, mid - 2)); paint(mid - w, top, mid + w - 1, H - 2, 'W'); }
+  if (kind === 'muzzle') paint(mid - gap, top, mid + gap - 1, H - 2, 'W');      // as wide as the room between the eyes
   const row = k(top, Math.max(top, my - 2)), nose = kind === 'plain' || k(0, 2) === 0 ? 'D' : 'B', boxes = [[mid - gap - ew, er, mid - gap - 1, er + ew - 1], [mid + gap, er, mid + gap + ew - 1, er + ew - 1]];
   paint(mid - 1, row, mid, row, nose);
   paint(mid - 1, my, mid, my, 'R');
@@ -206,8 +207,9 @@ test('on faces made by chance no nose and no mouth is gone or torn, a nose is sm
   assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} of ${noses}`);
   assert.ok(smaller < noses / 15, `${smaller} of ${noses} noses smaller`);
 });
-test('our own companions look about as far to the side as drawn by hand when their side is made from their front, and Bit exactly', () => {
-  // How far the middle between the eyes is from the middle of the body, as a share of its width.
+test('our own companions look to the side when their side is made from their front: the front eye about as near the front as drawn by hand, and Bit exactly', () => {
+  // How far the front eye, and the middle between the eyes, is from the middle of the body, as a share of its width.
+  const nearest = (art, eyes, wide) => off(art, [eyes.reduce((a, b) => (b[0] > a[0] ? b : a))], wide);
   const off = (art, eyes, wide) => { const cols = squares(art.map(row => row.replaceAll(/[^. ]/g, 'B').replaceAll(' ', '.')), 'B').map(q => q[0]), [a, b] = [Math.min(...cols), Math.max(...cols)]; return (middleOf(eyes) + (wide - 1) / 2 - (a + b) / 2) / (b - a + 1); };
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1], found = [];
   for (const id of JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url), 'utf8'))) {
@@ -216,12 +218,14 @@ test('our own companions look about as far to the side as drawn by hand when the
     const source = copyOf(design)?.source, side = source && build({ ...source, side: { from: 'front' } }, { name: 'Pebble' }).design?.body.side;
     if (side?.eyes?.length !== 2) continue;
     const wide = body.eyes.w ?? (body.eyes.style === 'notch' ? 1 : 2);
-    found.push({ id, eyes: side.eyes, drawn: body.side.eyes, hand: off(body.side.art, body.side.eyes, wide), made: off(side.art, side.eyes, wide) });
+    found.push({ id, eyes: side.eyes, drawn: body.side.eyes, hand: nearest(body.side.art, body.side.eyes, wide), made: nearest(side.art, side.eyes, wide), middle: off(side.art, side.eyes, wide) });
   }
-  const [hand, now] = ['hand', 'made'].map(key => middle(found.map(q => q[key]))), bit = found.find(q => q.id === 'bit');
+  const [hand, now, between] = ['hand', 'made', 'middle'].map(key => middle(found.map(q => q[key]))), bit = found.find(q => q.id === 'bit'), share = v => `${(100 * v).toFixed(1)} %`;
   assert.ok(found.length >= 20, `${found.length} to compare`);
-  assert.ok(now >= 0.11 && now > hand - 0.03, `${(100 * now).toFixed(1)} % of the width, by hand ${(100 * hand).toFixed(1)} %`);
-  assert.ok(found.filter(q => q.made >= 0.08).length >= 14, found.map(q => `${q.id} ${(100 * q.made).toFixed(0)}`).join(', '));
+  assert.ok(now >= 0.25 && now > hand - 0.05, `the front eye at ${share(now)} of the width, by hand ${share(hand)}`);
+  // (The eyes behind it make room for what is between them, so the middle is less far to the side.)
+  assert.ok(between >= 0.075, `the middle at ${share(between)}`);
+  assert.ok(found.filter(q => q.middle >= 0.03).length >= 18, found.map(q => `${q.id} ${share(q.middle)}`).join(', '));
   assert.deepEqual(bit.eyes, bit.drawn);
 });
 test('with one eye, with four, and with none there is a side, with all that was painted', () => {
@@ -260,6 +264,41 @@ test('the eyes look to the side as far as without it, whatever is painted behind
   assert.match(behind.art[8], /PRP/, 'three things side by side between two eyes, where two columns are');
   // (There is room for one of two lines that have a column between them.)
   assert.deepEqual([ahead.side.eyes, sizes(ahead)], [plain(near), [7]], ahead.art.join('\n'));
+});
+// A head 14 wide, two eyes four columns apart: nothing but what they stand closer for is between them.
+const HEAD14 = ['.BBBBBBBBBBBB.', ...rows(12, 'B'.repeat(14)), '.BBBBBBBBBBBB.'], EYES14 = marked([3, 5, 4, 6], [9, 5, 10, 6]), looking14 = [[3, 5, 'KK'], [3, 6, 'KK'], [9, 5, 'KK'], [9, 6, 'KK']];
+const near14 = got => Math.max(...got.side.eyes.map(q => q[0]));
+test('a muzzle as wide as the room between the eyes keeps its nose and its mouth on it, whole and under the eyes (a bear)', () => {
+  for (const mouth of [[6, 10, 7, 10], null]) {
+    const got = aside(over(HEAD14, [...looking14, ...box(5, 8, 8, 11, 'W'), [6, 8, 'DD'], [6, 10, 'RR']]), { eyes: EYES14, mouth }), rim = ([c, r]) => [got.under(c - 1, r), got.under(c + 1, r)];
+    assert.deepEqual(['D', 'R'].map(ch => got.at(ch).length), [2, 2], got.art.join('\n'));
+    for (const ch of ['D', 'R']) assert.ok(over2(got.at(ch), [[got.eyes, 0]]) && got.at(ch).flatMap(rim).every(is => is === ch || is === 'W'), got.art.join('\n'));
+  }
+});
+test('a snout keeps both nostrils and a belly its spots, whatever is painted over the eyes: stripes, a horn (a zebra, a unicorn, an owl)', () => {
+  const snout = [...box(3, 9, 10, 12, 'P'), [5, 10, 'D'], [8, 10, 'D']], belly = [...box(4, 9, 9, 13, 'L'), [5, 10, 'D'], [8, 10, 'D'], [5, 12, 'D'], [8, 12, 'D']];
+  const stripes = [[6, 0, 'SS'], [6, 2, 'SS'], [0, 1, 'SSSS'], [10, 1, 'SSSS']], horn = [[5, 0, 'OOOO'], [6, 1, 'OO'], [4, 2, 'RRSS']], beak = [...box(1, 3, 12, 7, 'W'), [6, 7, 'OO'], [6, 8, 'OO']];
+  for (const [what, count] of [[[...stripes, ...snout], 2], [[...horn, ...snout], 2], [[...beak, ...belly], 4]]) {
+    const got = aside(over(over(HEAD14, what), looking14), { eyes: EYES14, mouth: null });
+    assert.deepEqual([got.at('D').length, pieces(got.art, 'D')], [count, count], got.art.join('\n'));
+  }
+});
+test('only the eyes behind the foremost give way: it stands where it does without anything between them, and all go closer together than in front', () => {
+  const plain = near14(aside(over(HEAD14, looking14), { eyes: EYES14, mouth: null })), full = [...box(3, 9, 10, 12, 'P'), [5, 10, 'D'], [8, 10, 'D'], [6, 0, 'SS'], ...box(5, 5, 8, 7, 'W')];
+  for (const more of [full, box(5, 8, 8, 11, 'W'), [[5, 9, 'DSRO']]]) {
+    const got = aside(over(over(HEAD14, more), looking14), { eyes: EYES14, mouth: null }), [a, b] = got.side.eyes.map(q => q[0]).sort((p, q) => p - q);
+    assert.ok(b === plain && b - a <= 6, `${a}, ${b}, without: ${plain}\n${got.art.join('\n')}`);
+  }
+});
+test('beside an outline in its color, or as dark, the front eye stays an eye: a square is between them, for painted eyes and for ready ones', () => {
+  const colors = { ...COLORS, E: '#000000', B: '#ffd34e' }, outlined = ch => HEAD14.map((row, r) => [...row].map((is, c) => (is === '.' ? is : r === 0 || r === 13 || c === 0 || c === 13 || (c < 2 || c > 11) && (r < 1 || r > 12) ? ch : is)).join(''));
+  const ready = { how: 'added', style: 'bead', at: [[3, 5], [10, 5]], w: 2, h: 2, color: '#1A1A1A' }, painted = marked([3, 5, 4, 6], [10, 5, 11, 6]), eyes = [[3, 5, 'KK'], [3, 6, 'KK'], [10, 5, 'KK'], [10, 6, 'KK']];
+  const room = (ink, how) => {
+    const { side } = made(drawing(how === 'ready' ? outlined(ink) : over(outlined(ink), eyes), { colors, eyes: how === 'ready' ? ready : painted })).body, [, r] = side.eyes[0], c = Math.max(...side.eyes.map(q => q[0]));
+    return side.art[r].lastIndexOf(ink) - (c + 2);
+  };
+  // (In another color nothing changes: it stands right beside it, as far to the side as without an outline.)
+  assert.deepEqual(['painted', 'ready'].flatMap(how => ['K', 'E', 'R'].map(ink => Math.min(1, room(ink, how)))), [1, 1, 0, 1, 1, 0]);
 });
 test('a mouth stays whole and under the eyes whatever lies at the end of its row', () => {
   for (const more of [[[13, 12, 'W']], [[14, 12, 'W']], [[13, 12, 'WW'], [1, 12, 'PP']], [[2, 12, 'P'], [13, 12, 'W']]]) {
