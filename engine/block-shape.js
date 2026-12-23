@@ -15,13 +15,8 @@ export function placesOn(bw, bh, side) {
   return { eyes: side ? [[3, row], [bw - 2, row]] : [[2, row], [bw - 3, row]], legs: bw >= 10 ? [1, 3, bw - 4, bw - 2] : [0, 2, bw - 3, bw - 1], arms: Math.round((bh - 1) / 2) };
 }
 
-// Which column and row of the paint (a grid as large as the block at rest) each column and row of such a block shows: { cols, rows }.
-// What lies outside the eyes keeps its distance from the edge as they do, what lies between them gets wider and narrower, and so do
-// the rows down to them and those under them. One too narrow for a face (the little ones) has the paint evenly spread.
-const NARROW = 7;
-export function paintOn({ length: h, 0: { length: w } }, bw, bh, side) {
-  const [[left, row], [right]] = placesOn(bw, bh, side).eyes, [[from, fromRow], [to]] = placesOn(w, h, side).eyes, evenly = (i, n, all) => Math.floor((i + 0.5) * all / n);
-  const cols = Array.from({ length: bw }, (_, c) => (bw < NARROW ? evenly(c, bw, w) : c <= left ? c : c >= right ? w - bw + c : from + 1 + evenly(c - left - 1, right - left - 1, to - from - 1)));
-  const rows = Array.from({ length: bh }, (_, r) => (r <= row ? evenly(r, row + 1, fromRow + 1) : fromRow + 1 + evenly(r - row - 1, bh - row - 1, h - fromRow - 1)));
-  return { cols, rows };
-}
+// ---------- what only a painted one needs ----------
+// Its paint and its drawing come from skins and animations that somebody made, and most pages that show him have none of either (no
+// website has): so what draws those comes with block.js, which says here that it is there when it loads.
+export let painted = null;
+export const bringPainted = functions => { painted = functions; };

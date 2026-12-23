@@ -18,7 +18,8 @@
 //
 // Pure: nothing from the browser, and nothing given to it is changed.
 
-import { LETTER, placesOn } from './block-shape.js';
+import { bringPainted, LETTER, placesOn } from './block-shape.js';
+import { LIMB_LETTERS } from './plays-here.js';
 
 // ---------- the drawing ----------
 // The block as it stands: { art, eyes, legs, arms }.
@@ -65,3 +66,25 @@ export function colorsIn(skin) {
   return body === undefined ? colors : { ...colors, ...(isOlder(skin) && { arms: body, legs: body }), [LETTER]: body };
 }
 export const colorsFor = ({ [LETTER]: body, ...colors }) => (body === undefined ? colors : { ...colors, body });
+
+// ---------- for the rig ----------
+// Which column and row of the paint (a grid as large as the block at rest) each column and row of such a block shows: { cols, rows }.
+// What lies outside the eyes keeps its distance from the edge as they do, what lies between them gets wider and narrower, and so do
+// the rows down to them and those under them. One too narrow for a face (the little ones) has the paint evenly spread.
+const NARROW = 7;
+export function paintOn({ length: h, 0: { length: w } }, bw, bh, side) {
+  const [[left, row], [right]] = placesOn(bw, bh, side).eyes, [[from, fromRow], [to]] = placesOn(w, h, side).eyes, evenly = (i, n, all) => Math.floor((i + 0.5) * all / n);
+  const cols = Array.from({ length: bw }, (_, c) => (bw < NARROW ? evenly(c, bw, w) : c <= left ? c : c >= right ? w - bw + c : from + 1 + evenly(c - left - 1, right - left - 1, to - from - 1)));
+  const rows = Array.from({ length: bh }, (_, r) => (r <= row ? evenly(r, row + 1, fromRow + 1) : fromRow + 1 + evenly(r - row - 1, bh - row - 1, h - fromRow - 1)));
+  return { cols, rows };
+}
+// The same light and dark edges on a drawing of a block, for the skins that have them: its first and its last row. Those are at
+// least half as wide as its widest one, and what is colored like its arms or legs is none of it.
+const LIMB_TAGS = new Set(Object.values(LIMB_LETTERS).map(letter => `@${letter}`));
+function edge(px) {
+  const its = px.filter(([, , tag]) => !LIMB_TAGS.has(tag)), wide = new Map();
+  for (const [, r] of its) wide.set(r, (wide.get(r) ?? 0) + 1);
+  const half = Math.max(...wide.values()) / 2, rows = [...wide.keys()].filter(r => wide.get(r) >= half), top = Math.min(...rows), low = Math.max(...rows);
+  for (const one of its) if (one[1] === top || one[1] === low) one[2] = `@${one[1] === top ? '^' : '_'}${one[2].slice(1)}`;
+}
+bringPainted({ paintOn, edge });
