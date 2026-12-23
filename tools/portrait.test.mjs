@@ -155,6 +155,7 @@ test('a reading that fails because all is gone takes along what was drawn before
 });
 
 test('the arms the engine keeps are drawn anew as well', async () => {
+  const unheard = whenLost(() => {});                          // (a menu is there)
   const ginger = read('gingerbread'), plain = makeCompanion(ginger, 1).look, draws = name => { const before = made; sprite(ginger, { ...plain, id: `test ${name}` }); return made - before; };
   const first = draws('one'), kept = draws('another');
   assert.ok(kept < first, `${kept} canvases, ${first} the first time`);
@@ -162,6 +163,30 @@ test('the arms the engine keeps are drawn anew as well', async () => {
   isGone = true;
   await comesBack();
   assert.equal(draws('a third'), first, 'as the first time');
+  unheard();
+});
+
+test('when what is drawn ends the process each time, it is not drawn for ever', async () => {
+  let draws = 0;
+  const unheard = whenLost(() => { if (++draws < 50) { isGone = true; next = Array(4).fill('nothing'); sprite(design, lookOf('deadly')); } });
+  isGone = true; next = Array(4).fill('nothing');
+  sprite(design, lookOf('deadly'));
+  await passes(60000);
+  assert.ok(draws > 0 && draws <= 4, `${draws} times`);
+  unheard();
+});
+
+test('once the menu is gone nobody listens on the page any more', async () => {
+  let left = 0;
+  const page = document.defaultView, { addEventListener, removeEventListener } = page;
+  page.addEventListener = function (...what) { left++; return addEventListener.apply(this, what); };
+  page.removeEventListener = function (...what) { left--; return removeEventListener.apply(this, what); };
+  const unheard = whenLost(() => {});
+  document.body.append(lazyPicture([design, lookOf('left behind')], { w: 36, h: 32 }));
+  assert.ok(left > 0);
+  unheard(); unheard();
+  assert.equal(left, 0);
+  Object.assign(page, { addEventListener, removeEventListener });
 });
 
 test('when it never works, it is not tried for ever', async () => {

@@ -147,7 +147,7 @@ export async function filed(gs) {
 }
 
 // All that's left of it once it's folded up, and the hand that comes out.
-const SMALL = [[-3, -5, '@T'], [-2, -5, '@T'], ...[-3, -2, -1, 0, 1, 2].flatMap(c => [[c, -4, '@T'], [c, -3, c < -2 ? '@T' : '@F'], [c, -2, c < -2 ? '@T' : '@B'], [c, -1, '@K']])];
+const SMALL = [[-3, -5, '@T'], [-2, -5, '@T'], ...[-3, -2, -1, 0, 1, 2].flatMap(c => [[c, -4, '@T'], [c, -3, c < -2 ? '@T' : '@F'], [c, -2, c < -2 ? '@T' : '@F'], [c, -1, '@K']])];
 const HAND = { up: [[1, -5, '@arms'], [1, -6, '@arms'], [2, -7, '@arms']], out: [[1, -5, '@arms'], [2, -5, '@arms'], [3, -4, '@arms']] };
 
 // By itself: it tidies itself away.

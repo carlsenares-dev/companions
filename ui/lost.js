@@ -3,9 +3,9 @@
 //   const unheard = whenLost(draw)   draw() is called then, until unheard(). It's looked for when somebody comes back to
 //                                    the window or clicks something (once that has done what it does)
 //   glance()                         looks now (a few ms), at most every LOOK ms: before kept pictures are used
-//   missed()                         a reading gave nothing. When that isn't because everything is lost (too busy, too
-//                                    little memory), all is drawn again a moment later, MOST times at most until none
-//                                    failed for CALM ms: it may never work.
+//   missed()                         a reading gave nothing: all is drawn again, at once when everything is lost, else (too
+//                                    busy, too little memory) a moment later. MOST times at most until none failed for
+//                                    CALM ms: it may never work, or what is drawn may be what ends that process.
 import { look, shows } from '../engine/lost.js';
 
 const LOOK = 2000, AGAIN = 1500, MOST = 3, CALM = 60000;
@@ -17,11 +17,12 @@ export function glance() {
   look();
 }
 export function missed() {
-  if (look()) return;
   if (Date.now() - last > CALM) again = 0;
   last = Date.now();
-  if (timer || again >= MOST) return;
-  again++;
+  if (again >= MOST) return;
+  again++;                                                   // (first: whoever is told draws at once, and that can end here again)
+  if (look()) return;
+  if (timer) { again--; return; }
   timer = setTimeout(() => { timer = 0; if (!look(true)) missed(); }, AGAIN);
 }
 

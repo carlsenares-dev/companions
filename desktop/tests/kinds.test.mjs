@@ -54,5 +54,7 @@ test('the settings window alone may open the page with the source code, and only
   assert.ok(JSON.parse(read('capabilities/settings.json')).permissions.includes('allow-open-source') && !read('capabilities/overlay.json').includes('open-source'));
   assert.ok(read('build.rs').includes('"open_source"') && read('src/lib.rs').includes('panel::open_source,'));
   assert.match(read('src/panel.rs'), /pub async fn open_source\(window: WebviewWindow, overlays: tauri::State<'_, Overlays>\) -> Result<\(\), String> \{\n    check\(&window\)\?;/);
-  assert.equal(JSON.parse(read('tauri.conf.json')).bundle.homepage, 'https://github.com/carlsenares-dev/companions');
+  // (From Cargo.toml: the bundle's homepage in tauri.conf.json isn't in the built app.)
+  assert.match(read('Cargo.toml'), /^homepage = "https:\/\/github\.com\/carlsenares-dev\/companions"$/m);
+  assert.ok(read('src/panel.rs').includes('let page = env!("CARGO_PKG_HOMEPAGE");'));
 });

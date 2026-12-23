@@ -8,8 +8,8 @@ import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/co
 import { settingsOf } from '../engine/settings.js';
 import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
-import { keeps } from '../engine/lost.js';
-import { glance, missed, whenLost } from './lost.js';
+import { keeps, shows } from '../engine/lost.js';
+import { glance, missed } from './lost.js';
 
 // Designs in a look and outfit, each drawn still at one art pixel and cropped to what was drawn:
 // [{ canvas, w, h, x, y }] for a list of [design, look, outfit, parachute, view, instead]. With a parachute ({ color,
@@ -157,7 +157,7 @@ export function lazyPicture(what, size) {
   if (typeof IntersectionObserver !== 'function') { paintInto(canvas, sprites([known(what)])[0]); return canvas; }
   if (!watcher) {
     watcher = new IntersectionObserver(entries => paintSeen(entries.filter(entry => entry.isIntersecting).map(entry => entry.target)), { rootMargin: '200px' });
-    whenLost(() => { for (const ref of all) { const one = ref.deref(); if (one) { watcher.unobserve(one); watcher.observe(one); } } });   // (it's told anew where they are)
+    shows(() => { for (const ref of all) { const one = ref.deref(); if (one) { watcher.unobserve(one); watcher.observe(one); } } });   // (it's told anew where they are)
   }
   const ref = new WeakRef(canvas);
   wants.set(canvas, what); all.add(ref); gone.register(canvas, ref);

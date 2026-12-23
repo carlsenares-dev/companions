@@ -18,12 +18,13 @@ export const keeps = into(kept), shows = into(shown);
 
 const isThere = () => { try { return square.getImageData(0, 0, 1, 1).data[3] > 0; } catch { return false; } };
 function paint() {
-  square = document.createElement('canvas').getContext('2d');
-  square.canvas.width = square.canvas.height = 1;
+  const canvas = document.createElement('canvas');
+  square = canvas.getContext('2d');
+  canvas.width = canvas.height = 1;
   square.fillRect(0, 0, 1, 1);
   tells = !!square.isContextLost;
   // (Each canvas gets its own back a moment before or after the others.)
-  if (tells) square.canvas.addEventListener('contextrestored', () => setTimeout(gone, 500));
+  if (tells) canvas.addEventListener('contextrestored', () => setTimeout(gone, 500));
 }
 function gone() {
   for (const tell of [...kept, ...shown]) try { tell(); } catch (e) { console.error(e); }
