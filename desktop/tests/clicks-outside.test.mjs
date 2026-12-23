@@ -86,7 +86,7 @@ const bridge = `
 const webPage = `<!doctype html><meta charset="utf-8"><title>Click through two plates</title>
 <style>body{margin:0} #under{position:fixed;inset:0;width:100%;height:100%;border:0}
 #ledge{position:absolute;top:570px;left:120px;width:960px;height:20px;background:#ddd;pointer-events:none}</style>
-<button id="under" data-companions-ignore>Page underneath</button><div id="ledge" data-companions-surface></div>`;
+<div id="under" data-companions-ignore>Page underneath</div><div id="ledge" data-companions-surface></div>`;
 
 async function open(t, browser, url, inject, ready) {
   const page = await openTarget(browser.cdp);

@@ -1206,6 +1206,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function hangAt(id, x, y) {
       const me = companion(id);
       if (destroyed || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+      wanted.set(id, true);                                    // (as in enter)
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take();

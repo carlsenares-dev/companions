@@ -355,7 +355,8 @@ The companions find their places on their own. A few attributes help where the p
 
 - `data-companions-surface` on an element: its top edge is a good place to stand, even without a
   visible box.
-- `data-companions-ignore` on an element: leave it and everything inside it alone.
+- `data-companions-ignore` on an element: leave it and everything inside it alone. (A control in it still gets its
+  clicks when a companion is over it.)
 - `data-companions-settings` on any element, also one added later: a click on it opens the
   settings.
 

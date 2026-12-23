@@ -18,7 +18,7 @@ async function openWindow([width, height] = [1040, 782]) {
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
   frame.src = '/preview/index.html?lang=en';
   document.body.append(frame);
-  await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 20000);
+  await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
   d.head.append(style);
