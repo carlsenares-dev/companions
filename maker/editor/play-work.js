@@ -124,7 +124,6 @@
 import { airborne, ownTravel } from '../../engine/catalog.js';
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
-import { asBlock, asDrawing } from '../../engine/block.js';
 import { COLOR_LETTERS, LIMITS, PAINT_LETTERS, drawnAs, kindOf } from '../../engine/design-check.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-name.js';
@@ -197,10 +196,9 @@ function edgesOf(pictures) {
 const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
 const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
 
-export function createPlayWork({ design: ours, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
+export function createPlayWork({ design, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
-  // (Of a block, Clawd's body, it's the drawing that pictures are made of: engine/block.js.)
-  const design = asDrawing(ours), inFile = !reserved, mine = play?.id ?? id, { body } = design;
+  const inFile = !reserved, mine = play?.id ?? id, { body } = design;
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
@@ -493,7 +491,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
-    return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
+    return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)

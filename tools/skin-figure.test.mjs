@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { atRest } from '../engine/at-rest.js';
-import { asDrawing } from '../engine/block.js';
 import { drawingOf } from '../engine/drawings.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
@@ -15,10 +14,10 @@ import { poseOf, posesOf, statesOf } from '../maker/editor/poses.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
-const load = id => asDrawing(frozen(read(`${id}/design.json`)));    // (Clawd, a block: as the drawing there is of him)
+const load = id => frozen(read(`${id}/design.json`));
 const ID = 'my-000000000001', RED = '#ff0000', LIME = '#00ff01';
 // (With arms in one color, arms of a drawing, a tail, eight legs, what hangs behind, an idle animation, things in its hands,
-// a front that faces a way, two sizes, and a block.)
+// a front that faces a way, two sizes, and no drawing at all.)
 const SOME = ['clawd', 'bit', 'medusa', 'bee', 'qubit', 'kratt', 'spider', 'dog', 'ares', 'cupid', 'jellyfish', 'santa', 'ghost', 'fox'];
 const every = process.env.EVERY ? read('index.json') : SOME.filter(id => read('index.json').includes(id));
 
@@ -92,16 +91,11 @@ test('what lights up is what a click changes, for each thing on it', () => {
   }
 });
 
-test('Clawd is one thing with his arms and legs, from both sides, and a click on an arm or a leg means those alone; every square of his body is one to paint', () => {
-  const one = open('clawd');
-  for (const [view, w, all, own, eyes, arms, legs] of [['front', 16, 56, 46, 2, 4, 4], ['side', 12, 43, 34, 2, 3, 4]]) {
-    const { squares, ...size } = one.at(view), at = test => squares.findIndex(test), whole = one.thing(view, at(({ letter }) => letter === 'B')).squares;
-    assert.deepEqual([size.w, size.h, squares.length], [w, 5, all], view);
-    assert.equal(squares.filter(({ key }) => key === view).length, own, view);
-    assert.equal(whole.length, all - eyes, view);
-    for (const [name, many] of [['arms', arms], ['legs', legs]]) { const its = one.thing(view, at(({ part }) => part === name)); assert.deepEqual([its.letters, its.squares.length, its.squares.every(i => whole.includes(i))], [[name], many, true], `${view} ${name}`); }
-    assert.equal(one.thing(view, at(({ part }) => part === 'eye')).squares.length, eyes, view);
-  }
+test('Clawd has no drawing: his body with arms and legs is one thing, and so are his eyes', () => {
+  const one = open('clawd'), { squares, w, h } = one.at('front');
+  assert.deepEqual([w, h, squares.length, one.at('side')], [16, 5, 56, null]);
+  assert.deepEqual([...new Set(squares.map(({ part }) => part))].sort(), ['body', 'eye']);
+  assert.equal(one.thing('front', squares.findIndex(({ part }) => part === 'eye')).squares.length, 2);
   assert.deepEqual(posesOf(one.design, one.coloring.drawings()), []);
 });
 
@@ -149,7 +143,7 @@ test('from the front the grid is as wide on both sides of its middle, so what mi
   let halves = 0;
   for (const id of every) {
     const { body } = load(id);
-    if (body.faces) continue;
+    if (body.faces || body.kind !== 'art') continue;
     const figure = open(id).at('front'), eyes = figure.squares.filter(({ part }) => ['eye', 'white', 'iris'].includes(part)), { at } = body.eyes ?? {};
     if (!figure.axis) continue;
     halves++;
