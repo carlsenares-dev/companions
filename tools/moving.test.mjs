@@ -33,7 +33,7 @@ function page(t, { calm = false, ratio = 1 } = {}) {
     if (!asked.has(query)) asked.set(query, { matches: query.includes('reduced-motion') && calm, heard: new Set(), addEventListener(_, does) { this.heard.add(does); }, removeEventListener(_, does) { this.heard.delete(does); } });
     return asked.get(query);
   });
-  const hide = on => { set('visibilityState', on ? 'hidden' : 'visible', document); document.dispatchEvent(new Event('visibilitychange')); };
+  const hide = on => { set('visibilityState', on ? 'hidden' : 'visible', document); document.hear({ type: 'visibilitychange' }); };
   const canvas = (w = 160, h = 120) => Object.assign(new LoggedCanvas(w, h), { style: {} });
   return {
     canvas, hide, waiting: () => wanted.size, heard: () => [...asked.values()].reduce((sum, { heard }) => sum + heard.size, 0),
@@ -94,9 +94,10 @@ function boxes(canvas) {
 }
 
 test('nothing is cut off, whatever it does, and what isn\'t turned lies on whole pixels', t => {
-  const wide = ['BBBBBBBBBBBBBBBBBBBB', 'BBBBWBBBBBBBBBWBBBBB', 'BBBBBBBBBBBBBBBBBBBB'], arms = { how: 'added', style: 'block', row: 1, width: 2, length: 4, color: DARK };
+  const wide = ['BBBBBBBBBBBBBBBBBBBB', 'BBBBWBBBBBBBBBWBBBBB', 'BBBBBBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBBBBBB'], arms = { how: 'added', style: 'block', row: 1, width: 2, length: 4, color: DARK, hand: DARK };
   const long = build(drawing(wide, { kind: 'legs', eyes: { how: 'added', style: 'pupil', at: [[4, 1], [14, 1]] }, arms, legs: { how: 'added', style: 'block', cols: [1, 5, 13, 17], width: 2, length: 4, color: DARK } }), { name: 'Pebble' }).design;
   const stick = of('legs', { legs: { how: 'added', cols: [1, 6], color: DARK }, arms: { how: 'added', row: 2, color: DARK } });
+  assert.deepEqual([long.body.arms?.style, stick.body.arms?.row], ['block', 2]);
   for (const ratio of [1, 1.25, 2]) for (const size of [[160, 120], [90, 90], [61, 200]]) {
     const p = page(t, { ratio }), list = [WALKS, HOPS, FLOATS, long, stick].map(design => ({ design, canvas: p.canvas(...size) })), all = list.map(({ canvas }) => boxes(canvas)), moving = movingPictures(list);
     p.run(7000);
@@ -242,14 +243,14 @@ test('stopped, nothing of it is left: no frame, nobody listening, no drawing', t
 });
 
 test('one that can\'t be drawn leaves its place empty, and the others move', t => {
-  const { calls } = t.mock.method(console, 'error', () => {}).mock, p = page(t), m = p.start([{ ...HOPS, body: null }, WALKS]);
-  assert.equal(calls.length, 1);
+  const { mock: said } = t.mock.method(console, 'error', () => {}), p = page(t), m = p.start([{ ...HOPS, body: null }, WALKS]);
+  assert.equal(said.callCount(), 1);
   const [empty, walks] = m.seen();
   p.run(500);
   assert.equal(m.seen()[0], empty);
   p.run(110);
   assert.notEqual(m.seen()[1], walks);
-  assert.equal(calls.length, 1, 'said once');
+  assert.equal(said.callCount(), 1, 'said once');
   const none = p.start([]);
   none.point(0); none.rest(true); none.stop();
 });

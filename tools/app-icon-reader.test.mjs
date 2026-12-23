@@ -59,8 +59,7 @@ test('each character comes with its design and with the mark that it\'s from an 
 test('a problem has a name the page knows, whatever happens in there', t => {
   t.mock.method(console, 'error', () => {});
   assert.deepEqual([CLEAR, NO_PICTURE, null].map(picture => createMarker(picture)(APP)), [{ problem: 'empty' }, { problem: 'broken' }, { problem: 'broken' }]);
-  // (A name that breaks it, to have something that does.)
-  assert.deepEqual(createMarker(RING)({ name: Symbol('no name') }), { problem: 'failed' });
+  assert.deepEqual(createMarker({ get width() { throw new Error('Something broke'); } })(APP), { problem: 'failed' });
   assert.equal(createMarker(RING)().characters.length, WANTED.characters.length, 'and an app nothing is known of has three as well');
 });
 
@@ -73,8 +72,8 @@ test('a worker is asked once, with the picture and what is known of the app, and
 });
 
 test('the worker\'s own file does the same', async () => {
-  const { onmessage: before, postMessage: said } = globalThis, got = [];
-  globalThis.postMessage = answer => got.push(answer);
+  const { onmessage: before = null, postMessage: said } = globalThis, got = [];
+  Object.assign(globalThis, { onmessage: null, postMessage: answer => got.push(answer) });
   try {
     await import('../maker/app-icon/worker.js');
     globalThis.onmessage({ data: { picture: RING } });
@@ -84,12 +83,12 @@ test('the worker\'s own file does the same', async () => {
 });
 
 test('where there is no worker, or it can\'t be loaded or breaks, the page gives the same', async t => {
-  const { mock: { calls } } = t.mock.method(console, 'warn', () => {});
+  const { mock: warned } = t.mock.method(console, 'warn', () => {});
   assert.deepEqual(await answers(RING, { start() { throw new Error('No workers here'); } }, { ms: 1500 }), [WANTED]);
   const breaks = helper((picture, wish, one) => { one.onerror({ message: 'It broke' }); });
   assert.deepEqual(await answers(RING, breaks, { ms: 1500 }), [WANTED]);
-  assert.deepEqual([breaks.workers.length, breaks.workers[0].isOver, calls.length], [1, true, 2]);
-  assert.ok(!JSON.stringify(calls.map(call => call.arguments.map(String))).includes('Pebble'), 'which app it was isn\'t written down');
+  assert.deepEqual([breaks.workers.length, breaks.workers[0].isOver, warned.callCount()], [1, true, 2]);
+  assert.ok(!JSON.stringify(warned.calls.map(call => call.arguments.map(String))).includes('Pebble'), 'which app it was isn\'t written down');
 });
 
 test('one that stays silent is called off after a while', async () => {
