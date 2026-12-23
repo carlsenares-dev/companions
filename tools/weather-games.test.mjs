@@ -6,6 +6,7 @@ import { after, afterEach, test } from 'node:test';
 import { makeStage, crooked, props, hooks, loadAbilities, ability } from './lib/pretend-stage.mjs';   // (first: its canvas draws turned ones)
 import { live, ids, designs } from './lib/live.mjs';
 import { armsKind } from '../engine/arms.js';
+import { holdIdle } from '../engine/companion.js';
 import { pace } from '../engine/activity.js';
 import { can } from '../engine/catalog.js';
 import { practise, snowballFight, fightDue, fight } from '../engine/abilities/snowballfight.js';
@@ -170,7 +171,7 @@ const ONE = 1, TWO = 2;                                      // entries: a ball 
 
 test('36 of it while it snows, 12 while it lies, none from ten minutes after the last flake: by the clock, whether flakes are drawn or not', async () => {
   for (const still of [false, true]) {
-    globalThis.matchMedia = () => ({ matches: still });      // (someone who wants less motion gets no flakes)
+    holdIdle(still);                                         // (where everybody is held still there are no flakes)
     try {
       await snowy(['clawd'], async ({ world, snow, things }) => {
         world.place('clawd', 'window', 800);
@@ -187,7 +188,7 @@ test('36 of it while it snows, 12 while it lies, none from ten minutes after the
         await world.play(5000);
         assert.deepEqual(things('clawd'), []);
       });
-    } finally { delete globalThis.matchMedia; }
+    } finally { holdIdle(false); }
   }
   assert.deepEqual([playing.falling, playing.lying, playing.after], [36, 12, 10 * MINUTE]);
 });
@@ -384,20 +385,20 @@ test('one that throws a party is busy with it from its first moment to its last,
     assert.ok(!tux.hosting);
     world.runtime.commands.startParty(tux);
     await world.play(50);
-    assert.equal(tux.hosting, true, 'before anything of it is there');
+    assert.ok(tux.hosting, 'before anything of it is there');
     assert.equal([...props].length, 0);
     await world.until(() => world.me('clawd').dancing);
-    assert.deepEqual([tux.hosting, !!world.me('clawd').hosting], [true, false]);
-    await world.until(() => { seen.push(tux.hosting === !tux.idle); return tux.idle; });
-    assert.deepEqual([tux.hosting, seen.slice(0, -1).every(Boolean)], [false, true]);
+    assert.deepEqual([!!tux.hosting, !!world.me('clawd').hosting], [true, false]);
+    await world.until(() => { seen.push(!!tux.hosting === !tux.idle); return tux.idle; });
+    assert.deepEqual([!!tux.hosting, seen.slice(0, -1).every(Boolean)], [false, true]);
     // Cut short, before the music and during it.
     for (const at of [40, 1500, 12000]) {
       world.runtime.commands.startParty(tux);
       await world.play(at);
-      assert.equal(tux.hosting, true);
+      assert.ok(tux.hosting);
       const drop = world.pickUp('tux');
       await world.play(100);
-      assert.equal(tux.hosting, false, `picked up after ${at} ms`);
+      assert.ok(!tux.hosting, `picked up after ${at} ms`);
       drop();
       await world.until(() => tux.idle && world.me('clawd').idle);
     }

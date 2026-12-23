@@ -99,12 +99,15 @@ export const SNOW_WEATHER = {
   // everything; of those some are small crosses and a few gold sparkles (shares of all). `speed` in units a second, times a pace of
   // each one's own; they sway by `sway` units a second, each in a rhythm of `swing`. In front of a window that has no room for snow on
   // top only `veil` of the near ones fall on. They come in within `comes`; when the shower is over they fall on for `after`, then fade within `fades`.
-  // A sparkle twinkles every `twinkles`. How strong the far ones are (`faint`), and the color `under` behind all (`shadow`).
+  // The wind blows them aside by so much of itself (`blown`). A sparkle twinkles every `twinkles`. How strong the far ones are (`faint`), and the color `under` behind all (`shadow`).
   flakes: {
     per: 11000, most: 520, far: 0.5, crosses: 0.125, sparkles: 1 / 70,
     speed: { far: 9, near: 14, pace: [0.75, 1.25] }, sway: 0.9, swing: 5600, veil: 0.4,
-    comes: 1 * SECOND, after: 15 * SECOND, fades: 2 * SECOND, twinkles: 260, faint: 0.75, shadow: 1,
+    comes: 1 * SECOND, after: 15 * SECOND, fades: 2 * SECOND, twinkles: 260, faint: 0.75, shadow: 1, blown: 1,
   },
+  // What is different where the computer is set to less motion. Whoever switches the snow on there wants to see it snow, too: far fewer flakes,
+  // which fall straight down, however the wind blows (`blown`), and don't twinkle.
+  calmer: { per: 30000, sway: 0, blown: 0, twinkles: Infinity },
 
   // No flakes, though the snow still grows, when nobody has touched the computer for `idle`, with more than `companions` on the page, or when
   // its frames take longer than `slow` on average over `over` (then until the shower ends).

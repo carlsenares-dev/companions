@@ -52,7 +52,7 @@ async function loadEach(designs, missed) {
 
 const LANGUAGE_WAIT = 3000;                 // ms the runtime waits for its language's table at the start
 export async function createRuntime({ canvas, designs, catalog = null, load = null, fights: fightsFrom = theFights, paint: paintFrom = thePaint, world, input, storage, clock, languages = {},
-  weather: loadWeather = null, saving = () => false, options = {} }) {
+  weather: loadWeather = null, saving = () => false, hinting = () => false, options = {} }) {
   if (globalThis[runtimeSlot]) throw new Error('Only one companion runtime may exist on a page. Destroy it before creating another.');
   if (!canvas || !world?.snapshot || !designs || !(Object.keys(designs).length || (catalog?.length && load))) {
     throw new Error('A canvas, designs (or a catalog and load) and world.snapshot() are required.');
@@ -209,7 +209,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const gesture = createGesture();
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); } });
-    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, things: things.group,
+    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group,
       hittable: me => hittable(me), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
@@ -444,7 +444,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joinsParty = me => can(me, 'party.join') && own(me) && !showMe.of(me);
     function startParty(host) {
       run(host, async g => {
-        host.hosting = true;                                   // from here on, long before there is music, it is busy with it
+        host.hosting = g;                                      // from here on, long before there is music, it is busy with it
         try {
           await acts.comeOut(g);
           await together.party(g, P => {
@@ -454,7 +454,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
               else if (free(me)) joinParty(me, P);
             }
           });
-        } finally { host.hosting = false; }
+        } finally { if (host.hosting === g) host.hosting = null; }     // (not the mark of a party it has begun since)
       });
     }
 

@@ -26,7 +26,7 @@ const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.len
 export function createWeather(host) {
   const { cast, idle, saving, wallNow, report } = host;
   const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, playing, flakes: { after, fades } } = kind;
-  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), calmer = { ...kind, flakes: { ...kind.flakes, ...kind.calmer } };
   const clumps = createClumps(kind), prints = createPrints(kind);
   const hits = createHits({ kind, host }), bury = createBury({ kind, cast, hits });
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
@@ -65,23 +65,24 @@ export function createWeather(host) {
     if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
       if (!on()) { field = flakes = null; left = false; endClumps(clumps); return; }   // (nothing there to clear away)
       field = createField(kind, env.S, env.W, env.H, wall);
-      flakes = createFlakes(kind, env.S, env.W, env.H);
+      flakes = null;
       endClumps(clumps);
     }
+    const flaky = calm?.matches ? calmer : kind;
+    if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
     if (gap) { endFlakes(flakes); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     look();
     // The lying snow, now and then: what it does in a frame nobody could see.
     const late = wall - field.at, due = gap || late < 0 || late >= (shower || !on() ? steps.falling : steps.lying);
     if (due) { if (on()) upToNow(); else left = clear(field, wall); }
     if (on()) tread(prints, field, cast(), due);
-    // (With less motion asked for by the system there are no flakes, but what falls off a window falls: that is something the person does.)
-    const held = idleIsHeld(), lumps = sync(field, world, now, gap);
-    if (held || !on()) endClumps(clumps);
+    const still = idleIsHeld(), lumps = sync(field, world, now, gap);
+    if (still || !on()) endClumps(clumps);
     else {
       if (anyClumps(clumps)) for (const lump of bury.step(clumps, stepClumps(clumps, field.S, field.H, dt))) land(field, lump);
       if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
     }
-    fall(held || calm?.matches, dt);
+    fall(still, dt);
     if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
     pace.start = start;
   }

@@ -65,7 +65,7 @@ const CARE = 'engine/careful.js';
 const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
-const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
+const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, balls: true }),
   set() {}, step() {}, draw() {}, level: () => 'still', code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`;
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and

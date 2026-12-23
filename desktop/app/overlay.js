@@ -179,6 +179,7 @@ runtime = await createRuntime({
   languages,
   weather: () => import('../engine/weather/index.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
+  hinting: () => hinting,
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
@@ -250,7 +251,9 @@ function hintOnce(hint) {
     if (!me) return;
     off();
     store.set(KEYS.hinted, '1');
-    runtime.commands.run(me, async g => { try { await say(g, text, HINT_FOR); } finally { hinting = false; } });
+    const done = () => { hinting = false; };
+    runtime.commands.run(me, async g => { try { await say(g, text, HINT_FOR); } finally { done(); } });
+    me.running.then(done, done);                               // (it may never get to say it)
     debug?.({ kind: 'hint', id: me.design.id, text });
   });
 }

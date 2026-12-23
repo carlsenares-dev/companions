@@ -82,7 +82,7 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     await world.play(1500);
     for (const id of who) {
       const me = world.me(id), p = me.pose, left = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)).map(o => o.kind);
-      if (tilted(me) || me.jump || me.sink || me.alpha < 1 || p.grip || p.armsFront || left.length) got.wrong.push(`${id} at the end: ${[me.rot, me.jump, me.sink, me.alpha, p.grip && 'grip', ...left]}`);
+      if (tilted(me) || me.jump || me.sink || me.alpha < 1 || p.grip || p.armsFront || left.length) got.wrong.push(`${id} at the end: ${[me.rot, me.jump, me.sink, me.alpha, p.grip && 'grip', ...left]}; ${me.idle ? 'idle' : 'busy'}${me.atHome ? ', at home' : ''}${me.riding ? ', riding' : ''}${me.moving ? ', moving' : ''}, on ${me.anchor?.ledge.kind} (${me.anchor?.rest}), with ${[...props].filter(o => o.owner === me).map(o => o.kind).join(' ') || 'nothing'}`);
     }
     got.showers = asked;
     got.surface = who.map(id => world.me(id).anchor && (world.me(id).anchor.ledge === FLOOR ? 'floor' : world.me(id).anchor.ledge.kind));

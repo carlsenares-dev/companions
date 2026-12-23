@@ -299,11 +299,14 @@ test('clicked, and still where it was: it takes the next click too', async () =>
 const off = () => live.runtime.setOptions({ weather: { kind: 'off' } });
 const broken = () => { throw new Error('broken'); };
 // Each way its gesture ends besides the person letting go. `released`: the pointers the input has to let go of. `ended`: the weather is over.
+const balls = on => live.runtime.setOptions({ weather: { balls: on } });
 const ENDS = {
   'the system took the pointer away': { released: 0, end: () => live.input({ type: 'cancel', ...NOWHERE, pointerId }) },
   'removed': { end: ball => host.things.remove(ball) },
   'another one takes its place': { end: () => host.things.add(standInThing('ball', { at: square(600, 300) })) },
   'the weather is switched off': { end: off },
+  'the balls are switched off': { end: () => balls(false) },
+  'the runtime is paused, and the balls switched off meanwhile': { end: () => { live.runtime.pause(); balls(false); }, after: () => live.runtime.resume() },
   'an error in the weather, in a frame': { ended: true, end: async () => { plan.step = broken; await live.step(); } },
   'an error in what it draws': { ended: true, end: async () => { plan.drawFront = broken; await live.step(); } },
   'an error when the host asks how fast it moves': { ended: true, end: () => { plan.level = broken; live.runtime.inspect.weatherLevel(); } },
@@ -445,4 +448,48 @@ test('switched off its things are gone at once, also while paused; off and on ag
   await live.step();
   assert.equal(boxOf('ball'), null);
   assert.deepEqual(calls.filter(([name]) => name === 'set').map(([, { kind }]) => kind), ['off', 'snow']);
+});
+
+// What it was told since `calls` was emptied: [kind, balls].
+const toldOf = () => calls.filter(([name]) => name === 'set').map(([, chosen]) => [chosen.kind, chosen.balls]);
+test('without balls its things are gone at once, also while paused, none can be added, and the weather goes on', async () => {
+  const runtime = await screen();
+  const ball = standInThing('ball', { at: square(100, 100) });
+  await put(ball);
+  calls.length = 0;
+  balls(false);
+  assert.deepEqual(last().map(r => r.id), ['bit'], 'before the next frame');
+  assert.equal(host.things.open(ball), false);
+  host.things.add(ball);
+  await live.step(3);
+  assert.equal(boxOf('ball'), null);
+  assert.deepEqual(toldOf(), [['snow', false]], 'told once');
+  assert.ok(calls.filter(([name]) => name === 'step').length === 3 && !calls.some(([name]) => name === 'destroy'), 'it goes on');
+  balls(true);
+  await put(ball);
+  assert.ok(boxOf('ball'));
+  runtime.pause();
+  balls(false);
+  runtime.resume();
+  await live.step(3);
+  assert.equal(boxOf('ball'), null, 'nor afterwards');
+});
+
+test('balls off and on again before the next frame: it hears of both, and of a weather switched off with them once', async () => {
+  const runtime = await screen();
+  const ball = standInThing('ball', { at: square(100, 100) });
+  const next = async () => { calls.length = 0; await live.step(2); return toldOf(); };
+  await put(ball);
+  balls(false); balls(true);
+  assert.deepEqual(await next(), [['snow', false], ['snow', true]]);
+  assert.equal(boxOf('ball'), null);
+  await put(ball);
+  off(); balls(false); balls(true); runtime.setOptions({ weather: { kind: 'snow' } });
+  assert.deepEqual(await next(), [['off', false], ['snow', true]]);
+  balls(false);
+  assert.deepEqual(await next(), [['snow', false]]);
+  runtime.setOptions({ weather: { often: 'often' } });
+  assert.deepEqual(await next(), [['snow', false]], 'another choice meanwhile is only told');
+  off(); runtime.setOptions({ weather: { kind: 'snow' } });
+  assert.deepEqual(await next(), [['off', false], ['snow', false]]);
 });

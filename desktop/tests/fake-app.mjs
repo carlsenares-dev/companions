@@ -70,8 +70,9 @@ function keepDrafts(files) {
 
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
+// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
+// once (config.hint).
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -266,7 +267,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
         return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'],
+          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
       const m = member(args.id);

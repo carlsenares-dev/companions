@@ -768,37 +768,42 @@ in use).
 
 ## Weather
 
-A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power:
+A host that wants weather brings its module, as a function that loads it, and may say whether the computer saves power, and
+whether a hint of the host's own is still to come or being said (without them: no):
 
 ```js
-createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver });
+createRuntime({ ..., weather: () => import('./engine/weather/index.js'), saving: () => onBatterySaver,
+  hinting: () => tellingAboutTheSettings });
 ```
 
 Without `weather` there is none, and `runtime.hasWeather` is false. With it, the module is loaded the first time somebody
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started } })` changes any of the three, and `getOptions().weather` gives them:
+`setOptions({ weather: { kind, often, started, balls } })` changes any of the four, and `getOptions().weather` gives them:
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
   are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
 - `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
   kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
+- `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Any other saved value stays
+  saved and counts as `true`.
 
-They are saved as `weather.started`, `weather.often` and `weather`, in this order. A host with several pages passes on
+They are saved as `weather.started`, `weather.often`, `weather.balls` and `weather`, in this order. A host with several pages passes on
 what another page saved, with the `started` that is stored, and every page has the same shower.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
 now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last
 worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
 saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove` and
-`open` for what a person can grab (Things that can be grabbed, above), and `hittable(me)` and `strike(me, reaction)` for what
-hits a companion (Hitting a companion, below). It takes the rest
+`open` for what a person can grab (Things that can be grabbed, above), `hittable(me)` and `strike(me, reaction)` for what
+hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started })`: right after it was made, and before the next step after each change. With the kind
+- `set({ kind, often, started, balls })`: right after it was made, and before the next step after each change. With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
-  paused, and none can be added while it's off. Switched off and on again between two steps, it hears of both, in this order.
+  paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
+  on. Switched off and on again between two steps, either of them, it hears of both, in this order.
 - `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
   have jumped, after a pause or while nobody was on screen.
 - `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
@@ -835,6 +840,11 @@ when somebody changes the choice or asks for a shower, and at the next start. Kn
 
 - An error in what companions call themselves (`hooks.weather`) counts as theirs, as in any other move.
 - What the module waits for by itself (a promise) it has to catch itself, and can `report`.
+
+**The hint** says how to throw a snowball, until somebody has. `host.hintDue()` is true until then, but not while the host's own hint
+(`hinting`) is still to come or being said. `host.hintDone()` is for every throw that counts: it saves `weather.hinted`, and
+from then on it isn't due on any page. On the page where it was thrown it isn't even if that can't be saved, and
+the next throw tries again. Whatever a newer version saves there means that it's done, and stays.
 
 ### Hitting a companion
 
