@@ -167,7 +167,7 @@ async function snowy(who, play, more = {}) {
   } finally { delete hooks.weather; Date.now = realNow; await world.close(); }
 }
 const sum = list => list.reduce((n, [, share]) => n + share, 0);
-const ONE = 1, TWO = 2;                                      // entries: a ball up, or that and a fight
+const ONE = 1, TWO = 2, THREE = 3;                           // entries: a ball up, or that and a fight, or these and a snowman
 
 test('36 of it while it snows, 12 while it lies, none from ten minutes after the last flake: by the clock, whether flakes are drawn or not', async () => {
   for (const still of [false, true]) {
@@ -285,7 +285,7 @@ test('after a ball or a fight each lets the snow be for two to four minutes', ()
   await world.play(1.9 * MINUTE);
   assert.equal(things('clawd').length, 0);
   await world.play(2.1 * MINUTE);
-  assert.equal(things('clawd').length, TWO);
+  assert.equal(things('clawd').length, THREE);
   world.runtime.commands.run(me('clawd'), things('clawd')[1][2]);
   await world.play(12000);
   assert.deepEqual([things('clawd').length, things('docker').length], [0, 0], 'both had their fight');

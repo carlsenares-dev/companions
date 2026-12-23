@@ -155,29 +155,33 @@ const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how 
 export const standsInIt = me => UPRIGHT.has(me.anchor?.rest) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
 
 // Who would have a snowball fight with it: the nearest one free that stands in the snow on the same surface, not right beside it.
-const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && sameSurface(me, o) && standsInIt(o)
+export const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && sameSurface(me, o) && standsInIt(o)
   && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s);
 
 // When each may do something in the snow by itself again: now and then, not all the time while it lies there.
 const again = new WeakMap();
 const enough = me => again.set(me, clockNow() + rand(...SNOW_WEATHER.playing.again));
 
-// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`. `fights`: whether
-// there may be one now; began() hears of it when there is.
-export function thingsInSnow(me, share, fights, began) {
+// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`, and one as likely as the other. `fights`: whether
+// there may be one now; began() hears of it when there is. builds(me, friend): how it would build a snowman (building.js), or null.
+export function thingsInSnow(me, share, fights, began, builds = () => null) {
   if (!standsInIt(me) || clockNow() < again.get(me)) return [];
-  const friend = fights && fightDue() && friendFor(me), part = friend ? share / 2 : share;
+  const friend = friendFor(me), rival = fights && fightDue() && friend, snowman = builds(me, friend), part = share / (1 + !!rival + !!snowman);
   const up = g => { enough(me); return practise(g); };
-  return [['weather', part, up, 1.3], ...(friend ? [['weather', part, g => {
-    if (!fight(me, friend, { inSnow: true })) return up(g);
-    enough(me); enough(friend); began();
+  return [['weather', part, up, 1.3], ...(rival ? [['weather', part, g => {
+    if (!fight(me, rival, { inSnow: true })) return up(g);
+    enough(me); enough(rival); began();
+  }, 2]] : []), ...(snowman ? [['weather', part, async g => {
+    if (!await snowman(g)) return up(g);
+    enough(me); if (friend) enough(friend);
   }, 2]] : [])];
 }
 
-// Asked to (Show me): a fight if there is snow and somebody for it, else a ball in the air, also without any snow.
+// Asked to (Show me): now and then a snowman, where one can be built; or a fight if there is snow and somebody for it, else a ball in the air, also without any snow.
 export async function playInSnow(g) {
   const { me } = g;
   if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // (from up in the air down onto something first)
-  const friend = standsInIt(me) && friendFor(me);
+  const friend = standsInIt(me) && friendFor(me), snowman = standsInIt(me) && chance(0.5) && hooks.weather.builds?.(me, friend, true);
+  if (snowman && await snowman(g)) return;
   if (!friend || !fight(me, friend, { inSnow: true })) await practise(g);
 }

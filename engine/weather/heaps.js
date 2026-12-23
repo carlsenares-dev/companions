@@ -94,6 +94,17 @@ function put(ctx, { strip: { canvas }, x0, y, max, goneAt }, S, from, to, row) {
   if (goneAt == null) ctx.drawImage(canvas, from, max, to - from, 1, x, bottom - line, (to - from) * S, line);
 }
 
+// The snow again between two places on the page, over what stands in it there.
+export function drawOver({ S }, heap, x1, x2) {
+  if (!heap.strip || heap.strip.bare) return;
+  const from = Math.max(0, Math.floor((x1 - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((x2 - heap.x0) / S)), { ctx } = env;
+  if (to <= from) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  put(ctx, heap, S, from, to, 0);
+  ctx.restore();
+}
+
 // Now and then a grain of it catches the light. Which one, and how far it is with that, the time says: nothing is drawn for its sake.
 function glint(ctx, heap, S, now, { glints: { every, chance }, colors }) {
   const turn = Math.floor(now / every), c = Math.floor(hash(heap.seed, turn, 2) * heap.n), tall = heap.strip.tall[c];

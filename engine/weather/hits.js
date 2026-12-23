@@ -1,13 +1,16 @@
 // What a ball of the weather does to the companion it meets. Whoever throws one (index.js hands it on) calls hit(me, ball) once per throw and
-// companion, at the touch: it says whether the ball flies on ('through') or bursts there ('stop'), leaves snow on the one it hit and starts what
-// that does about it (reactions.js, through the runtime's `strike`). The burst is the ball's. Snow that falls on somebody (bury.js) goes by the same rules.
+// companion, at the touch: it says whether the ball flies on ('through'), goes on over that one, which costs it some of its speed ('over'), or bursts there
+// ('stop'), leaves snow on the one it hit and starts what that does about it (reactions.js and ride.js, through the runtime's `strike`). The burst is the ball's.
+// Snow that falls on somebody (bury.js) goes by the same rules.
 import { env, chance, rand } from '../core.js';
 import { clockNow } from '../clock.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { canSee } from '../clickable.js';
 import { keepsStill } from '../activity.js';
+import { idleIsHeld } from '../companion.js';
 import { bowled, flinches, swings } from './reactions.js';
+import { fits, riderOf, rides } from './ride.js';
 
 const HOP = 4;                       // up to so high (its pixels) it's still on what it walks along, as for the runtime
 const hangs = me => me.anchor?.rest === 'hang';
@@ -18,48 +21,74 @@ function flies(me) {
 }
 // It's on something that snow could lie on, too.
 export const stands = me => !hangs(me) && !flies(me) && me.anchor?.ledge.kind !== 'air';
+const onSomebody = me => me.anchor?.ledge.kind === 'top';
 
 // `host`: whom it can hit and how (runtime/README.md, Hitting a companion); without one that knows, nobody. back(g): how one hit by the person's throw throws
-// one back, as the last part of what it does about it (throwback.js).
-export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null }) {
-  const { hits: { middle, again, many, within, wakes, aslant } } = kind;
-  const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow }
-  const markOf = me => { let mark = marks.get(me); if (!mark) marks.set(me, mark = { at: -Infinity, times: [], ducks: false, over: -Infinity, snow: null }); return mark; };
+// one back, as the last part of what it does about it (throwback.js). snowed(me): snow came down on it or hit it, struck(me): the ball did, whatever it does about that.
+export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null, snowed = () => {}, struck = () => {} }) {
+  const { hits: { middle, large, again, many, within, wakes, aslant } } = kind;
+  const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow, rides: in which ball's seat it is }
+  const markOf = me => { let mark = marks.get(me); if (!mark) marks.set(me, mark = { at: -Infinity, times: [], ducks: false, over: -Infinity, snow: null, rides: null }); return mark; };
 
   // Whether something can hit it now: 'no', 'busy' (it goes on with what it does with others) or 'yes'.
-  const open = me => { const mark = marks.get(me); return mark && (mark.ducks || clockNow() - mark.at < again) ? 'no' : hittable(me); };
+  const open = me => { const mark = marks.get(me); return mark && (mark.ducks || mark.rides || clockNow() - mark.at < again) ? 'no' : hittable(me); };
   // To which side it goes: away from the ball, 1 right, -1 left.
   const away = (me, { x, vx = 0, vy = 0 }) => Math.sign(Math.abs(vx) > aslant * Math.hypot(vx, vy) ? vx : me.x - x) || Math.sign(vx) || 1;
 
   function hit(me, ball) {
     const how = open(me), now = clockNow(), mark = markOf(me);
     if (how === 'no') { if (mark.ducks) mark.over = now; return 'through'; }
-    const size = ball.r * env.S / me.s;
+    const size = ball.r * env.S / me.s, big = ball.thrown && size >= large;
     mark.at = now;
     mark.times = [...mark.times.filter(then => now - then < within), now];
     stick(me, ball.x, ball.y, size);
+    struck(me);
+    if (how === 'yes' && big) return goesOver(me, mark, ball);
     if (how === 'yes') takes(me, mark, away(me, ball), size >= middle, ball.thrown);
-    return 'stop';
+    return big ? 'through' : 'stop';
   }
-  // What it does about it: the first line that fits.
+  // A large one takes somebody along who has something under it, if nobody is in it yet and it fits. Everybody else is bowled over. It bursts only
+  // where the host holds everybody still.
+  function goesOver(me, mark, ball) {
+    const dir = away(me, ball), firm = stands(me) && !onSomebody(me) && !keepsStill(me), held = firm && idleIsHeld();
+    if (firm && !held && ball.seat?.free() && fits(me, 2 * ball.r * env.S) && getsIn(me, mark, dir, ball)) return 'over';
+    const falls = takes(me, mark, dir, true, ball.thrown);
+    return held ? 'stop' : falls ? 'over' : 'through';
+  }
+  // Its seat is this one's from now on, and free again when that is over, in whatever way. (The run that was there before has yet to end.)
+  function getsIn(me, mark, dir, { seat, thrown }) {
+    const rider = riderOf(me, kind);
+    const leaves = () => { seat.leave(rider); if (mark.rides === rider) Object.assign(mark, { rides: null, at: clockNow() }); };
+    mark.rides = rider;
+    seat.reserve(rider);
+    if (react(me, rides, { dir, ...afterwards(mark, thrown), seat, rider, leaves }, () => { leaves(); rider.out(); })) { rider.runs(); return true; }
+    leaves();
+    return false;
+  }
+  // What comes after it: with one hit too many it ducks, else it may throw one back.
+  function afterwards(mark, thrown) {
+    const ducks = mark.times.length >= many && { begin() { mark.times = []; mark.ducks = true; }, over: () => mark.over, end() { mark.ducks = false; } };
+    return { ducks, back: thrown && !ducks ? back : null };
+  }
+  // What it does about it: the first line that fits. Whether it was bowled over.
   function takes(me, mark, dir, hard, thrown) {
-    if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest = true; return; }     // (as a click does)
-    if (flies(me) && !hard) return;
+    if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest = true; return false; }     // (as a click does)
+    if (flies(me) && !hard) return false;
     const loose = me.sleeping || hangs(me) || flies(me);                                  // (these fall whether they are at Still or not)
     const reaction = hard && (loose || !keepsStill(me)) ? bowled : hangs(me) ? swings : flinches;
-    const ducks = mark.times.length >= many && { begin() { mark.times = []; mark.ducks = true; }, over: () => mark.over, end() { mark.ducks = false; } };
-    react(me, reaction, { dir, ducks, back: thrown && !ducks ? back : null });
+    return react(me, reaction, { dir, ...afterwards(mark, thrown) }) && reaction === bowled;
   }
-  // The way there for both: a reaction(g, { kind, contact, off, ...more }) of reactions.js.
-  function react(me, reaction, more = {}) {
+  // The way there for both: a reaction(g, { kind, contact, off, ...more }) of reactions.js or ride.js. `ends`: also to be put back when it's over.
+  function react(me, reaction, more = {}, ends = null) {
     const mark = markOf(me);
-    return strike(me, { keep: 'hanging', restore() { mark.ducks = false; },
+    return strike(me, { keep: 'hanging', restore() { mark.ducks = false; ends?.(); },
       start: (g, contact) => reaction(g, { kind, contact, off: ms => mark.snow?.off(ms), ...more }) });
   }
 
   // Snow sticks to it, around the place on the page where it was hit.
   function stick(me, x, y, size) {
     const mark = markOf(me);
+    snowed(me);
     if (!mark.snow || !props.has(mark.snow.prop)) mark.snow = snowOn(me, kind, cast);
     mark.snow.add(x, y, size);
   }
