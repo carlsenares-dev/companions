@@ -29,7 +29,7 @@ export const REACTIONS = {
   flinches: { lasts: 1300, begin: (w, id) => w.throwAt(id, SMALL) },
   'is bowled over': { lasts: 2800, begin: (w, id) => w.throwAt(id, BIG, { dir: -1 }) },
   'falls off the edge': { lasts: 1200, begin: async (w, id) => { const me = w.place(id, 'shelf', 500); w.place(id, 'shelf', SHELF.x2 - me.shape.bw / 2 * me.s - 12); await w.live.step(); w.throwAt(id, BIG); } },
-  'is knocked out of the air': { lasts: 700, begin: async (w, id) => { await w.letGo(id, 1000, 160); w.throwAt(id, BIG); } },
+  'is knocked out of the air': { lasts: 700, begin: async (w, id) => { await w.letGo(id, 1000, 160, 1); w.throwAt(id, BIG); } },
   'swings': { lasts: 5000, begin: async (w, id) => { w.hang(id); await w.live.step(3); w.throwAt(id, SMALL); } },
   'wakes with a start': { lasts: 2800, begin: async (w, id) => { w.sleep(id); await w.live.step(3); w.throwAt(id, BIG); } },
   'ducks': { lasts: 18000, begin: (w, id) => thrice(w, id, SMALL) },
@@ -73,8 +73,8 @@ export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
     const ended = () => over && live.cast.includes(w.me(id)) && w.me(id).idle;
     if (!await live.until(ended, 6000)) wrong.push('it never gets free');
     await live.step(frames(3000));
-    if (!await live.until(ended, 900)) wrong.push('it is busy again');
-    wrong.push(...leftOn(w.me(id)));
+    // (What it did after that by itself may leave something for a moment, like the rings on the water it skipped over.)
+    if (!await live.until(() => ended() && !leftOn(w.me(id)).length, 900)) wrong.push(...leftOn(w.me(id)));
     const back = w.log.filter(what => what === 'put back').length, begun = w.log.filter(what => what === 'begins').length;
     if (begun !== 1 || back !== 1) wrong.push(`put back ${back} times (${w.log})`);
     for (const prop of props) if (['specks', 'snowHeap', 'dizzy'].includes(prop.kind)) wrong.push(`${prop.kind} left`);

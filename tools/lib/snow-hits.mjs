@@ -77,13 +77,13 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
   };
   // Asleep where it is, the same way.
   w.sleep = id => { const me = w.me(id); live.runtime.commands.run(me, async g => { me.sleeping = true; me.pose.eyes = 'sleep'; for (;;) await wait(1000, g); }); return me; };
-  // Let go of at x, y, so that it falls.
-  w.letGo = async (id, x, y) => {
+  // Let go of at x, y, until it has fallen `far` pixels.
+  w.letGo = async (id, x, y, far = 60) => {
     const me = w.me(id);
     live.runtime.commands.hold(id, { x, y, pointerId: 1 });
     await live.step(3);
     live.input({ type: 'up', x, y, pointerId: 1 });
-    if (!await live.until(() => !me.held && me.moving && me.y > y + 60, 60)) throw new Error(`${id} doesn't fall`);
+    if (!await live.until(() => !me.held && me.moving && me.y >= y + far, 60)) throw new Error(`${id} doesn't fall`);
     return me;
   };
   // A ball `size` of its pixels thick flies against its side, half way up. dir: to which side it flies.
