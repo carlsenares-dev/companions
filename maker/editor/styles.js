@@ -196,7 +196,7 @@ const rules = String.raw`
 & .ed-tab[aria-selected="true"] { color: var(--acc-text); box-shadow: inset 0 -2px 0 var(--acc); }
 & .ed-tab:focus-visible { outline-offset: -3px; }
 & .ed-tab .ic svg { width: 15px; height: 15px; }
-& .ed-about { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 14px 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+& .ed-about { --apart: 12px; flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--apart); padding: 14px 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .ed-about h2, & .ed-chooser h2 { font-size: 13.5px; font-weight: 650; }
 & .ed-about .seg button { flex: 1 1 auto; padding-inline: 6px; }
 /* what is known of its eyes, arms, legs and what dangles: a line each, one of them open */
@@ -381,14 +381,18 @@ const rules = String.raw`
 & .ed-top > .ed-larger { flex: 0 1 auto; min-width: 0; }
 & .ed-larger > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* what is one for all of its pictures */
-& .ed-when, & .ed-play-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+/* (not a grid: where a scroll bar takes room, WebKit leaves a grid's rows as high as they were without it, though now something in
+   them needs a second line) */
+& .ed-play-card .ed-about { display: block; }
+& .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
+& .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
 & .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
 & .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
 & .ed-fast .seg { flex: none; }
 & .ed-fast { flex-wrap: wrap; }   /* (the speeds go under it where they don't fit beside it) */
 & .ed-times > span { flex: 1; }
-& .ed-play-more > .btn { justify-self: start; }
+& .ed-play-more > .btn { display: flex; width: fit-content; }
 /* (where there is little room: a button whose picture says enough, a shorter offer, and the row alone says which one is open) */
 @container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 9px; } }
 @container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
@@ -417,7 +421,7 @@ const rules = String.raw`
   & .ed-palette { padding: 2px 0 0; }
   & .ed-plays { padding: 1px 6px; } & .ed-plays .btn { gap: 5px; padding: 0 7px 0 5px; }
   & .ed-tabs { padding: 0 6px; } & .ed-tab { height: var(--ctl); }
-  & .ed-about { gap: 6px; padding: 8px 12px; }
+  & .ed-about { --apart: 6px; padding: 8px 12px; }
   & .ed-moves { gap: 0; padding: 6px; }
   & .ed-knows { gap: 0; }
   & .ed-choices { gap: 2px; } & .ed-choice { min-height: var(--ctl); }

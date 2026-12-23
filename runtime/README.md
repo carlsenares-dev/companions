@@ -956,10 +956,8 @@ there), `stopped(id, { last })` (one of them stopped with an error in another pa
 so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
 `finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
 stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
-never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
-nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
-resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
-is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
+doesn't say what failed and never rejects, and it sets no limit: how long to wait is the host's to say. `unsaved` says whether there
+is anything it would take over or wait for, also a name that was refused and is still in its field. While `lock` is
 on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
 once, and redraws in the new language when the `language` option changes.
 

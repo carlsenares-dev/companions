@@ -157,7 +157,8 @@ const PARTS = {
     }
     check('it goes on with each of five changes', !times.join().includes('never') && !said.some(s => s.type === 'looping'), { ms: times.join(' '), said: brief(said) });
     // One that changes its last picture, and says so: that one is there in the first frame of the new design, and nothing else before.
-    const picture = having(...how).plays[0].steps.length - 1, less = n => play => { let at = -1; return { ...play, pictures: play.pictures.map((one, i) => (i === picture ? { ...one, art: one.art.map(row => row.replace(/[^.]/g, ch => (++at < 8 * n ? '.' : ch))) } : one)) }; };
+    // (It stays long: three frames can take longer than it does otherwise, where a computer draws slowly.)
+    const picture = having(...how).plays[0].steps.length - 1, less = n => play => { let at = -1; return { ...play, pictures: play.pictures.map((one, i) => (i === picture ? { ...one, ms: 1500, art: one.art.map(row => row.replace(/[^.]/g, ch => (++at < 8 * n ? '.' : ch))) } : one)) }; };
     const firsts = [], wants = [];
     for (let i = 1; i <= 5; i++) {
       await pause(230);
