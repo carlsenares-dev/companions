@@ -67,11 +67,11 @@ if NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) { fai
 Task { @MainActor in
   web.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData))
   var ready = false
-  for _ in 0..<200 where !ready {
+  for _ in 0..<600 where !ready {   // (a computer that is shared can take long for the first page)
     try? await Task.sleep(nanoseconds: 100_000_000)
     ready = (try? await web.callAsyncJavaScript("return window.ready === true", contentWorld: .page)) as? Bool ?? false
   }
-  if !ready { fail("the page was not ready after 20 seconds") }
+  if !ready { fail("the page was not ready after a minute") }
   do {
     print(try await web.callAsyncJavaScript(script, contentWorld: .page) as? String ?? "")
     exit(0)
