@@ -3,11 +3,11 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { snowy, SHELF, MIDDLE } from './lib/snow-hits.mjs';
+import { snowy, leftOn, SHELF, MIDDLE } from './lib/snow-hits.mjs';
 
 const { env, wait } = await import('../engine/core.js');
-const { FLOOR, discoverUndersides } = await import('../engine/world.js');
-const { holdIdle, LEAN_ROT } = await import('../engine/companion.js');
+const { FLOOR } = await import('../engine/world.js');
+const { holdIdle } = await import('../engine/companion.js');
 const { props } = await import('../engine/stage.js');
 const { canSee } = await import('../engine/clickable.js');
 const { travelTo } = await import('../engine/travel.js');
@@ -35,16 +35,8 @@ async function watch(me, n) {
   }
   return seen;
 }
-// Nothing of a reaction is left on it: it rests on something, upright, whole and with its hands free.
 function asEver(me, what = me.design.id) {
-  const lean = me.anchor?.rest === 'lean' ? LEAN_ROT : me.anchor?.rest === 'hang' ? Math.PI : 0;
-  assert.deepEqual({ idle: me.idle, on: !!me.anchor?.ledge.geom(), rot: Math.abs(me.rot), around: me.rotAround, jump: me.jump, sink: me.sink, bob: me.bob, alpha: me.alpha, moving: me.moving, steady: me.steady,
-    held: me.held, sleeping: me.sleeping, hold: me.pose.hold, grip: me.pose.grip, legs: me.pose.legs, eyes: me.pose.eyes, pace: me.pose.pace, props: [...props].filter(p => p.owner === me).map(p => p.kind) },
-  { idle: true, on: true, rot: lean, around: 'feet', jump: 0, sink: 0, bob: 0, alpha: 1, moving: false, steady: false,
-    held: false, sleeping: false, hold: null, grip: null, legs: 'stand', eyes: 'center', pace: 1, props: [] }, what);
-  const q = me.anchor.ledge.geom();
-  assert.ok(Math.abs(me.y - q.y) < 1 && me.x >= q.x1 && me.x <= q.x2, `${what} is on its surface: ${me.x}, ${me.y}`);
-  assert.deepEqual(live.errors, []);
+  assert.deepEqual([leftOn(me), me.pose.eyes, live.errors], [[], 'center', []], what);
 }
 const ends = async (me, most = 1200) => { assert.ok(await live.until(() => w.log.at(-1) === 'put back' && me.idle, most), `${me.design.id}: it ends (${w.log})`); await live.step(2); };
 
@@ -124,7 +116,7 @@ test('sitting on the edge or leaning on something it stays like that after a sma
 for (const [units, falls] of [[rules.edge - 0.5, true], [rules.edge + 0.5, false]]) for (const dir of [1, -1]) {
   test(`${units} units from the ${dir > 0 ? 'right' : 'left'} end of a window it ${falls ? 'falls off there' : 'stays up'}`, async () => {
     await screen({ surfaces: [SHELF] });
-    const me = w.me('bit'), half = me.shape.bw / 2 * me.s, end = dir > 0 ? SHELF.x2 : SHELF.x1;
+    const me = w.place('bit', 'shelf', 500), half = me.shape.bw / 2 * me.s, end = dir > 0 ? SHELF.x2 : SHELF.x1;
     w.place('bit', 'shelf', end - dir * (half + units * env.S));
     await live.step();
     w.throwAt('bit', BIG, { dir });
@@ -158,12 +150,7 @@ test('where the floor or the screen ends nobody falls off', async () => {
 
 // ---------- in the air ----------
 
-const inTheAir = async (x = 500, y = 200) => {
-  live.runtime.commands.hold('bit', { x, y, pointerId: 1 });
-  await live.step(3);
-  live.input({ type: 'up', x, y, pointerId: 1 });
-  assert.ok(await live.until(() => !w.me('bit').held && w.me('bit').moving && w.me('bit').y > y + 60, 60));
-};
+const inTheAir = () => w.letGo('bit', 500, 200);
 test('falling: a small one leaves only snow on it, a middle one knocks it head over heels, and it comes down', async () => {
   await screen();
   const me = w.me('bit');
@@ -201,7 +188,7 @@ test('high up in a jump on its surface it is in the air, in a step or a hop it i
 
 // ---------- asleep and hanging ----------
 
-const asleep = me => { run(me, async g => { me.sleeping = true; me.pose.eyes = 'sleep'; await forever(g); }); return live.step(3); };
+const asleep = me => { w.sleep(me.design.id); return live.step(3); };
 test('asleep: from a small one it wakes one time in three, as from a click, and sleeps on otherwise', async () => {
   await screen();
   const me = w.me('bit');
@@ -234,8 +221,7 @@ test('asleep: a middle one wakes it and bowls it over, at Still too', async () =
 const UNDER = { id: 'under', ownerId: null, x1: 300, x2: 700, y: 200, room: 600, scale: 4 };
 async function hanging({ sleeps = false } = {}) {
   await screen({ undersides: [UNDER] });
-  const me = w.me('bit'), [ledge] = discoverUndersides();
-  run(me, async g => { Object.assign(me, { moving: false, anchor: { ledge, dx: 200, rest: 'hang' }, x: 500, y: 200, sleeping: sleeps }); me.rot = Math.PI; await forever(g); });
+  const me = w.hang('bit', sleeps);
   await live.step(3);
   return me;
 }

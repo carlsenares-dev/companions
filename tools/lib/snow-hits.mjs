@@ -6,14 +6,31 @@
 //   await w.live.step(30); ... await w.live.stop();
 import { startLive, design } from '../live-runtime.mjs';
 
-const { env } = await import('../../engine/core.js');
+const { env, wait } = await import('../../engine/core.js');
 const { SNOW_WEATHER } = await import('../../engine/weather/snow.js');
 const { createHits } = await import('../../engine/weather/hits.js');
 const { createBury } = await import('../../engine/weather/bury.js');
 const { createClumps, drop, stepClumps } = await import('../../engine/weather/clumps.js');
 const { arrive } = await import('../../engine/travel.js');
-const { snapShape } = await import('../../engine/companion.js');
-const { discoverLedges } = await import('../../engine/world.js');
+const { snapShape, spotPoint, LEAN_ROT } = await import('../../engine/companion.js');
+const { props } = await import('../../engine/stage.js');
+const { discoverLedges, discoverUndersides } = await import('../../engine/world.js');
+
+// What of a reaction is left on somebody that should be done with it: a list of words, empty for one that rests on something, upright, whole, to be seen
+// and with its hands free.
+export function leftOn(me) {
+  const { pose: p } = me, wrong = [], spot = me.anchor && spotPoint(me, me.anchor), rot = { lean: LEAN_ROT, hang: Math.PI }[me.anchor?.rest] ?? 0;
+  const is = (what, value, right) => { if (value !== right) wrong.push(`${what}: ${value}`); };
+  is('idle', me.idle, true);
+  if (!spot) wrong.push('on nothing'); else if (Math.hypot(spot.x - me.x, spot.y - me.y) > 1) wrong.push(`beside its place: ${me.x - spot.x}, ${me.y - spot.y}`);
+  is('rot', Math.abs(me.rot), rot); is('rotAround', me.rotAround, 'feet');
+  for (const key of ['jump', 'sink', 'bob', 'chute']) is(key, me[key], 0);
+  is('alpha', me.alpha, 1);
+  for (const key of ['moving', 'steady', 'held', 'sleeping']) is(key, !!me[key], false);
+  for (const [key, right] of Object.entries({ hold: null, grip: null, legs: 'stand', pace: 1, tail: 0, armsFront: false })) is(`pose.${key}`, p[key], right);
+  for (const prop of props) if (prop.owner === me) wrong.push(`a prop: ${prop.kind}`);
+  return wrong;
+}
 
 export const SHELF = { id: 'shelf', kind: 'edge', x1: 100, x2: 900, y: 400 };
 export const MIDDLE = SNOW_WEATHER.hits.middle;
@@ -50,6 +67,23 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
   w.place = (id, on, x, rest = 'stand') => {
     const me = w.me(id), ledge = discoverLedges().find(l => l.id === on);
     arrive(me, { ledge, dx: x - ledge.geom().x1, rest }); snapShape(me);
+    return me;
+  };
+  // Hanging by its feet under the world's first underside, in the middle of it (a run of its own that goes on).
+  w.hang = (id, sleeps = false) => {
+    const me = w.me(id), [ledge] = discoverUndersides(), q = ledge.geom();
+    live.runtime.commands.run(me, async g => { Object.assign(me, { anchor: { ledge, dx: (q.x2 - q.x1) / 2, rest: 'hang' }, x: (q.x1 + q.x2) / 2, y: q.y, sleeping: sleeps, rot: Math.PI }); for (;;) await wait(1000, g); });
+    return me;
+  };
+  // Asleep where it is, the same way.
+  w.sleep = id => { const me = w.me(id); live.runtime.commands.run(me, async g => { me.sleeping = true; me.pose.eyes = 'sleep'; for (;;) await wait(1000, g); }); return me; };
+  // Let go of at x, y, so that it falls.
+  w.letGo = async (id, x, y) => {
+    const me = w.me(id);
+    live.runtime.commands.hold(id, { x, y, pointerId: 1 });
+    await live.step(3);
+    live.input({ type: 'up', x, y, pointerId: 1 });
+    if (!await live.until(() => !me.held && me.moving && me.y > y + 60, 60)) throw new Error(`${id} doesn't fall`);
     return me;
   };
   // A ball `size` of its pixels thick flies against its side, half way up. dir: to which side it flies.

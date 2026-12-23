@@ -201,7 +201,7 @@ async function ducking(g, { ducks, kind: { hits: { ducks: lasts }, ducking: { do
     await tick(g);
     now = clockNow();
     const hidden = now - ducks.over() < hides, turn = ((now - from) % peeks) / peeks, up = !hidden && turn > 0.6;
-    const want = hidden ? 1 : up ? low * (1 - peek) : low, step = (now - last) / down * low;
+    const want = hidden ? 1 : up ? low * (1 - peek) : low, step = (now - last) / down * (hidden ? 1 : low);
     me.sink = still ? want : me.sink + clamp(want - me.sink, -step, step);
     p.eyes = hidden ? 'closed' : up ? (turn < 0.8 ? 'left' : 'right') : turn < 0.3 ? 'wide' : 'up';
   }
