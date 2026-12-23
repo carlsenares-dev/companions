@@ -794,7 +794,7 @@ const PARTS = {
     await until(() => { looks.add(picture(one)); if (looks.size > 1) moved ||= performance.now() - began; return looks.size > 8; }, 5000);
     me.one('.ed-tiles').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); await pause(200);
     const after = picture(one); await pause(300);
-    check('a tile moves while the pointer is on it, and then stands as before', looks.size > 8 && after === still && picture(one) === still, { ms: Math.round(moved), looks: looks.size });
+    check('a tile moves while the pointer is on it, and then stands as before', looks.size > 8 && after === still && picture(one) === still, { ms: Math.round(moved), looks: looks.size, lessMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 
     // Something it lacks.
     await me.click(attack); const steps = me.told.length;
@@ -1238,12 +1238,16 @@ const PARTS = {
     Object.assign(place.style, { width: '1040px', height: '782px' }); await pause(120); await frame();
     if (!mouse) {
       const fingers = async (type, ...at) => { await ask({ type, fingers: at.map(({ x: left, y: top, which }) => [left, top, which]) }); await pause(30); await frame(); }, rail = me.one('.ed-line').getBoundingClientRect(), beside = { x: rail.left + 4, y: rail.top };
+      // What the browser says of the fingers, for the ones that fail.
+      const heard = [], ends = new AbortController();
+      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchcancel']) addEventListener(type, e => heard.push(`${type} ${e.pointerId ?? e.touches.length} ${e.target.dataset?.focus ?? e.target.classList?.[0] ?? e.target.nodeName}`), { capture: true, signal: ends.signal });
       let steps = me.told.length;
       await fingers('Start', point([1, 7])); await fingers('Move', point([5, 7])); await fingers('Start', point([5, 7]), beside); await fingers('Move', point([5, 1]), beside); await fingers('End');
-      check('a second finger beside the grid ends the stroke of the first and keeps it', me.told.length === steps + 1 && letters(me)[7] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, row: letters(me)[7] });
+      check('a second finger beside the grid ends the stroke of the first and keeps it', me.told.length === steps + 1 && letters(me)[7] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, row: letters(me)[7], heard: heard.splice(0) });
       steps = me.told.length;
       await fingers('Start', point([1, 5])); await fingers('Move', point([5, 5])); await fingers('Start', point([5, 5]), point([9, 1])); await fingers('Move', point([5, 1]), point([9, 5])); await fingers('End');
-      check('one on the grid does the same, and draws nothing itself', me.told.length === steps + 1 && letters(me)[5] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, art: letters(me).slice(0, 6).join('/') });
+      check('one on the grid does the same, and draws nothing itself', me.told.length === steps + 1 && letters(me)[5] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, art: letters(me).slice(0, 6).join('/'), heard: heard.splice(0) });
+      ends.abort();
       await fingers('Start', point([9, 1])); await fingers('Move', point([10, 1])); await fingers('End');
       check('and then a finger draws again', letters(me)[1] === '.........BB.....', { row: letters(me)[1] });
       me.close();
