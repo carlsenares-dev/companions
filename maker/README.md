@@ -260,7 +260,7 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - Each step there is a draft of the companion with that animation in it, so it's there however somebody leaves. It's no step of the companion's: once somebody is back all of it is one, or none when nothing is different, and then the host is told of the companion once more. "Use it" there also picks it. Back keeps it and leaves the pick as it was.
 - Every answer of that editor goes into the companion as it was at the beginning, never into what came of the answer before: it goes on with the letters it was opened with.
 - When there's no room for it the bar says so, and Back and "Use it" wait until it's smaller. The host is told all the same, so whoever closes everything then loses nothing the host can hold. With no letter left for one more color the last state that could go in is what stays.
-- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs`, and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownClose`.
+- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs tools/plays-way-outside.test.mjs` (the last one also does steps by chance: `WAY_RUNS=200 WAY_SEED=0` for more of them), and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownClose`.
 
 ## The editor of a skin
 
