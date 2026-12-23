@@ -13,7 +13,6 @@
 //   notIn   the skins it rests in, by their keys
 
 import { atRest } from './at-rest.js';
-import { asDrawing } from './block.js';
 import { bringPictures } from './plays-here.js';
 import { headOf } from './rig.js';
 export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
@@ -112,4 +111,4 @@ export function roomOf(play, design, edges = edgesOf(play, design)) {
   return { local: true, up: up + bob, ...(mirrors(play, design) ? { left: most, right: most } : { left, right }) };
 }
 
-bringPictures({ belowDrawing, placeIn, asDrawing });
+bringPictures({ belowDrawing, placeIn });

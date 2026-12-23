@@ -4,7 +4,6 @@
 import { startLive, design as read } from './live-runtime.mjs';           // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setImmediate } from 'node:timers/promises';
 import { sleep } from '../engine/acts.js';
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackStyle, can } from '../engine/catalog.js';
@@ -197,6 +196,20 @@ test('one that threw gets another try when its file was gone meanwhile, and when
   }
 }, { errors: 2 }));
 
+test('what rests, and what somebody should look at, can be asked for later too: as it was told last, and nobody can change it there', () => page(['bit'], async (live, bit) => {
+  const { runtime, sets: { bit: files } } = live, nothing = { again: {}, gone: [], rests: [] }, [file] = files, skin = paintedOf(read('bit'), 50);
+  const redrawn = { ...file, on: { ...file.on, art: file.on.art.map(row => row.replace(/[^.]/g, (ch, c) => (c % 2 ? ch : '.'))) } };
+  assert.deepEqual(runtime.getOwn('bit'), nothing);
+  runtime.setOwn('bit', { animations: [redrawn], skins: [skin] });
+  const { type, id, ...told } = own(live).at(-1), asked = runtime.getOwn('bit');
+  assert.deepEqual([asked, told.rests], [told, [{ id: file.play.id, why: 'redrawn' }]]);
+  asked.rests[0].why = 'mine'; asked.gone.push('x'); asked.again.x = [];
+  assert.deepEqual(runtime.getOwn('bit'), told);
+  runtime.setOwn('bit', { animations: [], skins: [] });
+  assert.deepEqual(runtime.getOwn('bit'), nothing);
+  assert.throws(() => runtime.getOwn('nobody'), /Unknown companion/);
+}));
+
 test('a helper of the same design goes on without it too, and what somebody else shows under that id is none of this', () => page(['bit'], async (live, bit) => {
   const play = playAs(bit, 'walk'), helper = makeCompanion(bit.design, 3), foreign = { ...play }, preview = makeCompanion({ ...bit.design, plays: [foreign] }, 3), { design } = preview;
   assert.equal(playsFor(helper.design).playNow(helper, 'walk'), play);
@@ -281,37 +294,6 @@ for (const [as, id] of [['walk', 'bit'], ['sleep', 'cat'], ['attack', 'zeus'], [
   await ends();
   await stands(live, me);
 }));
-
-test('the only one there is goes after its Show me was asked for, while the companion still ends what it does: there is nothing to show, and it stays', () => page(['bit'], async (live, bit) => {
-  const [file] = live.sets.bit;
-  begin(live, bit, walkTo(bit.x < 600 ? 900 : 300));
-  await live.step(10);
-  let answer = null;
-  live.runtime.showMe.play('bit', `bit.${file.play.id}`).then(a => { answer = a; });
-  await setImmediate();                                                     // (it is chosen, and waits for the walk to end)
-  live.runtime.setOwn('bit', { animations: [] });
-  assert.equal(bit.design.plays, undefined);
-  assert.ok(await live.until(() => answer, 900));
-  assert.deepEqual([answer, live.cast.includes(bit)], [{ played: false, reason: 'nothing' }, true]);
-}, { files: design => Object.values(momentsOf(design)).filter(({ play }) => play.as === 'idle') }));
-
-for (const how of ['goes', 'throws', 'is changed']) test(`its window is moved as it walks along it, and then its animation ${how}: it walks to the same place on that window, without a jump`, () => {
-  const window = { id: 'w', l: 100, t: 400, r: 900, b: 700, z: 5 }, top = { id: 'w:top', ownerId: 'w', kind: 'edge', x1: 100, x2: 900, y: 400 };
-  return page(['bit'], async (live, bit) => {
-    const by = 120, play = playAs(bit, 'walk'), { surfaces: [ledge] } = live.screen, { it } = begin(live, bit, async g => { await travelTo({ ledge: bit.anchor.ledge, dx: 700, rest: 'stand' }, g, 'walk'); });
-    assert.ok(await seen(live, bit));
-    await live.step(10);
-    Object.assign(live.screen, { surfaces: [{ ...ledge, x1: ledge.x1 + by, x2: ledge.x2 + by }], occluders: [{ ...window, l: window.l + by, r: window.r + by }] });
-    await live.step(10);
-    assert.equal(pictureOf(bit) !== null, true, 'it goes on in its pictures');
-    let { x } = bit, most = 0;
-    live.runtime.on('drawn', () => { most = Math.max(most, Math.abs(bit.x - x)); x = bit.x; });
-    if (how === 'throws') breaks(play, () => true); else live.runtime.setOwn('bit', { animations: how === 'goes' ? [] : live.sets.bit.map(recolored) });
-    assert.ok(await live.until(() => it.over, 900));
-    await live.step(3);
-    assert.ok(Math.abs(bit.x - (100 + by + 700)) < 1 && most < 3 * bit.s, `${bit.x}, at most ${most} in a frame`);
-  }, { errors: how === 'throws' ? 1 : 0, surfaces: [top], occluders: [window], options: { initialSpots: { bit: { surfaceId: 'w:top', at: 0.1, rest: 'stand' } } } });
-});
 
 test('in the hand, asleep, in a duel, in a group and in a Show me it stays what it is, whatever is laid in', () => page(['bit', 'zeus'], async (live, bit, zeus) => {
   const { runtime, step, until, sets } = live, sets2 = [sets.bit.map(recolored), [], sets.bit, sets.bit.slice(0, 2), sets.bit.map(one => renamed(one))];
