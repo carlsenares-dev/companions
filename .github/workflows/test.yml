@@ -119,14 +119,18 @@ jobs:
     steps:
       - *checkout
       - *node
-      - run: node tools/idle-reach.mjs --check "$RUNNER_TEMP/idle-reach-data.js"
-      - name: Keep the new table
+      - run: node tools/idle-reach.mjs --check
+      - name: Measure it again
+        id: measure
         if: failure()
+        run: node tools/idle-reach.mjs
+      - name: Keep the new table
+        if: failure() && steps.measure.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: idle-reach-data
-          path: ${{ runner.temp }}/idle-reach-data.js
-          if-no-files-found: ignore
+          path: engine/idle-reach-data.js
+          if-no-files-found: error
           retention-days: 3
 
   web:

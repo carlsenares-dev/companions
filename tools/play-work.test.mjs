@@ -472,6 +472,30 @@ test('times that are too long for a moment are shorter there, and as they were a
   work.moment('idle'); assert.ok(work.clock().round <= 20000); assert.equal(work.result().seconds, null); assert.equal(one.sound(), null);
 });
 
+test('one that can’t play as the companion is now waits: what is colored is kept, with the times that are shown, and an empty picture isn’t', () => {
+  const walk = open('made', { as: 'walk' }), attack = open('made', { as: 'attack' });
+  walk.work.begin('still'); walk.work.add();
+  attack.work.begin('still'); for (let i = 0; i < 17; i++) attack.work.add(); attack.work.thereAndBack(true);
+  const floats = { ...build({ ...source, kind: 'floats', height: 3 }).design, id: made.design.id }, odd = { ...made.design, body: { ...made.design.body, art: made.design.body.art.map(row => row + '.') } };
+  for (const [why, had, more] of [['kind', walk.out(), { design: floats, floats: true }], ['size', attack.out(), { design: odd }]]) {
+    const one = open('made', { ...more, play: had.play, colors: { ...source.colors, ...had.colors }, follows: had.follows, as: had.play.as }), { work } = one, now = () => { const { out, design, problem, at } = work.result(); return { out, design, problem, at }; };
+    assert.deepEqual([now().problem, now().design, now().out.play], [why, null, had.play], 'opened and not changed it’s what it was');
+    const place = one.find('.', 0); work.mirror(); work.choose(RED); one.press(place);
+    const { out } = now(), letter = out.play.pictures[0].art[place[1]][place[0]];
+    assert.deepEqual([now().problem, out.colors[letter], work.picture().colors[letter]], [why, RED, RED]);
+    assert.deepEqual(cleanPlay(copy(out.play), out.colors), { play: out.play, left: false });
+    // The slow pace is as slow as this moment lets it be, and that is what the row shows.
+    if (why === 'size') { work.time(400); for (let i = 1; i < had.play.pictures.length; i++) { work.show(i); work.time(400); } }
+    const { play } = now().out;
+    assert.deepEqual(work.row().pictures.map(({ ms }) => ms), play.pictures.map(({ ms }) => ms));
+    assert.ok(why !== 'size' || play.pictures.every(({ ms }) => ms < 400));
+    work.show(1); work.tool('eraser'); one.press(...work.picture().art.flatMap((row, r) => [...row].map((_, c) => [c, r])));
+    assert.ok(work.picture().art.every(row => /^\.+$/.test(row)));
+    assert.deepEqual(now(), { out: null, design: null, problem: 'empty', at: [1] });
+    work.undo(); assert.deepEqual([now().problem, now().out.play], [why, play]);
+  }
+});
+
 test('flying it’s as large as its drawing: what is empty around it goes and comes back, and a hop stays on the ground', () => {
   for (const [name, view = 'front'] of [['jellyfish'], ['bee', 'side'], ['spark'], ['docker']]) {
     const one = open({ design: load(name) }), { work } = one; work.look(view);

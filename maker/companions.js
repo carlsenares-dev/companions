@@ -13,14 +13,13 @@
 // changeDrawn are for that.
 //
 // A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. It never takes
-// the place of anything. The other way, a companion is saved as such a file with saveFile(id): any but one that was made
-// from an app's icon (isFromIcon).
+// the place of anything. The other way, a companion is saved as such a file with saveFile(id).
 //
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, isTooLong, kindOf, MAX_FILE, newMadeId, numbered, readKept, readMade, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { cleanName, isMadeId, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -170,16 +169,13 @@ export function createMade({ runtime, host }) {
       runtime.setCompanion(id, { ...rest, ...(has(skin) && { skin }), parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
     } catch (error) { console.error(error); }
   }
-  // "My skin", then "My skin 2" … A name that no other companion of the person's has, for any text, and one that is kept as it is:
-  // a long one is cut before the number. Where nothing of the text can be used, it's "My companion".
-  function freeName(text) {
+  // "My skin", then "My skin 2" …
+  function freeName(name) {
     const taken = new Set([...files.all().map(id => files.kept(id).design.name), ...[...coming.values()].filter(({ kind }) => kind === 'companion').map(one => one.name)]);
-    const own = cleanName(t('made.myDrawing')), name = cleanName(text) || own;
     if (!taken.has(name)) return name;
-    const nth = n => numbered(name, n) || numbered(own, n);
     let n = 2;
-    while (taken.has(nth(n))) n++;
-    return nth(n);
+    while (taken.has(`${name} ${n}`)) n++;
+    return `${name} ${n}`;
   }
 
   // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, notes }, or an answer. With
@@ -330,20 +326,13 @@ export function createMade({ runtime, host }) {
   }
 
   // ---------- as a file ----------
-  // Whether it was made from an app's icon ("icon" in engine/made-source.js). The kept text says it, not the source that was read
-  // from it: there is none of one that a newer version wrote. And any such mark counts, also one this version doesn't know.
-  function isFromIcon(id) {
-    const { source } = JSON.parse(files.kept(id)?.text ?? '{}');
-    return typeof source === 'object' && source !== null && Object.hasOwn(source, 'icon');
-  }
-  // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.
-  const canSave = id => !!files.kept(id) && !files.now(id).problem && !isFromIcon(id);
+  // Whether there is a file to save of it: what the host has of it can be read here.
+  const canSave = id => !!files.kept(id) && !files.now(id).problem;
   // Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to
   // { id, text, file }: exactly what is kept, for the page to save under that name. An unfinished drawing isn't in it.
   // (The host's window can stay open for long. Nothing waits for it.)
   async function saveFile(id) {
     const what = await inTurn(id, () => {
-      if (isFromIcon(id)) return refuse('icon', 'icon', 'made.save.no.');
       if (!canSave(id)) return refuse(files.kept(id) ? 'newer' : 'gone');
       const { text, kind, design } = files.kept(id);
       return { id, text, file: fileNameFor(kind, design.name) };
@@ -449,7 +438,7 @@ export function createMade({ runtime, host }) {
 
   return {
     ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
-    addDrawn, changeDrawn, drawing, wornBy, freeName, isFromIcon, canSave, saveFile,
+    addDrawn, changeDrawn, drawing, wornBy, canSave, saveFile,
     isMade: id => files.kept(id) !== null,
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: files.problems,

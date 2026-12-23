@@ -5,7 +5,6 @@
 //   { "plan": "free", "by": 1,
 //     "kind": "legs" | "noLegs" | "floats",  "height": 1-12 (only floats: rows above the ground),
 //     "firm": true (or missing: it squashes and stretches),  "faces": "right" (or missing: it looks at you),
-//     "icon": true (or missing: it wasn't made from an app's icon),
 //     "colors": { letter: "#rrggbb" },
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
@@ -44,10 +43,6 @@
 // what this one lets in has to open for good.
 //
 // The drawing is as it was painted, with its limbs and eyes in it; "." is nothing.
-//
-// "icon" is a mark: the drawing began as the icon of an app, which is somebody else's picture, so the companion isn't saved as a
-// file to hand on (saveFile in maker/companions.js). It goes along with whatever is done to the drawing, and nothing takes it
-// away. The design doesn't have it. (A version from before the mark locks such a file, as with anything it doesn't know.)
 //
 // "by" goes up when the same source would mean something else. A source with a higher one, or with anything in
 // it that isn't known here, would lose something if this version wrote it again: made-file.js locks such a file.
@@ -99,7 +94,7 @@ function sourceOf(json) {
   if (!front) return null;
   const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors), skins = Array.isArray(json.skins) ? skinsOf(json.skins) : null;
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(json.icon === true && { icon: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), ...(skins && { skins }),
+    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), ...(skins && { skins }),
     ...(Array.isArray(json.plays) && { plays: playsOf(json.plays, colors, skins ?? []) }), ...(isObject(json.follows) && { follows: followsOf(json.follows, colors, { ...colors, ...Object.fromEntries(LIMBS.map(name => [name, true])) }) }), picks: picksOf(json.picks) };
 }
 
