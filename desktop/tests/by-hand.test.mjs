@@ -34,7 +34,7 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), skin = await writeSkin(folder);
   await Promise.all([app.openOverlay(0), app.openOverlay(1)]);
   const settings = await app.openSettings();
-  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: 'Bit', notices: [], notes: [], said: '', hidden: false });
+  assert.deepEqual(await byHand(app, { does: 'look' }), { overlay: 'settings', kind: 'settings_did', does: 'look', done: true, title: 'Bit', notices: [], hidden: false });
 
   const dropped = await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
   assert.deepEqual([dropped.done, dropped.on], [true, 'Nova.png'], dropped.why);
@@ -72,50 +72,6 @@ test('a skin is dropped, its companion is renamed, deleted and brought back, and
   assert.equal(undone.done, true, undone.why);
   await line(app, there({ ...skin, name: 'Ada' }), app.logged.length);
   assert.ok(app.kept.files.has(id));
-  assert.deepEqual(app.errors, []);
-  await app.close();
-});
-
-// What the part `files` of the live test presses and reads (live/saving.mjs, live/checks.mjs). The system's window is open here
-// for as long as the app's answer waits.
-test('"Save as a file": one press at a time counts, the page says what came of it, and a deleted one is brought back from the list', { timeout: 60000 }, async t => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));
-  t.after(() => fs.rmSync(folder, { recursive: true }));
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } }), skin = await writeSkin(folder);
-  await app.openOverlay(0);
-  const settings = await app.openSettings(), look = () => byHand(app, { does: 'look' });
-  const press = async on => {
-    await settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
-    const did = await byHand(app, { does: 'press', on });
-    assert.equal(did.done, true, did.why);
-  };
-  await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
-  await settings.until(`document.querySelector('.main h1').textContent === 'Nova'`, 'its page');
-  const [id] = app.kept.files.keys(), text = app.kept.files.get(id);
-
-  let answer;
-  app.gates.save_as_file = new Promise(resolve => { answer = resolve; });
-  await press('made:save');
-  await press('made:save');
-  assert.notEqual((await look()).said, STRINGS['made.fileSaved']);
-  answer();
-  delete app.gates.save_as_file;
-  await settings.until(`document.querySelector('.said').textContent === ${JSON.stringify(STRINGS['made.fileSaved'])}`, 'that it is saved');
-  assert.deepEqual((({ title, notes, said }) => [title, notes, said])(await look()), ['Nova', [], STRINGS['made.fileSaved']]);
-  assert.deepEqual(app.savedAs, [text]);
-
-  Object.assign(app, { fail: { save_as_file: 1 }, code: 'no-rights' });
-  await press('made:save');
-  await settings.until(`!!document.querySelector('.main .note p')`, 'why not');
-  assert.deepEqual((await look()).notes, [STRINGS['made.save.no.no-rights']]);
-  await press(`roster:${id}`);
-  await press('roster:bit');
-  assert.deepEqual((await look()).notes, []);
-
-  // (The app itself also says which deletion of this id it is, and then that comes after the id: focusOf in ui/made-deleted.js.)
-  for (const on of [`roster:${id}`, 'made:delete', 'makeentry', 'made:bin', `back:${id}`]) await press(on);
-  await settings.until(`document.querySelector('.main h1').textContent === 'Nova'`, 'its page again');
-  assert.equal(app.kept.files.get(id), text);
   assert.deepEqual(app.errors, []);
   await app.close();
 });

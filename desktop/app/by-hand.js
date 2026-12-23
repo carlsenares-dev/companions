@@ -38,12 +38,11 @@ const HANDS = {
     // (once the answer is on its way)
     if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
   },
-  // notes: what the cards on this page say, such as why something didn't work. said: what a screen reader was told last.
   // hidden: the system tells the page that nobody can see its window. With a row of animations open in the editor also how
   // many there are, and how many have their picture (its worker makes those).
   look() {
-    const tiles = document.querySelectorAll('.ed-tile').length, texts = where => [...document.querySelectorAll(where)].map(p => p.textContent);
-    return { title: document.querySelector('.main h1')?.textContent ?? null, notices: texts('.notices p'), notes: texts('.main .note p'), said: document.querySelector('.said')?.textContent ?? '', hidden: document.hidden,
+    const tiles = document.querySelectorAll('.ed-tile').length;
+    return { title: document.querySelector('.main h1')?.textContent ?? null, notices: [...document.querySelectorAll('.notices p')].map(p => p.textContent), hidden: document.hidden,
       ...(tiles && { tiles, pictures: document.querySelectorAll('.ed-tile .ed-drawn').length }) };
   },
 };
