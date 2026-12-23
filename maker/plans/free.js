@@ -23,8 +23,7 @@
 //      goes ("armCol", "armColR").
 //
 // problem: there is no design. "empty": less than 4 squares of the body are left, "flat": the body is only one row
-// high or one column wide, "too-big": more than the engine takes, `what`: "legs", "arms", "hanging" or "all". The first two
-// with `what`: "side" when it's the side somebody draws that has too little.
+// high or one column wide, "too-big": more than the engine takes, `what`: "legs", "arms", "hanging" or "all".
 //
 // notes, codes for what a person should know:
 //   no-legs     it should have legs and has none: it moves like one without
@@ -98,8 +97,6 @@ function mostOf(letters) {
   return [...count].reduce((best, one) => (!best || one[1] > best[1] || (one[1] === best[1] && order.get(one[0]) < order.get(best[0])) ? one : best), null)?.[0];
 }
 class Problem extends Error { constructor(problem, what) { super(problem); this.answer = { problem, ...(what && { what }) }; } }
-// Too little on a side that somebody draws is said of the side: the front can be fine.
-const ofSide = does => { try { return does(); } catch (e) { if (e instanceof Problem) e.answer.what ??= 'side'; throw e; } };
 
 export function build(source, { name } = {}) {
   try { return made(source, cleanName(name) || 'Unnamed'); } catch (e) { if (e instanceof Problem) return e.answer; throw e; }
@@ -112,7 +109,7 @@ function made(source, name) {
   const { front, drawn, walks } = cutUp(views, kind, letters, notes);
 
   const arms = armsOf(front, drawn, letters, notes);
-  if (drawn) ofSide(() => trim(drawn, arms?.near && { rows: rowsAtRest(arms.near), column: arms.near.edge }, walks, notes));
+  if (drawn) trim(drawn, arms?.near && { rows: rowsAtRest(arms.near), column: arms.near.edge }, walks, notes);
   trim(front, arms, walks, notes);
   const eyes = eyesOf(front, drawn, views, letters, notes);
   const legs = walks ? legsOf(front, drawn, letters, notes) : { style: 'none', length: kind === 'floats' ? source.height : 0 };
@@ -154,7 +151,7 @@ function cutUp(views, kind, letters, notes) {
   if (views.side && kind === 'legs') alike(views, 'legs', { front: claimed(views.front, has).low + 1, side: claimed(views.side, hasAside).low + 1 }, letters);
   const whole = claimed(views.front, has), walks = kind === 'legs' && (whole.long > 0 || !!whole.added.legs), aside = views.side && claimed(views.side, { ...hasAside, legs: walks });
   const long = Math.max(whole.long, aside?.long ?? 0), length = whole.long && aside?.long ? Math.min(whole.long, aside.long) : long;   // (rows of legs)
-  const front = cutOut(views.front, whole, length, notes), drawn = aside && ofSide(() => cutOut(views.side, aside, length, notes));
+  const front = cutOut(views.front, whole, length, notes), drawn = aside && cutOut(views.side, aside, length, notes);
   if (drawn && !sideArm && views.side.arms.boxes?.length) notes.add('side-only');
   if (kind === 'legs' && !walks) notes.add('no-legs');
   if (long > length) notes.add('legs-part');
@@ -211,9 +208,7 @@ function asAdded(view, part, turned, low, letters, mainColor) {
 // its rows (stands: the first and the last of them); got: what build gave for this source. (In front the left one first; from
 // the side the one that is seen.)
 export function addedIn(source, name, got = null) {
-  const view = name === 'front' ? source.front : source.side, boxes = {}, squares = [], more = {};
-  // (null as long as there is too little on it to have one)
-  const main = () => { try { return mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors }); } catch (e) { if (e instanceof Problem) return null; throw e; } };
+  const view = name === 'front' ? source.front : source.side, boxes = {}, squares = [], more = {}, main = () => mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors });
   const body = got?.design?.body, isOn = (c, r) => (view.art[r]?.[c] ?? EMPTY) !== EMPTY;
   if (view.arms.how === 'added' && body?.arms) {
     const { arms } = body, block = arms.style === 'block', aside = name === 'side', seen = aside ? body.side : body, wide = seen.art[0].length, thick = arm => (block ? arm.width : 2);

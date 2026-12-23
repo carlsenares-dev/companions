@@ -5,7 +5,7 @@
 import { partIn, viewOf } from '../source.js';
 import { marksOf } from './marks.js';
 
-export const problem = ({ problem: code, what }) => (code ? `no.${code === 'too-big' || what === 'side' ? what : code}` : null);
+export const problem = ({ problem: code, what }) => (code ? `no.${code === 'too-big' ? what : code}` : null);
 
 export function known(source, view, part) {
   const { how, boxes } = partIn(viewOf(source, view), part);

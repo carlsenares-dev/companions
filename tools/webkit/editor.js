@@ -727,7 +727,7 @@ const PARTS = {
     await ready(two); await two.click('[data-focus="view:side"]');
     const told = says();
     await two.click('[data-focus="side:new"]');
-    check('it says when the side is seen, and one can begin with nothing on it', told.includes('When it climbs or flies.') && letters(two, 'side').every(row => /^\.+$/.test(row)) && !two.one('[data-focus="side:new"]') && await until(() => two.one('.ed-preview .ed-words').textContent.startsWith('That’s too little to stand up.')), { said: two.one('.ed-preview .ed-words').textContent });
+    check('it says when the side is seen, and one can begin with nothing on it', told.includes('When it walks, climbs or flies.') && letters(two, 'side').every(row => /^\.+$/.test(row)) && !two.one('[data-focus="side:new"]') && await until(() => two.one('.ed-preview .ed-words').textContent.startsWith('That’s too little to stand up.')), { said: two.one('.ed-preview .ed-words').textContent });
     await two.key('z', { metaKey: true });
     check('one step back it is made from the front', two.now().source.side.from === 'front' && two.one('[data-focus="side:new"]') && !says().includes(gone));
     await two.click('[data-focus="side:plain"]');

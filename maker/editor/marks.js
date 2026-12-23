@@ -327,13 +327,13 @@ const endsOf = art => { const all = art.flatMap(row => { const some = runs(row);
 //               a row further down, or
 //   isStraight  stays as wide from there on: at least four rows, no fewer than it took from the head to there, and at most a
 //               quarter of all from there on are narrower again.
-// Where a body splits (legs nobody framed, a tooth's roots: two pieces or more, one at least half as wide as another, and nothing in
-// the middle; a thin tail beside a body is no split) both would hang on one of the pieces, so they begin over that; and where it's split from higher up than arms begin (a thin ring), one on each side of it all.
+// Where a body splits (legs nobody framed, a tooth's roots: two pieces or more, and nothing in the middle) both would hang on one of
+// the pieces, so they begin over that; and where it's split from higher up than arms begin (a thin ring), one on each side of it all.
 function hangsOn({ art, top, last }, middle, block, usual) {
   const wide = ([a, b]) => b - a + 1, off = ([a, b]) => Math.abs((a + b) / 2 - middle), isMiddle = ([a, b]) => a - 0.5 <= middle && middle <= b + 0.5;
   const body = art.map(row => { const all = runs(row); return all.find(isMiddle) ?? all.sort((p, q) => wide(q) - wide(p) || off(p) - off(q))[0]; });
   const high = last - top + 1, width = r => (body[r] ? wide(body[r]) : 0), headOf = r => range(top, r - 1).reduce((a, b) => (width(b) >= width(a) ? b : a), top);   // (the last row of the widest above r)
-  const first = top + Math.ceil(high * 0.3), isSplit = r => { const all = runs(art[r]), [most, next] = all.map(wide).sort((p, q) => q - p); return all.length > 1 && 2 * next >= most && !all.some(isMiddle); };
+  const first = top + Math.ceil(high * 0.3), isSplit = r => { const all = runs(art[r]); return all.length > 1 && !all.some(isMiddle); };
   const lowest = (range(first, last).find(r => isSplit(r) && runs(art[r - 1] ?? '').some(isMiddle)) ?? last + 1) - 1;
   const isNotch = (r, head) => width(r - 1) >= width(head) - 2 && range(r + 1, last).some(b => (width(head) * (b - r) + width(b) * (r - head)) / (b - head) - width(r) >= 2);
   const isStraight = (r, head) => { const under = range(r, last).map(width), less = under.filter(n => n < width(r)).length; return under.length - less >= Math.max(4, r - head, 3 * less); };
