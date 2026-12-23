@@ -1,0 +1,119 @@
+// How much of their time companions spend with the snow: some of them live on a pretend desktop for two hours (or `--minutes`), with somebody at the
+// computer, a shower after five minutes and another one in the second hour. It counts the snowballs thrown up, the fights and the flakes caught,
+// while it falls, while snow lies and when it is long gone, and looks at everybody at the end: nobody may be left tilted, hidden or with a thing in
+// the hand.
+//
+//   node tools/soak/snow.mjs 5 [--minutes 120] [--seed a] [--never] [--off] [--activity lively]
+//
+// --never: a host on which nobody gets together. --off: no weather at all.   Exit 1 when a rule was broken.
+import { live, ids } from '../lib/live.mjs';
+import { FLOOR } from '../../engine/world.js';
+import { LEAN_ROT } from '../../engine/companion.js';
+import { hooks } from '../../engine/hooks.js';
+import { props } from '../../engine/stage.js';
+import { nextSnow } from '../../engine/weather/showers.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
+
+const MINUTE = 60000, { playing, melting } = SNOW_WEATHER;
+const FIRST = 5 * MINUTE, SECOND = 75 * MINUTE;                      // when somebody asks for a shower
+// (At a time of day at which it doesn't also snow by itself.)
+let NOON = Date.UTC(2026, 11, 22, 12);
+while (nextSnow(NOON, NOON + 3 * 60 * MINUTE, 'rarely', 0) < NOON + 3 * 60 * MINUTE) NOON += 60 * MINUTE;
+
+// `count` of them, as different as they come, the Snowman (who has fights of his own) among them from five on.
+export const crowd = count => {
+  const some = ids.filter(id => id !== 'snowman'), every = some.length / count;
+  const who = Array.from({ length: count }, (_, i) => some[Math.floor((i + 0.5) * every)]);
+  return count >= 5 ? ['snowman', ...who.slice(1)] : who;
+};
+
+// Turned otherwise than its rest turns it: one that leans on a wall stands a little crooked, always the same.
+const tilted = me => !!me.rot && !(me.anchor?.rest === 'lean' && Math.abs(me.rot) === LEAN_ROT);
+
+export async function hours(who, { minutes = 120, seed = 'a', never = false, off = false, activity = 'normal', start } = {}) {
+  const wallNow = Date.now, windows = [[60, 560, 520], [700, 1180, 380], [1220, 1560, 640]];
+  const world = await live(who, { alive: true, seed, start, weather: () => import('../../engine/weather/index.js'), options: { activity, gatherings: never ? 'never' : 'normal' },
+    surfaces: windows.map(([x1, x2, y], i) => ({ id: `w${i}:top`, ownerId: `w${i}`, kind: 'edge', x1, x2, y })),
+    occluders: windows.map(([l, r, t], i) => ({ id: `w${i}`, l, r, t, b: Math.min(860, t + 220), z: i + 1 })) });
+  const from = world.now, wall = () => NOON + world.now - from, asked = [];
+  const got = { who, minutes, throws: [], fights: [], flakes: [], time: 0, all: 0, wrong: [], errors: world.errors };
+  const phase = () => {
+    const t = wall() - NOON, last = asked.at(-1);
+    if (last === undefined) return 'before';
+    return t < last + 5 * MINUTE ? 'falling' : t < last + 5 * MINUTE + playing.after ? 'lying' : t < last + 5 * MINUTE + melting.lies ? 'lying long' : 'gone';
+  };
+  try {
+    Date.now = wall;
+    // What they do because of the snow, from its beginning to its end, whatever ends it.
+    const busy = new Map(), timed = (me, script) => async g => { busy.set(me, world.now); try { await script(g); } finally { loose(me); got.time += world.now - (busy.get(me) ?? world.now); busy.delete(me); } };
+    // (However it ends: nothing of it is left on anybody.)
+    const loose = me => { const kinds = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)); if (tilted(me) || me.jump || me.pose.grip || kinds.length) got.wrong.push(`${me.design.id} after ${Math.round((world.now - from) / 1000)} s: ${me.rot} (${me.anchor?.rest}), ${me.jump}, ${me.pose.grip}, ${kinds.length}`); };
+    const wrapped = new WeakSet();
+    const listen = () => {
+      const w = hooks.weather;
+      if (!w || wrapped.has(w)) return;
+      wrapped.add(w);
+      const { things, notice } = w;
+      // (How deep it lies: this deep everywhere a while after it began, unless the weather says it itself.)
+      w.depthAt ??= () => { const t = wall() - NOON, last = asked.at(-1); return last !== undefined && t > last + 20000 && t < last + 5 * MINUTE + melting.lies ? 3 : 0; };
+      w.things = me => things(me).map(([id, share, act, rest], i) => [id, share, i ? act : g => { got.throws.push({ id: me.design.id, at: world.now - from, phase: phase() }); return timed(me, act)(g); }, rest]);
+      w.notice = me => { const script = notice(me); return script && (g => { got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
+    };
+    const { playWith } = hooks;
+    hooks.playWith = (me, others, script) => {
+      const inSnow = new Error().stack.includes('/engine/weather/');
+      return playWith(me, others, !inSnow ? script : async gs => {
+        got.fights.push({ ids: gs.map(g => g.me.design.id), at: world.now - from, phase: phase() });
+        for (const g of gs) busy.set(g.me, world.now);
+        try { await script(gs); } finally { for (const g of gs) { got.time += world.now - busy.get(g.me); busy.delete(g.me); } }
+      });
+    };
+    for (let second = 0; second < minutes * 60; second++) {
+      const t = second * 1000;
+      if (second % 10 === 0) world.touch();
+      if (!off) for (const start of [FIRST, SECOND]) if (t === start) { asked.push(wall() - NOON); world.runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: wall() } }); }
+      await world.play(1000 - 1000 % 16);
+      listen();
+      got.all += who.length * 992;
+    }
+    // Then they stop where they are, all of them, and stand as if there had never been any snow.
+    world.runtime.setOptions({ alive: false });
+    for (const id of who) world.runtime.commands.run(world.me(id), async () => {});
+    await world.play(1500);
+    for (let k = 0; k < 20 && who.some(id => !world.me(id).idle); k++) await world.play(500);      // (one that had lost its place is on its way to another)
+    for (const id of who) {
+      const me = world.me(id), p = me.pose, left = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)).map(o => o.kind);
+      if (tilted(me) || me.jump || me.sink || me.alpha < 1 || p.grip || p.armsFront || left.length) got.wrong.push(`${id} at the end: ${[me.rot, me.jump, me.sink, me.alpha, p.grip && 'grip', ...left]}; ${me.idle ? 'idle' : 'busy'}${me.atHome ? ', at home' : ''}${me.riding ? ', riding' : ''}${me.moving ? ', moving' : ''}, on ${me.anchor?.ledge.kind} (${me.anchor?.rest}), with ${[...props].filter(o => o.owner === me).map(o => o.kind).join(' ') || 'nothing'}`);
+    }
+    got.showers = asked;
+    got.surface = who.map(id => world.me(id).anchor && (world.me(id).anchor.ledge === FLOOR ? 'floor' : world.me(id).anchor.ledge.kind));
+    return got;
+  } finally { Date.now = wallNow; await world.close(); }
+}
+
+// What must hold however it goes: fights apart, at most so many in a snowfall, none in its first minute, nothing long after the last snow.
+export function broken({ showers, throws, fights, wrong, errors }, { never = false, wait = 1 } = {}) {
+  const out = [...errors.map(String), ...wrong], late = [...throws, ...fights].filter(e => !['falling', 'lying'].includes(e.phase));
+  if (late.length) out.push(`${late.length} things in the snow when there was none, or long after`);
+  if (never && fights.length) out.push(`${fights.length} fights where nobody gets together`);
+  for (const start of showers) {
+    const these = fights.filter(f => f.at >= start && f.at < start + 60 * MINUTE);
+    if (these.length > playing.fights) out.push(`${these.length} fights in the snowfall from minute ${Math.round(start / MINUTE)}`);
+    if (these.some(f => f.at < start + playing.first)) out.push(`a fight before it had snowed for ${playing.first / 1000} s`);
+  }
+  fights.forEach((f, i) => { if (i && f.at - fights[i - 1].at < 3 * MINUTE * wait) out.push(`two fights within ${Math.round((f.at - fights[i - 1].at) / 1000)} s`); });
+  return out;
+}
+
+if (process.argv[1]?.endsWith('soak/snow.mjs')) {
+  const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+  const options = { minutes: +value('--minutes', 120), seed: value('--seed', 'a'), never: args.includes('--never'), off: args.includes('--off'), activity: value('--activity', 'normal') };
+  const got = await hours(crowd(Number(args[0]) || 5), options), wrong = broken(got, { never: options.never });
+  const in_ = (list, phase) => list.filter(e => e.phase === phase).length, n = got.who.length;
+  console.log(`${n} for ${options.minutes} minutes (showers at ${got.showers.map(at => Math.round(at / MINUTE)).join(' and ')}): ${(100 * got.time / got.all).toFixed(2)} % of their time in the snow`);
+  console.log(`  thrown up: ${got.throws.length} (${in_(got.throws, 'falling')} while it falls, ${in_(got.throws, 'lying')} while it lies), ${(got.throws.length / n).toFixed(1)} each`);
+  console.log(`  fights: ${got.fights.length}${got.fights.map(f => `  ${f.ids.join(' and ')} at ${(f.at / MINUTE).toFixed(1)}`).join(',')}`);
+  console.log(`  flakes caught: ${got.flakes.length}`);
+  for (const text of wrong) console.log('  WRONG ' + text);
+  process.exit(wrong.length ? 1 : 0);
+}

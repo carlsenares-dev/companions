@@ -68,7 +68,7 @@ test('the names of the choices', () => {
 test('off, as it is at first: the module is never asked for, and nothing is called', async () => {
   const runtime = await screen();
   assert.equal(runtime.hasWeather, true);
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true });
   choose({ often: 'often' });
   await quiet('off');
   assert.equal(runtime.inspect.weatherLevel(), 'still');
@@ -82,7 +82,7 @@ test('a host without the module: the choice is kept, and nothing comes of it', a
   choose({ kind: 'snow' });
   runtime.commands.startShower();
   await live.step(5);
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON, balls: true });
   assert.equal(live.saved.get('weather'), 'snow');
   assert.equal(runtime.inspect.weatherLevel(), 'still');
   assert.deepEqual(live.errors, []);
@@ -109,7 +109,7 @@ test('the module is asked for once weather is wanted, the runtime runs and someb
 
 test('snow saved from the last time begins by itself', async () => {
   await screen({ saved: { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' } });
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'rarely', started: 1234 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'rarely', started: 1234, balls: true }]);
   assert.deepEqual(live.sets, [], 'nothing is saved again');
 });
 
@@ -126,7 +126,7 @@ test('each call in its place in a frame, and in this order from the first to the
   choose({ kind: 'snow' });
   await live.step(2);
   assert.deepEqual(calls.map(([name]) => name), ['createWeather', 'set', ...FRAME]);
-  assert.deepEqual(calls[1][1], { kind: 'snow', often: 'sometimes', started: NOON });
+  assert.deepEqual(calls[1][1], { kind: 'snow', often: 'sometimes', started: NOON, balls: true });
   for (const [name, now] of calls.slice(2)) assert.equal(now, frameAt, `${name} gets the runtime's time`);
   assert.deepEqual(seen, { drawBehind: [], drawFeet: ['thing', 'bit'], drawFront: ['thing', 'bit', 'front', 'effect'] });
   asked();
@@ -142,7 +142,7 @@ test('each call in its place in a frame, and in this order from the first to the
   plan.over = () => melted;
   choose({ kind: 'off' });
   await live.step(2);
-  assert.deepEqual(calls[0], ['set', { kind: 'off', often: 'sometimes', started: NOON }]);
+  assert.deepEqual(calls[0], ['set', { kind: 'off', often: 'sometimes', started: NOON, balls: true }]);
   assert.deepEqual(asked(), ['set', 'step', 'over', ...LAYERS, 'step', 'over', ...LAYERS], 'it melts');
   melted = true;
   await live.step();
@@ -452,7 +452,7 @@ test('switched off and on again while it loads: one of it, with the latest choic
   });
   module.come();
   await live.step(3);
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000, balls: true }]);
   assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
   assert.equal(loads, 1);
 });
@@ -469,7 +469,7 @@ test('switched off and on again while it loads, and that load fails: asked for o
   assert.deepEqual(live.ended, [], 'the choice that failed is not the one that counts');
   waiting[1].come();
   await live.step(3);
-  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000 }]);
+  assert.deepEqual(calls[1], ['set', { kind: 'snow', often: 'often', started: NOON + 1000, balls: true }]);
   assert.deepEqual(asked(), ['createWeather', 'set', ...FRAME, ...FRAME]);
 });
 
@@ -523,13 +523,13 @@ test('destroyed while it snows: given back once, and the next runtime begins ane
 test('switching it on begins a shower now, unless its time comes along', async () => {
   await screen();
   wall = NOON + 1; choose({ kind: 'snow' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'sometimes', started: NOON + 1, balls: true });
   wall = NOON + 2; choose({ kind: 'snow' });
   assert.equal(chosen().started, NOON + 1, 'on already');
   wall = NOON + 3; choose({ often: 'often' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON + 1, balls: true });
   choose({ kind: 'off' });
-  assert.deepEqual(chosen(), { kind: 'off', often: 'often', started: NOON + 1 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'often', started: NOON + 1, balls: true });
   choose({ kind: 'snow', started: 77 });
   assert.equal(chosen().started, 77);
   choose({ kind: 'off' }); choose({ kind: 'snow', started: 0 });
@@ -541,7 +541,7 @@ test('switching it on begins a shower now, unless its time comes along', async (
 test('"Let it snow now": a shower from now on, and nothing while it is off', async () => {
   const runtime = await screen();
   runtime.commands.startShower();
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true });
   assert.deepEqual(live.sets, []);
   choose({ kind: 'snow' });
   await live.step(3);
@@ -549,7 +549,7 @@ test('"Let it snow now": a shower from now on, and nothing while it is off', asy
   runtime.commands.startShower();
   assert.equal(chosen().started, NOON + 60000);
   await live.step();
-  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON + 60000 }]);
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON + 60000, balls: true }]);
   assert.deepEqual(asked(), ['set', ...FRAME]);
 });
 
@@ -575,14 +575,14 @@ test('what is saved: only what changed, the kind last; and each change is told',
 
 test('a kind only a newer version knows stays saved and counts as off', async () => {
   await screen({ saved: { weather: 'frogs', 'weather.often': 'hourly', 'weather.started': 'soon' } });
-  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0 });
+  assert.deepEqual(chosen(), { kind: 'off', often: 'sometimes', started: 0, balls: true });
   live.runtime.commands.startShower();
   choose({ often: 'often' });
   await live.step(5);
   assert.equal(loads, 0);
   assert.equal(live.saved.get('weather'), 'frogs');
   choose({ kind: 'snow' });
-  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON });
+  assert.deepEqual(chosen(), { kind: 'snow', often: 'often', started: NOON, balls: true });
   assert.equal(live.saved.get('weather'), 'snow');
   await live.step(3);
   asked();
@@ -590,4 +590,72 @@ test('a kind only a newer version knows stays saved and counts as off', async ()
   await live.step();
   assert.equal(calls[0][1].kind, 'off', 'also when another page brings it');
   assert.equal(live.saved.get('weather'), 'frogs');
+});
+
+// ---------- the snowballs, and the hint how to throw one ----------
+
+test('balls: on until switched off, saved before the kind, and a value only a newer version knows stays and counts as on', async () => {
+  await snowing();
+  assert.equal(chosen().balls, true);
+  live.sets.length = 0;
+  choose({ balls: false });
+  await live.step();
+  assert.deepEqual(live.sets.splice(0), [['weather.balls', 'false']]);
+  assert.deepEqual(calls[0], ['set', { kind: 'snow', often: 'sometimes', started: NOON, balls: false }]);
+  choose({ kind: 'snow', balls: true });
+  assert.deepEqual(live.sets, [['weather.balls', 'true'], ['weather', 'snow']]);
+  assert.equal(chosen().balls, true);
+  choose({ balls: 'few' });
+  assert.equal(chosen().balls, true);
+  assert.equal(live.saved.get('weather.balls'), 'few', 'also when another page brings it');
+});
+for (const [saved, on] of [['false', false], ['true', true], ['few', true]]) {
+  test(`balls saved as '${saved}' from the last time: ${on ? 'on' : 'off'}`, async () => {
+    await screen({ saved: { weather: 'snow', 'weather.balls': saved } });
+    assert.equal(chosen().balls, on);
+    assert.equal(calls[1][1].balls, on);
+    choose({ often: 'often' });
+    assert.equal(live.saved.get('weather.balls'), saved);
+    assert.equal(live.sets.some(([key]) => key === 'weather.balls'), false);
+  });
+}
+
+const hostOf = () => calls.find(([name]) => name === 'createWeather')[1];
+test('the hint is due until the first throw, and not while the host has one of its own', async () => {
+  let hinting = true;
+  await screen({ saved: { weather: 'snow' }, hinting: () => hinting });
+  const { hintDue, hintDone } = hostOf();
+  assert.equal(hintDue(), false);
+  hinting = false;
+  assert.equal(hintDue(), true);
+  hintDone();
+  assert.equal(hintDue(), false);
+  assert.deepEqual(live.sets, [['weather.hinted', 'true']]);
+});
+test('a host that says nothing of a hint has none', async () => {
+  await screen({ saved: { weather: 'snow', 'weather.hinted': 'false' } });
+  assert.equal(hostOf().hintDue(), true);
+});
+test('what a newer version saved about the hint means done, and stays; and so does what another page saves', async () => {
+  await screen({ saved: { weather: 'snow', 'weather.hinted': 'twice' } });
+  hostOf().hintDone();
+  assert.equal(hostOf().hintDue(), false);
+  assert.equal(live.saved.get('weather.hinted'), 'twice');
+  await live.stop(); calls.length = 0;
+  await screen({ saved: { weather: 'snow' } });
+  assert.equal(hostOf().hintDue(), true);
+  live.saved.set('weather.hinted', 'true');
+  assert.equal(hostOf().hintDue(), false);
+});
+test('a hint that can not be saved: not due again here, and the next throw tries again', async () => {
+  await screen({ saved: { weather: 'snow' } });
+  const { hintDue, hintDone } = hostOf(), { set } = live.saved;
+  let tried = 0;
+  live.saved.set = () => { tried++; throw new Error('full'); };
+  hintDone();
+  assert.deepEqual([tried, hintDue()], [1, false]);
+  live.saved.set = set;
+  assert.equal(live.saved.has('weather.hinted'), false);
+  hintDone();
+  assert.equal(live.saved.get('weather.hinted'), 'true');
 });

@@ -21,7 +21,7 @@ function stage({ fails = 0 } = {}) {
     for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture']) tell(canvas, type);
     return heard.map(e => e.type).join(' ');
   };
-  return { page, canvas, tell, all, count: () => asked, start: (answer = () => true) => input.subscribe(e => { heard.push(e); return answer(e); }), heard };
+  return { page, canvas, input, tell, all, count: () => asked, start: (answer = () => true) => input.subscribe(e => { heard.push(e); return answer(e); }), heard };
 }
 const EVERYTHING = 'move out key activity activity down up cancel cancel';
 
@@ -42,6 +42,19 @@ test('it hears the pointer, the keys and the wheel, and nothing after it has end
 test('a press that is on nobody stays the page\'s', () => {
   const s = stage(), end = s.start(() => false), down = s.tell(s.canvas, 'pointerdown');
   assert.ok(!down.defaultPrevented && !s.canvas.captured.size);
+  end();
+});
+
+test('the runtime can let go of a pointer before its button does; one it never had stays as it is', () => {
+  const s = stage(), end = s.start();
+  s.tell(s.canvas, 'pointerdown', { pointerId: 7 });
+  s.canvas.captured.add(8);                                    // (the page's own)
+  s.input.release(8); s.input.release(7); s.input.release(7);
+  assert.deepEqual([...s.canvas.captured], [8]);
+  assert.deepEqual(s.heard.splice(0).map(e => e.type), ['down']);
+  s.tell(s.canvas, 'pointerup', { pointerId: 7 });
+  assert.deepEqual(s.heard.map(e => e.type), ['up'], 'it still hears of the button');
+  s.canvas.captured.clear();
   end();
 });
 

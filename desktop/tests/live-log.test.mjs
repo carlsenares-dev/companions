@@ -152,6 +152,7 @@ test('who got a press: whoever was taken hold of or clicked, or nobody of those 
   const down = hit => ({ kind: 'pointer', type: 'down', hit }), hold = { kind: 'capture', active: true, companion: 'bit' }, go = { kind: 'capture', active: false, companion: null };
   assert.deepEqual(pressedIn([down(true), hold, { kind: 'pointer', type: 'up' }, { kind: 'click', id: 'bit' }, go]), { ids: ['bit'], clicked: ['bit'], lost: false });
   assert.deepEqual(pressedIn([down(true), hold, go]), { ids: ['bit'], clicked: [], lost: false }, 'picked up');
+  assert.deepEqual(pressedIn([down(true), { ...hold, companion: null }, go]), { ids: ['snowball'], clicked: [], lost: false }, 'a thing, not a companion');
   assert.deepEqual(pressedIn([down(false)]), { ids: [], clicked: [], lost: true });
   assert.deepEqual(pressedIn([{ kind: 'pointer', type: 'move' }, { kind: 'accept', accepting: true }]), { ids: [], clicked: [], lost: false });
 });

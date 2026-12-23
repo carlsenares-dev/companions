@@ -255,6 +255,73 @@ test('a place where another window is in front, or a button that can not be pres
   only(refused.failed); only(refused.open, STILL, ONE_PLACE, GAP, BODY, DRAG);
 });
 
+// ---------- snowballs ----------
+const snowing = (wrong, system) => run([].concat(wrong), { only: ['snow'], system });
+const COMES = 'one of them makes a snowball', TAKES = 'a press on it takes it', FALLS = 'let go standing still', RIGHT_BESIDE = 'a click right beside it', ACROSS = 'goes across it and a companion',
+  OVER_ONE = 'let go over a companion', OVER_TOP = 'let go over the top of the screen', FLIES = 'it flies the way it was flung', HITS = 'thrown at a companion', NO_SNOW = 'when the snow is switched off';
+const BALLS = [TAKES, FALLS, RIGHT_BESIDE, ACROSS, OVER_ONE, OVER_TOP, FLIES, HITS, NO_SNOW];
+test('a snowball: every check says what became of it, and the next click on the window behind arrives', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await snowing([], system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    assert.match(said(COMES), /^offered at 768,755 after \d+ s$/);
+    assert.match(said(TAKES), /^at 768,755, where by the log a part of snowball is there, it went to snowball$/);
+    assert.match(said(FALLS), /^48 px down$/);
+    assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
+    assert.match(said(ACROSS), /it went to the window behind \(1 down, 1 up\)$/);
+    assert.match(said(FLIES), /^flung left and up, it left with -\d+,-\d+ px a second, \d° off, and got \d{3} px further; then it was gone$/);
+    assert.match(said(HITS), /^bit turned by 0\.2$/);
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 90, 'it takes less than a minute and a half');
+  }
+});
+
+test('each thing that can go wrong with a snowball fails its own check, and no other', async () => {
+  for (const [wrong, name, why, ...open] of [
+    ['no ball ever comes', COMES, /^there was none within 90 s$/],
+    ['a ball hangs in the air', TAKES, /^the ball comes to an end: after 10 s it is flying at 768,755$/, ...BALLS.slice(1)],
+    ['a click beside a ball is taken', RIGHT_BESIDE, /a part of snowball is there, it went to snowball$/],
+    ['a ball takes a press that began elsewhere', ACROSS, /it went to the window behind \(1 down, 0 up\) and snowball$/],
+    ['a ball sticks to the pointer at the top', OVER_TOP, /^the ball leaves the hand: after 3 s it is still in it$/, FLIES, HITS, NO_SNOW],
+    ['a ball flies through everybody', HITS, /^it went through bit, and is gone at/],
+    ['nobody minds a hit', HITS, /^it hit bit, which only turned by 0\.01/],
+    ['a ball stays in the hand without snow', NO_SNOW, /^the snow is switched off: after 3 s the ball is inHand$/],
+    ['the window gets the end of a press on a ball', NO_SNOW, /it went to the window behind \(0 down, 1 up\) and snowball$/],
+  ]) {
+    const r = await snowing(wrong);
+    only(r.failed, name);
+    assert.match(r.failed[0].detail, why, wrong);
+    only(r.open, ...open);
+    assert.ok(r.results.reduce((sum, x) => sum + x.seconds, 0) < 180, `${wrong}: it takes less than three minutes`);
+  }
+});
+
+test('what goes wrong with every ball, or after it, fails wherever it matters', async () => {
+  const both = await snowing('a press on a ball goes to both');
+  only(both.failed, TAKES, FALLS, OVER_ONE, OVER_TOP, FLIES, HITS, NO_SNOW);
+  for (const { detail } of both.failed) assert.match(detail, /it went to the window behind \(1 down, \d up\) and snowball$/);
+  const drops = await snowing('a throw is a drop');
+  only(drops.failed, FLIES, HITS);
+  assert.match(drops.failed[0].detail, /^swung 224 px in \d+ ms and let go, it was dropped, not thrown$/);
+  const wrongWay = await snowing('a ball flies the wrong way');
+  only(wrongWay.failed, FLIES);
+  assert.match(wrongWay.failed[0].detail, /127° off, and got 0 px further$/);
+  only(wrongWay.open, HITS);
+  assert.match(wrongWay.open[0].detail, /^it flew past bit 3 times$/);
+  const stops = await snowing('clicks stop after a throw');
+  only(stops.failed, FLIES, HITS, NO_SNOW);
+  for (const { detail } of stops.failed) assert.match(detail, /But of the next click: at \d+,671, where .*, it went to the app's window, which had nobody there$/);
+});
+
+test('without another ball, or with a pointer that can not be moved, the rest is not tested', async () => {
+  const one = await snowing('only one ball ever comes');
+  only(one.failed);
+  only(one.open, FLIES, HITS, NO_SNOW);
+  assert.match(one.open[0].detail, /^nobody made another ball within 40 s; the last one is gone$/);
+  const stuck = await snowing('the pointer can not be moved');
+  only(stuck.failed);
+  only(stuck.open, COMES);
+});
+
 // ---------- the settings window while nobody can see it ----------
 const unseen = (wrong, system) => run([].concat(wrong), { only: ['unseen'], system });
 const TRAY = 'opened from the tray while it is', NAME = 'saved in time when it closes while it is', OVER = 'when that window goes', REFUSED = 'what can not be saved when the settings window closes while it is';

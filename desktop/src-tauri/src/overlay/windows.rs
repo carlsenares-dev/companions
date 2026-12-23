@@ -27,11 +27,13 @@ use serde_json::{json, Value};
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2Controller3, ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
-    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
 };
+use webview2_com::ProcessFailedEventHandler;
 use ::windows::core::Interface;
 
-use super::{Pointer, Rect};
+use super::{buttons, Pointer, Rect};
 
 const CLICK_THROUGH: u32 = WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
 const SUBCLASS_ID: usize = 0xC0_4E;
@@ -174,6 +176,34 @@ pub fn memory_low(window: &WebviewWindow, low: bool) {
                     let _ = webview.SetMemoryUsageTargetLevel(level);
                 }
             }
+        }
+    });
+}
+
+/// Tells `ended` when the process of the window's page ended, and loads the page again if that says so. (macOS: `lib.rs`.) With the
+/// whole browser gone the webview can't load anything any more: then the page is only lost, until the app starts anew.
+pub fn watch_page(window: &WebviewWindow, ended: impl Fn(&WebviewWindow) -> bool + 'static + Send) {
+    let of = window.clone();
+    let _ = window.with_webview(move |webview| {
+        let handler = ProcessFailedEventHandler::create(Box::new(move |core, args| {
+            let mut kind = Default::default();
+            // SAFETY: COM calls on the webview's own (main) thread, inside its event, with what the event brought.
+            unsafe {
+                if let Some(args) = args {
+                    args.ProcessFailedKind(&mut kind)?;
+                }
+                let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+                let again = (gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED) && ended(&of);
+                match core {
+                    Some(core) if gone && again => core.Reload(),
+                    _ => Ok(()),
+                }
+            }
+        }));
+        let mut token = 0;
+        // SAFETY: as above, with its live controller.
+        unsafe {
+            let _ = webview.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token));
         }
     });
 }
@@ -363,10 +393,8 @@ pub fn should_raise(native: &Native, active: u64, area: Rect, taskbars: &[u64]) 
     }
 }
 
-fn buttons_down() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
-        .iter()
-        .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0)
+fn buttons_down() -> u8 {
+    buttons([VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].map(|vk| unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16 & 0x8000 != 0))
 }
 
 fn cursor() -> Option<(i32, i32)> {
@@ -375,10 +403,10 @@ fn cursor() -> Option<(i32, i32)> {
     Some((pt.x, pt.y))
 }
 
-/// The cursor in physical pixels (the app is per-monitor DPI aware) and the button state.
+/// The cursor in physical pixels (the app is per-monitor DPI aware) and the buttons that are down.
 pub fn pointer() -> Option<Pointer> {
     let (x, y) = cursor()?;
-    Some(Pointer { x, y, pressed: buttons_down() })
+    Some(Pointer { x, y, buttons: buttons_down() })
 }
 
 // ---------- measurements ----------
