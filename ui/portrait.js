@@ -189,8 +189,8 @@ export const smallPicture = (me, size) => lazyPicture([me.design, me.look, setti
 function paintInto(canvas, sp) {
   const k = fitScale([sp], canvas.width, canvas.height, 3);
   const ctx = canvas.getContext('2d');
+  canvas.width = canvas.width;                               // (empties it, and what is set on it is really set: lost.js)
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const w = sp.w * k, h = sp.h * k;
   ctx.drawImage(sp.canvas, Math.round((canvas.width - w) / 2), canvas.height - h, w, h);
 }

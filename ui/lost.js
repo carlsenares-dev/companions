@@ -1,6 +1,8 @@
 // Browsers draw canvases in a process of its own. When that ends (the system needed its memory, or it didn't answer any more),
 // WebKit starts another one, but every canvas is empty from then on, on the page too, and nobody is told. Drawing works
-// again at once, so what was drawn once and stays has to be drawn again:
+// again at once, so what was drawn once and stays has to be drawn again. On a canvas that is there already: give it its size
+// again first. The new process knows nothing of what was set on it (no smoothing, a color), and WebKit doesn't say it again
+// when it's set to what it was.
 //
 //   const unheard = whenLost(draw)     draw() is called then, until unheard()
 //   losses()                           how often it happened so far: whoever keeps canvases throws them away when it's another number
@@ -41,7 +43,7 @@ export function lost(wait = 0) {
   }, wait);
 }
 export function whenLost(draw) {
-  if (!heard.size) { look(); listen('addEventListener'); }
+  if (!heard.size) listen('addEventListener');
   heard.add(draw);
   return () => { if (heard.delete(draw) && !heard.size) listen('removeEventListener'); };
 }

@@ -118,7 +118,7 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     draw();
     placeAll();
   }
-  const unheard = whenLost(() => { shown = shown.map(() => undefined); if (drawing) draw(); });
+  const unheard = whenLost(() => { canvas.width = 0; fit(); });
   const sizing = new ResizeObserver(fit);
   sizing.observe(place);
   // Moved to a screen with other pixels, or zoomed: a new question each time, because it asks for one value.

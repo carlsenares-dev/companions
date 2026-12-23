@@ -32,7 +32,7 @@ function apart(a, b) {
   for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2, 3].some(k => Math.abs(a.data[i + k] - b.data[i + k]) > 40)) n++;
   return 400 * n / a.data.length;
 }
-const same = (a, b) => apart(a, b) < 3;
+const same = (a, b) => apart(a, b) < 3;                      // (a candle flickers)
 const inSight = el => { const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2; return b.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && el.checkVisibility() && el.closest('button, .portrait, .brand, .ed-paper')?.contains(document.elementFromPoint(x, y)); };
 const pictures = () => [...menu.querySelectorAll('canvas')].filter(inSight).map(look);
 const all = () => { const seen = pictures(); return seen.length > 0 && seen.every(Boolean); };
