@@ -152,7 +152,7 @@ function drawFlake(to, s, k, sway, twinkle) {
 
 // ---------- in the snow ----------
 const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how it is on a surface to play there; what is left between two that fight (its pixels)
-const standsInIt = me => UPRIGHT.has(me.anchor?.rest) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
+export const standsInIt = me => UPRIGHT.has(me.anchor?.rest) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
 
 // Who would have a snowball fight with it: the nearest one free that stands in the snow on the same surface, not right beside it.
 const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && sameSurface(me, o) && standsInIt(o)

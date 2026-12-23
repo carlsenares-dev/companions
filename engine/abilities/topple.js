@@ -23,9 +23,9 @@ function lean(me, a) {
 }
 
 // Over it goes to `dir` (1 right, -1 left): slowly at first, then all at once, with a thump and a
-// small bounce. `down`: how far it turns.
-export async function tipOver(g, dir, ms = 420, down = lying(g.me)) {
-  const me = g.me, p = me.pose, s = me.s;
+// small bounce.
+export async function tipOver(g, dir, ms = 420) {
+  const me = g.me, p = me.pose, s = me.s, down = lying(me);
   p.eyes = 'wide';
   Object.assign(p, { armL: 'up', armR: 'up' });
   await animate(ms * down / (Math.PI / 2), g, t => lean(me, dir * down * t * t * t));

@@ -60,11 +60,11 @@ function onHead(me) {
   return q ? { x: Math.abs(q.x - me.x) < me.s ? me.x : q.x, y: q.y + me.s } : topOf(me);
 }
 
-const handless = me => armsKind((me.look?.design || me.design).body) === 'none';
+export const handless = me => armsKind((me.look?.design || me.design).body) === 'none';
 
 // Snow without hands: on its `side` (1 right, -1 left) it pushes some together beside its feet, a nudge at a time,
 // till it's a ball. That ball, lying there.
-async function nudge(g, side) {
+export async function nudge(g, side) {
   const me = g.me, p = me.pose, s = me.s, x = me.x + side * (me.shape.bw / 2 + 1) * s, y = me.y - 1.5 * s;
   let ball = null;
   setShape(me, 'normal', 'front');
