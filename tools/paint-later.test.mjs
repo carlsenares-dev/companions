@@ -247,8 +247,9 @@ test('the script holds none of it, nor what only the menu uses, and the menu and
   const [its, ...more] = holding('engine/paint.js');
   assert.deepEqual([its === 'c.js', more], [false, []]);
   assert.deepEqual(files.filter(file => !file.includes('/shared-') && reaches(file, its)).map(file => file.replace(/-[A-Z0-9]{8}\.js$/, '')).sort(), ['companions/menu', 'companions/paint']);
+  // (What a page needs for companions it brings itself is built apart from all the rest: web/build.mjs.)
   for (const module of ['engine/plans.js', 'engine/maincolors.js', 'ui/portrait.js', 'ui/content.js']) {
-    const [where, ...others] = holding(module);
+    const [where, ...others] = holding(module).filter(file => !file.startsWith('companions/made-'));
     assert.deepEqual([where === 'c.js', others], [false, []], module);
   }
   // What the engine and the runtime take from it, the stand-in has.

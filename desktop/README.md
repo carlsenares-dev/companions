@@ -1051,7 +1051,7 @@ Environment variables, all off by default:
   frames drawn at each rate and why, as JSON lines, and gives each page a `window.__companions`
   handle for tests over the DevTools protocol; `freeze`
   keeps the companions in place; `awake` reports no idle time, so they never nap (tests without
-  input); `away` reports an hour of idle time, so they nap as if nobody were there;
+  input), but not that somebody works; `away` reports an hour of idle time, so they nap as if nobody were there;
   `behind` is for tests on a computer in use: nothing comes to the front or takes the keyboard, the
   settings window opens behind all others, and the app asks no question (the companions still show);
   `measure`, with `log`, times every frame (`app/timing.js`): every 2 s a `{"kind":"timing"}` says when each

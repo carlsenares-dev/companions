@@ -50,7 +50,8 @@ function show(sheet) {
 async function compareWithSaved(sheet) {
   const res = await fetch(`../gallery/${sheet.file}`, { cache: 'no-store' });
   if (!res.ok) return 'new';
-  const saved = await createImageBitmap(await res.blob());
+  const blob = await res.blob();
+  const saved = await createImageBitmap(blob).catch(e => { throw new Error(`gallery/${sheet.file} (${blob.size} bytes, ${blob.type}): ${e.message}`); });
   const { width: w, height: h } = sheet.canvas;
   if (saved.width !== w || saved.height !== h) { saved.close(); return 'changed'; }
   const copy = new OffscreenCanvas(w, h).getContext('2d');

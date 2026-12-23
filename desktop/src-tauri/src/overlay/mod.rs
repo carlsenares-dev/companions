@@ -281,6 +281,12 @@ pub struct Moment {
     pub asleep: bool,
 }
 
+/// Whether somebody pressed a key or a button in the last second, as far as `idle` (the computer's own time since any
+/// input) and the cursor's rest (`still`) tell. Not by what `awake` tells the pages: that would be somebody typing all day.
+fn pressed_somewhere(idle: u64, still: Duration) -> bool {
+    idle < 1000 && still > Duration::from_millis(1100)
+}
+
 /// How often spots inside apps are looked for: never while nobody is on screen or everything
 /// is paused (the tray, a locked screen, sleep, the display off), less often on battery.
 fn apps_pace(nobody: bool, paused: bool, mode: PowerMode) -> AppsPace {
@@ -1153,7 +1159,7 @@ impl Overlays {
         let split = self.shared.config.split_now();
         let (split_changed, memory) = {
             let mut st = self.shared.lock();
-            let active = ms < 1000 && st.moved_at.elapsed() > Duration::from_millis(1100);
+            let active = !self.shared.config.away && pressed_somewhere(crate::system::idle_ms(), st.moved_at.elapsed());
             let now = Instant::now();
             if let Some(age) = typed {
                 st.work.typed(Duration::from_millis(age), now);
@@ -1781,6 +1787,14 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_somewhere_is_input_that_no_move_of_the_cursor_explains() {
+        let still = Duration::from_secs(5);
+        assert!(pressed_somewhere(300, still));
+        assert!(!pressed_somewhere(300, Duration::from_millis(300)), "that was the cursor");
+        assert!(!pressed_somewhere(5000, still), "nobody is there");
+    }
 
     #[test]
     fn a_quitting_app_writes_its_log_to_the_end() {
