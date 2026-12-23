@@ -299,7 +299,7 @@ const rules = String.raw`
   & .ed-plus { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--page); border-radius: 0; }
   & .ed-asks > .seg, & .ed-asks > .ed-count { display: none; }
   & .ed-palette { padding: 2px 0 0; }
-  & .ed-plays { padding: 1px 6px; }
+  & .ed-plays { padding: 1px 6px; } & .ed-plays .btn { gap: 5px; padding: 0 7px 0 5px; }
   & .ed-tabs { padding: 0 6px; } & .ed-tab { height: var(--ctl); }
   & .ed-about { gap: 6px; padding: 8px 12px; }
   & .ed-moves { gap: 0; padding: 6px; }
@@ -322,6 +322,13 @@ const rules = String.raw`
 @container editor (max-width: 759px) and (min-width: 700px) { & .ed-arrows ~ .ed-count { display: none; } }
 /* too low for the smallest squares of a large grid: its column scrolls */
 @container editor (min-width: 700px) and (max-height: 455px) { & .ed-body { --stage-high: 100px; } & .ed-work { margin: -4px; padding: 4px; overflow: auto; } }
+/* its animations show at least a whole line of them, also in wide letters: before the list, the preview gets lower */
+@container editor (min-width: 700px) and (min-height: 456px) {
+  &.ed-animated .ed-tabbed { flex-shrink: 9999; min-height: 186px; }
+  &.ed-animated .ed-preview { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  &.ed-animated .ed-preview > * { flex: none; }
+  &.ed-animated .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
+}
 /* narrow: one under the other */
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }

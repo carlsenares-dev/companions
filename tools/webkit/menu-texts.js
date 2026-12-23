@@ -135,8 +135,9 @@ function look(root) {
     return rows.length;
   };
   // (An unfinished one says so under its name, and has no picture when it's from a newer version. What a drawing can begin
-  // with is a card with a name and a sentence under it, both as long as they are: two lines each.)
-  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button, .ed-kind, .ed-from)', 2], ['.foe, .ed-kind, .ed-from', 4], ['.unready:not(.locked) button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
+  // with is a card with a name and a sentence under it, both as long as they are: two lines each. A question about a file
+  // has a button with the name of the one it's about.)
+  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button, .answer button, .ed-kind, .ed-from)', 2], ['.foe, .ed-kind, .ed-from', 4], ['.unready:not(.locked) button, .answer button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
     const lines = node.getClientRects().length ? linesOf(node) : 0;
     if (lines > most) add('lines', plain(node.textContent), `takes ${lines} lines, not ${most}`);
   }
