@@ -18,6 +18,7 @@ class Canvas {
   get width() { return this.w; } set width(v) { this.w = v; this.redrawn++; }
   get height() { return this.h; } set height(v) { this.h = v; }
   getContext() { return this.ctx; }
+  addEventListener() {}
 }
 globalThis.document ??= { createElement: () => new Canvas() };
 globalThis.window ??= { devicePixelRatio: 1 };
