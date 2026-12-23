@@ -76,14 +76,12 @@ function took(answer, kind, fileId = id) {
   assert.equal(answer.same, undefined);
 }
 
-function asked(answer, ask, kind, name, was, on, fileId = id) {
+function asked(answer, ask, kind, name, was, fileId = id) {
   assert.equal(answer.ask, ask, JSON.stringify(answer));
   assert.equal(answer.id, fileId);
   assert.equal(answer.kind, kind);
   assert.equal(answer.name, name);
   assert.deepEqual(answer.was, was);
-  assert.ok(Number.isInteger(answer.on) && answer.on >= 0);
-  if (on !== undefined) assert.equal(answer.on, on);
 }
 
 function pad(text, size) {
@@ -275,7 +273,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     assert.deepEqual(world.ids(), []);
   });
 
-  test(`${hostName}: a collision asks before writing, and Replace uses exactly the offered revision`, async () => {
+  test(`${hostName}: a collision asks before writing, and a file with the id of something that is here never changes that`, async () => {
     const writes = [];
     const world = makeWorld({ wrote: (...args) => writes.push(args) });
     const first = await world.open();
@@ -286,34 +284,35 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     took(await first.made.takeIn(old), skin);
     await settle(world);
     const before = first.asked.length;
-    const question = await first.made.takeIn(incoming);
-    asked(question, 'replace', companion, 'Incoming', { kind: skin, name: 'Original' }, first.files.rev(id));
+    for (const options of [undefined, {}, { how: 'replace', on: first.files.rev(id) }]) {
+      asked(await first.made.takeIn(incoming, options), 'both', companion, 'Incoming', { kind: skin, name: 'Original' });
+    }
     assert.equal(first.asked.length, before);
     assert.equal(world.text(id), old);
     assert.equal(writes.length, 1);
 
-    const otherQuestion = await second.made.takeIn(middle);
-    took(await second.made.takeIn(middle, { how: 'replace', on: otherQuestion.on }), animation);
-    refused(await first.made.takeIn(incoming, { how: 'replace', on: question.on }), 'changed');
-    assert.equal(world.text(id), middle);
+    await second.files.save(id, middle, second.files.rev(id));
+    asked(await first.made.takeIn(incoming), 'both', companion, 'Incoming', { kind: animation, name: 'Other window' });
     assert.equal(writes.length, 2);
-    const fresh = await first.made.takeIn(incoming);
-    asked(fresh, 'replace', companion, 'Incoming', { kind: animation, name: 'Other window' }, second.files.rev(id));
-    took(await first.made.takeIn(incoming, { how: 'replace', on: fresh.on }), companion);
-    assert.equal(world.text(id), incoming);
-    assert.equal(first.isOn(id), true);
-    await settle(world);
-    assert.equal(second.nameOf(id), 'Incoming');
-    assert.deepEqual(second.files.of(absent).animations, []);
+    const beside = await first.made.takeIn(incoming, { how: 'both' });
+    took(beside, companion, beside.id);
+    assert.notEqual(beside.id, id);
+    assert.equal(world.text(id), middle);
+    assert.equal(first.isOn(beside.id), true);
+    await settle(world, [id, beside.id]);
+    assert.equal(second.nameOf(beside.id), 'Incoming');
+    assert.equal(second.files.of(absent).animations[0].text, middle);
     assert.equal(writes.length, 3);
 
-    await first.made.setOnScreen(id, false);
-    const replacement = encoded(companion, id, 'Replacement');
-    const latest = await first.made.takeIn(replacement);
-    assert.equal(first.isOn(id), false);
-    took(await first.made.takeIn(replacement, { how: 'replace', on: latest.on }), companion);
-    assert.equal(first.isOn(id), true);
-    assert.equal(world.text(id), replacement);
+    const mine = world.text(beside.id);
+    await first.made.setOnScreen(beside.id, false);
+    const another = encoded(companion, beside.id, 'Another');
+    asked(await first.made.takeIn(another), 'replace', companion, 'Another', { kind: companion, name: 'Incoming' }, beside.id);
+    const third = await first.made.takeIn(another, { how: 'both' });
+    took(third, companion, third.id);
+    assert.equal(first.isOn(third.id), true);
+    assert.equal(first.isOn(beside.id), false);
+    assert.equal(world.text(beside.id), mine);
   });
 
   for (const kind of [companion, skin, animation]) {
@@ -331,7 +330,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
       let incoming = JSON.stringify(incomingFile, null, 2).replace(`"${part}": {`, `"${part}": {\r\n    "i\\u0064" : "my-00000000000\\u0031",`);
       incoming = '\t' + incoming.replace('"version": 1', '"version": 1e0') + '\r\n';
       const question = await page.made.takeIn(incoming);
-      asked(question, 'replace', kind, id, { kind: skin, name: 'Original' });
+      asked(question, 'both', kind, id, { kind: skin, name: 'Original' });
       assert.deepEqual(store(world), new Map([[id, old]]));
       const answer = await page.made.takeIn(incoming, { how: 'both' });
       assert.match(answer.id ?? '', /^my-[a-z0-9]{12}$/);
@@ -344,15 +343,13 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     });
   }
 
-  test(`${hostName}: a locked collision only offers Keep both and refuses a forced Replace`, async () => {
+  test(`${hostName}: a locked collision only offers Keep both`, async () => {
     const world = makeWorld();
     const page = await world.open();
     const old = withUnknown(skin);
     const incoming = encoded(animation, id, 'Incoming');
     await page.made.takeIn(old);
-    const question = await page.made.takeIn(incoming);
-    asked(question, 'both', animation, 'Incoming', { kind: skin, name: 'Original' }, page.files.rev(id));
-    refused(await page.made.takeIn(incoming, { how: 'replace', on: question.on }), 'newer');
+    asked(await page.made.takeIn(incoming), 'newer', animation, 'Incoming', { kind: skin, name: 'Original' });
     assert.deepEqual(store(world), new Map([[id, old]]));
     const both = await page.made.takeIn(incoming, { how: 'both' });
     took(both, animation, both.id);
@@ -368,7 +365,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
       world.write(id, old);
       const incoming = encoded(skin, id, 'Incoming');
       const question = await page.made.takeIn(incoming);
-      asked(question, 'both', skin, 'Incoming', null);
+      asked(question, 'newer', skin, 'Incoming', null);
       assert.deepEqual(store(world), new Map([[id, old]]));
       const answer = await page.made.takeIn(incoming, { how: 'both' });
       took(answer, skin, answer.id);
@@ -389,7 +386,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     assert.equal(writes.length, 1);
     assert.equal(world.text(id), text);
     const spaced = await page.made.takeIn(text + '\n');
-    asked(spaced, 'replace', skin, 'Original', { kind: skin, name: 'Original' }, page.files.rev(id));
+    asked(spaced, 'both', skin, 'Original', { kind: skin, name: 'Original' });
     assert.equal(writes.length, 1);
     assert.equal(world.text(id), text);
   });
@@ -412,7 +409,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
       }
       const answer = await pending;
       if (identical) assert.deepEqual(answer, { id, kind: skin, same: true });
-      else asked(answer, 'replace', skin, 'Loser', { kind: skin, name: 'Winner' }, second.files.rev(id));
+      else asked(answer, 'both', skin, 'Loser', { kind: skin, name: 'Winner' });
       assert.deepEqual(store(world), new Map([[id, winner]]));
       await settle(world);
       assert.equal(first.files.file(id).text, winner);
@@ -446,11 +443,8 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
       refused(await page.made.takeIn(encoded(kind, idFor(limit + 1))), 'too-many');
       assert.deepEqual(await page.made.takeIn(expected.get(id)), { id, kind, same: true });
       const replacement = encoded(kind, id, 'At capacity');
-      const question = await page.made.takeIn(replacement);
-      asked(question, 'replace', kind, 'At capacity', { kind, name: 'Original' });
+      asked(await page.made.takeIn(replacement), kind === companion ? 'replace' : 'both', kind, 'At capacity', { kind, name: 'Original' });
       refused(await page.made.takeIn(replacement, { how: 'both' }), 'too-many');
-      took(await page.made.takeIn(replacement, { how: 'replace', on: question.on }), kind);
-      expected.set(id, replacement);
       const nextKind = kind === skin ? animation : skin;
       const next = encoded(nextKind, idFor(limit + 1));
       took(await page.made.takeIn(next), nextKind, idFor(limit + 1));
@@ -568,7 +562,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     const earlier = await first.made.remove(id);
     assert.ok(earlier.rev > 0, JSON.stringify(earlier));
     const laterText = encoded(companion, id, 'After deletion');
-    took(await first.made.takeIn(laterText), companion);
+    await first.files.save(id, laterText, earlier.rev);
     const later = await first.made.remove(id);
     assert.ok(later.rev > earlier.rev, JSON.stringify(later));
     await assert.rejects(first.files.restore(id, earlier.rev), { code: 'changed' });
@@ -670,7 +664,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
   });
 }
 
-test('browser: after reported damage, Replace saves only after the answer', async () => {
+test('browser: after reported damage, the file comes in beside it and the damaged one stays', async () => {
   const world = tabs();
   const first = await world.open();
   const second = await world.open();
@@ -678,13 +672,14 @@ test('browser: after reported damage, Replace saves only after the answer', asyn
   world.write(id, damaged);
   await settle(world);
   const incoming = encoded(skin, id, 'Incoming');
-  const question = await second.made.takeIn(incoming);
-  asked(question, 'replace', skin, 'Incoming', { kind: companion, name: 'Original' }, second.files.rev(id));
+  asked(await second.made.takeIn(incoming), 'newer', skin, 'Incoming', { kind: companion, name: 'Original' });
   assert.equal(world.text(id), damaged);
-  took(await second.made.takeIn(incoming, { how: 'replace', on: question.on }), skin);
-  await settle(world);
-  assert.equal(world.text(id), incoming);
-  assert.equal(first.nameOf(id), undefined);
+  const beside = await second.made.takeIn(incoming, { how: 'both' });
+  took(beside, skin, beside.id);
+  await settle(world, [id, beside.id]);
+  assert.equal(world.text(beside.id), incoming.replace(`"id":"${id}"`, `"id":"${beside.id}"`));
+  assert.equal(world.text(id), damaged);
+  assert.equal(first.nameOf(id), 'Original');
 });
 
 test('browser: an unusable skin has the place of an animation: both can be kept, and nothing is written over', async () => {
@@ -692,11 +687,7 @@ test('browser: an unusable skin has the place of an animation: both can be kept,
   world.write(id, refusedSkin);
   const page = await world.open();
   const incoming = encoded(animation, id, 'Incoming');
-  const question = await page.made.takeIn(incoming);
-  assert.equal(question.ask, 'both');
-  assert.equal(question.id, id);
-  assert.equal(question.on, page.files.rev(id));
-  refused(await page.made.takeIn(incoming, { how: 'replace', on: question.on }), 'newer');
+  asked(await page.made.takeIn(incoming), 'newer', animation, 'Incoming', null);
   assert.equal(world.text(id), refusedSkin);
   const answer = await page.made.takeIn(incoming, { how: 'both' });
   assert.notEqual(answer.id, id);
@@ -749,7 +740,7 @@ for (const [label, later, problem] of [
     const incoming = encoded(animation, id, 'Incoming');
     const answer = await first.made.takeIn(incoming);
     if (problem === 'damaged') {
-      asked(answer, 'replace', animation, 'Incoming', { kind: companion, name: 'Original' }, first.files.rev(id));
+      asked(answer, 'newer', animation, 'Incoming', { kind: companion, name: 'Original' });
       assert.equal(world.text(id), later);
       assert.equal((await first.made.change(id, { name: 'Repair' })).id, id);
       assert.equal(JSON.parse(world.text(id)).design.name, 'Repair');
@@ -775,9 +766,7 @@ test('browser: damaging a previously locked file preserves its lock and its disp
   assert.equal(page.files.kept(id).locked, true);
   refused(await page.made.change(id, { name: 'Do not repair' }), 'newer');
   const incoming = encoded(companion, id, 'Incoming');
-  const question = await page.made.takeIn(incoming);
-  asked(question, 'both', companion, 'Incoming', { kind: companion, name: 'Original' }, page.files.rev(id));
-  refused(await page.made.takeIn(incoming, { how: 'replace', on: question.on }), 'newer');
+  asked(await page.made.takeIn(incoming), 'newer', companion, 'Incoming', { kind: companion, name: 'Original' });
   assert.equal(world.text(id), damaged);
 });
 
@@ -825,6 +814,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     const kinds = [companion, skin, animation];
     const model = new Map();
     const deleted = new Map();
+    const everDeleted = new Set();
     const writes = [];
     let waits = [];
     const world = makeWorld({
@@ -860,13 +850,14 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
           });
         } else if (old && choice === 1) {
           intents.push({ page, fileId, old, text, how: 'save', run: () => page.files.save(fileId, text, on) });
+        } else if (model.size >= 90) {
+          continue;                          // (no kind may be full: that is another test)
         } else if (old && (choice === 2 || choice === 3)) {
           const question = await page.made.takeIn(text);
           const was = JSON.parse(old);
-          asked(question, 'replace', kind, name, { kind: was.format, name: was[partOf[was.format]].name }, on, fileId);
+          asked(question, was.format === companion ? 'replace' : 'both', kind, name, { kind: was.format, name: was[partOf[was.format]].name }, fileId);
           assert.equal(writes.length, 0, 'a question cannot change the store');
-          const how = choice === 2 || model.size >= 40 ? 'replace' : 'both';
-          intents.push({ page, fileId, old, text, how, run: () => page.made.takeIn(text, { how, on: question.on }) });
+          intents.push({ page, fileId, old, text, how: 'both', run: () => page.made.takeIn(text, { how: 'both' }) });
         } else {
           intents.push({ page, fileId, old, text, how: 'import', run: () => page.made.takeIn(text) });
         }
@@ -884,9 +875,10 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
         const result = results[index];
         assert.equal(result.status, 'fulfilled', context);
         assert.equal(before, model.get(fileId) ?? null, context);
-        if (intent.how === 'both') {
+        if (intent.how === 'both' || (intent.how === 'import' && fileId !== intent.fileId)) {
           assert.equal(before, null, context);
           assert.notEqual(fileId, intent.fileId, context);
+          if (intent.how === 'import') assert.ok(everDeleted.has(intent.fileId), context);
           assert.equal(result.value.id, fileId, context);
           assert.equal(after, intent.text.replace(`"id": "${intent.fileId}"`, `"id": "${fileId}"`), context);
         } else {
@@ -896,15 +888,15 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
             assert.equal(after, null, context);
             assert.ok(Number.isInteger(result.value), context);
             deleted.set(fileId, { page, text: before, rev: result.value });
+            everDeleted.add(fileId);
           } else {
-            if (intent.how === 'import') assert.equal(before, null, context);
+            if (intent.how === 'import') assert.ok(before === null && !deleted.has(fileId), `${context}: a file cannot hide what was deleted`);
             assert.equal(after, intent.text, context);
           }
         }
         if (after === null) model.delete(fileId);
         else {
           model.set(fileId, after);
-          // A fresh file can have an older deletion behind it, but Undo now needs a fresh deletion.
           deleted.delete(fileId);
         }
         matched.add(index);
@@ -918,14 +910,14 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
         } else if (typeof result.value === 'number' || (result.value?.id && !result.value.ask && !result.value.same)) {
           assert.ok(matched.has(index), `${context}: success without a write`);
         } else {
-          assert.ok(result.value?.refused?.code === 'changed' || (how === 'import' && result.value?.ask === 'replace'),
+          assert.ok(result.value?.refused?.code === 'changed' || (how === 'import' && ['replace', 'both'].includes(result.value?.ask)),
             `${context}: ${fileId} ${JSON.stringify(result.value)}`);
         }
       }
       assert.deepEqual(store(world), model, context);
     }
     if (!process.env.TAKE_IN_SEED && steps === 200) {
-      assert.deepEqual([...successes].sort(), ['both', 'delete', 'import', 'replace', 'save', 'undo']);
+      assert.deepEqual([...successes].sort(), ['both', 'delete', 'import', 'save', 'undo']);
     }
 
     await settle(world, [...ids, ...model.keys()]);
@@ -948,6 +940,10 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     }
     for (const fileId of new Set([...ids, ...model.keys()])) {
       assert.equal(pages[0].files.rev(fileId), pages[1].files.rev(fileId), replay);
+    }
+    for (const [fileId, { page, text, rev }] of deleted) {
+      await page.files.restore(fileId, rev);
+      assert.equal(world.text(fileId), text, `${replay}: whatever was deleted can still come back`);
     }
   });
 }

@@ -14,9 +14,9 @@ const id = n => `my-${String(n).padStart(12, '0')}`;
 function browser({ room = Infinity } = {}) {
   const values = new Map(), tabs = [];
   const size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
-  let line = Promise.resolve();
-  const locks = { request(name, job) { const answer = line.then(job); line = answer.catch(() => {}); return answer; } };
-  function tab() {
+  const lines = new Map(), written = [], how = { blocked: false };   // (blocked: whatever is written is refused for want of room)
+  const locks = { request(name, job) { const answer = (lines.get(name) ?? Promise.resolve()).then(job); lines.set(name, answer.catch(() => {})); return answer; } };
+  function tab({ asleep = false } = {}) {                      // (asleep: it hears of no change in another one)
     const page = new EventTarget(), heard = [], screen = [];
     const others = (key, newValue) => { for (const one of tabs) if (one !== page) one.dispatchEvent(Object.assign(new Event('storage'), { key, newValue, storageArea: one.storage })); };
     const storage = page.storage = {
@@ -24,19 +24,20 @@ function browser({ room = Infinity } = {}) {
       key: i => [...values.keys()][i] ?? null,
       getItem: key => values.get(key) ?? null,
       setItem(key, value) {
-        if (size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        if (how.blocked || size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
         values.set(key, value);
+        written.push(key);
         others(key, value);
       },
       removeItem(key) { if (values.delete(key)) others(key, null); },
       clear() { values.clear(); others(null, null); },
     };
-    tabs.push(page);
+    if (!asleep) tabs.push(page);
     const kept = createKept({ storage, page, locks, setOnScreen: (one, on) => screen.push([one, on]) });
     kept.subscribe(change => heard.push(change));
     return { kept, storage, heard, screen };
   }
-  return { tab, values };
+  return { tab, values, written, lines, how, room: n => { room = n; } };
 }
 const createHere = () => ({ kept: createKept({ setOnScreen() {} }) });   // (without a storage: a browser's is full long before)
 const all = async ({ kept }) => Object.fromEntries((await kept.list()).files.map(f => [f.id, f.text]));
@@ -67,8 +68,7 @@ test('a change in one tab shows in the others, once', async () => {
   assert.deepEqual([await all(one), await all(other)], [{}, {}]);
   const said = [change(1, 1, 'one'), change(1, 2, 'two'), change(1, 3, null)];
   assert.deepEqual([one.heard, other.heard], [said, said]);
-  await assert.rejects(other.kept.restore(id(1), 3), { code: 'not-found' });   // only where it was deleted
-  await one.kept.restore(id(1), 3);
+  await other.kept.restore(id(1), 3);                          // (from there too)
   assert.deepEqual(await all(other), { [id(1)]: 'two' }, 'as it was last');
 });
 
@@ -86,8 +86,92 @@ test('two tabs that change the same one: the later save is refused, and what is 
   await other.kept.save(id(1), 'anew', 3);
   await other.kept.remove(id(1), 4);
   await assert.rejects(one.kept.restore(id(1), 3), { code: 'changed', now: change(1, 5, null) });
-  await assert.rejects(one.kept.restore(id(1), 5), { code: 'not-found' });
-  assert.equal((await other.kept.restore(id(1), 5)).text, 'anew');
+  assert.equal((await one.kept.restore(id(1), 5)).text, 'anew');
+});
+
+test('what was deleted can be brought back after the page was loaded again, once', async () => {
+  const { tab, values } = browser(), first = tab();
+  await first.kept.save(id(1), 'one\nand two', 0);
+  await first.kept.drafts.save(id(1), draft('One'), 0);
+  await first.kept.remove(id(1), 1);
+  await first.kept.drafts.remove(id(1), 1);
+  const second = tab(), [listed] = (await second.kept.drafts.deleted()).all;
+  assert.deepEqual([listed.id, listed.rev, listed.text], [id(1), 2, draft('One')]);
+  assert.deepEqual(await second.kept.list(), { rev: 2, files: [] });
+  assert.deepEqual(await second.kept.restore(id(1), 2), change(1, 3, 'one\nand two'));
+  assert.equal((await second.kept.drafts.restore(id(1), 2)).text, draft('One'));
+  assert.equal(values.get('made.' + id(1)), '3 one\nand two', 'nothing of the deletion is left');
+  await assert.rejects(tab().kept.restore(id(1), 3), { code: 'not-found' });
+});
+
+test('a delete and an undo are one write each, so a page that goes away between two loses nothing; and both kinds wait for each other', async () => {
+  const { tab, written, lines } = browser(), { kept } = tab();
+  await kept.save(id(1), 'one', 0);
+  await kept.drafts.save(id(1), draft('One'), 0);
+  written.length = 0;
+  await kept.remove(id(1), 1);
+  await kept.drafts.remove(id(1), 1);
+  await kept.restore(id(1), 2);
+  await kept.drafts.restore(id(1), 2);
+  assert.deepEqual(written, ['made.', 'draft.', 'made.', 'draft.'].map(kind => kind + id(1)));
+  assert.equal(lines.size, 1, 'one lock: a save of one kind can take the text of a deleted one of the other');
+});
+
+test('cleared, and the numbers begin again: what comes back is what is there, not what another tab remembers', async () => {
+  const { tab, values } = browser(), { drafts } = tab({ asleep: true }).kept;
+  await drafts.save(id(1), draft('Long ago'), 0);
+  await drafts.remove(id(1), 1);
+  values.clear();
+  const other = tab().kept.drafts;
+  await other.save(id(1), draft('New'), 0);
+  await other.remove(id(1), 1);
+  assert.deepEqual((await drafts.deleted()).all.map(({ rev, text }) => [rev, text]), [[2, draft('New')]]);
+  assert.deepEqual(await drafts.restore(id(1), 2), change(1, 3, draft('New')));
+});
+
+test('an entry whose number can\'t be one hides nothing that was deleted', async () => {
+  const { tab, values } = browser(), { drafts } = tab().kept;
+  await drafts.save(id(1), draft('One'), 0);
+  values.set('draft.' + id(2), `-9999999999999999999 5 ${draft('Two')}`);
+  await quietly(() => drafts.remove(id(1), 1));
+  assert.deepEqual((await tab().kept.drafts.deleted()).all.map(one => [one.id, one.text]), [[id(1), draft('One')]]);
+});
+
+test('of the deleted ones the 50 newest of a kind stay', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1 });
+  const { tab, values } = browser(), { kept } = tab();
+  await kept.drafts.save(id(0), draft('One'), 0);
+  await kept.drafts.remove(id(0), 1);
+  for (let n = 1; n <= 52; n++) { t.mock.timers.setTime(1000 - n); const { rev } = await kept.save(id(n), 'x', 0); await kept.remove(id(n), rev); }
+  const gone = [...values].filter(([, entry]) => entry.startsWith('-')).map(([key]) => key);
+  assert.deepEqual([gone.length, gone.includes('draft.' + id(0)), gone.includes('made.' + id(1)), gone.includes('made.' + id(51))], [51, true, true, false]);
+  assert.match(values.get('made.' + id(51)), /^\d+$/, 'that it was deleted is still known');
+});
+
+test('a full storage: a save takes the place of what was deleted longest ago, and of nothing when it doesn\'t fit anyway', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1 });
+  const { tab, values, how, room } = browser({ room: 900 }), { kept } = tab(), gone = () => [1, 2, 3].filter(n => values.get('made.' + id(n)).startsWith('-'));
+  for (const n of [1, 2, 3]) { t.mock.timers.setTime(n * 1000); const { rev } = await kept.save(id(n), String(n).repeat(200), 0); await kept.remove(id(n), rev); }
+  assert.deepEqual(gone(), [1, 2, 3]);
+  await assert.rejects(kept.save(id(4), 'x'.repeat(2000), 0), { code: 'write-failed' });
+  assert.deepEqual(gone(), [1, 2, 3], 'too long for all of it: they are still there');
+  how.blocked = true;
+  await assert.rejects(kept.save(id(4), 'x', 0), { code: 'write-failed' });
+  how.blocked = false;
+  assert.deepEqual(gone(), [1, 2, 3], 'nothing can be written at all: nor is anything taken away');
+  await kept.save(id(4), 'x'.repeat(300), 0);
+  assert.deepEqual(gone(), [2, 3]);
+  await kept.save(id(5), 'x'.repeat(200), 0);
+  assert.deepEqual(gone(), [3]);
+  // One that comes back needs no room of its own, and takes nobody else's.
+  room([...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0));
+  assert.equal((await tab().kept.restore(id(3), 6)).text, '3'.repeat(200));
+  // Without room even for the time of it a delete is one all the same, and this page can undo it.
+  const { rev } = (await kept.list()).files.find(file => file.id === id(4)), full = [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+  room(full + 1);                                              // (the next numbers are a digit longer)
+  const { rev: deletion } = await kept.remove(id(4), rev);
+  assert.match(values.get('made.' + id(4)), /^\d+$/);
+  assert.equal((await kept.restore(id(4), deletion)).text, 'x'.repeat(300));
 });
 
 test('what changes in the storage in another way is a change with a number of its own', async () => {
@@ -258,8 +342,7 @@ test('drafts are kept beside the companions, with numbers of their own, and two 
   assert.deepEqual([both[0].value.rev, both[1].reason.code, both[1].reason.now], [3, 'changed', change(1, 3, draft('here'))]);
   await assert.rejects(other.kept.drafts.remove(id(1), 1), { code: 'changed', now: change(1, 3, draft('here')) });
   assert.deepEqual(await other.kept.drafts.remove(id(1), 3), change(1, 4, null));
-  await assert.rejects(one.kept.drafts.restore(id(1)), { code: 'not-found' });
-  assert.equal((await other.kept.drafts.restore(id(1))).text, draft('here'));
+  assert.equal((await one.kept.drafts.restore(id(1))).text, draft('here'));
   assert.deepEqual(await one.kept.drafts.remove(id(1)), change(1, 6, null), 'without a number: whatever there is');
 });
 

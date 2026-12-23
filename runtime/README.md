@@ -298,6 +298,18 @@ it, but a save under such an id builds on that deletion, and this is how the pag
   who is on screen. Where others can change that too (another window, a tray), the answer is `true` or
   `false`: whether it's on screen by the newest the host knows, so one that somebody took off meanwhile
   stays off. A host that answers nothing did what was asked.
+- `deleted()`, if the host has one: what was deleted and can be brought back, `{ all: [{ id, rev, text, at }], more }`,
+  newest first. `rev` is the number for `restore`, `at` when it was deleted (ms since 1970). At most 50 and 4 MB of text in
+  one answer; `more: true` when some were left out. Not in it are ids that are there again, and files that are damaged or
+  from a newer version. The page reads each text like any kept file before it shows anything of it. There are no events
+  for this list: the page asks when it needs it, also before it keeps a file somebody gave, which must not take the id of
+  one in it (when no answer comes within 2 seconds, or `more` is true, it takes a new id). Without `deleted` the menu has no list of deleted ones.
+- `keepsDeleted`, if deleted ones go for good after a while: how many days they are kept. The menu says so.
+- One that was deleted before the page was loaded comes back with `restore(id, rev)` alone. Whether it was on screen then,
+  only the host can know: one that does puts it there itself, and tells of that as always.
+- `saveFile(id)`, if the host can save a file for the person itself: it asks where, writes exactly the text it keeps, and
+  answers `saved` or `closed` (the person didn't choose a place), or refuses with a code. Nothing waits for it, since its
+  window can stay open for long. Without it the page makes a download of the same text.
 
 A host answers every request, and the page sets no timers. Numbers hold for one life of a page and are
 never stored by it. A host whose pages can outlive it (browser storage) keeps the counter with the files and
@@ -348,10 +360,13 @@ Known limits of the preview, when it is open in two tabs:
 (`writeDraft` and `readDraft` in `engine/made-file.js`), without `setOnScreen`: a draft is never on screen and
 changes no companion. Its id is that of the companion it's for. `maker/drafts.js` uses it; a runtime never
 does. What is different:
-- Its `rev`s are a count of their own, and neither store waits for the other.
+- Its `rev`s are a count of their own. (Both may be kept in one place, as in the preview: then one waits for the other.)
 - `remove(id, on)`: with `on`, only if that is still the newest, else refused with `changed`. Without it any goes that was
-  told: what somebody else wrote meanwhile is told first, and refused with `changed`, too. `restore(id)` has no `on`: it
-  undoes the last deletion, if there is one to undo.
+  told: what somebody else wrote meanwhile is told first, and refused with `changed`, too. `restore(id)` without
+  `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
+  it), else it's refused with `changed`.
+- `deleted()` is the same. A drawing that was used is among them, since "Use it" takes its draft away: the menu leaves out
+  one whose companion looks just like it.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host

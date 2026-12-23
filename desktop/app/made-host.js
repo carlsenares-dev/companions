@@ -17,6 +17,7 @@
 // One request for a companion at a time, in the order they were asked for: two on their way at once can arrive
 // in either order. Turning a companion on or off goes through the same line, for the shipped ones too.
 const LIST_NOT_SAVED = 'list-not-saved';
+const KEEPS_DELETED = 30;                                    // days: how long the app keeps what was deleted (src-tauri/src/kept.rs)
 
 // One request at a time for each id, in the order they were asked for.
 function createLines() {
@@ -71,6 +72,11 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
       }
       return showing.includes(id);
     }),
+    deleted: () => invoke('made_deleted'),
+    keepsDeleted: KEEPS_DELETED,
+    // The app opens the system's own window for it and writes the file: "saved" or "closed". (That can take as long as
+    // somebody likes, so no request for the same companion waits for it.)
+    saveFile: id => invoke('save_as_file', { id }),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     hear(event) {
       if (event.type === 'cast') { onScreen(event); return; }
@@ -81,7 +87,8 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
       list: async () => ({ ...drafts, problems: draftProblems }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
       remove: (id, on = null) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on })),   // (null: any that was told)
-      restore: id => ofDrafts.inLine(id, () => invoke('draft_restore', { id })),
+      restore: (id, on) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }) })),
+      deleted: () => invoke('draft_deleted'),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },
     },
     // Resolves once nothing asked for here waits for its answer any more.

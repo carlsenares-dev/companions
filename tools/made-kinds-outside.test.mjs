@@ -237,6 +237,8 @@ function browser({ locked = true } = {}) {
   return { tab, values, fill: on => { full = on; } };
 }
 
+// [number, text] of a deleted one, as the storage has it.
+const deletedAs = (store, slot) => store.values.get(key(slot)).match(/^-(\d+) \d+ ([\s\S]*)$/)?.slice(1);
 async function refusedWithoutWriting(store, run, code) {
   const before = new Map(store.values);
   let reason;
@@ -283,8 +285,7 @@ for (const locked of [true, false]) {
     const gone = await first.kept.remove(id(0), live.rev);
     assert.ok(gone.rev > live.rev);
     assert.equal(gone.text, null);
-    assert.equal(store.values.get(key(0)), String(gone.rev));
-    await refusedWithoutWriting(store, () => second.kept.restore(id(0), gone.rev), 'not-found');
+    assert.deepEqual(deletedAs(store, 0), [String(gone.rev), outside]);
     await refusedWithoutWriting(store, () => first.kept.restore(id(0), live.rev), 'changed');
     store.fill(true);
     await refusedWithoutWriting(store, () => first.kept.restore(id(0), gone.rev), 'write-failed');
@@ -308,7 +309,7 @@ test('a second deletion retires the first Undo across two tabs', async () => {
   assert.deepEqual([original, firstGone, back, edit, secondGone].map(x => x.rev),
     [...new Set([original, firstGone, back, edit, secondGone].map(x => x.rev))].sort((a, b) => a - b));
   await refusedWithoutWriting(store, () => second.kept.restore(edit.id, firstGone.rev), 'changed');
-  assert.equal(store.values.get(key(0)), String(secondGone.rev));
+  assert.deepEqual(deletedAs(store, 0), [String(secondGone.rev), edit.text]);
   const latest = await second.kept.restore(edit.id, secondGone.rev);
   assert.equal(latest.text, edit.text);
   await agree([first, second, store.tab()], [latest]);
@@ -335,7 +336,7 @@ for (const [limit, code] of [[COUNT, 'too-many'], [TOTAL / FILE, 'too-much']]) {
     const gone = await first.kept.remove(edge.id, edge.rev);
     const other = await second.kept.save(id(spare), filling, 0);
     await refusedWithoutWriting(store, () => first.kept.restore(edge.id, gone.rev), code);
-    assert.equal(store.values.get(key(slot)), String(gone.rev));
+    assert.deepEqual(deletedAs(store, slot), [String(gone.rev), filling]);
     await second.kept.remove(other.id, other.rev);
     const back = await first.kept.restore(edge.id, gone.rev);
     assert.equal(back.text, filling);

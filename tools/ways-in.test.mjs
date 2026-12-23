@@ -483,8 +483,10 @@ test('Undo leads back to the picture as it was left, and a picture from outside 
   const page = ask(), decoded = { ...photo, close() {} };
   globalThis.createImageBitmap = async () => decoded;
   try {
-    // (A GIF's first bytes, and its size.)
-    const bytes = new Uint8Array(20); bytes.set([...'GIF89a'].map(ch => ch.charCodeAt(0))); new DataView(bytes.buffer).setUint16(6, 320, true); new DataView(bytes.buffer).setUint16(8, 240, true);
+    // (A GIF's first bytes: its size, and that its first picture fills it.)
+    const bytes = new Uint8Array(24), view = new DataView(bytes.buffer);
+    bytes.set([...'GIF89a'].map(ch => ch.charCodeAt(0))); bytes[13] = 0x2c;
+    for (const at of [6, 18]) { view.setUint16(at, 320, true); view.setUint16(at + 2, 240, true); }
     const gif = Object.assign(new Blob([bytes], { type: 'image/gif' }), { name: 'round-one.gif' });
     const before = Object.getPrototypeOf(document.createElement('canvas').getContext('2d')).drawImage;
     assert.equal(typeof before, 'function');

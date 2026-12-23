@@ -149,9 +149,8 @@ test('the longest texts take no time', () => {
   for (const text of [fill(start, n => `,"${n}":0`, '}'), fill(start, n => `,"\\u0061${n}":[]`, '}'), fill(`${start},"a":"`, () => '\\"', '"}'), `${start},"a":${'['.repeat(LIMITS.file / 2 - 40)}${']'.repeat(LIMITS.file / 2 - 40)}}`, fill(`${start},"skin":{"id":"x"`, n => `,"${n}":{}`, '}}')]) {
     assert.ok(Buffer.byteLength(text) > LIMITS.file - 100 && Buffer.byteLength(text) <= LIMITS.file);
     assert.equal(readKept(text).problem, 'refused');
-    const from = performance.now();
-    readKept(text);
-    const took = performance.now() - from;
+    // (The best of three: a computer that is busy with something else says nothing about it.)
+    const took = Math.min(...[1, 2, 3].map(() => { const from = performance.now(); readKept(text); return performance.now() - from; }));
     assert.ok(took < 150, `${took} ms for ${text.slice(0, 60)}`);
   }
 });

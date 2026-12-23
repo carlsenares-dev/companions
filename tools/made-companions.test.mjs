@@ -637,6 +637,26 @@ test('a file of another kind is no companion: not shown, not counted, and named 
   assert.deepEqual(bound.problems().at(-1), { id: broken, rev: bound.rev(broken), problem: 'damaged' });
 });
 
+test('a file that comes in for another companion is set like that one, as far as it has that, before it is on screen', async () => {
+  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { jetpack: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
+  live.runtime.setCompanion(old, { ...chosen, skin });         // (a skin of its own, which only that one can have)
+  const { worn, skin: wears, ...was } = live.runtime.getCompanion(old);
+  assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { jetpack: false }], 'there is something to take over');
+  const { id, onScreen } = await made.takeIn(file, { how: 'both', like: old });
+  assert.deepEqual([onScreen, live.runtime.getCompanion(id)], [true, { ...was, skin: 'original' }]);
+  assert.deepEqual(JSON.parse(live.saved.get(`companion.${id}`)), live.runtime.getCompanion(id), 'and it is saved');
+  // With a skin that every one has, and off the screen like that one.
+  live.runtime.setCompanion(old, { skin: 'gold' });
+  await made.setOnScreen(old, false);
+  const next = await made.takeIn(file, { how: 'both', like: old });
+  assert.deepEqual([next, isOn(next.id), live.runtime.getCompanion(next.id)], [{ id: next.id, kind: 'companion' }, false, { ...was, skin: 'gold' }]);
+  // Of one that is gone nothing is known: like any other new one.
+  await made.remove(old);
+  const last = await made.takeIn(file, { how: 'both', like: old });
+  assert.deepEqual([last.onScreen, live.runtime.getCompanion(last.id).size], [true, 0]);
+  assert.deepEqual(live.errors, []);
+});
+
 test('a companion that can not be used is named with its number, and can be deleted and brought back', async () => {
   const bound = bindMade(live.runtime, host);
   for (const text of ['{ "format": "companion", "version": 1 }', '{ "format": "companion", "version": 1, "design": { "hello": 1 } }', '{ "format": "companion", "version": 2 }']) {

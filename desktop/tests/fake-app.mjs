@@ -41,6 +41,9 @@ const BRIDGE = `
 const shown = text => { const { source, ...rest } = JSON.parse(text); return JSON.stringify(rest); };
 const refused = (code, now) => ({ code, message: code, ...(now && { now }) });
 
+// What was deleted and isn't there again, the newest first.
+const deletedIn = (deleted, files, now) => ({ all: [...deleted].filter(([id]) => !files.has(id)).reverse().map(([id, text]) => ({ id, rev: now(id).rev, text, at: Date.now() })), more: false });
+
 // The drafts, with numbers of their own.
 function keepDrafts(files) {
   const revs = new Map(), deleted = new Map();
@@ -58,12 +61,14 @@ function keepDrafts(files) {
   for (const id of [...files.keys()].sort()) revs.set(id, ++rev);
   return {
     now, there, change,
-    restore(id, tell) {
+    restore(id, on, tell) {
+      if (on != null && now(id).rev !== on) throw refused('changed', now(id));
       if (files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
       const text = deleted.get(id);
       deleted.delete(id);
       return { ...change(id, text, null, tell), text };
     },
+    deleted: () => deletedIn(deleted, files, now),
     listing: () => ({ rev, files: [...files.keys()].map(now) }),
   };
 }
@@ -174,7 +179,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
     draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
-    draft_restore: ({ id }, tell) => drafts.restore(id, tell),
+    draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
+    draft_deleted: () => drafts.deleted(),
+    made_deleted: () => deletedIn(deleted, kept.files, now),
     made_save({ id, text, on }, tell) {
       buildsOn(id, on);
       saved(id, text, tell);

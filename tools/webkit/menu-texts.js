@@ -56,7 +56,7 @@ function look(root) {
   const add = (kind, text, says) => wrong.push({ kind, text, says });
 
   const things = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    node => (node.nodeType === 1 && (node.matches('.said, .ed-said, [hidden], svg, canvas') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+    node => (node.nodeType === 1 && (node.matches('.said, .ed-said, [hidden], svg, canvas, details:not([open]) > :not(summary)') || !node.getClientRects().length) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
   for (let node = walker.currentNode; node; node = walker.nextNode()) {
     const parent = node.nodeType === 1 ? node : node.parentElement;
     if (style(parent).visibility === 'hidden') continue;
@@ -205,6 +205,7 @@ async function come(which, file) {
 async function pressed(key, done, what = key) { focusOn(key).click(); await until(done, what); }
 const REFUSALS = Object.keys(STRINGS).filter(key => key.startsWith('made.no.')).map(key => key.slice('made.no.'.length));
 const refused = which => ({ refused: { code: which, text: t(`made.no.${which}`) } });
+const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);   // (how a skin's file begins)
 const page = () => one('.main'), side = () => one('.side');
 const { addSkin, useFile, change, remove, restore, get } = made;
 
@@ -248,6 +249,63 @@ async function colors(nova) {
   await pressed('recolor', () => one('.recolor-pick'));
   await all(inPart, 'one of ours');
   runtime.setCompanion(inPart, { skin: 'original' });
+}
+// What comes of files somebody gave: every question, what became of Replace, and what can't be used.
+async function given(nova) {
+  const { takeIn, remove, deleted, nameOf } = made, name = longest(), was = { kind: 'companion', name };
+  const ask = { ask: 'replace', id: nova, kind: 'companion', name, was }, no = key => ({ refused: { code: 'no', text: t(key) } });
+  const answers = { version: ask, named: { ...ask, name: `${name.slice(0, -1)}M` }, other: { ...ask, kind: 'companion-skin' }, both: { ...ask, ask: 'both', kind: 'companion-skin', was: { ...was, kind: 'companion-skin' } }, closed: { ...ask, ask: 'newer' }, newer: { ...ask, ask: 'newer', was: null },
+    skin: { id: 'my-skin', kind: 'companion-skin' }, animation: { id: 'my-animation', kind: 'companion-animation' }, same: { id: 'my-skin', kind: 'companion-skin', same: true } };
+  for (const key of Object.keys(STRINGS).filter(key => key.startsWith('made.take.no.'))) answers[key] = no(key);
+  const button = (row, at) => row.querySelector(`[data-focus$=":${at}"]`), give = async names => {
+    panel.takeFiles(names.map(one => new File([one], `${one}.json`)));
+    await until(() => !one('.make[aria-busy]') && all('.answer-file').some(file => file.textContent === `${names.at(-1)}.json`), 'the answers');
+  };
+  made.nameOf = longest;
+  made.takeIn = async text => answers[text];
+  try {
+    answers.here = { id: nova, same: true };
+    panel.takeFiles([new File(['here'], 'here.json')]);
+    await until(() => page().textContent.includes(t('made.take.here', { name })), 'its page');
+    await visit('one that is here already, on its page', page);
+    delete answers.here;
+    const names = Object.keys(answers);
+    while (names.length) {
+      await give(names.splice(0, 8));
+      await visit('answers to files somebody gave', page);
+      while (one('.answer [data-focus$=":no"]')) { const row = one('.answer [data-focus$=":no"]').closest('.answer'); await press(button(row, 'no'), () => !row.isConnected); }
+    }
+    // Replaced: the old one is in the list of the deleted ones, or it couldn't be deleted.
+    made.takeIn = async (text, how) => (how.how ? { id: nova, onScreen: true } : ask);
+    made.deleted = async () => ({ rows: [{ id: nova, rev: 1, at: Date.now(), name, design: companions[nova].design, source: null, draft: null }], more: false, days: 30 });
+    for (const [key, answer] of [['made.take.inBin', { id: nova, rev: 1 }], ['made.take.notReplaced', no('made.no.not-deleted')]]) {
+      made.remove = async () => answer;
+      await give([key]);
+      await pressed(button(one('.answer'), 'replace').dataset.focus, () => one('.answer').textContent.includes(t(key, { name })), 'what became of it');
+      await visit(`after Replace (${key})`, page);
+    }
+  } finally { Object.assign(made, { takeIn, remove, deleted, nameOf }); }
+}
+// What was deleted lately: every age, an unfinished one, the longest name, and why one can't come back.
+async function deletedLately(nova) {
+  const { deleted, restoreDeleted } = made, { design } = companions[nova], day = 864e5, now = Date.now();
+  const row = (n, at, more) => ({ id: `my-00000000000${n}`, rev: n, at, name: longest(), design, source: null, draft: null, ...more });
+  let rows = [row(1, now), row(2, now - day), row(3, now - 25 * day), row(4, now - 300 * day, { rev: null, design: null }), row(5, now - 301 * day)];
+  made.deleted = async () => ({ rows, more: true, days: 30 });
+  try {
+    await openPage(nova);
+    await press(focusOn('makeentry'), () => one('.make') !== null);
+    await until(() => focusOn('back:my-000000000005'), 'the deleted ones');
+    if (!focusOn('made:bin').closest('details').open) focusOn('made:bin').click();
+    await until(() => focusOn('made:bin').closest('details').open, 'the list');
+    for (const [n, code, key] of [[1, 'not-restored', 'made.no.not-restored'], [3, 'not-shown', 'made.bin.no.not-shown'], [5, 'gone', 'made.no.gone']]) {
+      made.restoreDeleted = async () => ({ refused: { code, text: t(key) } });
+      if (code !== 'not-restored') rows = rows.filter(one => one.rev !== n);
+      await pressed(`back:my-00000000000${n}`, () => one('.bin').textContent.includes(t(key)), 'why not');
+      await visit(`“Recently deleted”: ${code}`, page);
+    }
+    focusOn('made:bin').click();
+  } finally { Object.assign(made, { deleted, restoreDeleted }); }
 }
 async function tour([nova, zuzu]) {
   for (const id of [nova, zuzu]) await made.change(id, { name: longest() });
@@ -351,7 +409,7 @@ async function tour([nova, zuzu]) {
   while (names.length) batches.push(names.splice(0, 10));
   batches.at(-1).push(...Array.from({ length: 11 }, () => batches[0][0]));   // (more than ten: it says so)
   for (const batch of batches) {
-    panel.takeFiles(batch.map(name => new File(['-'], `${name}.png`)));
+    panel.takeFiles(batch.map(name => new File([PNG], `${name}.png`)));
     if (batch === batches[0]) {
       await until(() => one('.make[aria-busy]'), 'opening');
       await visit('files being opened', page);
@@ -361,6 +419,8 @@ async function tour([nova, zuzu]) {
     await visit('answers to files', page);
   }
   made.addSkin = addSkin;
+  await given(nova);
+  await deletedLately(nova);
 
   // one of a person's own: every part of its card, then what stands under its switch
   await openPage(zuzu);
@@ -370,7 +430,7 @@ async function tour([nova, zuzu]) {
   await pressed('made:arms:wide', () => all('.main .note').length === 1);
   focusOn('made:other').click();
   const other = one('input[data-files="other"]'), file = new DataTransfer();
-  file.items.add(new File(['-'], 'other.png'));
+  file.items.add(new File([PNG], 'other.png'));
   other.files = file.files;
   other.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => focusOn('made:yes'), 'the question');
@@ -399,6 +459,14 @@ async function tour([nova, zuzu]) {
   await visit('Nova, from a newer version', page);
   made.get = get;
   panel.refresh();
+  const { saveFile } = made;
+  for (const key of Object.keys(STRINGS).filter(key => key.startsWith('made.save.no.'))) {
+    made.saveFile = async () => ({ refused: { code: 'no', text: t(key) } });
+    await until(() => focusOn('made:save'), 'its card');
+    await pressed('made:save', () => page().textContent.includes(t(key)), 'why it isn’t saved');
+    await visit(`Nova, not saved as a file: ${key}`, page);
+  }
+  made.saveFile = saveFile;
 
   // everyone paused, and what the window has to say above the page
   runtime.setOptions({ alive: false });
@@ -622,7 +690,8 @@ try {
 check('no errors in the page', app.errors.join('; ') || 'none', !app.errors.length);
 // Of these all have to be there, so that a new one is shown above too. (Only heard: what the last change did.)
 // (Or only where nobody can color one, which the app's menu always offers.)
-const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], texts = [...looked];
-const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE].includes(key) && !texts.some(text => formOf(plain(STRINGS[key]), '').test(text)));
+const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], texts = [...looked];
+const formsOf = text => (typeof text === 'object' ? Object.values(text) : [text]);   // (a counted one: any of its forms)
+const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE].includes(key) && !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
 check('all of them were looked at', missed.join(', ') || 'yes', !missed.length);
 return JSON.stringify(results);
