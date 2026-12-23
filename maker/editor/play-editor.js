@@ -5,7 +5,8 @@
 //   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, on, others, as, name, id, floats,
 //                                           check, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
 //   editor.now()              { out, name }, with everything that is on the grid. out: null as long as there is none to keep
-//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js
+//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js. While a step wasn't told yet,
+//                             kept() is about an older one, and nothing is said of that
 //
 // design to floats: what play-work.js takes, and what it says about them. Only the design has to be there: then it's a new one,
 // and somebody chooses first how it begins.
@@ -13,9 +14,9 @@
 // atHand: () => [{ name, colors }], whose colors are at hand in the chooser. clipboard: what is copied, as in editor.js.
 // onChange(out, name, why): after every step, once it's worked out what comes of it: strokes made quickly one after the other
 //     are told once, and nothing is ever left untold before now(), "Use it", onBack, destroy(), or when the page is hidden or
-//     left. out: { play, colors, follows, on }, see play-work.js, or null while there is nothing to keep, and why says
-//     which: a `problem` of play-work.js. "none" is one nobody has begun. With any other the one that was kept before stays, and
-//     the bar says that this isn't. What a promise it gives means is in editor.js.
+//     left. out: { play, colors, follows, on }, see play-work.js, or null while there is nothing to keep. why: null, or a
+//     `problem` of play-work.js. Without an out, "none" is one nobody has begun, and with any other the one that was kept before
+//     stays, and the bar says that this isn't. With both it's to be kept, and can't play as the companion is now. What a promise it gives means is in editor.js.
 // onDone({ ...out, name }): "Use it".     onBack(): the way out.
 // Where an animation is kept, and what else the companion does at that moment, is the host's.
 //
@@ -47,7 +48,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     holds(on) { if (on) roomy = null; }, escape, keys });
   const telling = createTelling(about => {
     const { out, problem } = work.result(about), answer = onChange(out, about.name, problem);
-    return problem && problem !== 'none' ? Promise.resolve(answer).then(() => false) : answer;
+    return out || problem === 'none' ? answer : Promise.resolve(answer).then(() => false);
   });
   let gone = false, roomy = null;                              // roomy: the tool there was when somebody began to make the pictures larger; that ends with another tool, and with a stroke
 
@@ -206,7 +207,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   function focus() { if (start) start.focus(); else screen.focus(); }
   return {
     now() { work.settle(); const { out } = work.result(); telling.now(); return { out, name: work.now().name }; },
-    using: screen.using, kept: screen.kept, focus,
+    using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus,
     destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };
 }
