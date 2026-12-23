@@ -63,6 +63,7 @@ test('the script leaves out what only some companions or hosts need, and says so
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
   assert.throws(() => without.set('bit', { skins: [] }), /goes without skins somebody made/);
+  assert.equal(without.setIn('bit', {}), false, 'whoever asks for other skins in a design hears that nothing was done');
 });
 
 test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {

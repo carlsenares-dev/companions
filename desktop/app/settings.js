@@ -17,7 +17,8 @@
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
 // One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
-// kept beside the companions (maker/drafts.js); no overlay ever hears of those.
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those. And so can skins, for any companion
+// (ui/skins-menu.js, maker/own-skins.js).
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
@@ -26,13 +27,16 @@ import { isMadeId } from '../engine/made-file.js';
 import { keeps } from '../engine/lost.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
 import { createDrawingMenu } from '../ui/drawing.js';
+import { createSkinsMenu } from '../ui/skins-menu.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
 import { weatherSection } from '../ui/weather-card.js';
@@ -118,6 +122,13 @@ for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.t
 const drafts = { ...drawing };
 for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how));
 const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
+// The same for skins, by the name of the skin. (`keep` is no more tracked than that of a drawing.)
+const itsSkins = createSkins({ runtime, made: making, drafts: drawing, host }), skins = { ...itsSkins };
+for (const what of ['use', 'wear', 'rename', 'remove', 'removeForGood', 'restore', 'discard', 'undoDiscard']) skins[what] = (id, skin, ...how) => closing.track(skinName(id, skin), itsSkins[what](id, skin, ...how));
+function skinName(id, skin) {
+  const { skins: kept, drafts: begun, missing } = itsSkins.list(id);
+  return ([...kept, ...begun].find(one => one.id === skin) ?? (missing?.id === skin ? missing : null))?.name ?? t('made.mySkin');
+}
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -277,10 +288,10 @@ const sections = [
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
   openSource: () => { invoke('open_source').catch(report); },
-  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, made, drafts };
+if (debug) window.__companions = { runtime, store, config, panel, made, drafts, skins };
 
 // The access row draws its own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
@@ -291,7 +302,8 @@ const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
   async settled() {
     const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
-    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`)];
+    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.filter(({ kind }) => !kind).map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`),
+      ...itsSkins.unsent().map(({ name, text }) => `${name ?? t('made.mySkin')}: ${text ?? t('closing.notYet')}`)];
   },
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
