@@ -55,6 +55,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   let app = null, next = 30;
   const changed = () => at(20, () => { if (app?.exit === null) app.changed(); });
   if (is('another window')) { open.set('win:7', { x: 700, y: 200, width: 400, height: 300 }); front('win:7'); }
+  let looked = 0;                            // how often a question of the system's was looked at
   const held = new Set(), pointer = { x: 600, y: 100, down: false }, clicks = new Map();
   const got = w => { if (!clicks.has(w)) clicks.set(w, { down: 0, up: 0 }); return clicks.get(w); };
   const inside = (f, { x, y }) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
@@ -62,6 +63,27 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   const covered = ({ x, y }) => is('another window is in front there') && inside({ x: 310, y: 600, width: 90, height: 170 }, { x, y });
   // Whether the system shows animations, what the test switched of that, and when somebody last touched the mouse: hours ago.
   const switched = [];
+  // The folders that files are saved in, each { name: text }, those that take none, the system's windows for saving, the front
+  // one first, and what macOS asks in front of everything. A window for saving: `name` as proposed, the `place` typed into it,
+  // what the system `asks` there, and `chosen(place)`, which tells the app; null for none.
+  const DOCUMENTS = '/documents', folders = new Map([[DOCUMENTS, new Map()]]), locked = new Set(), savers = [];
+  let question = null;
+  const places = {
+    documents: system === 'macOS' ? { folder: DOCUMENTS, name: 'test.companion.json' } : null,
+    fresh(name) { const folder = `/saved/${name}`; if (folders.has(folder)) throw new Error(`${folder} is there already`); folders.set(folder, new Map()); return folder; },
+    names: folder => [...folders.get(folder).keys()].sort(),
+    read: (folder, name) => folders.get(folder).get(name) ?? null,
+    write(folder, name, text) { folders.get(folder).set(name, text); },
+    lock(folder) { if (is('every folder can be written to')) return false; locked.add(folder); return true; },
+    unlock(folder) { locked.delete(folder); },
+    clearDocuments() { folders.get(DOCUMENTS).clear(); },
+    // (On macOS nobody looks into somebody's folders.)
+    opensIn() {},
+    lookedIn: () => (system === 'macOS' ? [] : [DOCUMENTS]),
+    strays: starts => places.lookedIn().flatMap(folder => places.names(folder).filter(name => starts.some(start => name.startsWith(start))).map(name => ({ folder, name }))),
+    clearStrays: starts => places.strays(starts).map(({ folder, name }) => { folders.get(folder).delete(name); return `${folder}/${name}`; }),
+  };
+  function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   const windows = {
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
@@ -116,6 +138,40 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     },
     async minimize(w) { open.delete(w.key); changed(); },
     async restore(w) { open.set(w.key, w.frame); front(w.key); changed(); return w; },
+    async savers(pid, own) {
+      if (is('other programs can not be looked at')) return { open: [], saw: '', why: 'made up' };
+      const behind = own !== OWN.key || is('the window for saving opens behind'), shown = system === 'macOS' ? savers.slice(0, 1) : savers;   // (there the second waits for the first)
+      if (is('the window for saving looks unknown') && shown.length) return { open: [], saw: 'a sheet with 3 parts', why: null };
+      const building = asks => (asks && time < asks.ready ? { ...asks, buttons: [] } : asks);
+      const inAnyOrder = asks => (asks && system === 'macOS' && ++looked % 2 ? Object.fromEntries(Object.entries(asks).reverse()) : asks);   // (as the helper on macOS gives it)
+      return { open: shown.map(({ place, name, asks }) => ({ name: place?.name ?? name, at: DOCUMENTS, above: !behind, how: behind ? 'the settings window is in front of it' : 'in front of it', asks: inAnyOrder(building(asks)) })), saw: shown.length ? 'a sheet' : '', why: null };
+    },
+    async fill(pid, place) { if (is('nothing can be typed there')) return 'made up'; savers[0].place = place; return null; },
+    async press(pid, button) {
+      const [one] = savers, { asks } = one ?? {};
+      if (!one || Boolean(asks) !== ['yes', 'no'].includes(button) || time < asks?.ready) return `there is no button for "${button}"`;
+      const place = one.place && is('what is typed there does not count') ? { folder: DOCUMENTS, name: one.name } : one.place;
+      if (button === 'yes') {
+        if (!is('its question stays after "yes"')) at(100, () => { one.asks = null; choose(one, place); });
+        return null;
+      }
+      one.asks = null;
+      if (button === 'cancel') choose(one, null);
+      if (button !== 'save') return null;
+      if (locked.has(place.folder) && is('the system refuses the folder itself')) one.asks = { text: 'You may not save there.', buttons: ['OK'], replaces: false };
+      else if (folders.get(place.folder).has(place.name) && !is('the system never asks first')) {
+        one.asks = { text: `${place.name} is there already. Replace it?`, buttons: ['Cancel', 'Replace'], replaces: true, ready: is('its question is built slowly') ? time + 400 : 0 };
+        if (is('its question goes away by itself')) { const { asks } = one; at(300, () => { if (one.asks === asks) { one.asks = null; choose(one, place); } }); }
+        if (is('it writes before the answer') && !locked.has(place.folder)) places.write(place.folder, place.name, 'new');
+      } else if (place.folder === DOCUMENTS && is('macOS asks about the documents')) question = { text: 'It would like to access your Documents folder.', no() { locked.add(DOCUMENTS); choose(one, place); } };
+      else choose(one, place);
+      return null;
+    },
+    async question({ refuse = false } = {}) {
+      const asked = question;
+      if (asked && refuse) { question = null; asked.no(); }
+      return { text: asked?.text ?? null, why: null };
+    },
     async close(w) { if (held.delete(w)) { open.delete(w.key); if (wholeScreen === w.key) wholeScreen = null; changed(); } },
     async closeAll() { for (const w of [...held]) await windows.close(w); app?.full(false); },
     async fullScreen(w) {
@@ -141,7 +197,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     version = versions[which] ?? {};
     // (An hour later everything takes half as long again.)
     const slow = (version.work ?? 1) * (is('the computer gets slower and slower') ? 1 + time / 7200000 : 1);
-    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), values: { ...settings } });
+    if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), values: { ...settings } });
     const disk = disks.get(part);
     if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
@@ -203,8 +259,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
         ...pages.filter(p => p.closed === null || is('closed windows stay') || (system === 'macOS' && time - p.closed < HOUR / 2)).map((p, i) => of('page', 90, 3, `settings ${pages.indexOf(p)}`))];
     }
-    const the = { log, exit: null, processes, async end() {}, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
-      settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })) };
+    const the = { log, exit: null, pid: 1, processes, async end() { savers.length = 0; }, cpuSeconds: () => time / 1000 * (is('busy at rest') ? 0.9 : 0.05),
+      settings: () => ({ ...disk.values }), made: () => [...disk.made].map(([id, c]) => ({ id, ...c })),
+      text: id => (disk.made.has(id) ? JSON.stringify(disk.made.get(id)) : null), reports: () => (is('the system notes a hang') ? ['companions.hang'] : []) };
     let world, own = null, ghost = null, full = false, paused = false, halted = false, haltedAt = 0, rested = 0, tickets = 0, silent = false, asks = 0;
     let minimized = false, refuses = false, sent = 0;
     the.refuseCompanions = on => { refuses = on; };
@@ -225,7 +282,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       Object.assign(c, { on: null, to: to.id });
       where();
       // (While everyone is paused nothing goes on.)
-      const later = (wait, fn) => at(wait, () => (halted && !is('Pause stops nobody') ? later(100, fn) : fn()));
+      const waits = () => (halted && !is('Pause stops nobody')) || (savers.length > 0 && is('the window for saving stops everyone'));
+      const later = (wait, fn) => at(wait, () => (waits() ? later(100, fn) : fn()));
       later(ms / 2, () => {
         if (c.trip === mine) { c.y = Math.min(y, to.y) - up; c.x += sideways; where(); }
         later(ms / 2, () => {
@@ -366,13 +424,44 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], row: null, idle: null, built: 0, kept: false };   // idle: what is on in the editor, now and then
+    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false };   // idle: what is on in the editor, now and then
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
       const c = cast.find(x => x.id === id);
       if (c) Object.assign(c, companion);
     });
+    // "Save as a file": the system's window comes, one at most, and whatever is chosen there is written, or can't be.
+    let asking = 0, stuck = false;           // how many wait for an answer; the answer never comes
+    function saveAs(id) {
+      const tell = came => say({ kind: 'save_as', done: null, code: null, error: null, ...came });
+      if (stuck) { tell({ done: 'closed' }); return; }
+      if (asking && !is('a second press opens a second window')) return;
+      asking++;
+      const name = `${is('it proposes another name') ? 'companion' : disk.made.get(id).name}.companion.json`;
+      say({ kind: 'save_as', proposed: name, asks: true });
+      if (is('the window for saving never comes')) return;
+      const one = { name, place: null, asks: null, chosen(place) {
+        asking--;
+        if (the.exit) return;
+        const { folder, name: as } = place ?? one.place ?? {}, no = locked.has(folder), write = text => places.write(folder, as, text);
+        if (!place) {
+          if (folder && is('cancelled, it writes all the same')) write(the.text(id));
+          if (is('cancelled, the page says something')) shown.notes = ['oops'];
+          if (is('cancelled, it says that it is saved')) shown.said = STRINGS['made.fileSaved'];
+          tell({ done: 'closed' });
+          return;
+        }
+        if (!no && !is('it says "saved" and writes nothing')) write(is('it writes other bytes') ? the.text(id).replace('N', 'M') : is('it leaves the old text there') && places.read(folder, as) ? places.read(folder, as) : the.text(id));
+        if (!no && is('something half written stays beside it')) places.write(folder, '.companions-1-1.tmp', '');
+        if (no && is('it writes where it may not')) write(the.text(id));
+        shown.said = STRINGS[no ? 'made.save.no.no-rights' : 'made.fileSaved'];
+        if (!no && is('the page does not say that it is saved')) shown.said = '';
+        if (no && !is('the page does not say why it is not saved')) shown.notes = [shown.said];
+        tell(no ? { code: 'no-rights', error: 'made up' } : { done: 'saved' });
+      } };
+      at(300, () => savers.push(one));
+    }
     const comes = (id, as = null) => { disk.cast.push(id); cast.push({ ...placed(id, cast.length), ...as }); where(); };
     const hands = {
       drop() {
@@ -383,7 +472,27 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       },
       press({ on }) {
         const [what, which] = on.split(':');
-        if (what === 'roster') shown.id = which;
+        if (what === 'roster') {
+          // (Whoever leaves the page has typed the name.)
+          if (shown.typed && which !== shown.id) {
+            if (!is('a name typed meanwhile is lost')) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
+            shown.typed = null;
+          }
+          Object.assign(shown, { id: which, notes: [] });
+        }
+        if (on === 'made:save') saveAs(shown.id);
+        if (on === 'makeentry') shown.bin = false;
+        if (on === 'made:bin') {
+          if (!disk.bin.size || is('a deleted one is not in the list')) throw new Error(`there is no ${on}`);
+          shown.bin = true;
+        }
+        if (what === 'back' && which) {
+          const number = on.split(':')[2], gone = disk.bin.get(number);
+          if (!shown.bin || !gone) throw new Error(`there is no ${on}`);
+          disk.bin.delete(number);
+          keep(which, { ...gone, ...(is('its file comes back different') && { more: 1 }) }, 0);
+          if (is('brought back, it is on the screen by itself')) at(20, () => comes(which));   // (the app itself doesn't know any more whether it was)
+        }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
@@ -402,7 +511,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
         if (what === 'onscreen') {
           const i = cast.findIndex(c => c.id === which);
-          if (is('a switch does nothing') && time - t0 > HOUR) return;
+          if ((is('a switch does nothing') && time - t0 > HOUR) || (which === MADE && is('brought back, it can not be switched on'))) return;
           at(300, () => { if (i < 0) { if (!(is('one does not come back') && time - t0 > HOUR && which === ids[1])) comes(which); } else { cast.splice(i, 1); where(); } });
         }
         if (on === 'made:delete') {
@@ -410,7 +519,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           const undo = { ...disk.made.get(id) };
           shown.undo = null;
           at(400, () => { shown.undo = undo; });   // (its list is drawn again a moment later)
-          if (id === SECOND || !is('its file stays')) disk.made.delete(id);
+          if (id === SECOND || !is('its file stays')) {
+            const number = String(time).padStart(16, '0');
+            disk.bin.set(number, undo);
+            disk.made.delete(id);
+            say({ kind: 'made', event: 'deleted', id, which: number });
+          }
           if (id !== SECOND && is('stays on the screen when deleted')) return;
           cast.splice(cast.findIndex(c => c.id === id), 1);
           disk.cast = disk.cast.filter(x => x !== id);
@@ -427,7 +541,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
       },
       type({ text }) { shown.typed = text; },
-      look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, hidden: !drawn(), ...shown.row }),
+      look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
@@ -444,7 +558,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (!lost) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, late ? 2700 : 60);
       }
       Object.assign(shown, { typed: null, kept: false });
-      if (is('settings stay open')) return;
+      if (is('settings stay open') || (savers.length && is('the settings window hangs while it is open'))) return;
+      // (The system's window goes with the one it is above.)
+      if (savers.length && !is('the window for saving stays')) {
+        if (is('nothing can be saved after that')) { stuck = true; savers.length = 0; } else choose(savers[0], null);
+      }
       if (is('settings stay in the world')) ghost = own;
       own = null;
       minimized = false;
@@ -491,7 +609,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (hours || measures) at(600, () => say({ kind: 'started', companions: ids, overlay: 'settings' }));
       }
       if (what.do === 'closeSettings') closeSettings();
-      if (what.do === 'quit') {
+      if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
+      else if (what.do === 'quit') {
+        savers.length = 0;
         if (shown.typed && !is('a name typed at Quit is lost')) disk.made.set(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
         for (const save of the.last ?? []) save();
         say({ kind: 'quit' });
@@ -607,6 +727,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

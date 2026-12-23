@@ -3,7 +3,7 @@
 // runtime/README.md), maker/companions.js the companions.
 //
 //   const drafts = createDrafts({ host, made });               // made: createMade's
-//   const { source, name, from, skins } = await drafts.open(id);   // from: 'draft' or 'companion'; or { refused: { code, text } }
+//   const { source, name, from, skins, plays } = await drafts.open(id);   // from: 'draft' or 'companion'; or { refused: { code, text } }
 //   const answer = await drafts.keep(id, source, name);        // after every change, right away: it waits a moment itself
 //   const answer = await drafts.use(id, { design, source, name });
 //
@@ -22,10 +22,11 @@
 // Known limits: what is colored while its draft is being discarded comes back only with Undo on that page. And a discarded
 // draft that changed only the name isn't among the deleted ones, since nothing would show what it is.
 //
-// skins, from open: there is something to say before anybody goes on. What is on screen is the design in the companion's file, and
+// skins and plays, from open: there is something to say before anybody goes on. What is on screen is the design in the companion's file, and
 // its source need not give that design any more (somebody changed the file, or an older version built it). use() builds
-// it from the source, so these skins would look otherwise after it: [{ id, name, what }], what: "gone" (only the design has
-// it, so it would be lost) or "other". Missing when there are none. Opening writes nothing.
+// it from the source, so these skins would look otherwise after it, and these animations would look or play otherwise:
+// [{ id, name, what }], what: "gone" (only the design has it, so it would be lost) or "other" (also one that plays only then, or not
+// any more). Missing when there are none. Opening writes nothing.
 //
 // A draft has the id of its companion. `was` in its file is the mark of the companion's drawing when the work on it
 // began: use() changes the companion only if that is still how it looks.
@@ -45,8 +46,9 @@
 //   apart(id, owner)    this draft is back. When another one of that owner (as from ownerOf) is there too, it's a skin of its own
 //                       from here on: the id of the skin it was about. Else null
 //   named(answer)       an answer about a draft, with the skin's id in it
-import { cleanName, isMadeId, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
+import { cleanName, inOrder, isMadeId, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
+import { PICTURE_LETTERS } from '../engine/plays-here.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
@@ -64,17 +66,34 @@ function mark(source) {
   }
   return marks.get(source);
 }
-const isEmpty = source => source.plan !== 'skin' && ![source.front, source.side].some(view => view?.art?.some(row => /[^.]/.test(row)));
+// Nothing is on it, and nothing somebody made goes with it. (A skin's is something, always.)
+const isEmpty = source => source.plan !== 'skin' && !source.skins?.length && !source.plays?.length && ![source.front, source.side].some(view => view?.art?.some(row => /[^.]/.test(row)));
 
 // What didn't work, in words for a drawing: made.draft.no.… or made.draft.use.… (else those for any companion).
 const refuse = (code, otherwise = 'failed', words = 'made.draft.no.') => refuseIn(code, otherwise, words);
 
-// See "skins, from open" above. now: made.drawing(id), worn: made.wornBy(id).
-function otherSkins(now, worn, build) {
-  const { source, name } = now ?? {}, own = source?.skins ?? [];
-  if (!source || !(own.length || Object.keys(worn).length)) return [];
-  const given = build(source, { name }).design?.skins ?? {}, names = new Map([...Object.entries(worn).map(([id, { label }]) => [id, label]), ...own.map(one => [one.id, one.name])]);
-  return [...names].filter(([id]) => !same(worn[id], given[id])).map(([id, called]) => ({ id, name: called, what: own.some(one => one.id === id) ? 'other' : 'gone' }));
+// See "skins and plays, from open" above. now: made.drawing(id), worn: made.wornBy(id). { skins, plays }, each a list.
+function otherwise(now, worn, build) {
+  const { source, name } = now ?? {}, had = { skins: skinsIn(worn), plays: playsIn(worn) };
+  if (!source || !(source.skins?.length || source.plays?.length || had.skins.size || had.plays.size)) return { skins: [], plays: [] };
+  const given = build(source, { name }).design ?? {}, next = { skins: skinsIn(given), plays: playsIn(given) };
+  const differ = (kind, own = []) => {
+    const names = new Map([...[...had[kind]].map(([id, { label }]) => [id, label]), ...own.map(one => [one.id, one.name])]);
+    return [...names].filter(([id]) => !same(had[kind].get(id)?.its, next[kind].get(id)?.its)).map(([id, called]) => ({ id, name: called, what: own.some(one => one.id === id) ? 'other' : 'gone' }));
+  };
+  return { skins: differ('skins', source.skins), plays: differ('plays', source.plays) };
+}
+// Those in a design: id -> { label, its: what is seen of it }.
+const skinsIn = ({ skins = {} }) => new Map(Object.entries(skins).map(([id, skin]) => [id, { label: skin.label, its: skin }]));
+// (A color that only pictures have can get another letter the next time they are laid in: here it has its color in place of that.
+// Another name is nothing that is seen or played.)
+function playsIn({ plays = [], body }) {
+  return new Map(plays.map(({ id, label, steps, ...play }) => {
+    const { variants } = play.view === 'side' ? body.side : body, looks = steps.map(([look]) => variants[look]), { palette } = body;
+    const letters = new Set(looks.flatMap(({ art, lids = {}, eyelids = [] }) => [...art, ...Object.values(lids), ...eyelids]).join('')), colors = Object.fromEntries([...letters].filter(ch => Object.hasOwn(palette, ch) && !PICTURE_LETTERS.includes(ch)).map(ch => [ch, palette[ch]]));
+    const seen = JSON.stringify(inOrder(looks)).replace(new RegExp(`[${PICTURE_LETTERS}]`, 'g'), ch => palette[ch]);
+    return [id, { label, its: { ...play, lengths: steps.map(([, ms]) => ms), colors, seen } }];
+  }));
 }
 
 // kind: whose drafts these are, "skin" or none for drawings (forSkins).
@@ -313,8 +332,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // (Only a hint: what somebody drew is given back whether or not it can be worked out.)
     let more = {};
     if (build) try {
-      const its = otherSkins(now, made.wornBy(id), build);
-      if (its.length) more = { skins: its };
+      const { skins, plays } = otherwise(now, made.wornBy(id), build);
+      more = { ...(skins.length && { skins }), ...(plays.length && { plays }) };
     } catch (error) { console.error(error); }
     if (held?.unsent) return { source: held.state.source, name: held.state.name ?? held.named ?? held.called ?? null, from: 'draft', ...more };
     if (isLocked(id)) return refuse('locked');

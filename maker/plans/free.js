@@ -1,6 +1,6 @@
 // From a drawing in the pixel editor (its source: engine/made-source.js) to a companion's design.
 //
-//   const { design, notes, parts, skins, problem } = build(source, { name: 'Pebble' });
+//   const { design, notes, parts, skins, plays, problem } = build(source, { name: 'Pebble' });
 //
 // The design is all the engine needs, and what the check of designs gives back unchanged (cleanDesign in
 // engine/design-check.js). The same source always gives the same design. What a person painted is never changed:
@@ -22,6 +22,8 @@
 //      map of the front's columns, and a body under its head doesn't (sideFromFront). In one nobody drew, a painted arm goes toward
 //      the front until it's off the eyes and the mouth, as far as its body goes ("armCol", "armColR").
 //   7. The skins somebody made for it, each fitted to the body as it is now (skins.js).
+//   8. The animations they drew for it, those that are picked, laid into all of that (plays.js). In "moves" everything is as if
+//      they weren't picked, but for "idle" where only they are.
 //
 // problem: there is no design. "empty": less than 4 squares of the body are left, "flat": the body is only one row
 // high or one column wide, "too-big": more than the engine takes, `what`: "legs", "arms", "hanging" or "all". The first two
@@ -56,6 +58,9 @@
 // skins: what a person should know of the skins they made for it, only of those with something: [{ id, again, colors, why }], see
 // skins.js. Missing when it has none.
 //
+// plays: the same for the animations they drew for it, only of those that are picked and can't play: [{ id, why }], see plays.js.
+// Missing when it has none.
+//
 // parts: what was worked out, in squares of the drawing as it was painted, for the outlines in an editor:
 //   { front, side (null: not drawn) }, each { eyes, legs, arms, hanging: [box], turn: [[x, y] for each arm, in half
 //   squares], head: { cols, top } }. Added parts aren't in it: addedIn has those.
@@ -66,7 +71,7 @@
 // "at" is how many columns further in than the drawing's edge it begins, in a side that's drawn by hand how many columns the one there
 // is from the middle of its row. There "right" says nothing about places.
 
-import { cleanName } from '../../engine/made-file.js';
+import { cleanName, isMadeId } from '../../engine/made-file.js';
 import { COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS, NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { LARGEST, ONE, PAINT_LETTERS, partIn, same, SOME } from '../../engine/made-source.js';
@@ -77,6 +82,7 @@ import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { asideOf, together } from '../arms.js';
 import { AROUND, bodyUnder, headOf, lowestMouth, runs, spotsOf } from '../guess.js';
+import { playsOn } from './plays.js';
 import { skinsOn } from './skins.js';
 
 const EMPTY = '.', HOLE = '';                                  // HOLE: a square that was cut out
@@ -146,8 +152,8 @@ function made(source, name) {
 
   const shapes = shapesOf(body, source.firm), moves = movesOf(source, body, walks ? 'legs' : kind === 'floats' ? 'floats' : 'noLegs', notes);
   if (squaresOf(body, shapes) > MOST.squares) throw new Problem('too-big', 'all');
-  const own = source.skins && skinsOn(body, source.skins);
-  return { design: { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, notes: [...notes], ...(own && { skins: own.notes }),
+  const own = source.skins && skinsOn(body, source.skins), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
+  return { design: played ? played.design : whole, notes: [...notes], ...(own && { skins: own.notes }), ...(played && { plays: played.notes }),
     parts: { front: outlines(front, source.front, arms?.pivots ?? [], head), side: drawn && outlines(drawn, source.side, arms?.sidePivots ?? [], side.head) } };
 }
 
@@ -1060,8 +1066,11 @@ function shapesOf({ art, side, legs }, firm) {
     side: [w, h, leg], sideSquash: [w + 1, lower(h), leg], lean: [w, h, longer], lie: [W + 1, lower(H), 0], sideLie: [w, h, 0] };
 }
 
-// The moves for its kind of body, with what a person picked over them.
-function movesOf({ picks, firm }, body, kind, notes) {
+// The moves for its kind of body, with what a person picked over them. (An animation of theirs is none: where one is picked, this is
+// as if nothing was.)
+function movesOf({ picks: all, firm }, body, kind, notes) {
+  const picks = Object.fromEntries(Object.entries(all).map(([as, some]) => [as, Array.isArray(some) ? some.filter(isMove) : isMove(some) && some]));
+  if (all.idle?.length && !picks.idle.length) delete picks.idle;
   const moves = structuredClone(MADE_DEFAULTS[kind]), works = id => Object.entries(MADE_MOVES[id].needs || {}).every(([need, wanted]) => NEEDS[need](wanted, body));
   for (const as of ONE) if (picks[as]) { if (works(picks[as])) moves[as] = picks[as]; else notes.add(`pick-${as}`); }
   for (const as of SOME) if (picks[as]) {
@@ -1074,6 +1083,8 @@ function movesOf({ picks, firm }, body, kind, notes) {
   const no = [...new Set([...(picks.no || []), ...(firm ? ['lean'] : [])])];
   return no.length ? { ...moves, no } : moves;
 }
+
+const isMove = id => !isMadeId(id);
 
 // The most squares one picture of it can have, counted a little high.
 function squaresOf({ art, side, arms, legs, eyes, hanging }, shapes) {
