@@ -336,7 +336,7 @@ const BODY = object({
   hat: part(object({ letters: need(either(letters, names(letter, 64))), head: HEAD })), dress: part(names(letter, 64)), overHat: part(names(letter, 16)),
   reads: part(readable), hands: part(object({ at: need(row(COL, ROW)), letter: need(letter), hour: need(number(1, 24)), minute: need(number(1, 24)) })),
   flicker: part(object({ every: need(number(60, 2000)), frames: need(list(SWAP, 32, 1)) })),
-  blink: part(object({ letter: need(letter), off: need(letter), period: need(number(200, 10000)) })), aura: part(AURA),
+  blink: part(object({ letter: need(letter), off: need(letter), period: need(number(200, 10000)) })), aura: part(AURA), hot: ours(flag),
   level: ours(object({ at: need(row(COL, ROW)), turns: need(list(letter, 16, 1)) })),
   mane: ours(letters), heads: ours(map(isKey, list(POINT, 8), 8)), edges: ours(EDGES()), glass: ours(row(ROW, ROW, ROW, ROW)),
   gold: ours(object({ as: letter, ...Object.fromEntries(['tl', 'tr', 'bl', 'br'].map(corner => [corner, list(letter, 8)])) })),
@@ -445,7 +445,7 @@ const move = as => (value, c) => {
   return Object.hasOwn(MADE_MOVES, value) && MADE_MOVES[value].as.includes(as) && hasNeeds(value, c.body) ? value : WRONG;
 };
 const MOVES = object({
-  walk: move('walk'), hop: move('hop'), sleep: move('sleep'), attack: move('attack'), pointer: move('pointer'), travel: names(move('travel'), 12), idle: names(move('idle'), 12),
+  walk: move('walk'), hop: move('hop'), sleep: move('sleep'), attack: move('attack'), pointer: move('pointer'), travel: names(move('travel'), 12), idle: names(move('idle'), 12), weather: ours(names(move('weather'), 4)),
   no: names(oneOf(NAMES.actions), 64), weapon: itemName, goo: list(either(only('main'), letter), 8, 1), pace: number(0.25, 3), danceTempo: number(0.25, 2),
 });
 // Its size in each shape, [width, height, legs], for a drawing that mustn't squash: all the engine asks for or

@@ -3,10 +3,12 @@
 // snowmen really begun and finished, while it falls, while snow lies and when it is long gone, and looks at everybody at the end: nobody may be left tilted, hidden or with a thing in
 // the hand, and no snowman once the weather is switched off.
 //
-//   node tools/soak/snow.mjs 5 [--minutes 120] [--seed a] [--never] [--off] [--activity lively]
+//   node tools/soak/snow.mjs 5 [--who fox,dino] [--minutes 120] [--seed a] [--never] [--off] [--activity lively]
 //
-// --never: a host on which nobody gets together. --off: no weather at all.   Exit 1 when a rule was broken.
-import { live, ids } from '../lib/live.mjs';
+// Of those with a way of their own in the snow ("weather" in a design's moves) it counts how often they did that and how often it was a ball.
+// --who: these instead of so many of all kinds. --never: a host on which nobody gets together. --off: no weather at all.   Exit 1 when a rule was broken.
+import { live, ids, designs } from '../lib/live.mjs';
+import { ability } from '../../engine/abilities.js';
 import { FLOOR } from '../../engine/world.js';
 import { LEAN_ROT } from '../../engine/companion.js';
 import { hooks } from '../../engine/hooks.js';
@@ -36,12 +38,13 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     surfaces: windows.map(([x1, x2, y], i) => ({ id: `w${i}:top`, ownerId: `w${i}`, kind: 'edge', x1, x2, y })),
     occluders: windows.map(([l, r, t], i) => ({ id: `w${i}`, l, r, t, b: Math.min(860, t + 220), z: i + 1 })) });
   const from = world.now, wall = () => NOON + world.now - from, asked = [];
-  const got = { who, minutes, throws: [], fights: [], flakes: [], men: [], begun: 0, time: 0, all: 0, wrong: [], errors: world.errors };
+  const got = { who, minutes, throws: [], fights: [], flakes: [], own: [], men: [], begun: 0, time: 0, all: 0, wrong: [], errors: world.errors };
   const phase = () => {
     const t = wall() - NOON, last = asked.at(-1);
     if (last === undefined) return 'before';
     return t < last + 5 * MINUTE ? 'falling' : t < last + 5 * MINUTE + playing.after ? 'lying' : t < last + 5 * MINUTE + melting.lies ? 'lying long' : 'gone';
   };
+  const ways = new Map();
   try {
     Date.now = wall;
     // What they do because of the snow, from its beginning to its end, whatever ends it.
@@ -49,6 +52,14 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     // (However it ends: nothing of it is left on anybody.)
     const loose = me => { const kinds = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)); if (tilted(me) || me.jump || me.pose.grip || kinds.length) got.wrong.push(`${me.design.id} after ${Math.round((world.now - from) / 1000)} s: ${me.rot} (${me.anchor?.rest}), ${me.jump}, ${me.pose.grip}, ${kinds.length}`); };
     const wrapped = new WeakSet();
+    // What only they do there. (One that finds no room for it says false, and does something else.)
+    for (const id of who) for (const name of designs[id].moves?.weather ?? []) {
+      const way = ability(name);
+      if (!way?.snow || ways.has(way)) continue;
+      const { snow } = way;
+      ways.set(way, snow);
+      way.snow = async g => { const one = { id: g.me.design.id, at: world.now - from, phase: phase() }; got.own.push(one); const did = await snow(g); if (did === false) got.own.splice(got.own.indexOf(one), 1); return did; };
+    }
     const listen = () => {
       const w = hooks.weather;
       if (!w || wrapped.has(w)) return;
@@ -108,7 +119,7 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     got.showers = asked;
     got.surface = who.map(id => world.me(id).anchor && (world.me(id).anchor.ledge === FLOOR ? 'floor' : world.me(id).anchor.ledge.kind));
     return got;
-  } finally { Date.now = wallNow; await world.close(); }
+  } finally { for (const [way, snow] of ways) way.snow = snow; Date.now = wallNow; await world.close(); }
 }
 
 // What must hold however it goes: fights apart, at most so many in a snowfall, none in its first minute, one snowman in each and none in its first three, nothing long after the last snow.
@@ -133,10 +144,12 @@ export function broken({ showers, throws, fights, men, begun, wrong, errors }, {
 if (process.argv[1]?.endsWith('soak/snow.mjs')) {
   const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
   const options = { minutes: +value('--minutes', 120), seed: value('--seed', 'a'), never: args.includes('--never'), off: args.includes('--off'), activity: value('--activity', 'normal') };
-  const got = await hours(crowd(Number(args[0]) || 5), options), wrong = broken(got, { never: options.never });
+  const got = await hours(value('--who')?.split(',') ?? crowd(Number(args[0]) || 5), options), wrong = broken(got, { never: options.never });
   const in_ = (list, phase) => list.filter(e => e.phase === phase).length, n = got.who.length;
   console.log(`${n} for ${options.minutes} minutes (showers at ${got.showers.map(at => Math.round(at / MINUTE)).join(' and ')}): ${(100 * got.time / got.all).toFixed(2)} % of their time in the snow`);
-  console.log(`  thrown up: ${got.throws.length} (${in_(got.throws, 'falling')} while it falls, ${in_(got.throws, 'lying')} while it lies), ${(got.throws.length / n).toFixed(1)} each`);
+  console.log(`  by themselves: ${got.throws.length} (${in_(got.throws, 'falling')} while it falls, ${in_(got.throws, 'lying')} while it lies), ${(got.throws.length / n).toFixed(1)} each`);
+  const some = got.who.filter(id => designs[id].moves?.weather);
+  if (some.length) console.log(`  of these a way of their own: ${some.map(id => `${id} ${got.own.filter(e => e.id === id).length} of ${got.throws.filter(e => e.id === id).length}`).join(', ')}`);
   console.log(`  fights: ${got.fights.length}${got.fights.map(f => `  ${f.ids.join(' and ')} at ${(f.at / MINUTE).toFixed(1)}`).join(',')}`);
   console.log(`  snowmen: ${got.begun} begun, ${got.finished ?? 0} finished${got.men.map(m => `  ${m.ids.join(' and ')} at ${(m.at / MINUTE).toFixed(1)}${m.stands ? '' : ' (broken off)'}`).join(',')}`);
   console.log(`  flakes caught: ${got.flakes.length}`);

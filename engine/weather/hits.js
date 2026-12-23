@@ -99,8 +99,8 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
 // ---------- the snow that sticks to it ----------
 // Each speck has a place on the body, as shares of its width and height, and is drawn on the square of its drawing nearest to that, turned and
 // lifted with it: so it goes along with whatever it does and is never beside it. In front of everyone, as a prop of nobody: it stays when the
-// companion begins to do something else.
-function snowOn(me, { specks: { per, least, most, sticks, off: offIn }, colors }, cast) {
+// companion begins to do something else. (`sticks`: Infinity, and it stays until off() or clear().)
+export function snowOn(me, { specks: { per, least, most, sticks, off: offIn }, colors }, cast) {
   const specks = [];                 // { across, down, color, until }
   const there = () => (cast().includes(me) && me.hit && me.rig ? me.hit : null);
   // Its body's squares that can be seen: the largest layer that turns with it (its limbs swing, and what stays level doesn't turn).

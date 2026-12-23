@@ -420,7 +420,8 @@ test('nothing asks for a frame because of it: the weather asks for the same with
 
 // ---------- everybody ----------
 // Awake and asleep each in the way of its own, from the front and from the side: wherever it lies, it lies on them.
-const hot = new Set(['hades', 'cerberus', 'phoenix']);
+// (Hot by their glow, and those whose design says it.)
+const says = ids.filter(id => designs[id].body.hot), hot = new Set(['hades', 'cerberus', ...says]);
 const some = (n, of) => ids.filter((_, i) => i % of === n), OF = 3;
 for (let n = 0; n < OF; n++) test(`it lies on everybody's drawing or on more snow, never in it or beside it (${n + 1} of ${OF})`, async () => {
   const who = some(n, OF), looks = async what => { for (let i = 0; i < 3; i++) { lies(await painted(), what); await play(400, 100); } };
@@ -442,7 +443,7 @@ for (let n = 0; n < OF; n++) test(`it lies on everybody's drawing or on more sno
   }
   const bare = who.filter(id => !cap(id).length);
   for (const id of who) if (hot.has(id)) assert.ok(bare.includes(id), `${id} is hot`);
-  assert.ok(bare.length <= who.length / 8, `none on ${bare}`);
+  assert.ok(bare.filter(id => !says.includes(id)).length <= who.length / 8, `none on ${bare}`);
   for (const id of who) { setShape(w.me(id), 'side', 'side', 1); snapShape(w.me(id)); }
   await pass(rows[1] + comes);
   await looks('from the side');

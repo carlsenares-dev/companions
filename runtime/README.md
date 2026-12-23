@@ -821,17 +821,22 @@ from the engine, as an ability does. What it returns is called in this order:
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 
-It also exports `playInSnow(g)`, what the Show me `'weather'` plays with a companion's run token: a snowball fight when it
-stands in snow with somebody free for it, else a snowball thrown up, also without any snow. For that the module is loaded
-without weather being on.
+It also exports `playInSnow(g)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
+the snow (`"weather"` in its moves), or a snowman, or a snowball fight when it stands in snow with somebody free for it, else
+a snowball thrown up. Its own and the snowball play also without any snow: for that the module is loaded without weather being on.
 
 What companions do of their own accord comes from `hooks.weather` (`engine/acts.js` asks it, for one whose action `weather`
 is on): `notice(me)` gives a script or null while one rests, `things(me)` what it could do next, as entries of `nextThings`.
+`fights(me, friend)` begins a snowball fight between two that stand in the snow (`engine/weather/fight.js`) and says whether it
+has; one that is going on ends when `on()` says that the weather is off.
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
 Abilities touch the lying snow through that: `hooks.weather?.depthAt?.(ledge, x)` says how many units (the person's
-art pixels) of it lie at x page pixels on a surface, `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
-puts some there. Both give how much that really was, which is nothing on a surface without snow. Whoever stands or walks in it leaves
+art pixels) of it lie at x page pixels on a surface, `seenAt(ledge, x)` how many of them are drawn there (on the floor in
+front of a window that reaches down to it only a few), `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
+puts some there. Both give how much that really was, which is nothing on a surface without snow. `wades(g, units)` puts so
+much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
+it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
 prints without being asked (`engine/weather/prints.js`): small dents that new snow fills up again. However much is
 trodden on, some of it always stays.
 

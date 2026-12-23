@@ -1,5 +1,5 @@
 // What companions do in the snow they stand in: a ball thrown up that comes down on their own head, and a snowball fight with a friend
-// (engine/abilities/snowballfight.js, engine/weather/moves.js). For every kind of body, only now and then, only where snow lies, and never
+// (engine/abilities/snowballfight.js, engine/weather/moves.js, engine/weather/fight.js: more about that in weather-fight.test.mjs). For every kind of body, only now and then, only where snow lies, and never
 // with anything left of it, whatever ends it. How deep it lies is made up here (depthAt, take).   node --test tools/weather-games.test.mjs
 import assert from 'node:assert/strict';
 import { after, afterEach, test } from 'node:test';
@@ -11,6 +11,7 @@ import { pace } from '../engine/activity.js';
 import { can } from '../engine/catalog.js';
 import { practise, snowballFight, fightDue, fight } from '../engine/abilities/snowballfight.js';
 import { thingsInSnow } from '../engine/weather/moves.js';
+import { snowFight } from '../engine/weather/fight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { hours, crowd, broken } from './soak/snow.mjs';
 import '../engine/weather/index.js';                         // (here already when somebody wants weather)
@@ -73,7 +74,8 @@ test('without hands it kicks on the side with room for the ball', async () => {
 
 // ---------- a fight ----------
 const PAIRS = [['clawd', 'cat'], ['duck', 'tux'], ['docker', 'snail'], ['zeus', 'bat'], ['slonik', 'ghost'], ['capybara', 'chrome'], ['krampus', 'almost'], ['clippy', 'sloth'], ['snowman', 'bit']];
-test('two of any kind have a fight, sitting before it or not: two hits and one back, and both stand as before', async () => {
+const GAME = { begins: 0, throws: ['hit', 'high', 'hit'].map((goes, n) => ({ by: n % 2, goes, cross: n === 0 })), loser: 1, lastWord: false };
+test('two of any kind have a fight, sitting before it or not: they throw in turns, and both stand as before', async () => {
   for (const [one, other] of PAIRS) for (const rest of ['stand', 'sit']) {
     const stage = stageOf(`fight:${one}:${rest}`), G = stage.add(designs[one], 'win', 70, { rest }), F = stage.add(designs[other], 'win', 130, { rest });
     deep();
@@ -81,7 +83,7 @@ test('two of any kind have a fight, sitting before it or not: two hits and one b
       let done = false;
       let most = 0;
       const thrown = [], seen = new Set();
-      hooks.playWith(G, [F], async gs => { await snowballFight(...gs, { inSnow: true }); assert.deepEqual([G.anchor.rest, F.anchor.rest], ['stand', 'stand']); done = true; });
+      hooks.playWith(G, [F], async gs => { await snowFight(...gs, GAME); assert.deepEqual([G.anchor.rest, F.anchor.rest], ['stand', 'stand']); done = true; });
       await stage.play(20000, () => { most = Math.max(most, balls().length); for (const b of balls()) if (!seen.has(b)) { seen.add(b); thrown.push([b.owner.design.id, !!b.held]); } return done && !G.busy && !F.busy; });
       const by = id => [id, !handless(id)];
       assert.deepEqual([stage.errors, done, thrown, most], [[], true, [by(one), by(other), by(one)], 1], `${one} and ${other}`);   // (a ball is gone once it has hit)
@@ -106,7 +108,7 @@ async function hisOwn(stage, G, { asked = false } = {}) {
   const { playWith } = hooks;
   hooks.playWith = (...of) => { const took = playWith(...of); if (took) what = 'fight'; return took; };
   stage.run(G, async g => { G.idle = !asked; await ability('snowballfight').idle(g); });
-  await stage.play(15000, () => !G.busy);
+  await stage.play(20000, () => !G.busy);
   hooks.playWith = playWith;
   return what;
 }
@@ -127,8 +129,8 @@ test('fights are at least three minutes apart on the whole page, whoever has the
     await stage.play(MINUTE);
     assert.deepEqual([fightDue(), inSnow()], [true, 2]);
     // One begun by the weather keeps him waiting.
-    assert.equal(fight(F, G, { inSnow: true }), true);
-    await stage.play(15000, () => !G.busy);
+    assert.equal(fight(F, G, { game: snowFight }), true);
+    await stage.play(20000, () => !G.busy);
     assert.equal(await hisOwn(stage, G), 'up');
     pace.gatherings = 'sometimes';                           // three times as long
     await stage.play(4 * MINUTE);
@@ -258,7 +260,8 @@ test('at most two fights in a snowfall, and two in the next one', () => snowy(['
       const list = things('clawd');
       if (list.length < TWO) continue;
       world.runtime.commands.run(me('clawd'), list[1][2]);
-      await world.play(500);
+      await world.play(100);
+      await world.until(() => balls().length || me('clawd').idle);
       if (balls().length && !me('docker').idle) fights++;
       await world.until(() => me('clawd').idle && me('docker').idle);
     }
@@ -287,7 +290,7 @@ test('after a ball or a fight each lets the snow be for two to four minutes', ()
   await world.play(2.1 * MINUTE);
   assert.equal(things('clawd').length, THREE);
   world.runtime.commands.run(me('clawd'), things('clawd')[1][2]);
-  await world.play(12000);
+  await world.play(19000);
   assert.deepEqual([things('clawd').length, things('docker').length], [0, 0], 'both had their fight');
 }));
 
@@ -369,7 +372,7 @@ for (const what of Object.keys(CUTS)) {
     let cuts = 0;
     for (const id of ['tux', 'bit', 'docker']) for (let at = 100; at < 3000; at += 300) cuts += await cut(what, [id], world => world.runtime.commands.run(world.me(id), practise), at);
     for (const [one, other] of [['cat', 'zeus'], ['clawd', 'snail']]) for (let at = 200; at < 9000; at += 700) {
-      cuts += await cut(what, [one, other], world => assert.equal(fight(world.me(one), world.me(other), { inSnow: true }), true), at);
+      cuts += await cut(what, [one, other], world => assert.equal(fight(world.me(one), world.me(other), { game: snowFight }), true), at);
     }
     assert.ok(cuts > 45, `only ${cuts} cuts`);
   });
@@ -416,11 +419,11 @@ test('Show me: only where the host has weather, and it brings the code without s
   } finally { await bare.close(); }
   let loads = 0;
   start += 1e8;
-  const world = await live(['tux', 'bit'], { start, weather: () => { loads++; return import('../engine/weather/index.js'); } });
+  const world = await live(['clawd', 'bit'], { start, weather: () => { loads++; return import('../engine/weather/index.js'); } });
   try {
-    assert.ok(world.runtime.showMe.list('tux').some(k => k.key === 'weather' && k.action === 'weather'));
+    assert.ok(world.runtime.showMe.list('clawd').some(k => k.key === 'weather' && k.action === 'weather'));
     let seen = 0;
-    for (const id of ['tux', 'bit', 'tux']) {
+    for (const id of ['clawd', 'bit', 'clawd']) {        // (two with nothing of their own to do in the snow)
       world.place(id, 'window', 700);
       const got = asked(world, id), watch = world.until(() => balls(world.me(id)).length).then(() => { seen++; });
       assert.deepEqual([await got, await watch], [{ played: true, reason: null }, undefined]);

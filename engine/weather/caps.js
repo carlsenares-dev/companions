@@ -17,6 +17,8 @@ import * as fx from '../particles.js';
 const WIDE = 2 * FARTHEST, NONE = 1000;                                   // (columns from FARTHEST left of its middle; the top of one with nothing in it)
 // Things of its own with which somebody gets none: snow that settles on the ones asleep in it (snowdrift.js, snowcurl.js), and what has a lid.
 const OWN = new Set(['snowcap', 'snowcover', 'octoJar', 'cookieJar', 'tapecase', 'egg']);
+// None stays on one that is hot all through ("hot" in its body), awake or asleep. (Where only a part of it is, its embers say so: melts.)
+const isHot = me => !!(me.look.design || me.design).body.hot;
 
 // What a drawing is like from above, worked out anew only for another drawing: the top of each column, whether snow holds there (one that goes over thin or
 // clear things, a hand, a limb: no), which of the rows below the top are filled (a bit for each), and how many rows of snow may lie there.
@@ -38,7 +40,7 @@ export function createCaps({ kind: { caps: kind, colors } }) {
 
   // Where snow could come to lie: it is all there, rests on something that snow lies on, too, and does nothing that takes it from its place. (One at home isn't
   // drawn, so it has no `hit`; one that walks, flies or is held has no `anchor`; and under what one hangs from no snow lies.)
-  const keeps = me => !!me.hit && !!me.anchor && me.alpha >= 1 && !(me.sink > 0) && !me.dancing && Math.abs(me.rot) <= kind.slopes
+  const keeps = me => !!me.hit && !!me.anchor && !isHot(me) && me.alpha >= 1 && !(me.sink > 0) && !me.dancing && Math.abs(me.rot) <= kind.slopes
     && Math.max(Math.abs(me.jump), Math.abs(me.bob)) <= kind.hops * me.s;
   // (It turns to another side from when it begins to: `target`.)
   const stays = (me, cap) => cap.still && Math.abs(me.x - cap.x) <= kind.nudge && Math.abs(me.y - cap.y) <= kind.nudge && Math.abs(me.rot - cap.rot) <= kind.turns

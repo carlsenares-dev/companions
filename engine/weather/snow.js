@@ -14,6 +14,9 @@ export const SNOW_WEATHER = {
     share: { rarely: 1 / 18, sometimes: 1 / 6, often: 1 / 3 },   // (about every 6, 2 and 1 hours: the card in App settings says so)
     asked: 5 * MINUTE,                                           // one somebody asked for
     wind: 0.2,                                                   // at most so far sideways per unit fallen, either way
+    // So many of them are big snowfalls, which build up within `builds` and calm down in as long. Their gusts come one every so often, each with a share of what there
+    // can be (`strong`): at most so far sideways, with the shower's own wind.
+    heavy: 1 / 6, builds: 40 * SECOND, gusts: { every: 8 * SECOND, strong: [0.55, 1], most: 0.45 },
   },
 
   // How high it lies: at most, on a window and on the floor. A window's top with less free height above it than that and
@@ -117,9 +120,13 @@ export const SNOW_WEATHER = {
   // What is different where the computer is set to less motion. Whoever switches the snow on there wants to see it snow, too: far fewer flakes,
   // which fall straight down, however the wind blows (`blown`), and don't twinkle.
   calmer: { per: 30000, sway: 0, blown: 0, twinkles: Infinity },
+  // What a big snowfall adds (heavier.js), a second set: what is different about its flakes, everywhere and with less motion, and within how long they
+  // are gone where they take too much time (`gives`). Few of them fall in front of a window that somebody reads (`veil`).
+  heavier: { per: 13500, most: 430, crosses: 0.2, sparkles: 1 / 60, speed: { far: 12, near: 18.7, pace: [0.75, 1.25] }, veil: 0.15, gives: 1 * SECOND },
+  heavierCalm: { per: 60000, speed: { far: 9, near: 14, pace: [0.75, 1.25] } },
 
   // No flakes, though the snow still grows, when nobody has touched the computer for `idle`, with more than `companions` on the page, or when
-  // its frames take longer than `slow` on average over `over` (then until the shower ends).
+  // its frames take longer than `slow` on average over `over` (then until the shower ends). A big snowfall goes on as an ordinary shower first.
   without: { idle: 10 * MINUTE, companions: 20, slow: 12, over: 2 * SECOND },
 
   // A shower wakes one that naps, if somebody was there within `there`. Each companion notices the snow once, from a moment of its own within
@@ -130,6 +137,18 @@ export const SNOW_WEATHER = {
   // it lies, until `after` the last of it fell. Each lets it be for a while of `again` after it did. A snowball fight begins once it has snowed for
   // `first`, at most `fights` times in one snowfall.
   playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
+
+  // A snowball fight (fight.js). `hits` of the throws hit, but a third miss in a row is none, and at the latest the one throw of `most` that has to hits so that somebody loses. After
+  // `quick` throws or fewer the loser wants the `last` word so often. Times: they look at each other as it `begins`; each throw is done at its own `pace` (1: as written here), leaning
+  // back by `leans` (radians) in `winds`, and the arm `swings` through. Too high, a ball `clears` the head by so much and comes down `behind` it, `least`: how high its arc
+  // is at least; the other one `ducks` so long before it is there, and for so long, and looks `after` it. Too `short`, it comes down at that share of the way between them, where both of them
+  // `stares` at it; it `lies` there for a while. `sticks`: how much of a hit stays on it (as the radius of a ball, `specks`). One `looks` before it laughs.
+  // The last word: how `big` the ball gets (its radius, from and to), while it `rolls`; it `lifts` it, `wobbles` under it, and it `falls`.
+  fight: {
+    hits: 0.55, misses: 2, most: 6, quick: 4, last: 0.5, begins: 380, pace: [1, 0.92, 0.85, 0.78, 0.72, 0.68], leans: 0.16, winds: 240, swings: 300,
+    clears: 1.5, behind: 11, least: 3, ducks: [190, 420], after: 200, short: 0.5, stares: 280, lies: 900, sticks: 4, looks: 150,
+    big: [5, 9], rolls: 1000, lifts: 420, wobbles: 950, falls: 230,
+  },
 
   // The snowball that a person takes, rolls bigger and throws (ball.js). `size`: its radius when it's made, `most` when it is rolled up as far as it goes, on
   // a window and on the floor, and never more than that share of the page's smaller side (`page`). One that is as large as it gets there takes nothing more.

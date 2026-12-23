@@ -21,7 +21,7 @@ const STEPS = [0, 1, 3, 6];      // how much narrower each row of a drift is at 
 const HIGH = 15;                 // how high it springs, its pixels
 const AHEAD = 13;                // how far ahead of it the snow is that it dives into, its pixels
 
-function driftPx(w, rows) {
+export function driftPx(w, rows) {
   const px = [], l = -Math.floor(w / 2);
   for (let r = 0; r < rows; r++) for (let c = l + STEPS[r]; c < l + w - STEPS[r]; c++) {
     const edge = c < l + STEPS[r] + 2 || c >= l + w - STEPS[r] - 2, top = r === rows - 1;
@@ -46,9 +46,10 @@ export function snowBurst(x, y, s, n = 14, power = 1) {
 }
 
 // Up in a high arc and nose first into the snow at toX, down to `deep` of it (1: all of it). A
-// crouch first; `onIn` as it goes in.
-export async function dive(g, toX, { deep = 1, onIn } = {}) {
+// crouch first; `onIn` as it goes in. With a `foot` (footing.js) it needs no `moving`: it goes along with its window by itself.
+export async function dive(g, toX, { deep = 1, onIn, foot = null } = {}) {
   const me = g.me, p = me.pose, s = me.s, x0 = me.x, dir = Math.sign(toX - x0) || me.face || 1, side = me.shapes.side;
+  const at = foot ? x => foot.by(x - x0) : x => { me.x = x; };
   onFeet(me, dir);
   me.target = { ...side, leg: Math.max(1, side.leg - 1), view: 'side', face: dir };
   await wait(260, g);
@@ -57,14 +58,15 @@ export async function dive(g, toX, { deep = 1, onIn } = {}) {
   me.rotAround = 'center';
   let into = false;
   await animate(680, g, t => {
-    me.x = lerp(x0, toX, t < 0.8 ? t / 0.8 : 1);
+    at(lerp(x0, toX, t < 0.8 ? t / 0.8 : 1));
     me.jump = t < 0.8 ? 4 * HIGH * s * (t / 0.8) * (1 - t / 0.8) + 3 * s * (t / 0.8) : 3 * s * (1 - (t - 0.8) / 0.2);
     // Nose up as it springs, and over at the top: straight down.
     me.rot = dir * lerp(-0.65, 1.45, easeInOut(clamp((t - 0.12) / 0.62, 0, 1)));
     me.sink = deep * clamp((t - 0.74) / 0.26, 0, 1);
     if (t > 0.76 && !into) { into = true; onIn?.(); }
   });
-  Object.assign(me, { x: toX, jump: 0, sink: deep });
+  at(toX);
+  Object.assign(me, { jump: 0, sink: deep });
 }
 
 // Back up out of the snow onto its feet, `hop` of its pixels up on the way.

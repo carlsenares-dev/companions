@@ -400,6 +400,11 @@ export function depthAt(field, heap, x) {
   const c = columnAt(field, heap, x);
   return c < 0 ? 0 : heap.h[c];
 }
+// How much of that is drawn at most: on the floor in front of a window that reaches down to it, less than lies there.
+export function seenAt(field, heap, x) {
+  const c = columnAt(field, heap, x);
+  return c < 0 ? 0 : Math.min(heap.h[c], heap.limit[c]);
+}
 // When it last snowed on what lies there (0: nothing does). Whoever takes snow away and puts it down elsewhere keeps that for put().
 export function ageAt(field, heap, x) {
   const c = columnAt(field, heap, x);

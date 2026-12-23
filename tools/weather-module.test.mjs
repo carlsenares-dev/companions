@@ -48,7 +48,7 @@ const { hooks } = await import('../engine/hooks.js');
 const { holdIdle } = await import('../engine/companion.js');
 const world = await import('../engine/world.js');
 const { SNOW_WEATHER } = await import('../engine/weather/snow.js');
-const { showerAt: shower } = await import('../engine/weather/showers.js');
+const { showerAt: shower, strengthAt } = await import('../engine/weather/showers.js');
 const { createField } = await import('../engine/weather/field.js');
 const { createFlakes, startFlakes, stepFlakes, drawFlakes } = await import('../engine/weather/flakes.js');
 const { createWeather, showerAt } = await import('../engine/weather/index.js');
@@ -454,6 +454,188 @@ test('a page whose frames take too long gets none for the rest of the shower, an
   assert.ok(flakes(page));
 });
 
+// ---------- a big snowfall ----------
+// (One asked for 100 ms after noon is one. Its flakes are a second set, drawn as strongly as there is of it: by that they are told from the others here.)
+const BIG = NOON + 100;
+const shares = page => [...new Set(page.front().filter(one => one[6] === colors.under).map(one => one[5]))].sort();
+const share = page => { const all = shares(page); assert.ok(all.length <= 2 && (!all.length || all.at(-1) === 1), `${all}`); return all.length === 2 ? all[0] : null; };
+test('a big snowfall begins like any other, has nearly twice as many flakes after 40 seconds, and calms down in its last 40', () => {
+  assert.ok(shower(BIG, ASKED, BIG).heavy && !shower(NOON, ASKED, NOON).heavy);
+  const few = open({}), count = { few: [], many: [] };
+  few.snow(); few.play(3 * SECOND);
+  const first = flakes(few);
+  few.play(57 * SECOND);
+  for (let i = 0; i < 60; i++) { few.play(500, 100); count.few.push(flakes(few)); }
+  few.weather.destroy();
+  const page = open({}, { wall: BIG }), strength = () => strengthAt(page.wall, ASKED, BIG);
+  page.snow(); page.play(3 * SECOND);
+  const plain = page.front().filter(one => one[6] === colors.under && one[5] === 1).length;
+  assert.ok(Math.abs(plain - first) <= 0.15 * first, `${plain} flakes after three seconds, else ${first}`);
+  assert.ok(share(page) < 0.1, 'and the others hardly show');
+  // There is as much of it as there should be, and never a jump.
+  for (let was = share(page) ?? 0; page.wall < BIG + 39 * SECOND;) { page.frame(); const now = share(page) ?? was; assert.ok(Math.abs(now - was) <= 33 / 40000 + 1e-6, `from ${was} to ${now}`); assert.ok(Math.abs(now - strength()) < 0.01); was = now; }
+  page.play(21 * SECOND);
+  assert.deepEqual(shares(page), [1]);
+  for (let i = 0; i < 60; i++) { page.play(500, 100); count.many.push(flakes(page)); }
+  const times = sum(count.many) / sum(count.few);
+  assert.ok(times > 1.6 && times < 2, `${times} times as many`);
+  const made = more => createFlakes({ ...SNOW_WEATHER, flakes: { ...SNOW_WEATHER.flakes, ...more } }, S, W, H).n;
+  assert.ok(made() + made(SNOW_WEATHER.heavier) <= W * H / 6000, 'one per 6,000 square pixels at most');
+  page.play(BIG + 4 * MINUTE + 40 * SECOND - page.wall);
+  assert.ok(Math.abs(share(page) - 0.5) < 0.01, `${share(page)} of it 20 seconds before the end`);
+  page.play(20 * SECOND);
+  assert.deepEqual(shares(page), [1], 'the ordinary ones fall on');
+  page.play(17 * SECOND);
+  assert.deepEqual(page.front(), []); assert.equal(page.weather.level(), 'still');
+});
+
+test('a page that opens in the middle of one, or comes back to it, has all of it at once; one asked for in the middle of another, or on without that one, changes nothing at once', () => {
+  let t = NOON;
+  while (!shower(t, 'often', 0)?.heavy) t += MINUTE;
+  const { start, end } = shower(t, 'often', 0), middle = (start + end) / 2;
+  const own = () => { const page = open({}, { wall: middle - 30 * SECOND }); page.weather.set({ kind: 'snow', often: 'often', started: 0 }); page.play(1100); return page; };
+  const page = own();
+  assert.deepEqual(shares(page), [1]);
+  const all = flakes(page);
+  page.frame(33, 5 * SECOND);
+  assert.equal(shares(page).length, 1, 'they appear together'); page.play(1100);
+  assert.ok(shares(page).length === 1 && flakes(page) > 0.8 * all);
+  // An ordinary one is wanted now, and then one that is big itself.
+  for (const heavy of [false, true]) {
+    const other = own();
+    let started = other.wall;
+    while (!!shower(started, ASKED, started).heavy !== heavy) started++;
+    other.wall = started;
+    other.weather.set({ kind: 'snow', often: 'often', started });
+    let was = 1;
+    const calmly = () => { for (let i = 0; i < 600; i++) { other.frame(); const now = share(other) ?? was; assert.ok(Math.abs(now - was) <= 33 / 40000 + 1e-6, `from ${was} to ${now}`); was = now; } };
+    calmly();
+    assert.ok(flakes(other) > 0.75 * all, `${flakes(other)} of ${all}`);
+    // Only the one asked for from now on: there is less of it at once, and that shows by and by.
+    other.weather.set({ kind: 'snow', often: ASKED, started });
+    calmly();
+    assert.ok(Math.abs(was - (heavy ? 0.99 : 0.5)) < 0.02, `${was} after 20 seconds`);     // (a big one has grown as far itself by then)
+  }
+});
+
+test('where the frames take too long the flakes of a big one go within a second for the rest of it; if that isn\'t enough, all of them do', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(60 * SECOND);
+  const all = flakes(page);
+  // (It takes the average of two seconds: those in which it began to take long may be over in the middle of it.)
+  page.busy = SNOW_WEATHER.without.slow + 1;
+  for (let i = 0; i < 125 && share(page) === null; i++) page.frame();
+  assert.ok(share(page) > 0.9 && share(page) < 1, `they fade: ${share(page)}`);
+  page.busy = 1; page.play(1100);
+  assert.deepEqual(shares(page), [1]);
+  assert.ok(flakes(page) < 0.7 * all && flakes(page) > 0.4 * all, `${flakes(page)} of ${all} are left`);
+  page.play(30 * SECOND);
+  assert.ok(flakes(page) < 0.7 * all, 'not again in this one');
+  // The measuring begins again only when they are gone: a second for that, and two of frames that are still too long.
+  page.busy = SNOW_WEATHER.without.slow + 1; page.play(5.5 * SECOND);
+  assert.deepEqual(page.front(), []);
+  // The next one has them again.
+  page.busy = 1; page.pass(6 * MINUTE);
+  while (!shower(page.wall, ASKED, page.wall).heavy) page.wall++;
+  page.snow(); page.play(60 * SECOND);
+  assert.ok(flakes(page) > 0.8 * all, `${flakes(page)} of ${all}`);
+  // Too slow all along, from the middle of one on: two seconds until that is known, one in which they go, and only from then on two more for the ordinary ones.
+  const late = open({}, { wall: BIG + MINUTE, busy: SNOW_WEATHER.without.slow + 1 });
+  late.weather.set({ kind: 'snow', often: ASKED, started: BIG }); late.play(4.7 * SECOND);
+  assert.deepEqual(shares(late), [1], 'the ordinary ones are all there');
+  late.play(1.6 * SECOND);
+  assert.deepEqual(late.front(), []);
+  const slow = open({}, { wall: BIG, busy: SNOW_WEATHER.without.slow + 1 });
+  slow.snow(); slow.play(2500);
+  assert.ok(flakes(slow) > 0, 'an ordinary shower first');
+  slow.play(4 * SECOND);
+  assert.deepEqual(slow.front(), []);
+});
+
+// The near ones, small and large, by the shadow under each: [x, y].
+const under = (page, wide, high = wide) => page.front().filter(([, , , w, h, , color]) => color === colors.under && w === wide && h === high).map(([, x, y]) => [x, y]);
+test('in a big snowfall there are faster flakes than in any other, and gusts of wind that swell and drop blow all of them aside', () => {
+  // Every small near one that can be found again 198 ms later: how far aside and how far down it went, those as slow as only the ordinary ones are and those faster than these can be.
+  const at = wall => {
+    const page = open({}, { wall }), aside = { slow: [], fast: [] };
+    page.snow(); page.play(60 * SECOND);
+    let n = 0, fast = 0;
+    for (let i = 0; i < 24; i++) {                         // (a second each: three gusts)
+      const went = { slow: [0, 0], fast: [0, 0] };
+      for (let k = 0; k < 5; k++) {
+        const before = under(page, S);
+        page.play(198);
+        const now = under(page, S);
+        for (const [x, y] of before) {
+          const there = now.filter(([a, b]) => Math.abs(a - x) < 14 && b > y && b < y + 24);
+          if (there.length !== 1) continue;
+          const [[a, b]] = there, speed = (b - y) / 0.198, one = speed < 48 ? went.slow : speed > 78 ? went.fast : null;
+          n++; fast += speed > 78;
+          if (one) { one[0] += a - x; one[1] += b - y; }
+        }
+      }
+      for (const [name, [x, y]] of Object.entries(went)) if (y) aside[name].push(x / y);
+    }
+    page.weather.destroy();
+    const range = list => (list.length ? Math.max(...list) - Math.min(...list) : 0);
+    return { fast: fast / n, slow: range(aside.slow), quick: range(aside.fast) };
+  };
+  const ordinary = at(NOON), big = at(BIG);
+  assert.equal(ordinary.fast, 0);
+  assert.ok(big.fast > 0.1, `${big.fast} of them are faster`);
+  assert.ok(big.slow > 0.15 && big.slow > 1.8 * ordinary.slow, `the ordinary ones: ${big.slow} aside, else ${ordinary.slow}`);
+  assert.ok(big.quick > 0.15, `the others: ${big.quick}`);
+});
+test('more of them are large ones, too', () => {
+  const large = wall => { const page = open({}, { wall }); let small = 0, big = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 100; i++) { page.play(600, 100); small += under(page, S).length; big += under(page, 3 * S / 2, S / 2).length; } page.weather.destroy(); return big / (big + small); };
+  const ordinary = large(NOON), big = large(BIG);
+  assert.ok(big > 1.15 * ordinary, `${big} of the near ones, else ${ordinary}`);
+});
+test('its flakes are made anew for another size of the companions, and gone at once where everything is held still', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(60 * SECOND);
+  env.S = 5; page.play(3 * SECOND);
+  assert.ok(under(page, 5).length > 20); assert.deepEqual(under(page, S), [], 'none is as large as before');
+  env.S = S;
+  const held = open({}, { wall: BIG });
+  held.snow(); held.play(60 * SECOND);
+  holdIdle(true); held.frame();
+  assert.deepEqual(held.front(), []);
+});
+
+test('switched off in the middle of a big one, all of them are gone within a second; and over a window that somebody reads few of them fall', () => {
+  const page = open({}, { wall: BIG });
+  page.snow(); page.play(50 * SECOND); page.off(); page.play(1100);
+  assert.deepEqual(page.front(), []);
+  const veil = wall => { const over = open({ full: [0, 0, W, FLOOR] }, { wall }); let n = 0; over.snow(); over.play(60 * SECOND, 100); for (let i = 0; i < 300; i++) { over.play(200, 100); n += flakes(over); } over.weather.destroy(); return n / 300; };
+  const ordinary = veil(NOON), big = veil(BIG);
+  assert.ok(big > ordinary && big < 1.4 * ordinary, `${big} on average, else ${ordinary}`);
+});
+
+test('with less motion a big one is a few more flakes, which fall straight down, no faster than any', () => {
+  calmPage = true;
+  const at = wall => {
+    const page = open({}, { wall }), columns = new Set();
+    let n = 0, fastest = 0;
+    page.snow(); page.play(60 * SECOND);
+    const places = () => page.front().filter(one => one[6] === colors.under && one[3] === S && one[4] === S).map(([, x, y]) => [x, y]);
+    for (let i = 0; i < 100; i++) {
+      const before = new Map(places());
+      page.play(198);
+      for (const [x, y] of places()) if (before.has(x) && y > before.get(x)) fastest = Math.max(fastest, (y - before.get(x)) / 0.198);
+      for (const [x] of places()) columns.add(x);
+      n += flakes(page);
+    }
+    page.weather.destroy();
+    return { n: n / 100, columns: columns.size, fastest };
+  };
+  const ordinary = at(NOON), big = at(BIG);
+  assert.ok(big.n > 1.2 * ordinary.n && big.n < 1.8 * ordinary.n, `${big.n} on average, else ${ordinary.n}`);
+  // (A flake keeps its column all the way down: hardly more columns than flakes that came.)
+  assert.ok(big.columns < 2 * ordinary.columns + 10, `${big.columns} columns, else ${ordinary.columns}`);
+  assert.ok(big.fastest <= 14 * 1.25 * S + 6, `${big.fastest} pixels a second`);
+});
+
 // ---------- what falls off a window ----------
 test('a dragged window loses most of its snow, which falls and comes to lie below; the frames are asked for until it is down', () => {
   const page = open({ a: [100, 300, 700, 600], b: B });
@@ -702,6 +884,11 @@ test('what it does then is catch a flake (moves.js), and an error in that is tol
 });
 
 // ---------- what it costs ----------
+test('a flake of a big snowfall costs a page no more to draw than one of an ordinary shower', () => {
+  const each = wall => { const page = open(APART, { wall }); let drawn = 0, n = 0; page.snow(); page.play(60 * SECOND, 100); for (let i = 0; i < 200; i++) { page.play(100, 100); drawn += page.front().length; n += flakes(page); } page.weather.destroy(); return { drawn: drawn / 200, per: drawn / n }; };
+  const ordinary = each(NOON), big = each(BIG);
+  assert.ok(big.per < 1.1 * ordinary.per && big.drawn < 2.1 * ordinary.drawn, `${big.drawn} drawings a frame, else ${ordinary.drawn}; ${big.per} a flake, else ${ordinary.per}`);
+});
 test('while snow only lies nothing is made that has to be cleaned up', () => {
   setFlagsFromString('--expose-gc');
   const gc = runInNewContext('gc'), page = open(APART, { cast: [someone('bit')] });

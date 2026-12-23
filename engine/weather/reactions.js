@@ -17,6 +17,7 @@ import { dizzy } from '../abilities/ballroll.js';
 import { shake } from '../abilities/snowdive.js';
 import { tipOver } from '../abilities/topple.js';
 import { turnDown } from '../abilities/hang.js';
+import { SNOW_WEATHER } from './snow.js';
 
 export const TURN = 2 * Math.PI, ROUND = ['left', 'up', 'right', 'down'];
 const EYES = { pupil: 2, block: 1, notch: 1, none: 2 };   // how tall its eyes are, by their style (engine/rig.js), its pixels
@@ -69,7 +70,7 @@ export async function flinches(g, it) {
 }
 
 // Two quick little hops, its eyes shut.
-async function laugh(g) {
+export async function laugh(g) {
   const { me } = g, p = me.pose;
   p.eyes = 'closed';
   await animate(520, g, t => { me.jump = Math.abs(Math.sin(t * TURN)) * 1.6 * me.s; });
@@ -220,8 +221,7 @@ async function ducking(g, { ducks, kind: { hits: { ducks: lasts }, ducking: { do
   if (!ducks || !place || hangs(me)) return;
   standHere(me); setShape(me, 'normal', 'front'); snapShape(me);
   me.steady = true;
-  const snow = (hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) ?? 0) * env.S / me.s, tall = me.shape.bh + me.shape.leg;
-  const low = clamp((eyeLine(me) - snow) / tall, least, most), from = clockNow();
+  const low = lowOf(me, { least, most }), from = clockNow();
   ducks.begin();
   for (let last = from, now = from; now - from < lasts; last = now) {
     await tick(g);
@@ -233,11 +233,30 @@ async function ducking(g, { ducks, kind: { hits: { ducks: lasts }, ducking: { do
   }
   ducks.end();
   // The coast is clear.
-  const sunk = me.sink;
-  await animate(2 * down, g, t => { me.sink = sunk * (1 - easeOut(t)); me.jump = still ? 0 : 8 * me.s * t * (1 - t); });
-  Object.assign(me, { sink: 0, jump: 0, steady: false });
+  await comesUp(g, 2 * down, still ? 0 : 2);
   for (const eyes of ['left', 'right', 'center']) { p.eyes = eyes; await wait(320, g); }
   settles(me, place);
+}
+// So far down (a share of its height) that only its eyes look over the edge it stands on, or over the snow there.
+function lowOf(me, { least, most }) {
+  const snow = (hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) ?? 0) * env.S / me.s;
+  return clamp((eyeLine(me) - snow) / (me.shape.bh + me.shape.leg), least, most);
+}
+// Up again, with a hop of `hop` of its pixels.
+async function comesUp(g, ms, hop) {
+  const { me } = g, sunk = me.sink;
+  await animate(ms, g, t => { me.sink = sunk * (1 - easeOut(t)); me.jump = 4 * hop * me.s * t * (1 - t); });
+  Object.assign(me, { sink: 0, jump: 0, steady: false });
+}
+// Once, for something that flies over it: down there in no time, for so long in all, and up again. Where it looks is up to whoever asks for it.
+export async function dip(g, ms) {
+  const { me } = g, { ducking } = SNOW_WEATHER, down = Math.min(ducking.down * 0.75, ms / 3);
+  if (!me.anchor) return;
+  me.steady = true;
+  const low = lowOf(me, ducking);
+  await animate(down, g, t => { me.sink = low * easeOut(t); });
+  await wait(Math.max(0, ms - 2.5 * down), g);
+  await comesUp(g, 1.5 * down, 2);
 }
 // One at Still goes back to how it sat there.
 export function settles(me, place) {
@@ -254,3 +273,5 @@ export function eyeLine(me) {
   const feet = me.y - me.jump + me.bob + hoverBob(me, clockNow());
   return Math.min(...eyes.at.map(at => (feet - pointOf(me, at).y) / s)) + 0.5 - (EYES[eyes.style ?? 'pupil'] ?? eyes.h ?? 3);
 }
+// And how tall they are, wide open.
+export function eyesTall({ design: { body: { eyes, kind } } }) { return kind !== 'art' ? 1 : EYES[eyes?.style ?? 'pupil'] ?? eyes.h ?? 3; }

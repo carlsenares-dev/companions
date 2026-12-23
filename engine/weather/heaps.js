@@ -115,19 +115,22 @@ function glint(ctx, heap, S, now, { glints: { every, chance }, colors }) {
   if (big) ctx.fillRect(x - S, y, 3 * S, S);
 }
 
-// Whoever stands in the snow has its lowest row in front of the feet. (Only there: somebody flying past isn't crossed by a white line.)
-export function drawFeetRow(field, cast) {
+// Whoever stands in the snow has its lowest row in front of the feet, and one that is in it deeper as many rows as deep(me) says, as far as so many are drawn there.
+// (Only there: somebody flying past isn't crossed by a white line.)
+export function drawFeetRow(field, cast, deep = () => 1) {
   const { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) if (heap.strip && !heap.strip.bare) for (const me of cast) {
-    feet(ctx, heap, field.S, me);
-    for (const baby of me.babies ?? []) feet(ctx, heap, field.S, baby.c);
+    feet(ctx, heap, field.S, me, deep(me));
+    for (const baby of me.babies ?? []) feet(ctx, heap, field.S, baby.c, 1);
   }
   ctx.restore();
 }
-function feet(ctx, heap, S, { y, bbox }) {
+function feet(ctx, heap, S, { y, rot, bbox }, rows) {
   if (!bbox || Math.abs(y - heap.y) >= 1) return;
-  const from = Math.max(0, Math.floor((bbox.l - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((bbox.r - heap.x0) / S));
-  if (to > from) put(ctx, heap, S, from, to, heap.max - 1);
+  // (Its box is that of its drawing before it is turned: head first in the snow it is as wide as it is high.)
+  const more = rows > 1 && rot ? Math.max(0, (bbox.b - bbox.t) - (bbox.r - bbox.l)) / 2 * Math.abs(Math.sin(rot)) : 0;
+  const from = Math.max(0, Math.floor((bbox.l - more - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((bbox.r + more - heap.x0) / S));
+  if (to > from) put(ctx, heap, S, from, to, heap.max - Math.min(heap.max, rows));
 }
