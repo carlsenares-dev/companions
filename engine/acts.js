@@ -618,12 +618,12 @@ async function dwell(ms, g, state) {
     else if (r < 0.46 && a?.rest === 'lounge') { a.rest = 'sit'; applyRest(me, a); }
     else if (r < 0.52 && a?.rest === 'lean' && can(me, 'sunglasses')) await sunglasses(g);     // the cool lean
     else if (r < 0.52 + level.own) await somethingOfItsOwn(g);
-    // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
-    // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
+    // Meanwhile the pointer may invite it to play (pointer.js), if it plays with the pointer.
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end;) {
+      if (pointerCalls(me)) { me.idle = false; await playWithPointer(g); me.idle = true; break; }
+      // And in a shower's first minute there is a moment in which it notices the snow (engine/weather/moves.js).
       const noticed = hooks.weather?.notice(me);
       if (noticed) { me.idle = false; await noticed(g); me.idle = true; break; }
-      if (pointerCalls(me) && !hooks.weather?.waits?.(me)) { me.idle = false; await playWithPointer(g); me.idle = true; break; }
       await tick(g);
     }
   }

@@ -79,11 +79,8 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
   const world = {
     errors, screen,
     get now() { return now; },
-    // The next `ms` of its life, a frame at a time, each so long after the one before.
-    async play(ms, every = FRAME) { for (const end = now + ms; now < end;) await frame(every); },
-    // One frame, and time that goes by without one.
-    frame: (ms = FRAME) => frame(ms),
-    pass(ms) { now += ms; },
+    // The next `ms` of its life, a frame at a time.
+    async play(ms) { for (const end = now + ms; now < end;) await frame(); },
     // Until cond() holds; how long that took (ms). Fails after `most` ms.
     async until(cond, most = 120000) {
       const from = now;
@@ -119,8 +116,8 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout;
     },
   };
-  async function frame(ms = FRAME) {
-    now += ms;
+  async function frame() {
+    now += FRAME;
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) { timers.delete(id); t.fn(); }
     const due = frames; frames = new Map();
     for (const fn of due.values()) fn(now);
