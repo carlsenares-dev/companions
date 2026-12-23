@@ -12,9 +12,9 @@ const browser = await launchBrowser();
 test.after(() => browser.close());
 
 // The app with Bit on one monitor and Clippy on the other, both resting.
-async function start(t, text, store = {}) {
+async function start(t, text, store = {}, more = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', ...store }, cast: ['bit', 'clippy'] } });
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', ...store }, cast: ['bit', 'clippy'] }, ...more });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -55,7 +55,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await choose({ often: 'often' });
   await everywhere({ ...second, often: 'often' });
   assert.deepEqual(sent(), [['settings', 'weather.started'], ['settings', 'weather'], ['settings', 'weather.started'], ['settings', 'weather.often']], 'no overlay saves anything');
-  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']) }, { ...second, often: 'often' });
+  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), balls: true }, { ...second, often: 'often' });
 
   // The frames follow it, and it can ask whether the computer saves power.
   await plan(overlays[0], `plan.level = () => 'fast';`);
@@ -76,7 +76,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await everywhere({ ...second, kind: 'off', often: 'often' });
   await sleep(300);
   assert.equal(await asked(), before);
-  overlays[1].send({ type: 'resume' });
+  overlays[1].send({ type: 'resume', stretch: 1 });
   for (const win of overlays) {
     await win.until(`import('/${MODULE}').then(({ calls }) => calls.at(-1)[0] === 'destroy')`, 'it melts');
     await level(win, 'still');
@@ -89,9 +89,64 @@ test('weather saved from the last time begins by itself, on a page with somebody
   const { app, overlays } = await start(t, standIn, { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' });
   for (const win of overlays) {
     await level(win, 'active');
-    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234 }]]);
+    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, balls: true }]]);
   }
   assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
+});
+
+// Asks the page's weather host.
+const ask = (win, what) => plan(win, `return calls.find(([name]) => name === 'createWeather')[1].${what}();`);
+const saves = (app, key) => app.asked.filter(a => a.command === 'store_set' && a.args.key === key).map(({ from, args }) => [from, args.value]);
+
+test('the snowballs switched off in the settings window are off on every monitor, and what it knows of them stays', { timeout: 120000 }, async t => {
+  const { app, overlays, settings } = await start(t, standIn, { weather: 'snow', 'weather.balls': 'few', 'weather.started': '1234' });
+  const choose = balls => settings.evaluate(`__companions.runtime.setOptions({ weather: { balls: ${balls} } })`);
+  for (const win of overlays) { await level(win, 'active'); assert.equal((await weatherOf(win)).balls, true, "a newer version's value"); }
+  assert.deepEqual(saves(app, 'weather.balls'), []);
+  for (const balls of [false, true]) {
+    await choose(balls);
+    for (const win of overlays) {
+      await win.until(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'set').at(-1)[1].balls === ${balls})`, `${win.label}: balls ${balls}`);
+      assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, balls });
+    }
+  }
+  assert.deepEqual(saves(app, 'weather.balls'), [['settings', 'false'], ['settings', 'true']]);
+  assert.deepEqual(app.errors, []);
+});
+
+test('thrown on one monitor, the hint is due on none; one that can not be saved is tried again at the next throw', { timeout: 120000 }, async t => {
+  const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' });
+  for (const win of [here, there]) { await level(win, 'active'); assert.equal(await ask(win, 'hintDue'), true, win.label); }
+  const answered = async n => { for (const end = Date.now() + 5000; saves(app, 'weather.hinted').length < n && Date.now() < end;) await sleep(20); await sleep(100); assert.equal(saves(app, 'weather.hinted').length, n); };
+  app.fail.store_set = 1;
+  await ask(here, 'hintDone');
+  await answered(1);
+  assert.equal(app.kept.store['weather.hinted'], undefined);
+  assert.deepEqual([await ask(here, 'hintDue'), await ask(there, 'hintDue')], [false, true]);
+  await ask(here, 'hintDone');
+  await answered(2);
+  assert.equal(app.kept.store['weather.hinted'], 'true');
+  assert.deepEqual([await ask(here, 'hintDue'), await ask(there, 'hintDue')], [false, false]);
+  await ask(here, 'hintDone'); await ask(there, 'hintDone');
+  await answered(2);
+});
+
+test("the app's own hint goes first: until it was said, or can not be said any more", { timeout: 120000 }, async t => {
+  for (const cut of [false, true]) {
+    const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' }, { hint: { click: 'Click me!', tray: 'Up there!' } });
+    for (const win of [here, there]) await level(win, 'active');
+    // (cut: something else begins for that companion in the moment it's asked to say it)
+    if (cut) await here.evaluate(`(() => { const { commands } = __companions.runtime, { run } = commands; commands.run = (me, action) => { commands.run = run; run(me, action); queueMicrotask(() => run(me, async () => {})); }; })()`);
+    assert.deepEqual([await ask(here, 'hintDue'), await ask(there, 'hintDue')], [false, true]);
+    const said = () => app.logged.some(e => e.kind === 'hint');
+    for (const end = Date.now() + 8000; !said() && Date.now() < end;) await sleep(20);
+    assert.ok(said());
+    if (!cut) {
+      assert.equal(await ask(here, 'hintDue'), false, 'while it is being said');
+      await here.evaluate(`(() => { const { runtime } = __companions; runtime.commands.run(runtime.inspect.cast[0], async () => {}); })()`);
+    }
+    await here.until(`import('/${MODULE}').then(({ calls }) => calls.find(([name]) => name === 'createWeather')[1].hintDue())`, 'it is due');
+  }
 });
 
 test('a weather that can not be loaded costs nobody anything', { timeout: 120000 }, async t => {

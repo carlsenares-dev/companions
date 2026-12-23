@@ -37,6 +37,17 @@ test('every frame has the time each part of it took, also what its scripts do af
   assert.equal(due, null);
 });
 
+test('areas that change between two frames are no part of the one before', async () => {
+  let t = 0, due = null;
+  const timing = createTiming({ now: () => t }), clock = timing.clock({ requestFrame: f => { due = f; }, cancelFrame: () => {} }, () => ({ level: 'calm', mode: 'mains' }));
+  const frame = () => { clock.requestFrame(() => { t += 2; timing.mark('areas'); }); due(t); };
+  frame(); await jobs();
+  t += 400; timing.mark('areas'); timing.mark('regions');
+  frame(); await jobs(); frame();
+  const { areas, regions } = timing.take().ms;
+  assert.deepEqual([areas, regions], [[2, 2], [0, 0]]);
+});
+
 test('the pace the weather asked for is told with the frame after which it did', async () => {
   let t = 0, due = null;
   const timing = createTiming({ now: () => t }), clock = timing.clock({ requestFrame: f => { due = f; }, cancelFrame: () => {} }, () => ({ level: 'active', mode: 'mains' }));

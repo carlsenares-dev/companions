@@ -233,6 +233,7 @@ const rules = String.raw`
 & .look-body > .seg { justify-self: start; }
 & .look-body > .btn { justify-self: start; }
 & .weather-about { margin: 6px 0 12px; }
+& .weather-balls { display: grid; gap: 6px; padding-top: 11px; border-top: 1px solid var(--line); }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .strip > * { flex: none; }

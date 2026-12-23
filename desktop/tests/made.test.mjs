@@ -534,7 +534,8 @@ test('replaced or deleted while it is held: it is let go, and the app hears that
   const files = await twoFiles(), [id] = files.keys();
   const app = await start({ files, cast: ['bit', id] }), overlay = app.windows['overlay-0'];
   const letGo = () => app.asked.filter(a => a.command === 'set_capture' && !a.args.active && a.args.companion === id).length;
-  const hold = () => overlay.send({ type: 'hold', id, x: 400, y: 200 }), held = `__companions.runtime.inspect.all['${id}']?.held`;
+  let grab = 0;
+  const hold = () => overlay.send({ type: 'hold', id, x: 400, y: 200, grab: ++grab, turn: 1 }), held = `__companions.runtime.inspect.all['${id}']?.held`;
   hold();
   await overlay.until(held, 'it is held');
   await app.settings.evaluate(`__companions.made.change('${id}', { eyes: 'none' })`);
@@ -546,7 +547,7 @@ test('replaced or deleted while it is held: it is let go, and the app hears that
   await app.settings.evaluate(`__companions.made.remove('${id}')`);
   await overlay.until(`!__companions.runtime.inspect.all['${id}']`, 'it is gone');
   await sleep(50);
-  assert.equal(letGo(), 2);
+  assert.equal(letGo(), 1, 'the app took it off the screen itself: it knows');
   await same(app, 'deleted while it was held');
   await clean(app);
 });

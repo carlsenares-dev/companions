@@ -15,8 +15,8 @@ globalThis.document = { createElement: tag => new Node(tag), createTextNode: tex
 const { weatherSection } = await import('../ui/weather-card.js'), { STRINGS } = await import('../ui/strings.js');
 
 // The card as it is with these options: { words, find(key), asked: what the runtime was asked for }.
-function card({ kind = 'off', often = 'sometimes', companions = ['bit'], alive = true } = {}) {
-  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, started: 0 }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower') } };
+function card({ kind = 'off', often = 'sometimes', balls = true, companions = ['bit'], alive = true } = {}) {
+  const asked = [], runtime = { getOptions: () => ({ weather: { kind, often, balls, started: 0 }, companions, alive }), setOptions: change => asked.push(change), commands: { startShower: () => asked.push('shower') } };
   const parts = weatherSection({ runtime }).build().filter(Boolean);
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const all = parts.flatMap(part => [...nodes(part)]);
@@ -29,6 +29,7 @@ test('off, it is one switch and says what comes of it', () => {
   assert.ok(words.includes(STRINGS['weather.about']));
   assert.equal(find('weather.now'), undefined);
   assert.equal(find('weather.often:rarely'), undefined);
+  assert.equal(find('weather.balls'), undefined);
   find('weather').click();
   assert.deepEqual(asked, [{ weather: { kind: 'snow' } }]);
 });
@@ -39,6 +40,16 @@ test('on, it asks for one thing at a time and leaves the others as they are', ()
   assert.ok(words.includes(STRINGS['weather.rarelyIs']));
   for (const key of ['weather.often:often', 'weather.now', 'weather']) find(key).click();
   assert.deepEqual(asked, [{ weather: { often: 'often' } }, 'shower', { weather: { kind: 'off' } }]);
+});
+
+test('while it snows now and then, the snowballs have a switch of their own', () => {
+  for (const balls of [true, false]) {
+    const { find, words, asked } = card({ kind: 'snow', balls }), its = find('weather.balls');
+    assert.equal(its.attributes['aria-checked'], String(balls));
+    assert.ok(words.includes(STRINGS['weather.balls']) && words.includes(STRINGS['weather.ballsAbout']));
+    its.click();
+    assert.deepEqual(asked, [{ weather: { balls: !balls } }], 'nothing else about the snow changes');
+  }
 });
 
 test('with nobody to see, a shower can not be asked for, and the card says why', () => {
