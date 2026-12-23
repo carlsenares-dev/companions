@@ -955,8 +955,8 @@
     "other": "There’s hardly anything to see in pictures {at}. Color them, or delete them."
   },
   "menu.editor.play.no.room": "That’s more pictures or colors than fit. Delete a picture, or undo.",
-  "menu.editor.play.no.size": "{name} looks different now, so this can’t play. What you color is kept.",
-  "menu.editor.play.no.kind": "{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.",
+  "menu.editor.play.no.size": "{name} looks different now, so these pictures don’t fit it. Begin again.",
+  "menu.editor.play.no.kind": "{name} is another character now, so this doesn’t fit it. Begin again.",
   "menu.editor.play.fault": "Something about this animation doesn’t work. Undo the last change.",
   "menu.editor.pose.n": "Pose {n}",
   "menu.editor.pose.nth": "{pose} {n}",

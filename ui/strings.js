@@ -947,8 +947,8 @@ export const STRINGS = {
   'editor.play.no.none': 'Choose what it does first.',
   'editor.play.no.empty': { one: 'There’s hardly anything to see in picture {at}. Color it, or delete it.', other: 'There’s hardly anything to see in pictures {at}. Color them, or delete them.' },
   'editor.play.no.room': 'That’s more pictures or colors than fit. Delete a picture, or undo.',
-  'editor.play.no.size': '{name} looks different now, so this can’t play. What you color is kept.',
-  'editor.play.no.kind': '{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.',
+  'editor.play.no.size': '{name} looks different now, so these pictures don’t fit it. Begin again.',
+  'editor.play.no.kind': '{name} is another character now, so this doesn’t fit it. Begin again.',
   'editor.play.fault': 'Something about this animation doesn’t work. Undo the last change.',
   // what its other poses are called
   'editor.pose.n': 'Pose {n}',

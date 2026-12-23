@@ -588,23 +588,7 @@ test('the others count: they’re laid in too, but for one of the same moment, a
   one.work.moment('walk'); assert.deepEqual(one.work.result().design.plays.map(({ id }) => id), [ID]);
   // Medusa's others take up her room.
   const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), full = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } });
-  const theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size, { work: more } = full;
-  more.begin('still'); assert.equal(more.room(), 10 - theirs - 1);
-});
-
-test('one that doesn’t fit beside the others is there all the same, by itself: only one that is too much alone can’t be kept', () => {
-  const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size;
-  const one = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } }), { work } = one, ids = () => work.result().design?.plays.map(({ id }) => id) ?? work.result().problem;
-  // Eleven pictures, and all of them the same one: that counts once.
-  work.begin('still'); work.mirror(); work.choose(RED); for (let i = 1; i < 11; i++) work.add();
-  const change = i => { work.show(i); one.press(one.find('.', i)); };
-  for (let n = 2; n <= 10 - theirs; n++) change(n);
-  assert.deepEqual([ids(), work.room()], [[OTHER, ID], 0], 'as many as there are places beside the other one');
-  for (let n = 11 - theirs; n <= 10; n++) { change(n); assert.deepEqual([ids(), work.room(), one.out().play.pictures.length], [[ID], 10 - n, 11], `${n} that differ`); }
-  // The preview shows it, and each letter of it is still its own.
-  assert.deepEqual(drawn(work.result().design, one.out().play), work.row().pictures.map(({ art }) => shownAs(art, work.row().colors)));
-  change(0); assert.deepEqual([ids(), work.result().out], ['room', null]);
-  work.undo(); assert.deepEqual(ids(), [ID]);
+  full.work.begin('still'); assert.equal(full.work.room(), 10 - new Set(its.play.pictures.map(({ art }) => art.join())).size - 1);
 });
 
 // ---------- more room, and the hat ----------

@@ -98,7 +98,6 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     clearTimeout(slow);
     let answer;
     try { answer = its.onStep(about); } catch (error) { answer = Promise.reject(error); }
-    // (Closed while it was told: nobody is left to say what becomes of that step. That is the host's, which has its answer.)
     if (gone) return;
     answered = answer;
     says(null);                                                // (what was said was about the step before)
