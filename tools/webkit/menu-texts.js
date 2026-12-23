@@ -694,7 +694,9 @@ check('no errors in the page', app.errors.join('; ') || 'none', !app.errors.leng
 // (Or on a button for a tenth of a second, and what is said when one that can be copied can't: in the line above the menu, where
 // longer ones are looked at.)
 const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], BRIEF = ['made.copying', 'made.noCopy'], texts = [...looked];
+// (What is said of somebody's own skins counts where the app's page brings them.)
+const hasSkins = (await (await fetch('/app/settings.js')).text()).includes('/own-skins.js');
 const formsOf = text => (typeof text === 'object' ? Object.values(text) : [text]);   // (a counted one: any of its forms)
-const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE, ...BRIEF].includes(key) && !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
+const missed = Object.keys(STRINGS).filter(key => /^(made\.|recolor\.|stopped|closing\.|access\.|paused)/.test(key) && ![...HEARD, ...ELSEWHERE, ...BRIEF].includes(key) && (hasSkins || !key.startsWith('made.skin.')) && !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
 check('all of them were looked at', missed.join(', ') || 'yes', !missed.length);
 return JSON.stringify(results);

@@ -476,6 +476,19 @@ test('a picture that’s dropped on the question opens its page, and anything el
     assert.equal(drop(page, aPhoto()), false);
     page.start.destroy();
     assert.equal(drop(ask({ ways: ['companion'] }), aPhoto()), false);
+    // On the page for a picture every picture is that page's: the first one, another one, and a player skin, which it asks
+    // about. A file that isn't a picture isn't its.
+    const there = ask();
+    there.to('start:from:picture');
+    assert.equal(drop(there, notes), false);
+    assert.equal(drop(there, notes, aPhoto()), true);
+    await drawn(there, 24);
+    assert.equal(drop(there, one('sprite.png', sprite)), true);
+    await drawn(there, 14);
+    assert.equal(drop(there, aSkin()), true);
+    await until(() => there.find(key('picture:asPicture')), 'whether it is a skin', 3000);
+    assert.deepEqual(skins, ['skin.png'], 'it is asked first');
+    there.start.destroy();
   } finally { delete globalThis.createImageBitmap; }
 }));
 

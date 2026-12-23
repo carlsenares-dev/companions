@@ -34,8 +34,9 @@ const begunFrom = new WeakMap();
 // Three are for the question's element, `.ed-start`. The last two need `cancelable: true`, and dispatchEvent gives false when it did it:
 //   OPEN_PICTURE, detail: file                  opens the page for a picture with one that is there already (a File)
 //   GO_BACK                                     one page back, when one of the two pages is there. On the question itself it's the host's
-//   DROPPED, detail: { files, otherwise }       files somebody dropped while the question is there: a picture opens its page. When it's a
-//                                               player skin, otherwise() is called once that is known, and nothing else is done
+//   DROPPED, detail: { files, otherwise }       files somebody dropped somewhere around it: a picture opens its page. When it's a player
+//                                               skin, otherwise() is called once that is known, and nothing else is done. On the page for a
+//                                               picture every picture is that page's, which asks about a player skin itself
 // One comes from the place the question stood in, once what was chosen is on the grid:
 //   BEGUN, detail: { way }                      which page it began from, "companion" or "picture"; null for a grid or a ready shape
 export const OPEN_PICTURE = 'companions:picture', GO_BACK = 'companions:back', DROPPED = 'companions:dropped', BEGUN = 'companions:begun';
@@ -117,8 +118,9 @@ export function createStart(parent, { t, onStart, kind = 'legs', ways = Object.k
   el.addEventListener(GO_BACK, e => { if (page) { e.preventDefault(); back(); } });
   el.addEventListener(DROPPED, e => {
     const { files, otherwise } = e.detail, file = files.find(one => one.type.startsWith('image/'));
-    if (page || !file || !ways.includes('picture')) return;
+    if (!file || !ways.includes('picture') || (page && page.way !== 'picture')) return;
     e.preventDefault();
+    if (page) { page.on.take(file); return; }
     isSkin(file).then(is => { if (is) otherwise(); else if (!gone) open('picture', { state: left.picture, file }); });
   });
 
