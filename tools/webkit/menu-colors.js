@@ -43,7 +43,10 @@ function on(id, g) {
   return spot(id, list[Math.floor(list.length / 2)]);
 }
 const send = (type, where, more = {}) => picker().dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, button: 0, pointerType: 'mouse', isPrimary: true, ...where, ...more }));
-async function click(where, more) { send('pointermove', where, more); send('pointerdown', where, more); send('pointerup', where, more); await frames(); }
+const tap = (where, more) => { for (const type of ['pointermove', 'pointerdown', 'pointerup']) send(type, where, more); };
+async function click(where, more) { tap(where, more); await frames(); }
+// Until the menu shows it: a slow computer draws it later. What comes of it is checked after that.
+async function until(done) { for (const start = performance.now(); !done() && performance.now() - start < 8000;) await frames(); }
 async function key(name, more = {}) { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more })); await frames(); }
 async function open(id, skin) {
   runtime.setCompanion(id, { skin, paint: {} });
@@ -221,13 +224,26 @@ await part('two arms', async () => {
       const before = colorsNow(id), was = pictures(id), out = hexOf(g) === BLUE ? 1 : -1, squares = seenOn(companions[id].design)[0].squares[groups.indexOf(g)];
       saw.push(squares.length && squares.every(([c]) => (c + 0.5) * out > 0));
       await click(on(id, g));
+      await until(() => says() === 'Stays as it is' && pictures(id).some((p, i) => p !== was[i]));
       const { look } = companions[id];
       saw.push(differing(before, colorsNow(id)).join() === g.letters.join(''), g.letters.every(ch => g.colors.includes(look.color('@' + ch, 0, 0, 0))), says() === 'Stays as it is', pictures(id).some((p, i) => p !== was[i]));
       await click(on(id, g));
+      await until(() => says() !== 'Stays as it is');
       saw.push(!differing(before, colorsNow(id)).length && JSON.stringify(paintOf(id)) === '{}');
     }
     check(`${key}: a click on an arm, on its own side of the body, switches that one and nothing else, and a second one takes it back`, saw.join(), saw.length === 6 * arms.length && saw.every(Boolean));
   }
+  // Two clicks before the menu is drawn anew: each does what it says, whatever the other has just done.
+  await open(ARMS.wide, 'gold');
+  const pair = figure(ARMS.wide).groups.filter(g => [RED, BLUE].includes(g.colors.join().toUpperCase())), start = colorsNow(ARMS.wide), quick = [];
+  for (const g of pair) tap(on(ARMS.wide, g));
+  await frames();
+  quick.push(differing(start, colorsNow(ARMS.wide)).join());
+  for (const g of [pair[0], pair[1], pair[1]]) tap(on(ARMS.wide, g));
+  await frames();
+  quick.push(differing(start, colorsNow(ARMS.wide)).join());
+  const wanted = [pair.map(g => g.letters.join('')).join(), pair[1].letters.join('')];
+  check('quick clicks on both, and twice on one, count one by one', `${quick.join(' then ')}, wanted ${wanted.join(' then ')}`, quick.join(' ') === wanted.join(' '));
   // Chosen while both were alike, and kept when one gets another color.
   await open(ARMS.wide, 'gold');
   runtime.setCompanion(ARMS.wide, { paint: { arms: false } });

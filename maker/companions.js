@@ -19,7 +19,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, THING, withId, writeMade } from '../engine/made-file.js';
+import { cleanName, isMadeId, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -47,14 +47,17 @@ const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.n
 
 // ---------- one of the deleted ones ----------
 // What a host's list of them has about one (runtime/README.md), read like any kept file before anything of it is shown:
-// { id, rev, which, at, name, design, source }, or null when it isn't a companion's. which: the host's own word for this one,
-// when it keeps more than one of an id. design: for its picture, with what its plan
-// adds. One that can't be used here has no design, and the name its text says it has.
+// { id, rev, which, at, name, design, source }, or null when nobody can bring it back. which: the host's own word for this one,
+// when it keeps more than one of an id. design: for its picture, with what its plan adds. One that can't be used here has no
+// design, and the name its text says it has. One that isn't a companion says so, with kind ("companion-skin", …): it has no
+// design, for: whose it is, and a skin's source is that of a draft (skinWork).
 function deletedOne({ id, rev, which, text, at }) {
   if (!isMadeId(id)) return null;
-  const one = { id, rev, which, at: Number.isFinite(at) ? at : null, name: null, design: null, source: null }, { kind = kindOf(text), design, source } = readKept(text, { id, source: true });
-  if (kind && kind !== 'companion') return null;
-  try { one.name = cleanName(design?.name ?? JSON.parse(text).design.name) || null; } catch { /* (it says none) */ }
+  const one = { id, rev, which, at: Number.isFinite(at) ? at : null, name: null, design: null, source: null }, { kind = kindOf(text), design, source, ...file } = readKept(text, { id, source: true });
+  if (kind && !Object.hasOwn(THING, kind)) return null;
+  const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
+  try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
+  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : null };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -365,21 +368,29 @@ export function createMade({ runtime, host }) {
   // One that wasn't deleted since this page came has the number `deleted` gives, and the host says whether it's there. It
   // also puts it on screen itself then, if it knows that it was.
   // which: for one of the host's list, as that has it.
-  function restore(id, rev, which) {
+  // A skin or an animation comes back too, with that number, and there is nothing to put on screen: { id, kind }. kind: which
+  // of them was asked for (a row of `deleted` says it), so that one that is back already isn't taken for something else.
+  const isOther = id => !!files.file(id) && !files.kept(id);
+  function restore(id, rev, which, kind) {
     return inTurn(id, async () => {
       // (One that is here and wasn't deleted here, or is back since: that is it. And what was deleted here says nothing
       // about another deletion, one somebody else did later.)
       const last = deleted.get(id), was = rev === undefined || last?.rev === rev ? last : null, isAnother = () => !!was && files.kept(id).text !== was.text;
       if (files.kept(id) ? isAnother() : !was && rev === undefined) return refuse('gone');
+      const isBack = () => !!kind && files.file(id)?.kind === kind;
+      if (isBack()) return { id, kind };
+      if (kind && files.kept(id)) return refuse('gone');
       if (!files.kept(id)) {
         try { await files.restore(id, rev, which); } catch (error) {
           console.error(error);
           // (not-found: somebody else had deleted it already, and only there it can be brought back; changed: somebody
           // else brought it back and deleted it again)
+          if (isBack()) return { id, kind };
           if (!files.kept(id)) return refuse({ 'too-many': 'too-many', 'not-found': 'gone', changed: 'gone' }[codeOf(error)] ?? 'not-restored');
           if (isAnother()) return refuse('gone');
         }
         if (!files.kept(id) && !files.now(id)?.text) return refuse('gone');   // (deleted again already)
+        if (isOther(id)) return { id, kind: files.file(id).kind };
         if (!files.kept(id) || !files.shown(id)) return refuse('not-shown', 'failed', 'made.bin.no.');
       }
       deleted.delete(id);
@@ -387,7 +398,7 @@ export function createMade({ runtime, host }) {
     });
   }
   // The ones that were deleted and can be brought back, newest first, for the menu: { rows, more, days }, or null when the
-  // host has no such list. A row: { id, rev, at, name, design, source } (deletedOne), and it comes back with
+  // host has no such list. A row: { id, rev, at, name, design, source } (deletedOne), another one's with its kind, and it comes back with
   // restoreDeleted(row). more: the host has older ones too. days: how long it keeps them, null when it doesn't say.
   async function listDeleted() {
     if (!host.deleted) return null;
@@ -426,7 +437,7 @@ export function createMade({ runtime, host }) {
   }
 
   return {
-    ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which }) => restore(id, rev, which), setOnScreen, get,
+    ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
     addDrawn, changeDrawn, drawing, wornBy, canSave, saveFile,
     isMade: id => files.kept(id) !== null,
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here

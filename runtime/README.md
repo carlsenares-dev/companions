@@ -15,7 +15,7 @@ const runtime = await createRuntime({
   designs: await loadDesigns(['duck', 'clippy']),
   world,
   input: createBrowserInput({ target: surface }),
-  storage, // optional; synchronous get/set or getItem/setItem, string keys and values
+  storage, // optional; synchronous get/set or getItem/setItem, string keys and values (unsaved: "Persistence and lifetime")
   languages: { preferred: () => navigator.languages, load: code => fetchTable(code) }, // optional (Languages, below)
   options: { companions: ['duck'], size: 5, activity: 'calm', gatherings: 'rarely',
     looks: { duck: { skin: 'gold' } } },
@@ -160,7 +160,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
   yet): what was chosen. It has `worn: { skin, chute }`, what the companion wears, only when one of
-  the two differs from that. `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
+  the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
+  (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
 - At creation, `options.looks` supplies starting looks by id, for example
   `{ ares: { skin: 'golden', outfit: { head: 'crown' }, size: 1,
@@ -324,8 +325,9 @@ gives numbers under one lock. Files changed from outside count from the next sta
 
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
 animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
-the runtime. Skins and animations are only kept at hand, by the companion they are for, and the runtime isn't asked for
-anything. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+the runtime. Skins and animations are kept at hand, by the companion they are for. All skins of one companion go to
+`setOwn` together, at the start and after each change; without any skin the runtime isn't asked for that, and animations
+aren't given to it. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
 100 skins and 50 animations (`MOST_OF`).
 
@@ -338,7 +340,8 @@ who is on screen wasn't saved.
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
 the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
 removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list),
-`settled(id)` (a promise: all that was heard of that one so far has reached the runtime; it never rejects) and `stop()`.
+`settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
+it never rejects) and `stop()`.
 
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
@@ -366,18 +369,19 @@ Another one, in one tab too: it keeps one deleted file of an id. Of two drawings
 the other, only the last can come back. (What this tab took away itself, its own Undo brings back from the tab's copy, as long as
 that is open: `maker/README.md`.)
 
-**Drawings somebody still works on.** `host.drafts` has the same functions once more for these files
+**Drawings and skins somebody still works on.** `host.drafts` has the same functions once more for these files
 (`writeDraft` and `readDraft` in `engine/made-file.js`), without `setOnScreen`: a draft is never on screen and
-changes no companion. Its id is that of the companion it's for. `maker/drafts.js` uses it; a runtime never
-does. What is different:
+changes no companion. Its id is that of the companion it's for; the draft of a skin has an id of its own, and says in its
+text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`; a runtime never does. What is different:
 - Its `rev`s are a count of their own. (Both may be kept in one place, as in the preview: then one waits for the other.)
 - `remove(id, on)`: with `on`, only if that is still the newest, else refused with `changed`. Without it any goes that was
   told: what somebody else wrote meanwhile is told first, and refused with `changed`, too. `restore(id)` without
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion of it), so the host doesn't keep it.
-- `deleted()` is the same. The menu leaves out one whose companion looks just like it.
+- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so the host doesn't
+  keep it.
+- `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host
@@ -468,6 +472,8 @@ longer read. Old
 individual skin, outfit and parachute keys are migrated when read. The preview also retains its
 old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
+A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
+whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
 
 Only one runtime may exist in the JavaScript context, including while it is being created or
 destroyed. Engine state is still shared at module scope. Await destruction before replacing it.

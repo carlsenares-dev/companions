@@ -9,7 +9,7 @@ import { file, menuOn, words } from './lib/menu-on.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { pretendRuntime } from './lib/pretend-runtime.mjs';
-import { bytesIn, MAX_FILE, readDraft, writeDraft, writeMade } from '../engine/made-file.js';
+import { bytesIn, MAX_FILE, readDraft, skinWork, writeDraft, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createMade } from '../maker/companions.js';
@@ -81,10 +81,11 @@ test('the desktop host asks the app, and says how long that keeps them; the numb
 });
 
 // ---------- what is made of the lists ----------
-test('a companion and its unfinished drawing are one row; one without a companion has its own; other kinds are left out', async t => {
+test('a companion and its unfinished drawing are one row; one without a companion has its own; other kinds say so', async t => {
   const page = await preview(t), { made, drafts, host } = page;
   for (const id of [A, C]) await made.takeIn(companion(id));
-  await made.takeIn(writeSkin({ ...SKIN, skin: { ...SKIN.skin, id: 'my-0000000000sk' } }));
+  const skin = { ...SKIN.skin, id: 'my-0000000000sk' };
+  await made.takeIn(writeSkin({ ...SKIN, skin }));
   await made.takeIn(writeAnimation({ ...ANIMATION, play: { ...ANIMATION.play, id: 'my-0000000000an' } }));
   await begin(drafts, B, colored(2), 'Kim');
   for (const id of [A, C]) { await drafts.open(id); await begin(drafts, id, colored(3)); }
@@ -93,7 +94,22 @@ test('a companion and its unfinished drawing are one row; one without a companio
   await drafts.discard(B);
   await drafts.discard(C);
   for (const id of ['my-0000000000sk', 'my-0000000000an']) await host.remove(id, (await host.list()).files.find(one => one.id === id).rev);
-  assert.deepEqual((await listed(page)).sort(), [[A, true, 'Nova', true, true], [B, false, 'Kim', false, true], [C, false, 'Nova', false, true]]);
+  const { rows } = await made.deleted(), others = rows.filter(({ kind }) => kind);
+  assert.deepEqual((await listed(page)).filter(([id]) => !others.some(one => one.id === id)).sort(), [[A, true, 'Nova', true, true], [B, false, 'Kim', false, true], [C, false, 'Nova', false, true]]);
+  assert.deepEqual(others.map(({ id, kind, name, design, draft, for: whose, source }) => [id, kind, name, design, draft, whose, source]).sort(), [
+    ['my-0000000000an', 'companion-animation', 'Wing dance', null, null, 'nessie', null],
+    ['my-0000000000sk', 'companion-skin', 'Sunset', null, null, 'ghost', skinWork({ for: 'ghost', skin })]]);
+  // They come back by their numbers: only what that deletion took.
+  for (const { id, rev } of others) assert.equal((await quietly(() => made.restoreDeleted({ ...others.find(one => one.id === id), rev: rev - 1 }))).refused.code, 'gone');
+  for (const row of others) assert.deepEqual(await made.restoreDeleted(row), { id: row.id, kind: row.kind });
+  assert.deepEqual([(await host.list()).files.map(({ id }) => id).sort(), (await made.deleted()).rows.filter(({ kind }) => kind)], [[C, ...others.map(({ id }) => id)].sort(), []]);
+  // (Somebody else had it back already: that is what was asked for. Asked for as something else, it isn't.)
+  assert.deepEqual(await made.restoreDeleted(others[0]), { id: others[0].id, kind: others[0].kind });
+  for (const kind of [undefined, others[1].kind]) assert.equal((await quietly(() => made.restoreDeleted({ ...others[0], kind }))).refused.code, 'gone');
+  // Nor when a companion has its place by now.
+  const { rev } = await host.remove(skin.id, (await host.list()).files.find(one => one.id === skin.id).rev);
+  await host.save(skin.id, companion(skin.id), rev);
+  assert.equal((await quietly(() => made.restoreDeleted({ ...others[0], id: skin.id, kind: 'companion-skin', rev }))).refused.code, 'gone');
 });
 
 test('a drawing that was used is not kept for later: its companion looks like that', async t => {
@@ -278,6 +294,10 @@ test('the menu shows them closed, with their number, their picture and when it w
   assert.deepEqual(m.deleted().map(row => [row.name, row.about, row.buttons, hasPicture(row)]), [
     ['Nova', 'today', ['Bring back'], true], ['Ada', 'yesterday', ['Bring back'], true],
     [words('made.myDrawing'), `${words('made.unfinished')} · 20 days ago`, ['Bring back'], true], ['Kim', '400 days ago', ['Bring back'], false]]);
+  // (A skin or an animation has no row there yet. It isn't counted either.)
+  add('my-000000000005', '', new Date(2026, 11, 22, 0, 2), 'made', writeSkin({ ...SKIN, skin: { ...SKIN.skin, id: 'my-000000000005' } }));
+  await m.load();
+  assert.deepEqual([m.title(), m.deleted().map(({ name }) => name)], [words('made.bin', { n: 4 }), ['Nova', 'Ada', words('made.myDrawing'), 'Kim']]);
   app.answers.made_deleted = () => ({ all: [], more: true });
   await m.load();
   assert.deepEqual(m.lines().at(-1), words('made.bin.older'));

@@ -242,7 +242,7 @@ export function createDrawingMenu(ctx) {
   }
   // theirs: what the host says already (the desktop's says why the window stayed open).
   function notices(theirs = []) {
-    const waiting = drafts.unsent().filter(({ text }) => text && !theirs.some(one => one.text.includes(text)))
+    const waiting = drafts.unsent().filter(({ kind, text }) => !kind && text && !theirs.some(one => one.text.includes(text)))
       .map(({ id, text }) => ({ text: visit?.id === id ? text : `${nameOf(id)}: ${text}` }));
     const mine = visit?.note, close = one => () => { said.splice(said.indexOf(one), 1); };
     return [...waiting, ...mine && !waiting.some(({ text }) => text === mine.text) ? [{ ...mine, close: () => { if (visit?.note === mine) visit.note = null; } }] : [], ...said.map(one => ({ ...one, close: close(one) }))];

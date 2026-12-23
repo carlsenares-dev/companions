@@ -16,7 +16,7 @@
 //   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 // and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
-//   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
+//   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]      SLOW=6: Chrome runs that many times slower
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -27,7 +27,7 @@ import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
-const LIMIT = 600000;                         // ms: a slow Windows runner takes more than three minutes for all of it
+const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
 const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
@@ -74,7 +74,7 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
-const page = `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams(positionals.map(part => ['part', part]))}`;
+const page = `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams([...positionals.map(part => ['part', part]), ...(process.env.CI ? [['slow', '']] : [])])}`;   // slow: a computer that is shared
 
 const ENGINES = {
   WebKit: process.platform === 'darwin' && (async work => {

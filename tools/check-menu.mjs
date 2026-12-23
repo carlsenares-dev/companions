@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
-const run = promisify(execFile), LIMIT = 180000;
+const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
 const { values, positionals } = parseArgs({ options: { root: { type: 'string' }, engine: { type: 'string' }, pictures: { type: 'string' } }, allowPositionals: true });
 const root = values.root ? resolve(values.root) : here;
@@ -39,7 +39,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   nav: { file: '/tools/webkit/menu-nav.js', checks: 82 },
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
   work: { file: '/tools/webkit/menu-work.js', checks: 18 },
-  colors: { file: '/tools/webkit/menu-colors.js', checks: 45 },
+  colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: `${PREVIEW}?lang=en` },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },

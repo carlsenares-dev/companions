@@ -93,12 +93,13 @@ const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
 
 function picker(ctx, me) {
   const { design } = me, look = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
-  const takesOf = ({ letters }) => { const stay = letters.filter(letter => look.keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
+  const takesOf = ({ letters }, { keep } = look) => { const stay = letters.filter(letter => keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
   // (Some take the color in part, as their design says: a click makes all of it take it.)
+  // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew.
   function toggle(g) {
-    const on = takesOf(g) !== 'all';
+    const on = takesOf(g, ownLook(me)) !== 'all';
     state.at = groups.indexOf(g);
-    ctx.setCompanion({ paint: choose(names, paint, usualIn(design), new Set([...g.letters, ...g.hidden].map(letter => names.get(letter))), on) });
+    ctx.setCompanion({ paint: choose(names, settingsOf(me).paint, usualIn(design), new Set([...g.letters, ...g.hidden].map(letter => names.get(letter))), on) });
     ctx.say(wordsFor(g, on ? 'all' : 'none'));
   }
 

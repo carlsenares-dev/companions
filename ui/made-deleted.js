@@ -1,5 +1,5 @@
 // "Recently deleted" at the end of "Make your own": the companions and the unfinished ones that went lately, each with a
-// button that brings it back. The list is the host's (made.deleted, maker/drafts.js), asked for when that page opens and
+// button that brings it back. (A row of another kind, a skin or an animation, isn't shown here yet.) The list is the host's (made.deleted, maker/drafts.js), asked for when that page opens and
 // after whatever changes it: nothing says by itself that it changed. A host without one has no such part of the page.
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
@@ -31,7 +31,7 @@ export function createDeleted(ctx) {
     const now = ++asked, found = await Promise.resolve().then(made.deleted).catch(error => { console.error(error); return null; });
     if (now !== asked) return;
     const had = new Map((list?.rows ?? []).map(row => [keyOf(row), row]));
-    if (found) list = { ...found, rows: found.rows.map(row => had.get(keyOf(row)) ?? row) };
+    if (found) list = { ...found, rows: found.rows.filter(({ kind }) => !kind).map(row => had.get(keyOf(row)) ?? row) };
     if (told && list) {
       const { row, at } = told, still = list.rows.find(one => focusOf(one) === focusOf(row));
       if (still) still.failed = row.failed; else list.rows.splice(at, 0, { ...row, over: true });
