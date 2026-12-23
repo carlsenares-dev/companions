@@ -8,7 +8,7 @@
 // kit: what editor.js has for all of them (see its open()).
 import { animated, given, heaviest, playId } from '/tools/lib/made-plays.mjs';
 import { setKind } from '/maker/source.js';
-import { SIZES, look } from './look.js';
+import { SIZES, WIDER, look } from './look.js';
 
 const RED = '#e5484d', undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, WAIT = 25000;
 
@@ -217,9 +217,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
     async ownSizes() {
       const bad = [], legs = figure(); let source = given(legs, animated(legs, 'walk', 1, { name: 'March' })); source = setKind(source, 'floats');
       for (const [n, name] of [[2, 'Snore'], [3, 'A nap that has quite a long name']]) source = given(source, animated(source, 'sleep', n, { name }));
-      for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of [...SIZES, [760, 520], [360, 700]]) {
+      const all = [...SIZES, [760, 520], [360, 700]], small = all.filter(([wide]) => wide < 1000), wider = new CSSStyleSheet();
+      wider.replaceSync(WIDER);
+      for (const [theme, dir, sizes, letters] of [['light', 'ltr', all], ['dark', 'rtl', all], ['light', 'ltr', small, 'wide letters']]) for (const size of sizes) {
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
         applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
-        const name = `${size.join('x')} ${theme}`; let me = null;
+        const name = `${size.join('x')} ${letters ?? theme}`; let me = null;
         try {
           me = open(source, { size }); await ready(me); await me.moves();
           const box = me.one('.ed-moves'), make = me.one(at('own:make')), stacked = size[0] < 700, inside = el => { const b = el.getBoundingClientRect(), room = (stacked ? me.one('.ed-body') : box).getBoundingClientRect(); return b.width > 0 && b.top >= room.top - .5 && b.bottom <= room.bottom + .5 && b.left >= room.left - .5 && b.right <= room.right + .5; };
@@ -234,7 +237,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
             if (!el.getBoundingClientRect().width) continue;
             el.scrollIntoView({ block: 'nearest' });
             const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + (el.matches('.ed-tile') ? 12 : b.height / 2)), least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
-            if (!el.contains(there)) bad.push(`${name}: ${el.dataset.focus} is under ${there?.className}`);
+            if (!el.contains(there)) { const from = me.one('.ed-body'), y = one => Math.round(one.getBoundingClientRect().bottom - from.getBoundingClientRect().top); bad.push(`${name}: ${el.dataset.focus} is under ${there?.className} (it ends at ${y(el)}, the line on top at ${y(me.one('.ed-top'))}, room is kept for ${getComputedStyle(from).scrollPaddingTop})`); }
             if (b.height < least) bad.push(`${name}: ${el.dataset.focus} is ${b.height} px high`);
           }
           if (box.scrollWidth > box.clientWidth + 1) bad.push(`${name}: the card is ${box.scrollWidth - box.clientWidth} px too wide`);
@@ -242,6 +245,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
           await me.back(); if (!inside(me.one(own(playId(3))))) bad.push(`${name}: back, the one that was changed isn't seen`);
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
       applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
     },

@@ -43,7 +43,7 @@ test('the settings window gets what makes a companion from a skin or a drawing, 
   assert.deepEqual(files.filter(isEditor).sort(), readdirSync(resolve(desktop, '../maker/editor')).map(name => `editor/${name}`).sort());
   assert.ok(files.includes('editor/editor.js'));
   assert.deepEqual(files.filter(file => !isEditor(file)).sort(), ['arms.js', 'arrow.js', 'beginnings.js', 'coloring.js', 'companions.js', 'copy.js', 'drafts.js', 'file-name.js', 'film-moves.js', 'film-page.js', 'film-worker.js', 'film.js', 'guess.js', 'own-skins.js', 'picture-file.js', 'picture-part.js', 'picture-reader.js', 'picture-worker.js', 'picture.js', 'plans/free.js', 'plans/player.js', 'plans/plays.js', 'plans/skins.js', 'room.js', 'shades.js', 'shapes.json', 'skin/file.js', 'skin/index.js', 'skin/png.js', 'skin/read.js',
-    'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'ways-seen.js']);
+    'source.js', 'stage-check.js', 'stage-link.js', 'stage-lock.js', 'stage-loop.js', 'stage-name.js', 'stage-show.js', 'stage-world.js', 'stage.css', 'stage.html', 'stage.js', 'ways-seen.js']);
 });
 
 // The editor starts it by its address, so no import of a page leads to it.
