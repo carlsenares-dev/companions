@@ -46,7 +46,6 @@
 // The canvas has the drawing and its thin lines, one screen pixel to one of its own. What moves about on it (the square
 // under the pointer, frames, the middle) are elements over it, so moving them draws nothing again.
 import { h } from '../../ui/dom.js';
-import { whenLost } from '../../ui/lost.js';
 import { icon } from './icons.js';
 import { mirrorColumn, tipAt } from './tools.js';
 
@@ -118,7 +117,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     draw();
     placeAll();
   }
-  const unheard = whenLost(() => { canvas.width = 0; fit(); });
   const sizing = new ResizeObserver(fit);
   sizing.observe(place);
   // Moved to a screen with other pixels, or zoomed: a new question each time, because it asks for one value.
@@ -386,7 +384,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
     reveal: () => place.scrollIntoView({ block: 'nearest' }),
     over,
     destroy() {
-      unheard();
       if (press) { clearTimeout(press.timer); press = null; }
       sizing.disconnect();
       density.removeEventListener('change', watchDensity);

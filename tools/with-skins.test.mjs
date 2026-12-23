@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withoutPlays } from '../engine/lay-plays.js';
 import { reskinned } from '../maker/plans/with-skins.js';
-import { addSkin, keepPlay, removeSkin, replaceSkin } from '../maker/source.js';
+import { addSkin, keepPlay, removeSkin, renameSkin, replaceSkin } from '../maker/source.js';
 import { designOf, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { skinId } from './lib/made-skins.mjs';
@@ -42,6 +42,14 @@ test('an older version built its body otherwise, or somebody changed that: all s
   assert.deepEqual(Object.keys(reskinned({ source: START, design }, removeSkin(START, ONE)).skins).sort(), [TWO, OTHER].sort());
   const more = reskinned({ source: START, design }, addSkin(START, tinted(PLAIN, 33, THREE)));
   assert.deepEqual([more.skins[ONE], more.skins[THREE].colors], [before[ONE], designOf(withTinted(PLAIN, [THREE, 33])).skins[THREE].colors]);
+});
+test('and a skin that only gets another name keeps its paint on the pictures there', () => {
+  const theirs = { ...built, body: { ...built.body, palette: { ...built.body.palette, [Object.keys(PLAIN.colors)[1]]: '#123456' } } };
+  const { skins } = reskinned({ source: START, design: kept(theirs) }, renameSkin(START, ONE, 'Dawn'));
+  assert.deepEqual(skins, { ...theirs.skins, [ONE]: { ...theirs.skins[ONE], label: 'Dawn' } });
+  assert.equal(pictures(skins[ONE]).length, 1);
+  // Another name and another color in one: it is another one.
+  assert.equal(pictures(reskinned({ source: START, design: kept(theirs) }, renameSkin(NEXT, ONE, 'Dawn')).skins[ONE]).length, 0);
 });
 test('its last skin goes: the design has none then, whoever built it', () => {
   const none = [ONE, TWO].reduce(removeSkin, START);

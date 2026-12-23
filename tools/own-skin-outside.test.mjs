@@ -7,7 +7,7 @@ import test from 'node:test';
 import { cleanDesign } from '../engine/design-check.js';
 import { LOOK_GROUPS } from '../engine/look-groups-data.js';
 import { cleanOwnSkin, writeSkin } from '../engine/own-file.js';
-import { fitSkin, groupsOf } from '../engine/own-skin.js';
+import { fitSkin } from '../engine/own-skin.js';
 import { limbDrawings } from '../engine/drawings.js';
 
 const read = path => JSON.parse(readFileSync(new URL('../companions/' + path, import.meta.url), 'utf8'));
@@ -69,11 +69,8 @@ for (const design of ours) test(design.id + ' keeps the seeded paint square for 
   const today = drawings(design.body);
   // (The steps of an idle animation aren't left plain one by one: with a plain one all of them are.)
   const isStep = key => design.body.cycle?.variants.includes(key.split('.')[1] ?? '');
-  // (Drawings shown quickly one after the other have their paint together or not at all, so they are left plain together, too.)
-  const together = groupsOf(design, design.body, new Map(Object.entries(today))).filter(group => !group.some(key => !key.includes('.'))), left = new Map();
-  const isLeft = key => { const own = roll() < 80, group = together.find(keys => keys.includes(key)); if (group && !left.has(group)) left.set(group, own); return group ? left.get(group) : own; };
   const saved = kept(map(today, (on, key) => {
-    if (!count(on) || (key !== 'front' && !isStep(key) && !behindIdle(design.body, key) && isLeft(key))) return { on, plain: true };
+    if (!count(on) || (key !== 'front' && !isStep(key) && !behindIdle(design.body, key) && roll() < 80)) return { on, plain: true };
     let first = true;
     return painted(on, grid(on, () => {
       if (first) { first = false; return 'a'; }

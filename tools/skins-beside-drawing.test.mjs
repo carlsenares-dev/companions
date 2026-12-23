@@ -230,6 +230,22 @@ for (const [what, [does, after]] of Object.entries(CHANGES)) if (what !== 'delet
   assert.deepEqual([answer.id, answer.became, w.drafts().size], [ID, 'kept', 0]);
   assert.deepEqual(shades(w), what === 'changed' ? ['11', '22', '12'] : after, 'what is in both and differs is there as it was and as it is');
 }, { as: [true] });
+each('the same with a skin that looks just like one the companion has, name and all: it’s a second one, at the next start and after Use it', async (w, window) => {
+  window.drafts.keep(ID, drawn(2), NAME);
+  await window.drafts.flush();
+  window.hook = (go, name) => (name === 'drafts.remove' ? new Promise(() => {}) : go());
+  same(window, drawn(2));
+  await settle(40);
+  window.hook = null;
+  const file = readDraft(w.drafts().get(ID)), { files } = await window.host.drafts.list(), twin = { ...file.source.skins[1], id: THREE };
+  await window.host.drafts.save(ID, writeDraft({ ...file, source: addSkin(file.source, twin) }), files.find(({ id }) => id === ID)?.rev);
+  await settle();
+  const next = await w.restart();
+  assert.deepEqual([shades(w), next.drafts.all().map(({ id }) => id)], [['11', '22'], [ID]]);
+  const { source, name } = await next.drafts.open(ID);
+  assert.equal((await next.drafts.use(ID, { source, design: designOf(source), name })).became, 'kept');
+  assert.deepEqual([sourceIn(w).skins.map(({ id }) => id), shades(w), w.drafts().size], [[ONE, TWO, THREE], ['11', '22', '22'], 0]);
+}, { as: [true] });
 each('a skin changes there, and the companion can’t be written a second time: the draft stays, and the next Use it brings the skin, once', async (w, window) => {
   window.drafts.keep(ID, drawn(2), NAME);
   await window.drafts.flush();
@@ -299,6 +315,27 @@ for (const [what, source] of Object.entries(TAKEN)) {
     assert.equal(w.drafts().size, isNew ? 1 : 0);
   }, { source: PLAIN });
 }
+
+// The editor goes on with the letters it has. What a skin was colored on in the file is still that, whatever is done to it in the editor.
+each('a skin is colored on something new that has another letter in the file, and then that gets another color in the editor: the skin keeps its color for it', async (w, window, { isNew }) => {
+  const letterIn = source => source.front.art[0][0], other = await w.open(), { id: belly } = await other.skins.open(ID);
+  await window.drafts.open(ID);
+  assert.equal((await other.skins.use(ID, belly, { skin: golden(belly), name: 'Belly' })).became, 'kept');
+  const patch = paint(without, 'front', [[0, 0], [1, 0]], PINK), blue = changeColor(patch, C, TEAL), wider = paint(blue, 'front', [[2, 0]], TEAL);
+  assert.equal(letterIn(patch), C, 'the new color has the letter of the belly in the editor');
+  for (const [i, source] of [patch, blue, wider].entries()) {
+    if (isNew) { window.drafts.keep(ID, source, NAME); await window.drafts.flush(); } else assert.equal((await same(window, source)).became, 'kept');
+    const file = sourceIn(w), letter = letterIn(file);
+    assert.deepEqual([letter !== C, file.colors[letter]], [true, source.colors[C]]);
+    if (!i) {
+      const { id, editor } = await other.skins.open(ID), it = openColoring(editor.design, { id, name: 'Patch' });
+      it.choose(letter, '#123456');
+      assert.equal((await other.skins.use(ID, id, { skin: it.result(), name: 'Patch' })).became, 'kept');
+    }
+    const { colors } = sourceIn(w).skins.find(({ name }) => name === 'Patch');
+    assert.deepEqual(colors, { [letter]: '#123456' }, `save ${i + 1}`);
+  }
+}, { source: PLAIN });
 
 // ---------- it goes on as another one, and that one is opened from the list right away ----------
 // (Everybody hears of the new one before the answer to its save is here, and somebody is still coloring then.)

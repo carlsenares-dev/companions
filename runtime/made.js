@@ -22,9 +22,9 @@
 // A file is read (readKept in engine/made-file.js). A companion's design gets what its plan adds, and the runtime gets
 // it: added, in the place of the one before, or taken away; one after the other for each companion. When only the skins in
 // it are others, the companion on screen gets those and goes on with what it does (setSkins). A file whose design it already
-// shows changes nothing. Skins and animations are kept at hand by the companion they are for, and go to
-// the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears and does what was
-// chosen in place and goes on with what it does. A runtime isn't asked for that before there is one of them.
+// shows changes nothing. Skins and animations are kept at hand by the companion they are for. Its skins go to
+// the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears the chosen one in
+// place and goes on with what it does. A runtime isn't asked for that before there is a skin, and never for an animation.
 // One that can't be read or shown is left out, and problems() names it; the others go on.
 //
 // What the host has now, and what is used of it, are two things. When a change can't be read, the file before it goes on
@@ -32,7 +32,7 @@
 // it's locked, unless the new one is only damaged. A file known to be of another kind takes its place, readable or not.
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { MOST_MADE, isMadeId, isTaken, kindOf, readKept, writeMade } from '../engine/made-file.js';
+import { MOST_MADE, isMadeId, kindOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
 import { follow } from './follow.js';
 
 // How many of each kind a person can add (how many files a host keeps: LIMITS in engine/made-file.js).
@@ -59,7 +59,7 @@ export function bindMade(runtime, host) {
   const listeners = new Set();
   const unshown = new Map();                                   // id -> why the runtime doesn't show what is known (an error, or undefined)
   const turns = new Map();                                     // id -> the last thing asked of the runtime for it
-  const giving = new Map();                                    // a companion's id -> the promise that its skins and animations, as they are by then, reach the runtime
+  const giving = new Map();                                    // a companion's id -> the promise that its skins, as they are by then, reach the runtime
   let noList = null, stopped = false;
   function inTurn(id, job) {
     const turn = (turns.get(id) ?? Promise.resolve()).then(job), quiet = turn.catch(() => {});
@@ -102,13 +102,12 @@ export function bindMade(runtime, host) {
     if (set.skins.length || set.animations.length) sets.set(id, set); else sets.delete(id);
   }
 
-  // Gives the runtime that companion's skins and animations as they are by its turn. (Many changes one after the other, like
-  // the list at the start, are given once.)
-  function giveOwn(id) {
+  // Gives the runtime that companion's skins as they are by its turn. (Many changes one after the other, like the list at
+  // the start, are given once.)
+  function giveSkins(id) {
     if (!giving.has(id)) giving.set(id, inTurn(id, () => {
       giving.delete(id);
-      const { skins, animations } = sets.get(id) ?? NOTHING;
-      if (!stopped) runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
+      if (!stopped) runtime.setOwn(id, { skins: (sets.get(id) ?? NOTHING).skins.map(({ skin }) => skin) });
     }).catch(error => console.error(error)));
     return giving.get(id);
   }
@@ -133,8 +132,8 @@ export function bindMade(runtime, host) {
     if (isMadeId(id) && !(is && problem) && !(LISTS[was?.kind] && !kept(id))) inTurn(id, () => show(id));
     const changed = new Set();
     for (const file of [was, is]) if (file && LISTS[file.kind]) { listAnew(file.kind, file.for); changed.add(file.for); }
-    // (Whoever waits for this file waits until its companion has it.)
-    for (const whose of changed) { const given = giveOwn(whose); inTurn(id, () => given); }
+    // (Whoever waits for this file waits until its companion has its skins.)
+    for (const file of [was, is]) if (file?.kind === 'companion-skin') { const given = giveSkins(file.for); inTurn(id, () => given); }
     for (const whose of changed) for (const fn of [...listeners]) try { fn(whose); } catch (error) { console.error(error); }
   });
   const settled = id => turns.get(id) ?? Promise.resolve();
@@ -168,7 +167,7 @@ export function bindMade(runtime, host) {
     // Their files are there: remove and restore work for them too, but no host deletes one that is too long to be read. (A skin
     // of a companion somebody made that is just being deleted has a file for a moment, and is none of them.)
     problems: () => [...noList ? [noList] : [], ...[...newest].flatMap(([id, { rev, text, kind, problem }]) => {
-      if (problem && isTaken(text)) return [];
+      if (problem && readTaken(text)) return [];
       const one = { id, rev, problem: problem ?? 'not-shown', ...(kind && { kind }) };
       return problem ? [one] : unshown.has(id) ? [{ ...one, error: unshown.get(id) }] : [];
     })],

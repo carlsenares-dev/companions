@@ -32,12 +32,15 @@
 //
 // Known limits:
 //   - Those that aren't listed count for how many a host lists (the newest 50 of what was deleted, and 4 MB). So they can push older
-//     ones off the list: somebody looks for a companion they deleted and doesn't see it, and it says that there are older ones. It's
-//     still on the disk for its 30 days, and is listed again as soon as there is room.
+//     ones off the list: somebody looks for a companion they deleted and doesn't see it, and it says that there are older ones. In the
+//     app it's still on the disk for its 30 days, and is listed again as soon as there is room. The preview page keeps only the texts of
+//     those newest 50 (preview/kept.js), so there it's gone for good.
+//   - `restore` with the number of a deletion brings back only the last one of that skin here: after another one it answers "gone" to the
+//     number before it. Its row among the deleted ones still brings that one back.
 //   - An unfinished drawing whose place is taken goes on under another id with its skins (as-new in maker/drafts.js). Unfinished changes
 //     of those skins, and those that were deleted before, stay with the one it was.
 import { withoutPlays } from '../engine/lay-plays.js';
-import { isMadeId, isTaken, newMadeId, readTaken, writeTaken } from '../engine/made-file.js';
+import { isMadeId, newMadeId, readTaken, writeTaken } from '../engine/made-file.js';
 import { MOST, same } from '../engine/made-source.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { addSkin, removeSkin, replaceSkin, skinFor } from './source.js';
@@ -102,10 +105,10 @@ export function theirPlace({ drafts, files, host }) {
     taken.set(file, its);
     return { rev, file };
   }
-  // A file of step 1 whose deletion was stopped there. (Only that very form: any other file stays where it is.)
+  // A file of step 1 whose deletion was stopped there. (Only one that can come back whole from the list. Any other file stays where it is.)
   async function tidy() {
     const { files: found } = await host.list();
-    await Promise.all(found.filter(({ text }) => isTaken(text)).map(({ id, rev }) => files.remove(id, rev).catch(error => console.error(error))));
+    await Promise.all(found.filter(({ text }) => readTaken(text)).map(({ id, rev }) => files.remove(id, rev).catch(error => console.error(error))));
   }
   files.ready.then(tidy).catch(error => console.error(error));   // (nobody waits for that)
 

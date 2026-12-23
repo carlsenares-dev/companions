@@ -98,8 +98,6 @@ export class BoundsContext {
     const dx = Math.hypot(rx*c, ry*s), dy = Math.hypot(rx*s, ry*c);
     this.include(this.box(x-dx, y-dy, 2*dx, 2*dy), this.path);
   }
-  // (All of the circle's box counts, whatever part of it is drawn.)
-  arc(x, y, r) { this.ellipse(x, y, r, r); }
   fill() { this.paint(this.path); }
   // The path, wider by half the line on every side, more at pointed corners and square ends.
   stroke() {

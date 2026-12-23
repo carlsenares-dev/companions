@@ -339,7 +339,7 @@ async function appears() {
       document.body.append(window.__time.many(6000, () => window.__time.el('div', { visibility: 'hidden', height: 0 }))); });
     await page.eval(START, {});
     const r = await page.eval(async () => {
-      const T = window.__time, times = [], clicks = [];
+      const T = window.__time, times = [];
       let far = 0;
       for (let round = 0; round < 8; round++) {
         // One that has been where it is for a second.
@@ -351,26 +351,21 @@ async function appears() {
         if (!one) break;
         const e = T.control('button', { position: 'fixed', left: one.x + 'px', top: one.y + 'px', width: one.width + 'px', height: one.height - 14 + 'px' }), t0 = T.now;
         document.body.append(e);
-        let last = one, its = 0;                             // until when a click on it, over the button, went to the companion
+        let last = one;
         const middle = q => [q.x + q.width / 2, q.y + q.height];
         await T.run(8000, () => {
           const q = Companions.regions().find(q => q.id === one.id);
           if (!q) return true;
           const [x, y] = middle(q), [u, v] = middle(last); last = q;
-          const b = e.getBoundingClientRect(), h = q.x + q.width / 2, k = q.y + q.height / 2;
-          if (h > b.left && h < b.right && k > b.top && k < b.bottom && document.elementFromPoint(h, k) !== e) its = T.now - t0;
           far = Math.max(far, Math.hypot(x - u, y - v));
           return Math.hypot(x - middle(one)[0], y - middle(one)[1]) > 12;
         });
-        times.push(Math.round(T.now - t0)); clicks.push(Math.round(its)); e.remove();
+        times.push(Math.round(T.now - t0)); e.remove();
         await T.run(3000);
       }
-      return { times, clicks, far: Math.round(far) };
+      return { times, far: Math.round(far) };
     });
-    // (It gives its clicks up while it is there, and has them while it walks off over the button. Most go at once; some ways away
-    // take a run-up of two or three seconds on the spot, and one in bed gets up first.)
-    say(r.times.length === 8 && Math.max(...r.clicks) < 1900 && Math.max(...r.clicks) > 0, 'appears: a button that appears under one that rests has its clicks within 1.9 s', `after ${r.clicks.join(', ')} ms`);
-    say(r.times.length === 8 && r.times.filter(t => t < 1900).length >= 6, 'appears: and nearly all have gone by then', `after ${r.times.join(', ')} ms`);
+    say(r.times.length === 8 && Math.max(...r.times) < 1900, 'appears: one that rests where a button appears has gone within 1.9 s', `after ${r.times.join(', ')} ms`);
     say(r.far < 40, 'appears: it goes on its way, without a jump', `${r.far} px in one frame at most`);
     say(!page.errors().length, 'appears: no error', page.errors().join('; '));
   } finally { await page.close(); }
@@ -446,17 +441,16 @@ async function through() {
     say(held && moved === 760 && !after.held && !after.got, 'through: in the visitor\'s hand over a button: the drag goes on to its end', JSON.stringify({ held, moved, after }));
   });
   await clicks({ companions: ['clawd', 'chrome'] }, async (page, click) => {
-    // A button over the whole place of a duel. (Some duels are over in a few seconds, and one can end just before the click:
-    // then another one.)
-    const duel = round => page.eval(async round => {
-      const T = window.__time, { duelOn } = await import('/engine/duel.js');
-      window.__button?.remove();
+    // A button over the whole place of a duel.
+    const r = await page.eval(async () => {
+      const T = window.__time, D = document, { duelOn } = await import('/engine/duel.js');
       await T.rests('clawd'); await T.rests('chrome');
       window.__duel = () => !!duelOn();
-      for (; ; round++) {
+      // (Some duels are over in a few seconds: then another one.)
+      for (let round = 1; ; round++) {
         const show = Companions.showMe('clawd', 'fight.duel', { with: 'chrome' }), out = { round, frames: 0, button: 0, longest: 0 }, since = {};
         out.begun = await T.run(60000, () => !!duelOn() && ['clawd', 'chrome'].every(id => T.me(id).anchor && T.at(id)));
-        window.__button = T.under('clawd', 2000, 400);
+        const button = T.under('clawd', 2000, 400);
         await T.run(1200);
         const cut = await T.run(3000, () => {
           for (const id of ['clawd', 'chrome']) { const at = Companions.regions().some(r => r.id === id) && T.at(id); if (at && T.controlAt(...at)) { out.frames++; if (T.top(at) === 'button') { out.button++; delete since[id]; } else out.longest = Math.max(out.longest, T.now - (since[id] ??= T.now)); } else delete since[id]; }
@@ -464,13 +458,12 @@ async function through() {
         });
         const over = !cut && await T.run(1000, () => { const at = Companions.regions().some(r => r.id === 'clawd') && T.at('clawd'); return !!at && !!T.controlAt(...at); });
         if ((over && duelOn()) || round === 6) return out;
-        window.__button.remove();
+        button.remove();
         let done = false; show.finally(() => { done = true; }); await T.run(60000, () => done);
         await T.rests('clawd'); await T.rests('chrome');
       }
-    }, round);
-    let r, got, on = false;
-    for (let round = 1; !on && round <= 6; round = r.round + 1) { r = await duel(round); got = await click('clawd'); on = await page.eval(() => window.__duel()); }
+    });
+    const got = await click('clawd'), on = await page.eval(() => window.__duel());
     say(r.begun && r.frames > 30 && r.button / r.frames > 0.8 && r.longest < 700 && got === 'button' && on, 'through: in a duel over a button: the button gets the clicks', JSON.stringify({ ...r, got, on }));
   });
   // Where the page's author wants one it takes the clicks, over a control too.

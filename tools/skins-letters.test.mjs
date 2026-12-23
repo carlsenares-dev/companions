@@ -16,7 +16,7 @@ import { coloredFor, skinId } from './lib/made-skins.mjs';
 import { animated, everyMoment, flat, given, lettersOf } from './lib/made-plays.mjs';
 
 const RUNS = Number(process.env.RUNS) || 150, SEED = Number(process.env.SEED) || 0;
-const [A, B, C, D] = PAINT_LETTERS, BLUE = '#3db4f5', DARK = '#1f78c2', WHITE = '#ffffff', INK = '#1b2a40', PINK = '#ff5fa2', TEAL = '#1fa3a0', GOLD = '#ffe08a';
+const [A, B, C, D] = PAINT_LETTERS, BLUE = '#3db4f5', DARK = '#1f78c2', WHITE = '#ffffff', INK = '#1b2a40', PINK = '#ff5fa2', TEAL = '#1fa3a0', GOLD = '#ffe08a', DARK_TEAL = '#0c5a58';
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };
 // A body, a belly (C), two legs, two eyes: the first four letters, so the next color gets the first one that is free.
 const ROWS = ['AAAAAAAA', 'AAAAAAAA', 'ADAAAADA', 'AAACCAAA', 'AAACCAAA', 'AAAAAAAA', '.BB..BB.', '.BB..BB.'].map(row => [...row].map(ch => ({ A, B, C, D })[ch] ?? ch).join(''));
@@ -47,6 +47,19 @@ test('a drawing whose new color has a letter of a skin that was made meanwhile: 
   assert.equal(withSkins(now, file.skins, { from: file, body: bodyOf(now) }), now, 'and that is all');
 });
 
+test('with all 64 colors listed and few of them painted: a skin that comes back gets the letter of one that nothing has', () => {
+  const many = Object.fromEntries([...PAINT_LETTERS].map((ch, i) => [ch, `#2000${(i + 16).toString(16)}`])), full = frozen({ ...without, colors: { ...many, ...without.colors } }), other = colored(source, it => it.choose(A, TEAL), skinId(2));
+  assert.equal(Object.keys(full.colors).length, 64);
+  // (One that waits in another skin isn't free, and one that isn't listed goes first.)
+  const waits = frozen(addSkin(full, { ...other, palette: { ...other.palette, [PAINT_LETTERS[4]]: GOLD } }));
+  for (const [now, letter] of [[full, 4], [waits, 5], [{ ...full, colors: Object.fromEntries(Object.entries(full.colors).filter(([ch]) => ch !== PAINT_LETTERS[9])) }, 9]]) {
+    const back = skinFor(now, goldBelly, { body: bodyOf(without) }), { skins, ...drawn } = addSkin(now, back);
+    assert.deepEqual([back.colors, back.palette[C]], [{ [PAINT_LETTERS[letter]]: GOLD }, undefined]);
+    assert.deepEqual(seen({ ...drawn, skins }, back.id)[0].slice(0, 3), [PINK, PINK, PINK]);
+    assert.deepEqual(drawn.colors, now.colors, 'the drawing is as it was');
+  }
+});
+
 test('and the other way around: a skin that comes back to such a drawing gets another letter, and the drawing stays as it is', () => {
   const back = skinFor(without, goldBelly, { body: bodyOf(without) }), now = addSkin(without, back);
   const { skins, ...drawn } = now;
@@ -55,6 +68,18 @@ test('and the other way around: a skin that comes back to such a drawing gets an
   assert.deepEqual(seen(now, goldBelly.id)[5].slice(0, 3), [TEAL, TEAL, BLUE]);
   assert.deepEqual([Object.values(back.colors), Object.keys(back.palette).length], [[GOLD], Object.keys(goldBelly.palette).length], 'what was chosen for the belly waits in it');
   assert.deepEqual(cleanSource(now), now);
+});
+
+test('two skins say something about two things that had the same letter, and neither is there now: the one that comes back gets another letter', () => {
+  // (The one with the belly was away while something pink had its letter and another skin was colored on that. Then the pink went, too.)
+  const onPink = colored(without, it => it.choose(C, TEAL), skinId(2)), drawn = frozen(addSkin(paint(without, 'front', TOP, BLUE), onPink)), { [C]: pink, ...colors } = drawn.colors, now = frozen({ ...drawn, colors });
+  const back = skinFor(now, goldBelly, { body: bodyOf(now) }), both = frozen(addSkin(now, back));
+  assert.deepEqual([Object.values(back.colors), Object.hasOwn(back.colors, C)], [[GOLD], false]);
+  const again = withSkins(without, both.skins, { from: both, body: bodyOf(without) });
+  assert.deepEqual([onPink.id, goldBelly.id].map(id => seen(again, id)[0].slice(0, 3)), [[TEAL, TEAL, TEAL], [PINK, PINK, PINK]], 'the pink is back, and only the one that was colored on it has a color for it');
+  // The same thing in both keeps its letter.
+  const same = colored(source, it => it.choose(C, TEAL), skinId(2)), { [C]: white, ...rest } = without.colors, bare = frozen({ ...paint(without, 'front', TOP, BLUE), colors: rest });
+  assert.equal(skinFor(frozen(addSkin(bare, same)), goldBelly, { body: bodyOf(bare) }), goldBelly);
 });
 
 test('a letter that an animation has now, in both ways', () => {
@@ -70,6 +95,55 @@ test('a letter that an animation has now, in both ways', () => {
   const back = skinFor(played, goldBelly, { body: bodyOf(played) }), again = addSkin(played, back);
   assert.deepEqual([again.plays, again.colors, again.follows, again.picks], [played.plays, played.colors, played.follows, played.picks]);
   assert.ok(!Object.hasOwn(back.colors, C) && Object.values(back.colors).includes(GOLD));
+});
+
+test('an editor that is open all the time: what got another letter in the file keeps that one at the next save, with the skins colored on it', () => {
+  const file = addSkin(source, goldBelly), first = frozen(withSkins(without, file.skins, { from: file, body: bodyOf(without) })), letter = first.front.art[0][0];
+  assert.notEqual(letter, C);
+  const onIt = colored(first, it => it.choose(letter, TEAL), skinId(2)), then = frozen(addSkin(first, onIt)), more = frozen(paint(without, 'front', [[3, 0]], PINK));
+  const next = withSkins(more, then.skins, { from: then, body: bodyOf(more) });
+  assert.deepEqual([next.front.art[0].slice(0, 5), next.skins, seen(next)], [letter.repeat(4) + A, then.skins, seen(more)]);
+  assert.deepEqual([onIt, goldBelly].map(({ id }) => seen(next, id)[0].slice(0, 5)), [[TEAL, TEAL, TEAL, TEAL, BLUE], [PINK, PINK, PINK, PINK, BLUE]]);
+  // Also when it gets another color at the same time: sent has the letters it had in the editor then.
+  const blue = frozen(changeColor(more, C, DARK_TEAL)), after = withSkins(blue, then.skins, { from: then, sent: without, body: bodyOf(blue) });
+  assert.deepEqual([after.front.art[0].slice(0, 5), seen(after, onIt.id)[0].slice(0, 4), seen(after)], [letter.repeat(4) + A, Array(4).fill(TEAL), seen(blue)]);
+});
+
+test('after an Undo a letter is something else in the editor than when it was sent: the skin keeps its color for what it is now', () => {
+  // (The pink that had the belly's letter went into the file under another one. Then it's undone, and the belly gets another color.)
+  const file = addSkin(source, goldBelly), then = frozen(withSkins(without, file.skins, { from: file, body: bodyOf(without) })), back = frozen(changeColor(source, C, DARK_TEAL));
+  const now = withSkins(back, then.skins, { from: then, sent: without, body: bodyOf(back) });
+  assert.deepEqual([now.skins, seen(now)], [then.skins, seen(back)]);
+  assert.deepEqual(seen(now, goldBelly.id)[3].slice(3, 5), [GOLD, GOLD], 'it’s the belly again');
+});
+
+test('what is where a skin knows it has the skin’s color, also when the file has it under a letter that no skin says anything about', () => {
+  // (The belly was somewhere else in another color, so it was something new at that save. Now it's back in its place, too.)
+  const file = addSkin(source, goldBelly), then = frozen(withSkins(without, file.skins, { from: file, body: bodyOf(without) })), back = frozen(paint(without, 'front', [[3, 3], [4, 3], [3, 4], [4, 4]], PINK));
+  const now = withSkins(back, then.skins, { from: then, sent: without, body: bodyOf(back) });
+  assert.deepEqual([now.skins, seen(now), seen(now, goldBelly.id)[3].slice(3, 5)], [then.skins, seen(back), [GOLD, GOLD]]);
+});
+
+test('a skin that comes back finds what it was colored for under the letter that has now, by its color', () => {
+  // (The belly went while a new color had its letter, and came back as the last one: another skin is colored on that new color.)
+  const E = PAINT_LETTERS[4], swap = { [C]: E }, moved = { ...source, front: { ...source.front, art: source.front.art.map(row => [...row].map(ch => swap[ch] ?? ch).join('')) }, colors: Object.fromEntries(Object.entries(source.colors).map(([ch, color]) => [swap[ch] ?? ch, color])) };
+  const now = frozen(addSkin(moved, colored(without, it => it.choose(C, TEAL), skinId(2)))), back = skinFor(now, goldBelly, { body: bodyOf(now) }), both = addSkin(now, back);
+  assert.deepEqual([back.colors, seen(both, back.id)[3].slice(3, 5), seen(both)], [{ [E]: GOLD }, [GOLD, GOLD], seen(source)]);
+});
+
+test('a skin the editor still has, but the file doesn’t any more, says nothing about a letter', () => {
+  const old = colored(source, it => it.choose(A, TEAL), skinId(3)), editor = frozen({ ...without, skins: [old] }), file = addSkin(source, goldBelly), now = withSkins(editor, file.skins, { from: file, body: bodyOf(without) });
+  assert.deepEqual(now.skins, [goldBelly]);
+  assert.deepEqual(seen(now, goldBelly.id)[0].slice(0, 3), [PINK, PINK, PINK], 'the new color isn’t the belly');
+});
+
+test('another color for what only an added part or the picture of an animation has: the skin’s color for it stays on it', () => {
+  const TAIL = PAINT_LETTERS[4], tail = frozen(cleanSource({ ...source, colors: { ...source.colors, [TAIL]: PINK }, front: { ...source.front, hanging: { how: 'added', parts: [{ at: [3, 6], art: [TAIL + TAIL, TAIL + TAIL] }] } } })), onTail = colored(tail, it => it.choose(TAIL, GOLD));
+  const file = frozen(addSkin(tail, onTail)), next = frozen(changeColor(tail, TAIL, TEAL)), now = withSkins(next, file.skins, { from: file, body: bodyOf(next) });
+  assert.equal(now.colors, next.colors, 'it’s still the same thing');
+  const play = flat('sleep', [ROWS.map((row, r) => (r ? row : TAIL.repeat(3) + row.slice(3)))]), played = frozen(cleanSource({ ...source, colors: { ...source.colors, [TAIL]: PINK }, plays: [play], follows: { [TAIL]: TAIL }, picks: { sleep: play.id } }));
+  const its = frozen(addSkin(played, onTail)), other = frozen(changeColor(played, TAIL, TEAL));
+  assert.equal(withSkins(other, its.skins, { from: its, body: bodyOf(other) }).colors, other.colors);
 });
 
 test('the same thing in another color keeps its letter, and so does what was painted on or moved', () => {

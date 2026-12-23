@@ -15,10 +15,11 @@
 //
 // Every call answers { id, … } or { refused: { code, text } }, with what is wrong and what to do now in words, and never throws.
 // keep and use answer as maker/drafts.js does, with the skin's id: { id, became }, and with "as-new" it goes on as a skin of its
-// own, under that id, with from (the one it had) and text (why). use says worn, too: whether it's on now. When it's kept but
-// couldn't be put on, the answer has both, the id and refused. remove and restore answer as there, too: draft { code, text } says
-// why unfinished changes couldn't come back, and beside { id, from, text } that they are a skin of their own now, under that id
-// (several of them: others [{ id, from }] has the rest, and the text names them all).
+// own, under that id, with from (the one it had) and text (why). use says worn, too: whether it's on now (not when the companion
+// is another character by now: then it's kept and chosen). When it's kept but couldn't be put on, the answer has both, the id and
+// refused. remove and restore answer as there, too: draft { code, text } says why unfinished changes couldn't come back, and
+// beside { id, from, text } that they are a skin of their own now, under that id (several of them: others [{ id, from }] has the
+// rest, and the text names them all).
 //
 // Where everything is:
 //   a skin             in its place: for one of ours a file of its own (ourPlace below; writeSkin in engine/own-file.js), for one
@@ -43,6 +44,8 @@
 //     the chosen one, or with the Undo of what took its place.
 //   - Of two windows that color the same skin, with a save refused in one of them, the list can say that there are unfinished
 //     changes while the first `open` after that still gives the skin as it is kept.
+//   - While its companion is away, deleted in another window, or a drawing that was never used and is too small to be built, nothing is
+//     kept of what somebody does to an open skin: `keep` answers "gone". The next step after it's back is kept, with all of it.
 //   - A deleted skin's row in the list can answer with unfinished changes (beside) that another window has discarded again
 //     meanwhile. Those can still be brought back there, or by their own row.
 import { cleanName, isMadeId, newMadeId, readKept, skinWork } from '../engine/made-file.js';
@@ -460,7 +463,8 @@ export function createSkins({ runtime, made, drafts, host }) {
     return { draft, source: skinWork({ for: id, skin: { ...value, id: its, name: cleanName(value.name) || t('made.mySkin') } }), name: name ?? value.name ?? null };
   }
   // colored: the skin as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
-  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again.
+  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
+  // answer: its companion isn't there now, and this step is kept nowhere but in the editor (Known limits).
   // why: what an editor says with null. "unchanged": everything is undone, so what was kept of this work goes (the skin itself
   // stays, when there is one), and the next step is kept as before. Any other null changes nothing.
   const keep = answering(async (id, skin, colored, name, why) => {
@@ -482,8 +486,8 @@ export function createSkins({ runtime, made, drafts, host }) {
     const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }));
     if (answer.refused) return pressed.refused ? { ...answer, refused: pressed.refused } : withThem(answer);
     if (!first && answer.id === its.source.id) { answer.became = 'kept'; delete answer.from; delete answer.text; }   // (only the draft has another id: `again`)
-    const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew');
-    return { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: t('made.skin.usedAsNew') }), worn: pressed.how === 'worn', ...(pressed.how === 'refused' && refuse('not-worn')) };
+    const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew'), is = get(id, answer.id);
+    return { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: t('made.skin.usedAsNew') }), worn: pressed.how === 'worn' && !!is && !!fitOf(id, is.skin).skin, ...(pressed.how === 'refused' && refuse('not-worn')) };
   });
 
   // ---------- the ones that are kept ----------

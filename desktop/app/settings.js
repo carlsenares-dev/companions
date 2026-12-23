@@ -23,7 +23,6 @@ import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
 import { isMadeId } from '../engine/made-file.js';
-import { keeps } from '../engine/lost.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { copyOf } from '../maker/copy.js';
@@ -167,7 +166,6 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
-keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);
@@ -276,7 +274,6 @@ const sections = [
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  openSource: () => { invoke('open_source').catch(report); },
   made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).

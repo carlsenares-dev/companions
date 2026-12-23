@@ -15,6 +15,8 @@ export const COLORS = { [A]: '#3db4f5', [B]: '#1f78c2', [C]: '#ffffff', [D]: '#1
 export const inLetters = rows => rows.map(row => [...row].map(ch => ({ A, B, C, D })[ch] ?? ch).join(''));
 export const ROWS = inLetters(['AAAAAAAA', 'AAAAAAAA', 'ADAAAADA', 'AAACCAAA', 'AAACCAAA', 'AAAAAAAA', '.BB..BB.', '.BB..BB.']);
 export const small = (rows = ROWS, more = {}) => drawing(rows, { kind: 'legs', colors: COLORS, legs: marked([1, 6, 2, 7], [5, 6, 6, 7]), eyes: marked([1, 2, 1, 2], [6, 2, 6, 2]), ...more });
+// The same with eyes in two colors, C and D: the build step gives their halves letters that no drawing can have.
+export const twoColoredEyes = () => small(inLetters(['AAAAAAAA', 'AAAAAAAA', 'ACDAACDA', 'ACDAACDA', 'AAAAAAAA', 'AAAAAAAA', '.BB..BB.', '.BB..BB.']), { eyes: marked([1, 2, 2, 3], [5, 2, 6, 3]) });
 export const designOf = (source, name = NAME) => build(source, { name }).design;
 
 export const hex = n => `#${n.toString(16).padStart(6, '0')}`;

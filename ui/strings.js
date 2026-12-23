@@ -391,7 +391,6 @@ export const STRINGS = {
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   licensesShow: 'Show',
-  sourceCode: 'Source code',
   'access.title': 'Icons and text',
   'access.on': 'On',
   'access.ask': 'macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.',

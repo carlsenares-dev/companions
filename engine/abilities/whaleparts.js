@@ -8,7 +8,6 @@ import { pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, sprite, mirror } from '../pixels.js';
 import * as fx from '../particles.js';
-import { keeps } from '../lost.js';
 
 export const DUST = ['#E9E2D8', '#D8CFC2'];
 export const SEA = ['#FFFFFF', '#D9F3FD', '#9EDCF5', '#62C4EC', '#2B9FD6'];
@@ -45,7 +44,6 @@ export function drawBox(box, s, now, look) {
 // drawn upright first and then turned as a whole, so no lines show between its squares. (The canvas for that only ever
 // grows.)
 const spare = document.createElement('canvas'), its = spare.getContext('2d');
-keeps(() => { spare.width = 0; });
 export function turnedAbout(x, y, reach, turn, paint) {
   if (Math.abs(turn) < 0.001) { paint(Math.round(x), Math.round(y)); return; }
   const ctx = env.ctx, R = Math.ceil(reach), dpr = window.devicePixelRatio || 1;

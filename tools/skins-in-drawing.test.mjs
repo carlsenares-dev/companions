@@ -4,10 +4,12 @@
 import { settle } from './lib/skin-windows.mjs';              // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { isTaken, isTooLong, MAX_FILE, readKept, writeDraft, writeTaken } from '../engine/made-file.js';
-import { addSkin, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { readFileSync } from 'node:fs';
+import { isTaken, isTooLong, MAX_FILE, readDraft, readKept, writeDraft, writeTaken } from '../engine/made-file.js';
+import { openColoring } from '../maker/coloring.js';
+import { addSkin, changeColor, cleanSource, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS, t as say } from '../ui/strings.js';
-import { C, COLORS, designOf, ID, leftIn, listed, NAME, put, rowsOf, shade, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { A, C, COLORS, designOf, ID, leftIn, listed, NAME, put, rowsOf, shade, skinsIn, small, sourceIn, tinted, twoColoredEyes, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { filler, skinId } from './lib/made-skins.mjs';
 import { quietly, refusal, stopAt, world } from './lib/skin-hosts.mjs';
@@ -48,6 +50,27 @@ each('a skin is deleted and brought back, by its Undo, by its row, and by its ro
   assert.deepEqual(await next.drafts.restoreDeleted((await rowsOf(next))[0]), { id: TWO });
   assert.deepEqual([skinsIn(w), await listed(next), JSON.stringify({ ...sourceIn(w), skins: null })], [ALL, [], drawn]);
 });
+
+// The build step gives the halves of an eye in two colors letters that no drawing can have, and a skin says something about those, too.
+each('a drawing with eyes in two colors can always be read again, whatever is painted on it once it has a skin', async (w, first) => {
+  // The white of its eyes gets another color, and something new the white. That stays a drawing that is open.
+  const { source } = await first.drafts.open(ID);
+  first.drafts.keep(ID, paint(changeColor(source, C, '#ffe000'), 'front', [[2, 0], [3, 0], [4, 0]], COLORS[C]), NAME);
+  await first.drafts.flush();
+  const second = await w.restart(), { id, editor } = await second.skins.open(ID), it = openColoring(editor.design, { id, name: 'Red' });
+  it.choose(A, '#ff0000');
+  assert.equal((await second.skins.use(ID, id, { skin: it.result(), name: 'Red' })).became, 'kept');
+  const third = await w.restart(), open = await third.drafts.open(ID), now = paint(open.source, 'front', [[0, 0]], '#123456');
+  assert.deepEqual(cleanSource(open.source), open.source);
+  const answer = third.drafts.keep(ID, now, NAME);
+  await third.drafts.flush();
+  assert.equal((await answer).became, 'kept');
+  const { problem = null, locked = false, source: kept } = readDraft(w.drafts().get(ID)), looks = ({ colors, front }) => front.art.map(row => [...row].map(ch => colors[ch] ?? ch).join(' '));
+  assert.deepEqual([problem, locked, looks(kept)], [null, false, looks(now)]);
+  assert.equal((await third.drafts.use(ID, { source: now, design: designOf(now), name: NAME })).became, 'kept');
+  const last = await (await w.restart()).drafts.open(ID);
+  assert.deepEqual([last.refused, looks(last.source)], [undefined, looks(now)]);
+}, { source: twoColoredEyes() });
 
 // ---------- every stop ----------
 // refused: the host says no. lost: it's done, and no answer comes any more. never: neither. After the last two the window is closed.
@@ -141,6 +164,19 @@ each('a start deletes only files of the very form that a deletion leaves behind'
   assert.deepEqual([skinsIn(w), names(next)], [ALL, [1, 2, 3]]);
 }, { as: [false] });
 
+// Such a file from a later version, or with a skin nobody here can read, is somebody's skin all the same: it can't be listed yet.
+each('a start leaves the file of a deleted skin that can’t be read whole, and a menu hears of it as of any other', async (w, window) => {
+  const form = JSON.parse(writeTaken({ for: ID, skin: tinted(PLAIN, 11, ONE), after: [], colors: COLORS }));
+  const files = { [skinId(911)]: { ...form, version: 2 }, [skinId(912)]: { ...form, skin: { ...form.skin, colors: 'all of them' } }, [skinId(913)]: { ...form, colors: null } }, texts = Object.entries(files).map(([id, file]) => [id, JSON.stringify(file)]);
+  for (const [id, text] of texts) await window.host.save(id, text, 0);
+  await settle();
+  const next = await w.restart(), { bindMade } = await import('../runtime/made.js');
+  await settle(20);
+  assert.deepEqual(texts.map(([id]) => w.made().get(id)), texts.map(([, text]) => text));
+  assert.deepEqual(bindMade(next.runtime, next.host).problems().map(({ id }) => id).filter(id => files[id]).sort(), Object.keys(files));
+  assert.deepEqual([skinsIn(w), names(next)], [ALL, [1, 2, 3]]);
+}, { as: [false] });
+
 // ---------- no room to keep it ----------
 for (const code of ['too-many', 'too-much', 'too-big']) each(`no room to keep a deleted one (${code}): nothing has changed, and deleting it for good is a call of its own`, async (w, window) => {
   window.hook = (go, name, [, text]) => { if (name === 'made.save' && isTaken(text)) throw refusal(code); return go(); };
@@ -150,6 +186,35 @@ for (const code of ['too-many', 'too-much', 'too-big']) each(`no room to keep a 
   assert.deepEqual([skinsIn(w), names(window), await listed(window)], [LEFT, [1, 3], []]);
   assert.equal((await window.skins.restore(ID, TWO)).refused.code, 'gone');
 });
+
+// ---------- a drawing that was never used ----------
+each('a discarded drawing comes back while another one has its id: each has its own skins', async (w, window) => {
+  for (const own of [[], [skinId(4), 44]]) {
+    await put(window, THREE_SKINS, { isNew: true });
+    assert.equal((await window.drafts.discard(ID)).id, ID);
+    const other = paint(own.length ? withTinted(PLAIN, own) : PLAIN, 'front', [[0, 0]], '#ff5fa2');
+    window.drafts.keep(ID, other, 'Other');
+    await window.drafts.flush();
+    const { id, became } = await window.drafts.undoDiscard(ID);
+    assert.equal(became, 'as-new');
+    assert.deepEqual([skinsIn(w, id), skinsIn(w)], [ALL, own.length ? ['4 44'] : []]);
+    for (const one of [id, ID]) await window.drafts.discard(one);
+  }
+}, { as: [true] });
+
+// ---------- another character meanwhile ----------
+each('a skin is used after its companion has become another character: it’s kept and chosen, and nobody says that it’s on', async (w, window) => {
+  const drawn = async source => { await window.drafts.open(ID); assert.equal((await window.drafts.use(ID, { source, design: designOf(source), name: NAME })).became, 'kept'); };
+  const LAMP = cleanSource(JSON.parse(readFileSync(new URL('./maker/lamp.json', import.meta.url), 'utf8')));
+  const { id, editor } = await window.skins.open(ID);
+  await drawn(LAMP);
+  const answer = await window.skins.use(ID, id, { skin: tinted(PLAIN, 55, id), name: editor.name });
+  assert.deepEqual([answer.id, answer.became, answer.worn], [id, 'kept', false]);
+  const { worn, look } = window.skins.list(ID).skins.find(skin => skin.id === id);
+  assert.deepEqual([worn, look.what, window.runtime.getCompanion(ID).skin], [false, 'another', id]);
+  await drawn(PLAIN);
+  assert.equal(window.skins.list(ID).skins.find(skin => skin.id === id).worn, true, 'and it’s on as soon as it fits again');
+}, { source: PLAIN, as: [false] });
 
 // ---------- the list ----------
 each('the list: the skin as it was then and as it was last, but the same one only once', async (w, window) => {
