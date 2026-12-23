@@ -794,7 +794,7 @@ const PARTS = {
     await until(() => { looks.add(picture(one)); if (looks.size > 1) moved ||= performance.now() - began; return looks.size > 8; }, 5000);
     me.one('.ed-tiles').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); await pause(200);
     const after = picture(one); await pause(300);
-    check('a tile moves while the pointer is on it, and then stands as before', looks.size > 8 && after === still && picture(one) === still, { ms: Math.round(moved), looks: looks.size, lessMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    check('a tile moves while the pointer is on it, and then stands as before', looks.size > 8 && after === still && picture(one) === still, { ms: Math.round(moved), looks: looks.size });
 
     // Something it lacks.
     await me.click(attack); const steps = me.told.length;
@@ -1237,28 +1237,29 @@ const PARTS = {
     check('let go in a window that got smaller meanwhile, the stroke is what was colored until then', letters(me).join('/') === before, { art: letters(me).join('/'), before });
     Object.assign(place.style, { width: '1040px', height: '782px' }); await pause(120); await frame();
     if (!mouse) {
-      const fingers = async (type, ...at) => { await ask({ type, fingers: at.map(({ x: left, y: top, which }) => [left, top, which]) }); await pause(30); await frame(); }, rail = me.one('.ed-line').getBoundingClientRect(), beside = { x: rail.left + 4, y: rail.top };
+      const touch = (type, ...at) => ({ type, fingers: at.map(({ x: left, y: top, which }) => [left, top, which]) }), fingers = async (type, ...at) => { await ask(touch(type, ...at)); await pause(30); await frame(); },
+        finger = async (from, to) => { await ask([touch('Start', from), touch('Move', to)]); await pause(30); await frame(); }, rail = me.one('.ed-line').getBoundingClientRect(), beside = { x: rail.left + 4, y: rail.top };
       // What the browser says of the fingers, for the ones that fail.
       const heard = [], ends = new AbortController();
       for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchcancel']) addEventListener(type, e => heard.push(`${type} ${e.pointerId ?? e.touches.length} ${e.target.dataset?.focus ?? e.target.classList?.[0] ?? e.target.nodeName}`), { capture: true, signal: ends.signal });
       let steps = me.told.length;
-      await fingers('Start', point([1, 7])); await fingers('Move', point([5, 7])); await fingers('Start', point([5, 7]), beside); await fingers('Move', point([5, 1]), beside); await fingers('End');
+      await finger(point([1, 7]), point([5, 7])); await fingers('Start', point([5, 7]), beside); await fingers('Move', point([5, 1]), beside); await fingers('End');
       check('a second finger beside the grid ends the stroke of the first and keeps it', me.told.length === steps + 1 && letters(me)[7] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, row: letters(me)[7], heard: heard.splice(0) });
       steps = me.told.length;
-      await fingers('Start', point([1, 5])); await fingers('Move', point([5, 5])); await fingers('Start', point([5, 5]), point([9, 1])); await fingers('Move', point([5, 1]), point([9, 5])); await fingers('End');
+      await finger(point([1, 5]), point([5, 5])); await fingers('Start', point([5, 5]), point([9, 1])); await fingers('Move', point([5, 1]), point([9, 5])); await fingers('End');
       check('one on the grid does the same, and draws nothing itself', me.told.length === steps + 1 && letters(me)[5] === '.BBBBB..........' && letters(me)[1] === '................', { told: me.told.length - steps, art: letters(me).slice(0, 6).join('/'), heard: heard.splice(0) });
       ends.abort();
-      await fingers('Start', point([9, 1])); await fingers('Move', point([10, 1])); await fingers('End');
+      await finger(point([9, 1]), point([10, 1])); await fingers('End');
       check('and then a finger draws again', letters(me)[1] === '.........BB.....', { row: letters(me)[1] });
       me.close();
       // With a companion that moves beside the grid.
       const you = open({ source: body }), moves = await ready(you), middle = selector => { const b = you.one(selector).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, spot = square => { const { clientX: left, clientY: top } = you.at(square); return { x: left, y: top }; };
       await you.key('m'); await you.color(BLUE);
-      await fingers('Start', spot([1, 11])); await fingers('Move', spot([5, 11])); await fingers('Start', spot([5, 11]), middle('iframe')); await fingers('Move', spot([5, 1]), middle('iframe')); await fingers('End');
+      await finger(spot([1, 11]), spot([5, 11])); await fingers('Start', spot([5, 11]), middle('iframe')); await fingers('Move', spot([5, 1]), middle('iframe')); await fingers('End');
       check('one on the moving companion ends it too', moves && you.told.length === 1 && letters(you)[11] === '.BBBBB..........' && letters(you)[1] === '................', { moves, told: you.told.length, art: letters(you).join('/') });
       // It taps two tools, and the first one goes on after that.
       const pressed = name => you.one(`[data-focus="tool:${name}"]`).getAttribute('aria-pressed') === 'true';
-      await fingers('Start', spot([1, 13])); await fingers('Move', spot([5, 13]));
+      await finger(spot([1, 13]), spot([5, 13]));
       for (const name of ['mirror', 'eraser']) { const there = middle(`[data-focus="tool:${name}"]`); await fingers('Start', spot([5, 13]), there); await fingers('End', { ...there, which: 1 }); }
       await fingers('Move', spot([5, 1])); await fingers('End'); await pause(400);
       check('the tools it taps are pressed, once each, and the first finger colors nothing more', pressed('eraser') && pressed('mirror') && you.told.length === 2 && letters(you)[13] === '.BBBBB..........' && letters(you)[1] === '................', { eraser: pressed('eraser'), mirror: pressed('mirror'), told: you.told.length, art: letters(you).join('/') });
@@ -1540,7 +1541,9 @@ const PARTS = {
 };
 
 export default async function all() {
-  const parts = new URLSearchParams(location.search).getAll('part');
+  const parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
+  // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
+  window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
   for (const [name, part] of Object.entries({ ...PARTS, ...skinParts({ open, check, until, frame, pause, place, seen, rgb }) })) {
     if (parts.length && !parts.includes(name)) continue;
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }

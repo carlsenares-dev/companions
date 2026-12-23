@@ -48,7 +48,8 @@ function talkTo(child) {
   return (method, params = {}, sessionId) => new Promise((done, fail) => { waiting.set(++n, [done, fail]); out.write(`${JSON.stringify({ id: n, method, params, sessionId })}\0`); });
 }
 // What the page asks for with a mouse or fingers: { type, x, y } or { type, fingers: [[x, y], ...] }. To end, no finger
-// means all of them, and [x, y, which] only that one (1: the second).
+// means all of them, and [x, y, which] only that one (1: the second). A list of these comes one right after the other: on a
+// slow computer each answer can take so long that a finger that is about to move counts as one that rests.
 let use = null;
 // { key }: a key of the keyboard, pressed and let go.
 async function hand({ type, x, y, fingers, key, code }) {
@@ -62,7 +63,7 @@ const server = createServer(async (request, response) => {
   if (request.method === 'POST') {
     let body = '';
     for await (const part of request.setEncoding('utf8')) body += part;
-    if (request.url === '/hand') { await hand(JSON.parse(body)).then(() => response.writeHead(204).end(), error => response.writeHead(500).end(String(error))); return; }
+    if (request.url === '/hand') { await Promise.all([JSON.parse(body)].flat().map(hand)).then(() => response.writeHead(204).end(), error => response.writeHead(500).end(String(error))); return; }
     response.writeHead(204).end();
     handIn(body);
     return;

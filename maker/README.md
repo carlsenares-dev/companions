@@ -17,7 +17,6 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `guess.js` | finds eyes from one tap, legs, arms, hanging parts and where a hat sits; says how often it's right |
 | `plans/free.js` | `build`: a drawing as a design |
 | `plans/skins.js` | `skinsOn`: the skins somebody made for a drawing, fitted to what was just built from it; what is seen of them after each change |
-| `plans/plays.js` | `playsOn`: the animations somebody made for a drawing, those that are picked laid into what was just built from it; what is seen of them after each change |
 | `room.js` | `hasRoom`: whether the companion's file and its draft can hold a change |
 | `copy.js` | `copyOf`: one of our companions as a drawing in the pixel editor, to begin with |
 | `arms.js` | two arms, each by itself: `apart` takes a design's arms apart, `together` writes them as the design says them, `alone` leaves one, `asideOf` gives ready ones as the side view has them, `paired` puts two that are alone together, `turnedOver` puts each on the other side |
@@ -119,44 +118,21 @@ const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' 
 ## Its own skins
 
 ```js
-import { withoutPlays } from './engine/lay-plays.js';
 import { openColoring } from './maker/coloring.js';
 import { addSkin, removeSkin, renameSkin, replaceSkin } from './maker/source.js';
 import { hasRoom } from './maker/room.js';
 
 const { design, skins } = build(source, { name });                               // skins: what is to be said of them; missing when it has none
-const coloring = openColoring(withoutPlays(design), { id: newMadeId(), name: 'Sunset' });   // a new one; { skin } for one of source.skins
+const coloring = openColoring(design, { id: newMadeId(), name: 'Sunset' });      // a new one; { skin } for one of source.skins
 const skin = coloring.result(), next = addSkin(source, skin);                    // the same source again: there are twelve, or it's no skin
 if (next !== source && hasRoom(next, name, source)) history.push(next);          // else there is no room for it
 ```
 
 - They are in the source, in `skins` (at most `MOST.skins`), each as it was colored and on the drawing as it was then. `build` fits them to today's drawing and puts them into the design; nothing else changes them. So nothing somebody colored is ever lost: what has no place now is there again when the drawing has it again.
 - `addSkin`, `replaceSkin` (the one with its id), `renameSkin(source, id, name)` and `removeSkin(source, id)` are steps like any other. `skins` in what `build` gives has one `{ id, again, colors, why }` for each skin with something to say about it; what each means, and what somebody sees after each change of the drawing, is at the top of `plans/skins.js`.
-- A skin is colored on the design without its animations, as in the example: it says nothing about their pictures (what those show in a skin is below). `addSkin` and `replaceSkin` leave out what a skin has of them all the same, or each picture would be in the file once more for every skin.
 - `coloring.result()` for a kept skin whose companion became another character (`why: "another"`) has `fresh: true`: give it a new id and add it, or the one that is kept would be lost.
 - `hasRoom` writes both files as they would be kept and measures them. The editor asks it before it keeps a step (`work.js`), whoever adds or replaces a skin has to ask it too.
 - An older version that doesn't know `skins` treats such a file as one from a newer version: it's shown, and nothing is written over it.
-
-## Its own animations
-
-```js
-import { createPlayWork } from './maker/editor/play-work.js';
-import { hasRoom } from './maker/room.js';
-import { keepPlay, pickMove, playToOpen, removePlay, renamePlay } from './maker/source.js';
-
-const { design, plays } = build(source, { name });                 // plays: what is to be said of them; missing when it has none
-const work = createPlayWork(playToOpen(source, design));           // a new one; playToOpen(source, design, id) for one of source.plays
-const { source: next, picked, problem } = keepPlay(source, work.result().out);   // { pick: false }: kept, and not picked
-if (problem) …                                                     // 'most', 'colors' or 'wrong', and next is the same source
-else if (next !== source && hasRoom(next, name, source)) history.push(next);     // else there is no room for it
-```
-
-- They are in the source, in `plays` (at most `MOST.plays`), each as it was painted, in the letters of `colors`. `follows` says what a letter in their pictures was on the companion (a letter of `colors`, or a limb), one map for all of them: in a skin a picture has the color of that. What somebody painted there square by square goes along ([`engine/play-paint.js`](../engine/play-paint.js)): a square of a picture that is one of the companion as it stands, only moved, looks in each skin as that one does. `build` lays those that are picked into the design (walk, fly, sleep, attack, now and then, in this order). One that has no place in it stays in the source, and what the companion does by itself plays there. `plays` in what `build` gives has one `{ id, why }` for each of these; what `why` means, and what somebody sees after each change of the drawing, is at the top of `plans/plays.js`.
-- `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself.
-- `keepPlay` takes in all that `createPlayWork(…).result().out` says in one step: a new animation, or the one with that id changed. Only the colors in its pictures come in, and a letter that is taken here gets another one. `removePlay(source, id)` takes it out with its picks and with the colors only it had, `renamePlay(source, id, name)` changes its name.
-- Nothing somebody paints on the companion later changes the pictures. Only a color does, as it is the same one: `changeColor` and `mergeColors`.
-- Skins and animations share the room in the file, and none makes way for another: `hasRoom` refuses whatever comes last.
-- An older version that doesn't know `plays` in a source treats such a file as one from a newer version, as with `skins`.
 
 ### Beginning with one of ours
 
@@ -325,7 +301,7 @@ const answer = await made.addSkin(bytes, 'nova.png');    // { id, onScreen }, { 
 
 ```js
 const drafts = createDrafts({ host, made });             // made: createMade's; host.drafts keeps the files
-const { source, name, from, skins, plays } = await drafts.open(id);   // from: 'draft' or 'companion'; or { refused: { code, text } }. skins, plays: which of its skins and animations would look or play otherwise after use (drafts.js)
+const { source, name, from, skins } = await drafts.open(id);   // from: 'draft' or 'companion'; or { refused: { code, text } }. skins: which of its skins would look otherwise after use (drafts.js)
 drafts.keep(id, source, name).then(({ id, became }) => …);   // after every change, right away
 const answer = await drafts.use(id, { design, source, name });   // "Use it"
 ```

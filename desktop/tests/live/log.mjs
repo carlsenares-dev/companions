@@ -10,8 +10,6 @@
 //                             looks of one somebody made
 //   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
-//   save_as                   "Save as a file": the system's window is asked for (`proposed`: the name for the file), and what
-//                             came of it (`done`, or `code` and `error`)
 //   failed                    a companion stopped with an error and went off the screen
 //   frames                    how many frames an overlay drew at each rate, every 10 s
 //   host                      an overlay's page was told something (`event`)

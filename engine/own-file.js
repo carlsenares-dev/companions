@@ -49,8 +49,7 @@ import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';
 
 // What has a color without a letter: limbs, eyes, and a body that is no drawing.
-export const LIMBS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet'];
-const PARTS = [...LIMBS, 'eye', 'white', 'iris', 'lid', 'body'];
+const LIMBS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet'], PARTS = [...LIMBS, 'eye', 'white', 'iris', 'lid', 'body'];
 const VIEWS = ['front', 'side'], MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'idle'];
 const MOST = { drawings: 160, colors: 32, pictures: 24, idle: 20000, attack: 10000 };   // (the last two: ms, all rounds together)
 
@@ -207,8 +206,7 @@ function mainOf(json) {
   return art && { view: json.view, palette, art };
 }
 
-// What the letters of the pictures follow. palette: what there is to follow, by its letters and names.
-export function followsOf(json, colors, palette) {
+function followsOf(json, colors, palette) {
   const out = {};
   if (isObject(json)) for (const key of Object.keys(json)) if (Object.hasOwn(colors, key) && typeof json[key] === 'string' && Object.hasOwn(palette, json[key])) out[key] = json[key];
   return out;
