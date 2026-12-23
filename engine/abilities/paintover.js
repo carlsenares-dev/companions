@@ -1,4 +1,4 @@
-// Painting a friend, Paint's way: now and then it goes over to another companion that's standing
+// Painting a friend, a painter's way: now and then it goes over to another companion that's standing
 // around, takes the brush off its palette, dips it, and paints the friend in a new skin (often
 // rainbow, sparkle or gold) with big brush strokes from the top down, the wet paint running in
 // drips. It steps back to admire its work. The paint stays on for a while and then fades away
@@ -6,7 +6,7 @@
 //
 // The coat (coat()) is only how the friend is drawn: its own skin and its saved settings stay
 // exactly as they are (the coat keeps its skin's key and label), and choosing another skin in the
-// meantime simply washes the paint off (look-over.js: it's a layer over the skin). The held brush (brushProp()) is shared with Paint's other
+// meantime simply washes the paint off (look-over.js: it's a layer over the skin). The held brush (brushProp()) is shared with Painty's other
 // moves; while it's in its hand, its drawing's own brush is hidden (its "nobrush" look).
 
 import { clockNow, later } from '../clock.js';
@@ -70,10 +70,12 @@ function pickSkin(me) {
 }
 
 // ---------- the brush ----------
-const WOOD = '#8B4A16', WOOD_DARK = '#6A3510', METAL = '#D8DCE2', METAL_DARK = '#A9B0BA', HAIR = '#E3BE8A', HAIR_DARK = '#C99A5E';
+// Its colors, as on Painty's own drawing.
+export const BRUSH_INK = { handle: '#7A4A9E', handleDark: '#5E3580', metal: '#D8DCE2', metalDark: '#A9B0BA', hair: '#E3BE8A', hairDark: '#C99A5E' };
 // Upright from the grip at (0, 0), 2 pixels wide: handle, ferrule, bristles and the paint on the tip.
-const BRUSH = [[1, WOOD, WOOD_DARK], [0, WOOD, WOOD_DARK], [-1, WOOD, WOOD_DARK], [-2, WOOD, WOOD_DARK],
-  [-3, METAL, METAL_DARK], [-4, HAIR, HAIR_DARK], [-5, HAIR, HAIR_DARK]];
+const { handle, handleDark, metal, metalDark, hair, hairDark } = BRUSH_INK;
+const BRUSH = [[1, handle, handleDark], [0, handle, handleDark], [-1, handle, handleDark], [-2, handle, handleDark],
+  [-3, metal, metalDark], [-4, hair, hairDark], [-5, hair, hairDark]];
 
 // Where its hand is on screen (arm 'L' or 'R'), from its last drawing.
 export function handOf(me, arm) {

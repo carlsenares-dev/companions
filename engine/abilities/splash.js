@@ -1,4 +1,4 @@
-// Splashing paint at it, Paint's way of dealing with a pest: brush in hand, it lets the
+// Splashing paint at it, a painter's way of dealing with a pest: brush in hand, it lets the
 // pest come, then flicks big blobs of paint at it, red, yellow and green from its palette,
 // each landing with a splat. The third one finishes it, and a puddle of paint is left on the ground
 // for a moment.
@@ -11,7 +11,7 @@ import { killMite, miteTo } from '../acts.js';
 import { takeBrush, tipOf } from './paintover.js';
 
 // The paint it throws: a color and a lighter one for the blob's shine.
-const PAINTS = [['#E2531F', '#F7895A'], ['#FFC20E', '#FFE27A'], ['#3FAF1F', '#7BD65A']];
+const PAINTS = [['#E2453C', '#F7857A'], ['#FFC62E', '#FFE27A'], ['#4CB45A', '#86D98F']];
 const blob = ([c, hi]) => [[0, -2, c], [1, -2, c], [-1, -1, c], [0, -1, hi], [1, -1, c], [2, -1, c], [-1, 0, c], [0, 0, c], [1, 0, c], [2, 0, c], [0, 1, c], [1, 1, c]]
   .map(([x, y, color]) => [x - 0.5, y + 0.5, color]);   // a round blob, its middle at (0, 0)
 const FLIGHT = 0.42;               // seconds a blob is in the air

@@ -49,3 +49,12 @@ test('the settings window alone may ask what was deleted, and save a file somewh
     assert.match(read(`src/${module}.rs`), new RegExp(`pub async fn ${command}\\(window: WebviewWindow.*\\{\n.*asked_by_settings\\(&window\\)\\?`), command);
   }
 });
+
+test('the settings window alone may open the page with the source code, and only that page', () => {
+  assert.ok(JSON.parse(read('capabilities/settings.json')).permissions.includes('allow-open-source') && !read('capabilities/overlay.json').includes('open-source'));
+  assert.ok(read('build.rs').includes('"open_source"') && read('src/lib.rs').includes('panel::open_source,'));
+  assert.match(read('src/panel.rs'), /pub async fn open_source\(window: WebviewWindow, overlays: tauri::State<'_, Overlays>\) -> Result<\(\), String> \{\n    check\(&window\)\?;/);
+  // (From Cargo.toml: the bundle's homepage in tauri.conf.json isn't in the built app.)
+  assert.match(read('Cargo.toml'), /^homepage = "https:\/\/github\.com\/carlsenares-dev\/companions"$/m);
+  assert.ok(read('src/panel.rs').includes('let page = env!("CARGO_PKG_HOMEPAGE");'));
+});

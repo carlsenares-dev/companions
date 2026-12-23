@@ -1138,6 +1138,8 @@ Environment variables, all off by default:
   permission: Trying it without the permission, above).
 - `COMPANIONS_DEBUG_AX_SETTINGS=0` (macOS): System Settings never opens for the permission; the
   log says when it would have (tests on a Mac in use, where it would come to the front).
+- `COMPANIONS_DEBUG_SOURCE=0`: the menu's link to the source code opens no browser; the log says that it was asked
+  (`{"kind":"panel","source":…,"opened":false}`).
 
 ## The live test
 

@@ -8,6 +8,7 @@ import './lib/pretend-stage.mjs';                             // (the moves need
 import { bloomOf } from '../engine/abilities/blossoms.js';
 import { fireOf } from '../engine/abilities/fire.js';
 import { canTurn, lookIn } from '../engine/abilities/seasons.js';
+import { asDrawing } from '../engine/block.js';
 import { PAINT_LETTERS, cleanDesign } from '../engine/design-check.js';
 import { LOOK_GROUPS } from '../engine/look-groups-data.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
@@ -20,15 +21,16 @@ import { buildCompanion, shapesOf } from '../engine/rig.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
-const DESIGNS = new Map(read('index.json').map(id => [id, read(`${id}/design.json`)]));
+// (Clawd's body is a block: with the drawing there is of it, which is what is painted.)
+const CLAWD = read('clawd/design.json'), DESIGNS = new Map(read('index.json').map(id => [id, asDrawing(id === 'clawd' ? CLAWD : read(`${id}/design.json`))]));
 const ID = 'my-k3v9x0qpl2aa', INKS = { a: '#ff5fa2', b: '#ffe08a', c: '#101418' };
 
 // ---------- a companion's drawings, painted ----------
-const viewsOf = body => (body.kind === 'art' ? [['front', body], ['side', body.side], ['left', body.side?.left]].filter(([, part]) => part) : []);
+const viewsOf = body => [['front', body], ['side', body.side], ['left', body.side?.left]].filter(([, part]) => part);
 const keysOf = body => viewsOf(body).flatMap(([view, part]) => [...(part.art ? [view] : []),
   ...Object.entries(part.variants ?? {}).filter(([, look]) => look.art).map(([look]) => `${view}.${look}`), ...Object.keys(part.sized ?? {}).map(size => `${view}@${size}`)]);
 const isBodys = key => /^(front|side|left)([.@]|$)/.test(key);
-const limbsOf = body => (body.kind === 'art' ? limbDrawings(body).map(([key]) => key) : []);
+const limbsOf = body => limbDrawings(body).map(([key]) => key);
 const artOf = (body, key) => drawingOf(body, key).map(row => row.replaceAll(' ', '.'));
 const gridOf = (rows, inkAt) => rows.map((row, r) => [...row].map((ch, c) => (ch === '.' ? '.' : inkAt(c, r, rows))).join(''));
 const PAINTS = {
@@ -45,9 +47,9 @@ function skinOn(design, paint = PAINTS.spots, more = {}) {
   return got.skin;
 }
 const inksOf = skin => Object.fromEntries(Object.entries(skin.drawings).filter(([, { ink }]) => ink).map(([key, { ink }]) => [key, ink]));
-// Laid into its design it passes the check as it is.
-function passes({ skin }, design, what = design.id) {
-  const { design: out, notes } = cleanDesign({ ...design, skins: { ...design.skins, [ID]: skin } }, { made: false });
+// Laid into its design it passes the check as it is. (That doesn't know what says that a drawing is a block's.)
+function passes({ skin }, { body: { edged, ...body }, ...design }, what = design.id) {
+  const { design: out, notes } = cleanDesign({ ...design, body, skins: { ...design.skins, [ID]: skin } }, { made: false });
   assert.deepEqual(notes, [], what);
   assert.deepEqual(out.skins[ID], skin, what);
 }
@@ -64,7 +66,7 @@ for (const [name, paint] of Object.entries(PAINTS)) test(`every companion as it 
     const skin = skinOn(design, paint), before = JSON.stringify([skin, design]), got = fitSkin(skin, design);
     assert.deepEqual(got.again, [], id);
     assert.equal(got.skin.label, 'Sunset');
-    if (design.body.kind === 'art') assert.deepEqual(got.skin.ink.drawings, inksOf(skin), id); else assert.equal(got.skin.ink, undefined);
+    assert.deepEqual(got.skin.ink.drawings, inksOf(skin), id);
     assert.equal(JSON.stringify([skin, design]), before, id);
     passes(got, design, id);
   }
@@ -81,7 +83,6 @@ test('every companion one row lower: all paint moves along, and every drawing is
 
 test('every companion with a square gone from each drawing: whole or not at all, and what comes out passes the check', () => {
   for (const [id, design] of DESIGNS) {
-    if (design.body.kind !== 'art') continue;
     const less = redrawn(design, rows => { const r = rows.findIndex(row => /[^.]/.test(row)); return rows.map((row, i) => (i === r ? row.replace(/[^.]/, '.') : row)); });
     const got = fitSkin(skinOn(design, PAINTS['nearly everything']), less);
     // (A look can be drawn behind the body only: nothing in its drawing to take away.)
@@ -95,7 +96,7 @@ test('every companion with a square gone from each drawing: whole or not at all,
 });
 
 test('a companion that became another one: no skin at all', () => {
-  const ids = [...DESIGNS.keys()].filter(id => DESIGNS.get(id).body.kind === 'art');
+  const ids = [...DESIGNS.keys()];
   for (const [i, id] of ids.entries()) {
     const signs = redrawn(DESIGNS.get(id), rows => rows.map(row => row.replace(/[^.]/g, '~')));
     signs.body.palette = { '~': '#123456' };
@@ -368,12 +369,40 @@ test('a choice counts while the companion has that letter or part', () => {
   assert.deepEqual(fitSkin(skin, redrawn(small(), rows => rows.map(row => row.replaceAll('W', 'B')))).skin.colors, { H: '#ff0000' });
 });
 
-test('Clawd has no drawing: its colors only', () => {
-  const clawd = DESIGNS.get('clawd'), skin = { ...skinOn(clawd), colors: { body: '#112233', iris: '#ffffff', arms: '#00ff00' } }, got = fitSkin(skin, clawd);
-  assert.deepEqual(got, { skin: { label: 'Sunset', colors: { body: '#112233' }, eyes: { iris: '#ffffff' } }, again: [] });
-  assert.equal(lookFor({ ...clawd, skins: { [ID]: got.skin } }, ID).color('@body', 0, 0, 0), '#112233');
-  // (The check of a design doesn't know "body" as a color of a skin yet, so only the rest goes through it.)
-  passes({ skin: { ...got.skin, colors: {} } }, clawd);
+// ---------- a block (Clawd) ----------
+const OURS = CLAWD.colors.body, clawds = (colors, more = {}) => ({ ...skinOn(DESIGNS.get('clawd')), palette: { B: OURS, arms: OURS, legs: OURS, eye: CLAWD.colors.eye }, colors, ...more });
+const colorAt = (skin, tag) => lookFor({ ...CLAWD, skins: { [ID]: skin } }, ID).color(tag, 0, 0, 0);
+
+test('a block: its color is "body" in a file, and its arms and legs have ours where nobody colored them', () => {
+  const { skin, again } = fitSkin(clawds({ body: '#112233', arms: '#00ff00', eye: '#ffffff' }), CLAWD);
+  assert.deepEqual([skin.colors, skin.eye, again], [{ B: '#112233', arms: '#00ff00', legs: OURS }, '#ffffff', []]);
+  assert.deepEqual(['@body', '@B', '@arms', '@legs'].map(tag => colorAt(skin, tag)), ['#112233', '#112233', '#00ff00', OURS]);
+  // The same for the block and for its drawing.
+  assert.deepEqual(fitSkin(clawds({ body: '#112233', arms: '#00ff00', eye: '#ffffff' }), DESIGNS.get('clawd')), { skin, again });
+  // Most of it painted: that says nothing about its arms and legs, as they were never pointed at.
+  const most = fitSkin(clawds({}, { drawings: { front: skinOn(DESIGNS.get('clawd'), () => 'a').drawings.front } }), CLAWD).skin;
+  assert.deepEqual(['@arms', '@legs'].map(tag => colorAt(most, tag)), [OURS, OURS]);
+});
+
+test('a block’s side has the paint of the front by its columns, as long as the file has no side', () => {
+  const front = { on: Array(4).fill('B'.repeat(12)), ink: ['aabb....bbcc', '............', 'c..aaaaaa..c', '...a........'] }, of = drawings => fitSkin(clawds({}, { drawings }), CLAWD);
+  assert.deepEqual(of({ front }), { skin: { ...of({ front }).skin, ink: { colors: INKS, plain: {}, drawings: { front: front.ink, side: ['aaab..bbc', '.........', 'cc..aaa.c', '.........'] } } }, again: ['side'] });
+  // Painted, or wanted plain: that is what it has.
+  const on = Array(4).fill('B'.repeat(9)), ink = ['........c', ...Array(3).fill('.........')];
+  assert.deepEqual(of({ front, side: { on, ink } }).skin.ink.drawings.side, ink);
+  assert.equal(of({ front, side: { on, plain: true } }).skin.ink.drawings.side, undefined);
+});
+
+test('a block’s file from before there was a drawing: its colors only, and its body’s is that of its arms and legs, whatever it says about them', () => {
+  const before = (colors, more = {}) => fitSkin({ id: ID, name: 'Sunset', palette: { body: OURS, eye: CLAWD.colors.eye }, colors, inks: {}, drawings: {}, ...more }, CLAWD);
+  assert.deepEqual(before({ body: '#112233', iris: '#ffffff' }), { skin: { label: 'Sunset', colors: { B: '#112233', arms: '#112233', legs: '#112233' }, eyes: { iris: '#ffffff' }, ink: { colors: {}, plain: {}, drawings: {} } }, again: [] });
+  assert.deepEqual(before({ eye: '#ffffff' }).again, [], 'nothing in it to look at again');
+  assert.deepEqual(before({ body: '#112233', arms: '#00ff00', legs: '#0000ff' }).skin.colors, { B: '#112233', arms: '#112233', legs: '#112233' }, 'one from today, its body colored anew there');
+});
+
+test('"body" is a color of a block only: for any other companion it is none', () => {
+  const bit = DESIGNS.get('bit'), of = colors => fitSkin({ ...skinOn(bit), colors }, bit).skin;
+  assert.deepEqual(of({ body: '#112233' }), of({}));
 });
 
 test('looks that moves show one right after the other (look-groups-data.js) are judged as one', () => {
@@ -580,7 +609,7 @@ test('a side that lost its paint has none on what only it shows; one the person 
 test('every companion whose side was drawn beyond recognition: what the front shows stays painted, and nothing else', () => {
   let limbs = 0;
   for (const [id, design] of DESIGNS) {
-    if (design.body.kind !== 'art' || !design.body.side?.art) continue;
+    if (!design.body.side?.art) continue;
     const skin = skinOn(design, all), got = painted(fitSkin(skin, redrawn(design, mess, ['side']))), left = !!design.body.side.left?.art, was = Object.keys(inksOf(skin));
     assert.deepEqual(got, was.filter(key => /^(front|arm|armR|leg|behind|hanging)([.@]|$)/.test(key) || (left && key.startsWith('left'))), id);
     if (was.some(key => !got.includes(key) && !/^(side|left)([.@]|$)/.test(key))) limbs++;

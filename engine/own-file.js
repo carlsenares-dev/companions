@@ -5,8 +5,6 @@
 //
 //   SKIN = { "id", "name", "from": key or missing,        from: the companion's own skin it was started from
 //            "palette": { letter or part: color },        the companion's colors when it was colored
-//            "of": { letter: name } or missing,           only in the source of a companion somebody made: which thing a letter of
-//                  "palette" was on it then ("names" in made-source.js). One without a name there has none here
 //            "colors": { letter or part: "#rrggbb" },     what the person chose
 //            "inks": { letter: "#rrggbb" },               the colors of single squares
 //            "drawings": { key: { "on": rows, "ink": rows } or { "on": rows, "plain": true } } }
@@ -47,7 +45,7 @@
 
 import { NUMBERED, OF_A_LOOK } from './drawings.js';
 import { LIMITS, isColor, isKey, isLetter, isSize } from './design-check.js';
-import { cleanName, inOrder, isColorName, isMadeId } from './made-name.js';
+import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';
 
 // What has a color without a letter: limbs, eyes, and a body that is no drawing.
@@ -58,8 +56,7 @@ const MOST = { drawings: 160, colors: 32, pictures: 24, idle: 20000, attack: 100
 
 // ---------- one skin, one animation ----------
 
-// inFile: it's in a file of its own. Only such a one can have "from", and only one in its companion's source "of". Returns
-// { skin, left } or null.
+// inFile: it's in a file of its own. One in its companion's source has no "from". Returns { skin, left } or null.
 export function cleanOwnSkin(json, { inFile = true } = {}) {
   try {
     const skin = skinOf(json, inFile);
@@ -118,12 +115,6 @@ export function solidsOf(json, isName, most = Infinity) {
   let count = 0;
   if (isObject(json)) for (const key of Object.keys(json)) if (count < most && isName(key) && isSolid(json[key])) { out[key] = json[key]; count++; }
   return out;
-}
-
-// The names of colors by their letters (made-name.js): of those letters. Null when there is none, so that it's no empty field.
-export function namesOf(json, isIts) {
-  const named = isObject(json) ? Object.keys(json).filter(ch => isIts(ch) && isColorName(json[ch])) : [];
-  return named.length ? Object.fromEntries(named.map(ch => [ch, json[ch]])) : null;
 }
 
 // The colors of one of ours, see-through ones too: by letter, and by these names.
@@ -204,8 +195,7 @@ function skinOf(json, inFile) {
   if (!isObject(json) || !isMadeId(json.id)) return null;
   const palette = paletteOf(json.palette, PARTS), inks = solidsOf(json.inks, isPaint);                  // (as many as there are letters: 64)
   const colors = solidsOf(json.colors, key => PARTS.includes(key) || Object.hasOwn(palette, key));
-  const of = inFile ? null : namesOf(json.of, key => isPaint(key) && Object.hasOwn(palette, key));
-  return { id: json.id, name: nameOf(json), ...(inFile && isKey(json.from) && { from: json.from }), palette, ...(of && { of }), colors, inks, drawings: drawingsOf(json.drawings, inks) };
+  return { id: json.id, name: nameOf(json), ...(inFile && isKey(json.from) && { from: json.from }), palette, colors, inks, drawings: drawingsOf(json.drawings, inks) };
 }
 
 // ---------- an animation ----------

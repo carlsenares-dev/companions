@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { limbColors } from '../engine/arms.js';
 import { laidFlat, standsAtRest } from '../engine/at-rest.js';
-import { layPlays } from '../engine/lay-plays.js';
+import { laidOver, layPlays, withoutPlays } from '../engine/lay-plays.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
 import { DesignError, LIMITS, cleanDesign } from '../engine/design-check.js';
 import { OUTFITS } from '../engine/outfits.js';
@@ -249,7 +249,7 @@ test('all of ours in blue: a lid is the skin of the face around it, there as at 
   assert.deepEqual(sorted(is[BLUE]), sorted(['discord front', ...both('ferris', 'ares', 'anubis')]));
   assert.deepEqual(sorted(is[DARKER]), sorted(both('android', 'zeus', 'poseidon', 'hades', 'cerberus', 'athena', 'artemis', 'hermes', 'apollo', 'aphrodite', 'persephone', 'phoenix', 'medusa')));
   // A mask, the dark round an eye, a line that stays of it.
-  assert.deepEqual(sorted(is.same), sorted(both('corner', 'panda', 'skeleton', 'spider', 'bastet', 'anansi')));
+  assert.deepEqual(sorted(is.same), sorted(both('corner', 'panda', 'skeleton', 'spider', 'bastet', 'anansi', 'cheshire-cat', 'dracula', 'frankenstein', 'snake')));
 });
 
 test('each eye goes with the face around it, and one that is as it was shuts as ever', () => {
@@ -591,6 +591,42 @@ test('without plays the design comes back as it is, and its earlier ones go with
   assert.deepEqual(layPlays(layPlays(more, [second], { colors }).design, [], {}).design, more);
 });
 
+// ---------- each with letters of its own ----------
+test('each has the letters of its own file: the same letter is another color, and follows another one, in each', () => {
+  const art = Array(4).fill('aabbcc'), [one, two, three] = [{ a: '#abcdef', b: '#208040', c: '#fedcba' }, { a: '#fedcba', b: '#60c080', c: '#123456' }, { a: '#d08020', b: '#208040', c: '#208040' }];
+  const plays = [one, two, three].map((colors, i) => play([art], colors, { id: idOf(i + 1) })), each = { [idOf(1)]: { colors: one, follows: { b: 'L' } }, [idOf(2)]: { colors: two }, [idOf(3)]: { colors: three, follows: { a: 'legs', b: 'K', c: 'X' } } };
+  const { design, left } = layPlays(frozen(bird()), frozen(plays), frozen({ each })), rows = i => design.body.variants[`${idOf(i)}-0`].art[0], [x, y, z] = PICTURE_LETTERS;
+  assert.deepEqual(left, []);
+  // (A color two of them have is one letter of the design. A letter the design doesn't have is followed by nothing.)
+  assert.deepEqual([1, 2, 3].map(rows), [`${x}${x}LL${y}${y}`, `${y}${y}MM${z}${z}`, `${LIMB_LETTERS.legs.repeat(2)}KKKK`]);
+  [one, two, three].forEach((colors, number) => assert.equal(differ(shown(design, 0, { number }), painted(art, colors)), 0, String(number)));
+  // Those for all count for one that has none of its own, and only for that.
+  const mixed = layPlays(bird(), plays, { colors: two, follows: { b: 'M' }, each: { [idOf(1)]: { colors: one } } }).design;
+  assert.deepEqual([shown(mixed), shown(mixed, 0, { number: 1 })].map((is, i) => differ(is, painted(art, [one, two][i]))), [0, 0]);
+  // Where its body went is asked of each in its own colors: the same rows in two files are two pictures. (All of it is full, so only
+  // the colors say where the body is, and with one color for all of them nothing does.)
+  const colors = { ...figure.colors, q: '#7788ff' }, gray = Object.fromEntries(Object.keys(colors).map(ch => [ch, '#445566'])), hop = [...figure.art, ...Array(3).fill(figure.art[0])].map((row, r) => (r < figure.art.length ? row.replaceAll('.', 'q') : 'q'.repeat(row.length)));
+  // (Beside the same rows in gray, and beside another picture in gray: the letters are the same.)
+  const beside = rows => layPlays(bird(), [play([rows], colors, { id: idOf(2) }), play([hop], colors, { id: idOf(1) })], { each: { [idOf(2)]: { colors: gray }, [idOf(1)]: { ...figure, colors } } }).design.body.variants[`${idOf(1)}-0`];
+  assert.deepEqual(beside(hop), beside(hop.slice(1)));
+});
+
+test('with a list of the skins it rests in, its pictures go into the looks of the others, and a skin it rests in doesn\'t count', () => {
+  const look = { art: bird().body.art }, skins = { hat: { label: 'Hat', body: { variants: { leap: look } } }, cap: { label: 'Cap', body: { variants: { leap: look } } }, red: { label: 'Red', colors: { K: '#a02020' } } }, design = frozen({ ...bird(), skins });
+  const green = { g: '#60c080' }, one = play([Array(4).fill('g'.repeat(10))], green), at = `${ONE}-0`, lay = (notIn, design_ = design) => layPlays(design_, [one], { each: { [ONE]: { colors: green, notIn } } });
+  const { design: laid } = lay(['cap']);
+  assert.deepEqual(laid.plays[0].notIn, ['cap']);
+  assert.equal(laid.skins.hat.body.variants[at], laid.body.variants[at]);
+  assert.deepEqual([laid.skins.red, laid.skins.hat.body.variants.leap], [skins.red, look]);
+  assert.deepEqual([lay([]).design.plays[0].notIn, Object.keys(lay([]).design.skins.cap.body.variants)], [undefined, ['leap', at]]);
+  // Without a list it's as ever, and taken out again nothing is left in a skin.
+  assert.equal(layPlays(design, [one], { colors: green }).design.skins, skins);
+  assert.deepEqual(layPlays(laid, [], {}), { design, left: [] });
+  // Too faint to be seen in one skin: it can't play at all, unless it rests in that one.
+  const pale = more => frozen({ ...design, skins: { ...skins, cap: { label: 'Cap', opacity: { M: 0.1 }, ...more } } });
+  for (const more of [{}, { body: { variants: { leap: look } } }]) assert.deepEqual([[], ['cap']].map(notIn => lay(notIn, pale(more)).left), [[{ id: ONE, why: 'empty' }], []]);
+});
+
 // ---------- what can't play ----------
 test('why one is left out, and that it leaves nothing behind', () => {
   const colors = { a: '#208040', b: '#abcdef', z: '#445566' }, art = (w = 10, h = 8, ch = 'b') => Array(h).fill(ch.repeat(w)), noise = (n, w = 10, h = 8) => art(w, h).map((row, r) => (r === 0 ? row.slice(1) + 'a' : r === 1 ? [...row].map((_, c) => ((n >> c) & 1 ? 'z' : 'b')).join('') : row));
@@ -630,10 +666,27 @@ test('why one is left out, and that it leaves nothing behind', () => {
   assert.deepEqual(layPlays(crowded, [play([rows], each), play([[rows[0]]], each, { id: idOf(2) })], { colors: each }).left, [{ id: ONE, why: 'room' }]);
 });
 
-test('one that is no drawing has none play, and a design that is nearly full gives an answer', () => {
-  const clawd = frozen(read('companions/clawd/design.json')), art = Array(8).fill('b'.repeat(10)), one = play([art], { b: '#abcdef' });
-  for (const view of VIEWS) assert.deepEqual(layPlays(clawd, [{ ...one, view }], { colors: { b: '#abcdef' } }), { design: clawd, left: [{ id: ONE, why: 'size' }] });
-  assert.deepEqual(layPlays(clawd, [], {}), { design: clawd, left: [] });
+test('a block (Clawd) gets them on the drawing there is of it, and comes out as the block with the pictures in it', () => {
+  const clawd = frozen(read('companions/clawd/design.json')), colors = { b: '#abcdef' };
+  for (const [view, fits, not] of [['front', 10, 11], ['side', 11, 10]]) {
+    const one = w => ({ ...play([Array(8).fill('b'.repeat(w))], colors), view }), { design, left } = layPlays(clawd, [one(fits)], { colors });
+    assert.deepEqual(left, []);
+    // Nothing of him is another but that, and he hasn't got a side now: a block has none.
+    const { plays, body, ...others } = design, { palette, variants, sideVariants, ...block } = body, { body: was, ...ours } = clawd;
+    assert.deepEqual([others, block], [ours, was]);
+    assert.deepEqual([Object.values(palette), Object.keys({ ...variants, ...sideVariants }), !!sideVariants], [['#abcdef'], [plays[0].steps[0][0]], view === 'side']);
+    // The other ways: laid in once more, taken out, and laid over by one who knows only what was sent.
+    assert.deepEqual(layPlays(design, [one(fits)], { colors }).design, design);
+    assert.deepEqual(withoutPlays(design), clawd);
+    assert.deepEqual(laidOver(clawd, frozen(structuredClone(design))), design);
+    assert.equal(laidOver(clawd, { ...structuredClone(design), plays: [{ ...plays[0], steps: [['none', 100]] }] }), null);
+    assert.deepEqual(layPlays(clawd, [one(not)], { colors }), { design: clawd, left: [{ id: ONE, why: 'size' }] });
+  }
+  assert.equal(layPlays(clawd, [], {}).design, clawd);
+  assert.equal(withoutPlays(clawd), clawd);
+});
+
+test('a design that is nearly full gives an answer', () => {
   // 43 drawings of 48 x 48 are 99,072 squares, so 928 are left. A skin of its own is looked at too.
   const large = Array(48).fill('K'.repeat(48)), full = frozen(cleanDesign(bird({ art: large, side: undefined, eyes: { style: 'none', at: [] }, variants: Object.fromEntries(Array.from({ length: 42 }, (_, i) => [`look${i}`, { art: large.map((row, r) => (r === i ? row.replace('K', 'M') : row)) }])) })).design);
   for (const [w, h, left] of [[32, 29, []], [32, 30, [{ id: ONE, why: 'room' }]], [48, 48, [{ id: ONE, why: 'room' }]]])

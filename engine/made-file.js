@@ -144,7 +144,7 @@ export function withId(text, id) {
 //
 // Its skins have no files, they lie in its source. One that is deleted gets this one, which is deleted at once, so that it's among
 // what can be brought back (maker/skins-in-drawing.js). It has an id of its own, not the skin's. after: the skins that stood before it.
-// colors: {}. Older versions wrote the companion's there, and read no such file without it. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
+// colors: those the companion had. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
 export const writeTaken = ({ for: whose, skin, after, colors }) => JSON.stringify({ format: 'companion-skin', version: 1, for: whose, skin: inOrder(skin), after, colors: inOrder(colors) });
 // Whether a text says that it's one, whatever else is in it.
 export function isTaken(text) {

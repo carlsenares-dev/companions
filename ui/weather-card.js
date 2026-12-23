@@ -10,7 +10,7 @@ import { h, hint, labeledSwitch, seg } from './dom.js';
 
 const OFTEN = ['rarely', 'sometimes', 'often'];
 
-export const weatherSection = ({ runtime }) => ({ key: 'weather', icon: 'weather', title: () => t('weather.title'), build: () => weather(runtime) });
+export const weatherSection = ({ runtime }) => ({ key: 'weather', icon: 'weather', title: () => t('weather.title'), short: () => t('weather.title'), build: () => weather(runtime) });
 
 function weather(runtime) {
   const { weather: { kind, often }, companions, alive } = runtime.getOptions(), on = kind === 'snow';

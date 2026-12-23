@@ -1,6 +1,6 @@
 // The work of the editor in which somebody makes an animation of a companion, without a page: its pictures, when it plays, and
 // every action. The hand (hand.js) has the tools, the colors and the rule that one thing is open at a time; play-selection.js has the
-// selection; ../beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
+// selection; engine/beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
 // them, and what comes out: an animation as it's kept (cleanPlay in engine/own-file.js), or why there is none yet.
 //
 //   const work = createPlayWork({ design, play, colors, follows, reserved, on, others, as, name, id, floats }, { kept, changed, release, clipboard })
@@ -124,6 +124,7 @@
 import { airborne, ownTravel } from '../../engine/catalog.js';
 import { limbColors } from '../../engine/arms.js';
 import { mainOf } from '../../engine/at-rest.js';
+import { asBlock, asDrawing } from '../../engine/block.js';
 import { COLOR_LETTERS, LIMITS, PAINT_LETTERS, drawnAs, kindOf } from '../../engine/design-check.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { cleanName, isMadeId, newMadeId } from '../../engine/made-name.js';
@@ -132,7 +133,7 @@ import { cleanAnimation, cleanPlay } from '../../engine/own-file.js';
 import { roundMs as roundOfSteps } from '../../engine/play-pictures.js';
 import { lookFor, skinsFor } from '../../engine/skins.js';
 import { standingFigure } from '../../engine/standing.js';
-import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../beginnings.js';
+import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../../engine/beginnings.js';
 import { createHistory } from '../source.js';
 import { seenOn } from '../ways-seen.js';
 import { STARTER } from './colors.js';
@@ -196,9 +197,10 @@ function edgesOf(pictures) {
 const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
 const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
 
-export function createPlayWork({ design, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
+export function createPlayWork({ design: ours, play = null, colors, follows = {}, reserved, on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
-  const inFile = !reserved, mine = play?.id ?? id, { body } = design;
+  // (Of a block, Clawd's body, it's the drawing that pictures are made of: engine/block.js.)
+  const design = asDrawing(ours), inFile = !reserved, mine = play?.id ?? id, { body } = design;
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
@@ -413,7 +415,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     return withPictures(about, list.map(({ spare, ...one }) => one), hit === undefined ? {} : { set: { ...about.set, hit: at < 0 ? Math.min(hit, list.length - 1) : at } });
   }
   const sizeOf = ({ pictures: [{ art }] }) => [art[0].length, art.length];
-  // As it plays in its moment: retimed() in ../beginnings.js.
+  // As it plays in its moment: retimed() in engine/beginnings.js.
   const timed = once(({ as, view, back, set, pictures }) => retimed({ as, view, ...(back && { back }), ...set, pictures }, { design, floats: hovers, set: Object.keys(set) }));
   // The state with its pictures for another moment: { next } or { why }.
   function inMoment(about, as) {
@@ -491,7 +493,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
-    return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
+    return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)

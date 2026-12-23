@@ -19,7 +19,7 @@ import { asOne } from './pointer.js';
 const hump = f => Math.sin(Math.PI * clamp((f - 0.1) / 0.8, 0, 1));
 
 // ---------- file basketball ----------
-// The thrower (Clawd) shoots files at the catcher (the File Explorer) from wherever they both
+// The thrower (Clawd) shoots files at the catcher (Foldi) from wherever they both
 // are: across a window, up onto a toolbar, down from a title bar. The catcher opens up and runs
 // to where the file will come down, with a dive at the end if it's close. It doesn't always make
 // it: a missed file bounces off the rim or drops onto whatever is below.

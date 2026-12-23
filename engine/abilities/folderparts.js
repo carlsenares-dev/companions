@@ -21,7 +21,7 @@ export const LAMP_POLE = '#8A6A4A';
 // ---------- its front's upper edge ----------
 // On screen: the middle of the opening and its height there ({ x, y }). Open, the edge is lower.
 export function edgeOf(me) {
-  const open = me.pose.variant === 'open', q = pointOf(me, [5, open ? 4 : 2]);
+  const open = me.pose.variant === 'open', q = pointOf(me, [5, open ? 5 : 3]);
   return { x: me.x, y: q.y - me.s / 2 };
 }
 
