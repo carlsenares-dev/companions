@@ -686,8 +686,9 @@ they still decide themselves.
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
   switches and behavior say, while Alive is off and at Still. `with` picks the partner (one of
   `partners`). Also `elsewhere`: ids on screen in another runtime (the desktop's other monitors),
-  never brought here; and `puff: true`: visitors go in a puff instead of walking off (the website in
-  Still and Hidden).
+  never brought here; `puff: true`: visitors go in a puff instead of walking off (the website in
+  Still and Hidden); and `step: async g => { ... }`: the host's own version of a move that one does alone, played in
+  its place with the companion's run token (the website's trip to a point its page chose).
 - `run(id, key, { with })` → the same, and only whether it played: true or false.
 
 A way to travel plays on any screen: to a window's or a box's edge where one shows, else somewhere

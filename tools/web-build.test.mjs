@@ -2,13 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ability } from '../engine/abilities.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { PLANS } from '../engine/plans.js';
 import { CARE_USES } from '../web/parts.mjs';
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
+import { FULL } from './lib/hostile-designs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -49,6 +52,34 @@ test('a companion drawn with care brings the code for it, and the script has onl
   // Everything rig.js takes from it is there.
   const used = (await readFile(path.join(ROOT, 'engine/rig.js'), 'utf8')).match(/import \{([^}]+)\} from '\.\/careful\.js'/)[1].split(',').map(name => name.trim());
   assert.deepEqual(used.sort(), [...CARE_USES].sort());
+});
+
+test("the companions a page brings itself have files of their own, and one that can't be had keeps its companion away", async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,duck', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js')), read = name => readFile(path.join(parts, name), 'utf8');
+  const theirs = files.filter(name => name.startsWith('made-')), entry = theirs.filter(name => /^made-\w+\.js$/.test(name)), modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  assert.equal(entry.length, 1);
+  for (const name of files) {
+    const text = await read(name);
+    if (!theirs.includes(name)) assert.ok(!text.includes('./made-'), `${name} loads none of them`);
+    for (const m of text.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
+  }
+  const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.deepEqual(theirs.filter(name => script.includes(name)), entry, 'the script knows the name of the first, and that of no move');
+
+  const { createMade, care, reach } = await import(pathToFileURL(path.join(parts, entry[0])));
+  assert.deepEqual([Object.keys(care).sort(), Object.keys(reach)], [[...CARE_USES].sort(), Object.keys(PLANS)]);
+  const made = createMade({ runtime: () => null, starting: () => null, paint: null }), robin = { ...FULL, id: 'my-robin0000001' };
+  assert.equal(ability('stomp'), null);
+  const stomp = path.join(parts, theirs.find(name => name.startsWith('made-stomp-')));
+  await rename(stomp, stomp + '.away');
+  await assert.rejects(made.add(robin), /made-stomp-/);
+  assert.deepEqual(await made.designs(), {});
+  await made.add({ ...robin, id: 'my-other0000001', moves: { ...robin.moves, attack: 'sword' } });
+  assert.deepEqual([Object.keys(await made.designs()), ability('stomp'), !!ability('waddle')], [['my-other0000001'], null, true], 'the others come');
 });
 
 test('the script has no weather, and something in its place with all the runtime asks of it', async t => {

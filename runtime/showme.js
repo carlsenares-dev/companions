@@ -285,8 +285,9 @@ export function createShowMe(rt) {
     return STEPS[key];
   }
 
-  // Starts it: its runs (the runtime's), with the partner where it has one.
-  function start(me, key, partner) {
+  // Starts it: its runs (the runtime's), with the partner where it has one. `own`: the host's own version of a move that one
+  // does alone.
+  function start(me, key, partner, own) {
     const both = script => async (gA, gB) => { await Promise.all([out(gA), out(gB)]); await script(gA, gB); };
     switch (key) {
       case 'home': return rt.run(me, g => acts.goHome(g));
@@ -309,7 +310,7 @@ export function createShowMe(rt) {
           await together.danceAlong(g, together.partyOn());
         });
       default: {
-        const step = stepOf(me, key);
+        const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it.
         if (partner) rt.run(partner, async () => {});
         return rt.run(me, async g => {
@@ -339,7 +340,7 @@ export function createShowMe(rt) {
   const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
   const run = async (id, key, options) => (await play(id, key, options)).played;
 
-  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false } = {}) {
+  async function perform(id, key, { with: chosen = null, elsewhere = [], puff = false, step = null } = {}) {
     const turn = ++turns, before = new Map(rt.cast.map(m => [m, { held: m.held, member: !rt.visiting(m) }]));
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -375,7 +376,7 @@ export function createShowMe(rt) {
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
-    start(me, key, partner);
+    start(me, key, partner, step);
     await frameUntil(over(session), LONGEST);
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.

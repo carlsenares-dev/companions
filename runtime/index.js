@@ -1137,6 +1137,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function enter(id, { side, at = 0.5 } = {}) {
       const me = companion(id);
       if (destroyed || !SIDES.has(side) || cast.includes(me)) return false;
+      wanted.set(id, true);                                    // (a list of who is to be here that still loads doesn't take it off)
       updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return false;                    // it failed too often
       placeOutside(me, side, at);
