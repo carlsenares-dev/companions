@@ -8,7 +8,7 @@ import { seg } from '../../ui/dom.js';
 import { fitScale, picture, sprite } from '../../ui/portrait.js';
 import { addStyles } from '../../ui/styles.js';
 import { build } from '../plans/free.js';
-import { begun, emptySource, KINDS } from '../source.js';
+import { emptySource, KINDS } from '../source.js';
 import { createFromCompanion } from './from-companion.js';
 import { createFromPicture, isSkin } from './from-picture.js';
 import { h, icon } from './kit.js';
@@ -47,7 +47,7 @@ export const OPEN_PICTURE = 'companions:picture', GO_BACK = 'companions:back', D
 export function createStart(parent, { t, onStart, kind = 'legs', ways = Object.keys(WAYS), onSkin = null }) {
   let size = 16, shapes = [], gone = false, page = null;       // page: { way, el, on (what from-companion.js or from-picture.js gave) }
   const left = {};                                             // way -> what was chosen on its page when it was left
-  function begin(source, about, way = null) { onStart(begun(source), about); parent.dispatchEvent(new CustomEvent(BEGUN, { bubbles: true, detail: { way } })); }
+  function begin(source, about, way = null) { onStart(source, about); parent.dispatchEvent(new CustomEvent(BEGUN, { bubbles: true, detail: { way } })); }
   const plainly = source => { begunFrom.delete(parent); begin(source, {}); };
   const pictures = Object.fromEntries(KINDS.map(one => [one, h('span', { class: 'ed-kind-pic' })]));
   const tile = one => h('button', { type: 'button', role: 'radio', class: 'ed-kind', 'data-kind': one, 'data-focus': `start:${one}`, onclick: () => { kind = one; mark(); } },

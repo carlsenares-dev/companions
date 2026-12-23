@@ -8,6 +8,7 @@
 //   row.mark(i)         that one is on beside the grid now, or null: none of them is
 //   row.destroy()
 import { oneStop, seg } from '../../ui/dom.js';
+import { whenLost } from '../../ui/lost.js';
 import { button, h, redraw } from './kit.js';
 import { PACES } from './play-work.js';
 
@@ -78,6 +79,7 @@ export function createRow(parent, { t, on }) {
       drawPicture(card.canvas, { art, colors, part, room: [WIDE, high] });
     }
   }
+  const unheard = whenLost(() => { for (const card of cards.values()) { card.drawn = null; card.canvas.width = 0; } if (now) draw(now); });
   // The open one into sight, when it's another one than before. (Only the row moves, never what is around it.)
   function reveal(el) {
     const a = row.getBoundingClientRect(), b = el.getBoundingClientRect(), beside = b.width / 2;
@@ -182,6 +184,6 @@ export function createRow(parent, { t, on }) {
       const el = cards.get(now?.pictures[i]?.key)?.el, was = row.querySelector('.ed-on');
       if (was !== el) { was?.classList.remove('ed-on'); el?.classList.add('ed-on'); }
     },
-    destroy() { letGo(false); resized.disconnect(); },
+    destroy() { letGo(false); unheard(); resized.disconnect(); },
   };
 }

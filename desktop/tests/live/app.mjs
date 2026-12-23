@@ -44,7 +44,8 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
   const output = fs.openSync(own('output.txt'), 'w');
   const child = spawn(program, [], { stdio: ['ignore', output, output],
     env: { ...process.env, COMPANIONS_DEBUG: flags, COMPANIONS_DEBUG_LOG: logFile, COMPANIONS_DEBUG_CONFIG: config,
-      COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: 'mains', ...env } });
+      COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: 'mains',
+      ...(!process.env.CI && { COMPANIONS_DEBUG_SOURCE: '0' }), ...env } });   // (no browser on a computer in use)
   fs.closeSync(output);
   // However this process ends, the app ends with it. (Only when it is killed outright does the app stay behind.)
   const along = () => child.kill('SIGKILL');

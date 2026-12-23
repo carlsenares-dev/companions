@@ -15,8 +15,8 @@
 // squares: [{ c, r, key, col, row, letter, part, as }], c and r counted from the grid's top left corner. One of three kinds:
 //   key, col, row    a square of that drawing (its own body, an arm, a tail, what hangs behind it ...), with its letter. It can
 //                    be painted by itself
-//   part             a limb in one color, a body that is no drawing, or an eye the engine draws: "arms", "legs", "body", "white",
-//                    "iris", "eye" ... (PARTS in ../coloring.js). It has no squares of its own, so it's colored as a whole.
+//   part             a limb in one color, or an eye the engine draws: "arms", "legs", "white", "iris", "eye" ... (PARTS in
+//                    ../coloring.js). It has no squares of its own, so it's colored as a whole.
 //                    as: the letter whose color an eye has as long as it has none of its own
 //   neither          something that isn't its own: a thing in its hand. A letter it may have all the same
 // index: Map from r * w + c to the number of the square there. axis: true when it's as good as the same on both sides of its
@@ -28,7 +28,9 @@
 //   paint     true: somebody painted there, square by square, so it's these squares that are meant, those beside one another
 //             in that same paint, and no letters. The thing under them doesn't light up there, for it wouldn't change there
 // null where there is nothing to color.
+import { limbColors } from '../../engine/arms.js';
 import { standsAtRest, laidFlat } from '../../engine/at-rest.js';
+import { isBlockDrawing } from '../../engine/block.js';
 import { limbDrawings } from '../../engine/drawings.js';
 import { drawingsOf } from '../../engine/own-skin.js';
 import { colorOf } from '../../engine/pixels.js';
@@ -51,9 +53,6 @@ export const viewOf = pose => /^[a-z]+/.exec(pose)[0];
 function standing(design, name) {
   const [, view, look, w, h] = /^(front|side|left)(?:\.([^@]+)|@(\d+)x(\d+))?$/.exec(name) ?? [], side = view !== 'front', shapes = shapesOf(design);
   if (!view) return null;
-  if (design.body.kind !== 'art') {                            // (a block has no drawings: there is only one way to stand)
-    return name === 'front' ? { design, pose: { view, face: 1, ...shapes.normal, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', pace: 0 } } : null;
-  }
   const rest = standsAtRest(design, side ? 'side' : 'front') ?? standsAtRest(design, 'front');
   const { body } = design, of = view === 'front' ? body : view === 'side' ? body.side : body.side?.left, own = look && of?.variants?.[look]?.art;
   const pose = { ...rest.pose, view: side ? 'side' : 'front', face: view === 'left' ? -1 : 1, ...(look && { variant: look }), ...(own && { bw: own[0].length, bh: own.length }) };
@@ -79,7 +78,7 @@ export function createFigures(design, id) {
 
   function figureOf(name, skin) {
     const look = lookOf(skin), of = look.design ?? design, { body } = of;
-    addressed ??= body.kind === 'art' ? { ...of, body: { ...body, ink: addresses(body) } } : of;
+    addressed ??= { ...of, body: { ...body, ink: addresses(body) } };
     const still = standing(addressed, name);
     if (!still) return null;
     const { style, iris } = body.eyes ?? {}, eyeColors = { white: EYES.white, ...((iris || style === 'block') && { iris: EYES.iris }) };
@@ -115,7 +114,9 @@ export function createFigures(design, id) {
 
 // ---------- what a click means ----------
 // Which letters are one thing to a person, on the companion's own colors: Map letter -> all of its thing. skin: see createFigures.
+// (A block is one thing with its arms and legs: all of it has one color. An arm or a leg is one by itself, as everybody's.)
 export function colorThings(design, skin, id) {
+  if (isBlockDrawing(design.body)) { const all = [design.body.main, ...Object.keys(limbColors(design.body))]; return new Map(all.map(letter => [letter, all])); }
   const { groups } = colorGroups(lookFor({ ...design, skins: { ...design.skins, [id]: skin } }, id).design ?? design), of = new Map();
   for (const { letters, hidden } of groups) for (const letter of letters) of.set(letter, [...letters, ...hidden]);
   return of;

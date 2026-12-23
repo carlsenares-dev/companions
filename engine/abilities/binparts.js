@@ -1,5 +1,5 @@
-// Parts for Binny's moves: what turns up in a bin that can't throw anything away, itself crumpled up into a ball of
-// paper, and the green arrows running round. Not an ability itself.
+// Parts for Binny's moves: what turns up in a basket that can't throw anything away, itself crumpled up into a ball,
+// and how it spins. Not an ability itself.
 
 import { env, animate, wait, lerp } from '../core.js';
 import { pointOf } from '../companion.js';
@@ -7,7 +7,7 @@ import { props } from '../stage.js';
 import { blit, mirror, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 
-const tags = Object.fromEntries([...'RrIBHbGg'].map(k => [k, '@' + k]));
+const tags = Object.fromEntries([...'RrIBHbG'].map(k => [k, '@' + k]));
 const PALE = { W: '#FFFFFF', k: '#20292D' };
 const from = (art, legend) => { const rows = art.trim().split('\n'); return sprite(art, legend, -Math.floor(rows[0].length / 2), -rows.length); };
 
@@ -16,7 +16,7 @@ export const BALL = from(`
 ..HBb..
 .BWkBBb
 HGWkWkB
-BGGBWkg
+BGGBWkG
 bBBHBGb
 .bbBbb.
 `, { ...tags, ...PALE });
@@ -174,7 +174,7 @@ export async function toss(g, it, to, ms, high, turns = 0) {
 
 // Its opening: the middle of its rim on screen, and a clip for what is in it: nothing shows below the rim but what's
 // inside its sides.
-export const rim = me => { const p = pointOf(me, [5.5, 1]); return { x: p.x, y: p.y + me.s / 2 }; };
+export const rim = me => { const p = pointOf(me, [5.5, 2]); return { x: p.x, y: p.y + me.s / 2 }; };
 export function inside(me) {
   return ctx => {
     const q = rim(me), s = me.s, art = me.design.body.art;
@@ -185,32 +185,32 @@ export function inside(me) {
   };
 }
 
-// ---------- the arrows ----------
-// The way they run: once round the front of it, square by square.
-const TRACK = [[4, 7], [5, 7], [6, 7], [7, 7], [8, 8], [8, 9], [8, 10], [8, 11], [7, 12], [6, 12], [5, 12], [4, 12], [3, 11], [3, 10], [3, 9], [3, 8]];
-const LONG = 4;
-// The arrows of its drawing go out, and three run round in their place, one after the other. Live: at (how far they
-// are, in rounds).
-export function arrowsProp(me) {
-  const run = { kind: 'arrows', owner: me, at: 0, drawFront(now) {
-    const ctx = env.ctx, s = me.s, o = pointOf(me, [0, 0]), X = Math.round(o.x - s / 2), Y = Math.round(o.y - s / 2), n = TRACK.length, lead = Math.floor(run.at * n);
-    for (let a = 0; a < 3; a++) for (let k = 0; k < LONG; k++) {
-      const [c, r] = TRACK[(((lead + Math.round(a * n / 3) - k) % n) + n) % n];
-      ctx.fillStyle = me.look.color(k < 3 ? '@G' : '@g', c, r, now);
-      ctx.fillRect(X + c * s, Y + r * s, s, s);
+// ---------- how it spins ----------
+// Its weave in the rows it is in: the squares between two strands (letter "B" in its drawing) lie one further along
+// in each row, every third one.
+const WEAVE = [{ row: 7, from: 1, to: 9, gap: 0 }, { row: 8, from: 2, to: 8, gap: 2 }, { row: 9, from: 2, to: 8, gap: 1 }];
+const SQUARES = 36;                // how far it spins, in squares of its weave
+// The weave runs round it, as on a basket that spins where it stands. Live: at (how far it has come, in squares).
+export function spinProp(me) {
+  const spin = { kind: 'spin', owner: me, at: 0, drawFront(now) {
+    const ctx = env.ctx, s = me.s, o = pointOf(me, [0, 0]), X = Math.round(o.x - s / 2), Y = Math.round(o.y - s / 2), step = Math.floor(spin.at);
+    for (const { row, from, to, gap } of WEAVE) for (let c = from; c <= to; c++) {
+      if ((c + step) % 3 === gap) continue;
+      ctx.fillStyle = me.look.color('@G', c, row, now);
+      ctx.fillRect(X + c * s, Y + row * s, s, s);
     }
   } };
-  props.add(run);
-  me.pose.swap = { G: 'B', g: 'B' };
-  return run;
+  props.add(spin);
+  me.pose.swap = { G: 'B' };
+  return spin;
 }
-// They run, faster and faster, and there's a ping.
-export async function recycles(g, ms = 1700) {
-  const me = g.me, run = arrowsProp(me);
+// It spins, faster and faster, and there's a ping.
+export async function remakes(g, ms = 1700) {
+  const me = g.me, spin = spinProp(me);
   try {
-    await animate(ms, g, t => { run.at = 5.5 * t * t; me.rot = 0.05 * Math.sin(t * 40) * t; });
+    await animate(ms, g, t => { spin.at = SQUARES * t * t; me.rot = 0.05 * Math.sin(t * 40) * t; });
   } finally {
-    props.delete(run);
+    props.delete(spin);
     me.pose.swap = null; me.rot = 0;
   }
   const q = rim(me);
