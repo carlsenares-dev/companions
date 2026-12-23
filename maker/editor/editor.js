@@ -35,7 +35,7 @@ import { createAnimations } from './animations.js';
 import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { canBeFound, kindOf } from './marks.js';
 import { momentsOf } from './moves.js';
-import { ownMoves, shownColors } from './own-moves.js';
+import { ownMoves } from './own-moves.js';
 import { createPanel } from './panel.js';
 import { createVisits } from './play-visit.js';
 import { createScreen } from './screen.js';
@@ -162,10 +162,10 @@ export function createEditor(root, { source = null, name = '', check, others = (
     animations(tab === 'moves' && !hidden && !visits.isOpen());
   }
   // Its animations. What it does now is read from what the build step made: until that is there, the rows stay as they were.
-  let built = null;                                            // { of, rows, own, colors, design, no } of the newest one that has been built, of: what was made of it. no: why nothing can be drawn for it
+  let built = null;                                            // { rows, own, colors, design, no } of the newest one that has been built. no: why nothing can be drawn for it
   function animations(open) {
     const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
-    if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
+    if (open && (result || !built)) built = { rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: source.colors, design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
     parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
   }
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
@@ -175,7 +175,6 @@ export function createEditor(root, { source = null, name = '', check, others = (
     const was = now();
     work.visited(got);
     if (now() === was && isTold) screen.tell(was);             // (the last the host heard of was a draft)
-    if (gone) return;                                          // (and it may have closed all of this when it did)
     resultOf(now()); words();                                  // (so that it's in its row right now)
     if (!parts.animations.focusOwn(got.id)) (el.querySelector(`[data-focus="${from}"]`) ?? el).focus();
   }
