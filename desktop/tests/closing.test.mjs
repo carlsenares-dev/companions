@@ -82,11 +82,12 @@ test('what would be lost with the window keeps it open and is said, first of all
     const stuck = later(), { closing, done, said } = setUp({ finish: async () => (isLost ? 'Sunset is lost.' : null), unsaved: () => isLost, settled: async () => (isLost ? ['A setting could not be saved.'] : []), every: 5 });
     if (isStuck) closing.track('Alex', stuck.promise);
     await closing.close(1);
-    assert.deepEqual([done.at(-2), said.at(-1)], ['stay 1', isStuck ? `Sunset is lost. Alex: ${t('closing.notYet')}${AGAIN}` : `Sunset is lost. A setting could not be saved.${AGAIN}`]);
+    const first = [done.at(-2), said.at(-1)];
     // Colored on, and kept: nothing that was said is true any more.
     isLost = false;
     stuck.end({ id: 'a' });
     await new Promise(resolve => setTimeout(resolve, 40));
+    assert.deepEqual(first, ['stay 1', isStuck ? `Sunset is lost. Alex: ${t('closing.notYet')}${AGAIN}` : `Sunset is lost. A setting could not be saved.${AGAIN}`]);
     assert.deepEqual([done.at(-1), said.at(-1)], ['close 1', null]);
   }
 });
