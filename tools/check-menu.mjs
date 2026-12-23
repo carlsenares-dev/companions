@@ -20,7 +20,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
@@ -141,9 +141,17 @@ async function check(engine, name) {
     return { title, ran: true, ok: false, lines: [`FAIL ${error.stderr || error.message}`] };
   }
 }
+// As many pages at once as there are processor cores, less one, but two at least. More slow each other down: with fourteen on
+// three cores (GitHub's Mac) WebKit's process that draws got no turn for 15 s, was given up, and what it had drawn was gone.
+const AT_ONCE = Math.max(2, availableParallelism() - 1);
+async function together(tasks) {
+  const results = [], next = tasks.entries();
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const [i, task] of next) results[i] = await task(); }));
+  return results;
+}
 const checks = [];
 for (const names of [chosen.filter(name => !SCRIPTS[name].long), chosen.filter(name => SCRIPTS[name].long)]) {
-  checks.push(...await Promise.all(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => check(engine, name)))));
+  checks.push(...await together(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => () => check(engine, name)))));
 }
 for (const engine of engines) if (!ENGINES[engine]) checks.push({ title: engine, lines: ['skipped: not on this computer'] });
 server.close();
