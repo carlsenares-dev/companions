@@ -122,7 +122,32 @@ export const SNOW_WEATHER = {
   // `first`, at most `fights` times in one snowfall.
   playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
 
+  // The snowball that a person takes, rolls bigger and throws (ball.js). `size`: its radius when it's made, `most` when it is rolled up as far as it goes;
+  // each unit of snow it takes adds `gains` to the square of it. In the hand it takes the snow it comes past from up to `reach` units above that, and leaves
+  // `leaves` of a column. An edge holds it up until the hand is `gives` units further down, then it follows within `eases` (ms). It `sits` so many units
+  // deep in the snow it lies on, and `follows` the ups and downs of that as it rolls (units a second).
+  //
+  // Thrown it is as fast as the hand was over the last `over` ms, at most `most` units a second; slower than `least` it is only let go. `tick`: so
+  // short are the pieces of its way (ms), `spin` how much slower it turns in the air than it would rolling. Under a radius of `small` it bursts where it comes
+  // down; a larger one keeps `keeps` of its speed, rolls on and loses `slows` units a second every second, till it lies there at `stops`. After a
+  // fall of more than `breaks` units that one bursts, too. The snow of it is so much as in `holds` times the square of its radius.
+  //
+  // Left lying it is gone after `lies.other`, from a radius of `lies.from` on after `lies.big`, sinking for `sinks`; `rights`: how fast it turns until it lies
+  // straight (radians a second). `forms`: how long one takes that rolls together by itself, over `along` units.
+  ball: {
+    size: 4, most: 10, gains: 0.2, reach: 2, leaves: 0.5, gives: 5, eases: 45,
+    throws: { over: 80, least: 40, most: 460 }, gravity: 300, tick: 4, spin: 0.6,
+    sits: 1, follows: 60, small: 6, keeps: 0.7, slows: 220, stops: 10, breaks: 30, holds: 2,
+    lies: { from: 8, big: 10 * SECOND, other: 5 * MINUTE }, sinks: 1 * SECOND, rights: 9, forms: 1400, along: 10,
+  },
+
+  // Who holds one out, and when (offers.js). The first in a snowfall comes once `columns` side by side have `deep` units, and rolls together by itself if
+  // nobody was free for it within `waits`. After that there is one for a pointer that `rests` beside somebody (within `near` pixels of its own) and hasn't
+  // for longer than `until`; the next one only when the pointer was `away` units from there. It is held out for `holds`, `clear` units or more beside the
+  // pointer. One that nobody took lies there for a while: so long (`ignored`) there is no other. "Throw it!" stands there for `says`.
+  offers: { columns: 12, deep: 3, waits: 20 * SECOND, rests: 1400, near: 26, until: 1 * MINUTE, away: 40, holds: 8 * SECOND, clear: 3, ignored: 5 * MINUTE, says: 3500 },
+
   // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a print, a glint. Flakes: what
-  // shows them on a light wallpaper, the middle of a cross, a sparkle.
-  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#D6E3F5', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
+  // shows them on a light wallpaper, the middle of a cross, a sparkle. The ball: its rim.
+  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#D6E3F5', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A', rim: '#9FB7DB' },
 };

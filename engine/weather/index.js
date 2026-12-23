@@ -1,5 +1,6 @@
 // The weather on this page: what a host's `weather` loads (runtime/README.md, Weather). It ties together when it snows (showers.js), the snow
-// that lies (field.js, heaps.js) and is trodden on (prints.js), what falls off a window (clumps.js) and the flakes (flakes.js), and tells the
+// that lies (field.js, heaps.js) and is trodden on (prints.js), what falls off a window (clumps.js), also on somebody (bury.js), the flakes (flakes.js) and
+// the snowball for the person (ball.js, offers.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), and tells the
 // companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on the ones that come anyway.
 import { env, hash, pick } from '../core.js';
 import { can } from '../catalog.js';
@@ -16,6 +17,8 @@ import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFlake
 import { catchFlake, thingsInSnow, playInSnow } from './moves.js';
 import { createHits } from './hits.js';
 import { createBury } from './bury.js';
+import { createBall } from './ball.js';
+import { createOffers } from './offers.js';
 import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
 
 export { showerAt, playInSnow };
@@ -39,7 +42,13 @@ export function createWeather(host) {
   const fights = { in: null, n: 0 };                       // how many snowball fights there were in a snowfall
   const pace = { from: null, spent: 0, sum: 0, frames: 0, slow: null };   // how long the frames take; slow: in which snowfall they took too long
 
+  // The snowball. What it does to whoever it touches: hits.js.
+  let threw = false;                                       // the host knows that the person has thrown one
+  const ball = host.things ? createBall({ kind, things: host.things, cast, hit: hits.hit, upToNow, thrown: () => { if (!threw) { threw = true; host.hintDone?.(); } } }) : null;
+  const offers = ball && createOffers({ kind, ball, cast, idle, hint: () => !!host.hintDue?.() });
+
   const on = () => chosen.kind === kind.id;
+  const balls = () => ball && on() && chosen.balls !== false;
   const falling = () => flakes !== null && flakes.falling > 0;      // (in the air, also above the page and behind windows: they have to come down)
   const seen = () => flakes !== null && flakes.seen > 0;
 
@@ -48,6 +57,7 @@ export function createWeather(host) {
     if (field && on()) advance(field, wallNow(), chosen.often, chosen.started);
     chosen = { ...next }; changed = true;
     if (!on()) { shower = null; left = field !== null; }
+    if (!balls()) ball?.clear();
   }
 
   // Which shower is on. (Looked for again only when the one there was is over or the choice changed: nothing is made in a frame for it.)
@@ -66,7 +76,7 @@ export function createWeather(host) {
       if (!on()) { field = flakes = null; left = false; endClumps(clumps); return; }   // (nothing there to clear away)
       field = createField(kind, env.S, env.W, env.H, wall);
       flakes = null;
-      endClumps(clumps);
+      endClumps(clumps); ball?.clear();
     }
     const flaky = calm?.matches ? calmer : kind;
     if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
@@ -82,6 +92,7 @@ export function createWeather(host) {
       if (anyClumps(clumps)) for (const lump of bury.step(clumps, stepClumps(clumps, field.S, field.H, dt))) land(field, lump);
       if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
     }
+    if (balls()) { ball.step(at, field); offers.step(at, field, shower && began); }
     fall(still, dt);
     if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
     pace.start = start;
@@ -135,8 +146,10 @@ export function createWeather(host) {
     const asleep = cast().filter(me => me.napping && me.sleeping);
     if (asleep.length) pick(asleep).wakeRequest = true;
   }
-  // Once in a snowfall, a script for this companion (for its run token); else null.
+  // A snowball for the person, or once in a snowfall a flake for itself: a script for this companion (for its run token); else null.
   function notice(me) {
+    const offer = balls() && field && offers.notice(me);
+    if (offer) return offer;
     if (!shower || !seen() || noticed.get(me) === began || !can(me, 'weather')) return null;
     const into = wall - since;
     if (into < hash(numberOf(me), Math.floor(began / 1000), 4) * notices.within || into >= notices.until) return null;
@@ -156,6 +169,7 @@ export function createWeather(host) {
   const drawFeet = () => { if (field) drawFeetRow(field, cast()); };
   function drawFront(now) {
     if (!field) return;
+    ball?.draw(now);
     if (anyClumps(clumps)) drawClumps(clumps, field.S);
     if (falling()) drawFlakes(flakes, now);
     pace.spent = clockNow() - pace.start;
@@ -166,16 +180,19 @@ export function createWeather(host) {
   // frames. (Everything here moves by the time that went by, however many frames that were.)
   function level() {
     if (!field) return 'still';
-    if (anyClumps(clumps) || hangs(field) || (!on() && !over())) return 'active';
+    const its = ball?.level() ?? 'still';
+    if (its !== 'still' && its !== 'active') return its;
+    if (its === 'active' || anyClumps(clumps) || hangs(field) || (!on() && !over())) return 'active';
     return flakes.on || falling() ? 'drift' : 'still';
   }
 
-  const mine = { falling: seen, notice, things, ...hands };
+  // (`ball`: { state, x, y, r } of the snowball, or null. Only to look at.)
+  const mine = { falling: seen, notice, things, ...hands, waits: me => !!balls() && !!field && offers.waits(me), ball: () => ball?.now() ?? null };
   hooks.weather = mine;
   function destroy() {
     if (hooks.weather === mine) delete hooks.weather;
     field = flakes = shower = null; left = false;
-    endClumps(clumps);
+    endClumps(clumps); ball?.clear();
   }
 
   return { set, step, drawBehind, drawFeet, drawFront, level, over, destroy };

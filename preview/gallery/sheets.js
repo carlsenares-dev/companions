@@ -29,6 +29,7 @@ import { createBury } from '../../engine/weather/bury.js';
 import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather/clumps.js';
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
+import { hooks } from '../../engine/hooks.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
@@ -599,6 +600,40 @@ async function footprintsSheet(designs) {
   }
   return sheet;
 }
+// The snowball for the person: how some hold it out beside the pointer, and what becomes of one that is taken.
+const HOLDERS = [['Clawd', 'clawd'], ['Bit has\nno hands', 'bit'], ['Zeus, huge', 'zeus', 2], ['Tux, tiny', 'tux', -2], ['Mallow\nfloats', 'ghost'], ['Slonik', 'slonik'], ['A snail', 'snail']];
+async function snowballOfferSheet(designs) {
+  const desk = { ...SNOWY, S: 4, w: 74, h: 50, floor: 44, ball: true }, at = [0.35, 1, 1.25, 1.7, 5, 9.6, 9.8, 10.5];
+  const sheet = makeSheet({ file: 'weather-snowball.png', group: 'Weather', title: 'A snowball for the person', rows: HOLDERS.length, cols: at.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: HOLDERS.map(([label]) => label),
+    about: 'Where snow lies, a companion scoops some up and holds the ball out beside the pointer. One without hands pushes it together beside its feet. If nobody takes it, it is put down after a while and lies there.' });
+  for (const [r, [label, id, size = 0]] of HOLDERS.entries()) {
+    await snowScene(designs, `snowball:${label}`, {}, [[id, 'floor', 30, size]], async o => {
+      await o.pass(100 * 1000);                             // (they have caught their flakes by then)
+      o.point(62, 20);
+      const from = await o.asks(id);
+      for (const [k, s] of at.entries()) { while (o.now() - from < s * 1000) await o.play(16, 16); inCell(sheet.ctx, sheet.open(r, k), o.show); }
+    }, desk);
+  }
+  return sheet;
+}
+async function snowballThrowSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 128, h: 100, floor: 94, ball: true }, rolls = 8, flies = 8;
+  const sheet = makeSheet({ file: 'weather-snowball-thrown.png', group: 'Weather', title: 'Rolled and thrown', rows: 4, cols: 4, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: ['Rolled', '', 'Thrown', ''],
+    about: 'Dragged through the snow it takes what lies there, turns and grows. Let go it flies the way the hand moved, and where it comes down it bursts and leaves some of its snow.' });
+  await snowScene(designs, 'snowball-thrown', { a: [6, 56, 122, 88] }, [['clawd', 'a', 10]], async o => {
+    await o.pass(4 * 60 * 1000);
+    await o.lies();
+    o.grab();
+    await o.moves(22, 40, 300); await o.moves(22, 48, 160);
+    for (let k = 0; k < rolls; k++) { if (k) await o.moves(22 + 11 * k, 50, 260); await o.play(32, 16); inCell(sheet.ctx, sheet.open(k >> 2, k % 4), o.show); }
+    await o.moves(100, 18, 400); await o.moves(20, 20, 600); await o.play(100, 16);
+    await o.moves(27, 16, 80);
+    o.drop();
+    for (let k = 0; k < flies; k++) { inCell(sheet.ctx, sheet.open(2 + (k >> 2), k % 4), o.show); await o.play(112, 16); }
+  }, desk);
+  return sheet;
+}
+// (`desk.ball`: with the snowball, for a hand of its own: o.point, grab, moves and drop, in units from the upper left corner; props and effects show, too.)
 async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) {
   const { S, w, h, floor } = desk, noon = Date.UTC(2026, 11, 22, 12);
   clock.reset(START, seedOf(seed));
@@ -606,8 +641,9 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
   let wall = noon;
   const o = { windows,
     // On, frame by frame; `pass` goes through a longer time in few frames.
-    async play(ms, wallMs = 33) { for (let t = 0; t < ms; t += wallMs) { await clock.step(33); wall += Math.min(wallMs, ms - t); refreshWorld(); weather.step(clock.now()); env.ctx = scratch; weather.drawBehind(clock.now());
-      for (const me of here()) { morph(me, clock.now()); drawCompanion(me, clock.now()); } } },
+    async play(ms, wallMs = 33) { for (let t = 0; t < ms; t += wallMs) { await clock.step(Math.min(wallMs, 33)); wall += Math.min(wallMs, ms - t); refreshWorld(); weather.step(clock.now()); env.ctx = scratch; weather.drawBehind(clock.now());
+      for (const me of here()) { morph(me, clock.now()); drawCompanion(me, clock.now()); }
+      if (desk.ball) weather.drawFront(clock.now()); } },
     pass: ms => o.play(ms, 1900),
     // Somebody sets out along what it stands on, to x units from the left: { over, done(): what share of the way is behind it }.
     walk(id, x) {
@@ -622,20 +658,51 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
       ctx.fillStyle = SNOWY.desk; ctx.fillRect(0, floor * S, env.W, env.H - floor * S);
       for (const { id, l, t, r, b } of boxes()) { const [page, bar] = id === 'c' ? SNOWY.dark : SNOWY.window; ctx.fillStyle = page; ctx.fillRect(l, t, r - l, b - t); ctx.fillStyle = bar; ctx.fillRect(l, t, r - l, 7 * S); }
       env.ctx = ctx; weather.drawBehind(now);
+      if (desk.ball) drawStage(now);
       for (const me of all) drawCompanion(me, walking.has(me) ? now : STILL_AT);
-      weather.drawFeet(now); weather.drawFront(now);
-    } };
+      weather.drawFeet(now);
+      if (desk.ball) { drawStageFront(now); fx.draw(now); }
+      weather.drawFront(now);
+      if (hand.x !== null) drawPointer(ctx, hand.x, hand.y);
+    },
+    now: () => clock.now(),
+    // It rests on the floor until a snowball is wanted, and makes it: when it began to.
+    async asks(id) {
+      const { me, dx } = who.find(o => o.me.design.id === id);
+      cast.splice(0, cast.length, me);
+      arrive(me, { ledge: FLOOR, dx: dx * S, rest: 'stand' }); snapShape(me);
+      for (let k = 0; k < 200; k++) {
+        const script = hooks.weather.notice(me);
+        if (script) { walking.add(me); script(startRun(me)).catch(e => { if (!(e instanceof Cancelled)) throw e; }); return clock.now(); }
+        await o.play(16, 16);
+      }
+      throw new Error(`${id} never makes a snowball`);
+    },
+    async lies() { for (let k = 0; hooks.weather.ball()?.state !== 'lying'; k++) { if (k > 2000) throw new Error('No snowball rolls together'); await o.play(33); } },
+    point(x, y) { Object.assign(hand, { x: x * S, y: y * S }); pointerInput({ type: 'move', x: hand.x, y: hand.y }, clock.now()); hand.holds?.move({ x: hand.x, y: hand.y }); },
+    grab() { const { x, y } = hooks.weather.ball(); o.point(x / S, y / S); hand.holds = hand.thing.down({ x, y }); },
+    async moves(x, y, ms) { const x0 = hand.x / S, y0 = hand.y / S; for (let t = 16; t <= ms; t += 16) { await o.play(16, 16); o.point(x0 + (x - x0) * t / ms, y0 + (y - y0) * t / ms); } },
+    drop() { hand.holds.up({ x: hand.x, y: hand.y }); hand.holds = null; },
+  };
+  const hand = { x: null, y: null, thing: null, holds: null };
   const boxes = () => Object.entries(o.windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l: l * S, t: t * S, r: r * S, b: b * S }));
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, ceiling: 0, floor: { x1: 0, x2: env.W, y: floor * S, z: 99 }, occluders: boxes(),
     surfaces: boxes().map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t })) }) });
   // (Who stands on a window that isn't there isn't there either.)
   const who = standing.map(([id, on, dx, size = 0]) => { const me = makeCompanion(designs[id], S); me.size = size; me.s = scaleOf(me); return { me, on, dx }; }), walking = new Set();
   const here = () => who.filter(({ on }) => on === 'floor' || o.windows[on]).map(({ me, on, dx }) => { if (!walking.has(me)) { const [l, t] = o.windows[on] ?? [0, floor]; me.x = Math.round((l + dx) * S); me.y = t * S; } return me; });
-  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; } });
+  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; },
+    ...(desk.ball && { things: { add: thing => { hand.thing = thing; }, remove: () => { hand.thing = null; }, open: () => false }, hittable: () => 'yes', hintDue: () => true }) });
+  if (desk.ball) { resetPointer(); fx.clear(); props.clear(); }
   try {
     weather.set({ kind: 'snow', often: 'only when asked for', started: noon });
     await scene(o);
-  } finally { weather.destroy(); initWorld(emptyDesk); }
+  } finally { weather.destroy(); initWorld(emptyDesk); if (desk.ball) { for (const { me } of who) me.gen++; await clock.step(33); resetPointer(); fx.clear(); props.clear(); cast.length = 0; } }
+}
+// A pointer as most screens have it, its tip at (x, y).
+const POINTER = ['#', '##', '#o#', '#oo#', '#ooo#', '#oooo#', '#ooooo#', '#oooo###', '#o#oo#', '##.#oo#', '#...#oo#', '....###'];
+function drawPointer(ctx, x, y, u = 2) {
+  POINTER.forEach((row, r) => [...row].forEach((k, c) => { if (k === '.') return; ctx.fillStyle = k === '#' ? '#15161A' : '#FFFFFF'; ctx.fillRect(Math.round(x) + c * u, Math.round(y) + r * u, u, u); }));
 }
 
 // ---------- animations ----------
@@ -2491,7 +2558,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, footprints: footprintsSheet };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, footprints: footprintsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -2533,6 +2600,8 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
   await add(() => footprintsSheet(designs));
+  await add(() => snowballOfferSheet(designs));
+  await add(() => snowballThrowSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
   for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
