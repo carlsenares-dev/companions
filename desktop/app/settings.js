@@ -23,6 +23,7 @@ import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
 import { isMadeId } from '../engine/made-file.js';
+import { keeps } from '../engine/lost.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { copyOf } from '../maker/copy.js';
@@ -166,6 +167,7 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);

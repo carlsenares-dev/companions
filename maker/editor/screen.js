@@ -153,7 +153,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     if (gone || reason()) return;
     const over = () => { using = null; if (!gone) { barAll(); words(); } };
     using = handOver(its.now()).then(over, error => { over(); throw error; });
-    barAll();
+    barAll(); words();
   }
   async function handOver(about) {
     const { design, error } = await checked(its.design(about));

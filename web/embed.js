@@ -24,6 +24,7 @@ import { tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
 import { wave as waveAct, restBox, boxesAhead } from '../engine/acts.js';
 import { drawPortrait as paintPortrait } from '../ui/draw-portrait.js';
+import { shows } from '../engine/lost.js';
 import { GROUP_ORDER } from '../ui/groups.js';
 import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
@@ -371,6 +372,7 @@ function install() {
     };
     let size = runtime.getOptions().size, hits = [];
     undo.push(
+      shows(() => { if (overlay.portrait) overlay.portrait.width = overlay.portrait.width; paintOpener(); }),   // (set up anew: lost.js)
       runtime.on('click', detail => emit('click', detail)),
       runtime.on('change', change => {
         // The runtime keeps the levels and who's on screen; the size is kept here.

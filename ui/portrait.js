@@ -4,11 +4,12 @@
 // of a hundred companions or a dog's twenty skins doesn't hold up opening the menu.
 import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
-import { makeCompanion, drawCompanion, forgetLimbs, holdIdle, idleIsHeld } from '../engine/companion.js';
+import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
 import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
-import { losses, lost, whenLost } from './lost.js';
+import { keeps, shows } from '../engine/lost.js';
+import { glance, missed } from './lost.js';
 
 // Designs in a look and outfit, each drawn still at one art pixel and cropped to what was drawn:
 // [{ canvas, w, h, x, y }] for a list of [design, look, outfit, parachute, view, instead]. With a parachute ({ color,
@@ -25,9 +26,8 @@ import { losses, lost, whenLost } from './lost.js';
 // What couldn't be read (pixelsOf) is an empty picture with `missed`. It isn't kept, so it's drawn anew when it's wanted again.
 // Nor is any of them when what was drawn is lost (lost.js).
 const kept = new Map(), numbers = new WeakMap();
-let lossesThen = 0;
-function throwLost() { if (lossesThen !== losses()) { kept.clear(); forgetLimbs(); lossesThen = losses(); } }
-const KEEP = 600, AT_ONCE = 40, AGAIN = 1500, BARE = { head: 'none', body: 'none' };
+keeps(() => kept.clear());
+const KEEP = 600, AT_ONCE = 40, BARE = { head: 'none', body: 'none' };
 let designs = 0;
 export function sprites(list) {
   const wanted = list.map(one => {
@@ -39,12 +39,11 @@ export function sprites(list) {
       W: (art?.[0].length ?? 12) + 60, H: (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60 };   // room for hats, wings and tails
   });
   for (let tries = 2, isRead = false; tries && !isRead; tries--) {
-    throwLost();
+    glance();
     const missing = wanted.filter(({ ready, key }) => !ready && !kept.has(key));
     isRead = true;
     for (let i = 0; i < missing.length && isRead; i += AT_ONCE) isRead = drawTogether(missing.slice(i, i + AT_ONCE));
   }
-  throwLost();
   const all = wanted.map(({ ready, key }) => ready ?? kept.get(key) ?? { canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), w: 1, h: 1, x: 0, y: 0, missed: true });
   for (const key of kept.keys()) { if (kept.size <= KEEP) break; kept.delete(key); }
   return all;
@@ -64,7 +63,7 @@ export function pixelsOf(w, h, paint, how) {
     const { data } = ctx.getImageData(0, 0, w, h + 1);
     if (data[w * h * 4 + 3]) return data;
   } catch (error) { console.warn(error); }
-  lost(AGAIN);
+  missed();
   return null;
 }
 
@@ -158,7 +157,7 @@ export function lazyPicture(what, size) {
   if (typeof IntersectionObserver !== 'function') { paintInto(canvas, sprites([known(what)])[0]); return canvas; }
   if (!watcher) {
     watcher = new IntersectionObserver(entries => paintSeen(entries.filter(entry => entry.isIntersecting).map(entry => entry.target)), { rootMargin: '200px' });
-    whenLost(() => { for (const ref of all) { const one = ref.deref(); if (one) { watcher.unobserve(one); watcher.observe(one); } } });   // (it's told anew where they are)
+    shows(() => { for (const ref of all) { const one = ref.deref(); if (one) { watcher.unobserve(one); watcher.observe(one); } } });   // (it's told anew where they are)
   }
   const ref = new WeakRef(canvas);
   wants.set(canvas, what); all.add(ref); gone.register(canvas, ref);

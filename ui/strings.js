@@ -669,6 +669,7 @@ export const STRINGS = {
   'editor.when.pointer': 'With the mouse pointer',
   'editor.general': 'Jetpack, hook and more',
   'editor.jumpsAtIt': 'Jumps up at it',
+  'editor.fliesItself': 'As it does by itself',
   'editor.noMoves': 'Nothing',
   'editor.andMore': { one: '{move} and {n} more', other: '{move} and {n} more' },
   'editor.moreMoves': 'More',
@@ -688,6 +689,26 @@ export const STRINGS = {
   'editor.untilThen': 'Until then: {move}.',
   'editor.twelve': 'Twelve is the most. Take one off first.',
   'editor.pointerOff': '“{action}” is off. You can switch it on under “{group}” on its page.',
+  // the animations somebody drew for it: the ways to a new one, and what can be done with each
+  'editor.own.make': 'Make your own animation',
+  'editor.own.makeHere': 'Make your own',
+  'editor.own.name': 'My animation {n}',
+  'editor.own.list': 'Your animations: {when}',
+  'editor.own.gone': 'Animations it doesn’t play any more',
+  'editor.own.change': 'Change',
+  'editor.own.changeOne': 'Change “{name}”',
+  'editor.own.delete': 'Delete',
+  'editor.own.deleteOne': 'Delete “{name}”',
+  'editor.own.most': 'You have {n} animations, and that’s the most. Delete one to make another.',
+  // why it doesn't play one that is on, or can't
+  'editor.own.no.walk': 'It floats now, so it doesn’t walk.',
+  'editor.own.no.fly': 'It doesn’t float now, so it doesn’t fly.',
+  'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
+  'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
+  'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
+  // while one is drawn: why the companion can't have it as it is
+  'editor.own.colors': 'That’s more colors than fit. Use fewer.',
+  'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',
 
   // what is the matter with it, one at a time
   'editor.no.none': 'Color a few squares first.',
@@ -768,7 +789,7 @@ export const STRINGS = {
   'editor.went.side': 'The ones you added are gone from the side too.',
   'editor.went.front': 'The ones you added are gone in front too.',
   'editor.readyHolds': 'What you added wouldn’t fit any more.',
-  'editor.fileFull': 'There’s no room left for that. Take out one of its skins first.',
+  'editor.fileFull': 'There’s no room left for that. Take out a skin or an animation first.',
   'editor.cuts.eyes': 'This cuts off an eye.',
   'editor.cuts.mouth': 'This cuts off its mouth.',
   'editor.cuts.arms': 'This cuts off an arm.',

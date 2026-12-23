@@ -6,6 +6,7 @@ import { STARTER } from '/maker/editor/colors.js';
 import { textsWith } from '/maker/editor/kit.js';
 import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
+import { ownParts } from './own-moves.js';
 import { playParts } from './play-editor.js';
 import { skinParts } from './skin-editor.js';
 
@@ -1541,12 +1542,13 @@ const PARTS = {
   },
 };
 
-const kit = { open, check, until, frame, pause, place, seen, rgb };
+// figure(): someone with two legs, two eyes and arms, that somebody drew. ready(me): the preview of the companion's editor moves.
+const kit = { open, check, until, frame, pause, place, seen, rgb, ready, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
 export default async function all() {
   const parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
-  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit) })) {
+  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }
   }

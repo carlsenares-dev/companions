@@ -710,7 +710,7 @@ test('they are colored by the palette and not dressed', () => {
 
 test('the room it asks for holds at their widest turn, and a picture of it shows them still', async () => {
   let turns = 0;
-  const canvas = () => { const c = { width: 1, height: 1 }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
+  const canvas = () => { const c = { width: 1, height: 1, addEventListener() {} }, ctx = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), rotate: () => { turns++; } }, { get: (o, k) => (k in o ? o[k] : () => {}) }); return { ...c, getContext: () => ctx, setAttribute() {} }; };
   globalThis.document ??= { createElement: () => new BoundsCanvas() };
   globalThis.window ??= { devicePixelRatio: 1 };
   const { makeCompanion, heightOf, reachOf, drawCompanion, holdIdle } = await import('../engine/companion.js'), { env } = await import('../engine/core.js');

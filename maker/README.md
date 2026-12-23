@@ -142,7 +142,7 @@ if (next !== source && hasRoom(next, name, source)) history.push(next);         
 ```js
 import { createPlayWork } from './maker/editor/play-work.js';
 import { hasRoom } from './maker/room.js';
-import { keepPlay, pickMove, playToOpen, removePlay, renamePlay } from './maker/source.js';
+import { keepPlay, pickMove, pickPlay, playToOpen, removePlay, renamePlay } from './maker/source.js';
 
 const { design, plays } = build(source, { name });                 // plays: what is to be said of them; missing when it has none
 const work = createPlayWork(playToOpen(source, design));           // a new one; playToOpen(source, design, id) for one of source.plays
@@ -151,8 +151,8 @@ if (problem) …                                                     // 'most', 
 else if (next !== source && hasRoom(next, name, source)) history.push(next);     // else there is no room for it
 ```
 
-- They are in the source, in `plays` (at most `MOST.plays`), each as it was painted, in the letters of `colors`. `follows` says what a letter in their pictures was on the companion (a letter of `colors`, or a limb), one map for all of them: in a skin a picture has the color of that. What somebody painted there square by square goes along ([`engine/play-paint.js`](../engine/play-paint.js)): a square of a picture that is one of the companion as it stands, only moved, looks in each skin as that one does. `build` lays those that are picked into the design (walk, fly, sleep, attack, now and then, in this order). One that has no place in it stays in the source, and what the companion does by itself plays there. `plays` in what `build` gives has one `{ id, why }` for each of these; what `why` means, and what somebody sees after each change of the drawing, is at the top of `plans/plays.js`.
-- `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself.
+- They are in the source, in `plays` (at most `MOST.plays`), each as it was painted, in the letters of `colors`. `follows` says what a letter in their pictures was on the companion (a letter of `colors`, or a limb), one map for all of them: in a skin a picture has the color of that. What somebody painted there square by square goes along ([`engine/play-paint.js`](../engine/play-paint.js)): a square of a picture that is one of the companion as it stands, only moved, looks in each skin as that one does. In an animation that began with a ready one it's known which square that is (`readyPictures` in `beginnings.js`), also once somebody colored a few squares anew; in any other it's guessed from the colors. `build` lays those that are picked into the design (walk, fly, sleep, attack, now and then, in this order). One that has no place in it stays in the source, and what the companion does by itself plays there. `plays` in what `build` gives has one `{ id, why }` for each of these; what `why` means, and what somebody sees after each change of the drawing, is at the top of `plans/plays.js`.
+- `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself. `pickPlay(source, id, on)` does both for the moment an animation is for: put on it plays, taken off the companion does what it did before, and nothing at all only where somebody took everything else off too.
 - `keepPlay` takes in all that `createPlayWork(…).result().out` says in one step: a new animation, or the one with that id changed. Only the colors in its pictures come in, and a letter that is taken here gets another one. `removePlay(source, id)` takes it out with its picks and with the colors only it had, `renamePlay(source, id, name)` changes its name.
 - Nothing somebody paints on the companion later changes the pictures. Only a color does, as it is the same one: `changeColor` and `mergeColors`.
 - Skins and animations share the room in the file, and none makes way for another: `hasRoom` refuses whatever comes last.
@@ -211,6 +211,10 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 | `animations.js` | a row for each moment, with a tile for each move |
 | `moves.js` | which moves a drawing can have for each moment, which are on, need something or wait, and what a click on one does; pure, for tests in Node |
 | `films.js` | the small pictures on the tiles: asks the worker below for them, one at a time |
+| `own-moves.js` | which animations somebody drew stand in which row, which are on, and why one that is on isn't played; pure, for tests in Node |
+| `own-rows.js` | how those look: the button for a new one over the rows, a line for each with its picture, its name, Change and Delete, and the ones for a moment the companion doesn't have any more |
+| `play-visit.js` | drawing one: its editor in the place of the companion's until somebody is through with it |
+| `play-draft.js` | what the host has meanwhile, and what is kept at the end; pure, for tests in Node |
 | `kit.js`, `icons.js`, `styles.js` | what they share |
 | `telling.js` | tells the host of steps whose outcome is worked out only after them: the newest of several, and never none |
 
@@ -251,6 +255,12 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - The worker is there only while a row is open. After a change of the drawing only the pictures somebody sees are made anew, the others when they come into sight. A tile that is pointed at, or that the keyboard is on, plays at its own speed, not with less motion set in the system. Where a browser can't draw in a worker (Safari before 16.4) or the worker doesn't load, the tiles have names only and everything else works.
 - **It's a file of its own.** `films.js` starts it by its address beside itself, `new Worker(new URL('../film-worker.js', import.meta.url), { type: 'module' })`, never from a `blob:` or `data:` address, which the app's rules refuse. The app has it because `desktop/scripts/stage.mjs` copies `maker/` whole. Whether it starts there is seen in the live test (`desktop/tests/live/checks.mjs`, part `made`). The website leaves `maker/` out: an editor there needs `film-worker.js`, with all it imports, as a file of its own in that build, and `films.js` has to find it.
 - A click plays the move once in the preview (`preview.play`, see [`STAGE.md`](STAGE.md)), as soon as the design with it is there. When it can't, the line under the preview says why, and the pick stays.
+- Over the rows is the button for an animation of one's own. In a row whose moment can have one (walk, fly, sleep, attack, now and then) those that are there stand before the ready ones, then "Make your own" for just that moment. A click picks one like any other move. One for a moment this kind of body doesn't have stands under the rows, with the reason, Change and Delete. A body that floats has a row "When it flies" for that; its only ready tile is how it flies by itself.
+- Drawing one has the whole place (`play-visit.js`). The companion's editor stays on the page behind it, hidden and at rest, as the frame of its preview would be empty once it was taken off. The host notices nothing of it: `now()`, `using()`, `kept()`, `focus()` and `destroy()` are those of the screen that is seen, and the first `.companion-editor` on the page is that one, for keys the menu passes on. Escape and Back go to the companion, not out.
+- Each step there is a draft of the companion with that animation in it, so it's there however somebody leaves. It's no step of the companion's: once somebody is back all of it is one, or none when nothing is different, and then the host is told of the companion once more. "Use it" there also picks it. Back keeps it and leaves the pick as it was.
+- Every answer of that editor goes into the companion as it was at the beginning, never into what came of the answer before: it goes on with the letters it was opened with.
+- When there's no room for it the bar says so, and Back and "Use it" wait until it's smaller. The host is told all the same, so whoever closes everything then loses nothing the host can hold. With no letter left for one more color the last state that could go in is what stays.
+- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs`, and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownClose`.
 
 ## The editor of a skin
 
@@ -294,7 +304,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
   onChange(out, name, why) {}, onDone({ play, colors, follows, on, name }) {}, onBack() {}, tr, nonce });
 ```
 
-`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above; `now()` gives `{ out, name }`. `out` is `{ play, colors, follows, on }`, what `cleanPlay` gives back unchanged and `layPlays` takes, or null while there is nothing to keep; `why` says which (`problem` in `play-work.js`: "none" is one nobody has begun). Keeping it, and what else plays at that moment, is the host's.
+`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above; `now()` gives `{ out, name }`. `out` is `{ play, colors, follows, on }`, what `cleanPlay` gives back unchanged and `layPlays` takes, or null while there is nothing to keep; `why` says which (`problem` in `play-work.js`: "none" is one nobody has begun). Keeping it, and what else plays at that moment, is the host's; for a companion that somebody makes that is `play-visit.js` (above).
 
 | File in `editor/` | What it does |
 |---|---|

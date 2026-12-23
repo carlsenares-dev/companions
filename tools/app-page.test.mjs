@@ -40,6 +40,6 @@ test('a host that opens it itself is asked, and the link does nothing more', () 
 });
 
 test('it is the address the app and the website’s script name', () => {
-  assert.equal(JSON.parse(file('desktop/src-tauri/tauri.conf.json')).bundle.homepage, SOURCE_URL);
+  assert.ok(file('desktop/src-tauri/Cargo.toml').includes(`\nhomepage = "${SOURCE_URL}"\n`));
   assert.ok(file('web/build.mjs').includes(`source: ${SOURCE_URL} |`));
 });

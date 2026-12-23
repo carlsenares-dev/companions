@@ -11,6 +11,8 @@
 //   withHeads(play, figure, head)                  → the play with that in every picture that says nothing about it
 //   retimed(play, { design, floats, as, set })     → { play, less }: its numbers after its pictures or its moment changed, or
 //                                                    { play: null, less: [], why }: it can't be for that moment
+//   readyPictures(design, view, { colors })        → every picture those beginnings can have, one after the other, to know which square
+//                                                    is which in an animation that began with one (engine/play-paint.js)
 //   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
 //   figure   the companion as it stands (standingFigure in engine/standing.js), from that view. null: no beginnings
@@ -50,9 +52,10 @@ import { walks } from '../engine/catalog.js';
 import { toLab } from '../engine/color.js';
 import { LARGEST } from '../engine/made-source.js';
 import { roundMs as roundOfSteps } from '../engine/play-pictures.js';
+import { withPlaces } from '../engine/play-paint.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
-import { figureOf } from '../engine/standing.js';
+import { figureOf, standingFigure } from '../engine/standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
@@ -85,10 +88,32 @@ export function begin(id, figure, { design, view, floats = false, as } = {}) {
   return null;
 }
 
+// ---------- which square is which ----------
+// Each: { down, squares, colors, others }.
+//   down     how many rows its eyes are further down than at rest (above 0) or further up
+//   squares  a Map, its values { c, r, ch, tag, place }, counted as at rest. place: the square of a drawing it shows, { key, r, c }
+//            (withPlaces), none for a limb without a drawing
+//   colors   letter (ch) -> the color it has in the picture, "#rrggbb" in small letters
+//   others() the same picture with other squares: where a row went and one beside it looks the same, that one can be gone as well
+// colors: as for standingFigure, those the beginnings were made with. (Also those with less movement than what is offered: the companion
+// can have changed a little since. What it does as it breathes is in a hop too.)
+export function* readyPictures(design, view, { colors } = {}) {
+  const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(design), view), seen = new Set();
+  if (!it) return;
+  const solid = Object.fromEntries(Object.entries(figure.colors).map(([ch, color]) => [ch, color.slice(0, 7).toLowerCase()]));
+  for (const make of [still, hop, step, wave]) for (const { shows } of make(it)) for (const [shown] of shows) {
+    const down = eyesIn(it, shown);
+    if (seen.has(shown) || down === undefined) continue;
+    seen.add(shown);
+    yield { down, squares: withOpenEyes(it, shown), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one)) };
+  }
+}
+
 // ---------- the figure, layer by layer ----------
 // What the rig lays over each other when it stands, with its squares named by the figure's letters. A picture in the
-// making is a Map as laidFlat gives it, each square with `ch`, its letter.
-//   layers   [{ px: [[column, row, tag]], leg: the number of the leg it is, or missing }], the lowest first
+// making is a Map as laidFlat gives it, each square with `ch`, its letter, and `place`, what the design says of that square
+// (withPlaces, else nothing).
+//   layers   [{ px: [[column, row, tag, place]], leg: the number of the leg it is, or missing }], the lowest first
 //   bare     what shows of it without its legs
 //   covered  what an arm lies over of the eyes the engine draws, as it is without the arm
 //   legs     those that can be seen, from the left to the right: { layer, top, foot }: the rows it shows from and to
@@ -97,7 +122,7 @@ function laidOut(figure, design, view) {
   if (!rest) return null;
   const { art } = figure, { lowest, squares, pose } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
   const letterOf = lettersOf(figure, squares, q => art[q.r - top][q.c - left]);
-  const show = layers => { const shown = laidFlat({ layers }, look); for (const q of shown.values()) q.ch = letterOf(q, layers[q.layer].px); return shown; };
+  const show = layers => { const shown = laidFlat({ layers }, look); for (const q of shown.values()) { const { px } = layers[q.layer]; q.ch = letterOf(q, px); q.place = px[q.at][3]; } return shown; };
   const drawn = more => buildCompanion(rest.design, { ...pose, ...more }, 0).layers.map(flat);
   // It with an arm in another pose. without: the same with that arm gone, and then what this pose adds lies over it all.
   const turned = (more, without) => {
@@ -117,7 +142,7 @@ function laidOut(figure, design, view) {
   return { design, view, figure, squares: stands, lowest, left, top, layers, bare, legs, eyes, covered, parts: rest.parts, bottom: rest.rig.bottom, loose: piecesIn(stands), show, turned };
 }
 const asLayers = all => all.map(px => ({ px }));
-const flat = ({ px, limb }) => (px ? px.map(([c, r, tag]) => [c, r, tag]) : underLimb(limb).map(([c, r, at]) => [c, r, limb.px[at][2]]));
+const flat = ({ px, limb }) => (px ? px.map(([c, r, tag, place]) => [c, r, tag, place]) : underLimb(limb).map(([c, r, at]) => [c, r, ...limb.px[at].slice(2, 4)]));
 
 // Which layers `all` has more than `fewer`: they lie one over the other. [the first, the one after the last]
 function added(all, fewer) {
@@ -155,12 +180,12 @@ function nearest(color, colors) {
 
 // ---------- the ways ----------
 // Each yields { shows: [[picture, ms], ...], back }, the pictures as Maps.
-const shifted = (shown, by) => new Map([...shown.values()].map(q => [squareOf(q.c, q.r + by), { ...q, r: q.r + by }]));
+function shifted(shown, by) { const out = new Map(); for (const q of shown.values()) out.set(squareOf(q.c, q.r + by), { ...q, r: q.r + by }); return out; }
 
 function* hop(it) {
-  const down = lowered(it), air = by => shifted(it.squares, -by);
+  const down = lowered(it), air = { 1: shifted(it.squares, -1), 2: shifted(it.squares, -2) };
   for (const high of [2, 1]) {
-    const jump = [[air(1), 80], [air(high), 130], [air(1), 80]];
+    const jump = [[air[1], 80], [air[high], 130], [air[1], 80]];
     yield { shows: down ? [[it.squares, 180], [down, 110], ...jump, [down, 90]] : [[it.squares, 220], ...jump, [it.squares, 160]] };
   }
 }
@@ -234,12 +259,12 @@ const lowered = it => (it.legs.length && onLegs(it, 1)) || squeezed(it);
 // be under the ground, nothing of a leg would be left (when they swing one can be behind another), or it would come apart.
 function onLegs(it, low, swing) {
   if ([...it.bare.values()].some(q => q.r + low > it.lowest)) return null;
-  const body = shifted(it.bare, low), layers = it.layers.map(({ px, leg }) => ({ px: leg === undefined ? px.map(([c, r, tag]) => [c, r + low, tag]) : px }));
+  const body = shifted(it.bare, low), layers = it.layers.map(({ px, leg }) => ({ px: leg === undefined ? px.map(([c, r, ...its]) => [c, r + low, ...its]) : px }));
   it.legs.forEach(({ layer, top, foot }, i) => {
     const far = swing?.(i) ?? 0, hip = top + low;
     const aside = r => (r < hip ? 0 : foot === hip ? far : Math.sign(far) * Math.round(Math.abs(far) * (r - hip) / (foot - hip)));
     // (Where the body comes down on it the leg is behind it, unless it lay over the body before.)
-    layers[layer].px = layers[layer].px.map(([c, r, tag]) => [c + aside(r), r, tag, it.bare.has(squareOf(c, r))]).filter(([c, r, , over]) => over || !body.has(squareOf(c, r)));
+    layers[layer].px = layers[layer].px.filter(([c, r]) => it.bare.has(squareOf(c, r)) || !body.has(squareOf(c + aside(r), r))).map(([c, r, ...its]) => [c + aside(r), r, ...its]);
   });
   const shown = it.show(layers), left = new Set([...shown.values()].map(q => q.layer)), seen = it.legs.filter(({ layer }) => left.has(layer)).length;
   return seen >= it.legs.length / (swing ? 2 : 1) && isWhole(it, shown) ? shown : null;
@@ -257,12 +282,18 @@ function squeezed(it) {
     return 2 * only + Math.min(changes(-1), changes(1)) + (r < first ? w : 0) + (r === top ? 2 * w : 0) + Math.abs(r - middle) / 100;
   };
   const all = Array.from({ length: lowest - top }, (_, i) => top + i).filter(r => !kept.has(r) && !(r >= first && r <= last)).sort((a, b) => cost(a) - cost(b));
+  const without = gone => new Map([...squares.values()].filter(q => q.r !== gone).map(q => { const r = q.r < gone ? q.r + 1 : q.r; return [squareOf(q.c, r), { ...q, r }]; }));
   for (const gone of all) {
-    const shown = new Map([...squares.values()].filter(q => q.r !== gone).map(q => { const r = q.r < gone ? q.r + 1 : q.r; return [squareOf(q.c, r), { ...q, r }]; }));
-    if (isWhole(it, shown) && holesIn(shown) <= holesIn(squares)) return shown;
+    const shown = without(gone), beside = by => { const rows = []; for (let r = gone + by; art[r - top] === art[gone - top]; r += by) rows.push(r); return rows; };
+    if (!isWhole(it, shown) || holesIn(shown) > holesIn(squares)) continue;
+    alike.set(shown, () => [...beside(-1), ...beside(1)].sort((a, b) => Math.abs(a - gone) - Math.abs(b - gone)).slice(0, OTHERS).map(without));
+    return shown;
   }
   return null;
 }
+
+// A picture with one row less -> what gives it with another row gone, for the next few that look the same (readyPictures).
+const alike = new WeakMap(), OTHERS = 5;
 
 // ---------- whether a picture is sound ----------
 // Nothing came off, and its eyes are all there, moved alike and as far as the engine looks for them (lay-plays.js).
@@ -287,7 +318,19 @@ function pieces(squares, beside = AROUND) {
   }
   return out;
 }
-const piecesIn = shown => pieces(shown).length;
+// How many of them there are. (Asked of every picture there could be, so it's counted on a grid with an empty edge around it.)
+function piecesIn(shown) {
+  const { left, right, top, bottom } = edgesOf(shown.values()), wide = right - left + 3, grid = new Uint8Array(wide * (bottom - top + 3)), beside = AROUND.map(([c, r]) => r * wide + c), next = [];
+  for (const { c, r } of shown.values()) grid[(r - top + 1) * wide + c - left + 1] = 1;
+  const take = at => { if (grid[at]) { grid[at] = 0; next.push(at); } };
+  let n = 0;
+  for (let first = 0; first < grid.length; first++) if (grid[first]) {
+    n++;
+    take(first);
+    while (next.length) { const at = next.pop(); for (const by of beside) take(at + by); }
+  }
+  return n;
+}
 // How many empty squares are closed in.
 function holesIn(shown) {
   const { left, right, top, bottom } = edgesOf(shown.values()), empty = new Map();

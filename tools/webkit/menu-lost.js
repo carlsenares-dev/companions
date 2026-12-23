@@ -1,6 +1,6 @@
-// Runs inside the preview (tools/check-menu.mjs): the process that draws canvases ends while the menu is open (ui/lost.js). In
-// WebKit it really does: page.swift ends it, and every canvas is empty. Chrome only gets the same to see: its canvases are
-// emptied, and the pixel that is looked at is empty once.
+// Runs inside the preview (tools/check-menu.mjs): the process that draws canvases ends while the menu is open (engine/lost.js,
+// ui/lost.js). In WebKit it really does: page.swift ends it, and every canvas is empty. In Chrome the menu's canvases are only
+// emptied, and everybody is told, as they are when Chrome says so itself (tools/lost.test.mjs has that).
 // Returns a JSON list of { what, saw, ok }.
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
@@ -38,20 +38,13 @@ const pictures = () => [...menu.querySelectorAll('canvas')].filter(inSight).map(
 const all = () => { const seen = pictures(); return seen.length > 0 && seen.every(Boolean); };
 
 // ---------- the process that draws is gone ----------
-let isGone = false;
-CanvasRenderingContext2D.prototype.getImageData = function (...area) {
-  const image = getImageData.apply(this, area);
-  if (isGone && this.canvas.width === 1 && this.canvas.height === 1) { isGone = false; image.data.fill(0); }
-  return image;
-};
+const real = window.webkit?.messageHandlers.drawing, engine = await import('/engine/lost.js');
 async function lose() {
   await pause(2100);                                          // (it's looked for every two seconds at most)
-  const real = window.webkit?.messageHandlers.drawing;
   if (real) { await real.postMessage('end'); await pause(300); return; }
   for (const canvas of menu.querySelectorAll('canvas')) { const ctx = canvas.getContext('2d'); ctx.save(); ctx.resetTransform(); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
-  isGone = true;
 }
-const comesBack = () => dispatchEvent(new Event('focus'));
+const comesBack = () => { if (real) dispatchEvent(new Event('focus')); else engine.look(true); };
 
 try {
   window.__companion.runtime.setOptions({ companions: ['bit'] });

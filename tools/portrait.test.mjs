@@ -9,10 +9,10 @@ import { design as read } from './live-runtime.mjs';
 import { makeCompanion } from '../engine/companion.js';
 import { lazyPicture, mainColor, sprite, sprites } from '../ui/portrait.js';
 import { seenOn } from '../ui/recolor.js';
-import { losses, whenLost } from '../ui/lost.js';
+import { glance, whenLost } from '../ui/lost.js';
 
 // How the next readings go: 'nothing' (empty pixels), 'error', and after those all of them work: a red picture.
-// isGone: the process that draws has ended since the last picture was drawn (lost.js looks at a single pixel for that).
+// isGone: the process that draws has ended since the last picture was drawn (engine/lost.js looks at a single pixel for that).
 let next = [], reads = 0, made = 0, isGone = false;
 const create = document.createElement;
 document.createElement = tag => {
@@ -45,7 +45,7 @@ openPage();
 // (The clock is the tests' own. Before each one whatever the last one left is over, and a picture can be read again.)
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e6 });
 const passes = async ms => { for (; ms > 0; ms -= 500) { mock.timers.tick(500); await null; await null; } };
-beforeEach(async () => { inView.clear(); next = []; isGone = false; await passes(70000); losses(); reads = 0; });
+beforeEach(async () => { inView.clear(); next = []; isGone = false; await passes(70000); glance(); reads = 0; });
 
 for (const how of ['nothing', 'error']) {
   test(`${how} once: it is drawn and read once more, and that picture is kept`, async () => {
@@ -110,32 +110,31 @@ test('what can be clicked to recolor it is read once more, and else found the ne
   next = Array(4).fill('nothing');                            // (its pictures, both times)
   const first = seenOn(tux);
   assert.ok(first.length && first.every(({ squares }) => squares.every(its => !its.length)));
-  next = [undefined, 'error', undefined, 'error'];            // (the sheet they are laid out on, both times: what was drawn is lost with it, so the pictures are drawn anew, too)
+  next = [undefined, 'error', 'error'];                       // (the sheet they are laid out on, both times; the pictures themselves are kept)
   const second = seenOn(tux);
   assert.ok(second !== first && !next.length);
-  next = [undefined, 'error'];
+  next = ['error'];
   const third = seenOn(tux);
-  assert.ok(third !== second && reads === 12, `${reads}`);
+  assert.ok(third !== second && reads === 9, `${reads}`);
   assert.equal(seenOn(tux), third);
-  assert.equal(reads, 12);
+  assert.equal(reads, 9);
 });
 
 // Somebody comes back to the window, `later` ms after it was looked at last.
 const comesBack = async (later = 2500) => { await passes(later); send(document.defaultView, 'focus'); };
 test('what was drawn is gone when somebody comes back: nothing of it is kept, and who shows some draws again, once', async () => {
   let draws = 0;
-  const unheard = whenLost(() => { draws++; }), had = sprite(design, lookOf('was there')), before = losses();
+  const unheard = whenLost(() => { draws++; }), had = sprite(design, lookOf('was there'));
   await comesBack();
-  assert.deepEqual([losses(), sprite(design, lookOf('was there')) === had, draws], [before, true, 0], 'nothing happened');
+  assert.deepEqual([sprite(design, lookOf('was there')) === had, draws], [true, 0], 'nothing happened');
   isGone = true;
   await comesBack();
-  await passes(1);
-  assert.deepEqual([losses(), draws], [before + 1, 1]);
+  assert.equal(draws, 1);
   const anew = sprite(design, lookOf('was there'));
   assert.ok(anew !== had && !anew.missed && anew.w > 10);
   await comesBack();
   await passes(5000);
-  assert.deepEqual([losses(), draws], [before + 1, 1]);
+  assert.equal(draws, 1);
   unheard();
   isGone = true;
   await comesBack();
@@ -143,15 +142,20 @@ test('what was drawn is gone when somebody comes back: nothing of it is kept, an
   assert.equal(draws, 1, 'and nobody who has left');
 });
 
-test('a reading that fails takes along what was drawn before it', async () => {
-  const had = sprite(design, lookOf('before it'));
+test('a reading that fails because all is gone takes along what was drawn before it, and all is drawn again at once; one that fails alone does not', async () => {
+  let draws = 0;
+  const unheard = whenLost(() => { draws++; }), had = sprite(design, lookOf('before it'));
   next = ['nothing'];
-  const other = sprite(design, lookOf('that one'));
-  assert.ok(!other.missed);
-  assert.notEqual(sprite(design, lookOf('before it')), had);
+  assert.ok(!sprite(design, lookOf('alone')).missed);
+  assert.deepEqual([sprite(design, lookOf('before it')) === had, draws], [true, 0]);
+  next = ['nothing']; isGone = true;
+  assert.ok(!sprite(design, lookOf('that one')).missed);
+  assert.deepEqual([sprite(design, lookOf('before it')) === had, draws], [false, 1]);
+  unheard();
 });
 
 test('the arms the engine keeps are drawn anew as well', async () => {
+  const unheard = whenLost(() => {});                          // (a menu is there)
   const ginger = read('gingerbread'), plain = makeCompanion(ginger, 1).look, draws = name => { const before = made; sprite(ginger, { ...plain, id: `test ${name}` }); return made - before; };
   const first = draws('one'), kept = draws('another');
   assert.ok(kept < first, `${kept} canvases, ${first} the first time`);
@@ -159,6 +163,30 @@ test('the arms the engine keeps are drawn anew as well', async () => {
   isGone = true;
   await comesBack();
   assert.equal(draws('a third'), first, 'as the first time');
+  unheard();
+});
+
+test('when what is drawn ends the process each time, it is not drawn for ever', async () => {
+  let draws = 0;
+  const unheard = whenLost(() => { if (++draws < 50) { isGone = true; next = Array(4).fill('nothing'); sprite(design, lookOf('deadly')); } });
+  isGone = true; next = Array(4).fill('nothing');
+  sprite(design, lookOf('deadly'));
+  await passes(60000);
+  assert.ok(draws > 0 && draws <= 4, `${draws} times`);
+  unheard();
+});
+
+test('once the menu is gone nobody listens on the page any more', async () => {
+  let left = 0;
+  const page = document.defaultView, { addEventListener, removeEventListener } = page;
+  page.addEventListener = function (...what) { left++; return addEventListener.apply(this, what); };
+  page.removeEventListener = function (...what) { left--; return removeEventListener.apply(this, what); };
+  const unheard = whenLost(() => {});
+  document.body.append(lazyPicture([design, lookOf('left behind')], { w: 36, h: 32 }));
+  assert.ok(left > 0);
+  unheard(); unheard();
+  assert.equal(left, 0);
+  Object.assign(page, { addEventListener, removeEventListener });
 });
 
 test('when it never works, it is not tried for ever', async () => {

@@ -27,11 +27,12 @@ import { cleanName } from '../../engine/made-file.js';
 import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
 import { hasRoom } from '../room.js';
-import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
+import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, removePlay, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
 import { STARTER } from './colors.js';
 import { createHand, middle } from './hand.js';
 import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthFor, partOf, readyOn, settled, tinted, without } from './marks.js';
-import { picked } from './moves.js';
+import { keyOf, picked, placesOf } from './moves.js';
+import { ownPicked } from './own-moves.js';
 import { emptied, flipped, laid, moved, pieceAt, pieceOf, placeFor } from './selection.js';
 import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
@@ -49,7 +50,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   let about = null, aim = null, mark = null, hat = false;      // (see above); the id of the mark that is taken; whether the hat's line shows
   let tab = 'body', moment = null;                             // (see above)
   let eyed = null;                                             // the step that gave it its eyes, for the preview to blink once
-  let plays = null;                                            // { key, about }: the move somebody is to see of the step they just made, once; none after an Undo or a Redo
+  let plays = null;                                            // { key, about, id }: the move somebody is to see of the step they just made, once; none after an Undo or a Redo. id: of an animation of their own
 
   const drawn = () => viewOf(now().source, view), size = () => { const { art } = drawn() ?? now().source.front; return [art[0].length, art.length]; };
   const sides = new WeakMap();                                 // a source -> the side that is made from its front, to draw on
@@ -379,6 +380,23 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
       if (full) { say({ at: 'moves', key: 'twelve' }); return; }
       if (!keep(source)) return;
       plays = key && { key, about: now() };
+    },
+    // The animations they drew for it themselves (own-moves.js): a click on one, and one that goes.
+    animateOwn(id) {
+      const { source, key, full } = ownPicked(now().source, id);
+      if (full) { say({ at: 'moves', key: 'twelve' }); return; }
+      if (!keep(source)) { say({ at: 'moves', key: 'fileFull' }); return; }
+      plays = key && { key, about: now(), id };
+    },
+    removeOwn(id) { keep(removePlay(now().source, id)); },
+    // Back from drawing one, which is a screen of its own (play-visit.js). All of that is this one step, and none when nothing is
+    // different. used: it's to be played now; says: why it isn't picked although it was to be (play-draft.js).
+    visited({ source, id, used = false, says = null }) {
+      if (!keep(source)) return;
+      const play = source.plays?.find(one => one.id === id);
+      if (!play || !placesOf(source.kind).includes(play.as)) return;
+      moment = play.as;
+      if (says) say({ at: 'moves', key: says }); else if (used) plays = { key: keyOf(play.as, id), about: now(), id };
     },
     // To where somebody adds what a move needs: in front, because that is what counts (arms only at the side don't move).
     needs(part) { selection = aim = mark = null; view = 'front'; tab = 'body'; about = part; },

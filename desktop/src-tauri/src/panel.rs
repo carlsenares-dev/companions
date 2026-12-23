@@ -856,20 +856,17 @@ pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<b
     crate::tray::set_autostart(window.app_handle(), on)
 }
 
-/// The menu's row "Source code": the page where the code is (the bundle's homepage in tauri.conf.json), in the person's
-/// browser. The page can't say another address. `COMPANIONS_DEBUG_SOURCE=0` keeps the browser closed (tests on a
-/// computer in use, where it would come to the front).
+/// The menu's row "Source code": the page where the code is (`homepage` in Cargo.toml; Tauri leaves the bundle's own out
+/// of the built app), in the person's browser. The page can't say another address. `COMPANIONS_DEBUG_SOURCE=0` keeps the
+/// browser closed (tests on a computer in use, where it would come to the front).
 #[tauri::command]
 pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overlays>) -> Result<(), String> {
     check(&window)?;
-    let page = window.app_handle().config().bundle.homepage.clone().ok_or("tauri.conf.json has no homepage")?;
+    let page = env!("CARGO_PKG_HOMEPAGE");
     let stays_closed = std::env::var("COMPANIONS_DEBUG_SOURCE").is_ok_and(|v| v.trim() == "0");
     let opened = match stays_closed {
         true => Ok(()),
-        false => {
-            let address = page.clone();
-            tauri::async_runtime::spawn_blocking(move || crate::system::open_page(&address)).await.map_err(|e| e.to_string())?
-        }
+        false => tauri::async_runtime::spawn_blocking(move || crate::system::open_page(page)).await.map_err(|e| e.to_string())?,
     };
     overlays.logger()(serde_json::json!({ "kind": "panel", "source": page, "opened": opened.is_ok() && !stays_closed, "error": opened.as_ref().err() }));
     opened

@@ -6,6 +6,7 @@ const rules = String.raw`
 & { --ctl: 32px; --beside: 340px; container: editor / size; position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: 0;
   background: var(--frame); color: var(--ink); text-align: start; }
 @media (pointer: coarse) { & { --ctl: 40px; } }
+&[hidden] { display: none; }
 & h1, & h2, & p { margin: 0; }
 & .btn { height: var(--ctl); }
 & .btn[aria-disabled], & .ed-small:disabled { cursor: default; }
@@ -252,6 +253,23 @@ const rules = String.raw`
 & .ed-names .ed-called { min-height: 44px; padding-inline: 8px; }
 & .ed-names .ed-tile:not(.ed-stays, .ed-gray):has(i) .ed-called { padding-inline-end: 25px; }
 & .ed-more { grid-column: 1 / -1; justify-self: start; }
+/* those somebody drew for it: a line each, its picture beside what can be done with it. The way to one more is over all rows, and in the open one under them */
+& .ed-make { display: grid; gap: 5px; justify-items: start; }
+& .ed-moves > .ed-make { justify-items: stretch; padding: 2px 2px 7px; text-align: center; }
+& .ed-moves > .ed-make .btn { justify-content: center; }
+& .ed-moves > .ed-make .btn:not([aria-disabled]) .ic { color: var(--acc-text); }
+& .ed-owns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px; padding: 4px 8px 0; }
+& .ed-owns[hidden] { display: none; }
+& .ed-owns + .ed-tiles { padding-top: 8px; }
+& .ed-owns > .ed-make { grid-column: 1 / -1; }
+& .ed-own { display: grid; grid-template: minmax(0, 1fr) auto / 72px minmax(0, 1fr); }
+& .ed-own > .ed-tile { grid-area: 1 / 1 / -1 / -1; flex-direction: row; text-align: start; }
+& .ed-own .ed-film { width: 72px; height: auto; min-height: 66px; display: flex; align-items: center; border-radius: 0; border-start-start-radius: 10px; border-end-start-radius: 10px; }
+& .ed-own .ed-film canvas { opacity: 1; }
+& .ed-own .ed-called { min-width: 0; align-content: start; padding: 7px 9px calc(var(--ctl) + 10px); }
+& .ed-own > .ed-tile:has(i) .ed-called { padding-inline-end: 26px; }
+& .ed-own .ed-does { grid-area: 2 / 2; z-index: 1; padding: 0 6px 6px; pointer-events: none; }
+& .ed-own .ed-does .btn { pointer-events: auto; }
 & .ed-mood { grid-column: 1 / -1; padding-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 & .ed-switch .labeled { display: flex; min-height: var(--ctl); color: var(--ink); }
 & .ed-switch .labeled-text { line-height: 1.3; }
@@ -420,7 +438,7 @@ const rules = String.raw`
 @container editor (max-width: 759px) and (min-width: 700px) { & .ed-arrows ~ .ed-count { display: none; } }
 /* too low for the smallest squares of a large grid: its column scrolls */
 @container editor (min-width: 700px) and (max-height: 455px) { & .ed-body { --stage-high: 100px; } & .ed-work { margin: -4px; padding: 4px; overflow: auto; } }
-/* what is under the preview keeps enough room to be used, also in wide letters: before that, the preview gets lower. The animations show a whole line */
+/* what is under the preview keeps enough room to be used, also in wide letters: before that, the preview gets lower. The animations show the way to one's own and a whole line */
 @container editor (min-width: 700px) {
   & .ed-beside > * { flex-shrink: 9999; }
   & .ed-beside > .ed-preview { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -428,7 +446,7 @@ const rules = String.raw`
   & .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
   & .ed-tabbed { min-height: 131px; }
 }
-@container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 186px; } }
+@container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 220px; } }
 /* narrow: one under the other */
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
