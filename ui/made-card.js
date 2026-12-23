@@ -1,6 +1,5 @@
 // The part of a companion's page that changes it, for one a person made: its name, where its eyes are, how wide
-// its arms, another file, Save as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the
-// place of Save as a file one that was made from an app's icon says that it can't be.
+// its arms, another file, Save as a file, and Delete. One that was drawn has no skin: only its name and the last two.
 // Everything is kept at once.
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
@@ -11,7 +10,7 @@ import { eyesPicker, faceOf } from './eyes.js';
 //   focus(key) }.
 export function madeCard(ctx, me) {
   const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
-  const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id);
   return card({ icon: 'change', title: t('made.change') },
     [locked ? t('made.no.newer') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(t('made.draft.notBack'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
@@ -25,7 +24,6 @@ export function madeCard(ctx, me) {
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('div', { class: 'made-does' },
-        isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
         canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
     canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,

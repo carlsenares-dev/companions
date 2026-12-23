@@ -14,8 +14,7 @@
 //              skins, its other animations). What those say never changes from here. (Letters this animation doesn't use count, too)
 //   on         only with the file of one of ours: its "on". It comes back as it was, until somebody begins again
 //   others     { plays, colors, follows }: the companion's other animations, just as layPlays is given them. One for the same
-//              moment is left out by itself (only for now and then there are several). They never decide whether this one can be kept,
-//              only whether it's played beside them
+//              moment is left out by itself (only for now and then there are several)
 //   as         the moment a new one is for: "idle", "walk", "fly", "sleep" or "attack"
 //   name, id   "" until it has one; for a new one (newMadeId in engine/made-name.js)
 //   floats     whether it hovers. Without it that is worked out
@@ -29,10 +28,10 @@
 //                        has been
 //       out              { play, colors, follows, on }, to be kept: what cleanPlay gives back unchanged and layPlays takes whole.
 //                        Opened and not changed it's what was given. null with a problem.  (on: only where `reserved` isn't given)
-//       design           the companion with this animation and the others laid in, for the preview, or with this one alone when there is
-//                        no room for it beside them; its play is the one with the work's `id`. null with a problem
+//       design           the companion with this animation and the others laid in, for the preview; its play is the one with the
+//                        work's `id`. null with a problem
 //       problem          null, or why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
-//                        pictures `at`), "room" (too many pictures or colors, also without the others), "size" or "kind" (the
+//                        pictures `at`), "room" (too many pictures or colors beside all else it has), "size" or "kind" (the
 //                        companion has another drawing or another kind of body than when it was made). "wrong": anything else
 //       less             what the moment made shorter: "ms", "times"
 //       seconds          how long one round takes, when that is more than 20; else null
@@ -78,9 +77,8 @@
 //   thereAndBack(on)     1 2 3 2, and that is one round
 //   often(n)             how many rounds, for now and then
 //   clock(about)         { round, times, most }: ms of one round, how many (null but for now and then), and how many there can be
-//   room()               how many more pictures there is room for that differ from all others: beside the other animations, or without
-//                        them once it doesn't fit beside them any more. One that is there twice counts once, so copies can become too
-//                        many when they're changed. (It can take a moment the first time)
+//   room()               how many more pictures there is room for that differ from all others. One that is there twice counts once, so
+//                        copies can become too many when they're changed: result() says "room" then. (It can take a moment the first time)
 //   more(where), fits(where)      a row on "top" of all pictures, or a column at both "sides". fits: null, or why not: "fly", "most"
 //
 // The grid:
@@ -443,11 +441,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   }
 
   // ---------- what comes out ----------
-  // How it's laid in: { next }, the design with it, or { why }. By itself, which says whether it can be kept, and with the others, which says
-  // whether it's played beside them. Letters of its own that say something else there get other ones for that.
-  const laid = ({ design: next, left }) => { const no = left.find(one => one.id === mine); return no ? { why: no.why } : { next }; };
-  const byItself = (played, colors, follows) => laid(layPlays(design, [played], { colors, follows }));
-  function withOthers(played, colors, follows) {
+  // How the others and this one are laid in. Letters of its own that say something else there get other ones for that.
+  function laidIn(played, colors, follows) {
     const beside = (others?.plays ?? []).filter(one => one.id !== mine && (played.as === 'idle' || one.as !== played.as)), all = { ...others?.colors }, to = { ...others?.follows }, swap = {};
     const letters = new Set(played.pictures.flatMap(({ art }) => [...new Set(art.join(''))]).filter(ch => ch !== '.')), alike = (one, ch) => solid(all[one]) === solid(colors[ch]) && to[one] === follows[ch];
     for (const ch of letters) {
@@ -458,7 +453,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
       if (letter !== ch) swap[ch] = letter;
     }
     const its = Object.keys(swap).length ? { ...played, pictures: played.pictures.map(one => ({ ...one, art: swapped(one.art, swap) })) } : played;
-    return laid(layPlays(design, [...beside, its], { colors: all, follows: to }));
+    const { design: next, left } = layPlays(design, [...beside, its], { colors: all, follows: to }), why = left.find(one => one.id === mine)?.why;
+    return why ? { why } : { next };
   }
   const looksOf = (next, view) => { const { steps } = next.plays.find(one => one.id === mine), { variants } = view === 'side' ? next.body.side : next.body; return steps.map(([look]) => variants[look]); };
   // What becomes of one picture by itself: { why } or { look }. Kept for its rows, which are others whenever one of its letters says
@@ -467,8 +463,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   function alone({ as, view, pictures, colors, follows }, i) {
     const { art } = pictures[i];
     if (!alones.has(art)) {
-      const one = { art, ms: LEAST_MS }, { next, why } = byItself({ id: mine, name: UNNAMED, view, ...(as === 'fly' ? { as, pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] }) }, colors, follows);
-      alones.set(art, why ? { why } : { look: looksOf(next, view)[0] });
+      const one = { art, ms: LEAST_MS }, { design: next, left: [no] } = layPlays(design, [{ id: mine, name: UNNAMED, view, ...(as === 'fly' ? { as, pictures: [one, one] } : { as: 'idle', times: 1, pictures: [one] }) }], { colors, follows });
+      alones.set(art, no ? { why: no.why } : { look: looksOf(next, view)[0] });
     }
     return alones.get(art);
   }
@@ -491,9 +487,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     const made = { id: mine, name: called || UNNAMED, as, view, ...(back && { back }), ...only({ stride, times, hit }, name => numbers[name] !== undefined), pictures };
     // (Without the letters that only this one had, and hasn't any more.)
     const stays = ch => shared.has(ch) || lettersIn(about).has(ch), colors = only(about.colors, stays), follows = only(about.follows, ch => stays(ch) || !Object.hasOwn(about.colors, ch));
-    const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, notes = { ...none, less, seconds: secondsOf(numbers) };
-    let { next, why: left } = withOthers(made, colors, follows);
-    if (left && others) ({ next, why: left } = byItself(made, colors, follows));
+    const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, { next, why: left } = laidIn(made, colors, follows), notes = { ...none, less, seconds: secondsOf(numbers) };
     if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
@@ -503,29 +497,24 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   const secondsOf = numbers => { const s = roundMs(numbers) / 1000; return s > LONG && numbers.as !== 'walk' ? s : null; };   // (a walk goes by how far it gets)
   const results = new WeakMap(), result = (about = now()) => { if (!results.has(about)) results.set(about, worked(about)); return results.get(about); };
 
-  // How many pictures that all differ there is room for, of that size, in that moment and view. how: withOthers or byItself. (Asked
-  // with the companion as it stands, in every one with the hat somewhere else: that makes each a picture of its own.)
-  const mostPictures = new Map([[withOthers, new Map()], [byItself, new Map()]]);
-  function mostOf(about, how) {
-    const { as, view } = about, size = sizeOf(about), key = [as, view, size].join(' '), known = mostPictures.get(how);
-    if (known.has(key)) return known.get(key);
+  // How many pictures that all differ there is room for, of that size, in that moment and view. (Asked with the companion as it
+  // stands, in every one with the hat somewhere else: that makes each a picture of its own.)
+  const mostPictures = new Map();
+  function mostOf(about) {
+    const { as, view } = about, size = sizeOf(about), key = [as, view, size].join(' ');
+    if (mostPictures.has(key)) return mostPictures.get(key);
     const { figure } = standing(view), art = figure && framed(figure.art, size, as === 'fly' ? figure.under : 0), [colors, follows] = art ? [figure.colors, figure.follows] : [about.colors, about.follows];
     const spots = [];
     for (let top = 0; top < size[1]; top++) for (let a = 0; a < size[0]; a++) for (let b = a; b < size[0] && spots.length < LIMITS.pictures; b++) spots.push({ cols: [a, b], top });
-    const goes = n => !how({ id: mine, name: UNNAMED, as, view, ...{ idle: { times: 1 }, walk: { stride: 2 }, attack: { hit: 0 } }[as], pictures: spots.slice(0, n).map(head => ({ art: art ?? about.pictures[0].art, ms: LEAST_MS, head })) }, colors, follows).why;
+    const goes = n => !laidIn({ id: mine, name: UNNAMED, as, view, ...{ idle: { times: 1 }, walk: { stride: 2 }, attack: { hit: 0 } }[as], pictures: spots.slice(0, n).map(head => ({ art: art ?? about.pictures[0].art, ms: LEAST_MS, head })) }, colors, follows).why;
     let lo = 0, hi = spots.length;                             // (so many go, and more than hi don't)
     for (let n = hi; lo < hi; n = Math.ceil((lo + hi) / 2)) if (goes(n)) lo = n; else hi = n - 1;
-    known.set(key, lo);
+    mostPictures.set(key, lo);
     return lo;
   }
   // (One that is there twice takes no room a second time.)
   const differing = once(about => new Set(about.pictures.map(one => JSON.stringify([one.art, headFor(about, one)]))).size);
-  // (Once it doesn't fit beside the others it isn't played beside them, however many pictures it has.)
-  function roomIn(about) {
-    if (!about.pictures.length) return 0;
-    const n = differing(about), beside = mostOf(about, withOthers), most = n <= beside || !others ? beside : mostOf(about, byItself);
-    return Math.max(0, Math.min(LIMITS.pictures - about.pictures.length, most - n));
-  }
+  const roomIn = about => (about.pictures.length ? Math.max(0, Math.min(LIMITS.pictures - about.pictures.length, mostOf(about) - differing(about))) : 0);
 
   // ---------- the hand ----------
   let seen = true, hat = false, mark = null;                   // whether the picture before shows through; the hat is tried on; "head" when its line is taken

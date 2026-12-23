@@ -8,17 +8,13 @@
 //
 // answer(drawing, isNewest): what came of a wish, or { problem }: those of picture-part.js, "broken" and "slow". One is worked
 // out at a time. What is asked for meanwhile waits, and only the newest of it is done: isNewest says that none waits.
-//
-// For anything else that is made of a picture (app-icon/reader.js): createReader(picture, answer, { start, draws }). start()
-// gives its worker, which hears { picture } once and then { wish }, and posts one answer for each; draws(picture) gives what
-// does the same in the page: wish => answer.
 import { afterPaint } from '../ui/dom.js';
 import { createDrawer } from './picture-part.js';
 
 const WAIT = 10000;                                            // ms for one: longer, and it's called off
 const inWorker = () => new Worker(new URL('./picture-worker.js', import.meta.url), { type: 'module' });
 
-export function createReader(picture, answer, { start = inWorker, draws = createDrawer, wait = WAIT } = {}) {
+export function createReader(picture, answer, { start = inWorker, wait = WAIT } = {}) {
   let worker = null, draw = null, now = null, next = null, timer = 0, off = null, closed = false;   // draw: when it's done in the page
   function go() {
     [now, next] = [next, null];
@@ -34,7 +30,7 @@ export function createReader(picture, answer, { start = inWorker, draws = create
     mine.onerror = event => { event.preventDefault?.(); if (worker === mine) { stop(); inPage(event.message); if (now) { next ??= now; go(); } } };
     mine.postMessage({ picture });
   }
-  function inPage(why) { console.warn('The picture is worked out in the page:', why); worker = null; draw = draws(picture); }
+  function inPage(why) { console.warn('The picture is worked out in the page:', why); worker = null; draw = createDrawer(picture); }
   function stop() { clearTimeout(timer); worker?.terminate(); worker = null; }
   function came(got) {
     clearTimeout(timer);

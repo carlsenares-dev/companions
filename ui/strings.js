@@ -171,11 +171,9 @@ export const STRINGS = {
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
-  'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
-  'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',

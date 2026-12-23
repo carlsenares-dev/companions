@@ -22,7 +22,7 @@ import { cleanSource, same } from './made-source.js';
 import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 
-export { cleanName, inOrder, isMadeId, newMadeId, numbered } from './made-name.js';
+export { cleanName, inOrder, isMadeId, newMadeId } from './made-name.js';
 
 // The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
 // whether one can be on screen. The desktop app has the same table (KINDS in src-tauri/src/made.rs;
