@@ -9,14 +9,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { MADE_DEFAULTS, MADE_MOVES } from '../engine/made-moves.js';
+import { added, tinted } from '../maker/editor/marks.js';
 import { keyOf, momentsOf, picked } from '../maker/editor/moves.js';
-import { nextName, ownMoves, ownPicked } from '../maker/editor/own-moves.js';
+import { nextName, ownMoves, ownPicked, shownColors } from '../maker/editor/own-moves.js';
 import { createPlayDraft } from '../maker/editor/play-draft.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { hasRoom } from '../maker/room.js';
-import { cleanSource, keepPlay, PAINT_LETTERS, pickMove, playToOpen, removePlay, setKind } from '../maker/source.js';
+import { cleanSource, keepPlay, PAINT_LETTERS, pickMove, pickPlay, playToOpen, removePlay, setKind } from '../maker/source.js';
 import { animated, flat, given, heaviest, playId } from './lib/made-plays.mjs';
 
 const read = async name => cleanSource(JSON.parse(await readFile(new URL(`./maker/${name}.json`, import.meta.url), 'utf8')));
@@ -25,6 +26,7 @@ const made = source => build(source, { name: '' }), own = source => ownMoves(sou
 const kept = (source, as, n = 1, pick = true) => keepPlay(source, animated(source, as, n), { pick }).source;
 const row = (source, as) => own(source).rows[as].map(one => [one.id, one.on, one.plays, one.why]);
 const wider = source => ({ ...source, plays: source.plays.map(play => ({ ...play, pictures: play.pictures.map(one => ({ ...one, art: one.art.map(line => `${line}.`) })) })) });
+const RED = '#e5484d', LIME = '#00ff01';
 const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('idle')).slice(0, 12);
 
 // ---------- the rows ----------
@@ -117,6 +119,62 @@ test('a new one gets the first number none of them has', () => {
   assert.equal(nextName(named('Mine'), () => 'Mine'), 'Mine', 'a text without the number ends it, too');
 });
 
+// ---------- the colors of their pictures ----------
+test('a letter that follows a part has the color that part has now, as when it plays', () => {
+  // Ready legs have a color, and no letter of the source is it. In an animation the companion stands there with them.
+  const inColor = (source, color) => tinted(source, 'front', 'legs', color), was = kept(inColor(added(setKind(bit, 'legs'), 'front', 'legs', 'block2'), LIME), 'sleep'), of = source => shownColors(source, made(source).design);
+  const legs = Object.keys(was.follows).filter(ch => was.follows[ch] === 'legs'), now = inColor(was, RED), shown = of(now), { plays: [{ steps: [[look]] }], body } = made(now).design;
+  assert.equal(legs.length, 1, 'its pictures have a letter for them');
+  assert.equal(of(was), was.colors, 'with nothing different those are the very colors of the source');
+  assert.deepEqual([now.colors[legs[0]], shown[legs[0]].toLowerCase(), { ...shown, [legs[0]]: null }], [LIME, RED, { ...now.colors, [legs[0]]: null }]);
+  assert.ok([...body.variants[look].art.join('')].some(ch => body.palette[ch]?.toLowerCase() === RED), 'and that is how it plays');
+  assert.equal(shownColors(now, null), now.colors, 'before it has been built each has its own');
+});
+
+// ---------- one there is no place for beside the others ----------
+// Bit with n animations for now and then that are on, of so many pictures each: no two alike, and each has a red square.
+const another = k => { let left = k; return bit.front.art.map(row => row.replace(/B/g, ch => (left-- === 0 ? 'R' : ch))); };
+const crowd = (n, many) => ({ ...bit, colors: { ...bit.colors, R: RED }, plays: Array.from({ length: n }, (_, i) => flat('idle', Array.from({ length: many }, (_, k) => another(i * many + k)), { n: i + 1 })), picks: { idle: Array.from({ length: n }, (_, i) => playId(i + 1)) } });
+const shownIn = ({ plays, colors }, i) => new Set(plays[i].pictures.flatMap(({ art }) => [...art.join('')].map(ch => colors[ch]?.toLowerCase())));
+// Somebody opens one of them, or a new one, and does something there.
+function visit(source, id, does) {
+  const which = id ?? playId(13), work = createPlayWork({ ...playToOpen(source, made(source).design, id), ...(!id && { as: 'idle', name: 'Mine', id: which }) }), { draft } = drawing(source, { which });
+  does(work);
+  const got = work.result();
+  draft.take(got.out, got.problem);
+  return { work, got, draft };
+}
+const colorOne = (work, color, n = 0) => { const { art } = work.picture(), all = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r]]))); work.choose(color); work.press(all[n]); };
+const begun = work => { work.begin('still'); colorOne(work, LIME); colorOne(work, RED, 5); };
+// What each square of the pictures of those that were there before stands for.
+const standFor = ({ plays, colors, follows = {} }, n) => plays.slice(0, n).map(({ pictures }) => pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? '' : `${colors[ch].toLowerCase()} ${follows[ch] ?? ''}`)))));
+
+test('beside twelve that are on a new one is kept, also with Back, and so is one that isn’t on and gets changed', () => {
+  const twelve = crowd(12, 1), more = { ...twelve, plays: [...twelve.plays, flat('idle', [another(30)], { n: 13 })] };
+  assert.ok(own(more).rows.idle.slice(0, 12).every(one => one.plays));
+  const recolored = work => { work.choose(RED); work.chooser(RED); work.mix(LIME); work.end(); };
+  for (const [source, id, does] of [[twelve, null, begun], [more, playId(13), recolored]]) {
+    const { got, work, draft } = visit(source, id, does), back = draft.back(), used = draft.used();
+    assert.deepEqual([got.problem, got.design?.plays.map(one => one.id)], [null, [playId(13)]], 'it is shown by itself');
+    assert.ok([...shownIn(back.source, 12)].includes(LIME), 'what was painted is there');
+    assert.deepEqual([back.source.plays.length, back.source.picks, back.says], [13, twelve.picks, null]);
+    assert.deepEqual([used.source, used.says, used.problem], [back.source, 'twelve', null]);
+    assert.deepEqual([standFor(back.source, 12), own(back.source).rows.idle.map(one => one.plays)], [standFor(source, 12), [...Array(12).fill(true), false]], 'and the others are as they were');
+    assert.equal(work.room(), 23, 'it can have as many pictures as any other');
+  }
+});
+
+test('the pictures of the others leave no room: it’s kept and picked, and its row says so', () => {
+  const full = crowd(2, 24), { got, work, draft } = visit(full, null, begun), back = draft.back(), used = draft.used();
+  assert.deepEqual(own(full).rows.idle.map(one => one.plays), [true, true]);
+  assert.deepEqual([got.problem, got.design?.plays.map(one => one.id), work.room()], [null, [playId(13)], 23]);
+  assert.deepEqual([back.source.plays.length, back.source.picks], [3, full.picks]);
+  assert.deepEqual([used.says, used.problem, row(used.source, 'idle')], [null, null, [[playId(1), true, true, null], [playId(2), true, true, null], [playId(13), true, false, 'room']]]);
+  assert.deepEqual(standFor(used.source, 2), standFor(full, 2));
+  // Another one off, and it plays.
+  assert.deepEqual(own(pickPlay(used.source, playId(1), false)).rows.idle.map(one => one.plays), [false, true, true]);
+});
+
 // ---------- while one is being drawn ----------
 // A host that writes down what it's told.
 function drawing(source, { which = playId(9), answer = () => 'kept' } = {}) {
@@ -170,6 +228,24 @@ test('while it can\'t be shown the last one that could be stays, for the host an
   assert.deepEqual([told.length, draft.now().plays, draft.used().source.plays], [1, [one.play], [one.play]]);
 });
 
+test('of the newest one is only the draft that is it: not while that can\'t be shown', () => {
+  const { draft } = drawing(bit), one = animated(bit, 'sleep', 9), seen = [draft.isNewest()];
+  for (const [out, why] of [[one, null], [null, 'empty'], [one, null], [null, 'room'], [null, 'none']]) { draft.take(out, why); seen.push(draft.isNewest()); }
+  assert.deepEqual(seen, [true, true, false, true, false, true]);
+});
+
+test('one that was picked and isn\'t any more says why on the way back, as when it\'s used', () => {
+  const was = kept({ ...bit, picks: { idle: FULL } }, 'sleep', 9), { draft } = drawing(was), idle = animated(bit, 'idle', 9);
+  assert.deepEqual([was.picks.sleep, draft.back()], [playId(9), { source: was, says: null }]);
+  draft.take(idle, null);
+  assert.deepEqual([draft.back().says, draft.used().says, draft.back().source === draft.now(), draft.now().picks], ['twelve', 'twelve', true, { idle: FULL }]);
+  draft.take({ play: was.plays[0], colors: was.colors, follows: was.follows ?? {} }, null);
+  assert.deepEqual(draft.back(), { source: was, says: null }, 'and nothing once it is again');
+  // It was off all the while.
+  const off = drawing({ ...was, picks: { idle: FULL } }); off.draft.take(idle, null);
+  assert.equal(off.draft.back().says, null);
+});
+
 test('when the host can\'t keep it, that is its answer, and the draft is still there', async () => {
   const { draft } = drawing(bit, { answer: () => Promise.reject(new Error('full')) }), one = animated(bit, 'sleep', 9);
   await assert.rejects(draft.take(one, null), /full/);
@@ -204,6 +280,9 @@ test('the file has no room: the host is told all the same, and it says so until 
   const { draft, told } = drawing(filled, { which: playId(99), answer: () => Promise.reject(new Error('too large')) });
   await assert.rejects(draft.take(answer(big), null), ({ problem }) => problem === 'file');
   assert.deepEqual([draft.problem(), told.length, told[0].plays.at(-1).id, draft.used().problem], ['file', 1, playId(99), 'file']);
+  // What comes next can't be shown: it's still that one that can't stay, and that is what there is to say.
+  await assert.rejects(draft.take(null, 'empty'), ({ problem }) => problem === 'file');
+  assert.deepEqual([draft.problem(), told.length], ['file', 1]);
   await assert.rejects(draft.take(null, 'none'), /too large/);
   assert.deepEqual([draft.problem(), draft.now() === filled], [null, true]);
 });

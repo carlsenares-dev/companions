@@ -950,7 +950,6 @@ test('A companion that is used with its animations, closed and opened again has 
   assert.ok(!made.get(madeId).locked);
   const again = await windowOn(t, host), opened = await again.drafts.open(madeId);
   assert.deepEqual(opened.source, source);
-  assert.equal(opened.plays, undefined, 'there is nothing to be said of them');
 });
 
 test('A file with an animation from a later version is shown, can\'t be changed or opened to be drawn on, and is handed out as it is to the byte.', async t => {
@@ -990,14 +989,15 @@ for (const [what, about, change] of [
   ['other', 'has other colors in the drawing', source => { const work = goOn(source, hopId); recolor(work, rose, grass); return keep(source, work); }],
   ['other', 'wouldn\'t play any more', source => pickMove(source, 'idle', null)],
 ]) {
-  test(`Opening a companion whose animation ${about} says so and writes nothing.`, async t => {
+  test(`Opening a companion whose animation ${about} writes nothing, and using it ${what === 'gone' ? 'leaves it as it is and names the animation' : 'goes by its drawing'}.`, async t => {
     const source = add(pebble), text = companion(change(source), name, built(source)), { host, texts, writes } = await pretendHost({ made: { [madeId]: text } }), { drafts } = await windowOn(t, host);
     const opened = await drafts.open(madeId);
     assert.ok(!opened.refused);
-    assert.deepEqual(opened.plays?.map(one => [one.id, one.what]), [[hopId, what]]);
-    assert.equal(opened.plays[0].name, 'Hop');
     assert.equal(texts.made.get(madeId), text);
     assert.deepEqual(writes, []);
+    const next = draw.paint(opened.source, 'front', [[2, 2]], grass), answer = await drafts.use(madeId, { design: built(next).design, source: next, name });
+    assert.deepEqual([answer.became, answer.text?.includes('Hop')], what === 'gone' ? ['as-new', true] : ['kept', undefined]);
+    if (what === 'gone') assert.equal(texts.made.get(madeId), text);
   });
 }
 

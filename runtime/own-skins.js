@@ -12,6 +12,9 @@
 //   ownSkins.tell(id)            once it's here: what became of its skins, if there is a set for it
 //   ownSkins.forget(id)          the companion is gone
 //   ownSkins.set(id, { skins })  the newest set
+//   ownSkins.setIn(id, skins)    the skins that are in its design itself, for one that is here (a companion somebody made: setSkins
+//                                in runtime/README.md): all of them, by their ids, or undefined for none. The rest of the design
+//                                stays the very same, so whatever it's doing goes on. True once it has them; false when it isn't here
 import { registerDesigns } from '../engine/abilities.js';
 import { withLayer } from '../engine/look-over.js';
 import { wornOf } from '../engine/settings.js';
@@ -26,6 +29,13 @@ export function followOwn({ all, change, report }) {
     const { again, gone } = now.get(id);
     change({ type: 'own', id, again, gone });
   };
+  // It has this design from now on, and wears it at once.
+  function wear(id, laid) {
+    now.set(id, laid);
+    changeSkins(all[id], laid.design);
+    registerDesigns({ [id]: laid.design });
+    tell(id);
+  }
   return {
     lay: (id, base) => layInto(base, sets.get(id)),
     keep: (id, laid) => { now.set(id, laid); },
@@ -37,11 +47,13 @@ export function followOwn({ all, change, report }) {
       if (set === (sets.get(id) ?? '[]')) return;
       const laid = now.has(id) ? layInto(now.get(id).base, set) : null;
       if (skins.length) sets.set(id, set); else sets.delete(id);
-      if (!laid) return;
-      now.set(id, laid);
-      changeSkins(all[id], laid.design);
-      registerDesigns({ [id]: laid.design });
-      tell(id);
+      if (laid) wear(id, laid);
+    },
+    setIn(id, skins) {
+      if (!now.has(id)) return false;
+      const { skins: before, ...base } = now.get(id).base;
+      wear(id, layInto(skins ? { ...base, skins } : base, sets.get(id)));
+      return true;
     },
   };
 }
