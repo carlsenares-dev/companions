@@ -919,6 +919,8 @@ const PARTS = {
       // is as high as it stands: a body that is one square wider has its middle elsewhere).
       // It ends when it has been up and has stood still for half a second, or after `most` ms.
       const watched = async (does, most = 2500) => {
+        // (On a slow machine what it did before can still be going on.)
+        for (let calm = performance.now(), most = calm + 5000; performance.now() < most && performance.now() - calm < 400;) { await new Promise(done => requestAnimationFrame(done)); const now = stripe(); if (now?.high !== still.high || now.bottom !== still.bottom) calm = performance.now(); }
         const heights = new Set(), from = plays.length;
         let up = 0, aside = 0, ups = 0, inAir = false;
         await does();

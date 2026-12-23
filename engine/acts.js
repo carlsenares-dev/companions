@@ -43,7 +43,7 @@ export function chooseSpot(me, options = {}) {
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y }: `w`
 // how much it likes it), with the same options.
 export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null } = {}) {
-  const wins = windowList(), ledges = discoverLedges(), cands = [];
+  const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   // Where the others are, and where they're heading.
   const taken = cast.filter(o => o !== me && takesPlace(o)).flatMap(o => [{ x: o.x, y: o.y }, o.dest && spotPoint(o, o.dest)]).filter(Boolean);
   // Too close to one of them, or its body would be over something of the world's own (bodyAt, at the size it has there).

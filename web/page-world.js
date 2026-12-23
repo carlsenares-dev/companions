@@ -643,9 +643,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     // The element's own opening spots, best first, by the same heading rule as discovery (including
     // large text and navigation): above a heading's letters, else the top of its box (a heading styled
     // as a box, with a background, may only have that), and the other way round for anything else.
-    // Room and visibility are checked later, at the runtime's actual size.
+    // Room and visibility are checked later, at the runtime's actual size. (What the page has changed is looked through
+    // first, without waiting for the next discovery: the element can be new.)
     startIds(el) {
-      if (!scan) rescan(); else catchUp();
+      catchUp();
+      if (!scan || dirty) rescan();
       const id = idOf(el);
       chosen.add(id);
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];

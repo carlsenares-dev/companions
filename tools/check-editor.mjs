@@ -26,7 +26,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
-const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
+const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
+const LIMIT = 600000;                         // ms: a slow Windows runner takes more than three minutes for all of it
 const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));

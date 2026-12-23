@@ -50,14 +50,20 @@ function show(sheet) {
 async function compareWithSaved(sheet) {
   const res = await fetch(`../gallery/${sheet.file}`, { cache: 'no-store' });
   if (!res.ok) return 'new';
-  const saved = await createImageBitmap(await res.blob());
+  const blob = await res.blob();
+  const saved = await createImageBitmap(blob).catch(e => { throw new Error(`gallery/${sheet.file} (${blob.size} bytes, ${blob.type}): ${e.message}`); });
   const { width: w, height: h } = sheet.canvas;
   if (saved.width !== w || saved.height !== h) { saved.close(); return 'changed'; }
-  const copy = new OffscreenCanvas(w, h).getContext('2d');
+  const canvas = new OffscreenCanvas(w, h), copy = canvas.getContext('2d');
   copy.drawImage(saved, 0, 0);
   saved.close();
-  return comparePixels(copy.getImageData(0, 0, w, h), sheet.canvas.getContext('2d').getImageData(0, 0, w, h));
+  const theirs = copy.getImageData(0, 0, w, h);
+  empty(canvas);
+  return comparePixels(theirs, sheet.canvas.getContext('2d').getImageData(0, 0, w, h));
 }
+// Gives a canvas's memory back at once. All the pictures together take a lot, and on GitHub's runner a
+// saved one sometimes couldn't be decoded any more.
+const empty = canvas => { canvas.width = canvas.height = 0; };
 
 // ?only=duck,snail: just those companions, as a preview (nothing is compared or kept in gallery/).
 const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) || null;
@@ -68,6 +74,7 @@ async function exportSheets(sheets) {
   const list = [];
   for (const sheet of sheets) {
     const comparison = only ? 'new' : await compareWithSaved(sheet);
+    if (comparison === 'same' || comparison === 'noise') empty(sheet.canvas);   // (nobody asks for it any more)
     list.push({ file: sheet.file, group: sheet.group, title: sheet.title, about: sheet.about,
       status: comparison === 'noise' ? 'same' : comparison, renderingNoise: comparison === 'noise' });
   }

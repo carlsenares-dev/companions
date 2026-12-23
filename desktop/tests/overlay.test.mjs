@@ -106,7 +106,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
 
   await t.test('the host gets the parts that take clicks, when they change, and who is grabbed', async () => {
     const p = await overlay(['lisp-alien', 'bit']), sent = `bridge.calls.filter(c => c.command === 'set_hit_regions').map(c => c.args)`;
-    await p.evaluate(`rt.on('hitRegions', list => { window.now = list; })`);
+    await p.evaluate(`rt.on('hitRegions', list => { window.now = list; }); rt.setOptions({ alive: false })`);   // (nobody walks off before the click)
     await p.until(`rt.inspect.cast.length === 2 && rt.inspect.cast.every(c => c.bbox && c.alpha === 1 && !c.moving && c.anchor) && window.now?.length === 2`);
     // One flat list of whole pixels, each with whose it is, around the runtime's parts.
     const { regions, now } = await p.evaluate(`({ regions: ${sent}.at(-1).regions, now })`);

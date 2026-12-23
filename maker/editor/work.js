@@ -65,7 +65,9 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     return true;
   }
   // A step that turns the front's mirror along with it: Undo and Redo of that step turn it too.
-  function turn(to, next) { const from = mirror.front, was = now(); mirror.front = to; if (!keep(next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  function turn(to, next, also) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  // A step that has another selection or shows another view with it (`also`). Without room for it those stay as they are, too.
+  function keepWith(also, next) { const was = [selection, view]; also(); const fits = keep(next); if (!fits) [selection, view] = was; return fits; }
   // Back to coloring. True when marks were open.
   function leaveMarks() { const was = about || aim; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
 
@@ -74,7 +76,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const ENDS = {
     // A press beside a selection only gives it up; without one it selects the square it was on.
     frame({ box, corner, had }) { selection = box ?? (had ? null : boxBetween(corner, corner, size())); },
-    float(one) { selection = boxMoved(one.box, one.by, size()); keep(putDownAt(one) ?? now().source); },
+    float(one) { keepWith(() => { selection = boxMoved(one.box, one.by, size()); }, putDownAt(one) ?? now().source); },
     // (A click on the one that is taken hold of already picks it, too: see box.)
     mark({ id, from, next }) { if (from && aim === 'frame' && next === now().source && partOf(id) === about) aim = null; keepMarks(next); },
     // A click is one square. Inside a frame that is there it picks that one, and nothing more is asked for.
@@ -86,7 +88,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
       if (isBlank(drawn().art, got)) { say({ at: 'marks', key: 'nothingThere' }); return; }
       const next = framed(now().source, view, of, got, mirror[view]), other = otherView(), went = !!other && partIn(other, of).how === 'added';
       if (!next) { say({ at: 'marks', key: `enough.${of}`, vars: { n: mostOf(view, of) } }); return; }
-      keepMarks(next, of);
+      if (!keepMarks(next, of)) return;
       if (went) say({ at: 'marks', key: `went.${otherName()}` });
       if (of === 'mouth') aim = null;                          // (there is only one)
       // (With the keyboard the arrows go on to the next corner, so none is taken.)
@@ -101,8 +103,8 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   };
   // Whether Undo has something to do: a step, or what is open now.
   function canUndo() { const { open } = hand; return history.can().undo || (open?.kind === 'float' && (isFar(open.by) || !!open.pasted)) || trial() !== null; }
-  // Something was said about its eyes, arms ... Whoever looks at the preview sees it blink when it was about its eyes.
-  function keepMarks(next, of = null) { const was = now(); keep(next); if (of === 'eyes' && now() !== was) eyed = now(); }
+  // Something was said about its eyes, arms ... False like keep(). Whoever looks at the preview sees it blink when it was about its eyes.
+  function keepMarks(next, of = null) { const was = now(), fits = keep(next); if (of === 'eyes' && now() !== was) eyed = now(); return fits; }
   // How each goes on with the pointer.
   const rectangle = (open, place) => {
     const box = boxBetween(open.corner, place, size());
@@ -337,15 +339,15 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     },
     kind(next) { leaveMarks(); const changedTo = setKind(now().source, next); keep(['front', 'side'].reduce((of, one) => foundAgain(of, one), changedTo)); },
     firm(on) { const was = now(); keep(setFirm(was.source, on)); if (now() !== was) plays = { key: 'hop', about: now() }; },
-    faces(on) { aim = mark = null; const does = () => { selection = null; if (on) view = 'front'; turn(!on, setFacing(now().source, on)); }; if (on) withoutSide(does); else does(); },
+    faces(on) { aim = mark = null; const does = () => turn(!on, setFacing(now().source, on), () => { selection = null; if (on) view = 'front'; }); if (on) withoutSide(does); else does(); },
     // isNew: one to draw begins with nothing on it, else with what is made from the front.
     side(from, isNew = false) {
       aim = mark = null;
       const of = now().source;
       if (from === of.side?.from) return;
-      if (from !== 'drawn') { withoutSide(() => { selection = null; keep(setSide(now().source, { from })); }); return; }
+      if (from !== 'drawn') { withoutSide(() => keepWith(() => { selection = null; }, setSide(now().source, { from }))); return; }
       const made = isNew ? emptySide() : madeSide() ?? (built(now()).notes?.includes('side-gone') ? emptySide() : null);
-      if (made) { selection = null; keep(setSide(of, { from: 'drawn', ...made })); } else locked();
+      if (made) keepWith(() => { selection = null; }, setSide(of, { from: 'drawn', ...made })); else locked();
     },
     yes() { hand.asked?.does(); },
     no() {},
@@ -362,7 +364,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; },
     tap: eye,
     hold(id) { if (id === null || marks().some(one => one.id === id)) mark = id; },
-    ready(kind) { if (!drawn() || !about) return; aim = mark = null; if (about === 'mouth') { mouth(kind); return; } const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; keepMarks(added(now().source, view, about, kind), about); if (stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
+    ready(kind) { if (!drawn() || !about) return; aim = mark = null; if (about === 'mouth') { mouth(kind); return; } const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; if (keepMarks(added(now().source, view, about, kind), about) && stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
     // The color of the ready ones.
     tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const which = armTinted(), was = colorOf(value, which ?? 0); hand.change(was, { of: about, which, two: which === null && was !== colorOf(value, 1) }); },
     none(part = about) { if (!drawn() || !part) return; aim = mark = null; keep(without(now().source, view, part)); },
@@ -375,7 +377,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     animate(as, id) {
       const { source, key, full } = picked(now().source, built(now()).design ?? null, as, id);
       if (full) { say({ at: 'moves', key: 'twelve' }); return; }
-      keep(source);
+      if (!keep(source)) return;
       plays = key && { key, about: now() };
     },
     // To where somebody adds what a move needs: in front, because that is what counts (arms only at the side don't move).

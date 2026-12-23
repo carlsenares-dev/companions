@@ -14,6 +14,7 @@ import { SKINS, lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { pieceOf } from '../maker/editor/selection.js';
 import { createWork } from '../maker/editor/work.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
 import { hasRoom } from '../maker/room.js';
@@ -457,6 +458,36 @@ test('in the editor: the stroke isn\'t there, and it says why', () => {
   assert.equal(full.state().mirror, true);
   full.faces(true);
   assert.deepEqual([full.now() === before, full.state().mirror, full.state().message], [true, true, { at: 'top', key: 'fileFull' }]);
+});
+
+test('in the editor: a step there is no room for changes nothing beside the drawing either, and only that is said', () => {
+  const drawn = change.setSide(bit, { from: 'drawn', ...sideToPaint(bit) }), both = frozen({ ...drawn, front: { ...drawn.front, eyes: NONE } }), full = frozen(filledTo(0, bit)), withSide = frozen(filledTo(0, both));
+  const select = (work, [c0, r0, c1, r1]) => { work.tool('select'); work.down([c0 + 0.5, r0 + 0.5]); work.move([[c1 + 0.5, r1 + 0.5]]); work.up(); };
+  const drag = (work, from, to) => { work.down(from.map(v => v + 0.5)); work.move([to.map(v => v + 0.5)]); work.up(); };
+  const EYE = [3, 5, 4, 7], steps = {
+    'a selection that is moved': [full, work => select(work, EYE), work => { drag(work, [3, 5], [3, 8]); assert.equal(String(work.selected()), '3,8,4,10'); work.end(); }],
+    'a selection that is pasted': [full, work => { select(work, [0, 0, 3, 3]); work.tool('select'); work.unselect(); }, work => { work.paste(); assert.ok(work.isOpen()); work.end(); }],
+    'a frame around the mouth': [full, work => { work.known('mouth'); work.aim('frame'); }, work => drag(work, [5, 8], [8, 10])],
+    'ready eyes, while the other side has some': [withSide, work => work.known('eyes'), work => work.ready('round')],
+    'one more thing it does by itself': [full, work => work.tab('moves'), work => work.animate('idle', 'constellation')],
+    'that it looks to a side': [full, work => select(work, EYE), work => work.faces(true)],
+    'a side to draw on': [full, work => select(work, EYE), work => work.side('drawn')],
+  };
+  for (const [name, [source, before, does]] of Object.entries(steps)) {
+    const other = createWork({ source: change.paint(bit, 'front', [[0, 0]], '#c81e5a'), name: 'Other' }), clipboard = { piece: null };
+    const work = createWork({ source, name: 'Pebble' }, { clipboard });
+    before(work);
+    if (name.endsWith('pasted')) clipboard.piece = pieceOf(other.now().source, 'front', [0, 0, 3, 3]);
+    const all = () => ({ now: work.now(), selected: work.selected(), view: work.state().view, mirror: work.state().mirror, plays: work.plays(), eyed: work.eyed(), about: work.state().about, aim: work.state().aim }), was = all();
+    does(work);
+    assert.deepEqual([all(), work.state().message], [was, { at: 'top', key: 'fileFull' }], name);
+    // With room for it the same step is one.
+    const roomy = createWork({ source: source === full ? bit : both, name: 'Pebble' }, { clipboard });
+    before(roomy); if (name.endsWith('pasted')) clipboard.piece = pieceOf(other.now().source, 'front', [0, 0, 3, 3]);
+    const first = roomy.now();
+    does(roomy);
+    assert.notEqual(roomy.now(), first, `${name}: with room`);
+  }
 });
 
 test('one that is too large all the same isn\'t saved, neither as a draft nor as a companion, and what is there stays', async t => {

@@ -8,6 +8,8 @@ import { abilityNames } from '../engine/abilities.js';
 import { carefulFields } from '../engine/careful.js';
 import { LANGUAGES } from '../engine/i18n.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { MADE_MOVES } from '../engine/made-moves.js';
+import { PLANS } from '../engine/plans.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ABILITIES = path.join(ROOT, 'engine/abilities');
@@ -24,8 +26,8 @@ const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => ID
 // What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
 // brings it along as `care`, for a script that goes without (web/build.mjs).
 export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
-const careFor = designs => (designs.some(design => carefulFields(design).length)
-  ? [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`] : []);
+const CARE = [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`];
+const careFor = designs => (designs.some(design => carefulFields(design).length) ? CARE : []);
 
 // A design as source. One with animations of its own ("plays") has them among its moves, and brings the code that plays them
 // (engine/plays.js, and what only that needs): a script that loads companions one by one goes without (engine/plays-here.js).
@@ -75,6 +77,26 @@ export async function companionParts(ids) {
   const every = Object.values(designs);
   entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
   return { designs, entries };
+}
+
+// For the companions a page brings itself (web/made.js): the entry, which brings engine/careful.js along for those with one
+// of its fields, and the module that has every move they can have (web/made-moves.js), each in a file that loads with the
+// first companion that uses it.
+export async function madeParts() {
+  const files = await fs.readdir(ABILITIES);
+  const all = [...Object.keys(MADE_MOVES), ...Object.values(PLANS).flatMap(plan => abilityNames(plan.adds))];
+  const names = [...new Set(all)].filter(name => files.includes(name + '.js')).sort();       // (the others are the engine's own styles)
+  const extra = Object.fromEntries(await Promise.all((await drawnBy(names)).map(async id => [id, await readDesign(id)])));
+  const reach = Object.assign({}, ...Object.keys(PLANS).map(plan => reachOf(plan, {})));
+  return { entry: ["export { createMade } from './web/made.js';", `export const reach = ${JSON.stringify(reach)};`, ...CARE].join('\n'), moves: [
+    "import { ability, abilityNames, registerAbilities, registerDesigns } from './engine/abilities.js';",
+    `const MOVES = { ${names.map(name => `${JSON.stringify(name)}: () => import(${JSON.stringify(`./engine/abilities/${name}.js`)})`).join(', ')} };`,
+    `registerDesigns(${JSON.stringify(extra)});`,
+    'export async function bringMoves(design) {',
+    '  const names = abilityNames(design).filter(name => !ability(name)), found = await Promise.all(names.map(name => MOVES[name]()));',
+    '  registerAbilities(Object.fromEntries(names.map((name, i) => [name, found[i].default])));',
+    '}',
+  ].join('\n') };
 }
 
 // Each language's texts (i18n/<code>.json, those written so far) in two parts of their own: what the
