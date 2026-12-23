@@ -20,7 +20,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
@@ -40,6 +40,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
   work: { file: '/tools/webkit/menu-work.js', checks: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
+  lost: { file: '/tools/webkit/menu-lost.js', checks: 5, page: `${PREVIEW}?lang=en` },
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: `${PREVIEW}?lang=en` },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
@@ -111,8 +112,9 @@ const ENGINES = {
   WebKit: process.platform === 'darwin' && (async (script, page, timeout) => {
     viewer ??= run('swiftc', [join(here, 'tools/webkit/page.swift'), '-o', join(work, 'page')], { timeout: LIMIT });
     await viewer;
-    return (await run(join(work, 'page'), [page, join(here, script)], { timeout })
-      .catch(error => { throw error.killed ? new Error('no result from the page in time') : error; })).stdout;
+    const { stdout: result, stderr } = await run(join(work, 'page'), [page, join(here, script)], { timeout })
+      .catch(error => { throw error.killed ? new Error(`no result from the page in time\n${error.stderr ?? ''}`.trim()) : error; });
+    return { result, told: stderr.split('\n').filter(Boolean) };
   }),
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
@@ -123,8 +125,8 @@ const ENGINES = {
     const closed = new Promise(done => child.on('close', done));
     let timer;
     try {
-      return await Promise.race([result,
-        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]);
+      return { told: [], result: await Promise.race([result,
+        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]) };
     } finally { clearTimeout(timer); child.kill(); await closed; }
   }),
 };
@@ -133,16 +135,24 @@ if (!engines.length) { console.error(`No engine called ${values.engine}: ${Objec
 async function check(engine, name) {
   const title = `${engine}: ${name}`;
   try {
-    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], results = JSON.parse(await ENGINES[engine](file, origin + page, long));
+    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], { result, told } = await ENGINES[engine](file, origin + page, long), results = JSON.parse(result);
     if (results.length !== checks) results.push({ what: 'all of its checks ran', saw: `${results.length} of ${checks} (check-menu.mjs has the number)`, ok: false });
-    return { title, ran: true, ok: results.every(r => r.ok), lines: results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`) };
+    return { title, ran: true, ok: results.every(r => r.ok), lines: [...results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`), ...told.map(line => `     ${line}`)] };
   } catch (error) {
     return { title, ran: true, ok: false, lines: [`FAIL ${error.stderr || error.message}`] };
   }
 }
+// As many pages at once as there are processor cores, less one, but two at least. More slow each other down: with fourteen on
+// three cores (GitHub's Mac) WebKit's process that draws got no turn for 15 s, was given up, and what it had drawn was gone.
+const AT_ONCE = Math.max(2, availableParallelism() - 1);
+async function together(tasks) {
+  const results = [], next = tasks.entries();
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const [i, task] of next) results[i] = await task(); }));
+  return results;
+}
 const checks = [];
 for (const names of [chosen.filter(name => !SCRIPTS[name].long), chosen.filter(name => SCRIPTS[name].long)]) {
-  checks.push(...await Promise.all(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => check(engine, name)))));
+  checks.push(...await together(engines.filter(engine => ENGINES[engine]).flatMap(engine => names.map(name => () => check(engine, name)))));
 }
 for (const engine of engines) if (!ENGINES[engine]) checks.push({ title: engine, lines: ['skipped: not on this computer'] });
 server.close();

@@ -13,7 +13,7 @@ import { roundMs } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { standingFigure } from '../engine/standing.js';
-import { headOn } from '../maker/beginnings.js';
+import { headOn } from '../engine/beginnings.js';
 import { PACES, createPlayWork } from '../maker/editor/play-work.js';
 import { build } from '../maker/plans/free.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';

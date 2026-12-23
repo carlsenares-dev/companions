@@ -76,6 +76,21 @@ test('a person takes someone off: also one that is only in the list', async () =
   assert.throws(() => live.runtime.setOnScreen('nobody', false), /Unknown companion/);
 });
 
+test('one whose files are still on their way, or never came, can be taken off, and stays off', async () => {
+  let bring;
+  live = await startLive({ designs: designs(['bit']), catalog: ['bit', 'duck', 'lost'].map(id => ({ id, name: id })), options: calm,
+    load: ([id]) => (id === 'lost' ? Promise.reject(new Error('no file')) : new Promise(done => { bring = () => done(designs([id])); })) });
+  await assert.rejects(live.runtime.setOnScreen('lost', true), /Could not load: lost/);
+  live.runtime.setOnScreen('lost', false);
+  const comes = live.runtime.setOnScreen('duck', true);
+  live.runtime.setOnScreen('duck', false);
+  bring();
+  await comes;
+  assert.deepEqual(ids(), ['bit']);
+  live.runtime.setOnScreen('duck', true);
+  assert.deepEqual(ids(), ['bit', 'duck']);
+});
+
 test('a host that says who starts still keeps the unknown ones', async () => {
   live = await startLive({ designs: designs(['bit', 'duck']), saved: list(['duck', 'mine']), options: { ...calm, companions: ['bit'] } });
   assert.deepEqual(ids(), ['bit']);

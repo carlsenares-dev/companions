@@ -1,6 +1,6 @@
 // When only the skins in the file of a companion somebody made change (one is colored, used, renamed, deleted or brought back),
 // the one on screen gets them and goes on with what it does (put in runtime/made.js, setSkins in runtime/index.js, setIn in
-// runtime/own-skins.js). When anything else about it changed too, or it can't be done now, the whole design is replaced, as ever.
+// runtime/follow-own.js). When anything else about it changed too, or it can't be done now, the whole design is replaced, as ever.
 //   node --test tools/skins-in-place.test.mjs
 import { design as read, startLive } from './live-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
@@ -262,7 +262,7 @@ const replaceOrAdd = (source, skin) => ({ ...source, skins: [...(source.skins ??
 // ---------- what is told ----------
 test('it is told once, as other skins and not as another design, and it is shown then; a file it shows already says nothing', () => page(async ({ save, files, changes, runtime, told }) => {
   await save(colored(START, ONE, RED));
-  assert.deepEqual(changes, [{ type: 'own', id: ID, again: {}, gone: [] }]);
+  assert.deepEqual(changes, [{ type: 'own', id: ID, again: {}, gone: [], rests: [] }]);
   assert.deepEqual([files.shown(ID), files.problems()], [true, []]);
   await save(colored(START, ONE, RED));
   assert.equal(changes.length, 1);

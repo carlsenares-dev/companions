@@ -6,8 +6,9 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isTaken, isTooLong, MAX_FILE, readDraft, readKept, writeDraft, writeTaken } from '../engine/made-file.js';
+import { isPaint } from '../engine/own-file.js';
 import { openColoring } from '../maker/coloring.js';
-import { addSkin, changeColor, cleanSource, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { addSkin, changeColor, cleanSource, mergeColors, move, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS, t as say } from '../ui/strings.js';
 import { A, C, COLORS, designOf, ID, leftIn, listed, NAME, put, rowsOf, shade, skinsIn, small, sourceIn, tinted, twoColoredEyes, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
@@ -71,6 +72,22 @@ each('a drawing with eyes in two colors can always be read again, whatever is pa
   const last = await (await w.restart()).drafts.open(ID);
   assert.deepEqual([last.refused, looks(last.source)], [undefined, looks(now)]);
 }, { source: twoColoredEyes() });
+
+each('what a skin says about one half of the eyes is there after its save, also when the eyes got another color and another place just before', async (w, first) => {
+  const kinds = async (name, does) => {
+    const { id, editor } = await first.skins.open(ID), it = openColoring(editor.design, { id, name });
+    does(it, editor.design.body.palette);
+    const skin = it.result();
+    assert.equal((await first.skins.use(ID, id, { skin, name })).became, 'kept');
+    return [skin.colors, sourceIn(w).skins.find(one => one.id === id).colors];
+  };
+  await kinds('One', it => it.choose(A, '#00aa00'));
+  const { source } = await first.drafts.open(ID), now = move(changeColor(source, C, '#ffe000'), 'front', [1, 2, 6, 3], 0, 1);
+  assert.equal((await first.drafts.use(ID, { source: now, design: designOf(now), name: NAME })).became, 'kept');
+  const [chosen, kept] = await kinds('Two', (it, palette) => it.choose(Object.keys(palette).filter(ch => !isPaint(ch) && palette[ch] === '#ffe000'), '#ff0000'));
+  assert.ok(Object.values(chosen).includes('#ff0000'));
+  assert.deepEqual(kept, chosen);
+}, { source: twoColoredEyes(), as: [false] });
 
 // ---------- every stop ----------
 // refused: the host says no. lost: it's done, and no answer comes any more. never: neither. After the last two the window is closed.

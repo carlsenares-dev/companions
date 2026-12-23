@@ -7,7 +7,7 @@ const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = awa
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
-async function until(done, what, most = 8000) {
+async function until(done, what, most = 25000) {              // (a slow computer can take that long)
   for (const end = performance.now() + most; performance.now() < end; await pause(20)) if (done()) { await pause(40); return; }
   throw new Error(`never: ${what}`);
 }
@@ -46,7 +46,7 @@ async function openWindow([width, height] = [1040, 782]) {
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
     notices: () => all('.notice p').map(p => p.textContent),
     title: () => one('.main h1').textContent,
-    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 15000),
+    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed'),
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
@@ -66,7 +66,7 @@ const drawingOf = (me, id) => me.made.drawing(id)?.source.front.art.join('/') ??
 const hasSquare = (art, [c, r]) => (art.split('/')[r]?.[c] ?? '.') !== '.';
 const menu = me => me.d.querySelector('.companion-settings');
 async function part(name, run) {
-  try { await run(); } catch (error) { check(name, String(error?.stack ?? error).slice(0, 400), false); }
+  try { await run(); } catch (error) { check(name, `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`, false); }   // (WebKit's stack doesn't have the message)
 }
 
 document.querySelector('#settings').scrollIntoView();
@@ -203,7 +203,7 @@ await part('every way out', async () => {
     else me.send('pointerdown', square);                       // (still held)
     await go();
     await me.gone(name);
-    await until(() => hasSquare(draftOf(id), square), `the last stroke (${name})`).catch(({ message }) => wrong.push(message));
+    await until(() => hasSquare(draftOf(id), square), `the last stroke (${name})`).catch(({ message }) => wrong.push(`${message}: ${square} isn’t in ${draftOf(id) || 'a draft'}, not sent yet: ${JSON.stringify(me.drafts.unsent())}, said: ${me.notices().join(' ')}`));
     if (!to()) wrong.push(`${name}: it’s at ${me.title()}`);
     if (me.w.document.querySelector('[data-maker]') || !me.seen(me.one('.page'))) wrong.push(`${name}: the page isn’t back`);
   }

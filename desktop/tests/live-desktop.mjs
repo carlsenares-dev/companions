@@ -481,6 +481,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           Object.assign(shown, { id: which, notes: [] });
         }
         if (on === 'made:save') saveAs(shown.id);
+        if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (on === 'makeentry') shown.bin = false;
         if (on === 'made:bin') {
           if (!disk.bin.size || is('a deleted one is not in the list')) throw new Error(`there is no ${on}`);

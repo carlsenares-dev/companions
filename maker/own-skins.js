@@ -84,7 +84,8 @@ const isOfBody = key => /^(front|side|left)([.@]|$)/.test(key);
 //                               runtime/README.md); with `refused` the error has words of its own
 //   revOf(companion, skin)      the number of its last change or deletion
 //   on(fn)                      fn(companion) hears whose skins have changed
-function ourPlace({ all }, files) {
+function ourPlace(runtime, files) {
+  const { all } = runtime.inspect;
   const adding = new Set();
   const of = ({ skin, locked }) => ({ skin, locked, on: files.rev(skin.id) });   // (a damaged one is made whole again by the next change)
   // Only what can be read again is kept.
@@ -100,11 +101,8 @@ function ourPlace({ all }, files) {
     canHave: id => !!all[id],
     nameOf: id => all[id].design.name,
     async prepare() {},
-    // Its design as we made it.
-    bare(id) {
-      const { design } = all[id];
-      return design.skins ? { ...design, skins: Object.fromEntries(Object.entries(design.skins).filter(([key]) => !isOwnSkin(key))) } : design;
-    },
+    // Its design as we made it: what it wears and does here can have skins and animations of somebody's own laid in.
+    bare: id => runtime.baseOf(id),
     on: files.on,
     all: id => files.of(id).skins.map(of),
     get(id, skin) { const file = files.file(skin); return file?.kind === SKIN && file.for === id ? of(file) : null; },
@@ -127,7 +125,7 @@ const known = new WeakMap();                                   // runtime -> { h
 export function createSkins({ runtime, made, drafts, host }) {
   const before = known.get(runtime);
   if (before?.host === host) return before.skins;
-  const files = bindMade(runtime, host), { all } = runtime.inspect, places = [ourPlace(runtime.inspect, files), theirPlace({ drafts, files, host })];
+  const files = bindMade(runtime, host), { all } = runtime.inspect, places = [ourPlace(runtime, files), theirPlace({ drafts, files, host })];
   const placeOf = id => places.find(place => place.isFor(id)) ?? null;
   const canHave = id => !!placeOf(id)?.canHave(id);
   const get = (id, skin) => placeOf(id)?.get(id, skin) ?? null;
