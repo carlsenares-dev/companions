@@ -5,7 +5,8 @@
 //   const app = keptApp();
 //   const window = await app.open();          // { runtime, host, made, drafts, asked }, through desktop/app/made-host.js
 //   app.restart();                             // every window is closed; the next open() is the next start
-//   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }
+//   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }, the newest of each id
+//   app.made.older                             // those that were deleted before, under the same id: [{ id, text, at, wasOn, … }]
 //   app.now                                    // what the clock says, for the next delete
 import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
@@ -17,13 +18,14 @@ const MOST = { count: 50, bytes: 4 * 1024 * 1024 };
 const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKept(text).problem), drafts: text => { const { problem, locked } = readDraft(text); return !problem && !locked; } };
 
 export function keptApp() {
-  const disk = { made: { files: new Map(), deleted: new Map() }, drafts: { files: new Map(), deleted: new Map() } };
+  const folder = () => ({ files: new Map(), deleted: new Map(), older: [] }), disk = { made: folder(), drafts: folder() };
+  let names = 0;
   const app = { ...disk, now: Date.now(), refuses: null, answers: {}, cast: new Set(), open, restart };
   let running = null;
   function restart() { running?.windows.forEach(one => one.drafts.stop()); running = null; }
   // One run of the app.
   function start() {
-    const windows = [], revs = { made: new Map(), drafts: new Map() }, last = { made: 0, drafts: 0 };
+    const run = {}, windows = [], revs = { made: new Map(), drafts: new Map() }, last = { made: 0, drafts: 0 };
     const tell = event => { for (const { host } of windows) host.hear(event); };
     const now = (what, id) => ({ id, rev: revs[what].get(id) ?? 0, text: disk[what].files.get(id) ?? null });
     const no = (code, what, id) => ({ code, message: `the app says ${code}`, now: now(what, id) });
@@ -41,30 +43,44 @@ export function keptApp() {
       tell({ type: 'cast', ...list });
       return list;
     }
+    const revOf = was => (was.run === run ? was.rev : 0);         // (what was deleted before this start has none)
     const buildsOn = (what, id, on) => { if ((on ?? null) !== null && now(what, id).rev !== on) throw no('changed', what, id); };
     const commands = what => ({
       save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
-      delete({ id, on }) {
+      delete({ id, on, used = false }) {
         buildsOn(what, id, on);
         const { text } = now(what, id);
         if (text === null) throw no('not-found', what, id);
-        disk[what].deleted.set(id, { text, at: app.now, wasOn: app.cast.has(id) });
-        const gone = changed(what, id, null);
+        const { deleted, older } = disk[what], last = deleted.get(id), wasOn = app.cast.has(id), gone = changed(what, id, null);
+        // (used: what is in it is kept elsewhere. That counts only for one that was named.)
+        if (!used || (on ?? null) === null) {
+          if (last) older.push({ id, ...last });
+          gone.which = String(++names).padStart(16, '0');
+          deleted.set(id, { text, at: app.now, wasOn, which: gone.which, nth: names, run, rev: gone.rev });
+        }
         if (what === 'made' && app.cast.has(id)) onScreen(id, false);
         return gone;
       },
-      restore({ id, on }) {
-        buildsOn(what, id, on);
-        const was = disk[what].deleted.get(id);
-        if (!was || now(what, id).text !== null) throw no('not-found', what, id);
-        disk[what].deleted.delete(id);
+      // which: one of the list, on is its own number then. Else the newest.
+      restore({ id, on, which }) {
+        const { deleted, older } = disk[what], at = which === undefined ? -1 : older.findIndex(one => one.id === id && one.which === which);
+        const was = at >= 0 ? older[at] : deleted.get(id), isIt = !!was && (which === undefined || was.which === which);
+        if (which === undefined) buildsOn(what, id, on);
+        if (!isIt || (which !== undefined && (on ?? null) !== null && on !== revOf(was))) throw no('not-found', what, id);
+        if (now(what, id).text !== null) throw no(which === undefined ? 'not-found' : 'changed', what, id);
+        if (at >= 0) older.splice(at, 1); else {
+          deleted.delete(id);
+          const before = older.findLastIndex(one => one.id === id);
+          if (before >= 0) deleted.set(id, older.splice(before, 1)[0]);
+        }
         const back = changed(what, id, was.text);
-        if (what === 'made' && was.wasOn) onScreen(id, true);
+        if (what === 'made' && was.wasOn && was.run === run) onScreen(id, true);   // (where it was is known only as long as the app runs)
         return back;
       },
       deleted() {
-        const found = [...disk[what].deleted].filter(([id, { text }]) => now(what, id).text === null && isGood[what](text))
-          .map(([id, { text, at }]) => ({ id, rev: now(what, id).rev, text, at })).sort((a, b) => b.at - a.at), all = [];
+        const found = [...disk[what].deleted, ...disk[what].older.map(one => [one.id, one])].filter(([id, { text }]) => now(what, id).text === null && isGood[what](text))
+          .sort(([, a], [, b]) => (b.nth ?? 0) - (a.nth ?? 0) || b.at - a.at)   // (what was deleted last, also when the clock went back)
+          .map(([id, was]) => ({ id, rev: revOf(was), text: was.text, at: was.at, ...(was.which && { which: was.which }) })), all = [];
         let bytes = 0;
         for (const one of found.slice(0, MOST.count)) if ((bytes += bytesIn(one.text)) <= MOST.bytes) all.push(one); else break;
         return { all, more: all.length < found.length };

@@ -175,6 +175,10 @@ export const STRINGS = {
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
+  'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
+  'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
+  'made.save.no.place-gone': 'That folder isn’t there any more, or its disk was disconnected. Choose another place.',
+  'made.save.no.bad-place': 'Something else with that name is there already. Choose another name or another place.',
   'made.delete': 'Delete',
   'made.deleted': '{name} was deleted',
   'made.changed': 'Changed',
@@ -239,6 +243,7 @@ export const STRINGS = {
   // still looks as before. (What isn't here is said as above.)
   'made.draft.keptAsNew': 'It was changed or deleted in another window meanwhile. What you colored goes on as one of its own.',
   'made.draft.backAsNew': 'Another one has its place by now, so this one is back as one of its own.',
+  'made.draft.backBeside': 'Its unfinished changes are back as one of their own, because others have their place by now.',   // of a companion that is back
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   'made.draft.no.locked': 'This one can’t be opened with this version of the app. Update the app to go on with it.',

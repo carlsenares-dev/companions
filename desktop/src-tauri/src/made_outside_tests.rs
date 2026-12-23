@@ -1,6 +1,6 @@
 use crate::{
     cast,
-    made::{Change, Entry, Kept, Made, Problem, Refused, Saved, Trouble},
+    made::{Change, Entry, Gone, Kept, Made, Problem, Refused, Saved, Trouble},
 };
 use serde_json::{json, Value};
 use std::{
@@ -103,6 +103,17 @@ fn deleted(id: &str) -> String {
     format!("config/made/deleted/{id}.json")
 }
 
+/// The only file of `id` among the deleted that has a number.
+fn gone(folder: &Folder, id: &str) -> String {
+    let mut names: Vec<_> = fs::read_dir(folder.path("config/made/deleted"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with(&format!("{id}.")) && *name != format!("{id}.json"))
+        .collect();
+    assert_eq!(names.len(), 1, "{names:?}");
+    format!("config/made/deleted/{}", names.remove(0))
+}
+
 fn numbered_id(number: usize) -> String {
     format!("my-{number:012}")
 }
@@ -121,7 +132,7 @@ fn text_of_size(bytes: usize) -> String {
 }
 
 /// Deletes, and brings back, on top of what is there.
-fn delete(made: &Made, id: &str, tell: impl FnOnce(Change<'_>)) -> Result<Kept, Refused> {
+fn delete(made: &Made, id: &str, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
     made.delete(id, made.now(id).rev, tell)
 }
 
@@ -461,6 +472,8 @@ fn startup_keeps_foreign_files_and_saves_the_bytes_of_broken_drafts() {
         folder.write(&active(id), bytes);
     }
     let mut expected = folder.snapshot();
+    // Half of a save goes.
+    expected.remove(Path::new("config/made/saving.tmp")).unwrap();
     // The folder with a companion's name is reported and left alone.
     let mut expected_problems = vec![problem(
         MISSING,
@@ -641,7 +654,7 @@ fn deleting_and_restoring_a_draft_keeps_every_byte_until_it_is_deleted_again() {
     })
     .unwrap();
     assert_absent(&folder, &active(FIRST));
-    assert_file(&folder, &deleted(FIRST), ORIGINAL);
+    assert_file(&folder, &gone(&folder, FIRST), ORIGINAL);
     assert!(!made.has(FIRST));
 
     restore(&made, FIRST, |change| match change {
@@ -656,12 +669,17 @@ fn deleting_and_restoring_a_draft_keeps_every_byte_until_it_is_deleted_again() {
         other => panic!("expected the restored draft, got {other:?}"),
     })
     .unwrap();
-    assert_absent(&folder, &deleted(FIRST));
+    assert_eq!(
+        fs::read_dir(folder.path("config/made/deleted"))
+            .unwrap()
+            .count(),
+        0
+    );
     assert_whole(&folder.open(), FIRST, ORIGINAL);
 
     delete(&made, FIRST, |_| {}).unwrap();
     assert_absent(&folder, &active(FIRST));
-    assert_file(&folder, &deleted(FIRST), ORIGINAL);
+    assert_file(&folder, &gone(&folder, FIRST), ORIGINAL);
     assert!(!made.has(FIRST));
 }
 
@@ -682,7 +700,7 @@ fn missing_deletes_and_restores_leave_existing_drafts_alone() {
 }
 
 #[test]
-fn reusing_a_deleted_id_keeps_both_drafts_until_the_new_one_is_deleted() {
+fn reusing_a_deleted_id_keeps_both_drafts_also_when_the_new_one_is_deleted() {
     let folder = Folder::new();
     let made = folder.open();
     save(&made, FIRST, ORIGINAL, |_| {}).unwrap();
@@ -692,15 +710,22 @@ fn reusing_a_deleted_id_keeps_both_drafts_until_the_new_one_is_deleted() {
 
     assert_whole(&made, FIRST, EDITED);
     assert_file(&folder, &active(FIRST), EDITED);
-    assert_file(&folder, &deleted(FIRST), ORIGINAL);
+    let first = gone(&folder, FIRST);
+    assert_file(&folder, &first, ORIGINAL);
     let before = folder.snapshot();
     assert!(restore(&made, FIRST, no_change).is_err());
     assert_eq!(folder.snapshot(), before);
 
     delete(&made, FIRST, |_| {}).unwrap();
     assert_absent(&folder, &active(FIRST));
-    assert_file(&folder, &deleted(FIRST), EDITED);
+    assert_file(&folder, &first, ORIGINAL);
+    let texts = |made: &Made| {
+        let rows = made.deleted().unwrap().all.into_iter();
+        rows.map(|row| row.text).collect::<Vec<_>>()
+    };
+    assert_eq!(texts(&made), [EDITED, ORIGINAL]);
     restore(&made, FIRST, |_| {}).unwrap();
+    assert_file(&folder, &gone(&folder, FIRST), ORIGINAL);
     assert_whole(&folder.open(), FIRST, EDITED);
 }
 
@@ -722,8 +747,16 @@ fn startup_keeps_recently_deleted_drafts_even_when_the_draft_itself_is_old() {
     folder.write(&active(MISSING), ORIGINAL);
     set_age(&folder, &active(MISSING), 45);
     set_age(&folder, &deleted(FIRST), 31);
-    set_age(&folder, &deleted(SECOND), 29);
-    let made = folder.open();
+    set_age(&folder, &deleted(SECOND), 22);
+    // The first start only notes what is too old, and one a week later removes it.
+    folder.open();
+    assert_file(&folder, &deleted(FIRST), ORIGINAL);
+    let in_a_week = || SystemTime::now() + Duration::from_secs(7 * 24 * 60 * 60);
+    let made = Made::open_by(
+        &folder.path("config"),
+        Arc::new(|_| {}),
+        Arc::new(in_a_week),
+    );
 
     assert_absent(&folder, &deleted(FIRST));
     assert_file(&folder, &deleted(SECOND), EDITED);
@@ -731,7 +764,7 @@ fn startup_keeps_recently_deleted_drafts_even_when_the_draft_itself_is_old() {
 
     let reopened = folder.open();
     assert!(reopened.whole().files.is_empty());
-    assert_file(&folder, &deleted(MISSING), ORIGINAL);
+    assert_file(&folder, &gone(&folder, MISSING), ORIGINAL);
     assert_file(&folder, &deleted(SECOND), EDITED);
     assert_absent(&folder, &deleted(FIRST));
 }
@@ -758,7 +791,7 @@ fn pages_hear_about_each_complete_draft_in_the_order_it_reached_disk() {
         }
         Change::Removed { id, .. } => {
             assert_absent(&folder, &active(id));
-            assert_file(&folder, &deleted(id), &notes_edit);
+            assert_file(&folder, &gone(&folder, id), &notes_edit);
             notices.push(Notice::Removed(id.into()));
         }
     };
@@ -790,7 +823,7 @@ fn pages_hear_about_each_complete_draft_in_the_order_it_reached_disk() {
         ],
     );
     assert_file(&folder, &active(FIRST), EDITED);
-    assert_file(&folder, &deleted(FIRST), &notes_edit);
+    assert_file(&folder, &gone(&folder, FIRST), &notes_edit);
     assert_whole(&folder.open(), FIRST, EDITED);
 }
 

@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeStage, loadAbilities, ability, env, props } from './lib/pretend-stage.mjs';
-import { BoundsContext } from './lib/bounds-canvas.mjs';
-import { drawingOf } from '../engine/ink.js';
+import { log } from './lib/painted-log.mjs';
+import { drawingOf } from '../engine/drawings.js';
 import { lookFor } from '../engine/skins.js';
 import { walkOn } from '../engine/travel.js';
 import { sleep } from '../engine/acts.js';
@@ -17,10 +17,6 @@ import { canTurn, lookIn } from '../engine/abilities/seasons.js';
 
 const PAINT = '#ff5fa2', MINE = 'my-aaaaaaaaaaaa', LETTER = 'Ā';
 const load = id => JSON.parse(fs.readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
-let list = null;
-// Everything painted, in its order: which color, how strong, and where on the canvas.
-const { paint } = BoundsContext.prototype;
-BoundsContext.prototype.paint = function (box, style = this.fillStyle) { list?.push(`${style} ${this.globalAlpha} ${box}`); return paint.call(this, box, style); };
 
 // [col, row] of its plain drawing (or of the one with that key) painted, in every drawing from the front that has the
 // same letter there and the same size. One of an arm, a leg, a tail, or of what lies behind it: in that drawing alone.
@@ -53,10 +49,10 @@ async function played(d, worn, move, seed, see = () => {}) {
     const does = { walk: async g => { await walkOn(me.anchor.ledge, me.x + 60, g); await walkOn(me.anchor.ledge, me.x - 60, g); }, sleep: g => { const until = stage.now() + 4000; return sleep(g, () => stage.now() > until, { minMs: 0 }); } }[move]
       || (of.idle ? g => of.idle(g) : async g => { await of.travel(to('w'), g); me.anchor = to('w'); await of.travel(to('floor'), g); });
     stage.run(me, does);
-    list = [];
-    await stage.play(20000, () => { frames.push(list); see(list); list = []; return !me.busy; });
+    log.list = [];
+    await stage.play(20000, () => { frames.push(log.list); see(log.list); log.list = []; return !me.busy; });
     if (stage.errors.length) throw stage.errors[0];
-  } finally { list = null; stage.done(); }
+  } finally { log.list = null; stage.done(); }
   return frames;
 }
 
@@ -106,12 +102,12 @@ for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a paint
 // Someone in a skin of their own, on a stage of their own.
 function wearing(id, own, then) {
   const d = load(id), stage = makeStage({ seed: id, start: (start += 1e7) });
-  try { return then(stage.add({ ...d, skins: { ...d.skins, [MINE]: { label: 'Mine', ...own } } }, 'floor', 100, { skin: MINE }), stage, d); } finally { list = null; stage.done(); }
+  try { return then(stage.add({ ...d, skins: { ...d.skins, [MINE]: { label: 'Mine', ...own } } }, 'floor', 100, { skin: MINE }), stage, d); } finally { log.list = null; stage.done(); }
 }
 const inkOn = (art, painted) => ({ colors: { a: PAINT }, plain: {}, drawings: { front: art.map((row, r) => [...row].map((ch, c) => (ch !== '.' && painted(ch, c, r) ? 'a' : '.')).join('')) } });
 
 test('a painted square leaves the depth behind the cube alone; a face painted for the most part colors it', () => {
-  const { art } = load('voxel').body, depth = own => wearing('voxel', own, me => { list = []; drawDepth(me, 0); return list.map(q => q.split(' ')[0].toLowerCase()); });
+  const { art } = load('voxel').body, depth = own => wearing('voxel', own, me => { log.list = []; drawDepth(me, 0); return log.list.map(q => q.split(' ')[0].toLowerCase()); });
   const ours = depth({});
   assert.ok(ours.length);
   assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 8 && r === 1) }), ours);
@@ -155,8 +151,8 @@ test('what a pointer leaves behind keeps the paint it had', () => {
     me.rig = { px: [[0, -1, '@' + me.design.body.main, 'a']] };
     leaveTrail(me);
     me.look = { ...me.look, color: () => '#00ffff' };
-    list = [];
+    log.list = [];
     for (const prop of props) if (prop.kind === 'pointerTrail') prop.draw(stage.now());
-    assert.deepEqual(list.map(q => q.split(' ')[0]), [PAINT]);
+    assert.deepEqual(log.list.map(q => q.split(' ')[0]), [PAINT]);
   });
 });

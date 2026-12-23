@@ -190,13 +190,14 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       roomFor(id, text);
       return keep(id, text);
     }),
-    remove: (id, on) => inTurn(() => {
+    // used: what is in it was kept elsewhere, so its text goes.
+    remove: (id, on, used = false) => inTurn(() => {
       mayChange(id);
       buildsOnAny(id, on);
       const { text } = now(id);
       if (text === null) throw no('not-found', `There is no ${id}.`, id);
       if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
-      const gone = keep(id, null, { text, at: Date.now() });
+      const gone = keep(id, null, used ? null : { text, at: Date.now() });
       if (storage) for (const key of goneIn(storage, [KEY]).slice(0, -MOST_LISTED.count)) withoutText(storage, key);
       return gone;
     }),

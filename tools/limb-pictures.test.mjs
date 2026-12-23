@@ -47,6 +47,16 @@ test('a second one that looks the same uses the same pictures; another color, si
   assert.equal(stride(walker(), 1)[0].anew, 0, 'and the first ones are still there');
 });
 
+test('a leg somebody painted a square on has a picture of its own, and the one without paint keeps its own', () => {
+  const { zombie } = designs, rows = zombie.body.legs.art, MINE = 'my-aaaaaaaaaaaa';
+  const painted = at => ({ ...zombie, skins: { ...zombie.skins, [MINE]: { label: 'Mine', ink: { colors: { a: '#ff5fa2' }, plain: {}, drawings: { leg: rows.map((row, r) => [...row].map(ch => (ch !== '.' && r === at ? 'a' : '.')).join('')) } } } } });
+  const step = look => { const me = Object.assign(makeCompanion(zombie, 4), { x: 200, y: 200, look }); me.pose.legs = 'walk'; return stride(me, 1, 1)[0]; };
+  const plain = step(lookFor(zombie, 'original')), all = [plain, step(lookFor(painted(0), MINE)), step(lookFor(painted(rows.length - 1), MINE))];
+  for (const { anew, placed } of all) { assert.ok(anew > 0); assert.equal(new Set(placed).size, 1, 'both legs are the same picture'); }
+  assert.equal(new Set(all.map(({ placed }) => placed[0])).size, 3);
+  assert.equal(step(lookFor(zombie, 'original')).anew, 0);
+});
+
 test('the limbs of a skin that moves share one canvas and push nobody else out', () => {
   stride(walker(), 1);
   const gold = stride(walker('gold'), 400);

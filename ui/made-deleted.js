@@ -16,8 +16,12 @@ export function createDeleted(ctx) {
   // rows: as made.deleted gives them. In one that something was said of: failed (that), and over (it isn't in the list
   // any more: only the words are left in its place, until the list is asked for again).
   let list = null, asked = 0, isShown = false;
-  // (There can be two of one id: a companion, and a drawing of it that was discarded before.)
-  const keyOf = ({ id, rev, draft }) => `${id} ${rev} ${draft?.rev}`, focusOf = ({ id, rev }) => `back:${id}${rev === null ? ':drawing' : ''}`;
+  // (There can be more of one id: a companion, and drawings of it that were discarded before.)
+  const keyOf = ({ id, rev, which, draft }) => [id, rev, which, draft?.rev, draft?.which].join(' ');
+  function focusOf({ id, rev, which, draft }) {
+    const its = rev === null ? draft?.which : which;
+    return `back:${id}${rev === null ? ':drawing' : ''}${its == null ? '' : `:${its}`}`;
+  }
   const nameOf = row => row.name ?? t('made.myDrawing');
 
   // The answer to the newest question counts. A row that is still the same one stays the same object, with its picture.
@@ -52,7 +56,7 @@ export function createDeleted(ctx) {
     list.rows = list.rows.filter(one => one !== row);
     load();
     if (ctx.isBack(row, back)) return;
-    ctx.say(t('made.isBack', { name: nameOf(row) }));
+    ctx.say(back.became === 'as-new' ? `${nameOf(row)}: ${back.text}` : t('made.isBack', { name: nameOf(row) }));
     redraw();
     ctx.focus(`continue:${back.id}`, 'made:bin');
   });

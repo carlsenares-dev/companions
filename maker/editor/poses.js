@@ -14,7 +14,7 @@
 //        "unsure"   plain colors, though somebody colored the companion: too little of it found its place
 //        "plain"    plain colors, because somebody wants them there
 //        "colored"  it has its paint, or nothing is painted anywhere
-import { NUMBERED } from '../../engine/ink.js';
+import { NUMBERED } from '../../engine/drawings.js';
 
 // What a pose is called in a word, by how its look is named. (ui/strings.js: "editor.pose." and the word.)
 export const WORDS = [['asleep', /^(sleep|nap|curl|doze|snooze)/], ['sitting', /^sit/], ['waving', /^wave/], ['shut', /^(shut|blink|closed|wink)/], ['flying', /^(fly|flap|glide)/], ['jumping', /^(leap|hop|jump)/],

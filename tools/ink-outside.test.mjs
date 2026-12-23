@@ -10,7 +10,8 @@ import { useClock } from '../engine/clock.js';
 import { cleanDesign } from '../engine/design-check.js';
 import { blit, colorOf, mirror, shift } from '../engine/pixels.js';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
-import { evilLook, lookFor, squareColor } from '../engine/skins.js';
+import { squareColor } from '../engine/drawings.js';
+import { evilLook, lookFor } from '../engine/skins.js';
 
 const key = 'my-000000000001', other = 'my-000000000002';
 const views = [['front', 1], ['front', -1], ['side', 1], ['side', -1]];

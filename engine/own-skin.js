@@ -38,7 +38,8 @@
 
 import { limbColors } from './arms.js';
 import { carry, carryAll, likeness, matchInPlace, matchOf, sameOutline } from './carry.js';
-import { NUMBERED, behindShown, keyShown, limbDrawings } from './ink.js';
+import { NUMBERED, limbDrawings } from './drawings.js';
+import { behindShown, keyShown } from './ink.js';
 import { LOOK_GROUPS } from './look-groups-data.js';
 import { SKINS, lookFor } from './skins.js';
 

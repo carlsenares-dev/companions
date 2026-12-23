@@ -85,6 +85,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     fail: {},                                // command -> a number of times to fail, or true; `code`: with which code
     code: 'write-failed',
     gates: {},                               // command -> a promise its answer waits for, before anything happens
+    savedAs: [],                             // the texts that went into files of their own
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
@@ -182,6 +183,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),
+    // (What is kept when it's asked for. The system's window is open for as long as app.gates.save_as_file waits.)
+    save_as_file({ id }) {
+      if (!kept.files.has(id)) throw refused('not-found', now(id));
+      app.savedAs.push(kept.files.get(id));
+      return 'saved';
+    },
     made_save({ id, text, on }, tell) {
       buildsOn(id, on);
       saved(id, text, tell);

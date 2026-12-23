@@ -452,6 +452,30 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   await app.close();
 });
 
+test('saved as a file: to the letter, and nothing waits while the system asks where', { timeout: 60000 }, async () => {
+  const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit', id] });
+  const { settings } = app;
+  await click(settings, `roster:${id}`);
+  await settings.until(`!!${node('made:save')}`, 'its page');
+  await click(settings, 'made:save');
+  await settings.until(`document.body.textContent.includes(${JSON.stringify(STRINGS['made.fileSaved'])})`, 'it says so');
+  assert.deepEqual(app.savedAs, [app.kept.files.get(id)]);
+  // Its window is open: the name changes all the same, and the settings close.
+  let answer;
+  app.gates.save_as_file = new Promise(done => { answer = done; });
+  await click(settings, 'made:save');
+  for (const end = Date.now() + 5000; app.asked.filter(({ command }) => command === 'save_as_file').length < 2; await sleep(20)) if (Date.now() > end) assert.fail('never asked');
+  await type(settings, 'Ada');
+  await settings.until(`${title} === 'Ada'`, 'the new name');
+  await same(app, 'renamed meanwhile');
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(app.timeWasUp, undefined, 'it closed by itself, not because its time was up');
+  answer();
+  app.settings = await app.openSettings();
+  await same(app, 'opened again');
+  await clean(app);
+});
+
 test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 120000 }, async () => {
   const files = await twoFiles(), [id] = files.keys();
   const app = await start({ files, cast: ['bit', id] }, { width: 360 });   // (small: they walk slowly)

@@ -43,7 +43,7 @@
 // Pure: nothing from Node or the browser. (Modules import each other in a circle here: nothing imported is used
 // before all of them are there.)
 
-import { NUMBERED, OF_A_LOOK } from './ink.js';
+import { NUMBERED, OF_A_LOOK } from './drawings.js';
 import { LIMITS, isColor, isKey, isLetter, isSize } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';

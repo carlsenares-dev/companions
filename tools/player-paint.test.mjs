@@ -7,11 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { BoundsContext } from './lib/bounds-canvas.mjs';
+import { log } from './lib/painted-log.mjs';
 import { ANIMATION } from './lib/own-files.mjs';
 import { coat } from '../engine/abilities/paintover.js';
 import { PAINT_LETTERS } from '../engine/design-check.js';
-import { drawingOf, limbDrawings } from '../engine/ink.js';
+import { drawingOf, limbDrawings } from '../engine/drawings.js';
 import { checkPlayer, readMade, writeMade } from '../engine/made-file.js';
 import { mainColors } from '../engine/maincolors.js';
 import { applyPlan } from '../engine/plans.js';
@@ -265,9 +265,6 @@ test('evil eyes glow over paint, and under a coat a painted square looks as it d
 });
 
 // ---------- its moves ----------
-let list = null;
-const { paint } = BoundsContext.prototype;
-BoundsContext.prototype.paint = function (box, style = this.fillStyle) { list?.push(`${style} ${this.globalAlpha} ${box}`); return paint.call(this, box, style); };
 let start = 1e9;
 async function played(design, move, block, friend = null) {
   const stage = makeStage({ seed: move, start, fps: 20, windows: [{ id: 'w', x1: 20, x2: 140, rise: 40 }] }), frames = [];
@@ -275,10 +272,10 @@ async function played(design, move, block, friend = null) {
     const me = stage.add(design, 'floor', 210, { skin: 'original', block }), other = friend && stage.add(friend, 'floor', 240), of = ability(move), to = name => ({ ledge: stage.ledge(name), dx: 60 * stage.s, rest: 'stand' });
     stage.run(me, { walk: async g => { await walkOn(me.anchor.ledge, me.x + 60, g); await walkOn(me.anchor.ledge, me.x - 60, g); }, sleep: g => { const until = stage.now() + 9000; return sleep(g, () => stage.now() > until, { minMs: 0 }); } }[move]
       || (of.idle ? g => of.idle(g) : async g => { await of.travel(to('w'), g); me.anchor = to('w'); await of.travel(to('floor'), g); }));
-    list = [];
-    await stage.play(20000, () => { frames.push(list); list = []; return !me.busy && !other?.busy; });
+    log.list = [];
+    await stage.play(20000, () => { frames.push(log.list); log.list = []; return !me.busy && !other?.busy; });
     if (stage.errors.length) throw stage.errors[0];
-  } finally { list = null; stage.done(); }
+  } finally { log.list = null; stage.done(); }
   return frames;
 }
 test('its own moves show the paint, also where they take it apart or build with its colors', async () => {

@@ -25,7 +25,7 @@ const fits = ({ needs = {} }, body) => Object.entries(needs).every(([need, wante
 const floats = body => NEEDS.floats(true, body), named = ({ as, id }) => `${as} ${id}`;
 const movesFor = ({ body }) => [STAND, { as: 'pointer', id: null }, ...(floats(body) ? [] : [{ as: 'hop', id: null }, { as: 'travel', id: GENERAL }]),
   ...Object.entries(MADE_MOVES).filter(([, entry]) => fits(entry, body)).flatMap(([id, { as }]) => as.filter(one => PLACES.includes(one) && !(floats(body) && ['walk', 'hop'].includes(one))).map(one => ({ as: one, id })))];
-const HOW = { width: 192, height: 128, makeCanvas: (w, h) => new LoggedCanvas(w, h), settle };
+const HOW = { width: 192, height: 128, makeCanvas: (w, h) => new LoggedCanvas(w, h, { counts: true }), settle };
 async function filmed(design, move, how = {}) {
   const { design: checked } = cleanDesign(withMove(design, move), { made: true });
   assert.ok(hasMove(checked, move), `${named(move)} is still in the design after the check`);

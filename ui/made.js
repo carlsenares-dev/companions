@@ -265,17 +265,17 @@ export function createMadeMenu(ctx) {
   // ---------- deleting, and what was deleted ----------
   const bin = createDeleted({ made, redraw, during, focus: ctx.focus, say: undo.say,
     isBack({ id, rev, name }, back) {
-      if (rev === null && !all[id]) return false;              // (an unfinished one of its own: it's further up on this page)
+      if (rev === null && !all[back.id]) return false;         // (an unfinished one of its own: it's further up on this page)
       if (rev !== null) {
         const last = state.deleted.get(id);
         undo.drop(`deleted:${id}`);
         state.deleted.delete(id);
         if ((last?.rev === rev && last.wasOn) || back.unsaved) tellScreen(id, back);
       }
-      const whole = rev === null || tellDraft(id, back);
+      const isSaid = rev !== null && tellDraft(id, back);
       ctx.show(id);
-      if (whole) undo.say(t('made.isBack', { name: nameOf(id) }));
-      ctx.focus(!whole ? 'made:draftBack' : rev === null ? `continue:${id}` : 'hero:onScreen');
+      if (!isSaid) undo.say(t('made.isBack', { name: nameOf(id) }));
+      ctx.focus(rev === null ? `continue:${id}` : placeOf(id));
       return true;
     } });
   // Deleted at once, with an Undo where it stood in the list. Each has its own, whatever becomes of the others.
@@ -311,24 +311,27 @@ export function createMadeMenu(ctx) {
       state.deleted.delete(id);
       bin.load();
       if (wasOn || back.unsaved) tellScreen(id, back);
-      const whole = tellDraft(id, back);
+      const isSaid = tellDraft(id, back);
       ctx.show(id);
-      ctx.focus(whole ? 'hero:onScreen' : 'made:draftBack');
-      return whole;
+      ctx.focus(placeOf(id));
+      return !isSaid;
     }), { key: `undo:${id}` });
     if (failed) undo.say(failed);
   }
-  // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted. Asked for again, only that
-  // is brought back.
-  function tellDraft(id, { draft }) {
-    if (draft) { state.halfBack.add(id); undo.say(t('made.draft.notBack')); } else state.halfBack.delete(id);
-    return !draft;
+  // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
+  // brought back), or go on as one of its own. Gives whether there was something of that to say.
+  function tellDraft(id, { draft, beside }) {
+    if (draft) state.halfBack.add(id); else state.halfBack.delete(id);
+    const words = draft ? t('made.draft.notBack') : beside?.text;
+    if (words) undo.say(words);
+    return !!words;
   }
+  const placeOf = id => (state.halfBack.has(id) ? 'made:draftBack' : 'hero:onScreen');
   const draftBack = during(async id => {
     const back = await made.restore(id);
-    if (back.refused) undo.say(back.refused.text); else if (tellDraft(id, back)) undo.say(t('undone'));
+    if (back.refused) undo.say(back.refused.text); else if (!tellDraft(id, back)) undo.say(t('undone'));
     redraw();
-    ctx.focus(state.halfBack.has(id) ? 'made:draftBack' : 'hero:onScreen');
+    ctx.focus(placeOf(id));
   });
   // The rows in the places of the deleted ones, in order: [{ name, button, before(me), failed: what to say when it
   // couldn't be brought back }]. None for one that somebody else brought back.

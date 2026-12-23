@@ -47,7 +47,6 @@
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
 import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
-import { drawingOf, inkAt } from './ink.js';
 import { HERE, chosenPalette, clearEyes, namesOf } from './paint.js';
 import * as fx from './particles.js';
 import { LIMB_LETTERS, PICTURE_LETTERS } from './plays-here.js';
@@ -282,14 +281,6 @@ export function evilLook(design, look) {
       color: (tag, c, r, now, ink) => (tag[0] === '@' && colors[tag.slice(1)] ? colors[tag.slice(1)] : base(tag, c, r, now, ink)) }));
   }
   return evilLooks.get(look);
-}
-
-// The color one square of its drawings has now, with what a person painted on it, for a move that draws squares
-// itself: [col, row] of the drawing with that key ("front", "side.sit": ink.js). Null where nothing is drawn. (A move
-// that hands its squares to blit gives them their paint instead: inkAt.)
-export function squareColor(me, key, col, row, now) {
-  const look = me.evil ? evilLook(me.design, me.look) : me.look, { body } = look.design || me.design, ch = drawingOf(body, key)?.[row]?.[col];
-  return !ch || ch === '.' ? null : look.color('@' + ch, col, row, now, inkAt(body, key, col, row));
 }
 
 // An own skin with drawings of its own, an outfit ("body": its own "art", "side", "arms",

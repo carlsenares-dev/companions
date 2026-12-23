@@ -29,7 +29,7 @@
 //             in that same paint, and no letters. The thing under them doesn't light up there, for it wouldn't change there
 // null where there is nothing to color.
 import { standsAtRest, laidFlat } from '../../engine/at-rest.js';
-import { limbDrawings } from '../../engine/ink.js';
+import { limbDrawings } from '../../engine/drawings.js';
 import { drawingsOf } from '../../engine/own-skin.js';
 import { colorOf } from '../../engine/pixels.js';
 import { buildCompanion, shapesOf } from '../../engine/rig.js';

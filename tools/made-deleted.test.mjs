@@ -96,11 +96,11 @@ test('a companion and its unfinished drawing are one row; one without a companio
   assert.deepEqual((await listed(page)).sort(), [[A, true, 'Nova', true, true], [B, false, 'Kim', false, true], [C, false, 'Nova', false, true]]);
 });
 
-test('a drawing that was used is no row: its companion looks like that', async t => {
+test('a drawing that was used is not kept for later: its companion looks like that', async t => {
   const page = await preview(t), { made, drafts } = page, about = { design: build(colored(4)).design, source: colored(4), name: 'Kim' };
   await begin(drafts, A, colored(4), 'Kim');
   assert.equal((await drafts.use(A, about)).became, 'kept');
-  assert.equal((await page.host.drafts.deleted()).all.length, 1);
+  assert.equal((await page.host.drafts.deleted()).all.length, 0);
   assert.deepEqual(await listed(page), []);
   await made.remove(A);
   assert.deepEqual(await listed(page), [[A, true, 'Kim', true, false]]);
@@ -115,7 +115,7 @@ test('one bad file never takes the list away, and one that can not be shown has 
   app.answers.draft_deleted = () => ({ all: [row(A, '{ half', 1), row(B, null, 2)], more: true });
   const { rows, more } = await quietly(() => page.made.deleted());
   assert.equal(more, true);
-  assert.deepEqual(rows.find(({ id }) => id === B), { id: B, rev: 0, at: 1050, name: '<b>Ada</b>', design: null, source: null, draft: null });
+  assert.deepEqual(rows.find(({ id }) => id === B), { id: B, rev: 0, which: undefined, at: 1050, name: '<b>Ada</b>', design: null, source: null, draft: null });
   assert.deepEqual(rows.filter(({ id }) => id === C).map(({ at, name, design }) => [at, name, !!design]), [[1060, 'Nova', true], [null, 'Nova', true]]);
   assert.ok(rows.filter(({ id }) => id === A).every(({ name, design }) => name === null && design === null));
   assert.ok(!rows.some(({ id, name }) => id.includes('etc') || name === 'No'));
@@ -125,7 +125,7 @@ test('one bad file never takes the list away, and one that can not be shown has 
 });
 
 // ---------- over a restart ----------
-test('after a restart both come back from the list alone, with what they looked like, on screen only if it was', async t => {
+test('after a restart both come back from the list alone, with what they looked like; the app doesn’t know any more whether it was on screen', async t => {
   for (const wasOn of [true, false]) {
     const app = keptApp();
     let page = await app.open();
@@ -147,7 +147,7 @@ test('after a restart both come back from the list alone, with what they looked 
     const back = await page.made.restoreDeleted(rows.find(({ id }) => id === A));
     assert.equal(back.id, A);
     await tick();
-    assert.deepEqual([app.made.files.get(A), page.isOn(A)], [companion(A), wasOn]);
+    assert.deepEqual([app.made.files.get(A), back.onScreen, page.isOn(A)], [companion(A), false, false], `was on screen: ${wasOn}`);
     assert.deepEqual(readDraft(app.drafts.files.get(A)).source.colors[LETTER], colored(5).colors[LETTER]);
     const [one] = page.drafts.all();
     assert.deepEqual([one.id, one.new], [A, false], 'as unfinished changes of its companion');
@@ -230,6 +230,18 @@ test('a drawing that could not come back leaves its companion here and is said; 
   assert.equal(app.drafts.files.size, 1);
 });
 
+test('without a restart it is on screen again if it was, by its row too', async t => {
+  for (const wasOn of [true, false]) {
+    const app = keptApp(), page = await app.open(), other = await app.open();
+    for (const one of [page, other]) t.after(one.drafts.stop);
+    await page.made.takeIn(companion(A));
+    if (!wasOn) await page.made.setOnScreen(A, false);
+    await page.made.remove(A);
+    assert.equal((await other.made.restoreDeleted((await other.made.deleted()).rows[0])).id, A);
+    assert.deepEqual([page.isOn(A), other.isOn(A)], [wasOn, wasOn]);
+  }
+});
+
 test('what was deleted since the start comes back with what was not kept yet, as with Undo', async t => {
   const app = keptApp(), page = await app.open();
   t.after(page.drafts.stop);
@@ -292,6 +304,39 @@ test('it is asked for after a delete, an Undo and Bring back; that leads to the 
   assert.equal(m.bin(), null);
 });
 
+test('the unfinished changes go on as one of their own, as something else has their place: that is said, after Undo and after Bring back', async t => {
+  for (const by of ['Undo', 'Bring back']) {
+    const app = keptApp(), page = await app.open(), other = await app.open(), m = menuOn(t, page, coloring);
+    for (const one of [page, other]) t.after(one.drafts.stop);
+    await m.take(file('nova.json', companion(A)));
+    await page.drafts.open(A);
+    await begin(page.drafts, A, colored(3));
+    await m.press(m.card(A), words('made.delete'));
+    await begin(other.drafts, A, colored(4));
+    await tick();
+    if (by === 'Undo') { m.menu.deletedRows()[0].button.click(); await m.menu.finish(); } else await m.press(m.deleted()[0], words('made.bin.back'));
+    await tick();
+    assert.deepEqual([m.said(), m.shown.at(-1), m.went.at(-1)], [words('made.draft.backBeside'), A, 'hero:onScreen'], by);
+    assert.deepEqual([...app.drafts.files.values()].map(text => readDraft(text).source.colors[LETTER]).sort(), [3, 4].map(n => colored(n).colors[LETTER]), by);
+  }
+});
+
+test('a drawing that comes back by its own row as a new one stays on that page, and it is said why', async t => {
+  const app = keptApp(), page = await app.open(), m = menuOn(t, page, coloring);
+  t.after(page.drafts.stop);
+  await m.take(file('nova.json', companion(A)));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(3), 'Moss');
+  await page.drafts.discard(A);
+  await m.load();
+  const [row] = m.deleted(), shown = m.shown.length;
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(4));
+  await m.press(row, words('made.bin.back'));
+  const [{ id }] = page.drafts.all().filter(one => one.id !== A);
+  assert.deepEqual([m.said(), m.shown.length, m.went.at(-1)], [`Moss: ${words('made.draft.backAsNew')}`, shown, `continue:${id}`]);
+});
+
 test('an unfinished one comes back on the same page, or to the page of its companion', async t => {
   const page = await preview(t), { drafts } = page, m = menuOn(t, page, coloring);
   await m.take(file('nova.json', companion(A)));
@@ -305,6 +350,214 @@ test('an unfinished one comes back on the same page, or to the page of its compa
   assert.deepEqual([m.shown.length, m.went.at(-1), m.said()], [shown, `continue:${B}`, words('made.isBack', { name: 'Kim' })]);
   await m.press(m.deleted()[0], words('made.bin.back'));
   assert.deepEqual([m.shown.at(-1), m.went.at(-1), drafts.all().map(({ id }) => id).sort()], [A, `continue:${A}`, [A, B]]);
+});
+
+test('drawings for one companion that were discarded one after the other all have a row, and each brings back its own', async t => {
+  const colorIn = app => readDraft(app.drafts.files.get(A)).source.colors[LETTER];
+  for (const restarts of [false, true]) for (const pick of [0, 1, 2]) {
+    const app = keptApp(), says = `${restarts}, ${pick}`;
+    let page = await app.open();
+    await page.made.takeIn(companion(A));
+    for (const n of [5, 6, 7]) {
+      await page.drafts.open(A);
+      await begin(page.drafts, A, colored(n), `Try ${n}`);
+      app.now += 1000;
+      await page.drafts.discard(A);
+    }
+    if (restarts) { page.drafts.stop(); app.restart(); page = await app.open(); }
+    const m = menuOn(t, page, coloring);
+    t.after(page.drafts.stop);
+    await m.load();
+    const keys = m.deleted().map(({ node }) => [...nodesIn(node)].find(one => one.tag === 'button').attributes['data-focus']);
+    assert.deepEqual([m.deleted().map(({ name }) => name), new Set(keys).size], [['Try 7', 'Try 6', 'Try 5'], 3], says);
+    await m.press(m.deleted()[pick], words('made.bin.back'));
+    await tick();
+    assert.deepEqual([colorIn(app), app.made.files.get(A)], [colored(7 - pick).colors[LETTER], companion(A)], says);
+    // The other two are there again once this one is gone, and none of them twice.
+    await page.drafts.discard(A);
+    assert.deepEqual((await page.made.deleted()).rows.map(({ name }) => name).sort(), ['Try 5', 'Try 6', 'Try 7'], says);
+  }
+});
+
+test('the drawing that went with its companion comes back with it, one that was discarded just before has its own row', async t => {
+  const app = keptApp(), page = await app.open();
+  t.after(page.drafts.stop);
+  await page.made.takeIn(companion(A));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(5), 'Before');
+  await page.drafts.discard(A);
+  app.now += 5000;
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(6), 'With it');
+  await page.made.remove(A);
+  const { rows } = await page.made.deleted();
+  assert.deepEqual(rows.map(({ rev, name, draft }) => [rev !== null, name, draft.name]), [[true, 'Nova', 'With it'], [false, 'Before', 'Before']]);
+  assert.equal((await page.made.restoreDeleted(rows[0])).id, A);
+  assert.deepEqual([app.made.files.get(A), readDraft(app.drafts.files.get(A)).source.colors[LETTER]], [companion(A), colored(6).colors[LETTER]]);
+});
+
+test('one that was discarded just before its companion was deleted without any stays where it is', async t => {
+  const app = keptApp(), page = await app.open();
+  t.after(page.drafts.stop);
+  await page.made.takeIn(companion(A));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(5), 'Discarded');
+  await page.drafts.discard(A);
+  app.now += 5000;
+  await page.made.remove(A);
+  const { rows } = await page.made.deleted();
+  assert.deepEqual(rows.map(({ name, draft }) => [name, !!draft]), [['Nova', false], ['Discarded', true]]);
+  assert.equal((await page.made.restoreDeleted(rows[0])).id, A);
+  assert.deepEqual([app.made.files.size, app.drafts.files.size, (await listed(page)).length], [1, 0, 1]);
+});
+
+test('an Undo brings back what was discarded here, also when another window discarded one since', async t => {
+  const app = keptApp(), here = await app.open(), other = await app.open();
+  for (const page of [here, other]) t.after(page.drafts.stop);
+  await here.made.takeIn(companion(A));
+  await here.drafts.open(A);
+  await begin(here.drafts, A, colored(5));
+  await here.drafts.discard(A);
+  await other.drafts.open(A);
+  await begin(other.drafts, A, colored(6));
+  await other.drafts.discard(A);
+  assert.deepEqual(await here.drafts.undoDiscard(A), { id: A });
+  assert.equal(readDraft(app.drafts.files.get(A)).source.colors[LETTER], colored(5).colors[LETTER]);
+  assert.equal(readDraft(app.drafts.deleted.get(A).text).source.colors[LETTER], colored(6).colors[LETTER]);
+});
+
+test('“Use it” takes no place among them: what was discarded before is still there, and nothing of what was used', async t => {
+  const app = keptApp(), page = await app.open();
+  t.after(page.drafts.stop);
+  await page.made.takeIn(companion(A));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(5), 'Discarded');
+  await page.drafts.discard(A);
+  for (const n of [6, 7]) {
+    await page.drafts.open(A);
+    await begin(page.drafts, A, colored(n));
+    assert.equal((await page.drafts.use(A, { design: build(colored(n)).design, source: colored(n) })).became, 'kept');
+  }
+  assert.deepEqual([(await listed(page)).map(([, , name]) => name), app.drafts.older.length], [['Discarded'], 0]);
+  // Nor does one that a start finds with nothing new in it: a window closed before it could go.
+  app.drafts.files.set(A, writeDraft({ source: colored(7) }));
+  page.drafts.stop(); app.restart();
+  const again = await app.open();
+  t.after(again.drafts.stop);
+  await tick();
+  assert.deepEqual([app.drafts.files.size, (await listed(again)).map(([, , name]) => name)], [0, ['Discarded']]);
+});
+
+test('bringing one back leaves another drawing alone that only this page has', async t => {
+  const app = keptApp(), page = await app.open();
+  t.after(page.drafts.stop);
+  await page.made.takeIn(companion(A));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(5), 'Kept');
+  await page.drafts.discard(A);
+  await page.drafts.open(A);
+  app.refuses = command => (command === 'draft_save' ? 'write-failed' : null);
+  await quietly(() => begin(page.drafts, A, colored(6), 'Never kept'));
+  await quietly(() => page.drafts.discard(A));
+  app.refuses = null;
+  const [row] = (await page.made.deleted()).rows;
+  assert.deepEqual([row.name, (await page.made.restoreDeleted(row)).id], ['Kept', A]);
+  assert.equal(readDraft(app.drafts.files.get(A)).source.colors[LETTER], colored(5).colors[LETTER]);
+  const { id } = await page.drafts.undoDiscard(A);
+  await page.drafts.flush();
+  assert.ok(id && id !== A, 'it goes on beside the other one');
+  assert.deepEqual([...app.drafts.files.values()].map(text => readDraft(text).source.colors[LETTER]), [5, 6].map(n => colored(n).colors[LETTER]));
+});
+
+test('a companion whose drawing could not be kept comes back with that one, not with the one discarded before', async t => {
+  for (const how of ['preview', 'app']) {
+    const app = how === 'app' ? keptApp() : null, page = app ? await app.open() : await preview(t), { host } = page, { save } = host.drafts;
+    if (app) t.after(page.drafts.stop);
+    await page.made.takeIn(companion(A));
+    await page.drafts.open(A);
+    await begin(page.drafts, A, colored(5), 'Discarded');
+    await page.drafts.discard(A);
+    await page.drafts.open(A);
+    host.drafts.save = async () => { throw { code: 'write-failed' }; };
+    await quietly(() => begin(page.drafts, A, colored(7), 'Never kept'));
+    await quietly(() => page.made.remove(A));
+    host.drafts.save = save;
+    const { rows } = await page.made.deleted();
+    assert.deepEqual(rows.map(({ rev, name, draft }) => [rev !== null, name, draft?.name ?? null]), [[true, 'Nova', null], [false, 'Discarded', 'Discarded']], how);
+    assert.equal((await page.made.restoreDeleted(rows[0])).id, A, how);
+    await page.drafts.flush();
+    assert.deepEqual(page.drafts.all().map(({ source: { colors } }) => colors[LETTER]), [colored(7).colors[LETTER]], how);
+  }
+});
+
+test('an older one that can not be brought back leaves the Undo here with its own drawing', async t => {
+  const app = keptApp(), page = await app.open(), colorsIn = () => [...app.drafts.files.values()].map(text => readDraft(text).source.colors[LETTER]);
+  t.after(page.drafts.stop);
+  await page.made.takeIn(companion(A));
+  for (const n of [5, 6]) {
+    await page.drafts.open(A);
+    await begin(page.drafts, A, colored(n), `Try ${n}`);
+    await page.drafts.discard(A);
+    app.now += 1000;
+  }
+  const row = (await page.made.deleted()).rows.find(({ name }) => name === 'Try 5');
+  app.refuses = command => (command === 'draft_restore' ? 'write-failed' : null);
+  assert.ok((await quietly(() => page.made.restoreDeleted(row))).refused);
+  app.refuses = null;
+  assert.equal((await page.drafts.undoDiscard(A)).id, A);
+  assert.deepEqual(colorsIn(), [colored(6).colors[LETTER]]);
+  // The same with its companion's: that drawing goes on beside the one that is there by then.
+  await page.made.remove(A);
+  await page.made.restoreDeleted((await page.made.deleted()).rows.find(({ name }) => name === 'Try 5'));
+  assert.equal((await page.made.restore(A)).id, A);
+  await page.drafts.flush();
+  assert.deepEqual(colorsIn(), [5, 6].map(n => colored(n).colors[LETTER]));
+});
+
+test('one companion deleted twice: after a restart too, each row brings back the one it shows', async t => {
+  for (const pick of [0, 1]) {
+    const app = keptApp();
+    let page = await app.open();
+    for (const name of ['First', 'Second']) {
+      app.made.files.delete(A);
+      page.drafts.stop(); app.restart(); page = await app.open();
+      await page.host.save(A, companion(A, name), 0);
+      await tick();
+      await page.made.remove(A);
+      app.now += 1000;
+    }
+    page.drafts.stop(); app.restart(); page = await app.open();
+    t.after(page.drafts.stop);
+    const { rows } = await page.made.deleted();
+    assert.deepEqual(rows.map(({ rev, name }) => [rev, name]), [[0, 'Second'], [0, 'First']]);
+    assert.equal((await page.made.restoreDeleted(rows[pick])).id, A);
+    assert.equal(app.made.files.get(A), companion(A, rows[pick].name));
+  }
+});
+
+test('an entry the host has nothing in takes none of the others along', async t => {
+  const page = await preview(t), { host } = page;
+  await begin(page.drafts, B, colored(5), 'Kept');
+  await page.drafts.discard(B);
+  const { all, more } = await host.drafts.deleted();
+  host.drafts.deleted = async () => ({ all: [null, ...all], more });
+  assert.deepEqual((await quietly(() => page.made.deleted())).rows.map(({ name }) => name), ['Kept']);
+});
+
+test('the clock went back between two drawings: the later one still goes with its companion, after a restart too', async t => {
+  const app = keptApp();
+  let page = await app.open();
+  await page.made.takeIn(companion(A));
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(5), 'Before');
+  await page.drafts.discard(A);
+  app.now -= 30000;
+  await page.drafts.open(A);
+  await begin(page.drafts, A, colored(6), 'With it');
+  await page.made.remove(A);
+  page.drafts.stop(); app.restart(); page = await app.open();
+  t.after(page.drafts.stop);
+  assert.deepEqual((await page.made.deleted()).rows.map(({ rev, draft }) => [rev !== null, draft.name]).sort(), [[false, 'Before'], [true, 'With it']]);
 });
 
 test('two rows of one companion: each has its own key and its own answer, and the drawing leaves the Undo of its companion alone', async t => {
@@ -362,7 +615,7 @@ test('Bring back can not put it on screen: its page says so, as after an Undo; n
 test('one that is gone says so in its place, one that changed says so and is there as it is now, any other can be tried again', async t => {
   const app = keptApp(), page = await app.open(), m = menuOn(t, page, coloring);
   t.after(page.drafts.stop);
-  for (const [n, id] of [A, B, C].entries()) app.made.deleted.set(id, { text: companion(id, `Kim ${n}`), at: app.now - n, wasOn: false });
+  for (const [n, id] of [A, B, C].entries()) app.made.deleted.set(id, { text: companion(id, `Kim ${n}`), at: app.now - n, wasOn: false, which: `k${n}` });
   await m.load();
   app.refuses = command => (command === 'made_restore' ? 'write-failed' : null);
   await quietly(() => m.press(m.deleted()[1], words('made.bin.back')));
@@ -380,8 +633,8 @@ test('one that is gone says so in its place, one that changed says so and is the
   await other.made.change(A, { name: 'Ada' });
   await other.made.remove(A);
   await quietly(() => m.press(m.deleted()[0], words('made.bin.back')));
-  const [now] = m.deleted();
-  assert.deepEqual([now.name, now.buttons, now.about.endsWith(words('made.no.gone'))], ['Ada', ['Bring back'], true]);
+  assert.deepEqual(m.deleted().slice(0, 2).map(({ name, about, buttons }) => [name, about, buttons]), [['Kim 0', words('made.no.gone'), []], ['Ada', 'today', ['Bring back']]], 'what was deleted since is another one');
+  const now = m.deleted()[1];
   await m.press(now, words('made.bin.back'));
   assert.equal(page.runtime.inspect.all[A].design.name, 'Ada');
 });

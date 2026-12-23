@@ -8,7 +8,7 @@ import { cleanDesign } from '../engine/design-check.js';
 import { LOOK_GROUPS } from '../engine/look-groups-data.js';
 import { cleanOwnSkin, writeSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
-import { limbDrawings } from '../engine/ink.js';
+import { limbDrawings } from '../engine/drawings.js';
 
 const read = path => JSON.parse(readFileSync(new URL('../companions/' + path, import.meta.url), 'utf8'));
 const ours = read('index.json').map(id => read(id + '/design.json')).filter(d => d.body.art);

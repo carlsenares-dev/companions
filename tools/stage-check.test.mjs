@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(await readFile(fileURLToPath(url), 'utf8')) });
-const { checkDesign } = await import('../maker/stage-check.js'), { openColoring } = await import('../maker/coloring.js'), { lookFor, squareColor } = await import('../engine/skins.js');
+const { checkDesign } = await import('../maker/stage-check.js'), { openColoring } = await import('../maker/coloring.js'), { lookFor } = await import('../engine/skins.js'), { squareColor } = await import('../engine/drawings.js');
 const { applyPlan } = await import('../engine/plans.js'), { build } = await import('../maker/plans/free.js'), { emptySource, paint } = await import('../maker/source.js'), { encodePng, openSkin } = await import('../maker/skin/index.js'), { TEST_SKINS } = await import('./skin/test-skins.mjs');
 const load = async name => JSON.parse(await readFile(new URL(`../companions/${name}/design.json`, import.meta.url), 'utf8'));
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#ff0000';

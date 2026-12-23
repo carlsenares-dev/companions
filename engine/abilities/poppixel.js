@@ -8,7 +8,7 @@ import { env, wait, animate, lerp, clamp } from '../core.js';
 import { pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import { squareColor } from '../skins.js';
+import { squareColor } from '../drawings.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 

@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './lib/pretend-stage.mjs';                             // (first: it sets up a page without a browser)
 import { buildCompanion, shapesOf } from '../engine/rig.js';
-import { lookFor, evilLook, squareColor, skinsFor } from '../engine/skins.js';
+import { drawingOf, squareColor } from '../engine/drawings.js';
+import { lookFor, evilLook, skinsFor } from '../engine/skins.js';
 import { colorOf, mirror, shift, blit } from '../engine/pixels.js';
 import { coat } from '../engine/abilities/paintover.js';
 import { dyed } from '../engine/abilities/dyed.js';
 import { cleanDesign, cleanInk } from '../engine/design-check.js';
-import { drawingOf, keyShown } from '../engine/ink.js';
+import { keyShown } from '../engine/ink.js';
 import { useClock } from '../engine/clock.js';
 import { openColoring } from '../maker/coloring.js';
 import { skinName } from '../ui/content.js';

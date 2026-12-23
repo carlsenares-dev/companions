@@ -6,10 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchOf } from '../engine/carry.js';
-import { behindShown, limbDrawings } from '../engine/ink.js';
+import { limbDrawings, squareColor } from '../engine/drawings.js';
+import { behindShown } from '../engine/ink.js';
 import { cleanOwnSkin, skinParts, writeSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
-import { lookFor, squareColor } from '../engine/skins.js';
+import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));

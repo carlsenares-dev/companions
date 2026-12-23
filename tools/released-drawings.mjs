@@ -11,7 +11,7 @@
 // The file: { id: [{ "version", "drawings": { key: rows } }, ...] }, the oldest first; keys as in engine/ink.js.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { drawingOf } from '../engine/ink.js';
+import { drawingOf } from '../engine/drawings.js';
 
 const root = new URL('../', import.meta.url), file = new URL('tools/released-drawings.json', root);
 const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));

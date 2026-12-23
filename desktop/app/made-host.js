@@ -64,7 +64,7 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     list: async () => made,
     save: (id, text, on) => inLine(id, async () => ({ ...await ask('made_save', { id, text, on }), text })),   // (the app doesn't send the text back)
     remove: (id, on) => inLine(id, () => ask('made_delete', { id, on })),
-    restore: (id, on) => inLine(id, () => ask('made_restore', { id, on })),
+    restore: (id, on, which) => inLine(id, () => ask('made_restore', { id, on, ...(which != null && { which }) })),
     setOnScreen: (id, on) => inLine(id, async () => {
       try { onScreen(await ask('set_on_screen', { id, on })); } catch (error) {
         if (error?.code === LIST_NOT_SAVED) onScreen(error.now);
@@ -86,8 +86,8 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     drafts: {
       list: async () => ({ ...drafts, problems: draftProblems }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
-      remove: (id, on = null) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on })),   // (null: any that was told)
-      restore: (id, on) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }) })),
+      remove: (id, on = null, used = false) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on, ...(used && { used }) })),   // (null: any that was told)
+      restore: (id, on, which) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }), ...(which != null && { which }) })),
       deleted: () => invoke('draft_deleted'),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },
     },

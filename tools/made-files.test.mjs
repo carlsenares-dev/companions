@@ -404,7 +404,8 @@ test('a host that saves by itself: saved, closed, and why not; nothing waits for
   app.answers.save_as_file = async () => 'saved';
   await save();
   assert.equal(m.said(), words('made.fileSaved'));
-  for (const [code, why] of [['write-failed', 'made.save.no.not-saved'], ['newer', 'made.save.no.newer'], ['not-found', 'made.no.gone'], [undefined, 'made.save.no.not-saved']]) {
+  for (const [code, why] of [['write-failed', 'made.save.no.not-saved'], ['newer', 'made.save.no.newer'], ['not-found', 'made.no.gone'], [undefined, 'made.save.no.not-saved'],
+    ...['no-space', 'no-rights', 'place-gone', 'bad-place'].map(code => [code, `made.save.no.${code}`])]) {
     app.answers.save_as_file = async () => { throw { code }; };
     await quietly(save);
     assert.ok(m.said() === words(why) && m.card(A).textContent.includes(words(why)), String(code));

@@ -74,15 +74,14 @@ Delete the file to start over (the first-start hint shows again).
 
 **What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
 `{ "format": "companion", "version": 1, "design": { ... } }` and whatever the editor keeps with it
-(`src-tauri/src/made.rs`). An id is `my-` and 12 of `a-z0-9`. At most 200 files of at most 256 KiB, and
-16 MiB together. Only native code reads and writes there, and it looks at no more than the format and the
-version: whether a design can be used is for the pages to say.
+(`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
+At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
+no more than the format and the version: whether a design can be used is for the pages to say.
 - There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
   `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
   No page reads those two yet.
 - A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
-  not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days. When such a file
-  lies in `made/deleted/`, a delete of the same id is refused.
+  not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
 - Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
   its id is taken: a save is refused, a delete looks at the file first and then takes it away.
 - Another program can write there while the app runs. A save and a delete look at the file first: if it isn't what
@@ -95,19 +94,49 @@ version: whether a design can be used is for the pages to say.
 - A companion's file without a design is loaded as it is, so it can be deleted and brought back. When a save takes its place,
   it is kept like a damaged one: another program left it there, and the page that saves can't have read it.
 - A deleted one moves to `made/deleted/`, from where Undo brings it back; at start those deleted more
-  than 30 days ago are removed, with their settings (`companion.<id>`, `desktop.clickOpens.<id>`). If its
+  than 30 days ago are removed (below). If its
   file was damaged or taken away while the app ran, the text the app has in memory goes there.
-  Files with other names are never touched.
+  Files with other names are never touched. The time of a file there is when it was deleted: from then on its 30
+  days count, and the settings window can list it (`made_deleted`, below).
+- Every deletion has a file of its own there, `<id>.<number>.json`. The number has 16 digits: the time in ms since 1970,
+  or more, so that it is higher than every number in the folder and every one given since the start, whatever the clock
+  says. No name that is taken is written over. An id keeps the 20 newest that can be brought back; with one more the oldest
+  goes. A file called `<id>.json` there is an older version's: it keeps its name and counts as the oldest of its id.
+- A clock that is wrong once removes nothing: a start that finds a deleted one older than 30 days only notes that, in
+  `too-old.json` beside it (the file's name and time, and what the clock said). It goes at a later start that finds the
+  same at least 7 days after the note. A start that finds it young enough drops the note. One that can't be read, is from a
+  time to come or about a file with another time counts for nothing.
+- The settings of a companion (`companion.<id>`, `desktop.clickOpens.<id>`) go at the start that removes the last of it, when
+  neither its file nor a deleted one is left.
 
 **Drawings somebody still works on** are kept in `made/drafts/`, deleted ones in `made/drafts/deleted/`
-(`src-tauri/src/drafts.rs`, and the folder's rules in `src-tauri/src/kept.rs`), in much the same way: whole files, damaged
-ones aside, a number for each change, 30 days for a deleted one. A draft has the id of its companion. They have limits of
-their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. What another
-program wrote there is told before anything takes its place, and the drawing goes on beside it. A draft with a
-field this version doesn't know is one from a newer version. Their delete can leave out the number it builds on, and
-their Undo has none.
+(`src-tauri/src/drafts.rs`), by the same rules (`src-tauri/src/kept.rs`). A draft has the id of its companion. They have
+limits of their own, 50 drafts of at most 256 KiB, and don't count among the files above. Neither waits for the other. A
+draft with a higher `version`, whatever its format is, or with a field this version doesn't know is one from a newer version:
+it stays where it is, and is there again when the newer app is. A version written as `1.0` is 1. Their delete and their Undo can leave out the
+number they build on.
 
 Known limits of what is kept:
+- An older version of the app that is started again sees only the deleted ones without a number, and treats them by its own
+  rules: one place for each id, and gone at the first start after 30 days.
+- A clock that is wrong twice, the second time at least 7 days further than the first, removes what was deleted before its time.
+- What is left of a save that was cut off goes at the next start when it is only half of it. A whole one stays until the next
+  save in that folder: it doesn't say whose it is, and nobody was told that it was saved.
+- Links somebody makes inside the app's folder are followed.
+- A file that another program changes in the very instant in which the app moves or replaces it can be lost.
+- A drawing deleted as used (`draft_delete` with `used`) isn't kept, also when another window has changed the saved companion
+  in that very moment.
+- What was deleted is listed up to the 50 newest and 4 MiB of text of each of the two folders. What is older isn't
+  shown until something newer is brought back. One can be listed for longer than 30 days while the app goes on running:
+  it can be brought back until the next start removes it.
+- "Save as a file" writes a new file beside the place that was chosen and then renames it. A file that was there loses its
+  rights, tags and other names, and a folder that takes no new file refuses it (`no-rights`), also if the file in it
+  could be written. Cut off by a power cut, `.companions-<number>-<n>.tmp` can stay there.
+- A write to a drive that hangs keeps "Save as a file" busy until the app is started again: a later one to another drive is
+  confirmed in the system's window, but not written.
+- What goes out is what was saved when it was asked for. A change made while the system's window is open isn't in it.
+  If the file was damaged or taken away while the app ran, the text the app has in memory goes out.
+- A window for saving that couldn't be opened looks like one that was closed: the system doesn't say so.
 - An answer means that the file is in place, not that the disk has written its folder down: a power cut
   right after it can undo a change. The file is whole either way, the new one or the old one.
 - While the settings window closes (less than a second, on a slow computer up to three), nothing in it can be changed, and a file dropped
@@ -122,8 +151,6 @@ Known limits of what is kept:
   "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
   then, and the companion is either the old one or the new one.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
-- A deleted drawing that a newer version of the app wrote can be replaced by one with the same id that is deleted
-  later, and goes after its 30 days. (A companion's can't.)
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -180,7 +207,7 @@ Known limits of what is kept:
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
 - **Made companions** come and go while the app runs. The settings window saves, deletes and brings
-  back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on }`), and the answer comes
+  back (`made_save { id, text, on }`, `made_delete { id, on }`, `made_restore { id, on, which }`), and the answer comes
   once the file is in place. Every page starts with the ones there are (`made`: `{ rev, files: [{ id, rev,
   text }] }`) and hears each change (`madeSaved { id, rev, text }`, `madeRemoved { id, rev }`): the settings
   window gets the whole file, the overlays all of it but `source`, which is the editor's, and nothing when the
@@ -194,7 +221,16 @@ Known limits of what is kept:
     usually comes after the answer.
   - `on` is the number of what the page has for it, 0 for a new one. If that isn't the newest any more, the
     save or delete is refused with `changed`: it can't touch a newer one or bring back a deleted one. For an Undo it
-    is the number of the deletion, 0 after a new start, so it never brings back what a later deletion left.
+    is the number of the deletion, 0 after a new start.
+  - `which` names one deletion, for there can be several of an id: its number in the file's name, or `unnumbered` for an
+    older version's. The answer to a delete has it too (`{ id, rev, text: null, which }`). It stays the same after a new
+    start, and as long as the app runs no other deletion gets it. `made_restore` with it brings back exactly that one. Is there none of that name (any
+    more), or was it deleted with another change than `on`, it is refused with `not-found`; is there something under its id
+    now, with `changed`. Without `which` it is the one deleted last, and `on` has to be the newest number of the id.
+  - `made_deleted` lists what can be brought back: `{ all: [{ id, rev, text, at, which }], more }`, the newest first. `at` is when
+    it was deleted (ms since 1970), `rev` and `which` are what `made_restore` takes, and `more` says that there are older ones
+    which weren't looked at. Left out are those whose id is there again, and files of a newer version, damaged ones and
+    ones that can't be read. Nobody hears of it. If the folder can't be read, it is refused (`write-failed`).
   - A refusal is `{ code, message, now }`. `now` is what is kept, as in an answer, where that is known: not
     for an id or a text that can't be used, nor when a newer version's file is there. With `list-not-saved`
     from `made_restore` the companion is back and on screen, only who is on screen couldn't be saved.
@@ -209,9 +245,22 @@ Known limits of what is kept:
     last change is there; pausing and the windows' places never wait.
 - **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
   of them, and nothing about them changes who is on screen or what they look like. The commands are
-  `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: any that was told) and
-  `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
-  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
+  `draft_save { id, text, on }`, `draft_delete { id, on, used }` (without `on`: any that was told) and
+  `draft_restore { id, on, which }` (as `made_restore`, but `on` can be left out), `draft_deleted` (as `made_deleted`), the events
+  `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
+  starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own. `used: true` says that the
+  drawing has just been saved in its companion: with the newest number, and if its file is there as the page knows it, the
+  draft goes for good, and the answer has no `which`. In every other case it is kept or refused like any other.
+- **Save as a file** (`src-tauri/src/save_as.rs`): `save_as_file { id }` puts what is saved under this id into a file of
+  its own, to the letter, where the person says in the system's own window. The page names nothing but the id and never
+  hears of the place. The answer is `"saved"`, or `"closed"` when they chose none, or when such a window is open already:
+  there is one at most. It is refused with a code before the window opens (`bad-id`, `not-found`, `changed`, `newer`,
+  `not-a-companion`, `write-failed`, and `too-many` or `too-much` for one that wasn't loaded for want of room), or after
+  it: `bad-place` (a link, a folder, a device), `no-space`, `no-rights`, `place-gone` (the
+  folder or its disk is gone) and `write-failed` (also for any place in the app's own folder, the one of `settings.json`). What
+  was there before is whole then. The proposed name comes from the thing's own name, without what Windows or macOS don't
+  take (`tools/file-names.json`). While the window is open everything else goes on. Neither closing the settings window nor Quit waits for it, only for a file that is being
+  written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -1438,10 +1487,13 @@ of these once.
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
-- `src-tauri/src/made.rs`: what a person made: its folder, its rules, and the commands (tested, with a table of what
-  each command does with whatever lies there).
-  `src-tauri/src/drafts.rs`: the drawings somebody still works on, and their commands (tested); `src-tauri/src/kept.rs`:
-  their folder, its rules and limits.
+- `src-tauri/src/kept.rs`: a folder of files a person made, and all that can become of one of them. Two use it:
+  `src-tauri/src/made.rs`, the companions, skins and animations: what such a file is, their limits, and the commands
+  (tested, with a table of what each command does with whatever lies there), and `src-tauri/src/drafts.rs`, the drawings
+  somebody still works on, and their commands (tested). What becomes of the deleted ones is tested in
+  `src-tauri/src/deleted_tests.rs`, with a clock of its own.
+- `src-tauri/src/save_as.rs`: a made one saved as a file where the person says: the proposed name, writing it there, and
+  the system's window (all but the window tested).
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
   (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart

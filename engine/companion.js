@@ -490,7 +490,7 @@ function limbPicture(limb, s, now, look, tint) {
   let key = '', canvas = spareLimb;
   if (!moves) {
     key = `${s} ${dpr} ${limb.w} ${limb.n}`;
-    for (const [c, r, tag] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look)}`;
+    for (const [c, r, tag, ink] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look, ink)}`;
     canvas = limbs.get(key);
     if (canvas) { limbs.delete(key); limbs.set(key, canvas); return canvas; }     // (the last one used is the last to go)
     if (limbs.size < LIMBS_KEPT) canvas = document.createElement('canvas');

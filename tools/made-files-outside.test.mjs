@@ -4,7 +4,7 @@ import test from 'node:test';
 import { newRuntime, tabs } from './lib/two-pages.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { file, menuOn } from './lib/menu-on.mjs';
-import { writeMade } from '../engine/made-file.js';
+import { writeDraft, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { fileNameFor } from '../maker/file-name.js';
@@ -304,7 +304,9 @@ test('a drawing consumed by Use it is absent from Recently deleted', async () =>
   assert.deepEqual(await drafts.flush(), []);
   assert.equal((await pending).became, 'kept');
   accepted(await drafts.use(id, work), id);
-  assert.ok(world.drafts.deleted.has(id), 'the host remembers the removal of the draft');
+  assert.deepEqual([world.drafts.files.has(id), world.drafts.deleted.has(id)], [false, false], 'its companion has all of it');
+  // One that a host remembers all the same.
+  world.drafts.deleted.set(id, { text: writeDraft({ source: work.source, name: work.name }), at: world.now, wasOn: false });
   world.restart();
   const reopened = await world.open();
   assert.ok(world.made.files.has(id));
@@ -343,7 +345,7 @@ test('the deleted list brings back paired and standalone drawings after a restar
   accepted(await fresh.drafts.restoreDeleted(single), alone);
   assert.deepEqual(world.made.files, new Map([[pair, original]]));
   assert.deepEqual(world.drafts.files, draftTexts);
-  assert.equal(fresh.isOn(pair), true);
+  assert.equal(fresh.isOn(pair), false);                       // (who was on screen is known only as long as the app runs)
   assert.deepEqual((await fresh.drafts.deleted()).rows, []);
 });
 

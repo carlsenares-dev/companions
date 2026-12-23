@@ -1,6 +1,6 @@
 use crate::{
     cast,
-    made::{self, Change, Made, Refused},
+    made::{self, Change, Gone, Made, Refused},
     overlay::{self, Overlays},
     panel::{self, Panel},
     settings::{Settings, Timing},
@@ -40,6 +40,11 @@ fn name(id: &str, deleted: bool) -> String {
     }
 }
 
+/// Where one that was just deleted lies.
+fn gone_name(gone: &Gone) -> String {
+    format!("deleted/{}.{}.json", gone.id, gone.which.as_ref().unwrap())
+}
+
 struct Folder(PathBuf);
 
 impl Folder {
@@ -65,6 +70,26 @@ impl Folder {
 
     fn open(&self) -> Made {
         Made::open(&self.0, Arc::new(|_| {}))
+    }
+
+    /// A start, after one eight days ago that noted every deleted file: what is too old goes now.
+    fn open_noted(&self) -> Made {
+        let ms = |at: SystemTime| {
+            let since = at.duration_since(SystemTime::UNIX_EPOCH).unwrap();
+            since.as_millis() as u64
+        };
+        let noted = ms(SystemTime::now() - DAY * 8);
+        let mut notes = BTreeMap::new();
+        for entry in fs::read_dir(self.at("deleted")).into_iter().flatten() {
+            let entry = entry.unwrap();
+            let at = ms(entry.metadata().unwrap().modified().unwrap());
+            let name = entry.file_name().into_string().unwrap();
+            notes.insert(name, json!({ "at": at, "noted": noted }));
+        }
+        if !notes.is_empty() {
+            self.write("deleted/too-old.json", json!(notes).to_string());
+        }
+        self.open()
     }
 
     fn write(&self, name: &str, bytes: impl AsRef<[u8]>) {
@@ -313,6 +338,14 @@ impl Model {
         panic!("test exhausted damaged file names");
     }
 
+    /// The name of the one that was deleted last. One without a number is older than all others of its id.
+    fn last_deleted(&self, id: &str) -> Option<String> {
+        let numbered = format!("deleted/{id}.0");
+        let last = self.disk.keys().rfind(|name| name.starts_with(&numbered));
+        last.cloned()
+            .or_else(|| Some(name(id, true)).filter(|old| self.disk.contains_key(old)))
+    }
+
     fn check(&self, folder: &Folder) {
         let actual = folder.snapshot();
         assert_eq!(
@@ -357,7 +390,7 @@ impl Model {
                 }
             }
         }
-        let made = folder.open();
+        let made = folder.open_noted();
         let listed = made.whole();
         let expected = self
             .known
@@ -420,9 +453,9 @@ impl Model {
 
     fn edit(&mut self, parts: &Parts<'_>, id: &str, edit: Edit, stale: bool, mark: usize) {
         let active = name(id, false);
-        let trash = name(id, true);
+        let trash = self.last_deleted(id);
         let live = self.disk.get(&active).cloned();
-        let deleted = self.disk.get(&trash).cloned();
+        let deleted = trash.as_ref().map(|name| self.disk[name].clone());
         let known = self.known.get(id).cloned().unwrap_or_default();
         let before = parts.made.whole().rev;
         let on = match (stale, known.rev) {
@@ -446,11 +479,17 @@ impl Model {
                         saved.id,
                         saved.rev,
                         Some(save.as_ref().unwrap().text().to_owned()),
+                        None,
                     )
                 })
             }
-            Edit::Delete => made::delete(parts, id, on).map(|kept| (kept.id, kept.rev, kept.text)),
-            Edit::Undo => made::restore(parts, id, on).map(|kept| (kept.id, kept.rev, kept.text)),
+            Edit::Delete => made::delete(parts, id, on).map(|gone| {
+                let name = gone_name(&gone);
+                (gone.id, gone.rev, gone.text, Some(name))
+            }),
+            Edit::Undo => {
+                made::restore(parts, id, on).map(|kept| (kept.id, kept.rev, kept.text, None))
+            }
         };
 
         // A stale number and a protected file can each block an edit.
@@ -490,13 +529,7 @@ impl Model {
                 Edit::Delete => live
                     .as_ref()
                     .and_then(|draft| draft.kind.blocked())
-                    .or_else(|| {
-                        if live.is_none() && known.live.is_none() {
-                            Some("not-found")
-                        } else {
-                            deleted.as_ref().and_then(|draft| draft.kind.blocked())
-                        }
-                    }),
+                    .or_else(|| (live.is_none() && known.live.is_none()).then_some("not-found")),
                 Edit::Undo => match &deleted {
                     None => Some("not-found"),
                     Some(draft) if draft.kind == Kind::Damaged => Some("not-a-companion"),
@@ -542,7 +575,7 @@ impl Model {
             return;
         }
 
-        let (answered_id, rev, text) = answer.unwrap();
+        let (answered_id, rev, text, put_at) = answer.unwrap();
         assert_eq!(answered_id, id);
         assert!(
             rev > before && rev <= parts.made.whole().rev,
@@ -579,7 +612,7 @@ impl Model {
                     _ => unreachable!(),
                 };
                 draft.days = 0;
-                self.disk.insert(trash, draft.clone());
+                self.disk.insert(put_at.unwrap(), draft.clone());
                 next.deleted = Some(draft);
                 if self.screen.remove(id) {
                     self.return_to_screen.insert(id.into());
@@ -588,7 +621,7 @@ impl Model {
                 }
             }
             Edit::Undo => {
-                let draft = self.disk.remove(&trash).unwrap();
+                let draft = self.disk.remove(&trash.unwrap()).unwrap();
                 assert_eq!(text.as_deref(), Some(draft.text()));
                 if self.return_to_screen.remove(id) && draft.kind == Kind::Companion {
                     self.screen.insert(id.into());
@@ -1097,7 +1130,7 @@ fn room_edges(limit: usize, code: &str, problem: &str, load: impl Fn(&Folder), e
 
     let gone = made.delete(&target, accepted.rev, |_| {}).unwrap();
     let mut deleted = filled;
-    deleted.insert(name(&target, true), Some(edge.as_bytes().to_vec()));
+    deleted.insert(gone_name(&gone), Some(edge.as_bytes().to_vec()));
     same_files(&folder, &deleted);
     let other = made.save(&spill, &edge, 0, |_| {}).unwrap();
     deleted.insert(name(&spill, false), Some(edge.as_bytes().to_vec()));
@@ -1126,7 +1159,7 @@ fn room_edges(limit: usize, code: &str, problem: &str, load: impl Fn(&Folder), e
     let gone = reopened.delete(&spill, 0, |_| {}).unwrap();
     assert_eq!(gone.text, None);
     assert_eq!(
-        fs::read(folder.at(&name(&spill, true))).unwrap(),
+        fs::read(folder.at(&gone_name(&gone))).unwrap(),
         COMPANION.as_bytes()
     );
     assert!(!folder.at(&name(&spill, false)).exists());
@@ -1195,8 +1228,8 @@ fn total_edge_counts_replacement_bytes_and_undo_needs_room() {
 }
 
 #[test]
-fn delete_checks_both_places_even_when_it_would_use_the_text_in_memory() {
-    // Delete must protect the archived bytes whether it moves a file or writes from memory.
+fn a_delete_leaves_what_it_does_not_know_among_the_deleted_also_when_it_uses_the_text_in_memory() {
+    // Whether it moves a file or writes from memory.
     let active = [Some(COMPANION), None, Some("{broken")];
     let protected = [LATER, UNKNOWN, &sized(FILE + 1)];
     for live in active {
@@ -1211,15 +1244,14 @@ fn delete_checks_both_places_even_when_it_would_use_the_text_in_memory() {
                 None => fs::remove_file(folder.at(&path)).unwrap(),
             }
             folder.write(&name(&id, true), trash);
-            let before = folder.snapshot();
-            let error = no(made.delete(&id, saved.rev, quiet), "newer");
-            assert!(error.get("now").is_none());
-            assert_eq!(made.now(&id).rev, saved.rev);
-            same_files(&folder, &before);
-            // Clearing the obstruction lets Delete recover the draft from memory.
-            fs::remove_file(folder.at(&name(&id, true))).unwrap();
             let removed = made.delete(&id, saved.rev, |_| {}).unwrap();
             assert!(removed.rev > saved.rev);
+            let files = folder.snapshot();
+            assert_eq!(files[&name(&id, true)].as_deref(), Some(trash.as_bytes()));
+            assert_eq!(
+                files[&gone_name(&removed)].as_deref(),
+                Some(COMPANION.as_bytes())
+            );
             let back = made.restore(&id, removed.rev, |_| {}).unwrap();
             assert_eq!(back.text.as_deref(), Some(COMPANION));
             check_restart(&folder, &id, COMPANION);
@@ -1249,14 +1281,21 @@ fn a_file_that_can_be_opened_only_after_permissions_change_is_left_in_place() {
             eprintln!("file permission check requires an unprivileged test process");
             return;
         }
-        no(made.delete(&id, saved.rev, quiet), "write-failed");
-        if !deleted {
+        if deleted {
+            // One among the deleted is in nobody's way.
+            let gone = made.delete(&id, saved.rev, |_| {}).unwrap();
+            drop(held);
+            let mut expected = before;
+            let whole = expected.remove(&name(&id, false)).unwrap();
+            expected.insert(gone_name(&gone), whole);
+            same_files(&folder, &expected);
+        } else {
+            no(made.delete(&id, saved.rev, quiet), "write-failed");
             no(made.save(&id, ANIMATION, saved.rev, quiet), "write-failed");
+            drop(held);
+            same_files(&folder, &before);
         }
-        drop(held);
-        same_files(&folder, &before);
     }
-    check_restart(&folder, &id, COMPANION);
 }
 
 #[test]
@@ -1289,13 +1328,13 @@ fn old_deleted_files_purge_by_their_envelope_and_a_fresh_delete_resets_age() {
     let active = id(cases.len() * 2);
     folder.write(&name(&active, false), COMPANION);
     folder.age(&name(&active, false), 60);
-    let made = folder.open();
+    let made = folder.open_noted();
     expected.insert(name(&active, false), Some(COMPANION.as_bytes().to_vec()));
     same_files(&folder, &expected);
     let gone = made.delete(&active, made.now(&active).rev, |_| {}).unwrap();
     assert!(gone.text.is_none());
     expected.remove(&name(&active, false));
-    expected.insert(name(&active, true), Some(COMPANION.as_bytes().to_vec()));
+    expected.insert(gone_name(&gone), Some(COMPANION.as_bytes().to_vec()));
     drop(made);
     let reopened = folder.open();
     same_files(&folder, &expected);
@@ -1325,7 +1364,7 @@ fn beyond_count_only_known_and_damaged_entries_can_be_deleted() {
             let gone = made.delete(&id, 0, |_| {}).unwrap();
             assert!(gone.text.is_none());
             expected.remove(&name(&id, false));
-            expected.insert(name(&id, true), Some(text.as_bytes().to_vec()));
+            expected.insert(gone_name(&gone), Some(text.as_bytes().to_vec()));
         }
         same_files(&folder, &expected);
     }
@@ -1378,7 +1417,7 @@ fn external_text_is_announced_before_a_retry_can_replace_or_delete_it() {
             let gone = made.delete(&id, rev, |_| {}).unwrap();
             assert!(gone.rev > rev);
             assert_eq!(
-                fs::read(folder.at(&name(&id, true))).unwrap(),
+                fs::read(folder.at(&gone_name(&gone))).unwrap(),
                 SKIN.as_bytes()
             );
             assert!(!folder.at(&name(&id, false)).exists());
@@ -1570,11 +1609,11 @@ fn a_skin_in_deleted_cannot_return_to_a_companions_place_on_screen() {
     let saved = made::save(&parts, &id, COMPANION, 0).unwrap();
     panel::switch(&parts, &id, true).unwrap();
     let gone = made::delete(&parts, &id, saved.rev).unwrap();
-    folder.write(&name(&id, true), SKIN);
+    folder.write(&gone_name(&gone), SKIN);
     let mut expected = folder.snapshot();
     if let Ok(back) = made::restore(&parts, &id, gone.rev) {
         assert_eq!(back.text.as_deref(), Some(SKIN));
-        let exact = expected.remove(&name(&id, true)).unwrap();
+        let exact = expected.remove(&gone_name(&gone)).unwrap();
         expected.insert(name(&id, false), exact);
         check_restart(&folder, &id, SKIN);
     }

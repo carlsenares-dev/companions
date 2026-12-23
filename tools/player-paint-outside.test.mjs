@@ -6,7 +6,8 @@ import { checkPlayer, readKept, readMade, writeMade } from '../engine/made-file.
 import { cleanPlay } from '../engine/own-file.js';
 import { applyPlan } from '../engine/plans.js';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
-import { lookFor, skinsFor, squareColor } from '../engine/skins.js';
+import { squareColor } from '../engine/drawings.js';
+import { lookFor, skinsFor } from '../engine/skins.js';
 import { encodePng, openSkin, reopenSkin } from '../maker/skin/index.js';
 import { normalize, readSkin } from '../maker/skin/read.js';
 import { TEST_SKINS } from './skin/test-skins.mjs';

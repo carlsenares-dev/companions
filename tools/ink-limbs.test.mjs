@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
 import { armOf } from '../engine/arms.js';
 import { partsOn } from '../engine/careful.js';
-import { drawingOf, limbDrawings } from '../engine/ink.js';
+import { drawingOf, limbDrawings } from '../engine/drawings.js';
 import { cleanDesign, cleanInk } from '../engine/design-check.js';
 import { lookFor } from '../engine/skins.js';
 import { colorOf } from '../engine/pixels.js';

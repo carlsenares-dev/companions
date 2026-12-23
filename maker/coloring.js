@@ -25,7 +25,7 @@
 //
 // drawings() → [{ key, on, ink, state, group }], every drawing the companion has, the front first:
 //   key         as in a skin's file: "front", "side", "front.shy", "side@10x6", ... and what is drawn beside the body: "arm",
-//               "legSide", "tail.sit", "behind.flap.0", ... (limbDrawings in engine/ink.js)
+//               "legSide", "tail.sit", "behind.flap.0", ... (limbDrawings in engine/drawings.js)
 //   on          its rows of letters, "." for an empty square
 //   ink         the paint on it, a grid of the same size: a letter of worn().ink.colors, or "." for a square with its own
 //               color. null for plain colors
@@ -573,7 +573,7 @@ function figureOf(design, from) {
   return { from: own ? from : undefined, today, figures, about, drawn, ours: oursIn(design, body, own ? from : undefined) };
 }
 
-// What is drawn beside the body (limbDrawings in ink.js), by families: a limb as the front shows it, the same one from the
+// What is drawn beside the body (limbDrawings in drawings.js), by families: a limb as the front shows it, the same one from the
 // side, and as a look draws it. Within one, paint goes from drawing to drawing as it does on the body, each called by the
 // key it would have there. The other arm is a front of its own, for the arm at the side can be either one.
 const OTHER = 'front.R';

@@ -24,7 +24,7 @@ import { MADE_MOVES, MADE_DEFAULTS } from './made-moves.js';
 import { cleanName, isMadeId } from './made-name.js';
 import { isPicture, roundMs } from './play-pictures.js';
 import { armOf, armsKind, eachArm, fitsArm } from './arms.js';
-import { drawingOf } from './ink.js';
+import { drawingOf } from './drawings.js';
 import { SEEN } from './clickable.js';
 import { lookFor } from './skins.js';
 

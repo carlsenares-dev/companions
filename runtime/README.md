@@ -291,7 +291,9 @@ it, but a save under such an id builds on that deletion, and this is how the pag
   that is still the newest, else refused with `changed`. So nothing goes over, or goes away, that the page
   hasn't seen: the host looks at what is really there first, and tells of it as a change if somebody else wrote it.
 - `restore(id, on)`: `on` is the `rev` of the deletion that is undone, 0 for one from before the host started
-  counting. There is no default for it: with a later deletion since, it is `changed`.
+  counting. There is no default for it: with a later deletion since, it is `changed`. A host that keeps more than one
+  deleted file of an id gives each row of `deleted()` a `which`, a text that means something only to itself, and gets it
+  back as `restore(id, on, which)`: then that one comes back, with `on` its own `rev`, whatever was deleted after it.
 - Each is fulfilled with its change. A refusal is `{ code, message, now }`: `now` is the change that is
   kept, whenever the host knows it (always with `changed` and `list-not-saved`), and the page takes it by the
   rule above.
@@ -308,9 +310,11 @@ it, but a save under such an id builds on that deletion, and this is how the pag
   one in it (when no answer comes within 2 seconds, or `more` is true, it takes a new id). Without `deleted` the menu has no list of deleted ones.
 - `keepsDeleted`, if deleted ones go for good after a while: how many days they are kept. The menu says so.
 - One that was deleted before the page was loaded comes back with `restore(id, rev)` alone. Whether it was on screen then,
-  only the host can know: one that does puts it there itself, and tells of that as always.
+  only the host can know: one that does puts it there itself, and tells of that as always. (The desktop app knows it until it's
+  started again, the preview not at all.)
 - `saveFile(id)`, if the host can save a file for the person itself: it asks where, writes exactly the text it keeps, and
-  answers `saved` or `closed` (the person didn't choose a place), or refuses with a code. Nothing waits for it, since its
+  answers `saved` or `closed` (the person didn't choose a place), or refuses with a code: `not-found`, `newer`, and with words
+  of their own `no-space`, `no-rights`, `place-gone` and `bad-place`. Nothing waits for it, since its
   window can stay open for long. Without it the page makes a download of the same text.
 
 A host answers every request, and the page sets no timers. Numbers hold for one life of a page and are
@@ -346,7 +350,7 @@ shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, 
 when it's gone. Nothing is ever saved on a number whose text wasn't read: such a file is `locked`, like one that a newer
 version wrote, except that a damaged one is made whole again by its next change. Only when the text says that it is of
 another kind, readable or not, what was there isn't shown any more.
-For `maker/companions.js` there are `save(id, text, on)`, `remove(id, on)` (without `on`: the newest this page knows) and `restore(id, on)`, which
+For `maker/companions.js` there are `save(id, text, on)`, `remove(id, on)` (without `on`: the newest this page knows) and `restore(id, on, which)`, which
 ask the host, take its answer and resolve to its `rev` once the runtime follows, and `put(id, design)` (shown, not kept yet).
 A file whose design is shown already changes
 nothing, and one that can't be used costs the others nothing. It puts nobody on screen: at a start the host does
@@ -358,6 +362,10 @@ Known limits of the preview, when it is open in two tabs:
 - When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
 - A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
 
+Another one, in one tab too: it keeps one deleted file of an id. Of two drawings for the same companion that were discarded one after
+the other, only the last can come back. (What this tab took away itself, its own Undo brings back from the tab's copy, as long as
+that is open: `maker/README.md`.)
+
 **Drawings somebody still works on.** `host.drafts` has the same functions once more for these files
 (`writeDraft` and `readDraft` in `engine/made-file.js`), without `setOnScreen`: a draft is never on screen and
 changes no companion. Its id is that of the companion it's for. `maker/drafts.js` uses it; a runtime never
@@ -366,9 +374,10 @@ does. What is different:
 - `remove(id, on)`: with `on`, only if that is still the newest, else refused with `changed`. Without it any goes that was
   told: what somebody else wrote meanwhile is told first, and refused with `changed`, too. `restore(id)` without
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
-  it), else it's refused with `changed`.
-- `deleted()` is the same. A drawing that was used is among them, since "Use it" takes its draft away: the menu leaves out
-  one whose companion looks just like it.
+  it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
+  else deleted since.
+- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion of it), so the host doesn't keep it.
+- `deleted()` is the same. The menu leaves out one whose companion looks just like it.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host

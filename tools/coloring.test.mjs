@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lightness } from '../engine/color.js';
 import { PAINT_LETTERS, cleanDesign } from '../engine/design-check.js';
-import { drawingOf } from '../engine/ink.js';
+import { drawingOf, squareColor } from '../engine/drawings.js';
 import { cleanOwnSkin, skinParts, writeSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
-import { SKINS, lookFor, skinsFor, squareColor } from '../engine/skins.js';
+import { SKINS, lookFor, skinsFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
 
 const frozen = value => { if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); } return value; };

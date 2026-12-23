@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LOOK_GROUPS } from '../engine/look-groups-data.js';
-import { drawingOf } from '../engine/ink.js';
+import { drawingOf } from '../engine/drawings.js';
 import { grouped, watcher } from './look-groups.mjs';
 
 // What a row of drawings, each with how long it shows (ms), is noted as.

@@ -17,7 +17,7 @@ import { dyed } from '../engine/abilities/dyed.js';
 import { disguise } from '../engine/abilities/nobodyatall.js';
 import { puppet } from '../engine/abilities/cerberuscall.js';
 import { lookIn, seasonOf, turnTo, winterOf } from '../engine/abilities/seasons.js';
-import { drawingOf } from '../engine/ink.js';
+import { drawingOf } from '../engine/drawings.js';
 import { liesOn } from '../engine/look-over.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
 import { choicesOf, evilLook, lookFor, skinsFor } from '../engine/skins.js';

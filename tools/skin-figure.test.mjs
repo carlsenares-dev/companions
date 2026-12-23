@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { atRest } from '../engine/at-rest.js';
-import { drawingOf } from '../engine/ink.js';
+import { drawingOf } from '../engine/drawings.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
 import { colorThings, createFigures, inkOf, thingAt } from '../maker/editor/figure.js';
