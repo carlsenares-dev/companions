@@ -391,4 +391,6 @@ jobs:
       - name: Compile and test
         run: |
           read -ra words <<< "$WORDS"; [ "$WORDS" = all ] && words=()
+          # (One that asks the real system is left out otherwise. Named alone it runs, and what it prints is shown.)
+          [[ "$WORDS" =~ ^live_[a-z0-9_]+$ ]] && words+=(--ignored --nocapture)
           cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib -- "${words[@]}"
