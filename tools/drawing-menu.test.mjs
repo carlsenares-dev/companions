@@ -61,7 +61,7 @@ function start(t, own = {}) {
     tell(answer) { for (const fn of listeners) fn(answer.id, answer); },
     words: theirs => menu.notices(theirs).map(({ text }) => text),
     async open(id = 'my-1') { await menu.openDraft(id); log.length = 0; },
-    did: () => log.splice(0), others: () => options.others(),
+    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action),
   };
 }
 
@@ -168,6 +168,16 @@ test('the editor gets the colors of the companions on screen, by their names, wi
   assert.deepEqual(colors(), own, 'one that tries on another color for a moment');
   m.worn['my-1'].skin = 'gold';
   assert.deepEqual(colors(), colorsOf(designs.bit, lookFor(designs.bit, 'gold')), 'in the skin that was chosen');
+});
+
+test('the editor hears whether the companion plays with the pointer: its own switch, and off for one that is none yet', async t => {
+  const m = start(t);
+  await m.open();
+  assert.equal(m.isOn('pointer'), false, 'as it is at first');
+  m.worn['my-1'].does = { pointer: true };
+  assert.equal(m.isOn('pointer'), true);
+  await m.menu.draw();
+  assert.equal(m.isOn('pointer'), false);
 });
 
 test('strokes that are kept do not have the menu drawn again', async t => {

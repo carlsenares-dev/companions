@@ -8,7 +8,7 @@
 //     "colors": { letter: "#rrggbb" },
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
-//     "picks": { "walk", "hop", "sleep", "attack": name, "travel", "idle", "no": [names] } }   only what a person chose
+//     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "travel", "idle", "no": [names] } }   only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
 //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
 //              or missing (nothing is known of it), "head": { "cols": [c, c], "top": r } or missing }
@@ -149,7 +149,8 @@ function addedOf(part, json, art, colors) {
   return got && there[part](got) ? { how: 'added', ...got } : null;
 }
 
-const ONE = ['walk', 'hop', 'sleep', 'attack'], SOME = ['travel', 'idle'];
+// The places in "moves" that have one move, and those that have several.
+export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'];
 export const mayPick = (as, name) => (as === 'no' ? NAMES.actions.includes(name) : typeof name === 'string' && Object.hasOwn(MADE_MOVES, name) && MADE_MOVES[name].as.includes(as));
 export function picksOf(json) {
   const picks = {};

@@ -38,13 +38,13 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     return entry.window;
   }
   // Has a person's hand do something in the settings window (app/by-hand.js), and returns what its page says about it.
-  // A control that isn't there yet gets a few seconds to come, as a person would wait to see it.
+  // A control that isn't there yet, or can't be used yet, gets a few seconds, as a person would wait for it.
   async function byHand(command) {
     const what = `the settings window: ${command.do} ${command.on ?? command.into ?? ''}`.trim(), end = now() + 5000;
     for (;;) {
       const { entry } = await ask(what, command, from => running().log.find(e => e.kind === 'settings_did' && e.does === command.do, from), 20000);
       if (entry.done) return entry;
-      if (!entry.why.startsWith('there is no ') || now() > end) throw new Error(`${what}: ${entry.why}`);
+      if (!/^there is no | is switched off/.test(entry.why) || now() > end) throw new Error(`${what}: ${entry.why}`);
       await sleep(200);
     }
   }

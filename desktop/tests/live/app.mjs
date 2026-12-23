@@ -47,7 +47,7 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     // Several at once are done one right after the other.
     command: (...what) => fs.appendFileSync(commands, what.map(one => JSON.stringify(one) + '\n').join('')),
     settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,
-    // The companions somebody made whose files are there: [{ id, name, looks }, or { id, problem }].
+    // The companions somebody made whose files are there (cast.mjs).
     made: () => madeIn(path.join(config, 'made')),
     // Until it's taken back the app can save no companion: something is where it writes their files first (TEMPORARY
     // in src-tauri/src/made.rs).

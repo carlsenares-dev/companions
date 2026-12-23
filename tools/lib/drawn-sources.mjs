@@ -58,8 +58,10 @@ export function anySource(seed) {
   for (const as of ['travel', 'idle']) if (chance(0.3)) picks[as] = [...new Set(Array.from({ length: whole(0, 5) }, () => one(names(as))))];
   if (chance(0.2)) picks.no = [one(ACTIONS).id];
   const kind = one(KINDS), faces = chance(0.12);
-  return cleanSource({ plan: 'free', by: 1, kind, ...(kind === 'floats' && { height: whole(1, 12) }), ...(chance(0.15) && { firm: true }), ...(faces && { faces: 'right' }), colors, front: view(),
-    ...(!faces && { side: one([{ from: 'front' }, { from: 'front' }, { from: 'plain' }, { from: 'drawn', ...view() }]) }), picks });
+  const source = { plan: 'free', by: 1, kind, ...(kind === 'floats' && { height: whole(1, 12) }), ...(chance(0.15) && { firm: true }), ...(faces && { faces: 'right' }), colors, front: view(),
+    ...(!faces && { side: one([{ from: 'front' }, { from: 'front' }, { from: 'plain' }, { from: 'drawn', ...view() }]) }), picks };
+  if (chance(0.3)) picks.pointer = one(names('pointer'));
+  return cleanSource(source);
 }
 
 const byChance = seed => {

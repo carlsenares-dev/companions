@@ -13,7 +13,7 @@ const abilities = files.filter(f => path.dirname(f) === 'abilities');
 
 // These read a drawing's letters and draw none of its squares.
 const PLACES = {
-  usbparts: 'looks for where a letter is', snowdrift: 'how high each column is', snowcurl: 'how high each column is', firepounce: 'where its top is', twinkle: 'which row is the widest',
+  usbparts: 'looks for where a letter is', snowdrift: 'how high each column is', snowcurl: 'how high each column is', firepounce: 'where its top is', foxparts: 'where frost lies on the world', twinkle: 'which row is the widest',
   manetoss: 'where the mane is; its sparks have the mane\'s general colors',
 };
 

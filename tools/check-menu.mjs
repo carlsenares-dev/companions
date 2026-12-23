@@ -41,7 +41,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   work: { file: '/tools/webkit/menu-work.js', checks: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', checks: 45 },
   made: { file: '/tools/webkit/menu-made.js', checks: 61, page: `${PREVIEW}?lang=en` },
-  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 66, page: `${PREVIEW}?lang=en` },
+  drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },
 };
 const chosen = positionals.length ? positionals : Object.keys(SCRIPTS);

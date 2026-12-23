@@ -1,6 +1,6 @@
 // What a person says about the companion: what kind of body it has, what is known of its eyes, mouth, arms, legs and what
 // dangles (a row each, one of them open), and whether it squashes. While its side is looked at, where that comes from.
-// Before a side somebody colored is thrown away, it says so and asks.
+// Before a side somebody colored is thrown away, it says so and asks. It stands in the tab "Body" (tabs.js).
 import { labeledSwitch, seg } from '../../ui/dom.js';
 import { KINDS } from '../source.js';
 import { button, h, icon, redraw } from './kit.js';
@@ -8,9 +8,7 @@ import { READY } from './marks.js';
 
 // on: { kind(kind), firm(on), faces(on), side(from), yes(), no(), and for the rows known(part), aim(what), ready(kind), tint(),
 //       none(), find(), mirror() }
-export function createPanel(parent, { t, on }) {
-  const el = h('section', { class: 'card ed-about', 'aria-label': t('about') });
-  parent.append(el);
+export function createPanel(el, { t, on }) {
   let last = null;
   const question = () => h('div', { class: 'note', role: 'alert' }, h('p', {}, t('sideGoes')), h('div', { class: 'note-does' },
     h('button', { type: 'button', class: 'btn', 'data-focus': 'side:go', onclick: on.yes }, t('sideGo')),
@@ -56,11 +54,10 @@ export function createPanel(parent, { t, on }) {
   const switched = (name, isOn, text, sub, does) => h('div', { class: 'ed-switch' }, labeledSwitch({ on: isOn, text: h('span', {}, text, h('small', {}, sub)), onToggle: does, focus: `about:${name}` }));
   const same = (a, b) => ['kind', 'firm', 'faces'].every(key => a.source[key] === b.source[key]) && a.source.side?.from === b.source.side?.from && ['view', 'asks'].every(key => a[key] === b[key]) && JSON.stringify(a.rows) === JSON.stringify(b.rows);
   return {
-    // rows: see row(). asks: whether it's asking if the side somebody colored may go. hidden: something else has its place.
+    // rows: see row(). asks: whether it's asking if the side somebody colored may go.
     show(next) {
       const was = last;
       last = next;
-      el.hidden = !!next.hidden;
       if (was && same(was, next)) return;
       draw();
       if (next.asks && !was?.asks) el.querySelector('[data-focus="side:keep"]')?.focus();

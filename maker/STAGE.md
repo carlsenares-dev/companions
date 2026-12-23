@@ -36,7 +36,9 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 - It's played as soon as that design has been drawn, at once when it's there already (a change that was taken back before it was built makes no new design).
 - Only the last one counts. The one before it is answered `replaced`; one whose design never gets there, because a newer one came, `drop()` was called or it was refused or failed, is answered `dropped`.
 - The tour waits for it and goes on afterwards. It's played with less motion set in the system too, because somebody asked for it.
-- `key` is a key of Show me, or `hop`: once up and down on the spot. One that is in the air just then comes down first.
+- `key` is a key of Show me, or `hop`: once up and down on the spot, with its own hop if it has one. A leap goes a little to the side: on the spot it would look like the plain hop. One that is in the air just then comes down first.
+- `near` shows how it walks: along the floor, to the end that is farther away. From a shelf it comes down first.
+- `pointer` plays with the person's own pointer while that is over the frame, which the editor's end tells it by itself. Until it comes, and when it's gone again, there is one of the stage's own (`arrow.js`), across from the companion and over its head, and it's gone when the move is over. Otherwise the companion hears of no pointer in here.
 - Undo and Redo are to play nothing. In the editor `plays` in `editor/work.js` has the move and the step it's for, set by the action itself and gone after both: `firm` is an example.
 
 ## Files
@@ -61,6 +63,7 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 | `wear` | `hat`, `skin` | `shown` | the design has been drawn without an error |
 | `ground` | `look` | `refused`, `failed` | as above |
 | `blink` | | | it shuts its eyes once, long enough to be seen |
+| `pointer` | `at`: `[x, y]` in the frame's CSS pixels, `null` when it's gone | | where the person's pointer is over the frame; a finger is none |
 | `tour`, `rest` | `on` | `playing`, `played` | a move began or ended; the answer to a `play` |
 | | | `again` | load it again: it's on a screen with other pixels now |
 

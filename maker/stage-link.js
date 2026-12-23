@@ -12,6 +12,7 @@
 //                                  Only the last move that was asked for counts
 //   stage.wear({ hat, skin })
 //   stage.blink()                  it shuts its eyes once, now, long enough to be seen
+// Where a pointer is over the frame it says by itself: a companion that plays with one takes that.
 //   stage.ground('light' | 'dark' | 'checkered')
 //   stage.tour(on)                 the tour that repeats; without it, it plays unless the system asks for less motion
 //   stage.rest(on)                 covered by something, or in the background: nothing is drawn, and of the designs
@@ -214,6 +215,15 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     answer({ played: false, reason: 'dropped' });
   }
 
+  // ---------- the pointer ----------
+  // (The frame takes no part in clicks and doesn't hear of a pointer over it. A finger isn't one: it's gone when it lets go.)
+  function points({ pointerType, clientX, clientY }) {
+    if (pointerType === 'touch' || !frame) return;
+    const { left, top, width, height } = frame.getBoundingClientRect(), at = [clientX - left, clientY - top];
+    if (at[0] >= 0 && at[1] >= 0 && at[0] < width && at[1] < height) keep('pointer', { at }); else leaves();
+  }
+  function leaves() { if (kept.get('pointer')?.at) keep('pointer', { at: null }); }
+
   // ---------- whether it lives ----------
   function rested() {
     if (gone) return;
@@ -248,6 +258,8 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     if (now !== seen) { seen = now; rested(); }
   });
   addEventListener('message', heard);
+  parent.addEventListener('pointermove', points);
+  parent.addEventListener('pointerleave', leaves);
   document.addEventListener('visibilitychange', rested);
   const watching = setInterval(watch, WATCH);
   load(null);
@@ -264,6 +276,8 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       gone = true;
       clearInterval(watching);
       removeEventListener('message', heard);
+      parent.removeEventListener('pointermove', points);
+      parent.removeEventListener('pointerleave', leaves);
       document.removeEventListener('visibilitychange', rested);
       seeing.disconnect();
       unload();

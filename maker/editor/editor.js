@@ -1,7 +1,7 @@
 // The editor in which somebody makes a companion: a grid with its tools and colors, and beside it the companion
 // already moving. It stands in an element or a ShadowRoot, is made once and keeps itself up to date.
 //
-//   const editor = createEditor(root, { source, name, check, onChange, onDone, onBack, tr, nonce })
+//   const editor = createEditor(root, { source, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
 //   editor.kept(value)              what a later try of the host came to, for the newest step: as onChange's promise gives it
@@ -11,6 +11,7 @@
 //
 // source: a drawing to go on with (maker/source.js); without one it first asks what it will be.
 // check(design): the check the preview and "Use it" go through (maker/stage-check.js).
+// isOn(action): whether the companion's own switch for an action (engine/catalog.js) is on. Without it nothing is said about them.
 // onChange(source, name): after every step. A promise it gives says when the draft is kept ("Draft kept"). With false it
 //     isn't, with null there is nothing to say, and when it fails it isn't either, with the error's words. Without a
 //     promise nothing is said.
@@ -20,34 +21,38 @@
 // onBack(): the way out. The draft is the host's.
 //
 // The screen is screen.js, the same for every editor. Here is what a drawing of one's own has besides: the first question, what the
-// grid shows of it with its marks, a selection and the size, the line over the grid, and what is known of its eyes, arms, legs ...
+// grid shows of it with its marks, a selection and the size, the line over the grid, and beside it the card with its two tabs: what is
+// known of its body, and its animations to pick.
 // work.js has the drawing and every action. now() and destroy() end what is open like any action does, and keep it.
 import { seg } from '../../ui/dom.js';
 import { cleanName } from '../../engine/made-file.js';
 import { build } from '../plans/free.js';
 import { partIn, viewOf } from '../source.js';
+import { createAnimations } from './animations.js';
 import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { canBeFound, kindOf } from './marks.js';
+import { momentsOf } from './moves.js';
 import { createPanel } from './panel.js';
 import { createScreen } from './screen.js';
 import { createSizing } from './sizing.js';
 import { createStart } from './start.js';
+import { createTabs } from './tabs.js';
 import { colorAt, colorsIn } from './tools.js';
 import { known, noteAt, problem } from './words.js';
 import { createWork } from './work.js';
 
-const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null };
+const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', size: null }, TABS = { body: 'eyes-bead', moves: 'walk' };
 
-export function createEditor(root, { source = null, name = '', check, others = () => [], clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createEditor(root, { source = null, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
-  let work = null, parts = null, start = null;                 // work and parts: once there is a drawing
+  let work = null, parts = null, start = null, gone = false;   // work and parts: once there is a drawing
   let begun = { source: null, name: cleanName(name) }, asked = false;   // until then; whether it was asked what it will be
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
     onStep: about => onChange(about.source, about.name), onUse: (design, { source, name }) => onDone({ design, source, name }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
-    draw, line: options, beside: words, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
+    draw, line: options, beside: words, holds: on => parts.animations.wait(on), describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
     grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
     escape, keys }), { element: el, body } = screen;
 
@@ -60,16 +65,18 @@ export function createEditor(root, { source = null, name = '', check, others = (
     if (isNew()) work.end();                                   // (a name that is being typed is a step)
     if (!isNew()) { work.undo(); return; }
     const { source: { kind }, name: called } = now();
-    screen.stop();
-    work = parts = said = line = null; covered = true;
+    parts.animations.destroy(); screen.stop();
+    el.classList.remove('ed-animated');
+    work = parts = said = line = built = null; covered = true;
     begun = { source: null, name: called };
     ask(kind); start.focus(); screen.showBar();
   }
 
   function begin(first) {
-    work = createWork({ source: first, name: begun.name }, { kept: screen.tell, changed: screen.changed, release: screen.release, clipboard });
+    work = createWork({ source: first, name: begun.name }, { kept: screen.tell, changed: screen.changed, release: screen.release, clipboard, built: resultOf });
     parts = screen.begin(work);
-    Object.assign(parts, { panel: createPanel(parts.beside, { t, on: work }), sizing: createSizing(parts.grid.over, { t, on: work }) });
+    const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
+    Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
     screen.changed(); screen.focus();
   }
 
@@ -84,16 +91,28 @@ export function createEditor(root, { source = null, name = '', check, others = (
     else if (design) covered = parts.preview.show(design, about);
     else covered = parts.preview.hold(t(problem(resultOf(about))));   // (until there has been one that moves, what is missing stands in its place)
     if (design && about === work.eyed() && about !== blinked) { blinked = about; parts.preview.blink(about); }
-    const plays = work.plays();
-    if (design && about === plays?.about && plays !== played) { played = plays; parts.preview.play(plays.key, about); }
+  }
+  // What somebody picked plays once, as soon as what was made of this is there (at once when it is already). When it doesn't, the
+  // line under it says why, until something else is done. The pick stays.
+  let played = null, unplayed = null;                          // the last one that was asked for; { plays, why } of one that didn't play
+  const WHY = { room: 'noRoom', nothing: 'notNow', partner: 'notNow', unknown: 'notNow' };
+  async function plays(about) {
+    const next = work.plays();
+    if (!next || next === played || next.about !== about) return;
+    played = next; unplayed = null;
+    const { reason } = await parts.preview.play(next.key, about);
+    if (gone || !work || next !== work.plays() || !WHY[reason]) return;
+    unplayed = { plays: next, why: WHY[reason] };
+    words();
   }
   // One sentence, where it belongs. Something wrong comes first.
-  let said = null, line = null, blinked = null, played = null; // a text's key; what the line was drawn for; the step it blinked for; the move it was asked for last
+  let said = null, line = null, blinked = null;                // a text's key; what the line was drawn for; the step it blinked for
   // As long as nothing is known of its eyes there is one thing to do about it. (Or they can't shut: then that is said.)
   const eyesOf = about => viewOf(about.source, 'front').eyes, unseen = about => eyesOf(about).how === 'auto' && !eyesOf(about).boxes.length;
   function words() {
     const about = now();
-    if (isEmpty(about)) said = null; else if (screen.shown() === about) said = screen.fault() === about ? 'fault' : covered ? null : problem(resultOf(about)) ?? (unseen(about) ? 'cantBlink' : resultOf(about).notes.includes('eyes-open') ? 'note.eyes-open' : null);
+    if (screen.shown() === about) plays(about);
+    if (isEmpty(about)) said = null; else if (screen.shown() === about) said = screen.fault() === about ? 'fault' : covered ? null : problem(resultOf(about)) ?? (unplayed && unplayed.plays === work.plays() && unplayed.plays.about === about ? unplayed.why : null) ?? (unseen(about) ? 'cantBlink' : resultOf(about).notes.includes('eyes-open') ? 'note.eyes-open' : null);
     // (Buttons only while it's the front that is colored: that is where its eyes are.)
     const { view, aim } = work.state(), next = `${said} ${view} ${aim}`;
     if (next !== line) {
@@ -126,9 +145,26 @@ export function createEditor(root, { source = null, name = '', check, others = (
     const { view } = work.state(), { source } = now();
     return t('at', { c: square[0] + 1, r: square[1] + 1, color: colorName(t, colorAt(source, view, square) ?? (view === 'side' ? source.colors[work.madeSide()?.art[square[1]]?.[square[0]]] : null)) });
   }
+  // The card beside the grid, with the tab that is open. The color chooser has its place while a color is open.
   function panel() {
-    const { view, question } = work.state();
-    parts.panel.show({ source: now().source, view, rows: rows(), hidden: !!work.open('color'), asks: question?.about === 'side' });
+    const { view, question, tab } = work.state(), hidden = !!work.open('color');
+    parts.tabs.show(tab, hidden);
+    el.classList.toggle('ed-animated', tab === 'moves');
+    parts.panel.show({ source: now().source, view, rows: rows(), asks: question?.about === 'side' });
+    animations(tab === 'moves' && !hidden);
+  }
+  // Its animations. What it does now is read from what the build step made: until that is there, the rows stay as they were.
+  let built = null;                                            // { rows, design } of the newest one that has been built
+  function animations(open) {
+    const about = now(), result = results.get(about), { moment, message } = work.state();
+    if (open && (result || !built)) built = { rows: momentsOf(about.source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null };
+    parts.animations.show({ rows: open ? built.rows : null, open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
+  }
+  // To where somebody adds the arms or legs a move needs.
+  function needs(part) {
+    work.needs(part);
+    const head = parts.tabs.places.body.querySelector(`[data-focus="known:${part}"]`);
+    head?.focus(); head?.scrollIntoView({ block: 'nearest' });
   }
   // What is known of its eyes, mouth, arms, legs and what dangles, once there is something to know it of.
   function rows() {
@@ -167,8 +203,8 @@ export function createEditor(root, { source = null, name = '', check, others = (
   // ---------- keys ----------
   // The innermost thing first.
   function escape() {
-    const { question, message, about, aim, mark } = work.state();
-    if (question || (message && !aim)) work.no(); else if (aim) work.aim(aim); else if (mark) work.hold(null); else if (about) work.known(about); else if (work.selected()) work.unselect(); else return false;
+    const { question, message, about, aim, mark, tab, moment } = work.state();
+    if (question || (message && !aim)) work.no(); else if (aim) work.aim(aim); else if (mark) work.hold(null); else if (about) work.known(about); else if (work.selected()) work.unselect(); else if (tab === 'moves' && moment) work.moment(moment); else return false;
     return true;
   }
   function keys(e, key, command) {
@@ -185,6 +221,6 @@ export function createEditor(root, { source = null, name = '', check, others = (
     now() { work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
     using: screen.using, kept: screen.kept,
     focus() { if (start) start.focus(); else screen.focus(); },
-    destroy() { screen.destroy(); start?.destroy(); },
+    destroy() { screen.destroy(); gone = true; parts?.animations.destroy(); start?.destroy(); },
   };
 }

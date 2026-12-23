@@ -62,7 +62,7 @@
 import { cleanName } from '../../engine/made-file.js';
 import { COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS, NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
-import { LARGEST, PAINT_LETTERS, partIn, same } from '../../engine/made-source.js';
+import { LARGEST, ONE, PAINT_LETTERS, partIn, same, SOME } from '../../engine/made-source.js';
 import { armOf, armsInView, eachArm, nearColumn, rowOfArm } from '../../engine/arms.js';
 import { partsOn, pickLines } from '../../engine/careful.js';
 import { buildCompanion } from '../../engine/rig.js';
@@ -850,8 +850,8 @@ function shapesOf({ art, side, legs }, firm) {
 // The moves for its kind of body, with what a person picked over them.
 function movesOf({ picks, firm }, body, kind, notes) {
   const moves = structuredClone(MADE_DEFAULTS[kind]), works = id => Object.entries(MADE_MOVES[id].needs || {}).every(([need, wanted]) => NEEDS[need](wanted, body));
-  for (const as of ['walk', 'hop', 'sleep', 'attack']) if (picks[as]) { if (works(picks[as])) moves[as] = picks[as]; else notes.add(`pick-${as}`); }
-  for (const as of ['travel', 'idle']) if (picks[as]) {
+  for (const as of ONE) if (picks[as]) { if (works(picks[as])) moves[as] = picks[as]; else notes.add(`pick-${as}`); }
+  for (const as of SOME) if (picks[as]) {
     const fit = picks[as].filter(works);
     if (fit.length < picks[as].length) notes.add(`pick-${as}`);
     if (fit.length || !picks[as].length) moves[as] = fit;

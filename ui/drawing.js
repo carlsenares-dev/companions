@@ -6,6 +6,7 @@
 // once and nobody else touches them. Every way out goes through leave(), which ends what is open and has it kept. What is
 // answered after that only changes the lists, and says what failed or went on as another one: it opens no page and moves
 // no focus.
+import { can } from '../engine/catalog.js';
 import { newMadeId } from '../engine/made-file.js';
 import { makeCompanion } from '../engine/companion.js';
 import { lookFor } from '../engine/skins.js';
@@ -14,6 +15,8 @@ import { afterPaint, h, icon, note } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
 import { colorsOf } from './swatches.js';
+
+const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
 
 // ctx: { drafts (maker/drafts.js), open(root, options) (createEditor), check (maker/stage-check.js), build (maker/plans/free.js),
 //   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
@@ -114,6 +117,7 @@ export function createDrawingMenu(ctx) {
     visit = v;
     ctx.opened(v.el);
     try { v.editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, others: () => onScreen(v.id), clipboard,
+      isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action),
       onChange: (now, called) => { v.last = { source: now, name: called }; return drafts.keep(v.id, now, called).then(inBar); },
       onDone: about => during(use(v, about)),
       onBack: () => { if (visit === v) goBack(v); } }); } catch (error) {

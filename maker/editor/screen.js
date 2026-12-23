@@ -31,6 +31,7 @@
 //   describe(square), grid   what canvas.js asks for, and what it tells of besides coloring: arrow, confirm, tap ...
 //   locked()                 why nothing can be colored now, in words, or null
 //   hat(on)                  the preview's hat was put on or taken off
+//   holds(on)                a press on the grid begins, or no pointer is held there any more (may be left out)
 //   escape()                 what Escape is for when nothing is open to be taken back: true when it did something
 //   keys(e, key, command)    a key of its own: true when it was one
 //
@@ -52,7 +53,7 @@ import { TIPS } from './tools.js';
 const MIRROR = 'M', HINTS = { fill: 'fillHow', picker: 'pickHow' };
 const NAME = 24, SLOW = 1500;                                  // letters of a name; ms until it says that it's still keeping (a host may wait for a pause before it does)
 
-export function createScreen(root, { t, nonce, check, others, onBack, tools, ...its }) {
+export function createScreen(root, { t, nonce, check, others, onBack, tools, holds = () => {}, ...its }) {
   const host = root.nodeType === 1 ? root : root.host, inMenu = !!host?.closest?.('.companion-settings') && root.nodeType === 1;
   // On its own it brings what it has in common with the menu: its styles, and its colors unless they are there already.
   const el = h('div', { class: 'companion-editor', tabindex: '-1' }), outer = inMenu ? el : h('div', { class: 'companion-settings' }, el);
@@ -71,8 +72,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, ...
     work = next;
     const goOn = more => { if (more) parts.grid.hold(more.squares, more.color); };
     const grid = createGrid(middle, { describe: its.describe, on: {
-      down(place, grip, alt) { el.classList.add('ed-drawing'); goOn(work.down(place, grip, alt)); }, move: places => goOn(work.move(places)), up: work.up, cancel: work.takeBack, leave: work.leave,
-      free() { el.classList.remove('ed-drawing'); plan(); },
+      down(place, grip, alt) { el.classList.add('ed-drawing'); holds(true); goOn(work.down(place, grip, alt)); }, move: places => goOn(work.move(places)), up: work.up, cancel: work.takeBack, leave: work.leave,
+      free() { el.classList.remove('ed-drawing'); holds(false); plan(); },
       pick: work.pick, press: work.press, settle: work.end, locked: work.locked, ...its.grid } });
     const preview = createPreview(beside, { t, check, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat } });
     parts = { rail, top, grid, preview, beside, palette: createPalette(colors, { t, on: { choose: work.choose, open: work.chooser, add: () => work.chooser(work.colors().chosen, true) } }) };
@@ -81,7 +82,9 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, ...
   function stop() {
     cancelAnimationFrame(frame); clearTimeout(timer);
     parts?.grid.destroy(); parts?.preview.destroy();
-    work = parts = shown = fault = null; frame = timer = 0;
+    // (A host may close it while it's told of a step. What made that step then still finds the work, which does nothing any more.)
+    if (!gone) work = parts = null;
+    shown = fault = null; frame = timer = 0;
     body.replaceChildren();
   }
 

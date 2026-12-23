@@ -134,8 +134,9 @@ function look(root) {
     for (const { node: at, seen, isText } of things) if (isText && node.contains(at)) for (const r of seen) if (!rows.some(row => r.top < row.bottom && r.bottom > row.top)) rows.push(r);
     return rows.length;
   };
-  // (An unfinished one says so under its name, and has no picture when it's from a newer version.)
-  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button)', 2], ['.foe', 4], ['.unready:not(.locked) button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
+  // (An unfinished one says so under its name, and has no picture when it's from a newer version. What a drawing can begin
+  // with is a card with a name and a sentence under it, both as long as they are: two lines each.)
+  for (const [which, most] of [[TITLES, 1], [TABS, 1], ['button:not(.foe, .unready button, .ed-kind, .ed-from)', 2], ['.foe, .ed-kind, .ed-from', 4], ['.unready:not(.locked) button', 3], ['.unready.locked button', 5]]) for (const node of root.querySelectorAll(which)) {
     const lines = node.getClientRects().length ? linesOf(node) : 0;
     if (lines > most) add('lines', plain(node.textContent), `takes ${lines} lines, not ${most}`);
   }

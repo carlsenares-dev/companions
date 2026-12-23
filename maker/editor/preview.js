@@ -8,7 +8,8 @@
 //                                  an earlier one doesn't count any more, and what moves goes on
 //   preview.blink(about)           it blinks once, as soon as what was made of this is there
 //   preview.play(key, about)       it plays that move once, as soon as what was made of this is there: a Show me key, or 'hop',
-//                                  once on the spot. Only the last one counts, and wait() and a newer drawing drop it
+//                                  once on the spot. Only the last one counts, and wait() and a newer drawing drop it.
+//                                  Resolves to { played, reason } (../stage-link.js)
 //   preview.say(text, buttons)     what stands under it, with buttons if there are any
 //   preview.kind(kind)    preview.destroy()
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
@@ -40,8 +41,9 @@ export function createPreview(parent, { t, check, dark = false, on }) {
   async function play(key, design) {
     const mine = asked = { key };
     buttons();
-    await stage.play(key, { design });
+    const answer = await stage.play(key, { design });
     if (asked === mine) { asked = null; buttons(); }
+    return answer;
   }
   function buttons() {
     const move = (name, key, text) => button({ name: name === 'fly' ? 'travel' : name, label: text, text, focus: `play:${name}`, on: asked?.key === key,
@@ -81,7 +83,7 @@ export function createPreview(parent, { t, check, dark = false, on }) {
     wait() { stay(); },
     kind(next) { if (kind !== next) { kind = next; buttons(); } },
     blink(about) { for (const [n, of] of abouts) if (of === about) blinks = n; },
-    play(key, about) { if (abouts.get(last.n) === about) play(key, last.n); },
+    async play(key, about) { return abouts.get(last.n) === about ? play(key, last.n) : { played: false, reason: 'dropped' }; },
     say(text, ...more) { redraw(words, text && h('span', {}, text), ...more); words.hidden = !text; },
     destroy: () => stage.destroy(),
   };

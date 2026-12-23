@@ -70,6 +70,7 @@ const DO = {
   yes: work => work.yes(), no: work => work.no(),
   known: work => work.known('eyes'), aim: work => work.aim('frame', 'eyes'), tap: work => work.tap([1, 0]), hold: work => work.hold(null), ready: work => { work.known('eyes'); work.ready('dot'); }, tint: work => work.tint(),
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
+  tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),
@@ -78,7 +79,7 @@ const OUTSIDE = {
 // All there is to see of it, but for the thing that is open now.
 const seen = ({ work, steps }) => {
   const { question, ...state } = work.state();
-  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm,
+  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm, picks: work.now().source.picks, plays: work.plays()?.key,
     ...state, question: question && { ...question, does: undefined }, selected: work.selected(), colors: work.colors(), steps: steps.map(({ source, name }) => [rows(source), name]) };
 };
 
@@ -347,6 +348,21 @@ test('a click on an eye takes it, but not when the press ends beside it', () => 
   }
   work.aim('eye', 'eyes'); work.tap([2, 2], [2, 2]);
   assert.equal(String(work.now().source.front.eyes.boxes), '2,2,2,2,5,2,5,2');
+});
+
+test('the line its hat sits on is let go of as soon as something is colored, with the pointer or with the keys', () => {
+  for (const [called, begin] of Object.entries({ 'a stroke': work => work.down(at(6, 6)), 'a fill': work => { work.tool('fill'); work.down(at(6, 6)); }, 'the space bar': work => { if (!work.confirm([6, 6])) work.press([6, 6]); } })) {
+    let shown = null;
+    const work = createWork({ source: WALKER }, { changed: () => { shown = work.state().mark; } });
+    work.hat(true); work.down(at(3, 0), { id: 'head', way: null }); work.move([at(3, 1)]); work.up();
+    assert.equal(shown, 'head', `${called}: it was moved, and the arrows go on with it`);
+    begin(work);
+    assert.deepEqual([shown, work.state().mark], [null, null], `${called}: it doesn't look taken any more, and isn't`);
+    const { head } = work.now().source.front;
+    work.up();
+    assert.equal(work.nudge([0, 1]), false, called);
+    assert.deepEqual(work.now().source.front.head, head, called);
+  }
 });
 
 test('without the column its hat\'s line stands on, the line goes on beside it, and nothing is asked', () => {

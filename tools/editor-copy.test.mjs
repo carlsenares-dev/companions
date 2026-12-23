@@ -122,6 +122,38 @@ test('Escape takes back what was pasted, and Undo too, also where it changed not
   }
 });
 
+test('Undo takes back what floats, not the stroke before it, also where putting it down would change nothing', () => {
+  for (const [copies, from, to, where] of [[true, at(3, 4), at(3, 5), at(4, 4)], [false, at(4, 0), at(5, 1), at(7, 1)]]) {   // blue over blue, and squares that are empty
+    const { work } = open();
+    work.press([0, 7]);
+    const before = work.now();
+    select(work, from, to); press(work, copies, from, where); work.up();
+    assert.deepEqual([work.isOpen(), work.can().undo], [true, true]);
+    work.undo();
+    assert.deepEqual([work.now() === before, work.isOpen(), String(work.selected())], [true, false, [...from, ...to].map(Math.floor).join()]);
+    work.undo();
+    assert.deepEqual(rows(work), FRONT, 'the next one takes back the stroke');
+  }
+});
+
+test('a piece larger than the drawing goes only where there is room for its colors, and it says so', () => {
+  const color = n => `#${(0x102030 + n * 0x010203).toString(16)}`, colored = (source, squares, from) => squares.reduce((of, square, i) => paint(of, 'front', [square], color(from + i)), source);
+  // 54 colors at the top and at the bottom. In the piece one color that is seen when it's pasted, and ten that are beside the drawing then.
+  const full = colored(emptySource('noLegs', 16, 16), Array.from({ length: 54 }, (_, i) => [i % 16, i < 48 ? Math.floor(i / 16) : 15]), 0);
+  const wide = colored(emptySource('noLegs', 20, 10), [[2, 5], ...Array.from({ length: 10 }, (_, r) => [1, r])], 100), clipboard = { piece: null };
+  const large = open(wide, clipboard).work, { work } = open(full, clipboard);
+  select(large, at(0, 0), at(19, 9)); large.copy(); work.paste();
+  const piece = () => work.picture().art.slice(3, 15).flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r + 3]])));
+  assert.deepEqual([piece(), work.state().message], [[[0, 8]], null]);
+  work.nudge([1, 0]);
+  assert.deepEqual([piece(), work.state().message, work.isOpen()], [[[0, 8]], { at: 'top', key: 'tooManyPasted' }, true], 'it stays where all of it fits');
+  work.nudge([0, 1]);
+  assert.deepEqual([piece(), work.state().message], [[[0, 9]], null], 'and goes everywhere else');
+  const { art } = work.picture();
+  work.end();
+  assert.deepEqual([work.now().source.front.art, work.state().message], [art, null]);
+});
+
 test('nothing colored there: it says so, and what was copied before stays', () => {
   const { work, clipboard } = open();
   select(work, at(1, 1), at(2, 2)); work.copy();
@@ -132,10 +164,33 @@ test('nothing colored there: it says so, and what was copied before stays', () =
   assert.equal(clipboard.piece, piece);
 });
 
+test('empty squares that were dragged somewhere are still nothing to copy, and what they lie over there stays', () => {
+  for (const [called, copies] of Object.entries({ Copy: work => work.copy(), Cut: work => work.copy(true), 'a drag with Alt'(work) { press(work, true, at(1, 1), at(4, 3)); work.up(); work.end(); } })) {
+    const { work, steps, clipboard } = open();
+    select(work, at(6, 1), at(7, 2)); press(work, false, at(6, 1), at(1, 1)); work.up();
+    assert.equal(String(work.selected()), '1,1,2,2', called);
+    copies(work);
+    assert.deepEqual([work.state().message?.key, clipboard.piece, steps.length, rows(work)], ['nothingThere', null, 0, FRONT], called);
+  }
+});
+
+const colorOf = n => `#0000${(n + 16).toString(16)}`;
+// As many colors as that, a square of each.
+const colored = many => { let source = emptySource('noLegs', 8, 8); for (let i = 0; i < many; i++) source = paint(source, 'front', [[i % 8, Math.floor(i / 8)]], colorOf(i)); return source; };
+test('once a paste brought the last color there is room for, the one in the hand is no longer changed into another new one', () => {
+  const clipboard = { piece: null }, one = open(START, clipboard).work, { work } = open(colored(PAINT_LETTERS.length - 1), clipboard), NEW = '#00ff00';
+  select(one, at(1, 1), at(1, 1)); one.copy();
+  work.choose(NEW); work.paste(); work.nudge([6, 6]); work.end();   // (to the one square that is empty)
+  assert.equal(new Set(work.now().source.front.art.join('')).size, PAINT_LETTERS.length);
+  work.chooser(NEW);
+  assert.deepEqual([work.open('color'), work.state().message], [null, { at: 'colors', key: 'tooMany' }]);
+  // One that is in the drawing can be changed as before.
+  work.chooser(colorOf(0)); work.mix(NEW); work.end();
+  assert.ok(work.now().source.front.art[0][0] !== '.' && Object.values(work.now().source.colors).includes(NEW));
+});
+
 test('more colors than a drawing can have are refused in words, and nothing floats', () => {
-  const clipboard = { piece: null }, colors = n => `#0000${(n + 16).toString(16)}`;
-  let full = emptySource('noLegs', 8, 8);
-  for (let i = 0; i < PAINT_LETTERS.length; i++) full = paint(full, 'front', [[i % 8, Math.floor(i / 8)]], colors(i));
+  const clipboard = { piece: null }, full = colored(PAINT_LETTERS.length);
   const one = open(START, clipboard).work, { work } = open(full, clipboard);
   select(one, at(1, 1), at(2, 2)); one.copy(); work.paste();
   assert.deepEqual([work.isOpen(), work.state().message.key, work.now().source === full], [false, 'tooManyPasted', true]);

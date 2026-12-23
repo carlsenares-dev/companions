@@ -24,7 +24,7 @@ import { target, chase, calm, eyesOn } from '../pointer.js';
 import { drawTurned } from './weapons.js';
 import { free, beside, sameSurface } from './company.js';
 import { cellPoint } from './heads.js';
-import { mouthOf, inFront } from './anybody.js';
+import { mouthOf, inFront, ownLookOf } from './anybody.js';
 import { sitDown, standUp } from './sitdown.js';
 import { onFeet, strike } from './catposes.js';
 import { wag } from './wag.js';
@@ -41,8 +41,8 @@ const NUDGE = 5;                 // its pixels the pointer moves to throw the ba
 // The ball, its bottom middle at (0, 0): 4 wide, a gold band around it.
 export const BALL = ['.hr.', 'hrrr', 'yyyy', '.dd.'].flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 2, r - 4, { r: '#E5383B', h: '#FF7A70', y: '#FFC93C', d: '#B3242D' }[ch]]])));
 
-// Whether it has the dog's drawings (a mouth in each, sitting, a bow).
-const isDog = me => Object.hasOwn(me.design.body, 'mouths');
+// Whether it has the dog's drawings (sitting, a bow, a mouth in each). A mouth alone says nothing: a painted one can have that.
+const isDog = me => ownLookOf(me, 'bow') !== null;
 
 // Its mouth on screen, in the look it has on: its side view's "mouths", or that look's own.
 const mouth = me => {
