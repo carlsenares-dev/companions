@@ -11,11 +11,13 @@
 //   withHeads(play, figure, head)                  → the play with that in every picture that says nothing about it
 //   retimed(play, { design, floats, as, set })     → { play, less }: its numbers after its pictures or its moment changed, or
 //                                                    { play: null, less: [], why }: it can't be for that moment
+//   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
 //   figure   the companion as it stands (standingFigure in engine/standing.js), from that view. null: no beginnings
 //   design   the one the figure was made of, and `view` the one it was made for: which square lies over which is asked of
 //            the rig. From the side it faces right, and what is made from it is mirrored for the other way
-//   floats   whether it's one that hovers: then it flies, else it walks. For flying the view it flies in is the right one
+//   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
+//            it flies in is the right one
 //
 //   hop      idle                down, up into the air and down again
 //   breathe  idle, sleep, fly    two pictures, the second a row lower
@@ -44,6 +46,7 @@
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
 import { laidFlat, mainOf, squareOf, underLimb } from '../engine/at-rest.js';
+import { walks } from '../engine/catalog.js';
 import { toLab } from '../engine/color.js';
 import { LARGEST } from '../engine/made-source.js';
 import { roundMs as roundOfSteps } from '../engine/play-pictures.js';
@@ -60,7 +63,7 @@ const WAYS = {
   step: { as: ['walk'], make: step },
   still: { as: MOMENTS, make: still },
 };
-const has = (as, floats) => (as === 'walk' ? !floats : as !== 'fly' || floats);
+export const hasMoment = (as, design, floats) => (as === 'walk' ? !floats && walks(design) : as !== 'fly' || floats);
 
 export const beginnings = (figure, { design, view, floats = false } = {}) => Object.keys(WAYS).flatMap(id => {
   const as = WAYS[id].as.filter(as => begin(id, figure, { design, view, floats, as }));
@@ -68,8 +71,8 @@ export const beginnings = (figure, { design, view, floats = false } = {}) => Obj
 });
 
 export function begin(id, figure, { design, view, floats = false, as } = {}) {
-  const way = Object.hasOwn(WAYS, id) ? WAYS[id] : null, moment = as ?? way?.as.find(one => has(one, floats));
-  if (!figure || !way?.as.includes(moment) || !has(moment, floats)) return null;
+  const way = Object.hasOwn(WAYS, id) ? WAYS[id] : null, moment = as ?? way?.as.find(one => hasMoment(one, design, floats));
+  if (!figure || !way?.as.includes(moment) || !hasMoment(moment, design, floats)) return null;
   const it = laidOut(figure, design, view);
   if (!it || it.squares.size < LEAST) return null;
   // Each way gives its pictures with the most movement first, then with less.
@@ -330,11 +333,11 @@ function numberOf(as, pictures, back) {
 // when one round alone is longer than the moment may take, all in proportion. less: what was made smaller, also "ms".
 // Walking and flying want two pictures: a single one is there twice.
 // play is null where its pictures can't be used for that moment, and why says what is in the way: "kind" (a walk for one
-// that floats, flying for one that doesn't) or "size" (they don't go with its main drawing: flying they have to be exactly
+// that never walks, flying for one that doesn't float) or "size" (they don't go with its main drawing: flying they have to be exactly
 // as large, so a hop, which needs room above it, can't fly).
 export function retimed(play, { design, floats = false, as = play.as, set = [] }) {
   const { times, stride, hit, pictures: given, ...rest } = play, { back } = play, most = MOST[as] ?? Infinity, less = [];
-  const why = !has(as, floats) ? 'kind' : !goesWith(mainOf(design, play.view), given[0].art, as) ? 'size' : null;
+  const why = !hasMoment(as, design, floats) ? 'kind' : !goesWith(mainOf(design, play.view), given[0].art, as) ? 'size' : null;
   if (why) return { play: null, less, why };
   let pictures = PAIRED.includes(as) && given.length === 1 ? [given[0], given[0]] : given;
   const long = roundMs(pictures, back);

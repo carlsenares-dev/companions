@@ -47,8 +47,9 @@ function pretend(at) {
 let resting = false;
 const show = createShow({ canvas, view, scenery, pretend, tell, check: checkDesign });
 const DOES = {
-  design: ({ design, text }) => show.show(design, text),
+  design: ({ design, text, begins }) => show.show(design, text, begins),
   play: ({ key, call }) => show.play(String(key), call),
+  loop: ({ id, design, call, picture }) => show.loop(id, design, call, picture),
   wear: ({ hat, skin }) => show.wear({ hat, skin }),
   blink: () => show.blink(),
   pointer: ({ at }) => show.pointer(at && { x: at[0] * unit, y: at[1] * unit }),

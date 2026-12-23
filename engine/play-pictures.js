@@ -41,7 +41,7 @@ export const playOf = (me, name) => me.design.plays?.find(play => play.as === 'i
 
 // ---------- which picture shows ----------
 // The numbers of the pictures of one round, one after the other.
-const roundOf = ({ steps, back }) => { const there = steps.map((_, i) => i); return back ? [...there, ...there.slice(1, -1).reverse()] : there; };
+export const roundOf = ({ steps, back }) => { const there = steps.map((_, i) => i); return back ? [...there, ...there.slice(1, -1).reverse()] : there; };
 export const roundMs = play => roundOf(play).reduce((ms, i) => ms + play.steps[i][1], 0);
 // The number of the picture that shows `ms` after it began; it repeats.
 export function pictureAt(play, ms) {

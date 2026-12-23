@@ -96,8 +96,13 @@ class Element extends Target {
   #take(nodes) { return nodes.map(one => { const node = typeof one === 'object' ? one : new Text(String(one)); if (node.parentNode) leave(node); node.parentNode = this; return node; }); }
   append(...nodes) { this.childNodes.push(...this.#take(nodes)); }
   prepend(...nodes) { this.childNodes.unshift(...this.#take(nodes)); }
+  insertBefore(node, before) { const [one] = this.#take([node]); this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, one); return one; }
   replaceChildren(...nodes) { for (const one of [...this.childNodes]) leave(one); this.append(...nodes); }
   remove() { if (this.parentNode) leave(this); }
+  isEqualNode(other) {
+    if (other?.nodeType !== 1 || other.tag !== this.tag || other.attributes.size !== this.attributes.size || other.childNodes.length !== this.childNodes.length) return false;
+    return [...this.attributes].every(([key, value]) => other.attributes.get(key) === value) && this.childNodes.every((one, i) => (one.nodeType === 1 ? one.isEqualNode(other.childNodes[i]) : other.childNodes[i].nodeType === 3 && one.textContent === other.childNodes[i].textContent));
+  }
   contains(node) { for (let up = node; up; up = up.parentNode) if (up === this) return true; return false; }
   matches(selector) { return fits(this, selector); }
   closest(selector) { for (let up = this; up?.nodeType === 1; up = up.parentNode) if (fits(up, selector)) return up; return null; }

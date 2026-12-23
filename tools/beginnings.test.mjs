@@ -341,6 +341,16 @@ test('a hat goes along with its head: in a hop, a breath, and in one larger or s
   assert.deepEqual(withHeads({ ...play, pictures: [{ ...play.pictures[0], head: own }, play.pictures[1]] }, figure, headOn(figure, design, 'front')).pictures[0].head, own);
 });
 
+test('one of ours that never walks has no beginning for a walk, and none of its animations can become one', () => {
+  for (const view of VIEWS) {
+    const { all, begin: of, of: about } = oursIn('corner', view), hop = of('hop');
+    assert.ok(all.length && all.every(({ as }) => !as.includes('walk') && !as.includes('fly')), view);
+    assert.equal(of('still', 'walk'), null);
+    assert.deepEqual(retimed(hop, { ...about, as: 'walk' }), { play: null, less: [], why: 'kind' });
+  }
+  assert.ok(oursIn('bit').begin('still', 'walk'), 'one that walks has one');
+});
+
 test('a hat goes along as high as they hop, whoever it is: a flat head too, and one all in one color', () => {
   const one = art => stood(body(art, { eyes: { style: 'none', at: [] }, head: { cols: [1, 3], top: 0 } }), 'front', false);
   for (const it of [...ours.flatMap(({ id }) => VIEWS.map(view => oursIn(id, view))), one(Array(8).fill('KKKKK'))]) {

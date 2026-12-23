@@ -485,6 +485,8 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
 // WebKit, where another process does the drawing. Not those whose colors change all the time (a moving skin, a tint):
 // they would push out all the others.
 const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas');
+// (When what was drawn is lost, these are empty, and everybody would be without arms: ui/portrait.js.)
+export const forgetLimbs = () => limbs.clear();
 function limbPicture(limb, s, now, look, tint) {
   const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
   let key = '', canvas = spareLimb;

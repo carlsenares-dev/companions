@@ -802,7 +802,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
-      if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
+      if (!on) {
+        const saved = kept.has(id);
+        dropKept(id);
+        if (!all[id] && (saved || known.has(id))) return;    // (not here to take off, or not yet: what comes stays off)
+      }
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
       }

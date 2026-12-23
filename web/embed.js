@@ -543,7 +543,8 @@ function install() {
       const { runtime } = need(), on = new Set(runtime.inspect.cast.map(me => me.design.id));
       return runtime.catalog().map(c => ({ ...c, onScreen: on.has(c.id) }));
     },
-    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: false }),
+    // (A few come in files of their own, as when they go on screen. More take less in the one with every design.)
+    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: ids?.length < 9 }),
     groups() {
       const groups = [...new Set(api.designs().map(d => d.group))];
       return groups.sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));

@@ -10,6 +10,7 @@ import { t } from './strings.js';
 import { levelName, SCREEN_LEVELS, inListOrder } from './content.js';
 import { h, icon, note, seg, balance } from './dom.js';
 import { readLook, saveLook, applyTheme } from './theme.js';
+import { whenLost } from './lost.js';
 import { sprite, picture } from './portrait.js';
 import { createRoster } from './roster.js';
 import { companionPage } from './companion-page.js';
@@ -498,13 +499,13 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     if (!alive) return;
     maker?.destroy();
     alive = false;
-    off(); offDestroy(); offDrops?.(); mine?.destroy();
+    off(); offDestroy(); offDrops?.(); unheard(); mine?.destroy();
     undo.destroy();
     resized.disconnect();
     removeStyles();
     container.remove();
   }
-  const offDestroy = runtime.on('destroy', destroy);
+  const offDestroy = runtime.on('destroy', destroy), unheard = whenLost(queue);
   render();
   return {
     show: () => { container.hidden = false; requestAnimationFrame(fit); },

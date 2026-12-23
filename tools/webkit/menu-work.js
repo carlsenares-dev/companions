@@ -12,7 +12,8 @@ async function part(name, run) {
 
 let reads = 0;
 const { getImageData } = CanvasRenderingContext2D.prototype;
-CanvasRenderingContext2D.prototype.getImageData = function (...area) { reads++; return getImageData.apply(this, area); };
+// (Not a single pixel: that is how ui/lost.js looks whether what was drawn is still there.)
+CanvasRenderingContext2D.prototype.getImageData = function (...area) { if (area[2] * area[3] > 1) reads++; return getImageData.apply(this, area); };
 const list = one('.list'), entries = () => all('.list .row, .list .tile');
 // What doing this takes: { read, made: the companions whose entries are other elements afterwards }. The pictures
 // that come into view are drawn a moment later, so it waits until nothing is read any more.

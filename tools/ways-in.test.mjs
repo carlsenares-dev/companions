@@ -10,6 +10,8 @@ import { companionName, groupOf, inListOrder } from '../ui/content.js';
 import { STRINGS } from '../ui/strings.js';
 import { copyOf } from '../maker/copy.js';
 import { createCrop } from '../maker/editor/crop.js';
+import { EDITOR_CSS } from '../maker/editor/styles.js';
+import { WAYS_CSS } from '../maker/editor/ways-styles.js';
 import { canCopy, createFromCompanion, lostWords, NOT_COPIED } from '../maker/editor/from-companion.js';
 import { createFromPicture, sourceOf } from '../maker/editor/from-picture.js';
 import { textsWith } from '../maker/editor/kit.js';
@@ -572,4 +574,13 @@ test('with the keys the arrows move the frame, and with Shift they change its si
   assert.equal(told.at(-1), null, 'as large as the picture it’s none');
   crop.show([10, 10, 20, 20]);
   assert.equal(frame.style.left, '2.5%');
+});
+
+// Both can be on the page at once. (One name for the page with a picture and for the small pictures of an animation squeezed
+// that page.) What only holds in some sizes is indented there, and may change what the other one says.
+test('no name has a rule of its own in the styles of these pages and in those of the editor', () => {
+  const named = css => new Set(css.replace(/\/\*[^]*?\*\//g, '').split('\n').filter(line => line.startsWith('.')).flatMap(line => line.split('{')[0].split(',')).flatMap(one => one.trim().match(/^\.companion-editor \.(ed-[\w-]+)$/)?.[1] ?? []));
+  const ways = named(WAYS_CSS), editor = named(EDITOR_CSS);
+  assert.ok(ways.size > 20 && editor.size > 60, `${ways.size} and ${editor.size}`);
+  assert.deepEqual([...ways].filter(name => editor.has(name)), []);
 });
