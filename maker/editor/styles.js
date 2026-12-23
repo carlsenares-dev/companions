@@ -513,9 +513,10 @@ const rules = String.raw`
 }
 /* the preview, and under it the line with the views, stay on top when the whole grid fits below them */
 @container editor (max-width: 699px) and (min-height: 640px) {
-  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
+  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + var(--ctl) + 24px); }
   & .ed-preview { position: sticky; top: -10px; z-index: 3; }
   & .ed-top { position: sticky; top: calc(var(--over) - 10px); z-index: 2; margin: -10px -12px; padding: 10px 12px; background: var(--page); }
+  &.ed-skin .ed-body { scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
 }
 `;
 export const EDITOR_CSS = rules.replace(/&/g, '.companion-editor');
