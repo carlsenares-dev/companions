@@ -25,8 +25,8 @@ import { standsInIt } from './moves.js';
 
 const OUT = 300, DOWN = 260;                             // how long it takes to hold it out, and to put it down (ms)
 
-// `ball`: ball.js. idle(): how long nobody has touched the computer. hint(): whether "Throw it!" may be said.
-export function createOffers({ kind, ball, cast, idle, hint }) {
+// `ball`: ball.js. idle(): how long nobody has touched the computer, resting(): how long the person hasn't worked. hint(): whether "Throw it!" may be said.
+export function createOffers({ kind, ball, cast, idle, resting = () => Infinity, hint }) {
   const own = kind.offers, size = kind.ball.size, there = kind.noticing.there;
   let frame = 0, at = 0, field = null, snowfall = null;
   const asked = new WeakMap();                           // a companion -> the frame in which it last asked whether there is something: it rests
@@ -82,7 +82,7 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
   function firstOne(p) {
     if (idle() >= there) { ready = null; return; }       // (nobody there to throw it: when they are back)
     if (ball.now()) { first = snowfall; ready = null; return; }
-    if (!nobodyHas()) return;
+    if (!nobodyHas() || resting() < own.free) return;    // (somebody at work: once they pause)
     if (ready === null) {
       if (at - looked < 1000) return;
       looked = at;
@@ -172,7 +172,7 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
         const until = clockNow() + own.holds, says = hint() && hinted !== snowfall;
         if (says) { hinted = snowfall; bubble = await speak(g, 'Throw it!'); }
         const quietAt = clockNow() + own.says;
-        while (clockNow() < until && ball.offeredBy(g)) {
+        while (clockNow() < until && ball.offeredBy(g) && can(me, 'weather')) {
           look();
           if (bubble && clockNow() >= quietAt) { const said = bubble; bubble = null; await said.close(); }
           await tick(g);

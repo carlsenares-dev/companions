@@ -66,7 +66,7 @@ test('it hangs at the pointer where it was taken, without a frame in between, an
   }
 });
 
-test('through the snow it takes what lies there, grows by exactly that, turns as far as it rolled and is full at some size', async () => {
+test('through the snow it takes what lies there, grows by exactly that, turns as far as it rolled and takes nothing more once it is full', async () => {
   await withBall();
   await inHand(500, 400);
   const before = desk.snow(440, 680), r0 = ball().r;
@@ -81,16 +81,18 @@ test('through the snow it takes what lies there, grows by exactly that, turns as
   assert.ok(ball().angle - angle > (ball().x - from) / (ball().r * S) - 0.01 && ball().angle - angle < (ball().x - from) / (r0 * S), `turned by ${ball().angle - angle}`);
   assert.ok(Math.abs(ball().y + R() - TOP) < 0.01, 'on the edge');
   assert.ok(desk.depth(550) <= 1 && desk.depth(900) > 2, `the groove: ${desk.depth(550)}, beside it ${desk.depth(900)}`);
+  ball().r = own.most.window;
+  const lies = desk.snow(880, 1380);
   await desk.mouse.moves([{ x: 1300, y: TOP - 20, ms: 1600 }]);
-  assert.equal(ball().r, own.most);
-  assert.ok(desk.depth(1200) <= 1, 'a full one still leaves a groove');
+  assert.equal(ball().r, own.most.window);
+  assert.ok(desk.snow(880, 1380) >= lies, 'a full one leaves the snow where it is');
 });
 
 test('however large it grows, it stays on the edge it rolls along; pushed further down it still takes the snow it covers', async () => {
   await withBall();
   await inHand(300, 400);
   await desk.mouse.moves([{ x: 300, y: TOP - R() + 8, ms: 160 }, { x: 1300, y: TOP - R() + 8, ms: 3000 }]);
-  assert.equal(ball().r, own.most);
+  assert.ok(ball().r > 10 && ball().r < own.most.window, `${ball().r}`);
   assert.ok(Math.abs(ball().y + R() - TOP) < 0.01, `${ball().y + R() - TOP} px under the edge`);
   for (let x = 340; x < 1280; x += 20) assert.ok(desk.depth(x) <= 1, `${desk.depth(x)} units left at ${x}`);
   await desk.close();
@@ -159,7 +161,7 @@ test('somebody it can\'t hit now doesn\'t stop it, and is asked only once', asyn
 });
 
 test('thrown at somebody, a small one makes it flinch and sticks to it, and a large one bowls it over', async () => {
-  for (const [r, over] of [[own.size, false], [own.most, true]]) {
+  for (const [r, over] of [[own.size, false], [9, true]]) {
     await desk?.close();
     await withBall({ at: ['w0:top', 1000] });
     await inHand(500, TOP - 70, r);
@@ -337,6 +339,19 @@ test('nobody\'s click ends up on what is behind it: it has no boxes before it go
   assert.ok(took > own.lies.big && took < own.lies.big + 1500, `a large one is gone after ${took} ms`);
 });
 
+test('a click beside it isn\'t meant for it, however close', async () => {
+  desk = await snowballDesk(['bit'], { every: 50 });
+  await desk.aBall();
+  desk.mouse.to({ x: 5, y: 5 }); await desk.play(200);
+  const { x, y } = ball();
+  for (let i = 0; i < 48; i++) {
+    const turn = i / 48 * 2 * Math.PI, at = { x: x + (R() + 0.5) * Math.cos(turn), y: y + (R() + 0.5) * Math.sin(turn) };
+    assert.notEqual(desk.mouse.press(at)?.thing, 'snowball', `at ${at.x - x}, ${at.y - y}`);
+    desk.mouse.up();
+  }
+  assert.deepEqual(desk.mouse.press(), { thing: 'snowball' });
+});
+
 test('a small one lies there for five minutes and asks for no frames', async () => {
   await withBall({ at: ['floor', 100] });
   desk.every = 100;
@@ -472,6 +487,46 @@ test('the first of a snowfall is held out once enough snow lies, for a while, an
   desk.mouse.to({ x: 20, y: 20 });
   await desk.play(3 * MINUTE);
   assert.equal(ball(), null);
+});
+
+test('one that rolls together in a gap between two windows is never drawn anywhere else, though it begins behind one of them', async () => {
+  const GAP = 60;
+  let behind = 0;
+  for (const left of [545, 500, 455]) {
+    desk = await snowballDesk(['bit'], { every: 50, windows: [[0, left, 10, 900], [left + GAP, 1600, 10, 900]] });       // (no room for snow on top of these)
+    await desk.until(() => ball());
+    assert.equal(ball().state, 'forming');
+    while (ball().state === 'forming') {
+      const { x, y } = ball();
+      assert.ok(y > 800 && y < 900 && x > left - 60 && x < left + GAP + 60, `at ${x}, ${y}`);
+      if (x < left || x > left + GAP) behind++;
+      await desk.play(1);
+    }
+    await desk.close(); desk = null;
+  }
+  assert.ok(behind > 0);
+});
+
+test('the first one waits until the person has paused in their work, whoever makes it', async () => {
+  for (const does of [true, false]) {
+    await withSome(['clawd']);
+    desk.runtime.setCompanion('clawd', { does: { weather: does } });
+    for (const end = desk.world.now + 90 * SECOND; desk.world.now < end;) { desk.hears({ type: 'key' }); await desk.play(1000); assert.equal(ball(), null); }
+    const from = desk.world.now;
+    await desk.until(() => ball(), 60 * SECOND);
+    assert.equal(ball().state, does ? 'offered' : 'forming');
+    assert.ok(desk.world.now - from >= offers.free - 1000, `after ${desk.world.now - from} ms`);
+    await desk.close(); desk = null;
+  }
+});
+
+test('switched off for the one that holds it out, it is put down at once', async () => {
+  await withSome(['clawd']);
+  await desk.until(offered);
+  desk.runtime.setCompanion('clawd', { does: { weather: false } });
+  await desk.play(1000);
+  assert.equal(ball().state, 'lying');
+  assert.ok(desk.me('clawd').pose.armR === 'side' && desk.me('clawd').pose.armL === 'side');
 });
 
 test('with nobody free for it, it rolls together by itself, and with nobody at the computer it waits', async () => {

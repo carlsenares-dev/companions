@@ -25,14 +25,14 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0 }) {
   let last = -Infinity;                                  // when somebody on this page threw one back
 
   // Where it is to lie: { dir: to which side of it that is, x, y: how high the pointer was, close: too close to its thrower for a throw }. Null: the person is busy,
-  // their pointer wasn't here, or the host holds everybody still.
+  // their pointer wasn't here, it doesn't play in the snow (any more), or the host holds everybody still.
   function aim(me) {
-    const p = !idleIsHeld() && resting() >= own.rests && pointerWas(own.ago);
+    const p = !idleIsHeld() && can(me, 'weather') && resting() >= own.rests && pointerWas(own.ago);
     if (!p) return null;
     const dir = Math.sign(p.x - me.x) || 1, x = p.x - dir * own.beside * env.S;
     return { dir, x, y: p.y, close: dir * (x - me.x) < Math.abs(spanOf(me)[dir > 0 ? 1 : 0]) * me.s + kind.ball.size * env.S };
   }
-  const may = me => stands(me) && can(me, 'weather') && !me.evil && !keepsStill(me) && clockNow() - last >= own.again && offers.nobodyHas() && aim(me) !== null;
+  const may = me => stands(me) && !me.evil && !keepsStill(me) && clockNow() - last >= own.again && offers.nobodyHas() && aim(me) !== null;
 
   return async function back(g) {
     const { me } = g;

@@ -1,0 +1,624 @@
+// The snowball rolled up big (engine/weather/ball.js, hits.js, ride.js): how large it gets, whom it bowls over and whom it takes along inside it, and how that
+// ends. In the real runtime with the real snow and a mouse that takes the ball, rolls it and throws it.
+//   node --test tools/weather-big.test.mjs
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import { snowballDesk } from './lib/snowball-desk.mjs';
+import { leftOn } from './lib/left-on.mjs';
+import { designs, ids } from './lib/live.mjs';
+import { canSee } from '../engine/clickable.js';
+import { env, tick, wait } from '../engine/core.js';
+import { holdIdle } from '../engine/companion.js';
+import { hooks } from '../engine/hooks.js';
+import { props } from '../engine/stage.js';
+import { arrive, travelTo } from '../engine/travel.js';
+import { FLOOR as GROUND } from '../engine/world.js';
+import * as particles from '../engine/particles.js';
+import { eyeLine } from '../engine/weather/reactions.js';
+import { fits } from '../engine/weather/ride.js';
+import { SNOW_WEATHER } from '../engine/weather/snow.js';
+
+const { ball: own } = SNOW_WEATHER, S = 4, TOP = 520, FLOOR = 880, SECOND = 1000;
+let desk = null;
+afterEach(async () => {
+  holdIdle(false);
+  const wrong = desk?.errors ?? [];
+  await desk?.close(); desk = null;
+  assert.deepEqual(wrong.map(String), []);
+});
+const ball = () => desk.ball(), R = (r = ball().r) => r * S;
+
+// A desktop on which a ball lies, and it's in the hand: at rest at a point, made to be so large.
+async function inHand(x, y, r = null, { who = ['bit'], at = 'floor', from = 60, ...more } = {}) {
+  await desk?.close();
+  desk = await snowballDesk(who, { every: 50, ...more });
+  who.forEach((id, i) => desk.world.place(id, at, from + 90 * i));
+  await desk.aBall();
+  desk.every = 16;
+  assert.deepEqual(await desk.grab(), { thing: 'snowball' });
+  await desk.mouse.moves([{ x: desk.mouse.at.x, y: Math.min(200, y), ms: 160 }]); await desk.play(200);
+  if (r) ball().r = r;
+  await desk.mouse.moves([{ x, y: Math.min(200, y), ms: 400 }, { x, y, ms: 240 }]);
+  await desk.play(160);
+}
+// All the snow there is on a window, or on the floor (i = 'floor'), between two places.
+function snow(from = 0, to = 1600, i = 0) {
+  if (i !== 'floor') return desk.snow(from, to, i);
+  let sum = 0;
+  for (let x = from + 2; x < to; x += S) sum += hooks.weather.depthAt(GROUND, x);
+  return sum;
+}
+
+// ---------- how large it gets ----------
+test('rolled along a window\'s edge it gets 16 units large, on the floor 20, and takes just as much snow as that needs and none after that', async () => {
+  for (const [on, y, most] of [[0, TOP, 16], ['floor', FLOOR, 20]]) {
+    await inHand(100, 300, most - 6, { windows: [[180, 1560, TOP]], at: 'w0:top', from: 1500 });
+    await desk.world.play(5 * 60 * SECOND, 200);         // (it doesn't snow any more)
+    assert.equal(ball().r, most - 6);
+    const before = snow(0, 1600, on);
+    if (on === 'floor') await desk.mouse.moves([{ x: 10, y: 300, ms: 200 }, { x: 10, y: FLOOR - 60, ms: 300 }]);
+    const rolls = async () => { for (const x of [1500, 100]) await desk.mouse.moves([{ x, y: y - R() + 6, ms: 1500 }]); await desk.play(200); };
+    await rolls(); await rolls();
+    const took = before - snow(0, 1600, on), needs = (most ** 2 - (most - 6) ** 2) / own.gains;
+    assert.equal(+ball().r.toFixed(6), most, `on ${on}`);
+    assert.ok(Math.abs(took - needs) < 2, `on ${on} it took ${took}, that is ${needs}`);
+    assert.ok(Math.abs(ball().y + R() - y) < 6 * S && ball().y + R() <= y, 'on the snow');
+    const lies = snow(0, 1600, on);
+    await rolls();
+    assert.ok(Math.abs(snow(0, 1600, on) - lies) < 1, 'a full one leaves the snow where it is');
+  }
+});
+
+test('one that was rolled up on the floor stays as large on a window, and takes nothing there', async () => {
+  await inHand(500, 300, 18);
+  await desk.world.play(5 * 60 * SECOND, 200);
+  const before = snow();
+  await desk.mouse.moves([{ x: 500, y: TOP - R(), ms: 200 }, { x: 1300, y: TOP - R(), ms: 1500 }]);
+  assert.equal(ball().r, 18);
+  assert.ok(Math.abs(snow() - before) < 1);
+});
+
+test('on a small page it gets no larger than a fifth of its smaller side', async () => {
+  await inHand(100, 100, 8, { width: 700, height: 240, windows: [[20, 680, 160, 210]], at: 'w0:top', from: 640 });
+  await desk.world.play(4 * 60 * SECOND, 200);
+  for (const x of [600, 60, 600, 60]) await desk.mouse.moves([{ x, y: 150, ms: 900 }]);
+  assert.equal(+R().toFixed(6), 48);
+});
+
+test('it is wholly on the screen in every frame, at a small page and a large size, however it is dragged, and however it grows and slips off an edge', async () => {
+  const about = (x, lo, hi) => x >= lo - 1e-6 && x <= hi + 1e-6;
+  for (const [W, H, size, windows] of [[700, 420, 4, [[0, 700, 200, 390]]], [1600, 900, 8, [[0, 1600, 520]]]]) {
+    await inHand(W / 2, 120, null, { width: W, height: H, options: { size }, size, windows, who: ['bit'], from: W / 2 });
+    const y = windows[0][2], look = () => { const r = ball().r * size; assert.ok(about(ball().x, r, W - r) && about(ball().y, r, H - 20 - r), `${ball().x}, ${ball().y} of ${r}`); };
+    for (const [x, to, ms] of [[0, y - 20, 200], [W, y - 20, 300], [0, y - 10, 900], [0, y + 80, 100], [W, H, 400], [0, H, 900], [W, H, 100], [W / 2, 0, 60], [W, y, 200], [0, y, 16]]) {
+      const { x: x0, y: y0 } = desk.mouse.at, n = Math.ceil(ms / 16);
+      for (let k = 1; k <= n; k++) { await desk.mouse.moves([{ x: x0 + (x - x0) * k / n, y: y0 + (to - y0) * k / n, ms: 16 }]); look(); }
+    }
+    assert.ok(ball().r > 7, `${ball().r}`);
+  }
+});
+
+test('dragged fast across a wide screen it takes what lies under all of its way', async () => {
+  await inHand(300, TOP - 18, 4);
+  const before = snow(340, 1260);
+  await desk.mouse.moves([{ x: 1300, y: TOP - 18, ms: 16 }]);
+  await desk.play(16);
+  assert.ok(snow(340, 1260) < 0.35 * before, `${snow(340, 1260)} of ${before}`);
+});
+
+test('the snow under its middle half carries it, whatever gap there is right under its middle; and it lies on a window narrower than itself', async () => {
+  await inHand(800, 400, 14);
+  await desk.world.play(5 * 60 * SECOND, 200);
+  for (const x of [794, 798, 802, 806]) desk.take(x, 99);
+  desk.mouse.up();
+  await desk.until(() => ball()?.state === 'lying'); await desk.play(100);
+  const under = Array.from({ length: 15 }, (_, i) => desk.depth(ball().x + (i - 7) * S)), lies = under.reduce((sum, h) => sum + h, 0) / 15 - own.sits;
+  assert.ok(lies > 0.5 && under[7] === 0, `${under}`);
+  assert.ok(Math.abs((TOP - ball().y - R()) / S - lies) < 0.3, `it lies ${(TOP - ball().y - R()) / S} up, and that is ${lies}`);
+  await inHand(800, 400, 14, { windows: [[770, 830, TOP]], at: 'floor' });
+  desk.mouse.up();
+  await desk.until(() => ball()?.state === 'lying'); await desk.play(200);
+  assert.ok(ball().state === 'lying' && ball().y < TOP - R() + 1 && ball().y > TOP - R() - 8 * S, `${ball().y}`);
+});
+
+test('it bursts into 80 pieces at most, and its snow comes down over as many columns as it is wide', async () => {
+  for (const r of [16, 20]) {
+    await inHand(800, TOP - R(r) - own.breaks * S - 60, r);
+    await desk.world.play(5 * 60 * SECOND, 200);
+    for (let x = 402; x < 1200; x += S) desk.take(x, 3);
+    const before = Array.from({ length: 200 }, (_, i) => desk.depth(402 + i * S));
+    particles.clear();
+    desk.mouse.up();
+    await desk.until(() => !ball());
+    const n = particles.count();
+    assert.ok(n > 40 && n <= 80, `${n} pieces of one of ${r}`);
+    const more = before.filter((h, i) => desk.depth(402 + i * S) > h + 0.2).length;
+    assert.ok(more > 1.4 * r && more <= 2 * r + 2, `on ${more} columns`);
+  }
+});
+
+// ---------- whom it hits ----------
+const { hits, riding } = SNOW_WEATHER;
+// Rolls it at somebody who is on the window (or wherever `gets` puts them), so fast (units a second), from so far beside them (pixels). Then it has been let go.
+async function rolls(who, r, { speed = 260, from = 300, at = 800, apart = 60, every = 16, gets = () => {}, windows = [[200, 1400, TOP]], ...more } = {}) {
+  await inHand(at - from - speed * own.throws.over / SECOND * S, TOP - R(r) - 2, null, { who: [].concat(who), at: 'w0:top', from: at, windows, ...more });
+  [].concat(who).forEach((id, i) => desk.world.place(id, 'w0:top', at + apart * i));
+  ball().r = r;
+  await gets();
+  desk.every = every;
+  await fling(speed, 0);
+}
+async function fling(vx, vy) {
+  const { x, y } = desk.mouse.at, part = own.throws.over / SECOND * S;
+  await desk.mouse.moves([{ x: x + vx * part, y: y + vy * part + (vy ? 0 : 6), ms: own.throws.over }]);
+  desk.mouse.up();
+}
+// Until somebody is in it (true), or it has met everybody there is and hasn't got anybody a moment later.
+const inside = () => ball()?.since != null;
+async function takes(met = 1, most = 3 * SECOND) {
+  for (const end = desk.world.now + most; ball() && !inside() && desk.world.now < end; await desk.play(1)) if (ball().met?.size >= met) { await desk.play(3 * desk.every); break; }
+  return inside();
+}
+// Each frame until then, and how fast the ball was in each.
+async function frames(ms, look = () => {}) { for (const end = desk.world.now + ms; desk.world.now < end;) { await desk.play(1); look(); } }
+// How much of its speed it lost when it met somebody, beyond what it loses anyway (a share), and whether it was still there after that.
+async function meets(id, most = 3 * SECOND) {
+  const me = desk.me(id);
+  let was = null, now = null;
+  for (const end = desk.world.now + most; ball() && !ball().met.has(me) && desk.world.now < end;) { was = ball().vx; await desk.play(1); }
+  now = ball()?.vx ?? null;
+  return { lost: now === null ? null : 1 - now / (was - Math.sign(was) * own.slows * S * desk.every / SECOND), there: !!ball() };
+}
+// Whether it lies or stands on its head within the next moments.
+async function tips(id, ms = 700) { const me = desk.me(id); let most = 0; await frames(ms, () => { most = Math.max(most, Math.abs(me.rot)); }); return most; }
+const wellAgain = async (id, most = 30 * SECOND) => { const me = desk.me(id); await desk.until(() => me.idle && !leftOn(me).length, most).catch(() => {}); assert.deepEqual(leftOn(me), [], id); };
+
+const bare = () => { for (let x = 202; x < 1400; x += S) desk.take(x, 9); };      // (so that it stays as large as it is)
+// How somebody can be there, on something.
+const THERE = {
+  stands: () => {},
+  sits: id => { const me = desk.me(id); arrive(me, { ...me.anchor, rest: 'sit' }); },
+  sleeps: id => { const me = desk.me(id); desk.runtime.commands.run(me, async g => { me.sleeping = true; me.pose.eyes = 'sleep'; for (;;) await wait(1000, g); }); },
+  walks: id => { const me = desk.me(id), { ledge } = me.anchor; desk.runtime.commands.run(me, g => travelTo({ ledge, dx: 900, rest: 'stand' }, g, 'walk')); },
+};
+test('a large one takes along whoever stands, sits, walks or sleeps there, and rolls on with them, a share slower', async () => {
+  for (const [how, gets] of Object.entries(THERE)) {
+    await rolls('bit', 12, { gets: async () => { gets('bit'); await desk.play(100); } });
+    const { lost } = await meets('bit');
+    assert.ok(Math.abs(lost - hits.costs) < 0.02, `${how}: it lost ${lost}`);
+    assert.ok(await takes(), how);
+    const me = desk.me('bit'), x = ball().x;
+    assert.equal(me.sleeping, false);
+    await desk.play(300);
+    assert.ok(ball().x > x + 100 && Math.abs(me.x - ball().x) < R() + 1 && Math.abs(me.y - ball().y) < 2 * R(), `${how}: it is at ${me.x}, ${me.y}, the ball at ${ball().x}, ${ball().y}`);
+    await desk.until(() => !ball());
+    await wellAgain('bit');
+  }
+});
+
+test('one that was rolled up as large as that takes somebody along, without a word from the test about its size', async () => {
+  await inHand(210, 300, null, { windows: [[100, 1560, TOP]], at: 'w0:top', from: 1400 });
+  await desk.world.play(5 * 60 * SECOND, 200);
+  for (const x of [1000, 210, 1000]) await desk.mouse.moves([{ x, y: TOP - R() + 6, ms: 1200 }]);
+  assert.ok(ball().r > hits.large, `${ball().r}`);
+  await desk.play(200);
+  await fling(260, 0);
+  assert.ok(await takes());
+});
+
+test('under 11 of its pixels, or only dropped, it hits as before and bursts there', async () => {
+  await rolls('bit', 8);
+  assert.ok(!await takes() && !ball());
+  assert.ok(await tips('bit') > 1.4);
+  await inHand(804, 260, 14, { at: 'w0:top', from: 800 });
+  desk.mouse.up();
+  const me = desk.me('bit');
+  await desk.until(() => !me.idle);
+  assert.equal(ball(), null);
+  assert.ok(await tips('bit') > 1.4);
+});
+
+test('what counts is how large it is beside them: a tiny one goes along in a small ball, a huge one falls over', async () => {
+  for (const [size, r, along] of [[-2, 7, true], [2, 13, false]]) {
+    await rolls('bit', r, { speed: 340, gets: async () => { bare(); desk.runtime.setCompanion('bit', { size }); await desk.play(50); } });
+    assert.equal(await takes(), along, `size ${size}`);
+    if (!along) assert.ok(!ball() && await tips('bit') > 1.2);
+  }
+});
+
+// Everybody it can't take along: how they get there, and what comes of it: whether it costs the ball some speed, whether they fall over and whether the ball goes on.
+const nowhere = (id, kind, rest = 'stand') => { const me = desk.me(id), ledge = { id: 'made-up', ownerId: null, kind, geom: () => ({ x1: 700, x2: 900, y: me.y, room: 500 }) }; return { ledge, dx: 100, rest }; };
+const goesOn = (id, fn) => { const me = desk.me(id); desk.runtime.commands.run(me, async g => { fn(me); for (;;) await wait(1000, g); }); };
+const LINES = {
+  'one that can\'t be hit': { host: { hittable: () => 'no' }, costs: false, falls: false },
+  'one that is busy with others': { host: { hittable: () => 'busy' }, costs: false, falls: false, specks: true },
+  'one that hangs': { gets: id => goesOn(id, me => { const spot = nowhere(id, 'edge', 'hang'); me.y -= 90; me.rot = Math.PI; me.anchor = spot; }), costs: true },
+  'one high up in a jump': { gets: id => goesOn(id, me => { me.jump = 40; }), costs: true, falls: true },
+  'one on somebody\'s head': { gets: id => goesOn(id, me => { me.anchor = nowhere(id, 'top'); }), costs: true, falls: true },
+  'one that hovers': { id: 'ghost', gets: id => goesOn(id, me => { me.anchor = nowhere(id, 'air'); }), costs: true, falls: true },
+  'one at Still': { gets: id => desk.runtime.setCompanion(id, { activity: 'still' }), costs: false, falls: false, specks: true },
+  'one that sleeps at Still': { gets: id => { desk.runtime.setCompanion(id, { activity: 'still' }); THERE.sleeps(id); }, costs: true, falls: true },
+  // (Nobody there is today is too long for one of 11 of its pixels: so here smaller ones count as large.)
+  'one that is too long for it': { large: 5, r: 8, id: 'dino', gets: bare, costs: true, falls: true },
+};
+for (const [who, { id = 'bit', r = 13, large = hits.large, gets = () => {}, host = {}, costs, falls, specks = costs }] of Object.entries(LINES)) {
+  test(`${who} isn't taken along: the ball goes on${costs ? ', a share slower' : ''}`, async () => {
+    const was = hits.large;
+    hits.large = large;
+    await rolls(id, r, { host, gets: async () => { gets(id); await desk.play(50); } }).finally(() => { hits.large = was; });
+    const me = desk.me(id), { gen } = me, { lost, there } = await meets(id);
+    assert.ok(there, 'it goes on');
+    assert.equal(ball().rider, null, 'its seat is still free');
+    assert.ok(Math.abs(lost - (costs ? hits.costs : 0)) < 0.02, `it lost ${lost}`);
+    assert.equal([...props].some(o => o.kind === 'specks'), specks, 'snow sticks to it');
+    if (host.hittable) assert.equal(me.gen, gen, 'it goes on with what it does');
+    const x = ball().x, tilt = await tips(id, 500);
+    assert.ok(!ball() || (ball().since === null && ball().x > x), 'nobody is in it');
+    if (falls !== undefined) assert.ok(falls ? tilt > 1.2 : tilt < 0.6, `turned by ${tilt}`);
+  });
+}
+
+test('of two of whom one is on the other one\'s head the lower one goes along, also when the ball comes to the upper one first', async () => {
+  await rolls(['bit', 'terminal'], 13, { every: 48, gets: async () => {
+    desk.world.place('terminal', 'w0:top', 800);
+    goesOn('bit', me => { me.anchor = nowhere('bit', 'top'); }); await desk.play(48);
+  } });
+  await desk.until(() => ball().met.size === 2);
+  assert.equal(ball().met.values().next().value, desk.me('bit'));
+  assert.ok(await takes(2));
+  await desk.play(150);
+  assert.ok(Math.abs(desk.me('terminal').x - ball().x) < R() + 1 && desk.me('terminal').y < TOP - S);
+  assert.ok(await tips('bit') > 1.2);
+});
+
+test('where the host holds everybody still it bursts on whom it hits', async () => {
+  await rolls('bit', 13, { gets: () => holdIdle(true) });
+  const me = desk.me('bit'), { there } = await meets('bit');
+  assert.equal(there, false);
+  assert.ok(!me.idle);
+});
+
+test('five in a row: the first is taken along, the others are bowled over, and each costs it its share', async () => {
+  const five = ['bit', 'fox', 'tux', 'clawd', 'snail'], tilt = Object.fromEntries(five.map(id => [id, 0])), lost = [];
+  await rolls(five, 14, { speed: 440, at: 600, apart: 120 });
+  for (let was = ball(), { vx } = was, met = 0; ball(); vx = ball()?.vx, met = ball()?.met.size) {
+    await desk.play(1);
+    if (ball()?.met.size > met) lost.push(1 - ball().vx / (vx - (met ? riding : own).slows * S * desk.every / SECOND));
+    if (ball()?.met.size) assert.equal(ball().met.values().next().value, desk.me('bit'));
+    if (inside() && desk.world.now > ball().since + 2 * riding.draws) assert.ok(Math.abs(desk.me('bit').x - ball().x) < R() + 1, 'the first is in it');
+    for (const id of five) tilt[id] = Math.max(tilt[id], Math.abs(desk.me(id).rot));
+  }
+  assert.equal(lost.length, 5);
+  for (const share of lost) assert.ok(Math.abs(share - hits.costs) < 0.02, `${lost}`);
+  await frames(500, () => { for (const id of five) tilt[id] = Math.max(tilt[id], Math.abs(desk.me(id).rot)); });
+  for (const id of five) assert.ok(tilt[id] > 1.2, `${id}: turned by ${tilt[id]}`);
+  for (const id of five) await wellAgain(id, 60 * SECOND);
+});
+
+test('two that it touches at once: the nearer one is in it, the other bowled over', async () => {
+  // How far one that stands upright is from the ball, by the parts that take clicks.
+  const far = ({ hit: { x, y, s, parts } }) => Math.min(...parts.map(([l, t, r, b]) => Math.hypot(Math.max(x + l * s - ball().x, 0, ball().x - x - r * s), Math.max(y + t * s - ball().y, 0, ball().y - y - b * s))));
+  const nearer = new Set();
+  for (const shift of [-12, -11, -10]) {
+    const asked = [], tilt = { bit: 0, terminal: 0 };
+    await rolls(['bit', 'terminal'], 13, { speed: 440, host: { hittable: me => { asked.push({ id: me.design.id, x: ball().x, far: far(me) }); return 'yes'; } },
+      gets: () => { desk.world.place('terminal', 'w0:top', 800 + shift); } });
+    await desk.until(() => asked.length === 2);
+    const [first, second] = asked;
+    await frames(400, () => { for (const id in tilt) tilt[id] = Math.max(tilt[id], Math.abs(desk.me(id).rot)); });
+    assert.ok(Math.abs(desk.me(first.id).x - ball().x) < R() && ball().rider, `${first.id} is in it`);
+    assert.ok(tilt[second.id] > 1.2 && Math.abs(desk.me(second.id).x - 800) < 80, `${second.id} is bowled over`);
+    if (first.x !== second.x) continue;
+    assert.ok(first.far <= second.far, `${first.id} at ${first.far}, ${second.id} at ${second.far}`);
+    nearer.add(first.id);
+  }
+  assert.equal(nearer.size, 2, 'each of them was the nearer one once, at the same place of the ball');
+});
+
+// ---------- in the ball ----------
+// What is drawn turned in a frame: where the point is that it's turned around, and how far. The ball comes last.
+function watchDrawing() {
+  const { ctx } = env, { translate, rotate } = ctx, all = [];
+  let at = null;
+  Object.assign(ctx, { translate(x, y) { at = { x, y, rot: 0 }; all.push(at); }, rotate(rot) { at.rot = rot; } });
+  return { all, clear: () => { all.length = 0; }, stop: () => Object.assign(ctx, { translate, rotate }) };
+}
+const spin = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+// How far down the screen the lowest of it gets that is drawn and can be seen, turned as it is.
+function lowestOf(me) {
+  const { rig, s, rot, rotAround } = me, mid = rotAround === 'center' ? rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2 : 0, y = Math.round(me.y - me.jump) + mid * s, seen = canSee(me.look, 0), cos = Math.cos(rot), sin = Math.sin(rot);
+  let low = -Infinity;
+  // (What stays level in it, a goldfish's bowl of water, only goes round.)
+  const still = rig.layers.find(one => one.level), [lx, ly] = still?.level ?? [];
+  for (const q of rig.px) if (seen(q) && !still?.px.includes(q)) for (const [c, r] of [[0, 0], [1, 0], [0, 1], [1, 1]]) low = Math.max(low, (q[0] + c) * s * sin + (q[1] + r - mid) * s * cos);
+  for (const q of still?.px ?? []) if (seen(q)) low = Math.max(low, (lx * sin + (ly - mid) * cos + q[1] + 1 - ly) * s);
+  return y + low;
+}
+// Looks at every frame of a ride, from when it's in the ball on: what is wrong with it, and how it went.
+function ridesWell(me, edge = TOP) {
+  const wrong = new Set(), got = { frames: 0, turns: 0, lifted: 0, wrong, off: null, first: null };
+  got.look = drawing => {
+    const b = ball(), deep = lowestOf(me) - edge;
+    if (!inside()) return;
+    if (deep > 1.1 && b.y < edge) wrong.add(`${deep.toFixed(1)} px of it are under the edge`);
+    if (got.first === null) { got.first = spin(me.rot); if (Math.abs(got.first) > 0.3) wrong.add(`it gets in turned by ${got.first}`); }
+    if (desk.world.now <= b.since + riding.draws + desk.every) return;           // (it is on its way in)
+    if (b.lift && b.lift === b.needed && deep < -2.1) wrong.add(`it is lifted ${-deep.toFixed(1)} px too high`);
+    const shown = drawing.all.at(-1), mine = drawing.all.find(d => d !== shown && Math.abs(d.x - Math.round(me.x)) < 0.01 && Math.abs(d.y - Math.round(me.y)) < 0.01) ?? { x: Math.round(me.x), y: Math.round(me.y), rot: 0 };
+    const radius = Math.round(2 * b.r) * S / 2, up = eyeLine(me) * me.s, eyes = { x: mine.x + up * Math.sin(mine.rot), y: mine.y - up * Math.cos(mine.rot) };
+    const rim = { x: shown.x + radius * Math.sin(mine.rot), y: shown.y - radius * Math.cos(mine.rot) };
+    got.frames++;
+    if (Math.hypot(eyes.x - rim.x, eyes.y - rim.y) > 1.6) wrong.add(`its eyes are ${Math.hypot(eyes.x - rim.x, eyes.y - rim.y).toFixed(1)} px off the rim`);
+    got.off ??= spin(mine.rot - shown.rot);
+    if (Math.abs(spin(mine.rot - shown.rot - got.off)) > 0.002) wrong.add(`turned by ${mine.rot}, the ball by ${shown.rot}`);
+    const beside = Math.abs(shown.x - b.x - b.vx * b.rest / SECOND);            // (where it would be by now, with what is left of the time)
+    if (Math.abs(beside - (b.trembles ? riding.shakes * S : 0)) > 0.6) wrong.add(`the ball is drawn ${beside} px beside its place`);
+    got.lifted = Math.max(got.lifted, b.y - shown.y); got.turns = Math.max(got.turns, (mine.rot - got.off) / (2 * Math.PI), Math.abs(b.angle) / (2 * Math.PI));
+  };
+  return got;
+}
+test('in every frame it is where the ball is shown and turned as that is, its eyes on the rim, and nothing of it is under the edge', async () => {
+  for (const every of [16, 100, 37]) for (const id of ['bit', 'ghost', 'goldfish', 'docker', 'zeus', 'camelia']) {
+    await rolls(id, 13, { every });
+    assert.ok(await takes(), id);
+    const drawing = watchDrawing(), got = ridesWell(desk.me(id));
+    try { while (ball()) { drawing.clear(); await desk.play(1); if (ball()) got.look(drawing); } } finally { drawing.stop(); }
+    assert.deepEqual([...got.wrong], [], `${id}, a frame every ${every} ms`);
+    assert.ok(got.frames > 400 / every && got.lifted > 2 * S, `${id}: ${got.frames} frames, lifted by ${got.lifted}`);
+    await desk.play(500);
+  }
+});
+
+test('its eyes are wide, then go round, and are shut while its head is under the ball', async () => {
+  await rolls('bit', 13);
+  assert.ok(await takes());
+  const me = desk.me('bit'), eyes = [];
+  while (ball()) { if (inside() && me.pose.eyes !== eyes.at(-1)?.eyes) eyes.push({ eyes: me.pose.eyes, cos: Math.cos(me.rot), at: desk.world.now - ball().since }); await desk.play(1); }
+  assert.equal(eyes[0].eyes, 'wide');
+  assert.ok(eyes[1].at > 150 && eyes.find(one => one.eyes !== 'wide' && one.eyes !== 'closed').at > riding.wide - 20, 'wide for a moment');
+  assert.ok(['left', 'up', 'right', 'down'].every(way => eyes.some(one => one.eyes === way)), eyes.map(one => one.eyes).join());
+  assert.ok(eyes.some(one => one.eyes === 'closed') && eyes.every(one => (one.eyes === 'closed') === one.cos < -0.3 || Math.abs(one.cos) < 0.9), 'shut under the ball');
+});
+
+test('at every turn it thumps along over the head: a few specks each time, once', async () => {
+  await rolls('bit', 13, { gets: bare, speed: 440, at: 600 });
+  assert.ok(await takes());
+  let over = 0, bumps = 0, lift = 0;
+  while (inside()) {
+    particles.clear();
+    await desk.play(1);
+    if (!ball()) break;
+    if (ball().lift && !lift) over++;
+    ({ lift } = ball());
+    if (particles.count() >= riding.specks) { bumps++; assert.ok(lift > 2 * S, `at ${lift}`); }
+  }
+  assert.ok(over > 1 && bumps === over, `${over} times over the head, ${bumps} bumps`);
+});
+
+test('one that is on somebody\'s back or in the air by what the runtime saw at the touch is bowled over', async () => {
+  await rolls('bit', 13, { host: { wraps: ({ strike }) => ({ strike: (me, it) => strike(me, { ...it, start: (g, contact) => it.start(g, { ...contact, inAir: true }) }) }) } });
+  await meets('bit'); await desk.play(50);
+  assert.deepEqual([ball().rider, inside()], [null, false]);
+  assert.ok(await tips('bit') > 1.2);
+  await wellAgain('bit');
+});
+
+test('one that only just fits doesn\'t dip into the ground either while it gets in', async () => {
+  const was = hits.large;
+  hits.large = 5;
+  await rolls('dino', 9.05, { gets: bare }).finally(() => { hits.large = was; });
+  const me = desk.me('dino'), deep = [];
+  await desk.until(() => ball().rider);
+  while (ball() && !(inside() && desk.world.now > ball().since + 2 * riding.draws)) { await desk.play(1); deep.push(lowestOf(me) - TOP); }
+  assert.ok(inside() && Math.max(...deep) < 1.1, `${deep}`);
+});
+
+test('at a very slow start of its reaction it gets in where the ball is by then, or is bowled over when that is gone', async () => {
+  for (const [late, there, gone = () => {}] of [[150, true], [2500, false], [150, false, () => desk.choose({ balls: false })]]) {
+    let start = null;
+    await rolls('bit', 13, { host: { wraps: ({ strike }) => ({ strike: (me, it) => strike(me, { ...it, async start(g, contact) { for (const until = desk.world.now + late; desk.world.now < until;) await tick(g); start = desk.world.now; await it.start(g, contact); } }) }) } });
+    await desk.until(() => ball().rider);
+    const me = desk.me('bit'), from = { x: me.x, y: me.y };
+    gone();
+    while (start === null) { await desk.play(1); assert.ok(start !== null || (me.x === from.x && me.y === from.y && me.rot === 0), 'until then it stands there'); }
+    assert.equal(inside(), there);
+    if (there) { await desk.play(150); assert.ok(Math.abs(me.x - ball().x) < R() + 1); } else assert.ok(await tips('bit') > 1.2);
+    await wellAgain('bit');
+  }
+});
+
+// ---------- how it ends ----------
+// Kept as fast as that from the first frame of the ride on.
+const keeps = speed => () => { if (inside()) ball().vx = speed * S; };
+// Plays on until nobody is in it any more. What the ball was like at the end, and how long that took.
+async function rideOut(each = () => {}) {
+  const from = ball().since;
+  let last = null;
+  for (let k = 0; inside(); k++) { if (k > 3000) throw new Error('It never ends'); last = { ...ball(), at: desk.world.now }; each(); await desk.play(1); }
+  return { ...last, took: desk.world.now - from };
+}
+const ENDS = {
+  'when it gets slow, after it trembled for a moment': { speed: 200, async check(end) { assert.ok(end.trembles > 200 && end.trembles < riding.trembles + 20 && end.vx === 0 && end.state === 'rolling', `${end.trembles}`); } },
+  'after six seconds, however fast it is': { keeps: 45, from: 100, at: 350, speed: 120, async check(end) { assert.ok(Math.abs(end.took - riding.lasts) < 50 && end.trembles === 0, `after ${end.took}`); } },
+  'at the side of a window, however slow': { keeps: 25, windows: [[200, 1400, TOP], [960, 1300, 300]], async check(end) { assert.ok(end.x > 860 && end.x <= 960 - end.r * S + 1 && !end.trembles, `at ${end.x}`); } },
+  'at the side of the screen, however slow': { keeps: 25, at: 1400, windows: [[200, 1600, TOP]], async check(end) { assert.ok(end.x > 1480 && end.x <= 1600 - end.r * S + 1 && !end.trembles, `at ${end.x}`); } },
+  'where it comes down after a long fall': { keeps: 120, at: 600, windows: [[200, 800, TOP]], async check(end) { assert.ok(end.state === 'flying' && end.y > FLOOR - end.r * S - 40, `at ${end.y}`); } },
+  'with the weather': { after: 400, ends: () => desk.choose({ kind: 'off' }) },
+  'when balls are switched off': { after: 400, ends: () => desk.choose({ balls: false }) },
+  'with the weather, while all of it stands still': { after: 400, paused: true, ends: () => desk.choose({ kind: 'off' }) },
+  'when balls are switched off, while all of it stands still': { after: 400, paused: true, ends: () => desk.choose({ balls: false }) },
+  'with a new size of the page': { after: 400, ends: () => { desk.screen.width = 1200; desk.let([[200, 1000, TOP]]); } },
+  'when the weather fails': { after: 400, fails: true, ends: () => { ball().vx = 0; Object.defineProperty(ball(), 'angle', { enumerable: false, get() { throw new Error('made up'); } }); } },
+};
+for (const [how, { keeps: speed = null, check = () => {}, after = null, ends = () => {}, paused = false, fails = false, ...more }] of Object.entries(ENDS)) {
+  test(`the ride ends ${how}: then it stands upright on something, dizzy, and is itself again`, async () => {
+    await rolls('bit', 13, more);
+    assert.ok(await takes());
+    const me = desk.me('bit'), each = speed ? keeps(speed) : () => {};
+    if (after) {
+      await desk.play(after);
+      assert.ok(inside());
+      if (paused) { desk.runtime.pause(); const { x, y, rot } = me; ends(); await desk.play(500); assert.deepEqual([me.x, me.y, me.rot], [x, y, rot], 'nothing moves'); desk.runtime.resume(); } else ends();
+    }
+    const end = await rideOut(each);
+    await check(end);
+    if (!after || how.includes('balls')) assert.equal(ball(), null);
+    const { x } = me, dizzy = () => [...props].some(o => o.kind === 'dizzy' && o.owner === me) || ['left', 'up', 'right', 'down'].includes(me.pose.eyes);
+    assert.ok(Math.abs(x - end.x) < end.r * S + 20, `it comes out at ${x}, the ball was at ${end.x}`);
+    // It turns upright without a jerk, and never into the ground.
+    let turns = 0, deep = -Infinity;
+    for (let { rot } = me, k = 0; !(me.anchor && dizzy()); k++) {
+      assert.ok(k < 400, 'dizzy');
+      await desk.play(1);
+      turns = Math.max(turns, Math.abs(spin(me.rot - rot))); ({ rot } = me);
+      if (me.moving && !me.anchor) deep = Math.max(deep, lowestOf(me) - FLOOR);
+    }
+    assert.ok(turns < 0.8, `turned by ${turns} in a frame`); assert.ok(deep < 2, `${deep} px under the floor`);
+    assert.ok(Math.abs(me.rot) < 0.3 && me.y <= FLOOR + 1);
+    await wellAgain('bit', 60 * SECOND);
+    if (fails) { assert.ok(desk.errors.some(e => /made up/.test(e))); desk.errors.length = 0; }
+    let ran = false;
+    desk.runtime.commands.run(me, async () => { ran = true; });
+    await desk.until(() => ran, SECOND);
+  });
+}
+
+test('wherever its head is when the ball is gone, it comes out upright on the edge it rolled along, and all of it stays above that and on the screen', async () => {
+  for (const id of ['bit', 'docker', 'dino']) for (let part = 0; part < 8; part++) {
+    await rolls(id, 13, { at: 1200 - 24 * part, speed: 340, windows: [[200, 1596, TOP]] });
+    assert.ok(await takes());
+    const me = desk.me(id);
+    await desk.until(() => !inside() || spin(me.rot - part * Math.PI / 4) > 0 && spin(me.rot - part * Math.PI / 4) < 0.5);
+    if (part % 2) desk.choose({ balls: false }); else await desk.until(() => !ball());
+    let deep = -Infinity, jumps = 0;
+    for (let k = 0, x = null; !me.anchor; k++) {
+      assert.ok(k < 200, `${id}: it stands on something`);
+      await desk.play(1);
+      if (me.rotAround === 'center' || x !== null) { jumps = Math.max(jumps, Math.abs(me.x - (x ?? me.x))); ({ x } = me); }
+      deep = Math.max(deep, lowestOf(me) - TOP);
+    }
+    assert.ok(deep < 1.5 && me.y === TOP, `${id}, ${part}: ${deep} px under the edge, and it stands at ${me.y}`);
+    assert.ok(me.bbox.r <= 1602 && jumps < 3 * S, `${id}, ${part}: as far as ${me.bbox.r}, ${jumps} px in a frame`);
+  }
+});
+
+test('over the end of a window it falls on with whoever is in it, and rolls on below', async () => {
+  await rolls('bit', 13, { windows: [[200, 1000, TOP], [900, 1590, TOP + 80]], speed: 300 });
+  assert.ok(await takes());
+  const states = [], me = desk.me('bit');
+  await rideOut(() => { if (states.at(-1) !== ball().state) states.push(ball().state); assert.ok(Math.abs(me.x - ball().x) < R() + 1 || desk.world.now < ball().since + 2 * riding.draws); });
+  assert.deepEqual(states.slice(0, 3), ['rolling', 'flying', 'rolling']);
+});
+
+test('all of it stands still while the page is paused, and goes on after that', async () => {
+  await rolls('bit', 13);
+  assert.ok(await takes());
+  await desk.play(300);
+  const me = desk.me('bit'), { x, y, rot } = me, at = ball().x;
+  desk.runtime.pause();
+  await desk.play(20 * SECOND);
+  assert.deepEqual([me.x, me.y, me.rot, ball().x], [x, y, rot, at]);
+  desk.runtime.resume();
+  await desk.play(100);
+  assert.ok(inside() && ball().x > at && ball().x < at + 80, `from ${at} to ${ball().x}`);
+});
+
+test('when the window it rolls on moves or closes, it goes on as a ball does', async () => {
+  for (const windows of [[[200, 1400, TOP + 40]], [[]]]) {
+    await rolls('bit', 13);
+    assert.ok(await takes());
+    await desk.play(200);
+    desk.let(windows);
+    await desk.play(100);
+    assert.ok(inside() && ball().state === 'flying', ball()?.state);
+    await rideOut();
+    await wellAgain('bit', 60 * SECOND);
+  }
+});
+
+// ---------- cut short ----------
+const middle = () => { const { l, r, t, b } = desk.me('bit').bbox; return { x: (l + r) / 2, y: (t + b) / 2, pointerId: 1 }; };
+const CUTS = {
+  'picked up': { now() { const at = middle(); desk.runtime.commands.hold('bit', at); return async () => { for (let i = 1; i < 6; i++) { desk.hears({ type: 'move', ...at, x: at.x - 6 * i, y: at.y - 20 * i, pressed: true }); await desk.play(16); } assert.ok(desk.me('bit').held); desk.hears({ type: 'up', ...at, x: at.x - 36, y: at.y - 100 }); }; } },
+  'clicked': { now() { const at = middle(); desk.runtime.commands.hold('bit', at); return async () => { desk.hears({ type: 'up', ...at }); await desk.play(16); }; } },
+  'given something else to do': { now() {
+    // (It begins right there where it was shown last, upright with its middle where that was.)
+    const me = desk.me('bit'), { rig: { top, bottom }, s, rot } = me, x = me.x - (top + bottom + 1) / 2 * s * Math.sin(rot);
+    desk.runtime.commands.run(me, async g => { assert.ok(Math.abs(me.x - x) < 1 && me.rot === 0, `it begins at ${me.x}, and it was at ${x}`); await wait(300, g); });
+  } },
+  'sent off': { who: ['bit', 'fox'], now() { desk.runtime.setOnScreen('bit', false); return async () => { await desk.play(400); desk.runtime.setOnScreen('bit', true); }; } },
+  'asked for in a duel': { who: ['bit', 'fox'], now() { desk.shown = false; desk.runtime.showMe.play('bit', 'fight.duel', { with: 'fox' }).then(() => { desk.shown = true; }); return () => desk.until(() => desk.shown, 120 * SECOND); } },
+  'put at Still': { now() { desk.runtime.setCompanion('bit', { activity: 'still' }); } },
+  'given another design': { now() { const done = desk.runtime.replaceDesign('bit', { ...designs.bit, name: 'Bit 2' }); return () => done; } },
+};
+for (const [how, { who = ['bit'], now }] of Object.entries(CUTS)) for (const when of ['before it is in', 'in the first frame', 'in the middle of a ride']) {
+  test(`${how} ${when}: the ball never moves it again and rolls on alone, and nothing of it is left`, async () => {
+    let after = null, gen = null;
+    const cut = () => { ({ gen } = desk.me('bit')); after = now() ?? (() => {}); };
+    const sudden = { wraps: ({ strike }) => ({ strike(me, it) { const did = strike(me, it); if (did && !after) Promise.resolve().then(cut); return did; } }) };
+    await rolls(who, 13, { host: when === 'before it is in' ? sudden : {}, gets: () => { if (who[1]) desk.world.place(who[1], 'floor', 1300); } });
+    if (when === 'before it is in') await desk.until(() => after); else { assert.ok(await takes()); if (when !== 'in the first frame') await desk.play(450); cut(); }
+    const me = desk.me('bit');
+    if (how === 'asked for in a duel') await desk.until(() => me.gen !== gen, SECOND);      // (that takes a moment to load)
+    const { x, vx } = ball(), at = me.x;
+    await desk.play(1);
+    assert.deepEqual([ball().rider, ball().since, ball().lift < 60], [null, null, true], 'its seat is empty');
+    assert.ok(ball().x > x && ball().vx > 0.8 * vx, 'it rolls on');
+    const goes = after();
+    await desk.play(32);
+    assert.ok(!desk.me('bit').hit || Math.abs(desk.me('bit').x - at) < 160, 'it begins where it was');
+    await goes;
+    await desk.until(() => !ball() || !['flying', 'rolling'].includes(ball().state));
+    await wellAgain('bit', 120 * SECOND);
+    assert.ok(![...props].some(o => ['dizzy', 'snowball'].includes(o.kind)));
+  });
+}
+
+test('another skin or outfit in the middle of a ride ends nothing', async () => {
+  await rolls('bit', 13);
+  assert.ok(await takes());
+  await desk.play(200);
+  desk.runtime.setCompanion('bit', { skin: 'gold', outfit: { head: 'crown' } });
+  await desk.play(200);
+  assert.ok(inside());
+});
+
+test('a press on its head or on the ball where its body is takes the companion, one on the ball beside it goes to nobody', async () => {
+  for (const where of ['head', 'body', 'ball']) {
+    await rolls('bit', 14);
+    assert.ok(await takes());
+    const me = desk.me('bit');
+    await desk.until(() => Math.cos(me.rot) > 0.9 && desk.world.now > ball().since + 300);
+    const up = where === 'head' ? eyeLine(me) + 1 : eyeLine(me) - 4, at = { x: me.x + up * me.s * Math.sin(me.rot), y: me.y - up * me.s * Math.cos(me.rot) };
+    if (where === 'ball') Object.assign(at, { x: ball().x, y: ball().y + 0.75 * R() });
+    if (where !== 'head') assert.ok(Math.hypot(at.x - ball().x, at.y - ball().y) < R(), 'on the ball');
+    desk.mouse.to(at);
+    const got = desk.mouse.down();
+    if (where === 'ball') { assert.ok(!got); assert.ok(inside()); continue; }
+    assert.ok(got, where);
+    await desk.mouse.moves([{ x: at.x, y: at.y - 80, ms: 160 }]);
+    assert.ok(me.held && !inside() && ball(), `${where}: it's in the hand`);
+    desk.mouse.up();
+    await wellAgain('bit');
+  }
+});
+
+// ---------- everybody ----------
+// (In three parts, so that none of them takes long.)
+for (const part of [0, 1, 2]) test(`each of them fits into one that is just large enough to take somebody along, and into larger ones; a whole ride for each (${part + 1} of 3)`, async () => {
+  const wrong = [];
+  for (const id of ids.filter((_, i) => i % 3 === part)) {
+    await rolls(id, 11.2, { gets: bare, speed: 340, every: 33 });
+    const me = desk.me(id);
+    for (const r of [11, 16, 20]) if (!fits(me, 2 * r * S)) wrong.push(`${id} doesn't fit into one of ${r}`);
+    if (!await takes()) { wrong.push(`${id} isn't taken along`); continue; }
+    const drawing = watchDrawing(), got = ridesWell(me);
+    try { while (inside()) { drawing.clear(); await desk.play(1); if (inside()) got.look(drawing); } } finally { drawing.stop(); }
+    if (got.wrong.size) wrong.push(`${id}: ${[...got.wrong].slice(0, 3)}`);
+    if (got.frames < 15) wrong.push(`${id}: only ${got.frames} frames`);
+    await desk.until(() => me.idle && !leftOn(me).length, 60 * SECOND).catch(() => {});
+    if (leftOn(me).length) wrong.push(`${id} after it: ${leftOn(me)}`);
+    if (desk.errors.length) wrong.push(`${id}: ${desk.errors.splice(0).map(String)}`);
+  }
+  assert.deepEqual(wrong, []);
+});

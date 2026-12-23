@@ -47,7 +47,7 @@ export function createWeather(host) {
   // The snowball. What it does to whoever it touches: hits.js.
   let threw = false;                                       // the host knows that the person has thrown one
   const ball = host.things ? createBall({ kind, things: host.things, cast, hit: hits.hit, upToNow, thrown: () => { if (!threw) { threw = true; host.hintDone?.(); } } }) : null;
-  const offers = ball && createOffers({ kind, ball, cast, idle, hint: () => !!host.hintDue?.() });
+  const offers = ball && createOffers({ kind, ball, cast, idle, resting, hint: () => !!host.hintDue?.() });
   const back = ball && createThrowBack({ kind, ball, offers, resting });
 
   const on = () => chosen.kind === kind.id;

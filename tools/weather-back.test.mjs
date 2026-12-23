@@ -169,6 +169,19 @@ test('one put down because the person works counts as one that nobody took', asy
   for (const end = desk.world.now + 40 * SECOND; desk.world.now < end;) { const b = me().bbox; if (Math.abs(desk.mouse.at.x - b.r - 60) > 40) desk.mouse.to({ x: b.r + 60, y: b.t }); await desk.play(1); assert.ok(!ball() || ball() === its); }
 });
 
+test('not once its "Plays in the snow" is off, also when that comes while it makes the ball or winds up', async () => {
+  for (const when of [() => makes('clawd'), () => Math.abs(me().rot) > 0.1 && !!ball()]) {
+    await withSome();
+    await throwsAt();
+    await desk.until(when, 8 * SECOND);
+    desk.runtime.setCompanion('clawd', { does: { weather: false } });
+    const got = await goesOn();
+    assert.deepEqual([got.flew, got.held], [false, false], 'neither thrown nor held out');
+    await lies();
+    assert.deepEqual(leftOn(me()), []);
+  }
+});
+
 test('not when the pointer has left, before that or while it winds up', async () => {
   await withSome();
   await throwsAt();
