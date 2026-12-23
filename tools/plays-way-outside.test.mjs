@@ -103,7 +103,8 @@ function personAt(page, place, editor, told) {
       const grid = find('grid'), box = grid.getBoundingClientRect(), sq = parseFloat(grid.style['--sq']);
       return send(grid, `pointer${kind}`, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: kind === 'move' ? -1 : 0, buttons: kind === 'up' ? 0 : 1, clientX: box.left + (c + 0.5) * sq, clientY: box.top + (r + 0.5) * sq });
     },
-    color(hex) { me.click(`color:${hex}`); if (find('tool:mirror')?.getAttribute('aria-pressed') === 'true') me.click('tool:mirror'); },
+    // (One that something has already stands there by its letter.)
+    color(hex) { const { colors } = editor.now().source, letter = Object.keys(colors).find(ch => colors[ch].toLowerCase() === hex && find(`color:${ch}`)); me.click(!find(`color:${hex}`) && letter ? `color:${letter}` : `color:${hex}`); if (find('tool:mirror')?.getAttribute('aria-pressed') === 'true') me.click('tool:mirror'); },
     stroke(...squares) { me.pointer('down', squares[0]); for (const one of squares.slice(1)) me.pointer('move', one); me.pointer('up', squares.at(-1)); },
     // One thing somebody does, up to the host hearing of it and the page showing it.
     async step(does, what = String(does)) { const n = told.length; await does(); await until(() => told.length > n, `the host is told: ${what}`); await pause(); return me.last(); },
@@ -478,8 +479,13 @@ test('no letter left for one more color: what fitted before is kept, and it’s 
   }
 });
 
-// Eyes, arms and legs that aren't pixels of the drawing: in a picture each of them needs a color of its own.
-const limbed = left => { const base = colorful(left); return cleanSource({ ...base, kind: 'legs', front: { ...base.front, legs: { how: 'added', cols: [1, 5], color: RED }, arms: { how: 'added', row: 3, color: YELLOW }, eyes: { how: 'added', style: 'pupil', at: [[1, 2], [5, 2]], color: '#1a1a1a' } } }); };
+// Nearly all colors taken, two animations there already, and eyes, arms and legs that aren't pixels of the drawing: in a picture
+// each of those needs a color of its own.
+const limbed = left => {
+  const base = colorful(left + 2), used = Object.keys(base.colors), [one, two] = LETTERS.filter(ch => !used.includes(ch));
+  return cleanSource({ ...base, kind: 'legs', colors: { ...base.colors, [one]: RED, [two]: YELLOW }, plays: [flat('sleep', [Array(8).fill(one.repeat(4) + two.repeat(4))], { n: 1 }), flat('idle', [Array(8).fill(one.repeat(4) + used[3].repeat(4))], { n: 2 })],
+    front: { ...base.front, legs: { how: 'added', cols: [1, 5], color: RED }, arms: { how: 'added', row: 3, color: YELLOW }, eyes: { how: 'added', style: 'pupil', at: [[1, 2], [5, 2]], color: '#1a1a1a' } } });
+};
 test('too many colors from the first picture on: it’s said, nobody leaves unawares, and with fewer it’s kept', async t => {
   const isTight = me => me.says().includes(words('own.colors'));
   let met = 0;
@@ -489,7 +495,8 @@ test('too many colors from the first picture on: it’s said, nobody leaves unaw
     await until(() => me.find('when:idle'), 'its first question'); me.click('when:idle');
     await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still');
     await until(() => me.pictures() && (me.told.length || isTight(me)), `${what}: kept, or said why not`); await me.laid(); await pause();
-    if (!isTight(me)) { assert.equal(playsOf(me.last()).length, 1, what); me.close(); continue; }
+    t.diagnostic(`${what}: ${Object.keys(start.colors).length} colors, tight ${isTight(me)}, told ${me.told.length}, then ${Object.keys(me.now().source?.colors ?? me.now().colors).length}`);
+    if (!isTight(me)) { assert.equal(playsOf(me.last()).length, 3, what); me.close(); continue; }
     met++;
     assert.ok(alike(me.last() ?? start, start), `${what}: the host has nothing half done`);
     for (const key of ['back', 'use']) if (!me.off(key)) { me.click(key); await pause(60); assert.ok(me.pictures() && isTight(me), `${what}: ${key} waits, and it still says why`); }
@@ -500,9 +507,9 @@ test('too many colors from the first picture on: it’s said, nobody leaves unaw
       const [w, h] = me.size();
       if (me.find('tip:1')) me.click('tip:1');
       me.click('tool:eraser');
-      for (let r = h - 1; r > 0 && isTight(me); r--) { me.stroke(...Array.from({ length: w }, (_, c) => [c, r])); await pause(60); }
+      for (let r = h - 1; r > 0 && isTight(me); r--) { me.stroke(...Array.from({ length: w }, (_, c) => [c, r])); await pause(60); t.diagnostic(`${what}: without row ${r} of ${h} tight ${isTight(me)} told ${me.told.length}`); }
       assert.ok(!isTight(me), `${what}: it never got small enough`);
-      await until(() => me.told.length && playsOf(me.last()).length === 1, `${what}: kept now, but it says: ${me.says().split('\n').filter((one, i, all) => all.indexOf(one) === i).join(' | ')}`);
+      await until(() => me.told.length && playsOf(me.last()).length === 3, `${what}: kept now, but it says: ${me.says().split('\n').filter((one, i, all) => all.indexOf(one) === i).join(' | ')}`);
       const good = playsOf(me.last());
       me.click('back'); await me.home();
       assert.deepEqual(playsOf(me.last()), good, what);
@@ -950,12 +957,12 @@ test('one whose moment is gone gets another: each can be reached with the keyboa
   assert.deepEqual([play.as, at(play, 0, [0, 0]), pickedIn(me.last()), me.last().picks.walk ?? null], ['idle', RED, [id], null], 'with what was colored before that');
 });
 
-// What makes an animation wait: its companion's kind of body, or a drawing its pictures are too small for.
-const wide = () => { const row = text => text.slice(0, 5) + text[4].repeat(12) + text.slice(5); return drawing(ROWS.map(row), { kind: 'legs', eyes: marked([2, 2, 2, 2], [19, 2, 19, 2]), legs: marked([2, 6, 3, 7], [18, 6, 19, 7]) }); };
+// What makes an animation wait: its companion's kind of body, or a drawing its pictures are too big for.
+const small = () => drawing(['BBBB', 'BKKB', 'D..D'], { kind: 'legs', eyes: marked([1, 1, 1, 1], [2, 1, 2, 1]), legs: marked([0, 2, 0, 2], [3, 2, 3, 2]) });
 const WAITS = {
   'it has no legs any more': ['walk', () => cleanSource({ ...withOne('walk'), kind: 'floats', height: 3 }), 'own.no.walk'],
   'it doesn’t float any more': ['fly', () => cleanSource({ ...withOne('fly'), kind: 'legs' }), 'own.no.fly'],
-  'it’s much wider now': ['walk', () => ({ ...withOne('walk'), front: wide().front }), 'own.no.size'],
+  'it’s much smaller now': ['walk', () => ({ ...withOne('walk'), front: small().front }), 'own.no.size'],
 };
 for (const [what, [as, make, why]] of Object.entries(WAITS)) test(`${what}, and somebody colors the animation that waits: the stroke isn’t lost`, async t => {
   const id = playId(1), lost = [];
@@ -969,7 +976,7 @@ for (const [what, [as, make, why]] of Object.entries(WAITS)) test(`${what}, and 
     if (way === 'Back') me.click('back'); else if (way === 'the key Escape') { me.find('grid').focus(); escape(me); } else await WAYS[way](me);
     await pause(60);
     const held = ['Back', 'the key Escape'].includes(way) && me.pictures(), last = me.last() ?? start;
-    if (!held && at(playIn(last, id), 0, [0, 0]) !== RED) lost.push(`${way}${me.told.length && !me.making() && me.says().includes(words('kept')) ? ', and the bar says “Draft kept”' : ''}`);
+    if (!held && at(playIn(last, id), 0, [0, 0]) !== RED) lost.push(`${way}${!me.making() && me.says().includes(words('kept')) ? ', and the bar says “Draft kept”' : ''}`);
     me.close();
   }
   assert.deepEqual(lost, [], 'gone after');
@@ -1163,7 +1170,11 @@ async function oneRun(t, run, did) {
       const key = what === 'add' ? 'row:add' : 'row:trash'; if (!mine() || me.off(key)) { did.pop(); continue; }
       // (What else goes with it, how long each shows for one, is read from what the host is told. The squares are the model's.)
       const art = mine().pictures.map(({ art }) => art);
-      const last = playIn(await me.step(() => me.click(key)), visit.id); await pause(); const open = me.keys().filter(key => key.startsWith('picture:')).findIndex(key => me.find(key).getAttribute('aria-pressed') === 'true');
+      // (It keeps as many as it needs, a walk two: Delete then says so and does nothing.)
+      const heard = me.told.length, least = () => [1, 2].some(n => me.says().includes(words('play.least', { n })));
+      me.click(key); await until(() => me.told.length > heard || (what === 'trash' && least()), `${key} does something, or says why not`);
+      if (me.told.length === heard) { did.push('(not that one)'); assert.ok(mine().pictures.length <= (mine().as === 'walk' ? 2 : 1), 'it could be deleted'); same(what); continue; }
+      const last = playIn(me.last(), visit.id); await pause(); const open = me.keys().filter(key => key.startsWith('picture:')).findIndex(key => me.find(key).getAttribute('aria-pressed') === 'true');
       if (what === 'add') art.splice(visit.picture + 1, 0, art[visit.picture]); else art.splice(visit.picture, 1);
       assert.deepEqual(last.pictures.map(({ art }) => art), art);
       visit.picture = open; add(last);
