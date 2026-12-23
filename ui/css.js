@@ -378,6 +378,7 @@ const rules = String.raw`
 & .btn[aria-pressed="true"] { color: var(--acc-text); background: var(--acc-soft); border-color: var(--acc-line); }
 & .made-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
 & .made-does { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+& .made-does .hint { flex: 1 1 180px; align-self: center; }
 & .hint.of-file { margin-top: 8px; text-align: right; }
 & .hint.of-file + .hint.of-file { margin-top: 2px; }
 

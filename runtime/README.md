@@ -221,18 +221,12 @@ which the runtime itself notices only among those it knows.
   visit for a Show me does too. No `onScreen` change comes, since who is on screen didn't change. If
   the new one can't be loaded it rejects and everything stays as it was. One taken off by an error
   stays off until it's put on again, with its failures forgotten.
-- `setSkins(id, skins)`: other skins for one whose design has them in it (`skins` in its design, all of them, by their
-  ids; `undefined` for none), and nothing else about it is another. It goes on with what it does, also asleep, held or with
-  others, and from the next frame on it wears what was chosen, as far as that is there now. It stays the same object in
-  `inspect.all`, with another `design`. Returns `true` when that was done, `false` for one that isn't here, that has failed or
-  whose `addDesign` or `replaceDesign` is still loading: those need `replaceDesign`. (On the website always `false`.)
 - `removeDesign(id)`: takes it off the screen (with the usual `onScreen` or `visit` change), ends what
   it did with others and forgets it. It also takes an id off the saved list that is only there. The
   saved settings (`companion.<id>`) stay, so one that is added again has its look back; a host that
   wants them gone clears them in its storage.
 
-Each is followed by `change` `{ type: 'designs', id, how }`, but `setSkins` by `{ type: 'own', id, again, gone }`
-(the next section), with both empty. The runtime keeps a copy of a design, so
+Each is followed by `change` `{ type: 'designs', id, how }`. The runtime keeps a copy of a design, so
 changing the object later changes nothing. A replacement is a new companion object: ask `inspect.all[id]`
 again after a `designs` change instead of keeping the old one. A replacement that is still loading when
 the next one comes, and an add or a replacement when its companion is removed, resolve to `false` and
@@ -251,7 +245,7 @@ Known limits:
 - The drawn arms and legs of a companion that is gone, or has another look now, stay in memory until newer ones push them out
   (at most 300 small pictures for the page: `limbPicture` in `engine/companion.js`).
 
-`node --test tools/made-designs.test.mjs tools/skins-in-place.test.mjs` checks this section in Node.
+`node --test tools/made-designs.test.mjs` checks this section in Node.
 
 ### Skins somebody made for a companion
 
@@ -259,9 +253,9 @@ Known limits:
 (`engine/own-file.js`) gives them, in the order they are to be listed in. They come after ours, each fitted
 to the companion as it is drawn today (`effective` in `runtime/own.js`), always into the design as it was
 loaded or replaced last. The set takes the place of the one before; an empty one takes them all away.
-A companion somebody made has its skins in its own design and needs no `setOwn`: `setSkins` (above) changes those.
-`runtime/own-skins.js` does all this. The website's script goes without it, because no website keeps such skins:
-`setOwn` throws there. A choice of a skin that isn't here is kept there too.
+A companion somebody made has its skins in its own design and needs no `setOwn`. `runtime/own-skins.js` does all this.
+The website's script goes without it, because no website keeps such skins: `setOwn` throws there. A choice of a skin that
+isn't here is kept there too.
 
 - **On screen** the companion goes on with what it does, where it is. From the next frame on it wears what
   was chosen, if that is here now. What lies over its skin for a while (a coat of paint, Persephone's winter)
@@ -331,8 +325,7 @@ gives numbers under one lock. Files changed from outside count from the next sta
 
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
 animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
-the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
-animations are kept at hand, by the companion they are for. All skins of one companion go to
+the runtime. Skins and animations are kept at hand, by the companion they are for. All skins of one companion go to
 `setOwn` together, at the start and after each change; without any skin the runtime isn't asked for that, and animations
 aren't given to it. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
@@ -346,8 +339,7 @@ who is on screen wasn't saved.
 `kept(id)` (a companion's `{ rev, text, design, source, locked }` or null), `all()` (the companions' ids; `all(kind)`: those
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
 the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
-removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
-not in it is the file that a deleted skin of a companion somebody made has for a moment, `maker/skins-in-drawing.js`),
+removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list),
 `settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
 it never rejects) and `stop()`.
 
@@ -553,6 +545,7 @@ feet. Regenerate after changing designs, abilities, drawing or the measuring too
 node tools/idle-reach.mjs
 node tools/idle-reach.mjs --only duck   # just this one, into the table there is
 node tools/idle-reach.mjs --check
+node tools/idle-reach.mjs --check new.js   # and when it doesn't follow, the right table goes there
 node --test tools/idle-reach.test.mjs
 ```
 
@@ -945,11 +938,6 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
   Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
   stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
   and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
-  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
-  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
-  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
-  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
-  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
 - `nonce`: for the `<style>` element, below.
 
 It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
@@ -969,10 +957,8 @@ there), `stopped(id, { last })` (one of them stopped with an error in another pa
 so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
 `finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
 stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
-never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
-nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
-resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
-is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
+doesn't say what failed and never rejects, and it sets no limit: how long to wait is the host's to say. `unsaved` says whether there
+is anything it would take over or wait for, also a name that was refused and is still in its field. While `lock` is
 on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
 once, and redraws in the new language when the `language` option changes.
 
@@ -1011,8 +997,7 @@ change the color of just what was clicked, with the mouse, by touch and with the
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
 the preview, when somebody who colors a companion loses something of it, whichever way they leave, when a redraw
 of the menu touches the editor, or when a late answer opens a page (`menu-drawing.js`; the order of late answers is in
-`tools/drawing-menu.test.mjs`), `skins`, there too, when the same goes wrong with a skin somebody makes for a companion, or when it can't be
-put on, changed, deleted or brought back (`menu-skins.js`; every answer it can get is in `tools/skins-menu.test.mjs`), and `texts`,
+`tools/drawing-menu.test.mjs`), and `texts`,
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
