@@ -21,6 +21,7 @@ import { travelTo } from '../engine/travel.js';
 import { createStore, KEYS } from './store.js';
 import { createMotion, createPacer, RATES } from './pacing.js';
 import { createOffer, SAY_FOR } from './offer.js';
+import { toRegions } from './regions.js';
 import { languages } from './languages.js';
 import { createReporter, looksOf } from './whereabouts.js';
 
@@ -73,17 +74,25 @@ function setWorld(next) {
 // ---------- input ----------
 // The browser's pointer events while the overlay accepts the mouse, and the host's: the cursor
 // over other apps (pointerId 'native'), and the idle time of the whole computer. A press that
-// grabs a companion tells the host who it is and to keep accepting the mouse until release.
+// grabs somebody tells the host to keep accepting the mouse until release, and who it is if it's a
+// companion: only that can be handed to another monitor, a thing (runtime/things.js) stays here.
 const NATIVE = 'native';
 let feed = null;             // the runtime's input handler while it listens
 const moves = { native: 0, browser: 0 };   // counted for the debug log only
-let grabbedPointer = null;   // the browser pointer holding a companion
+let grabbedPointer = null;   // the browser pointer holding a companion or a thing
 let inHand = null;           // the companion held here: grabbed here or dragged in from another monitor
 
 function hostInput(browser) {
+  const grabbed = new Set();
+  function letGo(pointerId) {
+    if (!grabbed.delete(pointerId)) return;
+    if (grabbedPointer === pointerId) grabbedPointer = null;
+    if (!grabbed.size) { inHand = null; capture(false); }
+  }
   return {
+    // The runtime took a thing out of the hand before its button was let go. (A companion: see 'designs' and 'failed' below.)
+    release(pointerId) { letGo(pointerId); browser.release(pointerId); },
     subscribe(handle) {
-      const grabbed = new Set();
       const stop = browser.subscribe(e => {
         // The webview loses the mouse whenever it lets clicks through again: the cursor is still on
         // this monitor, and the host says when it leaves (pointerOut).
@@ -94,11 +103,8 @@ function hostInput(browser) {
         const hit = handle(e);                                 // (of a press: who takes it)
         if (e.type === 'down' && hit) {
           grabbed.add(e.pointerId); grabbedPointer = e.pointerId;
-          if (grabbed.size === 1) capture(true, inHand = hit);
-        } else if ((e.type === 'up' || e.type === 'cancel') && grabbed.delete(e.pointerId)) {
-          if (grabbedPointer === e.pointerId) grabbedPointer = null;
-          if (!grabbed.size) { inHand = null; capture(false); }
-        }
+          if (grabbed.size === 1) capture(true, inHand = hit.thing ? null : hit);
+        } else if (e.type === 'up' || e.type === 'cancel') letGo(e.pointerId);
         if (e.type === 'move') moves.browser++;
         if (debug && ['move', 'down', 'up', 'cancel'].includes(e.type)) {
           debug({ kind: 'pointer', type: e.type, x: e.x, y: e.y, pointerId: e.pointerId, hit: e.type === 'down' ? Boolean(hit) : undefined });
@@ -115,15 +121,11 @@ function hostInput(browser) {
 }
 const capture = (active, companion = null) => invoke('set_capture', { active, companion }).catch(report);
 
-// The host gets the parts of everyone that take clicks, in one list, only when they change, rounded
-// outwards to whole pixels. Requests can overtake each other, so each carries a number and the host
-// ignores older ones.
+// The host gets the parts of everyone that take clicks (regions.js) only when they change. Requests
+// can overtake each other, so each carries a number and the host ignores older ones.
 let sentRegions = null, seq = 0;
 function sendRegions(list) {
-  const regions = list.flatMap(({ id, parts }) => parts.map(({ x, y, width, height }) => {
-    const left = Math.floor(x), top = Math.floor(y);
-    return { id, x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top };
-  }));
+  const regions = toRegions(list);
   const key = JSON.stringify(regions);
   if (key === sentRegions) return;
   sentRegions = key;
@@ -373,8 +375,8 @@ async function hostEvent(event) {
     case 'world': setWorld(event.world); break;
     case 'idle':
       idleMs = event.ms;
-      feed?.({ type: 'idle', ms: event.ms });
-      if (event.active) feed?.({ type: 'key' });   // a key or a click somewhere: sleepers wake
+      feed?.({ type: 'idle', ms: event.ms, worked: event.worked });
+      if (event.active) feed?.({ type: 'key', guess: true });   // a key or a click somewhere (it may have been on a thing of ours): sleepers wake
       break;
     case 'pointer': moves.native++; feed?.({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
     case 'pointerOut': feed?.({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor

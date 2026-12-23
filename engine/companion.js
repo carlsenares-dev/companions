@@ -4,7 +4,7 @@
 import { clockNow } from './clock.js';
 import { env, clamp } from './core.js';
 import { FARTHEST, isNear, buildCompanion, shapesOf, squareAt } from './rig.js';
-import { colorOf, blit, bounds } from './pixels.js';
+import { blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
 import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
@@ -452,39 +452,20 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
   }
 }
 
-// A limb is drawn upright into a small canvas of its own, then placed turned around its joint, so it
+// A limb is drawn upright into a small spare canvas, then placed turned around its joint, so it
 // keeps its exact shape at any angle.
-// It only turns: its picture stays the same for as long as its colors do, so it's kept (by what is on it) and not drawn
-// again for every frame. A canvas that gets new contents costs far more than one that is only placed, above all in
-// WebKit, where another process does the drawing. Not those whose colors change all the time (a moving skin, a tint):
-// they would push out all the others.
-const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas');
-function limbPicture(limb, s, now, look, tint) {
-  const dpr = window.devicePixelRatio || 1, moves = tint || look.fx;
-  let key = '', canvas = spareLimb;
-  if (!moves) {
-    key = `${s} ${dpr} ${limb.w} ${limb.n}`;
-    for (const [c, r, tag] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look)}`;
-    canvas = limbs.get(key);
-    if (canvas) { limbs.delete(key); limbs.set(key, canvas); return canvas; }     // (the last one used is the last to go)
-    if (limbs.size < LIMBS_KEPT) canvas = document.createElement('canvas');
-    else { const [oldest] = limbs.keys(); canvas = limbs.get(oldest); limbs.delete(oldest); }
-    limbs.set(key, canvas);
-  }
-  const limbCtx = canvas.getContext('2d'), w = limb.w * s, h = limb.n * s;
-  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
+const limbCanvas = document.createElement('canvas'), limbCtx = limbCanvas.getContext('2d');
+function drawLimb(ctx, limb, x, y, s, now, look, tint) {
+  const dpr = window.devicePixelRatio || 1, w = limb.w * s, h = limb.n * s;
+  limbCanvas.width = Math.ceil(w * dpr); limbCanvas.height = Math.ceil(h * dpr);
   limbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   limbCtx.clearRect(0, 0, w, h);
   blit(limb.px, 0, 0, s, now, look, tint, limbCtx);
-  return canvas;
-}
-function drawLimb(ctx, limb, x, y, s, now, look, tint) {
-  const picture = limbPicture(limb, s, now, look, tint);
   ctx.save();
   ctx.translate(Math.round(x) + limb.pivot[0] * s, Math.round(y) + limb.pivot[1] * s);
   ctx.rotate(limb.angle);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(picture, limb.ox * s, limb.oy * s, limb.w * s, limb.n * s);
+  ctx.drawImage(limbCanvas, limb.ox * s, limb.oy * s, w, h);
   ctx.restore();
 }
 

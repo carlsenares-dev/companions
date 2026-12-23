@@ -58,12 +58,14 @@ const NAP = 12000;                        // ms of a nap (a click wakes it soone
 const LONGEST = 5 * 60000;                // ms after which a Show me counts as over, whatever happens
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
-// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), companion(id), started(),
+// order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), weather (null for a
+// host without: brings the module's code, or null), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
   const sessions = new Map();             // companion -> the Show me it is in (the one it's of, or a partner)
   const waiting = new Set();              // promises waiting for a frame condition
+  let snow = null;                        // the weather's code, once a Show me needed it
   let turns = 0;                          // which Show me was asked for first, while something loads for one
   let frames = 0;                         // counted, to tell a move that took none: nothing came of it
 
@@ -73,6 +75,7 @@ export function createShowMe(rt) {
     const add = (key, action) => keys.push(ROLES[key] ? { key, action, partner: true } : { key, action });
     add('near', null); add('far', null);
     for (const a of actionsFor(me.design)) {
+      if (a.id === 'weather' && !rt.weather) continue;
       if (a.id === 'pests') { add('pests:bug', 'pests'); add('pests:glitch', 'pests'); } else add(a.id, a.id);
     }
     if (home()) { add('home', null); add('out', null); }
@@ -271,6 +274,7 @@ export function createShowMe(rt) {
     think: g => acts.think(g),
     async babies(g) { await acts.spawnBabies(g); await acts.goNear(g); },
     pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is (pointer.js)
+    weather: g => snow.playInSnow(g),
     nap: g => nap(g, false),
     bed: g => nap(g, true),
   };
@@ -358,9 +362,9 @@ export function createShowMe(rt) {
     } else partnerId = partnerOf(me, key, away);
     if (ROLES[key] && !partnerId) return no('partner');       // a duel needs someone to fight
     if (partnerId) await rt.ready([partnerId]);
-    const equipped = !FIGHTS.has(key) || !!rt.fights.code || await rt.fights.bring();
+    const equipped = key === 'weather' ? !!(snow ??= await rt.weather()) : !FIGHTS.has(key) || !!rt.fights.code || await rt.fights.bring();
     if (rt.destroyed() || !rt.started()) return no('paused');
-    if (!equipped) return no('failed');                        // a fight, and the fights can't be had
+    if (!equipped) return no('failed');                        // a fight, and the fights can't be had (or the weather's code)
     const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off.

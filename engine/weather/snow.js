@@ -1,5 +1,5 @@
 // Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, heaps.js,
-// flakes.js and clumps.js: how it looks, index.js: what makes one weather of them).
+// flakes.js and clumps.js: how it looks, hits.js and bury.js: what it does to somebody, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
 const SECOND = 1000, MINUTE = 60 * SECOND;
@@ -44,9 +44,48 @@ export const SNOW_WEATHER = {
   // leaves `leaves` of its snow where it lands, spread over the columns around it like this.
   lumps: { most: 24, wide: 3, gravity: 300, leaves: 0.5, spread: [0.04, 0.07, 0.11, 0.16, 0.24, 0.16, 0.11, 0.07, 0.04] },
 
+  // Where feet come down the snow is pressed down by `deep` units, but by no more than `most` of its height. Each time somebody treads there again it
+  // is packed by `again` units more, until it is down by a share of its height that is between the first two of `packs` and another one every so many
+  // units (the third): a path that is used a lot is uneven. At least `keeps` units always stay, so a window that is walked on all day keeps its snow.
+  // New snow fills a print by `fills` units a second. Somebody with feet leaves one every `stride` pixels of its own, about where they come down as
+  // it walks, but with `apart` units or more between two (and as much as one is wide), each `wide` units or more, so that a small one's are prints,
+  // too. Whoever slides along on its body leaves a groove; one that rolls stands on `ball` of its width. In one step nobody walks further than
+  // `leap` of its own pixels (further, it was put there).
+  prints: { deep: 1, most: 0.35, again: 0.02, packs: [0.2, 0.45, 3], keeps: 1, fills: 0.03, stride: 7, apart: 3, wide: 2, ball: 0.3, leap: 40 },
+
+  // A ball that hits somebody (hits.js). From `middle` on, its radius in pixels of the one it hits, it's a middle one: that bowls it over, a small one
+  // makes it flinch. For `again` after a hit every other one flies through it. With its `many`th hit `within` that time it ducks for `ducks` afterwards.
+  // A sleeper wakes from a small one with this chance (`wakes`). Within `edge` units of the end of a window it falls off there. A ball that comes from
+  // above, with less than `aslant` of its speed sideways, knocks it over to the side it didn't hit.
+  hits: { middle: 6, again: 4 * SECOND, many: 3, within: 60 * SECOND, ducks: 20 * SECOND, wakes: 1 / 3, edge: 10, aslant: 0.35 },
+
+  // Snow that sticks to it: `per` specks for each pixel of the ball's radius, from `least` to `most` of them, for `sticks`. They come off one after the other
+  // within `off`.
+  specks: { per: 1.4, least: 4, most: 14, sticks: 2 * SECOND, off: 320 },
+
+  // How it takes it, lengths in its own pixels. A flinch: it's pushed over by `tilt` (radians) and up by `hop` in `jolt`, looks where that came from for
+  // `looks`, then shakes itself for `shakes`. Bowled over: down in `tips` while it slides `slides` pixels, lies there for `lies`, gets up in `rises` and is
+  // dizzy for `dizzy`; one that floats turns over in the air and drifts `drifts` pixels. Off an edge or in the air: a somersault of `tumbles`, `high`
+  // pixels up and `far` aside; past the edge it hangs in the air for `hangs` before it falls. One that hangs by its feet swings `swings` times, so far
+  // (`swing`), in `swinging`, and hangs there for `stays` before it lets go; bowled off it lets go in `lets`. Now and then (`laughs`) it laughs about it.
+  reacting: {
+    tilt: 0.24, hop: 2.5, jolt: 280, looks: 520, shakes: 520, tips: 260, slides: 4, lies: 1200, rises: 480, dizzy: 1100, drifts: 7,
+    tumbles: 560, high: 5, far: 9, hangs: 620, swing: 0.5, swings: 3, swinging: 2200, stays: [4 * SECOND, 8 * SECOND], lets: 260, laughs: 0.4,
+  },
+
+  // Ducking it's down behind the edge it stands on, in `down`, so far that its eyes are just above that and the snow there, but at least by `least` of its
+  // height. Every `peeks` it comes up a little (`peek` of the way) and looks around. A ball that flies over makes it hide altogether for `hides`.
+  ducking: { down: 160, least: 0.35, most: 0.85, peeks: 4200, peek: 0.45, hides: 700 },
+
+  // Snow off a window that comes down on somebody (bury.js): `units` of it on one body `within` that time bury it. The heap is there in `heaps`, up to its
+  // eyes and `wider` units wider than it is at either side. It waits for `waits`, digs for `digs` and gets out with a jump of `hop` of its pixels, while the
+  // heap falls apart in `falls`. What doesn't bury anybody bursts on it into `bursts` flakes.
+  buried: { units: 10, within: 500, heaps: 240, wider: 4, waits: 1500, digs: 420, hop: 6, falls: 520, bursts: 5 },
+
   // How a heap is drawn: each column evened out over `even` more on either side, with lumps of its own up to `lumps` units high or deep and
-  // about `wide` columns across, and at most `more` units above what really lies there.
-  mounds: { even: 4, lumps: 0.6, wide: 7, more: 0.75 },
+  // about `wide` columns across, and at most `more` units above what really lies there. A heap that was touched is drawn again after `pause` at the
+  // earliest, however many walk on it.
+  mounds: { even: 4, lumps: 0.6, wide: 7, more: 0.75, pause: 250 },
 
   // Every `every` one grain of a heap may catch the light, with this `chance`.
   glints: { every: 900, chance: 0.5 },
@@ -75,7 +114,12 @@ export const SNOW_WEATHER = {
   // `within` after the first flake that can be seen, until `until` after it.
   noticing: { there: 5 * MINUTE, within: 20 * SECOND, until: 60 * SECOND },
 
-  // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a glint. Flakes: what
+  // What companions do in the snow they stand in (at least `deep` units): so likely next, of about 100 for all the rest, while it falls and while
+  // it lies, until `after` the last of it fell. Each lets it be for a while of `again` after it did. A snowball fight begins once it has snowed for
+  // `first`, at most `fights` times in one snowfall.
+  playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
+
+  // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a print, a glint. Flakes: what
   // shows them on a light wallpaper, the middle of a cross, a sparkle.
-  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
+  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#D6E3F5', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A' },
 };

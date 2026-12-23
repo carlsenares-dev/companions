@@ -210,6 +210,17 @@ Known limits of what is kept:
   `draft_save { id, text, on }`, `draft_delete { id, on }` (without `on`: any that was told) and
   `draft_restore { id }`, the events `draftSaved { id, rev, text }` and `draftRemoved { id, rev }`. The window
   starts with `drafts` (as `made`) and `draftProblems`. Their `rev` is a count of its own.
+- **A thing a person can grab** (`runtime/README.md`, Things that can be grabbed) goes to the app with the companions' parts,
+  marked `exact`. The page rounds its box inwards to whole pixels (`app/regions.js`), and the app turns that into the
+  screen's pixels inwards too, without the margin companions get. So what the app takes for a thing the page takes
+  as well, and a click beside it goes to what is underneath. `set_capture` for one names no companion, so
+  it stays on its monitor. Taken out of the hand while the button is down, it is let go at once, but the overlay keeps the
+  mouse until the release: the app underneath would else get a release without a press. Only a pause (the tray, a locked
+  screen, the display off, full screen) forgets the button.
+- **When the person last worked** (`work.rs`), for a snowball that a companion throws back only while nobody works: the pages get the time since the last
+  key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
+  once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
+  how long ago there was any. There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -1176,6 +1187,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
 - `app/whereabouts.js`: where everyone is, for the debug log and the tests that read it.
 - `app/by-hand.js`: what a test does in the settings window as a person would (`COMPANIONS_DEBUG_DO`;
   tested in `tests/by-hand.test.mjs`).
+- `app/regions.js`: the parts that take clicks as the app gets them (tested in `tests/regions.test.mjs`; the page with a thing
+  on it in `tests/things.test.mjs`).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
 - `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
@@ -1202,7 +1215,7 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   their folder, its rules and limits.
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
-  (`transfer.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
+  (`transfer.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
   back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build
