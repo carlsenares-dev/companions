@@ -73,11 +73,8 @@ async function openEditor(browser, base) {
     },
     async drop(file, x, y) { for (const type of ['dragEnter', 'dragOver', 'drop']) await page.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [file], dragOperationsMask: 1 } }); },
     async open(more = '') { await page.send('Page.navigate', { url: `${base}/preview/editor.html${more}` }); await until(`window.ready && ${on('start:from:picture')}`, 'the editor'); },
-    // A click where the button is: it has to be there for a person too, and to stay where it is (a page that has just come moves until
-    // everything on it is there).
+    // A click where the button is: it has to be there for a person too.
     async click(key) {
-      const place = `(() => { const b = ${on(key)}?.getBoundingClientRect(); return b ? [b.left, b.top, b.width, b.height].join() : null; })()`;
-      for (let was = null, i = 0; i < 100; i++) { const now = await run(place); if (now && now === was) break; was = now; await pause(50); }
       const spot = await run(`(() => { const el = ${on(key)}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, there = document.elementFromPoint(x, y); return { x, y, ok: el.contains(there), there: there?.className }; })()`);
       assert.ok(spot?.ok, `a click on ${key} meets ${spot?.there}`);
       await mouse('mousePressed', spot.x, spot.y); await mouse('mouseReleased', spot.x, spot.y);
@@ -188,7 +185,7 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     t.diagnostic(`the longest time between two frames while the frame was dragged: ${Math.round(await me.run('window.longest'))} ms`);
     await me.picture('frame');
     await me.click('picture:whole');
-    await me.until(`${me.one('.ed-view > .spr')}.width === 24`, 'the whole picture');
+    assert.equal((await me.drawing()).width, 24);
     // And with a finger, by two of its corners. (A finger takes hold of an edge from farther away than the mouse.)
     const finger = (type, ...spot) => me.send('Input.dispatchTouchEvent', { type, touchPoints: spot.length ? [{ x: spot[0], y: spot[1] }] : [] });
     for (const [[x0, y0], [x1, y1]] of [[at(2, all.height - 2), at(645, 25 + card.height)], [at(all.width - 2, 2), at(635 + card.width, 35)]]) {

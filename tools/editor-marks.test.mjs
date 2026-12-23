@@ -14,6 +14,7 @@ import { eyeAt } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, partIn, resize, setPart, shift, viewOf } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
+import { STRINGS } from '../ui/strings.js';
 
 const MANY = Math.max(300, Number(process.env.DRAWINGS) || 0);
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); } return value; };
@@ -95,6 +96,25 @@ test('its row opens with the next press framing it, one frame is enough, and the
   work.undo();
   assert.deepEqual(mouth('front'), [4, 3, 7, 4]);
 });
+test('while frames are asked for a click in one that is there picks it, and never puts a small one into it', () => {
+  const ARMS = marked([2, 3, 3, 6], [8, 3, 9, 6]), { work, steps, mouth, drag } = editing(drawing(BODY, { kind: 'legs', eyes: EYES, arms: ARMS, mouth: MOUTH })), click = place => { work.down(place); work.up(); };
+  const said = () => [work.state().aim, work.state().mark], arms = () => work.now().source.front.arms;
+  work.known('arms'); work.aim('frame'); click([8.5, 4.5]);
+  assert.deepEqual([said(), steps.length, arms()], [[null, 'arms:1'], 0, ARMS]);
+  // On the one that is taken hold of already, the grid says what the press was on; and with the keyboard, Enter twice.
+  work.aim('frame'); work.hold('arms:1'); work.down([8.5, 4.5], { id: 'arms:1', way: null }); work.move([[8.7, 4.6]]); work.up();
+  assert.deepEqual([said(), steps.length, arms()], [[null, 'arms:1'], 0, ARMS]);
+  work.aim('frame'); work.confirm([2, 5]); work.confirm([2, 5]);
+  assert.deepEqual([said(), steps.length, arms()], [[null, 'arms:0'], 0, ARMS]);
+  // Its mouth, too.
+  work.known('mouth'); work.aim('frame'); click([6.5, 4.5]);
+  assert.deepEqual([said(), steps.length, mouth('front')], [[null, 'mouth:0'], 0, MOUTH]);
+  // A drag that begins in one still makes another one, and a click beside them all still frames that square.
+  work.known('arms'); work.aim('frame'); work.mirror(); drag([8.5, 5.5], [9.5, 6.5]);
+  assert.deepEqual([work.state().aim, arms().boxes], ['frame', [[2, 3, 3, 6], [8, 5, 9, 6]]]);
+  work.known('eyes'); work.aim('frame'); click([5.5, 5.5]);
+  assert.deepEqual([work.state().aim, work.now().source.front.eyes.boxes], ['frame', [...EYES.boxes, [5, 5, 5, 5]].sort((x, y) => x[0] - y[0])]);
+});
 test('while it is colored a mouth is found once it is there, and stays with what somebody says about its eyes', () => {
   const { work, steps, mouth, drag } = editing(drawing(BODY, { kind: 'legs', eyes: EYES }));
   assert.deepEqual(known(work.now().source, 'front', 'mouth'), { key: 'has.notYet' });
@@ -118,6 +138,57 @@ test('a frame over nothing says so, and an edge that takes its mouth asks first'
   assert.equal(M.marksCut(work.now().source, cut, 'front'), 'mouth');
   work.known('mouth'); drag([5.5, 3.5], [6.5, 3.5]);           // (coloring closes it)
   assert.equal(noteAt({ notes: [] }, setPart(work.now().source, 'front', 'mouth', [0, 0, 1, 0]), 'front', 'mouth'), 'blankMouth');
+});
+
+// ---------- a ready mouth ----------
+// A body so many squares wide, from the second column on, its eyes in the third row a square in from its edges.
+const plain = (w, h = 9) => Array(h).fill(`.${'B'.repeat(w)}.`), eyesIn = w => marked([2, 2, 2, 2], [w - 1, 2, w - 1, 2]), put = (art, squares) => { const rows = art.map(row => [...row]); for (const [c, r, text] of squares) [...text].forEach((ch, i) => { rows[r][c + i] = ch; }); return rows.map(row => row.join('')); };
+const LOWEST = marked([2, 3, 2, 3], [8, 3, 8, 3]);              // (in the last row of a body four high)
+const mouthOf = (art, { view = 'front', kind = 'line', ...more } = {}) => M.mouthFor(freeze(drawing(art, more)), view, kind);
+test('a ready mouth lies in the middle under the eyes, about three squares wide', () => {
+  const lines = [[5, 1], [6, 2], [7, 3], [8, 2], [9, 3], [10, 4], [11, 3], [16, 4]].map(([w, wide]) => { const { box } = mouthOf(plain(w), { eyes: eyesIn(w) }); return [w, wide, box[2] - box[0] + 1, box[0] + box[2], box[1] === box[3], box[1] > 3 && box[1] < 8]; });
+  for (const [w, wide, got, twice, isLine, isUnder] of lines) assert.deepEqual([got, twice, isLine, isUnder], [wide, w + 1, true, true], `${w} wide: as far from both edges`);
+  assert.deepEqual([mouthOf(plain(9), { eyes: eyesIn(9) }).box, mouthOf(plain(9), { eyes: eyesIn(9), kind: 'open' }).box], [[4, 4, 6, 4], [4, 4, 6, 5]]);
+  assert.deepEqual(mouthOf(plain(9)).box, [4, 4, 6, 4], 'without eyes in the middle of the body, at half its height');
+  assert.deepEqual(mouthOf([...plain(9, 5), ...Array(6).fill('.B.B...B.B.')]).box, [4, 3, 6, 3], 'not on a tentacle: over them');
+  const ready = M.added(drawing(plain(9)), 'front', 'eyes', 'round'), low = Math.max(...M.readyOn(ready, 'front').boxes.eyes.map(box => box[3]));
+  assert.ok(M.mouthFor(ready, 'front', 'line').box[1] > low, 'under ready ones, too');
+});
+test('from the side it lies under the front eye, a square further to the front, or as far as the body goes', () => {
+  const at = (last, more) => mouthOf(plain(10), { view: 'side', side: { art: plain(last), eyes: marked([4, 2, 4, 2], [8, 2, 8, 2]) }, ...more }).box;
+  assert.deepEqual([at(10), at(8)], [[7, 5, 9, 5], [6, 4, 8, 4]]);
+  assert.deepEqual(mouthOf(plain(10), { faces: 'right', eyes: marked([8, 2, 8, 2]) }).box, [7, 5, 9, 5]);
+});
+test('it lies on colored squares of the body alone, on no eye and on no nose, and is light on a dark one', () => {
+  const eyes = eyesIn(9), nose = put(plain(9), [[5, 4, 'P']]), hole = put(plain(9), [[5, 4, '.']]), low = put(plain(9), [[5, 4, 'K']]);
+  assert.deepEqual([nose, hole].map(art => mouthOf(art, { eyes }).box), [[4, 5, 6, 5], [4, 5, 6, 5]], 'under them');
+  assert.equal(mouthOf(low, { eyes: marked([2, 2, 2, 2], [5, 4, 5, 4], [8, 2, 8, 2]) }).box[1], 6, 'and under all of its eyes');
+  assert.equal(mouthOf(plain(9, 4), { eyes: LOWEST }), null, 'no body under its eyes');
+  assert.equal(mouthOf(plain(9, 5), { eyes: marked([2, 2, 2, 2], [8, 2, 8, 2]), kind: 'open' }).box[3], 4);
+  const colors = { B: '#26324a', W: '#ffffff' }, dark = mouthOf(plain(9), { eyes, colors }).color, muzzle = put(plain(9), [3, 4, 5].map(r => [3, r, 'WWWWW']));
+  assert.deepEqual([mouthOf(plain(9), { eyes }).color, dark, mouthOf(muzzle, { eyes, colors }).color], ['#1b2a40', '#ffffff', '#1b2a40'], 'by what it lies on');
+});
+test('a click on one colors it on the body and frames it, in one step, and leaves everything else as it is', () => {
+  for (const eyes of [EYES, auto(...EYES.boxes)]) {
+    const { work, steps, mouth } = editing(drawing(BODY, { kind: 'legs', eyes })), { source } = work.now();
+    work.known('mouth'); work.ready('open');
+    assert.deepEqual([mouth('front'), steps.length, work.state().aim, known(work.now().source, 'front', 'mouth')], [[5, 4, 6, 5], 1, null, { key: 'has.set', n: 1 }]);
+    assert.deepEqual(work.now().source.front.art, put(BODY, [[5, 4, 'KK'], [5, 5, 'KK']]));
+    assert.deepEqual(work.now().source.front.eyes, eyes);
+    work.mirror(); work.choose('#ff8fb0'); work.press([5, 5]);
+    assert.equal(work.now().source.front.art[5].slice(6), 'KBBB..', 'they are squares to go on coloring');
+    work.undo(); work.undo();
+    assert.equal(work.now().source, source);
+  }
+  // One it has already: the frame goes to the new one, and its squares stay.
+  const { work, mouth } = editing(drawing(put(BODY, [[4, 6, 'PP']]), { kind: 'legs', eyes: EYES, mouth: [4, 6, 5, 6] }));
+  work.known('mouth'); work.ready('line');
+  assert.deepEqual([mouth('front'), work.now().source.front.art[4], work.now().source.front.art[6]], [[5, 4, 6, 4], '..BBBKKBBB..', '..BBPPBBBB..']);
+});
+test('without room for one it says so, and that is no step', () => {
+  const { work, steps } = editing(drawing(plain(9, 4), { eyes: LOWEST }));
+  work.known('mouth'); work.ready('line');
+  assert.deepEqual([work.state().message.key, steps.length, !!STRINGS[`editor.${work.state().message.key}`]], ['noMouthRoom', 0, true]);
 });
 
 test('an arm turns where its dot is, that goes along with it, and it can be put back', () => {
@@ -172,6 +243,16 @@ test('a frame that was put where nothing is waits there for its squares', () => 
   assert.deepEqual(boxesOf(moved(after, 'front', [8, 2, 8, 2], [0, 1]), 'eyes'), [[0, 2, 0, 2], [8, 3, 8, 3]], 'a square that is moved takes its frame along');
 });
 
+test('a click for an eye where none could be one says to color some first, and else that this is none', () => {
+  const plain = BODY.map(row => row.replaceAll('K', 'B')), said = (art, side = art, view = 'front') => {
+    const { work } = editing(drawing(art, { eyes: auto(), side: { art: side, eyes: auto() } }));
+    work.look(view); work.known('eyes'); work.tap([5, 4], [5, 4]);
+    return work.state().message.key;
+  };
+  const FIRST = 'noEyeYet', keys = [said(plain), said(BODY), said(BODY, plain), said(BODY, plain, 'side')];
+  assert.deepEqual(keys, [FIRST, 'noEye', 'noEye', FIRST], 'each view by itself');
+  assert.equal(STRINGS[`editor.${FIRST}`], 'Color its eyes first, or add some below.');
+});
 test('the eye somebody clicks, found again when it is colored anew if there was no doubt', () => {
   const source = of({ eyes: auto() }), eye = eyeAt(source.front.art, [3, 2]);
   assert.ok(eye.sure && eye.twin);

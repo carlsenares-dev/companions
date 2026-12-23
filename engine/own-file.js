@@ -8,8 +8,7 @@
 //            "colors": { letter or part: "#rrggbb" },     what the person chose
 //            "inks": { letter: "#rrggbb" },               the colors of single squares
 //            "drawings": { key: { "on": rows, "ink": rows } or { "on": rows, "plain": true } } }
-//                  key: a view ("front", "side", "left"), with a look ("front.shy") or a size ("side@10x6"), or what is
-//                  drawn beside the body: "arm", "leg.0", "tail.sit", "behind.flap.0", ... (ink.js names them all)
+//                  key: a view ("front", "side", "left"), with a look ("front.shy") or a size ("side@10x6")
 //                  on: the drawing it was colored on, in the companion's letters.  ink: a grid over it, letters of "inks"
 //   PLAY = { "id", "name", "as": "walk" | "fly" | "sleep" | "attack" | "idle", "view": "front" | "side",
 //            "back": true or missing,                     true: 1 2 3 2, and that is one round
@@ -21,8 +20,8 @@
 //
 // Anybody can hand on such a file, so nothing in it is believed: what comes out is new, built field by field. And it's
 // somebody's work, so what can't be used is left out alone, where the rest is good without it, and `left` says so:
-// something came out another way than it went in, or is unknown. Nothing may write over the file then. null: refused as
-// a whole. Reading never throws, whatever the data holds.
+// something came out another way than it went in, is unknown, or is a key that is still to come (arm, armR, armSide,
+// leg). Nothing may write over the file then. null: refused as a whole. Reading never throws, whatever the data holds.
 //
 // An animation in a file of its own has to fit the drawing it brings along ("on"), too: its pictures as wide in odd or
 // even as that one, so its middle column stays the middle of the feet, and for "fly" exactly as large. Else it's refused.
@@ -43,7 +42,6 @@
 // Pure: nothing from Node or the browser. (Modules import each other in a circle here: nothing imported is used
 // before all of them are there.)
 
-import { NUMBERED, OF_A_LOOK } from './ink.js';
 import { LIMITS, isColor, isKey, isLetter, isSize } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';
@@ -102,14 +100,14 @@ export const writeAnimation = ({ for: id, colors, follows, on, play }) => JSON.s
 // The id of one of our companions. (By isKey: "constructor", which every object has, is none.)
 const isOurs = id => isKey(id) && !/[A-Z]/.test(id) && !isMadeId(id);
 const nameOf = json => cleanName(json.name) || 'Unnamed';
-export const isSolid = value => isColor(value) && value.length === 7;
-export const isPaint = key => key.length === 1 && PAINT_LETTERS.includes(key);
+const isSolid = value => isColor(value) && value.length === 7;
+const isPaint = key => key.length === 1 && PAINT_LETTERS.includes(key);
 // A letter in a drawing of our own companions, which can have more of them than a made one.
 const OURS = { made: false }, isDrawn = ch => isLetter(ch, OURS);
 
 // Solid colors by their keys: the first `most` that are right. (A key is always tested before it's written: writing
 // "__proto__" would change the new object.)
-export function solidsOf(json, isName, most = Infinity) {
+function solidsOf(json, isName, most = Infinity) {
   const out = {};
   let count = 0;
   if (isObject(json)) for (const key of Object.keys(json)) if (count < most && isName(key) && isSolid(json[key])) { out[key] = json[key]; count++; }
@@ -142,18 +140,11 @@ function rowsOf(json, may) {
   return rows;
 }
 
-// Which drawing it is: "front", "front.shy", "front@12x20", or one beside the body: a word alone, with a look, with a
-// number, written plainly ("leg.0", never "leg.00"), or with both ("behind.flap.0").
-const BODIES = ['front', 'side', 'left'], ALONE = ['arm', 'armR', 'armSide', 'leftArm', 'leg', 'legSide', 'leftLeg', 'tail', 'tailTip'], OF_LOOKS = ['tail', 'tailTip', 'leftTail', 'leftTailTip'];
+// Which drawing it is: "front", "front.shy", "front@12x20".
 function isDrawing(key) {
-  if (ALONE.includes(key)) return true;
-  const [, word, name, number, size] = /^([A-Za-z]+)(?:\.([^.@]+)(?:\.([^.@]+))?|@([^.@]+))?$/.exec(key) || [];
-  if (number !== undefined) return OF_A_LOOK.has(word) && isKey(name) && isNumber(number, word);
-  if (BODIES.includes(word)) return (name === undefined || isKey(name)) && (size === undefined || isSize(size));
-  if (name === undefined) return false;
-  return NUMBERED.has(word) ? isNumber(name, word) : OF_LOOKS.includes(word) && isKey(name);
+  const [view, look, size] = /^(?:front|side|left)(?:\.([^.@]+)|@([^.@]+))?$/.exec(key) || [];
+  return !!view && (look === undefined || isKey(look)) && (size === undefined || isSize(size));
 }
-const isNumber = (text, word) => String(Number(text)) === text && isWhole(Number(text), 0, NUMBERED.get(word) - 1);
 
 // Those that are right, as many as there may be.
 function drawingsOf(json, inks) {

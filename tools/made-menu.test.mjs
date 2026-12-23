@@ -1,14 +1,28 @@
 // What the menu does with a person's own companions when things take a while or go wrong (ui/made.js), with a page
-// that is only remembered and a `made` that answers when told to. What is seen: tools/check-menu.mjs made. Files from
-// somebody, and what was deleted: tools/made-files.test.mjs, with the real `made`.
+// that is only remembered and a `made` that answers when told to. What is seen: tools/check-menu.mjs made.
 // node --test tools/made-menu.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Node, nodesIn as nodes, tick } from './lib/remembered-page.mjs';   // (first: the menu needs a page while it loads)
+import './live-runtime.mjs';                                  // (what the engine needs of a page while it loads)
+
+class Node extends EventTarget {
+  constructor(tag) { super(); Object.assign(this, { tag, children: [], attributes: {}, nodeType: 1, style: {} }); }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(key, value) { this.attributes[key] = value; }
+  getRootNode() { return document; }
+  querySelector() { return null; }
+  click() {}
+  get textContent() { return this.children.map(node => node.textContent).join(''); }
+}
+globalThis.document = { activeElement: null, createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag),
+  createTextNode: textContent => ({ nodeType: 3, textContent }) };
+globalThis.CSS = { escape: String };
 const { createMadeMenu } = await import('../ui/made.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
 
+const tick = () => new Promise(done => setImmediate(done));
 const words = (key, vars) => STRINGS[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]);
-const file = (name = 'skin.png') => new File([Uint8Array.of(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)], name);
+const file = (name = 'skin.png') => new File([Uint8Array.of(1)], name);
 
 // `made`: what differs from one with which everything works. on(id, name): it's there and on screen.
 function start(t, made = {}) {
@@ -18,14 +32,15 @@ function start(t, made = {}) {
   const tell = change => { for (const fn of listeners) fn(change); };
   const menu = createMadeMenu({
     runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
-    made: { on: () => () => {}, maxBytes: 9, maxFile: 40, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
+    made: { on: () => () => {}, maxBytes: 9, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
-    container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
+    container, undo, redraw() { drawn++; }, focus() {}, leavePage() {}, hold() {}, show: id => shown.push(id), showMake: () => shown.push('make'),
   });
   t.after(() => { menu.destroy(); undo.destroy(); });
   function on(id, name = id, plan = 'player') { all[id] = { design: { id, name, group: 'Yours', ...(plan && { plan }) } }; companions.push(id); tell({ type: 'designs', id }); return { id, onScreen: true }; }
   function rename(id, name) { all[id].design.name = name; tell({ type: 'designs', id }); }
   function gone(id) { delete all[id]; if (companions.includes(id)) companions.splice(companions.indexOf(id), 1); tell({ type: 'designs', id }); }
+  const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   const find = (root, key) => [...nodes(root)].find(node => node.attributes?.['data-focus'] === key);
   return {
     menu, shown, drawn: () => drawn, on, gone, rename, companions, tell, of: id => all[id],
@@ -299,44 +314,6 @@ test('a name that was refused stays in the field, and can be sent again', async 
 });
 
 // ---------- another skin file ----------
-test('"Save as a file" waits for the name that is typed or on its way; when that is not kept there is no file, and it stays said', async t => {
-  let answer;
-  const files = [], m = start(t, { canSave: () => true, change: () => (answer = Promise.withResolvers()).promise, saveFile: async id => { files.push(m.of(id).design.name); return { id, saved: true }; } });
-  m.on('a', 'Nova');
-  const field = m.control('a', 'made:name'), save = async () => { m.control('a', 'made:save').dispatchEvent(new Event('click')); await tick(); };
-  const no = async () => { answer.resolve({ refused: { code: 'not-saved', text: 'No.' } }); await tick(); }, yes = async () => { m.rename('a', field.value); answer.resolve({ id: 'a' }); await tick(); };
-  const card = () => m.menu.card(m.of('a')).textContent;
-  // Typed, and sent by the button itself.
-  field.value = 'Ada';
-  field.dispatchEvent(new Event('input'));
-  await save();
-  assert.deepEqual(files, [], 'its name is on its way');
-  await no();
-  assert.deepEqual([files, m.said(), card().includes('No.'), field.value, m.menu.unsaved()], [[], 'No.', true, 'Ada', true]);
-  // On its way already.
-  type(field, 'Bea');
-  await tick();
-  await save();
-  await no();
-  assert.deepEqual([files, m.said(), field.value], [[], 'No.', 'Bea']);
-  // It's tried again, and works.
-  await save();
-  await yes();
-  assert.deepEqual([files, m.said(), card().includes('No.')], [['Bea'], words('made.fileSaved'), false]);
-  // Two after one another: the newest counts.
-  type(field, 'Cleo');
-  const first = answer;
-  await save();
-  field.value = 'Dan';
-  field.dispatchEvent(new Event('input'));
-  field.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Enter' }));
-  first.resolve({ id: 'a' });
-  await tick();
-  assert.equal(files.length, 1);
-  await yes();
-  assert.deepEqual(files, ['Bea', 'Dan']);
-});
-
 test('another file is for the picture that was there when they set out to choose it, through the question too', async t => {
   let now = { source: { skin: 'one' }, notes: null, locked: false, rev: 3 }, answer = { unsure: true };
   const asked = [], m = start(t, { get: () => now, useFile: async (id, bytes, options) => { asked.push([id, options]); return answer; } });

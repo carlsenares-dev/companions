@@ -46,7 +46,7 @@ const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S', s
 export function createEditor(root, { source = null, name = '', check, others = () => [], isOn = () => null, clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const t = textsWith(tr);
   let work = null, parts = null, start = null, gone = false;   // work and parts: once there is a drawing
-  let begun = { source: null, name: cleanName(name) }, asked = false;   // until then; whether it was asked what it will be
+  let begun = { source: null, name: cleanName(name) }, asked = false;   // until then, and again after an Undo back to there; whether it was asked what it will be
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
@@ -58,22 +58,22 @@ export function createEditor(root, { source = null, name = '', check, others = (
 
   // The first question. While nothing has been done with what was chosen there, Undo leads back to it (undone steps would
   // be lost with that, so not as long as there is one to do again).
-  function ask(kind) { start = createStart(body, { t, kind, onStart(chosen) { start.destroy(); start = null; asked = true; begin(chosen); } }); }
+  // (What was chosen can bring a name: a copy's, a picture's. One that somebody typed before goes first.)
+  function ask(kind) { start = createStart(body, { t, kind, onStart(chosen, { name: brought = '' } = {}) { start.destroy(); start = null; asked = true; begin(chosen, begun.name || cleanName(brought)); } }); }
   // (Not while "Use it" is under way: what is used stays there until that is over.)
   const isNew = () => { const { undo: some, redo } = work.can(); return asked && !screen.using() && !some && !redo; };
   function undo() {
     if (isNew()) work.end();                                   // (a name that is being typed is a step)
     if (!isNew()) { work.undo(); return; }
-    const { source: { kind }, name: called } = now();
+    const { source: { kind } } = now();
     parts.animations.destroy(); screen.stop();
     el.classList.remove('ed-animated');
     work = parts = said = line = built = null; covered = true;
-    begun = { source: null, name: called };
     ask(kind); start.focus(); screen.showBar();
   }
 
-  function begin(first) {
-    work = createWork({ source: first, name: begun.name }, { kept: screen.tell, changed: screen.changed, release: screen.release, clipboard, built: resultOf });
+  function begin(first, name) {
+    work = createWork({ source: first, name }, { kept: screen.tell, changed: screen.changed, release: screen.release, clipboard, built: resultOf });
     parts = screen.begin(work);
     const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
     Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
@@ -136,7 +136,7 @@ export function createEditor(root, { source = null, name = '', check, others = (
     parts.grid.tapping(aim === 'eye');
     parts.grid.outline(question?.about === 'eye' ? question.boxes.map(box => ({ box, name: 'eyes' })) : []);
     const all = work.marks(), boxes = all.filter(one => one.how !== 'turn' && one.how !== 'head'), n = boxes.length, nth = one => (boxes.includes(one) ? boxes.indexOf(one) : one.i);
-    parts.grid.marks(all.map(one => ({ ...one, label: t(`mark.${one.how === 'turn' ? 'turn' : one.part}`, { i: nth(one) + 1, n }), name: nth(one) || one.how === 'turn' ? null : t(`row.${one.part}`), away: t(one.how === 'turn' || one.how === 'head' ? 'putBack' : 'takeAway'),
+    parts.grid.marks(all.map(one => ({ ...one, label: t(`mark.${one.how === 'turn' ? 'turn' : one.part}`, { i: nth(one) + 1, n }), name: nth(one) || one.how === 'turn' ? null : t(`row.${one.part}`), away: t(one.how === 'turn' || one.how === 'head' ? 'putBack' : 'takeAway'), title: one.how === 'turn' ? t('dot') : null,
       grabs: !aim || one.id === mark || one.how === 'turn' || one.how === 'head' })), mark);   // (while new ones are shown, a press begins one)
     parts.grid.select(work.selected());
     parts.sizing.show(tool === 'size' && open, question?.about === 'edge' ? question : null, [w, tall]);
@@ -150,7 +150,7 @@ export function createEditor(root, { source = null, name = '', check, others = (
     const { view, question, tab } = work.state(), hidden = !!work.open('color');
     parts.tabs.show(tab, hidden);
     el.classList.toggle('ed-animated', tab === 'moves');
-    parts.panel.show({ source: now().source, view, rows: rows(), asks: question?.about === 'side' });
+    parts.panel.show({ source: now().source, view, rows: rows(), asks: question?.about === 'side', gone: view === 'side' && !!newestOf.get(now().source)?.notes?.includes('side-gone') });
     animations(tab === 'moves' && !hidden);
   }
   // Its animations. What it does now is read from what the build step made: until that is there, the rows stay as they were.
@@ -168,12 +168,12 @@ export function createEditor(root, { source = null, name = '', check, others = (
   }
   // What is known of its eyes, mouth, arms, legs and what dangles, once there is something to know it of.
   function rows() {
-    const about = now(), { source } = about, { view, about: open, aim, mirror } = work.state(), drawn = viewOf(source, view);
+    const about = now(), { source } = about, { view, about: open, aim, mark, mirror } = work.state(), drawn = viewOf(source, view);
     if (!drawn || isEmpty(about)) return [];
     const result = newestOf.get(source);                       // (while it's being built nothing is said about it yet)
     return ['eyes', 'mouth', 'arms', 'legs', 'hanging'].filter(part => part !== 'legs' && part !== 'hanging' || source.kind === { legs: 'legs', hanging: 'floats' }[part]).map(part => {
       const value = partIn(drawn, part), ready = value.how === 'added' && part !== 'hanging', isOpen = open === part;
-      return { part, has: known(source, view, part), note: result ? noteAt(result, source, view, part) : null, open: isOpen, aim: isOpen ? aim : null, none: value.how === 'none',
+      return { part, has: known(source, view, part), how: isOpen && part === 'arms' && mark && work.marks().some(one => one.how === 'turn') ? 'dotHow' : null, note: result ? noteAt(result, source, view, part) : null, open: isOpen, aim: isOpen ? aim : null, none: value.how === 'none',
         finds: isOpen && value.how !== 'auto' && canBeFound(source, view, part), kind: ready ? kindOf(part, value) : null, color: isOpen ? work.tinting() : null, both: isOpen && view === 'front' && part !== 'hanging' && part !== 'mouth' ? mirror : null };
     });
   }
@@ -188,7 +188,7 @@ export function createEditor(root, { source = null, name = '', check, others = (
     if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
     else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
-    else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() ? 'sideLocked' : 'sideEmpty'))];
+    else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() || resultOf(now()).notes?.includes('side-gone') ? 'sideLocked' : 'sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];
     else if (tool === 'size') more = [h('span', { class: 'ed-label' }, t('moveAll')), h('div', { class: 'ed-arrows' }, [['left', 'goLeft', [-1, 0]], ['up', 'goUp', [0, -1]], ['down', 'goDown', [0, 1]], ['right', 'goRight', [1, 0]]].map(([called, text, by]) => plain(called, t(text), () => work.shift(by))))];
     else if (tool === 'select') more = work.selected() ? h('div', { class: 'ed-chosen' }, [plain('across', t('flipAcross'), () => work.flip('across')), plain('over', t('flipOver'), () => work.flip('down')), plain('copy', t('copy'), () => work.copy(), t('copyHow')), plain('cut', t('cutOut'), () => work.copy(true)), work.canPaste() && plain('paste', t('paste'), paste), plain('trash', t('empty'), work.empty)])
@@ -216,7 +216,7 @@ export function createEditor(root, { source = null, name = '', check, others = (
   }
 
   screen.showBar();
-  if (source) begin(source); else ask();
+  if (source) begin(source, begun.name); else ask();
   return {
     now() { work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
     using: screen.using, kept: screen.kept,

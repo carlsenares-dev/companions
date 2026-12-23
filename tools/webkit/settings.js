@@ -18,8 +18,6 @@ const app = window.app = {
   drafts: (id, text) => app.tell({ type: text === null ? 'draftRemoved' : 'draftSaved', id, rev: ++rev, text }),
 };
 const screen = () => ({ rev: ++rev, companions: [...cast] });
-const away = (to, from, id) => { to.set(id, { text: from.get(id), at: Date.now(), rev: ++rev }); from.delete(id); };
-const gone = (from, there) => ({ all: [...from].filter(([id]) => !there.has(id)).map(([id, one]) => ({ id, ...one })).sort((a, b) => b.rev - a.rev), more: false });
 const commands = {
   settings_attach: args => {
     events = args.events;
@@ -28,14 +26,11 @@ const commands = {
   },
   set_on_screen: ({ id, on }) => { cast = [...cast.filter(one => one !== id), ...on ? [id] : []]; return screen(); },
   made_save: ({ id, text }) => { files.set(id, text); return { id, rev: ++rev }; },
-  made_delete: ({ id }) => { away(deleted, files, id); return { id, rev, text: null }; },
-  made_restore: ({ id }) => { files.set(id, deleted.get(id).text); return { id, rev: ++rev, text: files.get(id) }; },
-  made_deleted: () => gone(deleted, files),
-  save_as_file: () => 'saved',
+  made_delete: ({ id }) => { deleted.set(id, files.get(id)); files.delete(id); return { id, rev: ++rev, text: null }; },
+  made_restore: ({ id }) => { files.set(id, deleted.get(id)); return { id, rev: ++rev, text: files.get(id) }; },
   draft_save: ({ id, text }) => { drafts.set(id, text); return { id, rev: ++rev }; },
-  draft_delete: ({ id }) => { away(discarded, drafts, id); return { id, rev, text: null }; },
-  draft_restore: ({ id }) => { drafts.set(id, discarded.get(id).text); return { id, rev: ++rev, text: drafts.get(id) }; },
-  draft_deleted: () => gone(discarded, drafts),
+  draft_delete: ({ id }) => { discarded.set(id, drafts.get(id)); drafts.delete(id); return { id, rev: ++rev, text: null }; },
+  draft_restore: ({ id }) => { drafts.set(id, discarded.get(id)); return { id, rev: ++rev, text: drafts.get(id) }; },
   accessibility_state: () => app.given,
   app_icon: () => [],                        // (none: the menu shows the name's first letter)
   show_me: () => (app.plays ? { played: true } : { played: false, reason: 'room' }),

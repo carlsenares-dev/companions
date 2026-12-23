@@ -15,18 +15,8 @@
 //   - the main drawings are judged first and each by itself. Without its front the whole skin is plain, without its side
 //     (or its left side) all drawings of that view are
 //   - drawings shown quickly one after the other are judged together: all of them have their paint, or none. Those that a
-//     painted main drawing is one of always keep what landed, and so do those with painted steps of its idle animation
-//   - what is drawn beside the body (arms, legs, a tail, what hangs from it or lies behind it: ink.js) has paint only where
-//     its front has, and only the paint kept for that very drawing. Its arms are judged as one, its legs and its tail too:
-//     no painted arm beside a plain one. What only its side view shows has none when that view lost its paint, and what
-//     lies behind it has it in all steps of an idle animation or in none. See limbPaint
-// A drawing the person left plain stays plain, one they didn't paint stays unpainted. A look that only has another name now
-// has all it had, on the body and beside it (withNewNames).
-//
-// In its idle animation a painted square stays, however small the paint is: the companion is seen in it all day. A step has
-// its paint from the main drawing (or another step). Where a part of it is squeezed, what has no place by its letters goes
-// where its surroundings went (carryAll). Where it is the same drawing in other colors, each square has its place's paint.
-// A wing that is turned and folded has the paint in the same places too, measured from edge to edge (matchInPlace).
+//     painted main drawing is one of always keep what landed
+// A drawing the person left plain stays plain, one they didn't paint stays unpainted.
 //
 // Started from a skin of the companion's own ("from"), it has all that one has: drawings, things, effect, season. What the
 // person chose lies over it: "under" names the colors that came along, so that whatever has colors knows them from the
@@ -37,8 +27,8 @@
 // short: how much is compared is counted in squares, not in time (WORK).
 
 import { limbColors } from './arms.js';
-import { carry, carryAll, likeness, matchInPlace, matchOf, sameOutline } from './carry.js';
-import { NUMBERED, behindShown, keyShown, limbDrawings } from './ink.js';
+import { carry, likeness, matchOf } from './carry.js';
+import { keyShown } from './ink.js';
 import { LOOK_GROUPS } from './look-groups-data.js';
 import { SKINS, lookFor } from './skins.js';
 
@@ -47,27 +37,17 @@ const ASKED = 4;                        // of how many kept drawings a drawing's
 const WORK = 90000;                     // how many squares may be compared, all matches together (see Matches)
 const VIEWS = ['front', 'side', 'left'];
 
-// found: a Map to be filled, for whoever lets a person go on from what was found (foundIn).
-export function fitSkin(skin, design, found) {
+export function fitSkin(skin, design) {
   const again = [], base = startOf(skin, design);
   if (skin.from !== undefined && !base) again.push('from');
   const drawn = base && lookFor(design, skin.from).design || design, { body } = drawn;
-  const today = drawingsOf(body), limbs = limbsOf(body), all = new Map([...today, ...limbs]), file = new Map(Object.entries(skin.drawings)), kept = withNewNames(file, all), matches = new Matches(today);
+  const today = drawingsOf(body), kept = new Map(Object.entries(skin.drawings)), matches = new Matches(today);
   if (!sameCompanion(kept, today)) return { skin: null, again };
 
-  for (const [key, rows] of all) if (!file.has(key) || !sameRows(file.get(key).on, rows)) again.push(key);
+  for (const [key, rows] of today) if (!kept.has(key) || !sameRows(kept.get(key).on, rows)) again.push(key);
   const colors = colorsOf(skin, drawn, design, base), out = { ...base, label: skin.name, ...colors.chosen };
-  if (today.size) out.ink = { colors: { ...skin.inks }, plain: plainOf(skin, kept, colors.known), drawings: paintOf(kept, { today, limbs, steps: stepsOf(body, today), behind: behindOf(body, limbs), groups: groupsOf(design, body, today) }, matches, found) };
-  return { skin: base ? uncovered(out, skin.colors, all) : out, again };
-}
-
-// What is found for each of today's drawings of the body before anything is judged: key -> { ink, best }. ink: the grid, or
-// null where nothing of the paint has a place. best: where it comes from, { on, ink, match } (carry.js; no match: square for
-// square). Those with a grid of their own have no best.
-export function foundIn(skin, design) {
-  const found = new Map();
-  fitSkin(skin, design, found);
-  return found;
+  if (today.size) out.ink = { colors: { ...skin.inks }, plain: plainOf(skin, kept, colors.known), drawings: paintOf(kept, today, stepsOf(body, today), groupsOf(design, body, today), matches) };
+  return { skin: base ? uncovered(out, skin.colors, today) : out, again };
 }
 
 // ---------- the companion as it is today ----------
@@ -88,36 +68,9 @@ export function mainOf(key, today) {
   return VIEWS.slice(0, VIEWS.indexOf(view) + 1).findLast(one => today.has(one)) ?? view;
 }
 
-// The parts of a key: "front.shut" → { word: "front", look: "shut" }, "behind.flap.0" → { word: "behind", look: "flap",
-// number: "0" }. (No look: undefined.)
-export function nameOf(key) {
-  const [word, ...rest] = key.split('.'), number = NUMBERED.has(word) ? rest.pop() : undefined;
-  return { word, look: rest[0], number };
-}
-// What is kept of each drawing, by its key today. A look that is gone and one that is new, with the very same drawing in the
-// same place, is a look we gave another name: the new one has what is kept of it. (Of several that could be it, one with
-// paint goes first, then one with a grid. Each is somebody's once before one is taken twice. A look of the body that is
-// drawn as its main one goes on having that one's paint.) today: all drawings, also those beside the body.
-export function withNewNames(kept, today) {
-  // (How much there is to lose: paint, squares somebody left empty, plain colors.)
-  const worth = key => (isPaintedIn(kept, key) ? 2 : kept.get(key).ink ? 1 : 0), used = new Set(), all = new Map(kept);
-  const gone = [...kept.keys()].filter(key => !today.has(key) && nameOf(key).look).sort((a, b) => worth(b) - worth(a) || (a < b ? -1 : 1));
-  for (const [key, rows] of gone.length ? today : []) {
-    const { word, look, number } = nameOf(key), isAsMain = isOfBody(key) && look && sameRows(rows, today.get(mainOf(key, today)) ?? []);
-    if (!look || kept.has(key) || isAsMain) continue;
-    const could = gone.filter(one => { const its = nameOf(one); return its.word === word && its.number === number && sameRows(kept.get(one).on, rows); }), was = could.find(one => !used.has(one)) ?? could[0];
-    if (was) { all.set(key, kept.get(was)); used.add(was); }
-  }
-  return all;
-}
-
-// All drawings of a body by their keys, each view's main one first, and those beside it. (An empty square can be a space
-// in ours.)
-const dotted = rows => rows.map(row => row.replaceAll(' ', '.'));
-export const limbsOf = body => new Map(body.kind === 'art' ? limbDrawings(body).map(([key, rows]) => [key, dotted(rows)]) : []);
-const isOfBody = key => /^(front|side|left)([.@]|$)/.test(key);
+// All drawings of a body by their keys, each view's main one first. (An empty square can be a space in ours.)
 export function drawingsOf(body) {
-  const all = new Map(), add = (key, drawing) => { if (drawing?.art?.length) all.set(key, dotted(drawing.art)); };
+  const all = new Map(), add = (key, drawing) => { if (drawing?.art?.length) all.set(key, drawing.art.map(row => row.replaceAll(' ', '.'))); };
   if (body.kind !== 'art') return all;
   for (const [view, part] of [['front', body], ['side', body.side], ['left', body.side?.left]]) {
     add(view, part);
@@ -127,53 +80,11 @@ export function drawingsOf(body) {
   return all;
 }
 
-// What its idle animation shows one after the other, for each view: { view, keys, byPlace, turns }.
-//   keys       its steps as the rig finds them. Its main drawing can be one drawn for just that size, but not where a body
-//              is resized with care: then those are never shown while an idle animation runs (carefulFit in careful.js)
-//   byPlace    true: their letters say nothing about which square is which, a square is the one in the same place. So it is
-//              where all of them are the main drawing in other colors (Qubit, Lull), and where what lies behind a companion
-//              turns and folds (Camelia's wings). On a body, steps so unlike each other with other outlines are different
-//              drawings
-//   turns      true: it can turn and fold. Whoever asks about something beside a body says so in the cycle ("turns")
-export function stepsOf(body, today) {
+// What its idle animation shows one after the other, for each view: the keys of its steps as the rig finds them. (Its main
+// drawing can be one drawn for just that size.)
+function stepsOf(body, today) {
   if (!body.cycle) return [];
-  const turns = !!body.cycle.turns, sized = view => (body.fit === 'careful' ? [] : [...today.keys()].filter(key => key.startsWith(`${view}@`)));
-  return VIEWS.map(view => {
-    const keys = [...new Set(body.cycle.variants.flatMap(look => [keyShown(body, view, look), ...(look ? [] : sized(view))]))].filter(key => today.has(key));
-    return { view, keys, byPlace: areByPlace(today.get(mainOf(view, today)), keys.filter(key => !key.includes('@')).map(key => today.get(key)), turns), turns };
-  });
-}
-// The same outline square for square (unless it turns), and one of them less alike than SIGN. (Those with fewest letters in
-// their places are looked at. Where most are, the letters do say which square is which.)
-function areByPlace(main, steps, turns) {
-  if (!main || !(turns || steps.every(rows => sameOutline(main, rows)))) return false;
-  const all = count(main), changed = steps.map(rows => ({ rows, n: samePlaces(main, rows) })).filter(({ n }) => n < SIGN * all);
-  return changed.sort((a, b) => a.n - b.n).slice(0, ASKED).some(({ rows }) => likeness(main, rows) < SIGN);
-}
-
-// The steps by their keys, each with all of its animation: key -> { keys, byPlace, turns }. (A view can show drawings of
-// another one, so that two views are one animation.)
-export function idleOf(steps) {
-  const animations = joined(steps.map(({ keys }) => keys));
-  return new Map([...animations].map(([key, keys]) => [key, { keys, ...Object.fromEntries(['byPlace', 'turns'].map(name => [name, steps.some(one => one[name] && one.keys.includes(key))])) }]));
-}
-// Lists of keys, those with a key in common made one: key -> the set it is in.
-function joined(lists) {
-  const sets = new Map();
-  for (const list of lists) {
-    const whole = new Set(list.flatMap(key => [...(sets.get(key) ?? [key])]));
-    for (const key of whole) sets.set(key, whole);
-  }
-  return sets;
-}
-// The same for what lies behind it there: for each view the keys of all that its steps show. (Not every step has to have
-// something there.)
-export function behindOf(body, limbs) {
-  if (!body.cycle) return [];
-  return VIEWS.map(view => {
-    const keys = body.cycle.variants.flatMap(look => { const { word, list } = behindShown(body, view, look); return list.map((_, i) => `${word}.${i}`); });
-    return [...new Set(keys)].filter(key => isDrawn(key, limbs));
-  });
+  return VIEWS.map(view => [view, [...new Set(body.cycle.variants.flatMap(look => [keyShown(body, view, look), ...(look ? [] : [...today.keys()].filter(key => key.startsWith(`${view}@`)))]))]]);
 }
 
 // Lists of keys: the drawings that are judged together. Each drawing is in one list at most.
@@ -190,7 +101,12 @@ export function groupsOf(design, body, today) {
     if (play) { if (!plays.has(play)) plays.set(play, []); plays.get(play).push(key); }
   }
   if (Object.hasOwn(LOOK_GROUPS, design.id)) lists.push(...LOOK_GROUPS[design.id]);
-  const groups = joined([...lists, ...plays.values()].map(list => list.filter(key => today.has(key))));
+  const groups = new Map();                                         // key -> its list
+  for (const list of [...lists, ...plays.values()]) {
+    const whole = new Set();
+    for (const key of list) if (today.has(key)) for (const one of groups.get(key) ?? [key]) whole.add(one);
+    for (const key of whole) groups.set(key, whole);
+  }
   return [...new Set(groups.values())].map(group => [...group]);
 }
 
@@ -229,14 +145,6 @@ class Matches {
     return { match, like: Math.min(places.length / (count(to) || 1), new Set(places).size / (count(from) || 1)) };
   }
 }
-// Whether as much as SIGN of either drawing is in the other. match: matchOf(from, to). The other way is only looked for when
-// that doesn't say it: where a part is squeezed, two squares are one in the smaller drawing, and the second isn't found.
-export function areAlike(from, to, match, matchBack = matchOf) {
-  const found = match.filter(place => place >= 0);
-  if (found.length < SIGN * count(to)) return false;
-  if (new Set(found).size >= SIGN * count(from)) return true;
-  return (matchBack(to, from)?.filter(place => place >= 0).length ?? 0) >= SIGN * count(from);
-}
 
 // By its front, or by the first main drawing both have when there's none of it. Without any there is nothing to compare.
 function sameCompanion(kept, today) {
@@ -256,105 +164,40 @@ function samePlaces(a, b) {
 
 // ---------- the paint ----------
 
-// The grid for each of today's drawings that gets paint. limbs: those beside the body. steps, behind, groups: see stepsOf,
-// behindOf, groupsOf.
-function paintOf(kept, { today, limbs, steps, behind, groups }, matches, found) {
+// The grid for each of today's drawings that gets paint. steps, groups: see stepsOf, groupsOf.
+function paintOf(kept, today, steps, groups, matches) {
   // (Main drawings first, then by their keys: which of two that are as much alike counts isn't for the file's order to say.)
   const rank = key => (VIEWS.includes(key) ? VIEWS.indexOf(key) : VIEWS.length), first = (a, b) => rank(a) - rank(b) || (a < b ? -1 : 1);
-  const painted = [...kept].filter(([key, { ink }]) => isOfBody(key) && ink && hasPaint(ink)).sort(([a], [b]) => first(a, b)), given = new Map(), idle = idleOf(steps);
-  const ask = key => {
-    if (!given.has(key)) { given.set(key, askFor(key, today, kept, askedFor(key), matches, idle.get(key))); found?.set(key, given.get(key)); }
-    return given.get(key);
-  };
+  const painted = [...kept].filter(([, { ink }]) => ink && hasPaint(ink)).sort(([a], [b]) => first(a, b)), given = new Map();
+  const ask = key => given.get(key) ?? given.set(key, askFor(key, today, kept.get(key), painted, matches)).get(key);
   const isPainted = key => !!ask(key).ink && hasPaint(ask(key).ink);
-  // (Those that nothing below asks for, as last: a view that is plain. How much is compared must stay the same for the others.)
-  const askRest = () => { if (found) for (const key of [...today.keys()].sort(first)) ask(key); };
-  // The painted drawings one can have its paint from. A step of an idle animation asks only those of its animation: the main
-  // one as it is painted today and the other steps. What comes from anywhere else would go on and off with that step.
-  function askedFor(key) {
-    const main = mainOf(key, today), animation = idle.get(key);
-    if (!animation || key === main || !today.has(main) || !ask(main).ink) return painted;
-    const steps = painted.filter(([one]) => one !== main && animation.keys.has(one));
-    return isPainted(main) ? [[main, { on: today.get(main), ink: ask(main).ink }], ...steps] : steps;
-  }
 
   // The main drawings. `plain`: the views without paint.
   const mains = VIEWS.filter(view => today.has(view)), plain = new Set(mains.filter(view => !clears([ask(view)])));
-  if (plain.has('front')) { askRest(); return {}; }
+  if (plain.has('front')) return {};
 
-  // Then all others, each with those it is judged with. (A group without the main drawing can have the steps of its idle
-  // animation: Medusa never stands still. With paint they hold it as a main drawing does, or a freckle that one of her
-  // 20 other looks has no place for would be on none. Without either, one that has nothing leaves all others without, or it would
-  // show its plain colors for a moment between them.)
+  // Then all others, each with those it is judged with.
   const others = [...today.keys()].filter(key => !mains.includes(key) && !plain.has(mainOf(key, today))).sort(first), together = new Map(groups.flatMap(group => group.map(key => [key, group]))), done = new Set();
   for (const key of others) {
     if (done.has(key)) continue;
     const group = together.get(key) ?? [key], members = others.filter(one => group.includes(one));
-    const counts = new Map(members.map(one => [one, ask(one)])), standing = members.filter(one => idle.has(one));
-    const fits = some => some.every(one => counts.get(one).ink) && clears(some.map(one => counts.get(one)));
-    const isStanding = standing.some(isPainted), judged = members.filter(one => isStanding || !idle.has(one) || !counts.get(one).ink);
-    const held = group.some(one => mains.includes(one) && !plain.has(one) && isPainted(one)) || (isStanding && fits(standing));
-    if (!held && !fits(judged)) for (const one of judged) given.set(one, NONE);
+    const counts = members.map(ask), anchored = group.some(one => mains.includes(one) && !plain.has(one) && isPainted(one));
+    if (!anchored && !clears(counts)) for (const one of members) given.set(one, NONE);
     for (const one of members) done.add(one);
   }
-  askRest();
   // (In today's order, so that the same skin always reads the same.)
   const out = Object.fromEntries([...today.keys()].filter(key => !plain.has(mainOf(key, today)) && given.get(key)?.ink).map(key => [key, given.get(key).ink]));
 
   // Last, what is seen all day: an idle animation of which some steps have a grid and others lost theirs would go on and off
   // between paint and plain colors. Its view is plain then, and all of it when that isn't enough: a view can also show
-  // drawings of another one. (So it is with a step that was kept plain. The file doesn't say whether somebody wanted that
-  // or too little of the paint found its place there.)
-  const flashes = keys => keys.some(key => out[key]) && keys.some(key => !out[key]);
-  for (const { view, keys } of steps) {
+  // drawings of another one. (A step somebody left plain is as they want it.)
+  const flashes = keys => keys.some(key => out[key]) && keys.some(key => !out[key] && !kept.get(key)?.plain);
+  for (const [view, keys] of steps) {
     if (!flashes(keys)) continue;
     for (const key of Object.keys(out)) if (/^[a-z]+/.exec(key)[0] === view) delete out[key];
     if (view === 'front' || flashes(keys)) return {};
   }
-  // (What a view shows when it has no main drawing of its own: mainOf.)
-  const lost = view => isPaintedIn(kept, mainOf(view, kept)) && !out[mainOf(view, today)];
-  return { ...out, ...Object.fromEntries(limbPaint(kept, { limbs, behind, lost: new Set(VIEWS.filter(lost)) }, matches)) };
-}
-const isPaintedIn = (kept, key) => !!kept.get(key)?.ink && hasPaint(kept.get(key).ink);
-
-// The paint of what is drawn beside the body: [[key, grid], ...]. Each drawing gets its own back, or what lands of it. All
-// arms are judged as one, all legs, and a tail with its tip; what hangs from it or lies behind it each by itself. They have
-// none when too little of it lands, when one the person painted is still there and gets nothing, and when a new one, which
-// nobody could paint, shows right beside a painted one.
-//   lost     the views whose main drawing was painted and has no paint now. What only such a view shows has none either: no
-//            painted tail on a plain body. (What both show, "arm" and "leg", goes with the front.)
-//   behind   what the steps of an idle animation show behind it, for each view. Where some of these drawings have a grid
-//            and others don't, it would go on and off: nothing in that view behind it has paint then. A step that is kept as
-//            plain counts too: the file doesn't say whether somebody wanted that, or never came to that step
-const wordOf = key => key.split('.')[0];
-const partOf = key => /arm|leg|tail/i.exec(wordOf(key))?.[0].toLowerCase() ?? key;
-const onlyIn = key => { const word = wordOf(key); return word.startsWith('left') ? 'left' : /^(side|tail)|Side$/.test(word) ? 'side' : null; };
-const isDrawn = (key, limbs) => limbs.has(key) && count(limbs.get(key)) > 0;
-function limbPaint(kept, { limbs, behind, lost }, matches) {
-  const isPainted = key => isPaintedIn(kept, key), isNew = key => !kept.has(key) && isDrawn(key, limbs), parts = new Map(), given = new Map();
-  for (const key of limbs.keys()) {
-    const part = parts.get(partOf(key)) ?? parts.set(partOf(key), new Map()).get(partOf(key));
-    part.set(key, askFor(key, limbs, kept, isPainted(key) ? [[key, kept.get(key)]] : [], matches));
-  }
-  for (const part of parts.values()) {
-    const gone = [...part].some(([key, { ink }]) => isPainted(key) && !ink), split = besides([...part.keys()]).some(keys => keys.some(isPainted) && keys.some(isNew));
-    if (!gone && !split && clears([...part.values()])) for (const [key, { ink }] of part) if (ink && !lost.has(onlyIn(key))) given.set(key, ink);
-  }
-  for (const keys of behind) {
-    if (!keys.some(key => given.has(key)) || keys.every(key => given.has(key))) continue;
-    for (const key of [...given.keys()]) if (wordOf(key) === wordOf(keys[0])) given.delete(key);
-  }
-  return [...limbs.keys()].filter(key => given.has(key)).map(key => [key, given.get(key)]);
-}
-// Lists of those that show right beside each other: both arms, all legs, a tail and its tip. (A look that draws only one of
-// these two anew has the other as always: "tail.open" with "tailTip".)
-function besides(keys) {
-  const all = word => keys.filter(key => wordOf(key) === word), lists = [['arm', 'armR'], all('leg'), all('legSide'), ['tail', 'tailTip']];
-  for (const words of [['tail', 'tailTip'], ['leftTail', 'leftTailTip']]) {
-    const looks = new Set(words.flatMap(all).filter(key => key.includes('.')).map(key => key.slice(key.indexOf('.') + 1)));
-    for (const look of looks) lists.push(words.map((word, i) => (keys.includes(`${word}.${look}`) ? `${word}.${look}` : ['tail', 'tailTip'][i])));
-  }
-  return lists.map(list => list.filter(key => keys.includes(key)));
+  return out;
 }
 
 // ink: the grid, or null for plain colors. The counts are carry's; without any there is nothing to judge.
@@ -368,33 +211,16 @@ const asKept = (ink, rows) => {
   return { ink: [...ink], painted, landed: painted, squares, placed: squares };
 };
 
-// What one of today's drawings would get. painted: those it can have it from; animation: see idleOf, for a step of one.
-function askFor(key, today, kept, painted, matches, animation) {
-  const rows = today.get(key), own = kept.get(key), main = mainOf(key, today), isStep = animation && key !== main;
+// What one of today's drawings would get. own: the kept drawing with its key, if there is one.
+function askFor(key, today, own, painted, matches) {
+  const rows = today.get(key);
   if (own?.plain) return NONE;
   if (own && sameRows(own.on, rows)) return asKept(own.ink, rows);
   if (own && !hasPaint(own.ink)) return { ...NONE, ink: blankOf(rows) };
-  if (isStep && !painted.length) return { ...NONE, ink: blankOf(rows) };   // (as unpainted as its main one)
-  const there = animation?.byPlace && inItsPlace(key, main, rows, kept, painted.filter(([one]) => animation.keys.has(one)), animation.turns);
-  if (there && sameOutline(there.on, rows)) return asKept(there.ink, rows);
-  if (there) { const match = matchInPlace(there.on, rows), all = carryAll(there.on, there.ink, rows, match); return asStep({ ...all, placed: all.squares, best: { ...there, match } }); }
-
-  const best = mostLike([key, main], rows, painted, matches);
+  const best = mostLike([key, mainOf(key, today)], rows, painted, matches);
   if (!best) return NONE;
   const got = best.match ? carry(best.on, best.ink, rows, best.match) : asKept(best.ink, rows);
-  if (isStep && got.landed < got.painted && areAlike(best.on, rows, best.match, (from, to) => matches.of(from, to)?.match)) return asStep({ ...carryAll(best.on, best.ink, rows, best.match), best });
-  return { ...got, ...(!got.landed && { ink: null }), best };       // (nothing landed: the plain colors are nearer to it)
-}
-// (None of it landed: that spot isn't in this step, and nothing says that the step isn't the same thing.)
-const asStep = got => (got.landed ? got : { ...got, painted: 0 });
-
-// For a step whose letters don't say which square is which: the painted drawing of its animation whose paint it has in the
-// same places, one with the same outline unless it turns. Its own comes first, then the main one, so the paint is the same
-// in all steps. But where its own was drawn otherwise and has paint of its own, that is looked for by its letters.
-function inItsPlace(key, main, rows, kept, painted, turns) {
-  const own = kept.get(key), same = new Map(turns ? painted : painted.filter(([, { on }]) => sameOutline(on, rows)));
-  if (own && !same.has(key) && !sameRows(own.ink, kept.get(main)?.ink ?? [])) return null;
-  return same.get(key) ?? same.get(main) ?? [...same.values()][0];
+  return got.landed ? got : { ...got, ink: null };                  // (nothing landed: the plain colors are nearer to it)
 }
 
 // The kept painted drawing most like it, with the match: { on, ink, match }, no match when they are the same.
@@ -458,7 +284,7 @@ function lettersIn(value, out = new Set()) {
 
 // A letter's color where there is no paint square by square: the paint on more than half of its squares in front, as the
 // person saw them; from the side for letters the front doesn't have.
-export function plainOf(skin, kept, known) {
+function plainOf(skin, kept, known) {
   const plain = {}, seen = new Set();
   for (const view of ['front', 'side']) {
     const counts = new Map(), drawing = kept.get(view);

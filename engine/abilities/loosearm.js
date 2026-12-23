@@ -12,30 +12,27 @@ import { env, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js'
 import { setShape, pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
-import { blit, square } from '../pixels.js';
-import { armOf } from '../arms.js';
-import { inkAt } from '../ink.js';
+import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
-import { designOf } from './weapons.js';
 
 const CLOTH = ['#6B4A6E', '#523754', '#CFC3A8'];     // threads and lint
 const INCH = 2.4;                                    // how far it gets with every hump (its pixels)
 
 // Its arm's cells, hanging down, (0, 0) at its middle.
 export function armCells(me) {
-  const { body } = designOf(me), { rows, width: w, key } = armOf(body.arms, 'R');
-  return rows.flatMap((row, k) => [...row].flatMap((ch, j) => (ch === '.' ? [] : [square(j - w / 2, k - rows.length / 2, '@' + ch, inkAt(body, key, j, k))])));
+  const { art, artR = art, width: w } = me.design.body.arms;
+  return artR.flatMap((row, k) => [...row].flatMap((ch, j) => (ch === '.' ? [] : [[j - w / 2, k - artR.length / 2, '@' + ch]])));
 }
 
 // The arm lying on the ground, its fingers toward dir, flat or (humped) with its middle up: the cells
 // of a caterpillar's step, (0, 0) at its middle on the ground.
 const HUMP = [[-1, 0], [-1, 1], [0, 2], [1, 1], [1, 0]];            // where each of its five parts goes: along, up
 function crawling(px, dir, humped) {
-  return px.map(([j, k, t, ink]) => {
+  return px.map(([j, k, t]) => {
     const part = Math.round(k + 2.5), [along, up] = humped ? HUMP[part] : [part - 2, 0];
-    return square(dir * along - 0.5, -(up + (j < 0 ? 2 : 1)), t, ink);
+    return [dir * along - 0.5, -(up + (j < 0 ? 2 : 1)), t];
   });
 }
 

@@ -30,12 +30,11 @@ import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
 import { airborne } from './catalog.js';
 import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
-import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, kindOf, spend, staysSeen, takePictures } from './design-check.js';
+import { DesignError, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, kindOf, spend, staysSeen, takePictures } from './design-check.js';
 import { SEEN } from './clickable.js';
-import { clamp } from './core.js';
 import { colorOf as colorOfTag } from './pixels.js';
 import { LIMB_LETTERS, PICTURE_LETTERS } from './play-pictures.js';
-import { buildCompanion, headOf } from './rig.js';
+import { buildCompanion } from './rig.js';
 import { lookFor } from './skins.js';
 import { eyePlaces, figureOf, withEyes } from './standing.js';
 
@@ -68,9 +67,8 @@ function known(base, colors, follows) {
   // Its letters and limbs with their colors. (A limb whose letter for pictures the drawing has itself has only its color.)
   const limbs = Object.fromEntries(Object.entries(limbColors(body)).filter(([name]) => !used.has(LIMB_LETTERS[name]))), named = { ...body.palette, ...limbs }, forLimbs = new Set(Object.keys(limbs).map(name => LIMB_LETTERS[name]));
   const followed = ch => (Object.hasOwn(follows, ch) && Object.hasOwn(named, follows[ch]) ? follows[ch] : null);
-  const numbers = new Map(), numberOf = color => { if (!numbers.has(color)) numbers.set(color, numbers.size + 1); return numbers.get(color); };
   return {
-    base, body, colors, made, followed, named, forLimbs, numberOf,
+    base, body, colors, made, followed, named, forLimbs,
     floats: made ? kindOf(body) === 'floats' : airborne(base),
     // The letters of the design by their colors, and those nothing in it uses.
     letters: byColor(base), free: [...PICTURE_LETTERS].filter(ch => !used.has(ch) && !forLimbs.has(ch)),
@@ -81,7 +79,7 @@ function known(base, colors, follows) {
     standing(view) {
       if (!views.has(view)) {
         const figure = figureOf(base, view), eyes = figure?.parts.eyes.flat() || [];
-        views.set(view, { figure, eyes, looked: new Map(), trunk: figure && trunkOf(figure, numberOf, view === 'side' ? body.side : body), behind: eyes.some(q => q.engine) ? atRest(withEyes(base, view, []), view)?.squares ?? new Map() : null, lids: eyes.length ? lidsOf(body, figure, eyes) : [], eyelids: eyes.length ? eyelidsOf(base, view, figure, eyes) : [] });
+        views.set(view, { figure, eyes, trunk: figure && trunkOf(figure), behind: eyes.some(q => q.engine) ? atRest(withEyes(base, view, []), view)?.squares ?? new Map() : null, lids: eyes.length ? lidsOf(body, figure, eyes) : [], eyelids: eyes.length ? eyelidsOf(base, view, figure, eyes) : [] });
       }
       return views.get(view);
     },
@@ -168,16 +166,11 @@ function layIn(now, { name, pictures, ...rest }, own) {
   }
   const play = { id, label: name, ...rest, steps }, why = tooMuch(withLooks(now, play, looks), own);
   if (why) return { why };
-  // As it was painted it already shows whether it can be seen and drawn. Only then is looked where its body is in each
-  // picture, which takes longer.
-  const painted = laidIn(now, play, looks, own), not = painted && unseen(painted, play, own);
-  if (not) return { why: not };
-  const lies = new Map([...looks].map(([name, { art }]) => [name, movedIn(art, rest, own)]));
-  for (const [name, look] of looks) Object.assign(look, saysOf(look, rest, own, lies.get(name)));
+  for (const look of looks.values()) { const by = movedIn(look.art, rest, own); if (by) look.moved = by; }
   // With its own eyes when they are in all pictures and the engine draws them there as they were painted, else without.
-  const moved = eyesIn(looks, play, own, lies), alive = moved && laidIn(now, play, looks, own, moved);
-  const next = alive && isDrawn(alive, play, looks, own) ? alive : laidIn(now, play, looks, own), gone = next ? unseen(next, play, own) : 'room';
-  return gone ? { why: gone } : own.made && !passes(next) ? { why: 'room' } : { next };
+  const moved = eyesIn(looks, play, own), alive = moved && laidIn(now, play, looks, own, moved);
+  const next = alive && isDrawn(alive, play, looks, own) ? alive : laidIn(now, play, looks, own);
+  return next ? unseen(next, play, own) || { next } : { why: 'room' };
 }
 function withLooks({ body, ...now }, play, looks, palette = body.palette) {
   const side = play.view === 'side', variants = { ...(side ? body.side : body).variants, ...Object.fromEntries(looks) };
@@ -188,104 +181,48 @@ function withLooks({ body, ...now }, play, looks, palette = body.palette) {
 // (Flying it is drawn in place of the main drawing: there it lies as that does.)
 const cornerOf = (art, { as }, { lowest, rig }) => [-Math.floor(art[0].length / 2), (as === 'fly' ? rig.bottom : lowest) - art.length + 1];
 
-// ---------- where its body is in a picture ----------
-// The squares of its body at rest, without its limbs and what hangs from it: those go their own way in a picture. In parts:
-// { all, head: what lies above the row its clothes begin on, body: the rest of it, crown: the row of its head a hat sits on },
-// each { n: how many, at: where they are (spotOf), colors: the numbers of their colors, box: their first and last column and
-// row }. Its eyes go their own way too, but stay on it: they have no color (0), and a color only they have (eyes: the numbers
-// of those) says nothing where they went.
-function trunkOf({ squares, parts: { eyes, ...limbs }, rig }, numberOf, main) {
-  const its = new Set(Object.values(limbs).flat(2)), seen = new Set(eyes.flat()), all = [...squares.values()].filter(q => !its.has(q)), others = new Set(all.filter(q => !seen.has(q)).map(q => q.color));
-  const part = list => ({ n: list.length, at: Int32Array.from(list, q => spotOf(q.c, q.r)), colors: Uint16Array.from(list, q => (seen.has(q) ? 0 : numberOf(q.color))), box: [list.map(q => q.c), list.map(q => q.r)].flatMap(all => [Math.min(...all), Math.max(...all)]) });
-  const { cols: [first, last], top = 0 } = headOf(main), brim = q => q.r === rig.top + top && q.c >= rig.L0 + first && q.c <= rig.L0 + last;
-  return { all: part(all), head: part(all.filter(q => q.r < rig.ar)), body: part(all.filter(q => q.r >= rig.ar)), crown: part(all.filter(brim)), eyes: new Set([...seen].filter(q => !others.has(q.color)).map(q => numberOf(q.color))) };
+// The squares of its body at rest, without its limbs and what hangs from it: those go their own way in a picture. So do its
+// eyes, but they stay on the body: there it has no color.
+function trunkOf({ squares, parts: { eyes, ...limbs } }) {
+  const its = new Set(Object.values(limbs).flat(2)), seen = new Set(eyes.flat());
+  return [...squares.values()].filter(q => !its.has(q)).map(q => (seen.has(q) ? { ...q, color: null } : q));
 }
-// Squares by one number each, on a grid so large that a body moved as far as can be is still on it. (Moved by so many
-// columns and rows, a square's number changes by spotOf(c, r) - spotOf(0, 0).)
-const GRID = 256, spotOf = (c, r) => (r + 160) * GRID + c + GRID / 2, ZERO = spotOf(0, 0);
-
-// How far its body and its head lie in a picture from where they are at rest: { body, head }, each [columns, rows]. In a hop
-// or a lean to one side both went the same way; where it nods, or holds its head to one side, each has a way of its own.
-// null where it isn't as it stands (it lies curled up, or is another shape altogether): nobody can say. A picture that is
-// there twice, also in another animation, is looked at once.
+// How far its body lies in a picture from where it is at rest (a hop, a lean to one side): [columns, rows], or null where it
+// isn't moved. That is where the most of its squares have their color again, or are drawn at all, so it is found in other
+// colors too; of several the nearest. Where hardly anything of it is left (it lies curled up) nobody can say: null.
 function movedIn(art, { as, view }, own) {
-  const { figure, trunk, looked } = own.standing(view), its = [as === 'fly', ...art].join();
-  if (!looked.has(its)) looked.set(its, trunk?.all.n ? partsIn(inNumbers(art, cornerOf(art, { as }, figure), own, trunk.eyes), trunk) : null);
-  return looked.get(its);
-}
-function partsIn(picture, { all, head, body, crown }) {
-  const whole = placeOf(all, picture);
-  if (whole.fit < all.n * ENOUGH) return null;
-  // (Its head is never far from what is under it. It takes more than an arm in front of its body, or a few squares in another
-  // color, to say that they went apart.)
-  const alone = part => { const { by, fit, here } = placeOf(part, picture, whole.by, NECK); return fit - here > part.n * APART ? by : whole.by; }, went = { body: alone(body), head: alone(head) };
-  // (In a low heap half of it can be found, with its head above that, where there is nothing a hat could sit on.)
-  return drawnAt(crown, picture, went.head) < crown.n / 2 ? null : went;
-}
-// (For ENOUGH and APART, all of it in other colors is 1, as it is 2.)
-const ENOUGH = 0.75, NECK = 4, APART = 0.15;
-
-// A picture on that grid, with the numbers of its colors, ANY for one of its eyes and 0 for nothing (ink), and which ones there
-// are (has).
-const ANY = 65535;
-function inNumbers(art, [left, top], { colorOf, numberOf }, eyes) {
-  const ink = new Uint16Array(GRID * GRID), numbers = new Map([...new Set(art.join(''))].filter(ch => ch !== '.').map(ch => { const n = numberOf(colorOf(ch)); return [ch, eyes.has(n) ? ANY : n]; }));
-  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') ink[spotOf(c + left, r + top)] = numbers.get(ch); }));
-  return { ink, has: new Set(numbers.values()), box: [left, left + art[0].length - 1, top, top + art.length - 1] };
-}
-const drawnAt = ({ at }, { ink }, [c, r]) => at.reduce((sum, spot) => sum + (ink[spot + spotOf(c, r) - ZERO] ? 1 : 0), 0);
-// Where some squares of it lie in a picture, at most `far` columns and rows from a place: { by, fit, here: the fit at that
-// place }. That is where the most of them have their own color again, or have any, so it is found in other colors too; of
-// several the nearest. A square of its own color counts twice, and one of its eyes on any color.
-function placeOf({ n, at, colors, box }, { ink, has, box: frame }, [c0, r0] = [0, 0], far = LIMITS.side) {
-  // What each can count here at most: its color can be one the picture doesn't have.
-  const most = Uint8Array.from(colors, color => (!color || has.has(color) ? 2 : 1)), all = most.reduce((sum, one) => sum + one, 0);
-  // What a place counts, or `least` as soon as it can't be more.
-  const fitAt = (step, least) => {
-    let spare = all - least;
-    for (let i = 0; i < n && spare > 0; i++) {
-      const color = ink[at[i] + step];
-      if (!color) spare -= most[i]; else if (most[i] === 2 && colors[i] && color !== colors[i] && color !== ANY) spare--;
+  const { figure, trunk } = own.standing(view), w = art[0].length, h = art.length;
+  if (!trunk?.length) return null;
+  const [left, top] = cornerOf(art, { as }, figure), ids = new Map(), idOf = color => { if (!ids.has(color)) ids.set(color, ids.size + 1); return ids.get(color); };
+  const inked = Uint16Array.from(art.flatMap(row => [...row].map(ch => (ch === '.' ? 0 : idOf(own.colorOf(ch))))));
+  const cs = Int16Array.from(trunk, q => q.c - left), rs = Int16Array.from(trunk, q => q.r - top), its = Uint16Array.from(trunk, q => (q.color ? idOf(q.color) : 0)), n = trunk.length;
+  // (A square of the same color counts twice, and one of its eyes on anything. No further than until half of it is outside.)
+  const fit = (dc, dr, least) => {
+    let sum = 0;
+    for (let i = 0; i < n && sum + 2 * (n - i) >= least; i++) {
+      const c = cs[i] + dc, r = rs[i] + dr, id = c < 0 || c >= w || r < 0 || r >= h ? 0 : inked[r * w + c];
+      if (id) sum += !its[i] || id === its[i] ? 2 : 1;
     }
-    return least + Math.max(0, spare);
+    return sum;
   };
-  // (No further than until half of it is outside.)
-  const [cs, rs] = [0, 2].map(i => { const half = (box[i + 1] - box[i] + 1) >> 1; return [frame[i] - box[i] - half, frame[i + 1] - box[i + 1] + half]; });
-  const here = fitAt(spotOf(c0, r0) - ZERO, 0);
-  let by = [c0, r0], fit = here;
-  for (const [c, r] of WAYS) {
-    if (fit === all || c * c + r * r > 2 * far * far) break;
-    const dc = c0 + c, dr = r0 + r;
-    if (Math.abs(c) > far || Math.abs(r) > far || dc < cs[0] || dc > cs[1] || dr < rs[0] || dr > rs[1]) continue;
-    const now = fitAt(spotOf(dc, dr) - ZERO, fit);
-    if (now > fit) { by = [dc, dr]; fit = now; }
+  const ends = (at, size) => { const lo = Math.min(...at), hi = Math.max(...at), half = (hi - lo + 1) >> 1; return [-lo - half, size - 1 - hi + half]; }, [[c0, c1], [r0, r1]] = [ends(cs, w), ends(rs, h)];
+  let best = { sum: fit(0, 0, 0), far: 0, by: null };
+  for (let dr = r0; dr <= r1 && best.sum < 2 * n; dr++) for (let dc = c0; dc <= c1; dc++) {
+    const sum = fit(dc, dr, best.sum), far = Math.hypot(dc, dr);
+    if (sum > best.sum || (sum === best.sum && far < best.far)) best = { sum, far, by: [dc, dr] };
   }
-  return { by, fit, here };
+  return best.sum >= n * ENOUGH ? best.by : null;
 }
-// All the ways from a place, the nearest first.
-const ACROSS = 2 * LIMITS.side + 1, WAYS = Array.from({ length: ACROSS ** 2 }, (_, i) => [i % ACROSS - LIMITS.side, Math.floor(i / ACROSS) - LIMITS.side]).sort(([a, b], [c, d]) => a * a + b * b - c * c - d * d);
-
-// What a picture says of that for the engine (placeIn in play-pictures.js): { moved: how far its body went, head: where its
-// head is }, each only where it isn't as at rest, or doesn't go with the body. Where nobody can say, its head is where a hat
-// has to sit: on top of all that is drawn. A head that somebody marked stays.
-function saysOf({ art, head: marked }, { as, view }, own, lies) {
-  const { figure } = own.standing(view), says = lies?.body.some(Boolean) ? { moved: lies.body } : {};
-  if (!figure || marked || (lies && String(lies.head) === String(lies.body))) return says;
-  const { cols: [first, last], top = 0 } = headOf(view === 'side' ? own.body.side : own.body), wide = last - first, [left, high] = cornerOf(art, { as }, figure), at = ([c, r]) => ({ cols: [c, c + wide].map(col => clamp(col, 0, art[0].length - 1)), top: Math.max(0, r) });
-  if (lies) return { ...says, head: at([first + figure.rig.L0 + lies.head[0] - left, top + figure.rig.top + lies.head[1] - high]) };
-  const row = art.findIndex(line => /[^.]/.test(line)), rows = art.slice(row, row + 2), from = Math.min(...rows.map(line => line.search(/[^.]|$/))), to = Math.max(...rows.map(line => line.search(/\.*$/))) - 1;
-  return { ...says, head: at([Math.round((from + to - wide) / 2), row]) };
-}
+const ENOUGH = 0.75;                                           // (all of it in other colors is 1, as it is 2)
 
 // How far its eyes were moved in each look, by its name: [columns, rows]. Or null: it has none, or they aren't in all of
 // them. They are there when each square of them, all moved alike, has the color it has at rest. The place counts that is the
-// nearest to where they are on its head as it lies in that picture, so in a hop they aren't taken for a white hair.
+// nearest to where they are on its body as it lies in that picture ("moved"), so in a hop they aren't taken for a white hair.
 const FAR = 3, AWAY = Array.from({ length: 2 * FAR + 1 }, (_, i) => i - FAR), STEPS = AWAY.flatMap(r => AWAY.map(c => [c, r])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-function eyesIn(looks, play, own, lies) {
+function eyesIn(looks, play, own) {
   const { figure, eyes } = own.standing(play.view), out = new Map();
   if (!eyes.length) return null;
-  for (const [name, { art }] of looks) {
-    const [bc, br] = lies.get(name)?.head ?? [0, 0];
+  for (const [name, { art, moved: [bc, br] = [0, 0] }] of looks) {
     const [left, top] = cornerOf(art, play, figure).map((at, i) => at - [bc, br][i]);
     const step = STEPS.find(([dc, dr]) => eyes.every(q => { const ch = art[q.r + dr - top]?.[q.c + dc - left] ?? '.'; return ch !== '.' && own.colorOf(ch) === q.color; }));
     if (!step) return null;
@@ -392,7 +329,7 @@ function tooMuch(design, { made, floats, colors }) {
   if (c.notes.length) return c.notes[0].code === 'limit' ? 'room' : 'empty';
   return fits(() => { for (const art of arts) spend(art.length * art[0].length, all); return true; }) ? null : 'room';
 }
-// Why that play can't be seen in it, in itself or in a skin of its own, or is too much to draw, or null.
+// { why } when that play can't be seen in it, in itself or in a skin of its own, or is too much to draw. Else null.
 function unseen(design, play, { made }) {
   const [body, pictures] = takePictures(design.body), c = begin(made), side = play.view === 'side', one = { play, looks: Object.fromEntries(play.steps.map(([look]) => [look, pictures[play.view][look]])) };
   c.colors = colorsOf(body);
@@ -402,6 +339,7 @@ function unseen(design, play, { made }) {
     const skin = key ? design.skins[key] : {}, look = key ? lookFor(design, key) : lookFor(design), worn = look.design || design;
     return !!(side ? skin.body?.side : skin.body)?.variants || drawn(squaresIn(worn, skin), staysSeen(worn.body, look), worn.body, c)(one);
   });
-  if (!everywhere(() => () => 0)) return 'empty';
-  return everywhere(({ body: figure, items }, { extra }) => countSquares(figure, { base: body, shapes: design.shapes, extra, items }, c).picture) ? null : 'room';
+  if (!everywhere(() => () => 0)) return { why: 'empty' };
+  if (!everywhere(({ body: figure, items }, { extra }) => countSquares(figure, { base: body, shapes: design.shapes, extra, items }, c).picture)) return { why: 'room' };
+  return made && !passes(design) ? { why: 'room' } : null;
 }

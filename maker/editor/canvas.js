@@ -11,7 +11,8 @@
 //   grid.outline(list)              frames on parts of the drawing: [{ box, name }]
 //   grid.marks(list, chosen)        what can be taken hold of on it, chosen: the id of the one that is: marks.js has what is in the
 //                                   list, here each has a `label` for screen readers, the first of a kind its `name`, and one
-//                                   that can be taken away what its × is called (`away`). grabs: false, the pointer doesn't take
+//                                   that can be taken away what its × is called (`away`). title: what the pointer over it shows,
+//                                   if anything. grabs: false, the pointer doesn't take
 //                                   hold of it. They can be reached with the Tab key
 //   grid.tapping(on)                a press only tells which square it was on, and draws nothing
 //   grid.busy()                     whether a pointer is held on it
@@ -30,8 +31,6 @@
 //     pick(square)                  a right click or a long press: the color there, and nothing is drawn
 //     press(square)                 Space or Enter on the square the keyboard is on
 //     settle()                      Space or Enter while a pointer is held: done, as if it had been let go
-//     over(square)                  a mouse or a pen is over another square than before, also while it's held; null: it isn't on
-//                                   the grid any more (once)
 //     arrow([dx, dy], event)        true when it did something with the arrow key; else the keyboard's square moves
 //     cursor(square)                the keyboard went on to that one
 //     confirm(square)               Space or Enter: true when it was about something else than coloring (square null: the
@@ -95,7 +94,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
   let held = new Map(), ready = new Map();                     // the squares over it and what lies on them, by their place in `shown`
   let k = 0, sq = 0;                                           // a square in the screen's pixels, and in CSS pixels
   let brush = { color: null, tip: 1, mirror: false }, under = null, at = [0, 0], taps = false;
-  let isOver = null;                                           // the square `over` was told last
 
   // ---------- how big ----------
   function fit() {
@@ -227,6 +225,9 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
   function hover() {
     const grip = press ? press.grip : under && gripAt(under, 'mouse'), tip = brush.tip, over = under && tip && drawing?.tools !== false && !taps && !grip ? tipAt(under, tip) : null;
     paper.style.cursor = cursorFor(grip) || (taps ? 'pointer' : '');
+    // (Marks take no pointer themselves, so the grid says what is under it.)
+    const says = (grip && marks.find(one => one.id === grip.id)?.title) ?? '';
+    if (paper.title !== says) paper.title = says;
     hovers.forEach((el, i) => {
       const c = over && (i ? mirrorColumn(over[0], width) - tip + 1 : over[0]);
       el.hidden = !over || (i === 1 && (!brush.mirror || c === over[0])) || over[0] + tip <= 0 || over[0] >= width || over[1] + tip <= 0 || over[1] >= height;
@@ -235,8 +236,6 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
       el.style.backgroundColor = brush.color ?? 'transparent';
       el.classList.toggle('ed-empties', !brush.color);
     });
-    const now = under && isOn(under) ? squareOf(under) : null;
-    if (String(now) !== String(isOver)) { isOver = now; tell('over', now); }
   }
 
   // ---------- the pointer ----------

@@ -38,7 +38,7 @@ const LAST = 8;                                                // colors remembe
 export const middle = square => square.map(v => v + 0.5);
 
 export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRoom = () => true, own, paint, fill, recolor, rename, canUndo, coloring = () => false, takes = () => false, goes = {}, ends = {}, back = {} }, { changed, release }) {
-  let tip = 1;
+  let tip = 1, area = false;                                   // how wide pencil and eraser are; whether the eraser empties a whole area, as fill colors it (the pencil is 1 wide then)
   let mixed = [], last = [];                                   // colors somebody mixed that aren't drawn yet, and the last ones used
   let open = null, closed = false;                             // open: { kind, ... }, see ENDS
   let ended = null;                                            // what the action that is under way has ended, or null
@@ -54,7 +54,7 @@ export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRo
   // What becomes of each when it ends: one step, or what it was for.
   const ENDS = {
     stroke({ stroke, color: one }) { if (one) uses(one); paint(stroke.squares(), one); },
-    fill({ square }) { if (!square) return; uses(color); fill(square, color); },
+    fill({ square, color: one }) { if (!square) return; if (one) uses(one); fill(square, one); },
     pick() { take(paints[0]); },
     color(one) {
       const { letter, to, of } = one;
@@ -117,13 +117,13 @@ export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRo
     if (takes(place, ...more)) return true;
     if (!size()) { locked(); return false; }
     const left = coloring();
-    if (tool === 'pencil' || tool === 'eraser') {
+    const fills = one => { open = { kind: 'fill', color: one, square: boxBetween(place, place, size()) && tipAt(place) }; };
+    if (tool === 'eraser' && area) fills(null);
+    else if (tool === 'pencil' || tool === 'eraser') {
       const one = tool === 'pencil' ? color : null, [width, height] = size();
       if (one && !isRoom(one)) return left;
       open = { kind: 'stroke', color: one, stroke: createStroke({ width, height, tip, mirror: mirrored() }) };
-    } else if (tool === 'fill') {
-      if (isRoom(color)) open = { kind: 'fill', square: boxBetween(place, place, size()) && tipAt(place) };
-    } else if (tool === 'picker') open = { kind: 'pick', before: color };
+    } else if (tool === 'fill') { if (isRoom(color)) fills(color); } else if (tool === 'picker') open = { kind: 'pick', before: color };
     return left;
   }
   function goOn(places) {
@@ -162,19 +162,17 @@ export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRo
   function typing(text) { if (open?.kind !== 'name') act(() => { open = { kind: 'name', to: text }; }); else open.to = text; }
 
   return {
-    // An editor's own tool colored with that color: it's one of the last ones then, as after a stroke.
-    uses,
     get open() { return open; }, get ended() { return ended; }, get asked() { return asked; }, get tool() { return tool; },
     begin(one) { open = one; }, ask(one) { question = one; }, say(one) { message = one; },
     act, end, take, locked, pressed, down, up, change, goesOn, isAnother,
     // The squares of a stroke that isn't kept yet, or null.
     held: () => (open?.kind === 'stroke' ? { squares: open.stroke.squares(), color: open.color } : null),
     // What is in the hand, and what is said.
-    state: () => ({ tool, tip, color, question, message }),
+    state: () => ({ tool, tip, area: area && tool === 'eraser', color, question, message }),
     // The actions of every editor.
     does: {
       tool(next) { if (size()) take(next); else locked(); },
-      tip(next) { tip = next; },
+      tip(next) { area = next === 'area'; tip = area ? 1 : next; },
       locked,
       // Space or Enter with a tool, and a right click or a long press.
       press(square) { start(middle(square)); if (open) goOn([middle(square)]); finish(); },

@@ -1,14 +1,12 @@
-// The page "Make your own": coloring one, where the host has the editor for it; a place to drop a skin's file or one
-// from somebody, what came of the last files when something is left to say or ask, where a skin's file may be, and what
-// was deleted lately.
+// The page "Make your own": coloring one, where the host has the editor for it; a place to drop a skin's file, what
+// came of the last files when something is left to say or ask, and where such a file may be.
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
 
-// ctx: { state (made.js), problems() (maker/companions.js), chooseNew(), confirm(answer), decide(answer, how),
-//   dismiss(answer), open(id), cameTo(answer) → what became of it, asks(answer) → whether it's a question, deleted() →
-//   the part with the deleted ones, or null, setWhere(on), coloring (drawing.js, or null) }.
+// ctx: { state (made.js), problems() (maker/companions.js), chooseNew(), confirm(answer), dismiss(answer), open(id),
+//   cameTo(answer) → what became of it, setWhere(on), coloring (drawing.js, or null) }.
 export function makePage(ctx) {
-  const { state, coloring } = ctx, asks = state.answers.some(ctx.asks);
+  const { state, coloring } = ctx, asks = state.answers.some(a => a.unsure);
   return [
     h('section', { class: 'card hero app', 'aria-label': t('made.entry') },
       h('div', { class: 'who' }, h('h1', {}, t('made.entry')), h('p', { class: 'about open' }, t(coloring ? 'made.aboutBoth' : 'made.about')))),
@@ -19,15 +17,13 @@ export function makePage(ctx) {
       h('div', { class: 'drop' },
         icon('file', 'drop-ic'),
         h('p', { class: 'drop-title' }, state.opening ? t('made.opening') : t('made.drop')),
-        h('button', { type: 'button', class: 'btn' + (asks || coloring ? '' : ' primary'), 'data-focus': 'made:choose', onclick: ctx.chooseNew }, t('made.choose')),
-        h('p', { class: 'hint' }, t('made.chooseSub'))),
+        h('button', { type: 'button', class: 'btn' + (asks || coloring ? '' : ' primary'), 'data-focus': 'made:choose', onclick: ctx.chooseNew }, t('made.choose'))),
       h('p', { class: 'hint' }, t('made.worksWith')),
       h('p', { class: 'hint' }, t('made.stays'))),
     ...troubles(ctx.problems?.() ?? []),
     h('details', { class: 'card where', open: state.where, ontoggle: e => ctx.setWhere(e.currentTarget.open) },
       h('summary', { 'data-focus': 'made:where' }, icon('down'), h('span', {}, t('made.where'))),
       h('p', {}, t('made.whereSaved')), h('p', {}, t('made.whereLook')), h('p', {}, t('made.whereAgain'))),
-    ctx.deleted(),
   ].filter(Boolean);
 }
 
@@ -38,31 +34,16 @@ const troubles = list => (list.length ? [h('section', { class: 'card make', 'dat
   list.map(({ id, file = id && `${id}.json`, problem, isDraft }) => h('div', { class: 'answer' }, file ? h('span', { class: 'answer-file', dir: 'auto' }, file) : null,
     h('p', {}, t(!file ? (isDraft ? 'made.problemDrafts' : 'made.problemList') : NEWER.has(problem) ? 'made.problemNewer' : 'made.problemRead')))))] : []);
 
-// What came of one file (made.js), { key, file, … what `made` answered }: why it can't be used (refused), a question
-// (unsure: whether it's a skin; ask: what becomes of the one that is there), or what it became.
+// What came of one file: why it can't be used, the question whether it's a skin, or the companion it became.
 function answer(ctx, a) {
-  const file = h('span', { class: 'answer-file', dir: 'auto' }, a.file), isPage = a.id && (!a.kind || a.kind === 'companion');
-  if (ctx.asks(a)) {
-    const [asked, ...why] = question(a);
-    return h('div', { class: 'answer', role: 'group', 'aria-label': asked, tabindex: '-1', 'data-focus': a.key, 'aria-busy': a.busy ? 'true' : null }, file,
-      h('p', {}, h('b', {}, asked), ...why.flatMap(text => [' ', text])), h('div', { class: 'note-does' }, answers(ctx, a)));
-  }
-  return h('div', { class: 'answer', tabindex: '-1', 'data-focus': a.key }, file, h('p', {}, a.refused?.text ?? ctx.cameTo(a)),
-    isPage && !a.refused ? h('div', { class: 'note-does' }, h('button', { type: 'button', class: 'btn', onclick: () => ctx.open(a.id) }, t('made.openPage'))) : null);
+  const file = h('span', { class: 'answer-file', dir: 'auto' }, a.file);
+  if (a.refused) return h('div', { class: 'answer' }, file, h('p', {}, a.refused.text));
+  if (a.unsure) return h('div', { class: 'answer' }, file, h('p', {}, h('b', {}, t('made.ask')), ' ', t('made.askWhy')), h('div', { class: 'note-does' }, yesOrNo(() => ctx.confirm(a), () => ctx.dismiss(a))));
+  return h('div', { class: 'answer' }, file, h('p', {}, ctx.cameTo(a)),
+    h('div', { class: 'note-does' }, h('button', { type: 'button', class: 'btn', onclick: () => ctx.open(a.id) }, t('made.openPage'))));
 }
-// The words of a question, for the row and for screen readers: what is asked, and what helps to answer it.
-export function question({ unsure, ask, name, kind, was }) {
-  if (unsure) return [t('made.ask'), t('made.askWhy')];
-  if (ask === 'newer') return [was ? t('made.take.askBoth', { was: was.name }) : t('made.take.askNewer')];
-  if (was.kind !== kind) return [t('made.take.askOther', { was: was.name, name })];
-  return [t('made.take.ask', { was: was.name }), ...name === was.name ? [] : [t('made.take.askName', { name })]];
-}
-// Its buttons. Only a companion that the person can see can be replaced: that deletes it.
-function answers(ctx, a) {
-  const { unsure, ask, was, busy, key } = a;
-  const button = (at, text, press, cls = '') => h('button', { type: 'button', class: `btn${cls}`, 'data-focus': `${key}:${at}`, 'aria-disabled': busy ? 'true' : null, onclick: busy ? null : press }, text);
-  if (unsure) return [button('first', t('made.yes'), () => ctx.confirm(a), ' primary'), button('no', t('made.notOne'), () => ctx.dismiss(a))];
-  return [button('first', t('made.take.keepBoth'), () => ctx.decide(a, 'both'), ' primary'),
-    ask === 'replace' ? button('replace', t('made.take.replace', { was: was.name }), () => ctx.decide(a, 'replace')) : null,
-    button('no', t('made.take.cancel'), () => ctx.dismiss(a))];
-}
+
+export const yesOrNo = (yes, no) => [
+  h('button', { type: 'button', class: 'btn primary', 'data-focus': 'made:yes', onclick: yes }, t('made.yes')),
+  h('button', { type: 'button', class: 'btn', 'data-focus': 'made:no', onclick: no }, t('made.notOne')),
+];

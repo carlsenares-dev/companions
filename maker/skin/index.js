@@ -9,7 +9,6 @@
 // read (read.js), and drawn (maker/plans/player.js), all here. The design is its body with "plan":
 // "player"; before it runs it gets an id and a name, and its moves from applyPlan (engine/plans.js).
 
-import { addedTo } from '../../engine/made-file.js';
 import { build } from '../plans/player.js';
 import { checkSkinFile, PROBLEMS, SkinFileError } from './file.js';
 import { decodePng, encodePng } from './png.js';
@@ -35,16 +34,13 @@ const refuse = code => ({ refused: { code, text: TEXTS[code] } });
 //   eyes       "auto", "none", or its left eye on the face, { c, r, w, h } (column, row, width, height)
 //   arms       "auto", "wide" or "slim"
 //   confirmed  a person said it is a skin, after an "unsure"
-//   painted, colors, follows   what a person colored on it, over the picture (build in maker/plans/player.js)
-//   plays, picks               their own animations for it, and which of them it uses (engine/made-file.js): only kept
-//              What can't be kept of these five is left out (addedTo in engine/made-file.js), and the source has what is left
 // Returns a promise for one of the three outcomes above. The codes of `refused`: "too-big", "not-png",
 // "size", "damaged", "too-old" (it can't unpack or pack a PNG: Safari before 16.4), "not-skin". A wrong `eyes` or `arms` is a RangeError.
 //
 // source is what's kept with the companion: the picture 64 wide, only its pixels, as a PNG in base64,
-// and the choices as they were given, with the last five only where there are any. The design is made from
-// exactly those pixels, so opening them again with the same choices gives the same design (reopenSkin).
-export async function openSkin(bytes, { decode = decodePng, eyes = 'auto', arms = 'auto', confirmed = false, painted, colors, follows, plays, picks } = {}) {
+// and the choices as they were given. The design is made from exactly those pixels, so opening them
+// again with the same choices gives the same design.
+export async function openSkin(bytes, { decode = decodePng, eyes = 'auto', arms = 'auto', confirmed = false } = {}) {
   let normal;
   try {
     const { width, height, png } = checkSkinFile(bytes);
@@ -58,13 +54,10 @@ export async function openSkin(bytes, { decode = decodePng, eyes = 'auto', arms 
   const verdict = looksLikeSkin(normal);
   if (verdict === 'no') return refuse('not-skin');
   if (verdict === 'unsure' && !confirmed) return { unsure: { code: 'unsure', text: TEXTS.unsure } };
-  const added = addedTo({ painted, colors, follows, plays, picks }), { design, notes } = build(readSkin(normal, { eyes, arms }), added);
+  const { design, notes } = build(readSkin(normal, { eyes, arms }));
   const skin = toBase64(await encodePng(normal));
-  return { design, source: { plan: 'player', by: SKIN_BY, skin, eyes: typeof eyes === 'string' ? eyes : notes.patch, arms, ...added }, notes };
+  return { design, source: { plan: 'player', by: SKIN_BY, skin, eyes: typeof eyes === 'string' ? eyes : notes.patch, arms }, notes };
 }
-
-// The skin of a source once more, with everything kept beside its picture. changes: what is another choice now.
-export const reopenSkin = (source, changes = {}) => openSkin(skinBytes(source), { ...source, ...changes, confirmed: true });
 
 const toBase64 = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
 // The bytes of a source's skin, to open it again.

@@ -22,7 +22,7 @@ const NEW = { design: { body: {} } };        // one that is no companion yet, so
 //   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
 //   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
 //   opened(el) and closed(el, hadFocus): the panel puts the editor's place over the menu and takes it away again,
-//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js) }.
+//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) (made.js) }.
 export function createDrawingMenu(ctx) {
   const { drafts, made, runtime, undo, redraw } = ctx;
   let visit = null;                          // { id, el, editor, canChoose, last: { source, name } the last step it told, isOut (it's a companion by now), refused, note, off() }
@@ -281,7 +281,6 @@ export function createDrawingMenu(ctx) {
       return;
     }
     failed.delete(id);
-    ctx.deletedChanged?.();
     offerBack({ ...one, name, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
@@ -297,7 +296,6 @@ export function createDrawingMenu(ctx) {
       }
       gone.delete(id);
       failed.delete(id);
-      ctx.deletedChanged?.();
       redraw();
       ctx.focus(`continue:${answer.id}`);
       return true;

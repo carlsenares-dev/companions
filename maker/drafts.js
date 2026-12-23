@@ -21,14 +21,13 @@
 //
 // A draft has the id of its companion. `was` in its file is the mark of the companion's drawing when the work on it
 // began: use() changes the companion only if that is still how it looks.
-import { cleanName, isMadeId, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
+import { cleanName, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
 
 const WAIT = 800;                                              // ms: a change is sent this long after it at the latest
 const AGAIN = 5000;                                            // ms: and what was refused is tried again after this
-const TOGETHER = 60000;                                        // ms between a companion's deletion and its drawing's, at most, when Delete took both
 
 const marks = new WeakMap();                                   // (a source never changes: maker/source.js gives a new one)
 function mark(source) {
@@ -339,18 +338,17 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   // painted on. Anything else that is there by now stays as it is, also what was begun here since: then the work goes on
   // beside it as a new one. Resolves to where the drawing is, { id } or as from keep with "as-new", or to why not.
   // Until then its work counts as this page's again: a window that closes meanwhile waits for it.
-  // on: the number of the deletion, for one from the host's list (restoreDeleted).
   async function bringBack(id) {
-    const { w, on } = taken.get(id);
+    const { w } = taken.get(id);
     returning.set(w, id);
-    try { return await broughtBack(id, w, on); } finally { returning.delete(w); }
+    try { return await broughtBack(id, w); } finally { returning.delete(w); }
   }
-  async function broughtBack(id, w, on) {
+  async function broughtBack(id, w) {
     if (work.has(id)) await send(work.get(id));                // (begun here since; or it's w, when an undo that failed gave it back)
     if (w.id === id) await pause(w);
     let why = null, isBack = false;
     if (w.id === id && w.base?.text && !there(id)) {
-      try { await store.ask(host.drafts.restore(id, ...(on === undefined ? [] : [on]))); isBack = true; } catch (error) {
+      try { await store.ask(host.drafts.restore(id)); isBack = true; } catch (error) {
         why = error?.code;
         w.unsent ||= why === 'not-found';                      // (the host has it no more, but this page does)
       }
@@ -399,43 +397,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     return back?.refused && answer.id ? { ...answer, draft: back.refused } : answer;
   });
 
-  // ---------- the deleted ones ----------
-  // The ones that were deleted and can be brought back, for the menu: { rows, more, days } as made.deleted gives them, or
-  // null when the host has no such list. A companion's row has the drawing that went with it: draft { rev, text, name,
-  // was, source, at }, or null. Any other unfinished one (its companion never was, is there, or went later) has a row of
-  // its own: rev and design null, and source for its picture. A list that can't be read leaves the other one as it is.
-  async function deleted() {
-    await ready;
-    const listed = (list, whose) => Promise.resolve().then(list).catch(error => { console.error(`The deleted ${whose} can't be listed:`, error); return null; });
-    const [ones, drafts] = await Promise.all([listed(() => made.deleted?.(), 'companions'), listed(() => host.drafts.deleted?.(), 'drafts')]);
-    if (!ones && !drafts) return null;
-    const rows = (ones?.rows ?? []).map(row => ({ ...row, draft: null }));
-    function add({ id, rev, text, at: when }) {
-      const read = readDraft(text), at = Number.isFinite(when) ? when : null, row = rows.find(one => one.id === id), its = row ? row.source : made.drawing(id)?.source;
-      // (One that was used went the same way: its companion looks like that. So nothing would come back with it.)
-      if (!isMadeId(id) || read.problem || read.locked || there(id) || isLocked(id) || work.get(id)?.unsent || (its && mark(its) === mark(read.source))) return;
-      const draft = { rev, text, at, ...read };
-      if (row && Math.abs(row.at - at) <= TOGETHER) Object.assign(row, { draft, at: Math.max(row.at, at) || null });
-      else rows.push({ id, rev: null, at, name: draft.name ?? row?.name ?? made.drawing(id)?.name ?? null, design: null, source: draft.source, draft });
-    }
-    for (const one of drafts?.all ?? []) try { add(one); } catch (error) { console.error(error); }
-    return { rows: rows.sort((a, b) => b.at - a.at), more: !!(ones?.more || drafts?.more), days: ones?.days ?? null };
-  }
-  // Brings one of these rows back: a companion with its drawing, as `restore` does, or only a drawing. Answers like
-  // `restore`, or for a drawing alone like `undoDiscard`. What this page still has of the drawing itself comes back.
-  const restoreDeleted = ({ id, rev, name, draft }) => inTurn(id, async () => {
-    const had = taken.get(id);
-    if (draft && !had?.w.unsent && had?.w.base?.rev !== draft.rev) {
-      const w = begin(blank(id), draft);
-      w.called ??= name;
-      taken.set(id, { by: rev === null ? 'discard' : 'remove', w, on: draft.rev });
-    }
-    const back = draft || had?.by === 'remove' ? await bringBack(id) : null;
-    if (rev === null) return back;
-    const answer = await made.restore(id, rev);
-    return back?.refused && answer.id ? { ...answer, draft: back.refused } : answer;
-  });
-
   // ---------- for the list ----------
   // [{ id, name, new, locked, source }]. new: there is no companion yet. name null: it has none so far. source: for its
   // picture, also of a drawing nothing can be built of yet; null when a locked one can't be shown.
@@ -454,7 +415,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   const unsent = () => [...new Set([...work.values(), ...returning.keys()])].filter(w => w.unsent).map(w => ({ id: w.id, text: w.refused?.text ?? null }));
 
   return {
-    ready, open, keep, use, discard, undoDiscard, remove, restore, deleted, restoreDeleted, all, unsent,
+    ready, open, keep, use, discard, undoDiscard, remove, restore, all, unsent,
     // Sends all of that now, for a page that is hidden or closed. Resolves to what is unsent then. refused: false asks no
     // more for what was refused before (that is tried again on its own).
     async flush({ refused: also = true } = {}) {

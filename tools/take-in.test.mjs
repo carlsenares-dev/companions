@@ -1,6 +1,6 @@
 // Files that somebody hands on, taken in (takeIn in maker/companions.js), by two pages: tabs of a browser and windows of
-// the desktop app. Nothing that is there is ever written over, and nothing that was deleted is in the way of its coming
-// back: whatever two pages do to the same files, no text is lost.
+// the desktop app. Nothing that is there gives way without the person's word, and whatever two pages do to the same
+// files, no text is lost that nobody deleted.
 //   node --test tools/take-in.test.mjs                  named cases, and 200 orders of events by chance: seconds
 //   TAKE_RUNS=20000 node --test tools/take-in.test.mjs  so many (TAKE_START: the first one's number)
 import test from 'node:test';
@@ -105,31 +105,38 @@ both('a file with something in it that isn\'t known here: to the letter, also un
 const assertLocked = async (made, id) => refused(await made.change(id, { name: 'Ada' }), 'newer');
 
 // ---------- something is there already ----------
-// What can be there: its text, what the question says it is, and which question it is.
+// What can be there: its text, what the question says it is, and whether it can be replaced.
 const there = kind => [
-  [`another ${kind}`, make[kind](A, 'Old', 7), { kind, name: 'Old' }, kind === 'companion' ? 'replace' : 'both'],
-  [`a locked ${kind}`, more(make[kind](A, 'Old', 7)), { kind, name: 'Old' }, 'newer'],
+  [`another ${kind}`, make[kind](A, 'Old', 7), { kind, name: 'Old' }, true],
+  [`a locked ${kind}`, more(make[kind](A, 'Old', 7)), { kind, name: 'Old' }, false],
 ];
-both('its id is taken: nothing is done before the person answered, and then it is kept beside that', async start => {
-  for (const kind of KINDS) for (const [what, old, was, ask] of KINDS.flatMap(there)) {
-    const world = start(), page = await world.open(), other = await world.open(), text = make[kind](A), says = `${kind} and ${what}`;
+both('its id is taken: nothing is done before the person answered, and then as they said', async start => {
+  for (const kind of KINDS) for (const [what, old, was, replaces] of KINDS.flatMap(there)) for (const choice of ['replace', 'both']) {
+    const world = start(), page = await world.open(), other = await world.open(), text = make[kind](A), says = `${kind} over ${what}, ${choice}`;
     await other.made.takeIn(old);
     await agree(world);
-    const wasOn = page.isOn(A);
-    // (Whatever else it's asked for, there is no way to write over it.)
-    for (const options of [undefined, { how: 'replace', on: page.files.rev(A) }]) assert.deepEqual(await page.made.takeIn(text, options), { ask, id: A, kind, name: NAMES[kind], was }, says);
+    const wasOn = page.isOn(A), asks = await page.made.takeIn(text), rev = page.files.rev(A);
+    assert.deepEqual(asks, { ask: replaces ? 'replace' : 'both', id: A, kind, name: NAMES[kind], was, on: rev }, says);
     assert.deepEqual([page.asked, world.text(A), page.isOn(A)], [[], old, wasOn], says);
-    const answer = await page.made.takeIn(text, { how: 'both' });
-    assert.ok(isMadeId(answer.id) && answer.id !== A, says);
-    assert.deepEqual([world.text(answer.id), world.text(A), partOf(world.text(answer.id)).name], [withId(text, answer.id), old, NAMES[kind]], says);
-    assert.deepEqual(answer, { id: answer.id, kind, ...(kind === 'companion' && { onScreen: true }) }, says);
+    const answer = await page.made.takeIn(text, { how: choice, on: asks.on });
+    if (choice === 'both') {
+      assert.ok(isMadeId(answer.id) && answer.id !== A, says);
+      assert.deepEqual([world.text(answer.id), world.text(A), partOf(world.text(answer.id)).name], [withId(text, answer.id), old, NAMES[kind]], says);
+      assert.deepEqual(answer, { id: answer.id, kind, ...(kind === 'companion' && { onScreen: true }) }, says);
+    } else if (replaces) {
+      assert.deepEqual([answer, world.text(A)], [{ id: A, kind, ...(kind === 'companion' && { onScreen: true }) }, text], says);
+      assert.equal(page.isOn(A), kind === 'companion', says);
+    } else {
+      refused(answer, 'newer');
+      assert.deepEqual([page.asked, world.text(A)], [[], old], says);
+    }
     await agree(world);
   }
 });
 
-test('what is there can\'t be read: it stays, also a damaged one', () => quietly(async () => {
-  const cases = ['{ broken', ...KINDS.map(later), later('companion-song'), '{"format":"companion-skin","version":1}', 'x'.repeat(LIMITS.file + 1)];
-  for (const kind of KINDS) for (const old of cases) for (const shown of [false, true]) {
+test('what is there can\'t be read: a damaged one can be replaced, all else stays beside it', () => quietly(async () => {
+  const cases = [['{ broken', null, true], ...KINDS.map(kind => [later(kind), null, false]), [later('companion-song'), null, false], ['{"format":"companion-skin","version":1}', null, false], ['x'.repeat(LIMITS.file + 1), null, false]];
+  for (const kind of KINDS) for (const [old, , replaces] of cases) for (const shown of [false, true]) {
     // Read once before, or never.
     const world = tabs(), page = await world.open(), text = make[kind](A), says = `${kind} over ${old.slice(0, 50)}`;
     if (shown) await page.made.takeIn(make.companion(A, 'Old'));
@@ -137,10 +144,11 @@ test('what is there can\'t be read: it stays, also a damaged one', () => quietly
     await world.heard();
     page.asked.length = 0;
     const asks = await page.made.takeIn(text), isStill = shown && !['companion-skin', 'companion-animation', 'companion-song'].some(other => old.includes(`"${other}"`));
-    assert.deepEqual(asks, { ask: 'newer', id: A, kind, name: NAMES[kind], was: isStill ? { kind: 'companion', name: 'Old' } : null }, says);
-    assert.deepEqual(page.asked, [], says);
+    assert.deepEqual(asks, { ask: replaces ? 'replace' : 'both', id: A, kind, name: NAMES[kind], was: isStill ? { kind: 'companion', name: 'Old' } : null, on: page.files.rev(A) }, says);
+    const answer = await page.made.takeIn(text, { how: 'replace', on: asks.on });
+    if (replaces) assert.deepEqual([answer.id, world.text(A)], [A, text], says); else { refused(answer, 'newer'); assert.deepEqual([page.asked, world.text(A)], [[], old], says); }
     const copy = await page.made.takeIn(text, { how: 'both' });
-    assert.deepEqual([world.text(copy.id), world.text(A)], [withId(text, copy.id), old], says);
+    assert.deepEqual([world.text(copy.id), world.text(A)], [withId(text, copy.id), replaces ? text : old], says);
     await agree(world);
   }
 }));
@@ -151,8 +159,9 @@ test('the app has a file there that it didn\'t tell of: the same question', () =
     // One it can't read itself: only beside it, and nothing is known of it.
     for (const newer of [later('companion'), later('companion-song'), 'x'.repeat(LIMITS.file + 1)]) {
       const world = app({ files: new Map([[A, newer]]) }), page = await world.open(), asks = await page.made.takeIn(text);
-      assert.deepEqual(asks, { ask: 'newer', id: A, kind, name: NAMES[kind], was: null });
+      assert.deepEqual(asks, { ask: 'both', id: A, kind, name: NAMES[kind], was: null, on: 0 });
       assert.deepEqual([world.text(A), page.nameOf(A), page.files.file(A), page.isOn(A)], [newer, undefined, null, false]);
+      refused(await page.made.takeIn(text, { how: 'replace', on: asks.on }), 'newer');
       const copy = await page.made.takeIn(text, { how: 'both' });
       assert.deepEqual([world.text(copy.id), world.text(A)], [withId(text, copy.id), newer]);
     }
@@ -160,8 +169,10 @@ test('the app has a file there that it didn\'t tell of: the same question', () =
     const world = app(), page = await world.open();
     world.write(A, old);
     const asks = await page.made.takeIn(text);
-    assert.deepEqual(asks, { ask: 'both', id: A, kind, name: NAMES[kind], was: { kind: 'companion-skin', name: 'Old' } });
+    assert.deepEqual(asks, { ask: 'replace', id: A, kind, name: NAMES[kind], was: { kind: 'companion-skin', name: 'Old' }, on: page.files.rev(A) });
     assert.deepEqual([world.text(A), page.nameOf(A), saves(page)], [old, undefined, 1]);
+    assert.equal((await page.made.takeIn(text, { how: 'replace', on: asks.on })).id, A);
+    assert.equal(world.text(A), text);
     // The very same one came since: it's there.
     const next = app(), again = await next.open();
     next.write(A, text);
@@ -173,85 +184,64 @@ test('the app has a file there that it didn\'t tell of: the same question', () =
   }
 }));
 
+both('replaced is only what the person was asked about', async start => {
+  for (const kind of KINDS) {
+    const world = start(), page = await world.open(), other = await world.open(), text = make[kind](A), next = make['companion-skin'](A, 'Newer', 9);
+    await other.made.takeIn(make.companion(A, 'Old'));
+    await agree(world);
+    const first = await page.made.takeIn(text);
+    // Somebody else was faster.
+    await other.made.takeIn(next, { how: 'replace', on: (await other.made.takeIn(next)).on });
+    await world.heard();
+    for (const on of [first.on, undefined, 0]) refused(await page.made.takeIn(text, { how: 'replace', on }), 'changed');
+    assert.deepEqual([world.text(A), saves(page)], [next, 0]);
+    // Asked again about what is there now, and gone by the time they answer.
+    const second = await page.made.takeIn(text);
+    assert.deepEqual([second.was, second.on > first.on], [{ kind: 'companion-skin', name: 'Newer' }, true]);
+    await other.files.remove(A);
+    await world.heard();
+    refused(await page.made.takeIn(text, { how: 'replace', on: second.on }), 'changed');
+    assert.equal(world.text(A), null);
+    // Then nothing is in its way.
+    assert.equal((await page.made.takeIn(text)).id, A);
+    await agree(world);
+  }
+});
+
 // The page doesn't know it yet: it hears of it only by the refusal.
 both('somebody was faster, and the page only hears of it when it saves', async start => {
-  for (const [kind, act] of KINDS.flatMap(kind => ['add', 'add and delete'].map(act => [kind, act]))) {
+  for (const [kind, act] of KINDS.flatMap(kind => ['add', 'replace', 'delete'].map(act => [kind, act]))) {
     let deaf = false;
     const held = [], world = start({ later: (tell, page) => { if (deaf && page.n === 0) held.push(tell); else tell(); }, wait: async (page, name, when) => { if (page.n === 0 && name === 'save' && when === 'asked') { const go = meanwhile; meanwhile = null; await go?.(); } } });
     let meanwhile = null;
     const page = await world.open(), other = await world.open(), text = make[kind](A), theirs = make['companion-animation'](A, 'Theirs', 8), says = `${kind}, ${act}`;
-    let gone;
+    if (act !== 'add') { await other.made.takeIn(make.companion(A, 'Old')); await agree(world); }
+    const asks = act === 'add' ? null : await page.made.takeIn(text);
     deaf = true;
-    meanwhile = async () => { await other.made.takeIn(theirs); if (act !== 'add') gone = await other.files.remove(A); };
-    const answer = await page.made.takeIn(text);
-    if (act === 'add') {
-      assert.deepEqual(answer, { ask: 'both', id: A, kind, name: NAMES[kind], was: { kind: 'companion-animation', name: 'Theirs' } }, says);
-      assert.deepEqual([world.text(A), saves(page)], [theirs, 1], says);
-    } else {
-      // What was deleted there can still come back.
-      assert.ok(isMadeId(answer.id) && answer.id !== A, says);
-      assert.deepEqual([world.text(answer.id), world.text(A), saves(page)], [withId(text, answer.id), null, 2], says);
-      await other.files.restore(A, gone);
-      assert.equal(world.text(A), theirs, says);
-    }
+    meanwhile = async () => { if (act === 'delete') await other.made.remove(A); else await other.made.takeIn(theirs, act === 'replace' ? { how: 'replace', on: other.files.rev(A) } : {}); };
+    const answer = await page.made.takeIn(text, asks ? { how: 'replace', on: asks.on } : {});
+    if (act === 'add') assert.deepEqual(answer, { ask: 'replace', id: A, kind, name: NAMES[kind], was: { kind: 'companion-animation', name: 'Theirs' }, on: page.files.rev(A) }, says);
+    else refused(answer, 'changed');
+    assert.deepEqual([world.text(A), saves(page)], [act === 'delete' ? null : theirs, 1], says);
     deaf = false;
     for (const tell of held) tell();
     await agree(world);
   }
 });
 
-// A host keeps one deleted file for an id: something else under it, and that one can't come back.
-both('what was deleted keeps its id: the same file, or another one with it, comes in under a new one, without a question', async start => {
-  for (const kind of KINDS) for (const by of ['page', 'other']) {
-    const world = start(), page = await world.open(), other = await world.open(), old = make.companion(A, 'Old');
-    await page.made.takeIn(old);
+both('the id of one that was deleted is free again', async start => {
+  for (const kind of KINDS) {
+    const world = start(), page = await world.open(), other = await world.open();
+    await page.made.takeIn(make.companion(A, 'Old'));
     const { rev } = await page.made.remove(A);
     await world.heard();
-    for (const text of [make[kind](A), old]) {
-      const { made } = by === 'page' ? page : other, answer = await made.takeIn(text), is = partOf(text);
-      assert.ok(isMadeId(answer.id) && answer.id !== A, `${kind}, ${by}`);
-      assert.deepEqual([world.text(answer.id), world.text(A), partOf(world.text(answer.id)).name], [withId(text, answer.id), null, is.name]);
-    }
-    assert.deepEqual(await page.made.restore(A, rev), { id: A, onScreen: true });
-    assert.equal(world.text(A), old);
+    assert.equal((await other.made.takeIn(make[kind](A))).id, A);
+    // Its Undo has nothing to bring back any more, and touches nothing.
+    await world.heard();
+    refused(await page.made.restore(A, rev), 'gone', 'made.no.gone');
+    assert.equal(world.text(A), make[kind](A));
     await agree(world);
   }
-});
-
-test('only the list of the host says that it was deleted: before this page was opened', () => quietly(async () => {
-  for (const kind of KINDS) {
-    const world = app(), first = await world.open(), text = make[kind](A), old = make.companion(A, 'Old');
-    await first.made.takeIn(old);
-    await first.made.remove(A);
-    const page = await world.open(), answer = await page.made.takeIn(text);
-    assert.equal(page.files.rev(A), 0, 'this page never heard of it');
-    assert.ok(isMadeId(answer.id) && answer.id !== A, kind);
-    assert.deepEqual([world.text(answer.id), page.asked.filter(([what, id]) => what === 'save' && id === A)], [withId(text, answer.id), []]);
-    const { rows: [row] } = await page.made.deleted();
-    assert.equal((await page.made.restoreDeleted(row)).id, A);
-    assert.equal(world.text(A), old);
-  }
-}));
-
-test('a host that has such a list and does not say what is in it: a new id; one without a list: the id of the file', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  await quietly(async () => {
-    const lists = { 'no list': [undefined, true], 'an empty one': [async () => ({ all: [], more: false }), true], 'others in it': [async () => ({ all: [{ id: B, rev: 0, text: make.companion(B), at: 1 }], more: false }), true],
-      'not all of them': [async () => ({ all: [{ id: B, rev: 0, text: make.companion(B), at: 1 }], more: true }), false],
-      'it is in it': [async () => ({ all: [{ id: A, rev: 0, text: make.companion(A, 'Old'), at: 1 }], more: false }), false],
-      refused: [async () => { throw { code: 'failed' }; }, false], broken: [() => { throw new Error('no'); }, false], nonsense: [async () => null, false], 'never answers': [() => new Promise(() => {}), false] };
-    for (const [what, [deleted, isFree]] of Object.entries(lists)) {
-      const world = tabs(), page = await world.open(), text = make.companion(A);
-      page.host.deleted = deleted;
-      let answer = null;
-      page.made.takeIn(text).then(one => { answer = one; });
-      const wait = async () => { for (let n = 0; n < 20; n++) await new Promise(setImmediate); };
-      await wait();
-      if (what === 'never answers') { t.mock.timers.tick(1999); await wait(); assert.equal(answer, null, 'two seconds'); t.mock.timers.tick(1); await wait(); }
-      assert.equal(answer?.id === A, isFree, what);
-      assert.equal(world.text(answer.id), withId(text, answer.id), what);
-    }
-  });
 });
 
 both('Undo after something else took the id: it\'s gone, and what is there stays as it is, also off the screen', async start => {
@@ -264,8 +254,8 @@ both('Undo after something else took the id: it\'s gone, and what is there stays
     await agree(world);
     const { rev } = await page.made.remove(A), by = when === 'taken in here' ? page : other;
     await world.heard();
-    // (No file from somebody does that any more. The host still allows it: another version of the page, say.)
-    const take = async () => { await by.files.save(A, text, by.files.rev(A)); await world.heard(); };
+    // (Put away again: an Undo that put it back on the screen would show.)
+    const take = async () => { assert.equal((await by.made.takeIn(text)).id, A); if (kind === 'companion') await by.made.setOnScreen(A, false); await world.heard(); };
     if (when.endsWith('under way')) meanwhile = take; else await take();
     const asked = page.asked.length, says = `${kind}, ${when}`;
     for (let n = 0; n < 2; n++) refused(await page.made.restore(A, rev), 'gone', 'made.no.gone');
@@ -291,14 +281,15 @@ both('Undo after somebody else brought back the very same one: that is what was 
   await page.made.takeIn(text);
   const { rev } = await page.made.remove(A);
   await world.heard();
-  await other.files.save(A, text, other.files.rev(A));
+  await other.made.takeIn(text);
+  await other.made.setOnScreen(A, false);
   await world.heard();
   assert.deepEqual(await page.made.restore(A, rev), { id: A, onScreen: true });
   assert.deepEqual([world.text(A), page.isOn(A)], [text, true]);
   await agree(world);
 });
 
-both('a page opened after a delete takes the same file in again: under a new id, and one refusal at most says so', async start => {
+both('a page opened after a delete takes the same file in again: one refusal says what the save builds on', async start => {
   for (const kind of KINDS) {
     const world = start(), first = await world.open(), text = make[kind](A);
     await first.made.takeIn(text);
@@ -306,8 +297,7 @@ both('a page opened after a delete takes the same file in again: under a new id,
     if (kind === 'companion') await first.made.remove(A); else await first.files.remove(A);
     await first.made.takeIn(make.companion(B, 'Other'));
     const page = await world.open(), answer = await page.made.takeIn(text);
-    assert.ok(isMadeId(answer.id) && ![A, B].includes(answer.id), kind);
-    assert.deepEqual([world.text(answer.id), world.text(A)], [withId(text, answer.id), null], kind);
+    assert.deepEqual([answer.id, answer.refused, world.text(A)], [A, undefined, text], kind);
     assert.ok(saves(page) <= 2, `${kind}: ${saves(page)} saves`);
     await agree(world);
   }
@@ -321,7 +311,7 @@ both('files that can\'t be used, in words, and nothing is touched', async start 
     ['x'.repeat(LIMITS.file + 1), 'too-big'], [good.replace(/\}$/, `,"x":"${'é'.repeat(LIMITS.file / 2)}"}`), 'too-big'],
     ...[...KINDS, 'companion-song'].map(kind => [later(kind), 'newer', 'made.problemNewer']), ['{"format":"companion-song","version":1}', 'newer', 'made.problemNewer'],
     ...KINDS.map(kind => [`{"format":"${kind}","version":1}`, 'refused']), [JSON.stringify({ ...json, for: A }), 'refused'], [JSON.stringify({ ...json, skin: { ...json.skin, id: 'bit' } }), 'refused'],
-  ]) for (const options of [undefined, { how: 'both' }]) {
+  ]) for (const options of [undefined, { how: 'both' }, { how: 'replace', on: 0 }]) {
     const answer = await page.made.takeIn(text, options);
     refused(answer, code, key);
     assert.ok(answer.refused.text.length > 10);
@@ -337,6 +327,7 @@ both('when it can\'t be saved, everything is as it was', async start => {
   for (const kind of KINDS) {
     refused(await page.made.takeIn(make[kind](A)), 'write-failed');
     refused(await page.made.takeIn(make[kind](A), { how: 'both' }), 'write-failed');
+    for (const id of [B, idOf(3)]) refused(await page.made.takeIn(make[kind](id), { how: 'replace', on: page.files.rev(id) }), 'write-failed');
   }
   assert.deepEqual([world.ids().sort(), page.nameOf(A), page.nameOf(B), page.isOn(B), Object.keys(page.runtime.inspect.all)], [[B, idOf(3)], undefined, 'Old', true, [B]]);
   assert.deepEqual([world.text(B), world.text(idOf(3))], [make.companion(B, 'Old'), make['companion-skin'](idOf(3), 'Old')]);
@@ -345,12 +336,12 @@ both('when it can\'t be saved, everything is as it was', async start => {
   await agree(world);
 });
 
-both('a companion that can\'t be shown isn\'t kept, and what is there stays', async start => {
+both('a companion that can\'t be shown: a new one isn\'t kept, and the one it was to replace is back', async start => {
   for (const old of [null, make.companion(A, 'Old'), make['companion-skin'](A, 'Old')]) {
     const world = start(), page = await world.open(), text = make.companion(A, 'Broken');
     if (old) await page.made.takeIn(old);
     page.runtime.refuses.add('Broken');
-    if (!old) refused(await page.made.takeIn(text), 'not-shown');
+    refused(await page.made.takeIn(text, old ? { how: 'replace', on: page.files.rev(A) } : {}), 'not-shown');
     refused(await page.made.takeIn(text, { how: 'both' }), 'not-shown');
     assert.deepEqual([world.text(A), world.ids(), page.nameOf(A), page.isOn(A)], [old, old ? [A] : [], old && partOf(old).body ? 'Old' : undefined, !!old && !!partOf(old).body]);
     await agree(world);
@@ -365,14 +356,16 @@ both('the most there may be, by kind, and those that are just coming count', asy
     const key = { companion: 'made.no.too-many', 'companion-skin': 'made.take.no.too-many-skins', 'companion-animation': 'made.take.no.too-many-animations' }[kind];
     for (const answer of answers.filter(({ id }) => !id)) refused(answer, 'too-many', key);
     assert.ok(STRINGS[key].includes(String(most)));
-    const text = make[kind](A, 'Other');
+    const text = make[kind](A, 'Other'), { on } = await page.made.takeIn(text);
     refused(await page.made.takeIn(text, { how: 'both' }), 'too-many', key);
-    // For the other kinds there is room, and for this one once one of them is deleted.
+    // In the place of one of its kind there is room, and for the other kinds; in the place of another kind there is none.
+    assert.equal((await page.made.takeIn(text, { how: 'replace', on })).id, A);
     assert.equal((await page.made.takeIn(make[other](idOf(900)))).id, idOf(900));
+    refused(await page.made.takeIn(make[kind](idOf(900)), { how: 'replace', on: page.files.rev(idOf(900)) }), 'too-many', key);
     assert.equal(world.ids().length, most + 1);
+    if (kind === 'companion') continue;
     await page.files.remove(A);
-    assert.ok((await page.made.takeIn(text)).id);
-    assert.equal(world.ids().length, most + 1);
+    assert.equal((await page.made.takeIn(text)).id, A);
   }
 });
 
@@ -398,36 +391,35 @@ both('several at once for one id: in the order they came, and the first is what 
   const [one, two, three, renamed, gone, four] = await Promise.all([...texts.map(text => made.takeIn(text)), made.change(A, { name: 'Ada' }), made.remove(A), made.takeIn(texts[1])]);
   assert.deepEqual([one, three], [{ id: A, kind: 'companion', onScreen: true }, { id: A, kind: 'companion', same: true }]);
   assert.deepEqual([two.ask, two.was], ['replace', { kind: 'companion', name: 'One' }]);
-  assert.deepEqual([renamed, gone.id, four], [{ id: A }, A, { id: four.id, kind: 'companion-skin' }]);
-  assert.deepEqual([four.id === A, world.text(A), world.text(four.id)], [false, null, withId(texts[1], four.id)], 'deleted by then');
+  assert.deepEqual([renamed, gone.id, four], [{ id: A }, A, { id: A, kind: 'companion-skin' }]);
+  assert.equal(world.text(A), texts[1]);
   await agree(world);
 });
 
 // ---------- by chance ----------
 // Two pages, three ids. Each page does one thing after the other for an id, as a person does; the two go on side by side,
 // and hear of each other late. `wrote` looks at each change of what is there: who made it has to have known exactly what
-// was there before, and has to have been told to change or delete just that. Nothing takes the id of one that was deleted.
+// was there before, and has to have been told to put something else in its place.
 const chanced = async (seed, start) => {
   const chance = randomFrom(seedOf(`take ${seed}`)), below = n => Math.floor(chance() * n), pick = list => list[below(list.length)];
   const pause = async (most = 6) => { for (let n = below(most); n > 0; n--) await new Promise(setImmediate); };
   const IDS = [A, B, idOf(3)], log = [], says = () => `run ${seed}, ${start.name}\n${log.join('\n')}`;
   const markOf = text => { const read = readKept(text); return read.problem ?? (read.design?.body.palette[LETTER] ?? read.skin?.inks.a ?? read.colors.a); };
   const tell = text => (text === null ? 'nothing' : `${readKept(text).kind ?? ''} ${markOf(text)} ${partOf(text)?.name ?? ''}`);
-  const wrongs = [], gone = new Set();                         // the ids of those whose last change was a deletion
+  const wrongs = [];
   const wrote = (id, before, after, page) => {
-    const wasGone = gone.delete(id);
-    if (after === null) gone.add(id);
     if (!page) return log.push(`somebody: ${id.at(-1)} ${tell(before)} -> ${tell(after)}`);
     const act = page.acts.get(id) ?? { did: 'new id' };
     log.push(`${page.n} ${act.did}: ${id.at(-1)} ${tell(before)} -> ${tell(after)}`);
     const need = (is, what) => { if (!is) wrongs.push(`${what}: ${log.at(-1)}`); };
-    if (before === null) { if (act.did === 'undo') need(after === act.text, 'an Undo brings back what was deleted'); else need(!wasGone, 'in the place of one that was deleted'); return; }
+    if (before === null) { if (act.did === 'undo') need(after === act.text, 'an Undo brings back what was deleted'); return; }
     // An old file is back where a new one couldn't be shown.
     if (act.wrote === before && after === act.over) return;
     need(page.files.now(id)?.text === before, 'done to something the page had not seen');
     const { problem, locked } = readKept(before, { id });
     if (act.did === 'remove') need(after === null, 'deleted');
-    else need(act.did === 'change' && !locked && (problem === 'damaged' || (!problem && after !== null && markOf(after) === markOf(before))), 'a change is made on what was there');
+    else if (act.did === 'change') need(!locked && (problem === 'damaged' || (!problem && after !== null && markOf(after) === markOf(before))), 'a change is made on what was there');
+    else need(act.did === 'replace' && act.over === before && !locked && (!problem || problem === 'damaged') && after === act.text, 'replaced only with a yes to exactly that');
     act.wrote = after;
   };
   const world = start({ later: async (fn, page) => { await pause(12); fn(page); }, wait: () => pause(4), wrote });
@@ -439,13 +431,15 @@ const chanced = async (seed, start) => {
       const kind = pick(KINDS), n = ++made, given = make[kind](id, chance() < 0.1 ? 'Broken' : `T${n}`, n, pick(['bit', 'ghost'])), text = chance() < 0.15 ? more(given) : given;
       page.acts.set(id, { did: 'take' });
       const answer = await page.made.takeIn(text);
-      if (!answer.ask) { assert.ok(answer.id || answer.refused, says()); return; }
+      if (!answer.ask) { assert.ok(answer.id === id || answer.refused, says()); return; }
+      const over = textAt.get(`${id} ${answer.on}`);           // (what they were asked about, whatever has come since)
+      assert.ok(over, says());
       await pause();
       const how = pick(['replace', 'both', 'replace', 'neither']);
       if (how === 'neither') return;
-      const beside = await page.made.takeIn(text, { how: 'both', ...(how === 'replace' && { like: id }) });
-      assert.ok((beside.id && beside.id !== id) || beside.refused, says());
-      if (how === 'replace' && answer.ask === 'replace' && beside.id) await does.remove(page, id);
+      page.acts.set(id, { did: how, over, text });
+      const done = await page.made.takeIn(text, { how, on: answer.on });
+      if (answer.ask === 'both' && how === 'replace') assert.ok(done.refused, says());
     },
     async rename(page, id) { page.acts.set(id, { did: 'change', over: page.files.kept(id)?.text }); await page.made.change(id, { name: pick(['Kim', 'Ada', 'Broken', `R${++made}`]) }); },
     async remove(page, id) {

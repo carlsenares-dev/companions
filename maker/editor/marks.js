@@ -16,6 +16,7 @@
 //   added(source, view, part, kind)                 ready ones: a kind of READY, in its main color (wide arms a shade darker, where
 //                                                   they lie against that)
 //   tinted(source, view, part, color, i)            ready ones in another color; i: only that arm
+//   mouthFor(source, view, kind)                    where a ready mouth goes, a kind of MOUTHS, and its color: { box, color }
 //   eyeTaken(source, view, eye)                     what eyeAt (../guess.js) found under a click
 //   without(source, view, part), lookedFor(source, view, part)      none, and found by itself again
 //   unmixed(source)                                 without what may not be beside each other, see below
@@ -36,7 +37,7 @@ import { apart as unlike, fromLab, toLab } from '../../engine/color.js';
 import { alone, apart, asideOf, together } from '../arms.js';
 import { addedIn, build, turnOf } from '../plans/free.js';
 import { LARGEST, MOST, partIn, PARTS, resize, setPart, viewOf } from '../source.js';
-import { isBlank } from './tools.js';
+import { isBlank, isInside, squaresIn } from './tools.js';
 
 export { isBlank };
 
@@ -46,6 +47,9 @@ export const READY = {
   legs: { thin2: { n: 2 }, thin4: { n: 4 }, block2: { n: 2, style: 'block' }, block4: { n: 4, style: 'block' } },
   arms: { thin: {}, block: { style: 'block' } },
 };
+// The ready mouths, and how many rows high each is. They're no part that lies over the drawing: they are colored on it and
+// framed, so somebody can go on coloring them.
+export const MOUTHS = { line: 1, open: 2 };
 const PLACE = { eyes: ['at'], legs: ['cols'] };               // what each view has of its own of a ready one (of arms: asideOf in ../arms.js)
 const INSET = 8, WIDEST = { legs: 8, arms: 6 }, LONGEST = 16;  // as many squares as the engine takes
 const NONE = { how: 'none' }, FOUND = { how: 'auto', boxes: [] };
@@ -315,15 +319,28 @@ function bodyIn(view) {
 const endsOf = art => { const all = art.flatMap(row => { const some = runs(row); return some.length ? [some[0][0], some.at(-1)[1]] : []; }); return [Math.min(...all), Math.max(...all)]; };
 // Where ready arms hang in front: { row, run: the body's stretch there }. A row can have several stretches (a tail beside it): the
 // body's is the one in the middle of all that is colored, else the widest one, or of two as wide the one nearer the middle.
-// They hang on the shoulders, the first row that is narrower than its head (two columns, and it stays so in the next row), thin
-// ones a row further down. usual: their row on a body without any.
+// They hang on the shoulders, the first row that is two columns narrower than its head and not wider again in the next one, thin
+// ones a row further down. usual: their row on a body without shoulders. A round body gets narrower too, but goes on with it to
+// the bottom. So under a head it either
+//   isNotch     gets narrower at once (the row over it has at most two columns less than the head: a bowl and a balloon get
+//               narrower bit by bit) and by more than any round body: by two columns less than a straight line from the head to
+//               a row further down, or
+//   isStraight  stays as wide from there on: at least four rows, no fewer than it took from the head to there, and at most a
+//               quarter of all from there on are narrower again.
+// Where a body splits (legs nobody framed, a tooth's roots: two pieces or more, one at least half as wide as another, and nothing in
+// the middle; a thin tail beside a body is no split) both would hang on one of the pieces, so they begin over that; and where it's split from higher up than arms begin (a thin ring), one on each side of it all.
 function hangsOn({ art, top, last }, middle, block, usual) {
-  const wide = ([a, b]) => b - a + 1, off = ([a, b]) => Math.abs((a + b) / 2 - middle);
-  const body = art.map(row => { const all = runs(row); return all.find(([a, b]) => a - 0.5 <= middle && middle <= b + 0.5) ?? all.sort((p, q) => wide(q) - wide(p) || off(p) - off(q))[0]; });
-  const high = last - top + 1, width = r => (body[r] ? wide(body[r]) : 0), isShoulder = r => width(r) > 0 && width(r) <= Math.max(...body.slice(top, r).map((_, k) => width(top + k))) - 2 && width(r + 1) <= width(r);
-  const found = range(top + Math.ceil(high * 0.3), top + Math.floor(high * 0.75)).find(isShoulder), row = found === undefined ? usual : !block && width(found + 1) ? found + 1 : found;
-  const near = body.map((run, r) => [Math.abs(r - row), run]).filter(q => q[1]).sort((p, q) => p[0] - q[0])[0];
-  return { row, run: near?.[1] ?? [0, art[0].length - 1] };
+  const wide = ([a, b]) => b - a + 1, off = ([a, b]) => Math.abs((a + b) / 2 - middle), isMiddle = ([a, b]) => a - 0.5 <= middle && middle <= b + 0.5;
+  const body = art.map(row => { const all = runs(row); return all.find(isMiddle) ?? all.sort((p, q) => wide(q) - wide(p) || off(p) - off(q))[0]; });
+  const high = last - top + 1, width = r => (body[r] ? wide(body[r]) : 0), headOf = r => range(top, r - 1).reduce((a, b) => (width(b) >= width(a) ? b : a), top);   // (the last row of the widest above r)
+  const first = top + Math.ceil(high * 0.3), isSplit = r => { const all = runs(art[r]), [most, next] = all.map(wide).sort((p, q) => q - p); return all.length > 1 && 2 * next >= most && !all.some(isMiddle); };
+  const lowest = (range(first, last).find(r => isSplit(r) && runs(art[r - 1] ?? '').some(isMiddle)) ?? last + 1) - 1;
+  const isNotch = (r, head) => width(r - 1) >= width(head) - 2 && range(r + 1, last).some(b => (width(head) * (b - r) + width(b) * (r - head)) / (b - head) - width(r) >= 2);
+  const isStraight = (r, head) => { const under = range(r, last).map(width), less = under.filter(n => n < width(r)).length; return under.length - less >= Math.max(4, r - head, 3 * less); };
+  const isShoulder = r => { const head = headOf(r); return width(r) > 0 && width(r) <= width(head) - 2 && width(r + 1) <= width(r) && (isNotch(r, head) || isStraight(r, head)); };
+  const found = range(first, Math.min(top + Math.floor(high * 0.75), lowest)).find(isShoulder), row = Math.min(found === undefined ? usual : !block && width(found + 1) ? found + 1 : found, lowest);
+  const near = range(0, art.length - 1).filter(r => body[r]).sort((p, q) => Math.abs(p - row) - Math.abs(q - row))[0], all = near === undefined ? [[0, art[0].length - 1]] : runs(art[near]);
+  return { row, run: near === undefined || isSplit(near) ? [all[0][0], all.at(-1)[1]] : body[near] };
 }
 const sizeOfEye = { pupil: [2, 2], bead: [2, 3], notch: [1, 1], block: [2, 1] };
 // A ready one as it's first put there, in one view.
@@ -351,6 +368,31 @@ function placed(source, name, part, kind, color) {
   const { row, run } = hangsOn({ art, top, last }, endsOf(view.art).reduce((a, b) => (a + b) / 2), block, usual), [first, end] = endsOf(bodyIn({ ...view, arms: NONE }).art);
   const [left, right] = [run[0] - first, end - run[1]].map(far => ({ row, at: clamp(far, 0, INSET), ...size(row, run) }));
   return together(fields, left, right);
+}
+// The row at half the height of a body, or the nearest that is half as wide as its widest one at least (not a jellyfish's tentacles).
+function halfway(art, top, last) {
+  const wide = art.map(row => Math.max(0, ...runs(row).map(([a, b]) => b - a + 1))), most = Math.max(...wide), half = top + Math.floor((last - top + 1) / 2), far = r => Math.abs(r - half);
+  return range(top, last).filter(r => 2 * wide[r] >= most).sort((p, q) => far(p) - far(q))[0] ?? half;
+}
+// Where a ready mouth goes in a view, and its color; null where there is no room for one. It's under the eyes that are known, in
+// the middle between them, or from the side under the front one and a square further to the front. Without eyes it's in the middle
+// of the body. Only on colored squares of the body, none of an eye: the nearest place where it lies on one color (on no nose, and of two
+// rather under it than over it) with body left under it, else the nearest there is. Its mouth until now is no reason to go elsewhere.
+// It's about 3 squares wide. In the middle between two columns that would be half a square off, so there it's 2, or 4 on a wide body.
+export function mouthFor(source, name, kind) {
+  const view = viewOf(source, name), { art, top, last } = bodyIn(view), high = MOUTHS[kind], [old] = partIn(view, 'mouth').boxes ?? [];
+  const eyes = (view.eyes.how === 'added' ? readyOn(source, name).boxes.eyes : view.eyes.boxes) ?? [], ahead = (name === 'side' || source.faces) && eyes.length ? eyes.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
+  const low = ahead ? ahead[3] : eyes.length ? Math.max(...eyes.map(eye => eye[3])) : halfway(art, top, last), [a, b] = stretch(art, low), wide = b - a + 1;
+  const twice = eyes.length ? Math.min(...eyes.map(eye => eye[0])) + Math.max(...eyes.map(eye => eye[2])) : a + b, width = ahead ? (wide < 8 ? 2 : 3) : twice % 2 ? (wide < 10 ? 2 : 4) : wide < 6 ? 1 : 3;
+  const wish = eyes.length ? low + Math.max(2, Math.round(wide / 4)) : low, rows = eyes.length ? range(low + 1, wish + Math.round(wide * 0.4)) : range(top, last), first = ahead ? ahead[2] + 2 - width : (twice - width + 1) / 2;
+  const isBody = ([c, r]) => (art[r]?.[c] ?? '.') !== '.' && !eyes.some(eye => isInside([c, r], eye));
+  const lettersIn = box => squaresIn(box).filter(square => isBody(square) && !(old && isInside(square, old))).map(([c, r]) => art[r][c]).join('');
+  const isPlain = box => new Set(lettersIn(box)).size < 2, isAbove = ([c0, , c1, r1]) => squaresIn([c0, r1 + 1, c1, r1 + 1]).every(isBody);
+  const places = rows.flatMap(r => range(0, ahead ? width : 0).map(back => ({ far: Math.abs(r - wish) + back, box: [first - back, r, first - back + width - 1, r + high - 1] }))).sort((p, q) => p.far - q.far || q.box[1] - p.box[1]).map(q => q.box).filter(box => squaresIn(box).every(isBody));
+  const box = places.find(one => isPlain(one) && isAbove(one)) ?? places.find(isPlain) ?? places[0];
+  if (!box) return null;
+  const under = lettersIn(box) || lettersIn([box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1]) || art.join('');
+  return { box, color: lightness(mainColor(source, { art: [under] })) < 70 ? PALE : DARK };
 }
 // In both views, each where it fits there. The drawing gets the rows and columns they need to be seen, up to the largest.
 export function added(source, name, part, kind) {

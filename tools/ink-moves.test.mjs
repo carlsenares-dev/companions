@@ -6,12 +6,10 @@ import fs from 'node:fs';
 import { makeStage, loadAbilities, ability, env, props } from './lib/pretend-stage.mjs';
 import { BoundsContext } from './lib/bounds-canvas.mjs';
 import { drawingOf } from '../engine/ink.js';
-import { lookFor } from '../engine/skins.js';
 import { walkOn } from '../engine/travel.js';
 import { sleep } from '../engine/acts.js';
 import { drawDepth } from '../engine/abilities/voxelcube.js';
 import { homePx, homeOf } from '../engine/abilities/homes.js';
-import { armCells } from '../engine/abilities/loosearm.js';
 import { leaveTrail } from '../engine/abilities/cursorshapes.js';
 import { canTurn, lookIn } from '../engine/abilities/seasons.js';
 
@@ -23,10 +21,8 @@ const { paint } = BoundsContext.prototype;
 BoundsContext.prototype.paint = function (box, style = this.fillStyle) { list?.push(`${style} ${this.globalAlpha} ${box}`); return paint.call(this, box, style); };
 
 // [col, row] of its plain drawing (or of the one with that key) painted, in every drawing from the front that has the
-// same letter there and the same size. One of an arm, a leg, a tail, or of what lies behind it: in that drawing alone.
-const isLimb = key => !/^(front|side|left)\b/.test(key);
+// same letter there and the same size.
 function both(d, skin, [col, row, key = 'front']) {
-  if (isLimb(key)) return bothOfLimb(d, skin, col, row, key);
   const own = d.skins?.[skin] || { label: 'Its own colors' }, worn = { ...d.body, ...own.body, side: { ...d.body.side, ...own.body?.side } }, letter = drawingOf(worn, key)[row][col];
   const keys = ['front', ...Object.keys(worn.variants || {}).map(name => `front.${name}`)].filter(key => { const art = drawingOf(worn, key); return art && art.length === worn.art.length && art[row][col] === letter && art[0].length === worn.art[0].length; });
   const put = (art, ch, fill) => art.map((line, r) => [...line].map((was, c) => (r === row && c === col ? ch : fill ?? was)).join(''));
@@ -36,17 +32,9 @@ function both(d, skin, [col, row, key = 'front']) {
   return { letter, inked: { ...own, ink }, lettered: { ...own, body, colors: { ...own.colors, [LETTER]: PAINT }, ...(opacity?.[letter] && { opacity: { ...opacity, [LETTER]: opacity[letter] } }) } };
 }
 
-function bothOfLimb(d, skin, col, row, key) {
-  const own = d.skins?.[skin] || { label: 'Its own colors' }, design = { ...d, skins: { ...d.skins, [MINE]: own } }, { arms, legs, side, behind, variants } = structuredClone(lookFor(design, MINE).design?.body || d.body), body = { arms, legs, side, behind, ...(variants && { variants }) };
-  const rows = drawingOf(body, key), letter = rows[row][col], put = (ch, fill) => rows.map((line, r) => [...line].map((was, c) => (r === row && c === col ? ch : fill ?? was)).join(''));
-  const ink = { colors: { a: PAINT }, plain: {}, drawings: { [key]: put('a', '.') } };
-  rows.splice(0, rows.length, ...put(LETTER));
-  return { letter, inked: { ...own, ink }, lettered: { ...own, body: { ...own.body, ...body }, colors: { ...own.colors, [LETTER]: PAINT } } };
-}
-
 // What it does: a move of its own by its key (a way to travel: up on a window, and down again), "walk" or "sleep".
 let start = 1e9;
-async function played(d, worn, move, seed, see = () => {}) {
+async function played(d, worn, move, seed) {
   const design = { ...d, skins: { ...d.skins, [MINE]: worn } }, stage = makeStage({ seed, start, fps: 20, windows: [{ id: 'w', x1: 40, x2: 160, rise: 40 }] }), frames = [];
   try {
     const me = stage.add(design, 'floor', 100, { skin: MINE }), of = ability(move), to = name => ({ ledge: stage.ledge(name), dx: 60 * stage.s, rest: 'stand' });
@@ -54,7 +42,7 @@ async function played(d, worn, move, seed, see = () => {}) {
       || (of.idle ? g => of.idle(g) : async g => { await of.travel(to('w'), g); me.anchor = to('w'); await of.travel(to('floor'), g); });
     stage.run(me, does);
     list = [];
-    await stage.play(20000, () => { frames.push(list); see(list); list = []; return !me.busy; });
+    await stage.play(20000, () => { frames.push(list); list = []; return !me.busy; });
     if (stage.errors.length) throw stage.errors[0];
   } finally { list = null; stage.done(); }
   return frames;
@@ -67,10 +55,7 @@ const ALL = d => ['walk', ...(d.moves?.idle || []).filter(key => ability(key)?.i
 const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [7, 10]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
   ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 9, 'front.empty'], ['househunt']],
   ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [7, 9], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
-  ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
-  // Arms, legs and tails: where a move draws them itself, and where the rig does.
-  ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],
-  ['spider', 'original', [0, 4, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide'], ['walk', 'zoomies']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
+  ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),
@@ -79,14 +64,12 @@ const CHANGES = new Set(['bincount', 'colormix', 'nightfall', 'househunt']);
 
 // And this one takes off what has a certain letter, so the painted square goes along and the one with its own letter doesn't.
 const TAKES = new Set(['carrotnose']);
-// In this one the arm that comes off is always there, on the companion or beside it.
-const ALWAYS = new Set(['loosearm']);
 
 const middle = ({ art, main }) => {
   const far = ([c, r]) => Math.hypot(c - art[0].length / 2, r - art.length / 2);
   return art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === (main || 'B') ? [[c, r]] : []))).sort((a, b) => far(a) - far(b))[0];
 };
-for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a painted square${cell?.[2] ? ` of ${cell[2]}` : ''} through its moves`, async () => {
+for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a painted square through its moves`, async () => {
   const d = load(id);
   await loadAbilities({ [id]: d });
   const { inked, lettered } = both(d, skin, cell || middle(d.body));
@@ -98,7 +81,6 @@ for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a paint
     if (TAKES.has(move)) { const all = painted.filter(f => f.some(is)).length; assert.ok(all > 0.9 * painted.length, `${move} shows it in ${all} of ${painted.length} frames`); continue; }
     assert.equal(painted.findIndex(differs), -1, `${move}: the first frame that shows it differently`);
     assert.ok(painted.some(f => f.some(is)), `${move} never shows it`);
-    if (ALWAYS.has(move) && cell[2] === 'armR') assert.equal(painted.findIndex(f => !f.some(is)), -1, `${move}: the first frame without it`);
   }
 });
 
@@ -131,23 +113,6 @@ test('her season still turns when somebody colored a square, and the square stay
     assert.notEqual(lookIn(me, 'spring').color('@S', c, r, 0, '.'), lookIn(me, 'winter').color('@S', c, r, 0, '.'));
   });
   assert.equal(wearing('persephone', { season: 'spring', ink: inkOn(art, () => false) }, canTurn), false);
-});
-test('an arm that is drawn by itself is the one its skin has, with the paint on it', () => {
-  const { arms } = load('zombie').body, drawings = { armR: ['a.', '..', '..', '..', '.a'] }, ink = { colors: { a: PAINT }, plain: {}, drawings }, cellsIn = own => wearing('zombie', own, armCells);
-  const plain = cellsIn({}), painted = cellsIn({ ink });
-  assert.deepEqual(painted.map(q => q.slice(0, 3)), plain);
-  assert.deepEqual(painted.map(([j, k, tag, ink]) => [j + 1, k + 2.5, tag, ink]), arms.artR.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r, '@' + ch, drawings.armR[r][c]]]))));
-  // Without a right one of its own it is the left one, and a skin's own over ours.
-  assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: null } }, ink: { ...ink, drawings: { arm: arms.art.map(() => 'aa') } } }).map(q => q[3]))], ['a']);
-  assert.deepEqual([...new Set(cellsIn({ body: { arms: { artR: arms.artR.map(() => 'QQ') } } }).map(q => q[2]))], ['@Q']);
-});
-test('the hand that comes up out of the ground has the paint of its fingers', async () => {
-  const d = load('zombie'), ink = { colors: { a: PAINT }, plain: {}, drawings: { armR: ['..', '..', '..', '..', 'aa'] } };
-  await loadAbilities({ zombie: d });
-  // (Folded over its chest its arms are gone: then only the hand of the grave can show it.)
-  let hand = 0;
-  await played(d, { label: 'Mine', ink }, 'sixfeetunder', 'grave', frame => { if ([...props].some(p => p.kind === 'gravehand' && p.out > 0.6)) { hand++; assert.ok(frame.some(q => q.startsWith(PAINT)), 'its fingers'); } });
-  assert.ok(hand > 5, `${hand} frames`);
 });
 test('what a pointer leaves behind keeps the paint it had', () => {
   const { art } = load('cursor').body;

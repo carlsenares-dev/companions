@@ -8,7 +8,6 @@ import { cleanDesign } from '../engine/design-check.js';
 import { LOOK_GROUPS } from '../engine/look-groups-data.js';
 import { cleanOwnSkin, writeSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
-import { limbDrawings } from '../engine/ink.js';
 
 const read = path => JSON.parse(readFileSync(new URL('../companions/' + path, import.meta.url), 'utf8'));
 const ours = read('index.json').map(id => read(id + '/design.json')).filter(d => d.body.art);
@@ -26,11 +25,8 @@ function drawings(body) {
     for (const [key, { art }] of Object.entries(part?.variants ?? {})) if (art) out[view + '.' + key] = art;
     for (const [key, { art }] of Object.entries(part?.sized ?? {})) if (art) out[view + '@' + key] = art;
   }
-  return Object.assign(out, Object.fromEntries(limbDrawings(body)));
+  return out;
 }
-
-// Behind a companion with an idle animation one drawing left plain leaves all of them plain there.
-const behindIdle = (body, key) => !!body.cycle && /^(behind|sideBehind|leftBehind)\./.test(key);
 
 function kept(entries, extra = {}) {
   const palette = {};
@@ -67,10 +63,8 @@ for (const design of ours) test(design.id + ' keeps the seeded paint square for 
   let seed = 0x7e1a2026;
   const roll = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24;
   const today = drawings(design.body);
-  // (The steps of an idle animation aren't left plain one by one: with a plain one all of them are.)
-  const isStep = key => design.body.cycle?.variants.includes(key.split('.')[1] ?? '');
   const saved = kept(map(today, (on, key) => {
-    if (!count(on) || (key !== 'front' && !isStep(key) && !behindIdle(design.body, key) && roll() < 80)) return { on, plain: true };
+    if (!count(on) || (key !== 'front' && roll() < 80)) return { on, plain: true };
     let first = true;
     return painted(on, grid(on, () => {
       if (first) { first = false; return 'a'; }
@@ -145,14 +139,13 @@ test('a failed side clears its view, including unchanged looks and a drawn left 
   assert.deepEqual(grids, { front: saved.drawings.front.ink, left: saved.drawings.left.ink });
 });
 
-// (With an empty row below: a step with the very outline of the main drawing has its paint square for square.)
 for (const n of [5, 6]) test(`a cycle under a look uses the group's total (${n * 10 + 100}/200)`, () => {
   const saved = kept(map({ front: band, 'front.step': band, 'front.under': band }, art => painted(art)));
-  const today = design(band, { step: pad(band.slice(0, n).concat(Array(10 - n).fill(bare[0])), 'bottom'), under: band },
+  const today = design(band, { step: band.slice(0, n).concat(Array(10 - n).fill(bare[0])), under: band },
     { cycle: { variants: ['step'], under: ['under'], every: 100 } });
   const grids = check(fitSkin(saved, today), saved, drawings(today.body), ['front.step']);
   assert.deepEqual(Object.keys(grids).sort(), n === 6 ? ['front', 'front.step', 'front.under'] : ['front']);
-  if (n === 6) assert.deepEqual(grids['front.step'], saved.drawings.front.ink.slice(0, 6).concat(Array(5).fill('.'.repeat(10))));
+  if (n === 6) assert.deepEqual(grids['front.step'], saved.drawings.front.ink.slice(0, 6).concat(Array(4).fill('.'.repeat(10))));
 });
 
 test('a measured group drops together when it has no main drawing returning to it', () => {
@@ -176,12 +169,12 @@ test('a play drops both pictures when their combined landing falls below 80%', (
 
 test('a cycle with the painted front keeps what lands; with a frame where nothing lands all of that view is plain', () => {
   const saved = kept(map({ front: band, 'front.wave': band, 'front.blank': band }, art => painted(art)));
-  const wave = pad(band.slice(0, 4).concat(Array(6).fill(bare[0])), 'bottom');
+  const wave = band.slice(0, 4).concat(Array(6).fill(bare[0]));
   const cycle = { variants: ['', 'wave'], every: 100 }, today = design(band, { wave, blank: bare }, { cycle }), result = fitSkin(saved, today);
   const flashing = design(band, { wave, blank: bare }, { cycle: { ...cycle, variants: ['', 'wave', 'blank'] } });
   assert.deepEqual(fitSkin(saved, flashing).skin.ink.drawings, {});
   assert.deepEqual(check(result, saved, drawings(today.body), ['front.wave', 'front.blank']), {
-    front: saved.drawings.front.ink, 'front.wave': saved.drawings.front.ink.slice(0, 4).concat(Array(7).fill('.'.repeat(10))),
+    front: saved.drawings.front.ink, 'front.wave': saved.drawings.front.ink.slice(0, 4).concat(Array(6).fill('.'.repeat(10))),
   });
   assert.equal(result.skin.ink.plain.A, inks.a);
 });

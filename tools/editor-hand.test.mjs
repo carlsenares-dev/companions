@@ -16,6 +16,7 @@ const press = (work, ...places) => { const all = [work.down(places[0]), ...place
 const OPEN = {
   'a stroke': { pointer: true, begin(work) { work.tool('pencil'); press(work, at(1, 0), at(2, 0)); }, letGo: work => work.up(), leaves: 'RGGR/BB..' },
   'an eraser’s stroke': { pointer: true, begin(work) { work.tool('eraser'); press(work, at(0, 0), at(0, 1)); }, letGo: work => work.up(), leaves: '...R/.B..' },
+  'an area the eraser empties': { pointer: true, begin(work) { work.tool('eraser'); work.tip('area'); press(work, at(0, 1)); }, letGo: work => work.up(), leaves: 'R..R/....' },
   'a fill': { pointer: true, begin(work) { work.tool('fill'); press(work, at(0, 1)); }, letGo: work => work.up(), leaves: 'R..R/GG..' },
   'a part, the tool of its own': { pointer: true, begin(work) { press(work, at(1, 0), at(3, 0)); }, letGo: work => work.up(), leaves: 'G..G/BB..' },
   'a color that is picked': { pointer: true, begin(work) { work.tool('picker'); press(work, at(1, 0), at(0, 1)); }, letGo: work => work.up(), after: work => work.colors().chosen === BLUE },
@@ -103,13 +104,4 @@ test('while a color is mixed only the colors are shown again, and everything onc
   assert.deepEqual(told.shown, [undefined, 'color', undefined]);
   work.leave();
   assert.ok(work.open('color'), 'a chooser in which nothing is changed stays when the window goes to the back');
-});
-
-test('a color that an editor’s own tool colored with is one of the last ones, as after a stroke; one that is only pressed beside something isn’t', () => {
-  const { work } = squares();
-  press(work, at(1, 0)); work.up();
-  assert.deepEqual(work.colors().last, [], 'nothing was there to color');
-  press(work, at(0, 0)); work.up();
-  work.tool('pencil'); work.choose(BLUE); press(work, at(1, 0)); work.up();
-  assert.deepEqual(work.colors().last, [BLUE, GREEN]);
 });

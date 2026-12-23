@@ -82,7 +82,7 @@ test('a skin and an animation: their parts, and locked when anything in them was
     assert.deepEqual(readKept(JSON.stringify({ ...json, [member]: { ...json[member], later: 1 } })), { ...whole, locked: true });
     for (const bad of [{ for: undefined }, { for: 'Ghost' }, { for: OTHER }, { [member]: undefined }, { [member]: [json[member]] }, { [member]: { ...json[member], id: 'bit' } }]) assert.deepEqual(readKept(JSON.stringify({ ...json, ...bad })), { problem: 'refused' }, JSON.stringify(bad).slice(0, 80));
   }
-  assert.equal(readKept(JSON.stringify({ ...SKIN, skin: { ...SKIN.skin, drawings: { ...SKIN.skin.drawings, wing: SKIN.skin.drawings.front } } })).locked, true, 'a drawing nobody knows yet');
+  assert.equal(readKept(JSON.stringify({ ...SKIN, skin: { ...SKIN.skin, drawings: { ...SKIN.skin.drawings, arm: SKIN.skin.drawings.front } } })).locked, true, 'a drawing that is still to come');
   assert.deepEqual(readKept(JSON.stringify({ ...ANIMATION, on: { ...ANIMATION.on, art: ANIMATION.on.art.map(row => `${row}.`) } })), { problem: 'refused' }, 'made for another drawing than it brings along');
 });
 
@@ -149,8 +149,9 @@ test('the longest texts take no time', () => {
   for (const text of [fill(start, n => `,"${n}":0`, '}'), fill(start, n => `,"\\u0061${n}":[]`, '}'), fill(`${start},"a":"`, () => '\\"', '"}'), `${start},"a":${'['.repeat(LIMITS.file / 2 - 40)}${']'.repeat(LIMITS.file / 2 - 40)}}`, fill(`${start},"skin":{"id":"x"`, n => `,"${n}":{}`, '}}')]) {
     assert.ok(Buffer.byteLength(text) > LIMITS.file - 100 && Buffer.byteLength(text) <= LIMITS.file);
     assert.equal(readKept(text).problem, 'refused');
-    // (The best of three: a computer that is busy with something else says nothing about it.)
-    const took = Math.min(...[1, 2, 3].map(() => { const from = performance.now(); readKept(text); return performance.now() - from; }));
+    const from = performance.now();
+    readKept(text);
+    const took = performance.now() - from;
     assert.ok(took < 150, `${took} ms for ${text.slice(0, 60)}`);
   }
 });

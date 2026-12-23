@@ -111,7 +111,7 @@ export const isInside = (place, [c0, r0, c1, r1]) => { const [c, r] = tipAt(plac
 // How far a box can go so that at least a square of it stays on the drawing.
 export const within = ([c0, r0, c1, r1], [dx, dy], [width, height]) => [Math.min(width - 1 - c0, Math.max(-c1, dx)), Math.min(height - 1 - r0, Math.max(-r1, dy))];
 export const boxMoved = ([c0, r0, c1, r1], [dx, dy], size) => boxBetween([c0 + dx, r0 + dy], [c1 + dx, r1 + dy], size);
-const squaresIn = ([c0, r0, c1, r1]) => { const out = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push([c, r]); return out; };
+export const squaresIn = ([c0, r0, c1, r1]) => { const out = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push([c, r]); return out; };
 
 // Put down that far from where it was picked up, over what is there; empty squares cover nothing.
 export const moved = (source, view, box, [dx, dy]) => again(source, move(source, view, box, dx, dy), view);

@@ -29,9 +29,8 @@ import { takeDrops } from './files.js';
 // rows(me): the host's own rows among a companion's actions, [{ group, label, sub, buttons: [{ label, title, run() }] }].
 // brand: the app's name and face in the top bar; pause: the Alive/Pause control there.
 // made: the person's own companions (maker/companions.js: createMade). With it the menu can make them from a
-//   player skin's file, or take them in from somebody: a page for that, files dropped anywhere on dropOn (the menu
-//   itself, unless the host names an element around it), and on the page of each one what changes it. Without it none
-//   of that is there.
+//   player skin's file: a page for that, files dropped anywhere on dropOn (the menu itself, unless the host names
+//   an element around it), and on the page of each one what changes it. Without it none of that is there.
 // drawing: { menu (drawing.js: createDrawingMenu, which only the host loads), drafts (maker/drafts.js), open(root, options)
 //   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
 //   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
@@ -78,7 +77,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const body = h('div', { class: 'body' }, roster.el, main);
   container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
-  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
+  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost,
     show: id => choose(id),
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
@@ -89,7 +88,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     show: id => choose(id),
     settled: () => mine.finish(),
     tellScreen: mine.tellScreen,
-    deletedChanged: mine.loadDeleted,
     isOurs: target => container.contains(target) || isFree(),
     opened: el => {
       undo.clear();
@@ -104,7 +102,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       body.toggleAttribute('data-maker', false);
       el.remove();
       Object.assign(state, { view: state.behind, behind: null });
-      if (state.view === 'make') mine.loadDeleted();
     } });
   // The editor's place isn't the menu's to draw, to measure or to look for something in.
   const inMaker = node => !!node?.closest?.('.companion-maker');
@@ -238,7 +235,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     },
     onScreen, underSwitch,
     toggleOnScreen: me => toggleOnScreen(me),
-    changeCard: me => (mine?.isMade(me.design.id) ? mine.card(me, maker) : null),
+    changeCard: me => (mine?.isMade(me.design.id) ? mine.card(me) : null),
     editButton: me => maker?.editButton(me) ?? null,
     unfinishedNote: me => maker?.unfinishedNote(me) ?? null,
     copyButton: me => maker?.copyButton(me) ?? null,
@@ -296,12 +293,12 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     putBack();
     // (On a phone the list and a page hide one another. An entry of the list can be hidden by a search.)
     const other = () => instead.map(control).find(Boolean) ?? (instead.some(key => key.startsWith('roster:')) ? roster.landing() : null);
-    const asked = had || isFree() ? control(wanted) : null, kept = asked ?? control(focusKey), next = kept ?? control(opener) ?? (had ? other() : null);
+    const kept = control(focusKey), next = kept ?? control(opener) ?? (had ? other() : null);
     next?.focus({ preventScroll: true });
-    if (asked) reveal(asked.closest('.answer') ?? asked); else if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
+    if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
     if (caret && next === at) at.setSelectionRange(...caret);
     lost = had && !container.contains(focused());
-    if (!container.inert) { instead = []; wanted = null; }     // (while it's locked nothing takes the focus: lock)
+    if (!container.inert) instead = [];                        // (while it's locked nothing takes the focus: lock)
     requestAnimationFrame(fit);
   }
   // Scrolls something back into view, on the page also from under the section buttons at its top.
@@ -314,12 +311,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const focused = () => (root.getRootNode?.() ?? document).activeElement;
   // Where the keyboard's focus goes when the control it was on is gone. When it is elsewhere on the host's page
   // by then, it stays there.
-  let lost = false, instead = [], wanted = null, lockedAt = null;   // lockedAt: { node, key, inMaker }
+  let lost = false, instead = [], lockedAt = null;             // lockedAt: { node, key, inMaker }
   const control = key => (key ? ours(`[data-focus="${CSS.escape(key)}"]`).find(node => node.getClientRects().length) ?? null : null);
   const isFree = () => [null, document.body, container.getRootNode().host].includes(document.activeElement);
   function focusLost(...keys) { instead = keys; queue(); }   // (the first of them that is there to be seen)
-  // Something needs an answer: the focus goes there from wherever it is in the menu.
-  function goTo(key) { wanted = key; queue(); }
   // Remembers how far the list, the page, the page's rows and a popover's names are scrolled; the
   // function it returns puts them back after a redraw. The rows are new elements then, WebKit (the
   // Mac app, Safari) starts the list and the page over when their content is replaced inside a size
@@ -481,7 +476,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     maker?.leave();
     if (state.view !== 'make') { undo.clear(); mine.left(); }
     Object.assign(state, { view: 'make', pop: null });
-    mine.loadDeleted();
     showPage();
   }
   // The same for somebody who asks for it, in the list or through the host: what came of earlier files is over.

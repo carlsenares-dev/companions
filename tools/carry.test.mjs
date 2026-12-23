@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carry, carryAll, likeness, matchInPlace, matchOf, nearest, sameOutline, strays } from '../engine/carry.js';
+import { carry, likeness, matchOf } from '../engine/carry.js';
 
 // Somebody with ears, eyes, a mouth, a light belly, arms and feet.
 const FIGURE = [
@@ -254,81 +254,4 @@ test('likeness: all, nothing, the same from both sides, and the smaller of the t
   assert.equal(likeness(headOnly, FIGURE), share);
   const nobody = blank(FIGURE);
   assert.deepEqual([likeness(nobody, nobody), likeness(FIGURE, nobody), likeness(nobody, FIGURE)], [1, 0, 0]);
-});
-
-// ---------- the steps of an idle animation ----------
-// Breathing out: the head is a row lower, and the row with the mouth is gone.
-const LOW = ['..........', ...FIGURE.slice(0, 3), ...FIGURE.slice(4)];
-// One painted square, alone or on a painted body.
-const dot = (rows, c, r, ground = '.') => rows.map((row, y) => [...row].map((ch, x) => (ch === '.' ? '.' : x === c && y === r ? 'x' : ground)).join(''));
-const placesOf = (rows, letter) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === letter ? [[c, r]] : [])));
-
-test('a square that wasn\'t found goes where its surroundings went, then to the next place that is left', () => {
-  const match = matchOf(FIGURE, LOW), astray = strays(FIGURE, LOW, match);
-  assert.deepEqual([...astray.keys()], [22, 27, 33, 34, 35, 36], 'the squares that have no place: the mouth and two at the edge');
-  assert.deepEqual(astray.get(34), [34, 44], 'the body stayed, the head went down');
-  assert.deepEqual([...strays(FIGURE, LOW)], [...astray]);
-  assert.equal(strays(FIGURE, FIGURE).size, 0);
-  // Nothing found near it: its own place, if both are of one size and there is a square.
-  const nothing = new Int16Array(FIGURE.join('').length).fill(-1);
-  for (const [place, to] of strays(FIGURE, FIGURE, nothing)) assert.deepEqual(to, [place]);
-  assert.equal(strays(FIGURE, framed(FIGURE, 1, 0), new Int16Array(99).fill(-1)).size, 0);
-});
-
-test('each square alone is there afterwards, on a painted body too, and what carry finds stays as it is', () => {
-  for (const [c, r] of FIGURE.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r]])))) for (const ground of ['.', 'g']) {
-    const ink = dot(FIGURE, c, r, ground), plain = carry(FIGURE, ink, LOW), got = carryAll(FIGURE, ink, LOW), [at] = placesOf(got.ink, 'x');
-    assert.ok(at && Math.abs(at[0] - c) + Math.abs(at[1] - r) <= 1, `${c},${r} on ${ground}: ${at}`);
-    got.ink.forEach((row, y) => [...row].forEach((ch, x) => assert.equal(ch === '.', LOW[y][x] === '.' || (ground === '.' && ch !== 'x'), `${x},${y}`)));
-    if (plain.landed === plain.painted) assert.deepEqual(got, plain);
-  }
-  assert.equal(carry(FIGURE, dot(FIGURE, 4, 3), LOW).landed, 0, 'carry alone has no place for the mouth');
-});
-
-test('two squares that become one count as there; the only square of another color isn\'t painted over', () => {
-  const all = FIGURE.map(row => row.replace(/[^.]/g, 'g')), got = carryAll(FIGURE, all, LOW);
-  assert.deepEqual([got.ink, got.landed], [LOW.map(row => row.replace(/[^.]/g, 'g')), count(FIGURE)]);
-  const two = dot(FIGURE, 4, 3, 'g').with(2, '..gyggyg..'), { ink } = carryAll(FIGURE, two, LOW);
-  assert.deepEqual([placesOf(ink, 'x').length, placesOf(ink, 'y').length], [1, 2]);
-});
-
-test('a square at the edge that is gone goes to the nearest one there, and what has nothing near is gone', () => {
-  // A wing, and the same one beating: its tip is folded in. The feather high above it is gone then.
-  const wing = ['WW...', 'WWWw.', '.WWww', '.wWwv', '..vwv', '...v.'], beat = ['....w', 'WWWww', 'WWwwv', '.Wwv.', '..v..'];
-  assert.ok(!strays(wing, beat).has(0) && !strays(wing, beat).has(1));
-  assert.deepEqual([nearest(wing, beat).get(0)[0], nearest(wing, beat).get(1)[0]], [5, 5], 'where the rest of the tip is');
-  for (const [c, r] of placesOf(wing.map(row => row.replace(/[^.]/g, 'x')), 'x')) assert.equal(placesOf(carryAll(wing, dot(wing, c, r), beat).ink, 'x').length > 0, true, `${c},${r}`);
-  // On a painted wing it's one square of that paint, and the wing is painted as far as it's there.
-  const { ink } = carryAll(wing, dot(wing, 0, 0, 'g'), beat);
-  assert.deepEqual([placesOf(ink, 'x'), ink.map(row => row.replaceAll('x', 'g'))], [[[0, 1]], beat.map(row => row.replace(/[^.]/g, 'g'))]);
-  // More of it than one square: only what has a place. A folded wing has a smaller tip, not a larger one below it.
-  const tip = wing.map((row, r) => [...row].map((ch, c) => (ch === '.' ? '.' : r < 2 && c < 3 ? 'x' : '.')).join(''));
-  assert.deepEqual(placesOf(carryAll(wing, tip, beat).ink, 'x'), [[0, 1], [1, 1]]);
-  const feather = ['F..........', '...........', '...........', ...FIGURE.map(row => `.${row}`)], without = feather.with(0, '...........');
-  assert.deepEqual([nearest(feather, without).size, carryAll(feather, dot(feather, 0, 0), without).landed], [0, 0]);
-});
-
-test('squares by their places, from edge to edge: a wing that turns, whatever its letters', () => {
-  // Half as wide, and elsewhere in its rows: every second column.
-  const wing = ['ABCDEF', 'GHIJKL'], thin = ['....', '.xyz', '.uvw'];
-  assert.deepEqual([...matchInPlace(wing, thin)], [-1, -1, -1, -1, -1, 1, 3, 5, -1, 7, 9, 11]);
-  assert.deepEqual([...matchInPlace(thin, wing)], [5, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11]);
-  // With the same outline each is its own. Where `from` has a hole it's the nearest one, and none where it has nothing near.
-  const other = FIGURE.map(row => row.replace(/[^.]/g, 'Q'));
-  matchInPlace(FIGURE, other).forEach((place, at) => assert.equal(place, other.join('')[at] === '.' ? -1 : at));
-  assert.deepEqual([[...matchInPlace(['A.B'], ['CDE'])], [...matchInPlace(['A......B'], ['CDEFGHIJ'])]], [[0, 0, 2], [0, 0, 0, -1, -1, 7, 7, 7]]);
-  assert.deepEqual([[...matchInPlace(['..'], ['AB'])], [...matchInPlace(['AB'], ['..'])]], [[-1, -1], [-1, -1]]);
-  // Each square alone is there afterwards, all of it painted is painted there, and a stripe is a stripe.
-  for (const [from, to] of [[wing, thin], [thin, wing]]) {
-    const carried = ink => carryAll(from, ink, to, matchInPlace(from, to)).ink, all = letter => to.map(row => row.replace(/[^.]/g, letter));
-    for (const [c, r] of placesOf(from.map(row => row.replace(/[^.]/g, 'x')), 'x')) assert.ok(placesOf(carried(dot(from, c, r)), 'x').length, `${c},${r}`);
-    assert.deepEqual(carried(from.map(row => row.replace(/[^.]/g, 'g'))), all('g'));
-    assert.deepEqual(carried(from.map((row, r) => row.replace(/[^.]/g, r === from.length - 1 ? 'g' : '.'))), all('g').map((row, r) => (r === to.length - 1 ? row : row.replaceAll('g', '.'))));
-  }
-  assert.throws(() => carry(wing, wing, thin, matchInPlace(wing, thin)), RangeError, 'the paint of any drawing goes by its letters');
-});
-
-test('the same outline, whatever the letters', () => {
-  assert.ok(sameOutline(FIGURE, FIGURE.map(row => row.replace(/[^.]/g, 'Q'))));
-  for (const rows of [LOW, FIGURE.slice(1), framed(FIGURE, 0, 0, 1), dot(FIGURE, 4, 3)]) assert.ok(!sameOutline(FIGURE, rows));
 });

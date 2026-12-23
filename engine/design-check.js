@@ -789,9 +789,9 @@ function ownPart(own, body, rule = BODY) {
 }
 
 // What a person painted on single squares ("ink": ink.js), for the body it's laid on: a copy, or null if anything in
-// it is wrong. Each grid is over a drawing the body has, or one of its arms, legs and the like, exactly as large, with no
-// paint where nothing is drawn (so all of them together have no more squares than its drawings). `known` says whether a
-// letter, or a limb's name, has a color there; `most`: how many colors there may be.
+// it is wrong. Each grid is over a drawing the body has, exactly as large, with no paint where nothing is drawn (so all
+// of them together have no more squares than its drawings). `known` says whether a letter, or a limb's name, has a color
+// there; `most`: how many colors there may be.
 export function cleanInk(value, body, known, most = PAINT_LETTERS.length) {
   if (!isObject(value) || !Object.keys(value).every(key => ['colors', 'plain', 'drawings'].includes(key))) return null;
   const { colors, plain = {}, drawings } = value, ink = { colors: {}, plain: {}, drawings: {} };
@@ -808,7 +808,7 @@ export function cleanInk(value, body, known, most = PAINT_LETTERS.length) {
     const art = drawingOf(body, key);
     const fits = (row, r) => typeof row === 'string' && row.length === art[r].length
       && [...row].every((ch, c) => ch === '.' || (Object.hasOwn(ink.colors, ch) && art[r][c] !== '.' && art[r][c] !== ' '));
-    if (!Array.isArray(art) || !Array.isArray(rows) || rows.length !== art.length || !Array.from(rows).every(fits)) return null;
+    if (!Array.isArray(art) || !Array.isArray(rows) || rows.length !== art.length || !rows.every(fits)) return null;
     ink.drawings[key] = [...rows];
   }
   return ink;

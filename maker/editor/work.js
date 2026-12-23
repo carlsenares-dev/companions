@@ -18,19 +18,20 @@
 //
 // The grid is for coloring until somebody opens what is known of its eyes, arms, legs or what dangles (`about`). Then the
 // marks of that are there to be taken hold of. aim says what else a press does: "eye", it takes the eye that is clicked,
-// "frame", it draws a box around one. Without an aim a press colors, and that closes what was open there.
+// "frame", it draws a box around one, or picks the one that is clicked. Without an aim a press colors, and that closes
+// what was open there.
 //
 // Beside the grid is one of two tabs: "body" (all of the above) and "moves", with a row for each moment, one of them open
 // (`moment`). They change only what stands there: the grid is for coloring with both.
 import { cleanName } from '../../engine/made-file.js';
-import { couldBeEye, eyeAt, foundAgain } from '../guess.js';
+import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
 import { createHistory, hasRoomFor, LARGEST, lay, move, partIn, PARTS, pieceOf, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
 import { STARTER } from './colors.js';
 import { createHand, middle } from './hand.js';
-import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthAgain, partOf, readyOn, tinted, unmixed, without } from './marks.js';
+import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthAgain, mouthFor, partOf, readyOn, tinted, unmixed, without } from './marks.js';
 import { picked } from './moves.js';
-import { boxBetween, boxMoved, colorAt, colorsIn, emptied, filled, fitsEdges, flipped, isInside, laid, linesLost, moved, painted, pieceAt, placeFor, recolored, resized, shifted, within } from './tools.js';
+import { boxBetween, boxMoved, colorAt, colorsIn, emptied, filled, fitsEdges, flipped, isInside, laid, linesLost, moved, painted, pieceAt, placeFor, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
 const MOST = 64;                                               // colors a drawing can have
 const isFar = by => by.some(v => v !== 0);
@@ -69,11 +70,14 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     // A press beside a selection only gives it up; without one it selects the square it was on.
     frame({ box, corner, had }) { selection = box ?? (had ? null : boxBetween(corner, corner, size())); },
     float({ box, by, piece }) { selection = boxMoved(box, by, size()); keep(piece ? laid(now().source, view, piece, cornerOf({ box, by })) ?? now().source : moved(now().source, view, box, by)); },
-    mark({ next }) { keepMarks(next); },
-    // A click is one square.
+    // (A click on the one that is taken hold of already picks it, too: see box.)
+    mark({ id, from, next }) { if (from && aim === 'frame' && next === now().source && partOf(id) === about) aim = null; keepMarks(next); },
+    // A click is one square. Inside a frame that is there it picks that one, and nothing more is asked for.
     box({ box, corner, of, keys }) {
       const got = box ?? boxBetween(corner, corner, size());
       if (!got) return;
+      const there = got[0] === got[2] && got[1] === got[3] && marksOf(now().source, view, of).find(one => one.box && isInside(corner, one.box));
+      if (there) { mark = there.id; aim = null; return; }
       if (isBlank(drawn().art, got)) { say({ at: 'marks', key: 'nothingThere' }); return; }
       const next = framed(now().source, view, of, got, mirror[view]), other = otherView(), went = !!other && partIn(other, of).how === 'added';
       if (!next) { say({ at: 'marks', key: `enough.${of}`, vars: { n: mostOf(view, of) } }); return; }
@@ -166,8 +170,14 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     const { art } = drawn(), found = couldBeEye(art, square) ? eyeAt(art, square) : null, got = found && isInside(middle(last), found.box) ? found : null;
     // (One side alone: only the one that was clicked.)
     const eyes = got && view === 'front' && !mirror.front ? { ...got, twin: null } : got;
-    if (!eyes) say({ at: 'marks', key: 'noEye' }); else if (eyes.sure) taken(eyes);
+    if (!eyes) say({ at: 'marks', key: couldHaveEyes(art) ? 'noEye' : 'noEyeYet' }); else if (eyes.sure) taken(eyes);
     else ask({ about: 'eye', boxes: [eyes.box, eyes.twin].filter(Boolean), does: () => taken(eyes) });
+  }
+  // A ready mouth: it's colored on the drawing and framed, in one step.
+  function mouth(kind) {
+    const { source } = now(), got = mouthFor(source, view, kind);
+    if (!got) say({ at: 'marks', key: 'noMouthRoom' }); else if (!hasRoomFor(source, got.color)) say({ at: 'colors', key: 'tooMany' });
+    else keepMarks(framed(painted(source, view, squaresIn(got.box), got.color), view, 'mouth', got.box), 'mouth');
   }
   const marks = () => { const of = (trial() ?? now()).source; return [...(about ? marksOf(of, view, about) : []), ...(hat && drawn() ? marksOf(of, view, 'head') : [])]; };
 
@@ -267,8 +277,10 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     if (view !== at) aim = mark = null;
     kept(now());
   }
-  // A side that was drawn is thrown away only after a yes.
-  function withoutSide(does) { if (now().source.side?.from === 'drawn') ask({ about: 'side', does }); else does(); }
+  // A side that was drawn is thrown away only after a yes, once there is something on it.
+  function withoutSide(does) { const { side } = now().source; if (side?.from === 'drawn' && (/[^.]/.test(side.art.join('')) || PARTS.some(part => side[part].how === 'added'))) ask({ about: 'side', does }); else does(); }
+  // A side of its own with nothing on it, as large as the one that is shown.
+  const FOUND = { how: 'auto', boxes: [] }, emptySide = () => ({ art: (madeSide() ?? now().source.front).art.map(row => '.'.repeat(row.length)), ...Object.fromEntries(PARTS.map(part => [part, FOUND])) });
   const DOES = {
     ...hand.does,
     // (What was pasted or moved and changes nothing where it is put down is no step, but it's what somebody takes back.)
@@ -313,12 +325,13 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     kind(next) { leaveMarks(); const changedTo = setKind(now().source, next); keep(['front', 'side'].reduce((of, one) => foundAgain(of, one), changedTo)); },
     firm(on) { const was = now(); keep(setFirm(was.source, on)); if (now() !== was) plays = { key: 'hop', about: now() }; },
     faces(on) { aim = mark = null; const does = () => { selection = null; if (on) view = 'front'; turn(!on, setFacing(now().source, on)); }; if (on) withoutSide(does); else does(); },
-    side(from) {
+    // isNew: one to draw begins with nothing on it, else with what is made from the front.
+    side(from, isNew = false) {
       aim = mark = null;
       const of = now().source;
       if (from === of.side?.from) return;
       if (from !== 'drawn') { withoutSide(() => { selection = null; keep(setSide(now().source, { from })); }); return; }
-      const made = madeSide();
+      const made = isNew ? emptySide() : madeSide() ?? (built(now()).notes?.includes('side-gone') ? emptySide() : null);
       if (made) { selection = null; keep(setSide(of, { from: 'drawn', ...made })); } else locked();
     },
     yes() { hand.asked?.does(); },
@@ -336,7 +349,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; },
     tap: eye,
     hold(id) { if (id === null || marks().some(one => one.id === id)) mark = id; },
-    ready(kind) { if (!drawn() || !about) return; aim = mark = null; const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; keepMarks(added(now().source, view, about, kind), about); if (stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
+    ready(kind) { if (!drawn() || !about) return; aim = mark = null; if (about === 'mouth') { mouth(kind); return; } const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; keepMarks(added(now().source, view, about, kind), about); if (stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
     // The color of the ready ones.
     tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const which = armTinted(), was = colorOf(value, which ?? 0); hand.change(was, { of: about, which, two: which === null && was !== colorOf(value, 1) }); },
     none(part = about) { if (!drawn() || !part) return; aim = mark = null; keep(without(now().source, view, part)); },

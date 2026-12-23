@@ -781,11 +781,18 @@ async function duplicateDelete(t, kind) {
   assert.equal(deletes[1].calls.find(call => call.name === 'remove').error?.code, 'changed');
   const { rev } = deletes[0].calls.find(call => call.name === 'remove').value;
   assert.deepEqual(deletes.map(({ result }) => result), [{ id, rev }, { id, rev }], 'it is gone, as both wanted');
-  // Undo in the slower page: it comes back.
+  // Undo in the slower page: it comes back, or the page says that it is gone. A browser's tab only brings back what it deleted.
   const undo = await second.begin({ kind: 'restore', id });
   await finish(fixture, [undo], { held: true });
   await agree(fixture, [id]);
-  assert.equal(undo.result.id, id);
+  if (kind === 'model') assert.equal(undo.result.id, id);
+  else {
+    assert.equal(undo.result.refused?.code, 'gone');
+    assert.deepEqual((await fixture.read()).files, []);
+    const back = await first.begin({ kind: 'restore', id });
+    await finish(fixture, [back], { held: true });
+    assert.equal(back.result.id, id);
+  }
   assert.equal((await fixture.read()).files.length, 1);
   await agree(fixture, [id]);
 }

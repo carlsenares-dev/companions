@@ -103,7 +103,7 @@ on(document, 'keydown', e => {
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
 // takes the files that are dropped.
 const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
-const { remove, restore, deleted, restoreDeleted } = drafts, made = { ...making, remove, restore, deleted, restoreDeleted };   // (a companion's draft goes and comes back with it)
+const made = { ...making, remove: drafts.remove, restore: drafts.restore };   // (a companion's draft goes and comes back with it)
 await made.ready;
 on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); });
 on(window, 'pagehide', () => drafts.flush());

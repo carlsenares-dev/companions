@@ -7,7 +7,7 @@ import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, chance, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
-import { blit, square } from '../pixels.js';
+import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { moundOf } from './burrow.js';
 import { armCells } from './loosearm.js';
@@ -27,7 +27,7 @@ function dirt(x, y, s, n, spread = 1) {
 
 // Its hand sticking up out of the ground at x, `out` (0..1) of the arm showing, leaning by `lean`.
 function handProp(me, at) {
-  const cells = armCells(me).map(([j, k, t, ink]) => square(j, -k - 1, t, ink)), n = 5;          // upside down: the hand on top
+  const cells = armCells(me).map(([j, k, t]) => [j, -k - 1, t]), n = 5;          // upside down: the hand on top
   const hand = { kind: 'gravehand', owner: me, x: at.x, y: at.y, out: 0, lean: 0 };
   hand.drawFront = now => {
     if (hand.out <= 0) return;

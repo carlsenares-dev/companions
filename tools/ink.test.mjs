@@ -10,9 +10,8 @@ import { colorOf, mirror, shift, blit } from '../engine/pixels.js';
 import { coat } from '../engine/abilities/paintover.js';
 import { dyed } from '../engine/abilities/dyed.js';
 import { cleanDesign, cleanInk } from '../engine/design-check.js';
-import { drawingOf, keyShown } from '../engine/ink.js';
+import { drawingOf } from '../engine/ink.js';
 import { useClock } from '../engine/clock.js';
-import { openColoring } from '../maker/coloring.js';
 import { skinName } from '../ui/content.js';
 
 const MINE = 'my-aaaaaaaaaaaa', A = '#ff5fa2', B = '#336699', PLAIN = '#123456', CHOSEN = '#abcdef', OURS = { B: '#808080', C: '#404040', L: '#202020', W: '#f0f0f0' };
@@ -306,27 +305,6 @@ test('every companion with one painted square shows it turned round, in a hat, n
 // ---------- the check ----------
 const known = new Set(['B', 'C', 'main', 'arms']), BODY = { art: ['BB.', 'BCB'], variants: { shy: { art: ['BBB', '...'] } }, sized: { '2x1': { art: ['BB'] } }, side: { art: ['BB'], left: { art: ['CB'] } } };
 const INK = { colors: { a: A }, plain: { B: PLAIN }, drawings: { front: ['a..', '..a'] } };
-// (The jellyfish and Nessie, too: their steps are squeezed, so the square is there but not always in its place.)
-test('one stroke on whoever never stands still is seen at every step of the idle animation', () => {
-  const SEEN = '#fe01fd';
-  for (const [id, inPlace] of [['qubit', true], ['lull', true], ['jellyfish', false], ['nessie', false]]) for (const view of ['front', 'side']) {
-    const d = designs.find(one => one.id === id), { every, variants } = d.body.cycle, rows = drawingOf(d.body, view), squares = rows.flatMap((row, r) => [...row].flatMap((ch, c) => (/[. ]/.test(ch) ? [] : [[c, r]])));
-    // (Every seventh, each beginning a coloring of its own. A step without a square there needn't show it.)
-    for (const [c, r] of squares.filter((_, i) => i % 7 === 3)) {
-      const coloring = openColoring(d, { id: MINE, name: 'Mine' });
-      assert.ok(coloring.paint(view, [[c, r]], SEEN));
-      const worn = { ...d, skins: { ...d.skins, [MINE]: coloring.worn() } }, look = lookFor(worn, MINE), from = look.design || worn, shape = view === 'side' ? 'side' : 'normal', places = new Set();
-      variants.forEach((variant, step) => {
-        if (/[. ]/.test(drawingOf(d.body, keyShown(d.body, view, variant))[r]?.[c] ?? '.')) return;
-        const now = step * every + every / 2, { px } = buildCompanion(from, pose(from, { view }, shape), now), got = px.filter(([x, y, tag, ink]) => colorOf(tag, x, y, now, look, ink)?.slice(0, 7) === SEEN);
-        assert.ok(got.length, `${id} ${view} ${c},${r}: ${variant || 'the main drawing'}`);
-        places.add(got.map(([x, y]) => `${x},${y}`).join(' '));
-      });
-      if (inPlace) assert.equal(places.size, 1, `${id} ${view} ${c},${r} stays where it is`);
-    }
-  }
-});
-
 test('the check lets a sound ink in, as a copy', () => {
   const ink = structuredClone(INK), got = cleanInk(ink, BODY, k => known.has(k));
   assert.deepEqual(got, INK);

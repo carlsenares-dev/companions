@@ -41,6 +41,7 @@ const UP = START.front.art.length;                             // (the drawing's
 const OPEN = {
   'a stroke': { pointer: true, begin(work) { press(work, at(6, 0), at(7, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.RR...BB' },
   'an eraser’s stroke': { pointer: true, begin(work) { work.tool('eraser'); press(work, at(0, 0), at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '..R.....' },
+  'an area the eraser empties': { pointer: true, first(work) { work.tool('eraser'); work.tip('area'); }, begin(work) { press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '........' && rows[1] === '........' && rows[3] === '..BBBB..' },
   'a fill': { pointer: true, begin(work) { work.tool('fill'); press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.BB.....' && rows[1] === '.BB.....' },
   'a color that is picked': { pointer: true, begin(work) { work.tool('picker'); press(work, at(5, 0), at(1, 0)); }, letGo: work => work.up(), steps: 0, after: work => work.colors().chosen === RED && work.state().tool === 'pencil' },
   'a rectangle': { pointer: true, begin(work) { work.tool('select'); press(work, at(1, 0), at(2, 1)); }, letGo: work => work.up(), steps: 0, after: work => String(work.selected()) === '1,0,2,1' },
@@ -266,6 +267,31 @@ test('before colored rows or a side go it asks, and anything else is a no', () =
   assert.equal(work.now().source.faces, 'right');
   work.undo(); work.look('side'); work.redo();
   assert.equal(work.state().view, 'front', 'there is only one view again');
+});
+
+test('a side of its own can begin with nothing on it, as large as the one that was shown, and goes again without a question', () => {
+  const plain = drawing(START.front.art, { colors: START.colors, eyes: START.front.eyes }), steps = [], work = createWork({ source: plain }, { kept: about => steps.push(about) });
+  work.look('side');
+  const { art } = work.madeSide(), isBare = () => work.now().source.side.art.every(row => /^\.+$/.test(row));
+  work.side('drawn', true);
+  assert.deepEqual([steps.length, work.now().source.side.from, isBare(), work.size()], [1, 'drawn', true, [art[0].length, art.length]]);
+  work.side('front');
+  assert.deepEqual([work.state().question, work.now().source.side], [null, { from: 'front' }]);
+  work.undo(); work.press([2, 2]);
+  assert.equal(isBare(), false, 'it can be colored');
+  work.side('front');
+  assert.equal(work.state().question.about, 'side');
+  work.no(); work.undo(); work.undo();
+  assert.deepEqual([work.now().source, work.state().view], [plain, 'side']);
+  work.side('drawn');
+  assert.deepEqual(work.now().source.side.art, art, 'without that it begins with what is made from the front');
+});
+test('where nothing is left without the face a side of its own begins with nothing on it', () => {
+  const work = createWork({ source: drawing(Array(6).fill('BBBBBB'), { mouth: [0, 0, 5, 5], side: { from: 'plain' } }) });
+  work.look('side');
+  assert.equal(work.madeSide(), null);
+  work.side('drawn');
+  assert.deepEqual([work.now().source.side.from, new Set(work.now().source.side.art.join('')).size], ['drawn', 1]);
 });
 
 test('Mirror is as it was again after Undo and Redo of a step that turned it, and stays as somebody switched it', () => {

@@ -21,12 +21,10 @@ import { standHere } from '../acts.js';
 import { FLOOR, restsOnFloor, visibleOn, showsAt } from '../world.js';
 import { props } from '../stage.js';
 import { linePx } from '../pixels.js';
-import { drawingOf, inkAt } from '../ink.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, blockWork, kindOf, ownColor } from './playerblocks.js';
 import { walkOver } from './pond.js';
-import { designOf } from './weapons.js';
 
 // All in its pixels, from the middle of the fort's floor.
 const FAR = 8, NEAR = 6;         // the walls' inner sides: while it builds, and when it's in
@@ -229,19 +227,14 @@ function pennant(fort, top, now) {
   }
   ctx.restore();
 }
-// The color at the end of an arm or a leg: of a square in the last row of its drawing (with that key: ink.js), or of
-// `tag` where it has none.
-function endColor(me, key, col, tag) {
-  const look = lookOf(me), { body } = look.design || me.design, rows = drawingOf(body, key), ch = rows?.at(-1)[col];
-  return look.color(ch ? '@' + ch : tag, 0, 0, clockNow(), ch && inkAt(body, key, col, rows.length - 1));
-}
 // Its feet from below: soles in its shoes' own color.
 function feetOut(fort) {
-  const me = fort.me, s = me.s, legs = designOf(me).body.legs || {}, ctx = env.ctx, each = Array.isArray(legs.art?.[0]), apart = fort.big ? 2.9 : 4.1;
+  const me = fort.me, s = me.s, look = lookOf(me), legs = (look.design || me.design).body.legs || {}, ctx = env.ctx;
+  const drawings = [legs.art, legs.artR || legs.art], apart = fort.big ? 2.9 : 4.1;
   [-1, 1].forEach((d, i) => {
     const out = fort.feet[i];
     if (out <= 0.08) return;
-    const color = endColor(me, each ? `leg.${i}` : 'leg', 1, legs.foot ? '@feet' : '@legs');
+    const row = drawings[i]?.at(-1), color = look.color(row ? '@' + row[1] : legs.foot ? '@feet' : '@legs', 0, 0, clockNow());
     ctx.save();
     const turn = d * (fort.big ? 0.2 : 0.3) + fort.kick[i], size = out * s * (fort.big ? 1 : 0.86);
     ctx.translate(fort.base.x + d * apart * s, fort.base.y - 2 * Math.abs(Math.sin(turn)) * s); ctx.rotate(turn); ctx.scale(size, size);
@@ -254,10 +247,10 @@ function feetOut(fort) {
 }
 // Its hands on the cushion it hugs.
 function hands(fort) {
-  const me = fort.me, { arms } = designOf(me).body, paint = painter(fort);
+  const me = fort.me, look = lookOf(me), arms = (look.design || me.design).body.arms, paint = painter(fort);
   if (arms?.style !== 'block') return;
-  ['arm', arms.artR ? 'armR' : 'arm'].forEach((key, i) => {
-    const color = endColor(me, key, 0, '@hands'), x = i ? 2 : -4;
+  [arms.art, arms.artR || arms.art].forEach((rows, i) => {
+    const row = rows?.at(-1), color = look.color(row ? '@' + row[0] : '@hands', 0, 0, clockNow()), x = i ? 2 : -4;
     paint(color, x, HIGH - 2.4, 2, 2.6); paint('rgba(0, 0, 0, 0.16)', x, HIGH - 2.4, 2, 0.6);
   });
 }

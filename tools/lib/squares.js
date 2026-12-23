@@ -28,7 +28,7 @@ export function createSquares({ kept = () => {}, changed = () => {}, release = (
     paint: (squares, color) => keep(painted(squares.map(index), color)), fill: (square, color) => keep(painted(alike(now().colors[index(square)]), color)), rename: name => keep({ ...now(), name }), recolor: ({ was, to }) => keep(painted(alike(was), to)),
     takes(place) { if (hand.tool !== 'part') return false; hand.begin({ kind: 'part', square: place.map(Math.floor) }); return true; },
     goes: { part(open, place) { open.square = place.map(Math.floor); } },
-    ends: { part({ square }) { const was = now().colors[index(square)]; if (was) { hand.uses(hand.state().color); keep(painted(alike(was), hand.state().color)); } } },
+    ends: { part({ square }) { const was = now().colors[index(square)]; if (was) keep(painted(alike(was), hand.state().color)); } },
   }, { changed, release });
   const go = to => { if (steps[to]) { n = to; kept(now()); } };
   const work = { ...hand.work({ ...hand.does, undo() { go(n - 1); }, redo() { go(n + 1); }, mirror() { mirror = !mirror; } }), now, trial, can: () => ({ undo: canUndo(), redo: n < steps.length - 1 }), state: () => ({ ...hand.state(), mirror }) };

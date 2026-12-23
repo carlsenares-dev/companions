@@ -14,7 +14,6 @@
 
 import { atRest } from './at-rest.js';
 import { bringPictures } from './plays-here.js';
-import { headOf } from './rig.js';
 export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
 
 // ---------- which ones play ----------
@@ -90,16 +89,16 @@ export function edgesOf(play, design) {
   return edges;
 }
 
-// Where its main drawing (of the view) lies in one of its pictures, { w, h, body, head, below }: how big it is, how far a
-// place on its body and one on its head are from there, each [columns, rows], and how many rows of a picture come after its
-// last one at rest: its legs, and what reaches further down. A picture can have another size and has its legs in it, so a
-// body that stands as it does at rest is as far from the middle of its feet, and one that hops or leans is so much further
-// ("moved": lay-plays.js). Its head goes with it, or lies where the picture says that it is ("head").
+// How far a place of its main drawing (of the view) lies from there in one of its pictures, [columns, rows], where the
+// picture can have another size and has its legs in it: a body that stands as it does at rest is as far from the middle of
+// its feet, and one that hops or leans is so much further ("moved": lay-plays.js). What goes with its head moves as that
+// does, if the picture says where it is ("head"), else with the body as well. below: how many rows of the picture come
+// after the last one of the main drawing: its legs, and what reaches further down.
 // (rig.js asks, for what the picture doesn't say itself. W, H: the picture's size)
-function placeIn(main, { head: its, moved: [c, r] = [0, 0] }, W, H, below) {
-  const w = main.art[0].length, h = main.art.length, from = headOf(main), middle = ({ cols: [l, r] }) => (l + r) / 2;
-  const body = [Math.floor(W / 2) - Math.floor(w / 2) + c, H - h - below + r];
-  return { w, h, body, head: its ? [Math.round(middle(its) - middle(from)), (its.top || 0) - (from.top || 0)] : body, below };
+function placeIn({ art, head: from }, { head: to, moved: [c, r] = [0, 0] }, W, H, below) {
+  const w = art[0].length, middle = ({ cols: [l, r] }) => (l + r) / 2;
+  const body = [Math.floor(W / 2) - Math.floor(w / 2) + c, H - art.length - below + r];
+  return { w, body, head: from && to ? [Math.round(middle(to) - middle(from)), (to.top || 0) - (from.top || 0)] : body };
 }
 
 // Whether its pictures are mirrored when it faces left.

@@ -39,10 +39,6 @@
 // or '@main' (whatever the design's main color is). A role character after the '@' asks for a
 // variant of that color: '^' the top row, '_' the bottom row, '~' the darker back side, '+' a
 // tint that stands out from it (lighter, or darker on very light colors).
-//
-// Single squares can have a color of their own ("ink": ink.js). In a person's own skin that is their color whatever else
-// moves. The paint in a player skin's body is part of its original look: in every other skin a painted square is colored
-// like the letter its paint goes along with ("follows"), or without one like the letter under it.
 
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { hash, rand } from './core.js';
@@ -344,10 +340,8 @@ function makeLook(design, key, paint = null) {
   // skin of ours has for the right arm alone.)
   const colors = colorsIn(design, skin, pal, own), chosen = chosenIn(key, own), painted = forBoth(own?.ink?.plain) || {};
   Object.assign(colors, chosen);
-  // Painted square by square: the colors of its squares, and those its letters have where there is no such paint. (Paint in
-  // the body has none of those, and outside its original look only the letters it goes along with.)
-  const inBody = own?.ink ? null : design.body.ink, isOriginal = !own && shared === 'original';
-  const inks = (isOriginal ? inBody : own?.ink)?.colors, follows = isOriginal ? null : inBody?.follows, plain = own?.ink ? { ...colors, ...painted, ...chosen } : colors;
+  // Painted square by square: the colors of its squares, and those its letters have where there is no such paint.
+  const inks = own?.ink?.colors, plain = own?.ink ? { ...colors, ...painted, ...chosen } : colors;
   // The letters no effect moves over: chosen or painted by the person.
   const still = new Map([[colors, new Set(Object.keys(chosen))], [plain, new Set(Object.keys({ ...painted, ...chosen }))]]);
   // (A player skin has its main color once more on its legs.)
@@ -420,7 +414,6 @@ function makeLook(design, key, paint = null) {
   // drawing without a grid, and anything that is no square of a drawing, has its plain color.
   const solid = (tag, c, r, now, ink) => {
     if (inks?.[ink]) return inks[ink];
-    if (follows?.[ink]) tag = '@' + parse(tag).role + follows[ink];
     if (heldAt !== null) now = heldAt;
     if (tag === 'E') return look.eye;
     if (tag === 'C') return look.closed;
