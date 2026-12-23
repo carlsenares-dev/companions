@@ -29,7 +29,7 @@ import { createScreen } from './screen.js';
 import { createSkinWork } from './skin-work.js';
 import { createTelling } from './telling.js';
 
-const TOOLS = { part: 'A', pencil: 'B', fill: 'G', eraser: 'E', picker: 'I' }, WHOLE = { part: 'A', eraser: 'E', picker: 'I' };   // (one without a drawing has no single pixels)
+const TOOLS = { part: 'A', pencil: 'B', fill: 'G', eraser: 'E', picker: 'I' };
 const FLOATS = ['none', 'fly'];                                // how one gets about that doesn't walk ("walk" in its moves)
 // What has another name here than where somebody makes a companion.
 const HERE = { part: 'skin.part', eraser: 'skin.eraser', nameIt: 'skin.title', thisDrawing: 'skin.colors', changeHow: 'skin.changeHow', tipOf: 'skin.tipOf' };
@@ -37,7 +37,7 @@ const HERE = { part: 'skin.part', eraser: 'skin.eraser', nameIt: 'skin.title', t
 export function createSkinEditor(root, { design, skin, from, id, name = '', check, others = () => [], onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createSkinWork({ design, skin, from, id, name }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release() });
-  const screen = createScreen(root, { t, nonce, check, others, onBack() { telling.now(); onBack(); }, tools: work.isDrawn ? TOOLS : WHOLE, wears: work.id,
+  const screen = createScreen(root, { t, nonce, check, others, onBack() { telling.now(); onBack(); }, tools: TOOLS, wears: work.id,
     now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ skin: about.skin, name: about.name }); },
     design: about => work.dressed(work.workedOut(about)), reason: about => reasons[work.workedOut(about).problem]?.() ?? null, knows: about => !!about.worn, show,
     draw, line, beside: words, describe, locked: () => null, mirrors: () => work.picture().axis, hat() {},
@@ -94,7 +94,7 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
       : work.views.length > 1 ? seg({ label: t('view'), focus: 'view', value: view, options: work.views.map(one => { const called = t(one === 'left' ? 'skin.left' : one); return todo.includes(one) ? [one, h('span', { class: 'ed-todo' }, called), t('skin.unsure')] : [one, called]; }), onPick: work.look }) : null;
     const isUnsure = here === 'unsure', does = (called, text, title, press, on) => h('button', { type: 'button', class: 'btn', 'data-focus': `do:${called}`, 'aria-pressed': on === undefined ? null : String(on), title, onclick: press }, text);
     const tip = message?.at === 'top' ? h('p', { class: 'ed-words', role: 'status' }, t(message.key)) : isUnsure && !pose ? h('p', { class: 'ed-hint' }, t('skin.unsure'))
-      : tool === 'part' ? !pose && h('p', { class: 'ed-hint' }, t(work.isDrawn ? 'skin.partHow' : 'skin.wholeHow')) : !work.isDrawn && tool === 'eraser' ? h('p', { class: 'ed-hint' }, t('skin.eraserHow')) : screen.choices();
+      : tool === 'part' ? !pose && h('p', { class: 'ed-hint' }, t('skin.partHow')) : screen.choices();
     redraw(parts.top, where, tip, h('span', { class: 'ed-grow' }), isUnsure && does('bring', t(pose ? 'skin.colorToo' : 'skin.bring'), null, () => work.bring()),
       // (Only where it makes a difference.)
       pose && !pose.stands && (here !== 'colored' || hasPixels) && does('plain', t('skin.plain'), t('skin.plainHow'), () => work.plain(here !== 'plain'), here === 'plain'));

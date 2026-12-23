@@ -10,21 +10,15 @@
 // A skin is named by its companion and its id, in every call. The id alone isn't enough: a copied companion can have the same.
 // Nobody outside asks where the skins of a companion are; canHave(companion) says whether it can have any.
 //
-// When there is no room to keep a deleted one, remove is refused with "no-undo", and nothing has changed. removeForGood(companion, skin)
-// deletes it all the same, without a way back: a menu asks before (made.skin.forGood…  in ui/strings.js).
-//
 // Every call answers { id, … } or { refused: { code, text } }, with what is wrong and what to do now in words, and never throws.
 // keep and use answer as maker/drafts.js does, with the skin's id: { id, became }, and with "as-new" it goes on as a skin of its
-// own, under that id, with from (the one it had) and text (why). use says worn, too: whether it's on now (not when the companion
-// is another character by now: then it's kept and chosen). When it's kept but couldn't be put on, the answer has both, the id and
-// refused. remove and restore answer as there, too: draft { code, text } says why unfinished changes couldn't come back, and
-// beside { id, from, text } that they are a skin of their own now, under that id (several of them: others [{ id, from }] has the
-// rest, and the text names them all).
+// own, under that id, with from (the one it had) and text (why). use says worn, too: whether it's on now. When it's kept but
+// couldn't be put on, the answer has both, the id and refused. remove and restore answer as there, too: draft { code, text } says
+// why unfinished changes couldn't come back, and beside { id, from, text } that they are a skin of their own now, under that id.
 //
 // Where everything is:
-//   a skin             in its place: for one of ours a file of its own (ourPlace below; writeSkin in engine/own-file.js), for one
-//                      that somebody made its drawing (theirPlace in skins-in-drawing.js). The runtime gets it from there by
-//                      itself (runtime/made.js)
+//   a skin             in its place (ourPlace below): for one of ours a file of its own (writeSkin in engine/own-file.js). The
+//                      runtime gets it from there by itself (runtime/made.js)
 //   what is unfinished in a draft (engine/made-file.js) with an id of its own, by the rules of maker/drafts.js: `side` below is
 //                      what stands there in the place of the companions. targets says which skin each draft is about
 //   which one is worn  among the companion's settings (engine/settings.js). A chosen one that isn't here, or doesn't fit any
@@ -42,12 +36,6 @@
 //   - An app that never answers holds up every later choice of that companion.
 //   - A skin that is brought back from the list of the deleted ones isn't put on by itself. It's worn again only if it's still
 //     the chosen one, or with the Undo of what took its place.
-//   - Of two windows that color the same skin, with a save refused in one of them, the list can say that there are unfinished
-//     changes while the first `open` after that still gives the skin as it is kept.
-//   - While its companion is away, deleted in another window, or a drawing that was never used and is too small to be built, nothing is
-//     kept of what somebody does to an open skin: `keep` answers "gone". The next step after it's back is kept, with all of it.
-//   - A deleted skin's row in the list can answer with unfinished changes (beside) that another window has discarded again
-//     meanwhile. Those can still be brought back there, or by their own row.
 import { cleanName, isMadeId, newMadeId, readKept, skinWork } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { writeSkin } from '../engine/own-file.js';
@@ -56,7 +44,6 @@ import { isOwnSkin } from '../engine/settings.js';
 import { bindMade, MOST_OF } from '../runtime/made.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
-import { theirPlace } from './skins-in-drawing.js';
 
 const SKIN = 'companion-skin', ORIGINAL = 'original';
 const codeOf = error => error?.code;
@@ -69,21 +56,13 @@ const isOfBody = key => /^(front|side|left)([.@]|$)/.test(key);
 // ---------- where the skins of a companion are ----------
 // The place for ours: a file for each skin, as takeIn in maker/companions.js keeps the ones from somebody. A place has
 //   isFor(companion)            whether it's the one for it, here or not
-//   whose()                     the companions that can have some here
 //   canHave(companion)          whether that one can have skins here and now
-//   nameOf(companion), bare(companion)      what it's called, and its design without the skins somebody made for it. bare is null when
-//                               it isn't known yet: prepare(companion) resolves when it is
 //   all(companion), get(companion, id)      { skin, locked, on }: on says which change it is, for change and remove. locked: a
 //                               newer version wrote it, so it's only shown
-//   asKept(companion, skin)     that skin as `change` would keep it now, when that can be another (maker/skins-in-drawing.js)
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
-//   add, change                 promises for the skin as it's kept then; its letters can be others (nothing: just as it was given)
-//   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood: when a
-//                               place can be without room for what it deletes. All of these reject as a host does (the codes:
-//                               runtime/README.md); with `refused` the error has words of its own
-//   revOf(companion, skin)      the number of its last change or deletion
-//   on(fn)                      fn(companion) hears whose skins have changed
+//   add, change, remove, restore            promises; they reject as a host does (the codes: runtime/README.md). remove resolves
+//                               to the number of the deletion, for restore. isFull: the error is about how many skins there may be
 function ourPlace({ all }, files) {
   const adding = new Set();
   const of = ({ skin, locked }) => ({ skin, locked, on: files.rev(skin.id) });   // (a damaged one is made whole again by the next change)
@@ -94,25 +73,15 @@ function ourPlace({ all }, files) {
     return text;
   }
   return {
-    ready: files.ready,
     isFor: id => !isMadeId(id),
-    whose: () => [...new Set(files.all(SKIN).map(skin => files.file(skin).for))],
     canHave: id => !!all[id],
-    nameOf: id => all[id].design.name,
-    async prepare() {},
-    // Its design as we made it.
-    bare(id) {
-      const { design } = all[id];
-      return design.skins ? { ...design, skins: Object.fromEntries(Object.entries(design.skins).filter(([key]) => !isOwnSkin(key))) } : design;
-    },
-    on: files.on,
     all: id => files.of(id).skins.map(of),
     get(id, skin) { const file = files.file(skin); return file?.kind === SKIN && file.for === id ? of(file) : null; },
     isFree: skin => !files.rev(skin),
     isThere: skin => (files.now(skin)?.text ?? null) !== null,
-    revOf: (id, skin) => files.rev(skin),
+    revOf: skin => files.rev(skin),
     async add(id, skin) {
-      if (new Set([...files.all(SKIN), ...adding]).size >= MOST_OF[SKIN]) throw Object.assign(new Error('There are as many skins as there may be.'), { code: 'too-many', ...say('too-many', 'made.take.no.too-many-skins') });
+      if (new Set([...files.all(SKIN), ...adding]).size >= MOST_OF[SKIN]) throw Object.assign(new Error('There are as many skins as there may be.'), { code: 'too-many', isFull: true });
       adding.add(skin.id);
       try { await files.save(skin.id, textOf(id, skin), 0); } finally { adding.delete(skin.id); }
     },
@@ -127,7 +96,7 @@ const known = new WeakMap();                                   // runtime -> { h
 export function createSkins({ runtime, made, drafts, host }) {
   const before = known.get(runtime);
   if (before?.host === host) return before.skins;
-  const files = bindMade(runtime, host), { all } = runtime.inspect, places = [ourPlace(runtime.inspect, files), theirPlace({ drafts, files, host })];
+  const files = bindMade(runtime, host), { all } = runtime.inspect, places = [ourPlace(runtime.inspect, files)];
   const placeOf = id => places.find(place => place.isFor(id)) ?? null;
   const canHave = id => !!placeOf(id)?.canHave(id);
   const get = (id, skin) => placeOf(id)?.get(id, skin) ?? null;
@@ -160,8 +129,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     if (choice.now !== skin) Object.assign(choice, { now: skin, sure: skin, done: ++choice.pressed });
     return choice;
   }
-  // (A drawing that was never used is nowhere on screen, and has nothing chosen yet.)
-  const press = id => (all[id] ? ++choiceOf(id).pressed : 0);
+  const press = id => ++choiceOf(id).pressed;
   const isSaved = async id => { try { return await runtime.isSaved(id); } catch (error) { console.error(error); return false; } };
   // Chooses this skin for it, and this color for its parachute, each only if it's given (what: they, or a function that says them
   // when it's its turn). pressed: its number; null: it only takes the place of what is chosen, and has the number of that. Resolves
@@ -169,7 +137,6 @@ export function createSkins({ runtime, made, drafts, host }) {
   // it's as it was before, or to null when there is nothing to choose.
   // (A color for the parachute has no number: another one that is there by then was chosen since, and stays.)
   const choose = (id, pressed, what) => inLine(`choice ${id}`, async () => {
-    if (!all[id]) return null;
     const choice = choiceOf(id), { done } = choice, colorOf = () => runtime.getCompanion(id).parachute.color, color = colorOf(), number = pressed ?? done;
     const { skin, chute } = typeof what === 'function' ? what() : what;
     if (!skin && !chute) return null;
@@ -193,8 +160,7 @@ export function createSkins({ runtime, made, drafts, host }) {
   // What fitSkin says of it, kept as long as it's the same skin and the same drawing. (Skins that come and go don't change that one.)
   const fits = new WeakMap();                                  // a design's body -> a skin -> what fitSkin gave
   function fitOf(id, skin) {
-    const design = placeOf(id).bare(id), body = design?.body;
-    if (!body) return { skin, again: [] };                     // (nobody can say yet)
+    const design = bareOf(id), { body } = design;
     if (!fits.has(body)) fits.set(body, new WeakMap());
     const its = fits.get(body);
     if (!its.has(skin)) {
@@ -203,6 +169,11 @@ export function createSkins({ runtime, made, drafts, host }) {
       its.set(skin, fit);
     }
     return its.get(skin);
+  }
+  // Its design as we made it: without the skins somebody made for it.
+  function bareOf(id) {
+    const { design } = all[id];
+    return design.skins ? { ...design, skins: Object.fromEntries(Object.entries(design.skins).filter(([key]) => !isOwnSkin(key))) } : design;
   }
   // What the person should look at, or null. "another": the companion has become another character and the skin can't be worn.
   // "again": it's worn, and we have changed or added these drawings since it was colored (keys as in a skin's file; "from": the
@@ -215,15 +186,12 @@ export function createSkins({ runtime, made, drafts, host }) {
   }
 
   // ---------- the skin of a draft ----------
-  // a draft's id -> { for, id }: the skin it's about. One that was set apart has besides of, the skin it was about, and isTold:
-  // whether whoever goes on with it has heard that
-  const targets = new Map();
+  const targets = new Map();                                   // a draft's id -> { for, id }: the skin it's about; of: the id in its file, when another draft is about that one
   const opened = new Map();                                    // a skin, by an id an editor here has for it -> the draft its work is in, until it's opened again
   const freed = new Map();                                     // a draft's id -> { from, text }: it has become a skin of its own, and nobody was told yet
   const removed = new Map();                                   // a skin -> { rev, skin }: deleted here, for its undo
   const discarded = new Map();                                 // a skin -> its draft that was discarded here
   const naming = new Map();                                    // a skin -> the name it's being saved with
-  const names = new Map();                                     // a skin -> what it's called, also when it isn't here any more (remember)
   let work = null;                                             // the drafts (forSkins)
 
   const isUsed = id => places.some(place => !place.isFree(id)) || targets.has(id) || drafts.isHere?.(id) || [...targets.values()].some(one => one.id === id);
@@ -242,13 +210,10 @@ export function createSkins({ runtime, made, drafts, host }) {
     return standIns.get(key);
   }
   // Two that are about the same skin, because two windows have begun one each, or a discarded one came back beside a newer one:
-  // this one is a skin of its own from here on, a new one with the name it had. Returns whether it is.
+  // this one is a skin of its own from here on. Returns whether it is.
   function setApart(draft) {
     const { for: id, id: skin } = targets.get(draft), isTwice = [...targets].some(([other, one]) => other !== draft && one.for === id && one.id === skin && work.isKept(other));
-    if (isTwice) {
-      targets.set(draft, { for: id, id: freeId(), of: skin });
-      work.anew(draft);
-    }
+    if (isTwice) targets.set(draft, { for: id, id: freeId(), of: skin });
     return isTwice;
   }
   // The ids of drafts of a skin, whatever became of them: of two (each window can have begun one) the one that is open here first.
@@ -281,20 +246,19 @@ export function createSkins({ runtime, made, drafts, host }) {
       let answer;
       try { answer = await job(placeOf(id), id, skin, key); } catch (error) {
         if (codeOf(error) !== 'changed') console.error(error);
-        answer = error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved');
+        answer = error.isFull ? say('too-many', 'made.take.no.too-many-skins') : refuse(codeOf(error), 'not-saved');
       }
       if (pressed) pressed.refused = answer.refused ?? null;
       return answer;
     });
   };
   // onScreen: false in the answer: the draft stays.
-  // its: the skin as it's kept now, when that isn't just as it was given.
-  async function putOn(draft, id, skin, pressed, its) {
+  async function putOn(draft, id, skin, pressed) {
     pressed.how = await choose(id, pressed.number, { skin });
-    return { id: draft, ...(its && { source: workOf(id, its) }), ...(pressed.how === 'refused' && { onScreen: false }) };
+    return { id: draft, ...(pressed.how === 'refused' && { onScreen: false }) };
   }
   const side = {
-    ready: Promise.all(places.map(place => place.ready)),
+    ready: files.ready,
     drawing(draft) {
       const { for: id, id: skin } = targets.get(draft) ?? {}, now = id ? get(id, skin) : null;
       return now && { name: now.skin.name, source: workOf(id, now.skin), locked: now.locked };
@@ -303,33 +267,21 @@ export function createSkins({ runtime, made, drafts, host }) {
       if (place.get(id, skin)) return refuse('changed');
       const given = cleanName(name ?? ''), called = given && given !== t('made.mySkin') ? given : freeName(id);
       naming.set(key, called);
-      let its;
-      try { its = await place.add(id, { ...source.skin, id: skin, name: called }); } finally { naming.delete(key); }
-      return putOn(draft, id, skin, pressed, its);
+      try { await place.add(id, { ...source.skin, id: skin, name: called }); } finally { naming.delete(key); }
+      return putOn(draft, id, skin, pressed);
     }, pressed),
     changeDrawn: (draft, { source, name, pressed }, isIt) => inFile(draft, async (place, id, skin) => {
-      const { refused, its } = await change(place, id, skin, now => (isIt(workOf(id, now), side.asKept(draft, source)) ? { ...source.skin, id: skin, name: cleanName(name ?? '') || now.name } : null));
-      return refused ? { refused } : putOn(draft, id, skin, pressed, its);
+      const no = await change(place, id, skin, now => (isIt(workOf(id, now)) ? { ...source.skin, id: skin, name: cleanName(name ?? '') || now.name } : null));
+      return no ?? putOn(draft, id, skin, pressed);
     }, pressed),
-    // What it would be as a kept skin now: a place can give it other letters.
-    asKept(draft, source) {
-      const { for: id, id: skin } = targets.get(draft), its = placeOf(id).asKept?.(id, source.skin) ?? source.skin;
-      return its === source.skin ? source : skinWork({ for: id, skin: { ...its, id: skin } });
-    },
     remove: draft => inFile(draft, async (place, id, skin, key) => {
       const now = place.get(id, skin);
       if (!now) return refuse('gone');
       let rev;
-      if (forGood.has(key) && place.removeForGood) {
-        try { await place.removeForGood(id, skin); } catch (error) { console.error(error); if (place.get(id, skin)) return refuse('not-deleted'); }
-        removed.delete(key);
-        return { id: draft };
-      }
       try { rev = await place.remove(id, skin, now.on); } catch (error) {
-        if (codeOf(error) === 'no-undo') return { refused: error.refused };
         console.error(error);
         if (place.get(id, skin)) return refuse('not-deleted');
-        rev = place.revOf(id, skin);                           // (somebody else has deleted it already)
+        rev = place.revOf(skin);                               // (somebody else has deleted it already)
       }
       removed.set(key, { rev, skin: now.skin });
       return { id: draft, rev };
@@ -343,7 +295,6 @@ export function createSkins({ runtime, made, drafts, host }) {
       const isUnread = () => !now() && place.isThere(skin);    // (the companion of such a one isn't known, either)
       if (!now()) try { await place.restore(id, skin, rev ?? was.rev, which); } catch (error) {
         console.error(error);
-        if (error.refused && !now()) return { refused: error.refused };
         if (!now() && !isUnread()) return ['too-many', 'too-much'].includes(codeOf(error)) ? refuse(codeOf(error)) : refuse({ 'not-found': 'gone', changed: 'gone' }[codeOf(error)] ?? 'not-restored');
         if (now() && isAnother()) return refuse('gone');
       }
@@ -367,19 +318,13 @@ export function createSkins({ runtime, made, drafts, host }) {
     standIn: ({ for: id, id: skin }) => standIn(id, skin),
     // (The list can have set it apart already: whoever heard that the draft is back may have asked for that.)
     apart(draft, owner) {
-      if (!setApart(draft) && targets.get(draft).of) work.anew(draft);
+      setApart(draft);
       const { for: id, id: skin, of } = targets.get(draft);
       return keyOf(id, skin) === owner ? null : of ?? null;
     },
-    // (Until it's saved again the file of one that was set apart has the skin it was about, and no name when that was its name, too.)
-    asNow(draft, file) {
-      const one = targets.get(draft);
-      return one?.of && file.source?.id === one.of ? { ...file, was: null, name: file.name ?? names.get(keyOf(one.for, one.of)) ?? null } : null;
-    },
     named: answer => named(answer),
   };
-  // Writes what `make` gives for the skin that is there now; once more when somebody was faster. Resolves to { its }, the skin as it's
-  // kept then, or to why not.
+  // Writes what `make` gives for the skin that is there now; once more when somebody was faster. Resolves to null, or to why not.
   async function change(place, id, skin, make) {
     for (let retried = false; ; retried = true) {
       const now = place.get(id, skin);
@@ -387,21 +332,20 @@ export function createSkins({ runtime, made, drafts, host }) {
       if (now.locked) return refuse('newer');
       const next = make(now.skin);
       if (!next) return refuse('changed');
-      try { return { its: await place.change(id, next, now.on) }; } catch (error) { if (codeOf(error) !== 'changed' || retried) throw error; }
+      try { await place.change(id, next, now.on); return null; } catch (error) { if (codeOf(error) !== 'changed' || retried) throw error; }
     }
   }
   work = drafts.forSkins(side);
-  const ready = work.ready.then(() => { for (const id of places.flatMap(place => place.whose())) remember(id); });
+  const ready = work.ready.then(() => { for (const id of new Set(files.all(SKIN).map(skin => files.file(skin).for))) remember(id); });
 
   // An answer about a draft, with the skins' ids in it. The same one always gives the same.
   const skinOf = one => targets.get(one)?.id ?? one;           // (what `apart` says it was about is a skin's already)
-  const ofSkin = ({ id, from }) => ({ id: skinOf(id), from: skinOf(from) });
   const answers = new WeakMap();
   function named(answer) {
     if (!targets.has(answer?.id) && !answer?.beside) return answer;
     if (!answers.has(answer)) {
       const { id: draft, from, beside, ...rest } = answer, first = freed.get(draft);
-      const its = { ...(draft && { id: skinOf(draft) }), ...rest, ...(from && { from: skinOf(from) }), ...(beside && { beside: { ...beside, ...ofSkin(beside), ...(beside.others && { others: beside.others.map(ofSkin) }) } }) };
+      const its = { ...(draft && { id: skinOf(draft) }), ...rest, ...(from && { from: skinOf(from) }), ...(beside && { beside: { ...beside, id: skinOf(beside.id), from: skinOf(beside.from) } }) };
       if (first && ['kept', 'as-new'].includes(rest.became)) { Object.assign(its, { became: 'as-new', ...first }); freed.delete(draft); }
       answers.set(answer, its);
     }
@@ -417,9 +361,7 @@ export function createSkins({ runtime, made, drafts, host }) {
   const open = answering(async (id, { skin = null, from } = {}) => {
     if (!canHave(id)) return refuse('gone');
     await ready;
-    await placeOf(id).prepare(id);
-    const design = placeOf(id).bare(id);
-    if (!design) return refuse('gone');
+    const design = bareOf(id);
     if (skin === null) {
       const its = freeId();
       opened.set(keyOf(id, its), begin(id, its));
@@ -453,18 +395,15 @@ export function createSkins({ runtime, made, drafts, host }) {
       its = isMadeId(value.id) && !isUsed(value.id) ? value.id : freeId();
       targets.set(draft, { for: id, id: its });
       work.anew(draft);
-      freed.set(draft, { from, text: t('made.skin.anew', { name: placeOf(id).nameOf(id) }) });
+      freed.set(draft, { from, text: t('made.skin.anew', { name: all[id].design.name }) });
       opened.set(keyOf(id, value.id), draft);
     }
     opened.set(keyOf(id, skin), draft);
-    const one = targets.get(draft);
-    if (one.of && !one.isTold) { freed.set(draft, { from: one.of, text: t('made.skin.apart') }); one.isTold = true; }
     // (A skin without a name can't be read again as it was: engine/own-file.js.)
     return { draft, source: skinWork({ for: id, skin: { ...value, id: its, name: cleanName(value.name) || t('made.mySkin') } }), name: name ?? value.name ?? null };
   }
   // colored: the skin as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
-  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again. "gone" is another
-  // answer: its companion isn't there now, and this step is kept nowhere but in the editor (Known limits).
+  // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again.
   // why: what an editor says with null. "unchanged": everything is undone, so what was kept of this work goes (the skin itself
   // stays, when there is one), and the next step is kept as before. Any other null changes nothing.
   const keep = answering(async (id, skin, colored, name, why) => {
@@ -486,12 +425,12 @@ export function createSkins({ runtime, made, drafts, host }) {
     const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }));
     if (answer.refused) return pressed.refused ? { ...answer, refused: pressed.refused } : withThem(answer);
     if (!first && answer.id === its.source.id) { answer.became = 'kept'; delete answer.from; delete answer.text; }   // (only the draft has another id: `again`)
-    const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew'), is = get(id, answer.id);
-    return { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: t('made.skin.usedAsNew') }), worn: pressed.how === 'worn' && !!is && !!fitOf(id, is.skin).skin, ...(pressed.how === 'refused' && refuse('not-worn')) };
+    const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew');
+    return { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: t('made.skin.usedAsNew') }), worn: pressed.how === 'worn', ...(pressed.how === 'refused' && refuse('not-worn')) };
   });
 
   // ---------- the ones that are kept ----------
-  const another = id => say('another', isMadeId(id) ? 'made.skin.no.anotherOfTheirs' : 'made.skin.no.another', { name: placeOf(id).nameOf(id) });
+  const another = id => say('another', 'made.skin.no.another', { name: all[id].design.name });
   // skin: null takes off what somebody made: its own colors. Refused, nothing has changed. worn: false when something else was
   // chosen while this was being saved.
   const wear = answering(async (id, skin) => {
@@ -499,7 +438,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     const number = press(id);
     await ready;
     const now = skin === null ? null : get(id, skin);
-    if ((skin !== null && !now) || !all[id]) return refuse('gone');
+    if (skin !== null && !now) return refuse('gone');
     if (now && !fitOf(id, now.skin).skin) return another(id);
     const how = await choose(id, number, { skin: skin ?? ORIGINAL });
     return how === 'refused' ? refuse('not-saved') : { id: skin ?? ORIGINAL, worn: how === 'worn' };
@@ -513,10 +452,10 @@ export function createSkins({ runtime, made, drafts, host }) {
     const before = work.isHere(draft) ? await work.open(draft) : refuse('gone');   // (after what was asked for it so far: a "Use it" gives the skin its name)
     if (!get(id, skin) && before.refused) return before;
     if (get(id, skin) && name && name !== get(id, skin).skin.name) {
-      const { refused } = await inLine(keyOf(id, skin), async () => {
-        try { return await change(placeOf(id), id, skin, now => ({ ...now, name })); } catch (error) { console.error(error); return error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved'); }
+      const no = await inLine(keyOf(id, skin), async () => {
+        try { return await change(placeOf(id), id, skin, now => ({ ...now, name })); } catch (error) { console.error(error); return refuse(codeOf(error), 'not-saved'); }
       });
-      if (refused) return { refused };
+      if (no) return no;
     }
     const its = work.all({ every: true }).find(one => one.id === draft);
     if (!name || !its || its.name === name) return { id: skin };
@@ -536,18 +475,10 @@ export function createSkins({ runtime, made, drafts, host }) {
     if (gone.id) swaps.delete(keyOf(id, skin));
     return gone;
   });
-  // (The same way, but for the last step. What was unfinished of it is among the deleted ones all the same.)
-  const forGood = new Set();
-  const removeForGood = answering(async (id, skin) => {
-    await ready;
-    const key = keyOf(id, skin);
-    forGood.add(key);
-    try { return await takeAway(id, skin); } finally { forGood.delete(key); swaps.delete(key); }
-  });
   const restore = answering(async (id, skin, rev) => {
     if (!placeOf(id)) return refuse('gone');
     await ready;
-    const key = keyOf(id, skin), swap = swaps.get(key), wasReplaced = !!swap && swap.on === placeOf(id).revOf(id, skin) && (rev === undefined || rev === swap.rev);
+    const key = keyOf(id, skin), swap = swaps.get(key), wasReplaced = !!swap && swap.on === placeOf(id).revOf(skin) && (rev === undefined || rev === swap.rev);
     const back = await work.restore(standIn(id, skin), rev);
     if (back.refused || !wasReplaced) return named(back);
     // It was replaced: it's worn again where what that put on still is.
@@ -555,7 +486,7 @@ export function createSkins({ runtime, made, drafts, host }) {
       const { skin: now, parachute } = runtime.getCompanion(id);
       return { ...(swap.skin && now === swap.skin.by && choiceOf(id).done === swap.skin.number && { skin }), ...(swap.chute && parachute.color === swap.chute && { chute: skin }) };
     });
-    if (how === 'refused') swaps.set(key, { ...swap, on: placeOf(id).revOf(id, skin) }); else swaps.delete(key);   // (asked again, it tries that again)
+    if (how === 'refused') swaps.set(key, { ...swap, on: placeOf(id).revOf(skin) }); else swaps.delete(key);   // (asked again, it tries that again)
     return { ...named(back), ...(how === 'refused' && refuse('not-worn')) };
   });
   // Another skin takes the place of this one: a file from somebody, taken in beside it (takeIn in maker/companions.js). The new one
@@ -575,7 +506,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     if (!fitOf(id, is.skin).skin) return another(id);
     // (After a deletion that was refused this goes on with what is swapped already.)
     let swap = swaps.get(key);
-    if (swap && swap.on !== undefined && swap.on !== place.revOf(id, old)) swap = null;
+    if (swap && swap.on !== undefined && swap.on !== place.revOf(old)) swap = null;
     for (let tries = 1, how; how !== null; tries++) {          // (until the old one isn't worn: somebody can choose it again meanwhile)
       let its;
       how = tries > 4 ? 'refused' : await choose(id, null, () => {
@@ -590,7 +521,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     if (!get(id, by)) return refuse('gone');                   // (somebody has deleted the new one meanwhile: the old one stays)
     const gone = await takeAway(id, old);
     if (gone.refused && get(id, old)) return { id: by, refused: { code: gone.refused.code, text: `${t('made.take.notReplaced', { name: was.skin.name })} ${gone.refused.text}` } };
-    const rev = gone.rev ?? place.revOf(id, old);                  // (somebody else has deleted it already)
+    const rev = gone.rev ?? place.revOf(old);                  // (somebody else has deleted it already)
     if (swap) swaps.set(key, { ...swap, rev, on: rev });
     return { id: by, rev };
   });
@@ -621,9 +552,9 @@ export function createSkins({ runtime, made, drafts, host }) {
   const unsent = () => work.unsent().map(({ id: draft, text }) => { const { for: whose, id } = targets.get(draft); return { for: whose, id, name: work.all().find(one => one.id === draft)?.name ?? null, text }; });
 
   // ---------- for the list ----------
+  // The names of skins that were here, and of those the host says were deleted: for one that is chosen and isn't here.
+  const names = new Map(), asked = new Set();
   function remember(id) { for (const { skin } of placeOf(id)?.all(id) ?? []) names.set(keyOf(id, skin.id), skin.name); }
-  // For one that is chosen and isn't here: the host is asked, too, whether it was deleted.
-  const asked = new Set();
   function nameOf(id, skin) {
     const key = keyOf(id, skin);
     if (!names.has(key) && !asked.has(key)) {
@@ -636,7 +567,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     return names.get(key) ?? null;
   }
   // The skins somebody made for this companion:
-  //   skins     [{ id, name, worn, look, draft, locked }] in the order of their ids, or as they stand in its drawing. worn: it has it on. look: see lookOf. draft:
+  //   skins     [{ id, name, worn, look, draft, locked }] in the order of their ids. worn: it has it on. look: see lookOf. draft:
   //             there are unfinished changes. locked: a newer version wrote it or its draft, so it can't be opened here
   //   drafts    [{ id, name, locked, skin }], those that were never used. name null: none yet. skin: for a picture, null when a
   //             locked one can't be shown
@@ -644,7 +575,7 @@ export function createSkins({ runtime, made, drafts, host }) {
   //             "another" (it's in the list, and doesn't fit any more)
   function list(id) {
     if (!canHave(id)) return { skins: [], drafts: [], missing: null };
-    const { skin: chosen } = all[id] ? runtime.getCompanion(id) : { skin: ORIGINAL }, its = new Map();
+    const { skin: chosen } = runtime.getCompanion(id), its = new Map();
     for (const draft of work.all()) if (targets.get(draft.id)?.for === id) {
       const { id: skin } = targets.get(draft.id), other = its.get(skin);
       // (Two about the same skin: the one that is open here stays with it.)
@@ -658,11 +589,11 @@ export function createSkins({ runtime, made, drafts, host }) {
     });
     const isThere = skins.find(one => one.id === chosen), unused = [...its].map(([skin, { name, locked, source }]) => ({ id: skin, name, locked, skin: source?.skin ?? null }));
     return { skins, drafts: unused.sort((a, b) => (a.id < b.id ? -1 : 1)),
-      missing: !isOwnSkin(chosen) || isThere?.worn || (!isThere && all[id].design.skins?.[chosen]) ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
+      missing: !isOwnSkin(chosen) || isThere?.worn ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
   }
 
   const ends = [
-    ...places.map(place => place.on(id => { remember(id); tell(id); })),
+    files.on(id => { remember(id); tell(id); }),
     work.on((draft, answer) => { const one = targets.get(draft); if (one) tell(one.for, answer && withThem(named(answer))); }),
     runtime.on('change', ({ type, id }) => {
       if (type === 'companion' && choices.has(id)) choiceOf(id);
@@ -670,7 +601,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     }),
   ];
   const skins = {
-    ready, canHave, list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent,
+    ready, canHave, list, open, keep, use, wear, rename, remove, restore, replace, discard, undoDiscard, unfinished, unsent,
     // Sends all that isn't kept yet now, as in maker/drafts.js (whose own flush does it too).
     flush: async options => { await work.flush(options); return unsent(); },
     // fn(companion, answer) hears of every change of its skins, its drafts and what it wears. answer: as from keep, when it's about a draft this page has sent.

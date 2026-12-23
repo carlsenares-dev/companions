@@ -63,7 +63,7 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 const CARE = 'engine/careful.js';
 // Skins somebody made for a companion (runtime/own-skins.js) come from the files a host keeps, and no website keeps any: the
 // script has this instead. (Once a website does, this goes. Fitting them to a design takes 5 kB.)
-const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {}, setIn: () => false,
+const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
   set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
 const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),

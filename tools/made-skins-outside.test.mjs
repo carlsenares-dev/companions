@@ -427,18 +427,16 @@ test('An older app leaves the locked file intact and this app exports every skin
 });
 
 for (const what of ['gone', 'other']) {
-  test(`Opening a drawing whose companion has ${what === 'gone' ? 'a skin that isn\'t in it' : 'another name for a skin'} writes nothing, and using it ${what === 'gone' ? 'leaves that one as it is and names the skin' : 'changes it in place'}.`, async t => {
+  test(`Opening a mismatched drawing warns that a skin will be ${what} without writing anything.`, async t => {
     const source = withSkin(), { design } = built(source);
     const changed = what === 'gone' ? sourceOf() : draw.renameSkin(source, skinId, 'Other name');
     const text = companion(changed, name, design);
     const { drafts, writes, stored } = await hostPage(t, { text });
     const opened = await drafts.open(madeId);
     assert.ok(!opened.refused);
+    assert.deepEqual(opened.skins?.map(entry => [entry.id, entry.what]), [[skinId, what]]);
     assert.equal(await stored(), text);
     assert.deepEqual(writes, []);
-    const next = draw.paint(opened.source, 'front', [[2, 2]], '#1fa3a0'), answer = await drafts.use(madeId, { design: built(next).design, source: next, name }), { label } = design.skins[skinId];
-    assert.deepEqual([answer.became, answer.text?.includes(`(${label})`)], what === 'gone' ? ['as-new', true] : ['kept', undefined]);
-    if (what === 'gone') assert.equal(await stored(), text);
   });
 }
 

@@ -23,8 +23,9 @@ import { behindShown, inked, keyShown } from './ink.js';
 import { drawOutfit } from './outfits.js';
 import { ITEMS } from './props.js';
 import { armsInView, differ, liftOf, nearColumn, rowOfArm, rowsOut, soleArm } from './arms.js';
+import { paintOn, placesOn } from './block-shape.js';
 import { carefulFit, carefulSquare, hangingLimbs, widestTurn } from './careful.js';
-import { pictureFor } from './plays-here.js';
+import { LIMB_LETTERS, pictureFor } from './plays-here.js';
 
 // How far its box goes (companion.js) and how much of it is drawn on a canvas of its own to be put down turned, whatever
 // its drawing is like: so many of its own pixels from the middle of its feet to every side.
@@ -239,8 +240,14 @@ export function buildCompanion(design, p, now) {
 // Its body now, a block's or a drawing's, with its size in whole pixels (never less than 4 by 2).
 function bodyNow(design, p, now) {
   const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
-  if (design.body.kind !== 'art') return blockBody(p, bw, bh);
+  if (design.body.kind !== 'art') {
+    // (A picture of an animation is a drawing, whatever its body is.)
+    const picture = pictureFor(p.variant || p.fly?.(now, p.view));
+    if (!picture) return blockBody(p, bw, bh, design.body.ink?.drawings[p.view === 'side' ? 'side' : 'front']);
+    design = picture.asDrawing(design);
+  }
   const drawn = artBody(design, p, bw, bh, now);
+  if (design.body.edged) edge(drawn.px);
   if (drawn.px.length) return drawn;
   // A drawing of a few pixels can lose them all in the rows and columns a smaller size (or a breath)
   // leaves out. For that moment it's drawn whole, so there is always something to see.
@@ -255,19 +262,25 @@ function placeOf(p, { bw, bh }) {
 const isMirrored = (body, p) => (p.view === 'side' || body.faces === 'right') && p.face < 0;
 
 // A block (Clawd): rows of equal width. Top and bottom rows carry their own tags so skins can
-// shade them.
-function blockBody(p, bw, bh) {
-  const px = [], side = p.view === 'side';
+// shade them. paint: what a person painted on it (a grid, ink.js), which goes along with its size as
+// its eyes do. Where all of that goes on one of any size: block-shape.js.
+function blockBody(p, bw, bh, paint) {
+  const px = [], side = p.view === 'side', { eyes, legs, arms } = placesOn(bw, bh, side), from = paint && paintOn(paint, bw, bh, side);
   for (let r = 0; r < bh; r++) {
-    const inset = p.breath && r === 0 ? 1 : 0;           // a breath narrows the top row a little
-    for (let c = inset; c < bw - inset; c++) px.push([c, r, r === 0 ? '@^body' : r === bh - 1 ? '@_body' : '@body']);
+    const inset = p.breath && r === 0 ? 1 : 0, inks = paint?.[from.rows[r]];           // a breath narrows the top row a little
+    for (let c = inset; c < bw - inset; c++) px.push(square(c, r, r === 0 ? '@^body' : r === bh - 1 ? '@_body' : '@body', inks?.[from.cols[c]]));
   }
-  const eyeRow = bh >= 6 ? 2 : 1;
-  const eyes = side ? [[3, eyeRow], [bw - 2, eyeRow]] : [[2, eyeRow], [bw - 3, eyeRow]];
-  const legCols = bw >= 10 ? [1, 3, bw - 4, bw - 2] : [0, 2, bw - 3, bw - 1];
-  const armRow = Math.round((bh - 1) / 2);
-  const arm = { row: armRow, inset: [0, 0], tag: '@body' };
-  return { px, bw, bh, eyes, eyeStyle: 'notch', clothesRow: armRow, legCols, arms: { style: 'stick' }, shoulders: { L: arm, R: arm }, legTag: '@body' };
+  const arm = { row: arms, inset: [0, 0], tag: '@arms' };
+  return { px, bw, bh, eyes, eyeStyle: 'notch', clothesRow: arms, legCols: legs, arms: { style: 'stick' }, shoulders: { L: arm, R: arm }, legTag: '@legs' };
+}
+// The same light and dark edges on a drawing of a block, for the skins that have them: its first and its last row. Those are at
+// least half as wide as its widest one, and what is colored like its arms or legs is none of it.
+const LIMB_TAGS = new Set(Object.values(LIMB_LETTERS).map(letter => `@${letter}`));
+function edge(px) {
+  const its = px.filter(([, , tag]) => !LIMB_TAGS.has(tag)), wide = new Map();
+  for (const [, r] of its) wide.set(r, (wide.get(r) ?? 0) + 1);
+  const half = Math.max(...wide.values()) / 2, rows = [...wide.keys()].filter(r => wide.get(r) >= half), top = Math.min(...rows), low = Math.max(...rows);
+  for (const one of its) if (one[1] === top || one[1] === low) one[2] = `@${one[1] === top ? '^' : '_'}${one[2].slice(1)}`;
 }
 
 // Each letter's opposite number in its row: the first for the last, and so on.
