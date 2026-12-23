@@ -269,6 +269,20 @@ test('asleep and hanging: a small one is as for one that sleeps', async () => {
   assert.deepEqual([me.gen, me.anchor.rest, me.sleeping, w.log], [gen, 'hang', true, []]);
 });
 
+// ---------- in a large one ----------
+// (The ride itself: tools/weather-big.test.mjs.)
+test('while it goes along inside a large ball nothing else of the weather hits it', async () => {
+  await screen({ surfaces: [{ ...SHELF, x2: 1500 }], width: 1600 });
+  w.place('bit', 'shelf', 500); await live.step();
+  w.rollAt('bit', 13);
+  assert.ok(await live.until(() => w.ball()?.since != null, 60));
+  const { gen } = w.me('bit');
+  for (let k = 0; k <= Math.ceil(rules.again / FRAME); k++) { Object.assign(w.ball(), { x: 600, vx: 1200 }); await live.step(); }     // (by then anybody else could be hit again)
+  assert.deepEqual([w.throwAt('bit', 2), w.throwAt('bit', 8), w.throwAt('bit', 13, { thrown: true })], ['through', 'through', 'through']);
+  await live.step(5);
+  assert.deepEqual([w.ball().since !== null, w.me('bit').gen, w.log], [true, gen, ['begins']]);
+});
+
 // ---------- at Still, and held still ----------
 
 test('at Still it only flinches, from a middle one too, and is at Still again', async () => {
