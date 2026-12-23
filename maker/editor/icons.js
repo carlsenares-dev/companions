@@ -5,6 +5,7 @@ const line = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-lineca
 const arrow = turn => `<path d="M8 12.8V3.6M4.4 7 8 3.4 11.6 7" ${line} transform="rotate(${turn} 8 8)"/>`;
 const flip = turn => `<g transform="rotate(${turn} 8 8)"><path d="M8 2v12" ${line} stroke-dasharray="1.6 2.2"/><path d="M5.6 4.2v7.6H1.8z" fill="currentColor"/><path d="M10.4 4.2v7.6h3.8z" ${line}/></g>`;
 const ICONS = {
+  part: `<path d="M5.7 2.7 1.8 4.9l1.4 3 1.5-.6v6h6.6v-6l1.5.6 1.4-3-3.9-2.2c-.3 1-1.2 1.7-2.3 1.7s-2-.7-2.3-1.7z" fill="currentColor" opacity=".3"/><path d="M5.7 2.7 1.8 4.9l1.4 3 1.5-.6v6h6.6v-6l1.5.6 1.4-3-3.9-2.2c-.3 1-1.2 1.7-2.3 1.7s-2-.7-2.3-1.7z" ${line}/>`,
   pencil: `<path d="M10.8 2.6l2.6 2.6L5.7 12.9l-3.4.8.8-3.4z M9.2 4.2l2.6 2.6" ${line}/>`,
   eraser: `<path d="M9.6 2.9l3.7 3.7-6.2 6.2H4.8L2.6 10.6z M5.9 6.6l3.7 3.7 M7.1 12.8h6.2" ${line}/>`,
   fill: `<path d="M7.2 2.2l5.3 5.3-4.9 4.9a1.2 1.2 0 0 1-1.7 0L2.4 8.9a1.2 1.2 0 0 1 0-1.7z M2.3 8h9.7" ${line}/><path d="M13.7 9.8c.8 1.2 1.2 1.9 1.2 2.5a1.2 1.2 0 0 1-2.4 0c0-.6.4-1.3 1.2-2.5z" fill="currentColor"/>`,

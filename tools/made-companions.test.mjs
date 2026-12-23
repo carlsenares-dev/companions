@@ -11,7 +11,7 @@ import { isMadeId, newMadeId, readMade, withId, writeMade } from '../engine/made
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { createMade, nameFromFile } from '../maker/companions.js';
 import { build } from '../maker/plans/free.js';
-import { encodePng, openSkin } from '../maker/skin/index.js';
+import { encodePng, openSkin, reopenSkin } from '../maker/skin/index.js';
 import { bindMade } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
@@ -261,6 +261,26 @@ test('names of every kind stay text', async () => {
     const { design } = await kept(id);
     assert.ok(design.name && [...design.name].length <= 40 && name.startsWith(design.name), design.name);
   }
+});
+
+test('what somebody colored on it and its animations stay through every change of its name, eyes and arms, and a new start', async () => {
+  const id = await add('courier'), { source } = await kept(id), play = { ...ANIMATION.play, id: 'my-000000000002' };
+  const added = { colors: { a: '#ff5fa2', k: '#1c2b24', b: '#ffe08a' }, follows: { a: { part: 'body', color: '#000000' } }, painted: { front: { head: ['aaaaaaaa', ...Array(7).fill('........')] }, left: { arm: ['b.', '..', '..', '..', '.b'] } }, plays: [play], picks: { attack: play.id, idle: [play.id] } };
+  const opened = await reopenSkin(source, added);
+  await keep(id, writeMade({ design: { ...(await kept(id)).design, ...opened.design }, source: opened.source }));
+  assert.ok(await live.until(() => live.all[id].design.body.ink));
+  for (const what of [{ name: 'Ada' }, { eyes: 'none' }, { arms: 'slim' }, { eyes: { c: 1, r: 4, w: 2, h: 1 }, arms: 'wide' }]) {
+    assert.deepEqual(await made.change(id, what), { id });
+    const now = await kept(id);
+    for (const [field, value] of Object.entries(added)) assert.deepEqual(now.source[field], value, `${field} after ${JSON.stringify(what)}`);
+    assert.ok(now.design.body.ink.drawings.front[0] === 'aaaaaaaa' && now.design.body.ink.drawings.leftArm[4] === '.b');
+    same(live.all[id].design, applyPlan(now.design));
+  }
+  // After a start its picture is looked at again, with all of it.
+  const again = createMade({ runtime: live.runtime, host });
+  await again.ready;
+  for (const [field, value] of Object.entries(added)) assert.deepEqual(again.get(id).source[field], value);
+  assert.ok(await live.until(() => again.get(id).notes));
 });
 
 test('another file: its name, hat and size stay, its eyes and arms are looked for again', async () => {

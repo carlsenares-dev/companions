@@ -136,8 +136,11 @@ test('a skin: which drawings it can have', () => {
   const { drawings } = SKIN.skin, one = { on: ['WW'], ink: ['a.'] }, plain = { on: ['WW'], plain: true };
   const keeps = more => keepsSkin({ drawings: { ...drawings, ...more } }), leaves = (more, what) => without(skin({ drawings: { ...drawings, ...more } }), 'skin', SKIN.skin, what ?? JSON.stringify(more).slice(0, 80));
   for (const key of ['left', 'left.shy', 'side.a', `front.${'a'.repeat(24)}`, 'front.my-7hq2m0c4ztpe-23', 'front@12x20', 'side@1x1', 'left@99x99', 'front.front']) { keeps({ [key]: one }); keeps({ [key]: plain }); }
-  for (const key of ['arm', 'armR', 'armSide', 'leg']) { leaves({ [key]: one }, key); leaves({ [key]: plain }, key); }
-  for (const key of ['back', 'Front', 'tail', 'arm.shy', '', 'front.', 'front@', `front.${'a'.repeat(25)}`, 'front.2a', 'front.a.b', 'front.shy@2x2', 'front@2x2.shy', 'front@0x2', 'front@02x2', 'front@100x2', 'front@2X2', 'front@2x', 'front@2.5x2', 'front\n', 'front.shy\n', 'front@2x2\n', ' front', '.shy',
+  // What is drawn beside the body: a word alone, one with a look, one with a number up to as many as there can be.
+  for (const key of ['arm', 'armR', 'armSide', 'leg', 'legSide', 'leftArm', 'leftLeg', 'tail', 'tailTip', 'tail.sit', 'tailTip.sit', 'leftTail.sit', 'leftTailTip.sit', 'tail.my-7hq2m0c4ztpe-23', 'leg.0', 'leg.9', 'leg.11', 'legSide.0', 'legSide.11', 'behind.0', 'behind.3', 'sideBehind.3', 'leftBehind.3', 'behind.flap.0', 'behind.flap.3', 'sideBehind.flap.3', 'leftBehind.flap.3', 'behind.behind.0', 'hanging.0', 'hanging.7', 'sideHanging.7']) { keeps({ [key]: one }); keeps({ [key]: plain }); }
+  for (const key of ['leg.12', 'legSide.12', 'behind.4', 'sideBehind.4', 'leftBehind.4', 'hanging.8', 'sideHanging.8', 'leg.01', 'leg.00', 'leg.-1', 'leg.-0', 'leg.+1', 'leg.1e0', 'leg.0x1', 'leg.1.0', 'leg.0.5', 'leg. 1', 'leg.1 ', 'leg.1\n', 'leg.', 'leg.constructor', 'leg.a', 'legSide.shy', 'leg@2x2', 'arm@2x2', 'arm.0', 'armR.shy', 'armSide.0', 'armL', 'leftArm.0', 'leftLeg.0', 'leftTail', 'leftTailTip',
+    'leftHanging.0', 'behind', 'sideBehind', 'behind.flap', 'behind.flap.4', 'behind.flap.00', 'behind.flap.-1', 'behind.flap.', 'behind..0', 'behind.0.0', 'behind.0.flap', 'behind.2a.0', 'behind.constructor.0', 'behind.flap.0.0', 'behind.flap.0\n', 'behind.flap@2x2', 'hanging.flap.0', 'sideHanging.flap.0', 'leg.flap.0', 'tail.sit.0', 'front.flap.0', 'hanging', 'hanging@1x1', 'behind.constructor', 'tail.', 'tail.2a', 'tail.constructor', 'tail@2x2', 'tails', 'Tail', 'tailtip', 'arm\n', 'tail\n', 'legs', 'arms']) { leaves({ [key]: one }, key); leaves({ [key]: plain }, key); }
+  for (const key of ['back', 'Front', 'arm.shy', '', 'front.', 'front@', `front.${'a'.repeat(25)}`, 'front.2a', 'front.a.b', 'front.shy@2x2', 'front@2x2.shy', 'front@0x2', 'front@02x2', 'front@100x2', 'front@2X2', 'front@2x', 'front@2.5x2', 'front\n', 'front.shy\n', 'front@2x2\n', ' front', '.shy',
     ...EVERYWHERE, ...EVERYWHERE.flatMap(key => ['front', 'side'].map(view => `${view}.${key}`))]) leaves(json(`{${JSON.stringify(key)}:${JSON.stringify(one)}}`), key), assert.ok(skin({ drawings: json(`{${JSON.stringify(key)}:${JSON.stringify(plain)},"side":${JSON.stringify(one)}}`) }).left, key);
   // Paint or plain colors, one of them.
   for (const bad of [{ on: ['WW'] }, { ...one, plain: true }, { ...one, plain: false }, { ...plain, plain: false }, { ...plain, plain: 1 }, { ...plain, plain: 'true' }, { ...plain, ink: null }, { ink: ['a.'] }, { plain: true }, null, 1, 'WW', [], [one]]) leaves({ 'side.a': bad });
@@ -166,7 +169,7 @@ test('a skin: how many drawings, and how many squares in all', () => {
   const many = (n, w = 1, h = 1) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`front.a${i}`, { on: rows(w, h), plain: true }]));
   keepsSkin({ drawings: many(160) });
   without(skin({ drawings: many(161) }), 'skin', skinWith({ drawings: many(160) }));
-  without(skin({ drawings: { arm: { on: ['W'], plain: true }, ...many(160) } }), 'skin', skinWith({ drawings: many(160) }), 'one that can\'t be used takes no place');
+  without(skin({ drawings: { armL: { on: ['W'], plain: true }, ...many(160) } }), 'skin', skinWith({ drawings: many(160) }), 'one that can\'t be used takes no place');
   // 43 x 48 x 48 = 99,072 and 928 = 29 x 32: exactly 100,000. Empty squares count.
   const full = { ...many(43, 48, 48), side: { on: rows(29, 32, '.'), plain: true } };
   keepsSkin({ drawings: full }, '100,000 squares');
@@ -345,7 +348,7 @@ test('the largest files take no time', () => {
 // ---------- files changed by chance ----------
 const VALUES = ['null', '0', '-0', '1', '1.5', '2', '79', '80', '1e999', '-1e999', '""', '"x"', '"W"', '"."', '"#112233"', '"#11223344"', '"__proto__"', '"constructor"', '"\\u202Ex"', '"\\ud800"', '[]', '{}', 'true', 'false', '[null]', '["WW"]', '["aa","aa"]', '{"on":["WW"],"ink":["a."]}', '{"on":["W."],"ink":["aa"]}',
   '{"on":["WW"],"plain":true}', '{"length":2}', '"front"', '"side"', '"walk"', '"fly"', '"sleep"', '"attack"', '"idle"', '"my-000000000000"'];
-const KEYS = ['__proto__', 'constructor', 'toString', 'arm', 'leg', 'front', 'side', 'left', 'left.a', 'front@2x1', 'a', 'W', 'z', '\u0394', 'arms', 'on', 'ink', 'plain', 'from', 'stride', 'times', 'hit', 'back', 'head', 'for', 'name', '0', '7', 'more'];
+const KEYS = ['__proto__', 'constructor', 'toString', 'arm', 'leg', 'leg.1', 'leg.01', 'tail.sit', 'behind.0', 'front', 'side', 'left', 'left.a', 'front@2x1', 'a', 'W', 'z', '\u0394', 'arms', 'on', 'ink', 'plain', 'from', 'stride', 'times', 'hit', 'back', 'head', 'for', 'name', '0', '7', 'more'];
 function changed(file, random) {
   const pick = list => list[Math.floor(random() * list.length)], places = [];
   const walk = value => { if (value && typeof value === 'object') { places.push(value); Object.keys(value).forEach(key => walk(value[key])); } };
@@ -366,7 +369,7 @@ function rightSkin({ skin }) {
   for (const [key, color] of Object.entries(skin.colors)) assert.ok(solid(color) && (key.length > 1 || skin.palette[key]));
   for (const [key, color] of Object.entries(skin.inks)) assert.ok(solid(color) && key.length === 1);
   for (const [key, drawing] of Object.entries(skin.drawings)) {
-    assert.match(key, /^(front|side|left)([.@]\w[\w-]*)?$/);
+    assert.match(key, /^((front|side|left)([.@]\w[\w-]*)?|arm|leg|leg\.1|tail\.sit|behind\.0)$/);
     only(drawing, ['on', drawing.plain ? 'plain' : 'ink']);
     grid(drawing.on, ch => /[\p{L}\d]/u.test(ch));
     if (drawing.ink) { grid(drawing.ink, ch => Object.hasOwn(skin.inks, ch)); assert.deepEqual([drawing.ink.length, drawing.ink[0].length], [drawing.on.length, drawing.on[0].length]); drawing.ink.forEach((row, r) => [...row].forEach((ch, c) => assert.ok(ch === '.' || drawing.on[r][c] !== '.'))); }

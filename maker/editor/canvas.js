@@ -30,6 +30,8 @@
 //     pick(square)                  a right click or a long press: the color there, and nothing is drawn
 //     press(square)                 Space or Enter on the square the keyboard is on
 //     settle()                      Space or Enter while a pointer is held: done, as if it had been let go
+//     over(square)                  a mouse or a pen is over another square than before, also while it's held; null: it isn't on
+//                                   the grid any more (once)
 //     arrow([dx, dy], event)        true when it did something with the arrow key; else the keyboard's square moves
 //     cursor(square)                the keyboard went on to that one
 //     confirm(square)               Space or Enter: true when it was about something else than coloring (square null: the
@@ -93,6 +95,7 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
   let held = new Map(), ready = new Map();                     // the squares over it and what lies on them, by their place in `shown`
   let k = 0, sq = 0;                                           // a square in the screen's pixels, and in CSS pixels
   let brush = { color: null, tip: 1, mirror: false }, under = null, at = [0, 0], taps = false;
+  let isOver = null;                                           // the square `over` was told last
 
   // ---------- how big ----------
   function fit() {
@@ -232,6 +235,8 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
       el.style.backgroundColor = brush.color ?? 'transparent';
       el.classList.toggle('ed-empties', !brush.color);
     });
+    const now = under && isOn(under) ? squareOf(under) : null;
+    if (String(now) !== String(isOver)) { isOver = now; tell('over', now); }
   }
 
   // ---------- the pointer ----------

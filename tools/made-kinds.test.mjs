@@ -82,7 +82,7 @@ test('a skin and an animation: their parts, and locked when anything in them was
     assert.deepEqual(readKept(JSON.stringify({ ...json, [member]: { ...json[member], later: 1 } })), { ...whole, locked: true });
     for (const bad of [{ for: undefined }, { for: 'Ghost' }, { for: OTHER }, { [member]: undefined }, { [member]: [json[member]] }, { [member]: { ...json[member], id: 'bit' } }]) assert.deepEqual(readKept(JSON.stringify({ ...json, ...bad })), { problem: 'refused' }, JSON.stringify(bad).slice(0, 80));
   }
-  assert.equal(readKept(JSON.stringify({ ...SKIN, skin: { ...SKIN.skin, drawings: { ...SKIN.skin.drawings, arm: SKIN.skin.drawings.front } } })).locked, true, 'a drawing that is still to come');
+  assert.equal(readKept(JSON.stringify({ ...SKIN, skin: { ...SKIN.skin, drawings: { ...SKIN.skin.drawings, wing: SKIN.skin.drawings.front } } })).locked, true, 'a drawing nobody knows yet');
   assert.deepEqual(readKept(JSON.stringify({ ...ANIMATION, on: { ...ANIMATION.on, art: ANIMATION.on.art.map(row => `${row}.`) } })), { problem: 'refused' }, 'made for another drawing than it brings along');
 });
 

@@ -105,11 +105,11 @@ variants('skin drawing', cleanOwnSkin, skin, ['drawings', 'front'], [[plain(48, 
   ...[plain(49, 48), plain(48, 49), { on: ['A', 'AA'], plain: true }, { on: 'A', plain: true }, { on: [7], plain: true },
     { on: ['💡'], plain: true }, { on: ['A\ud800'], plain: true }, { ...drawing, ink: ['aa'] }, { ...drawing, ink: ['a'] },
     { ...drawing, ink: ['a.', 'a.'] }, { ...drawing, ink: 'a.' }, { ...drawing, plain: true }, { on: ['A.'] }, { on: ['A.'], plain: 1 }, 7].map(badDrawing)], skinPayload);
-for (const key of ['left', 'side', `front.${'a'.repeat(24)}`, 'side@2x1', 'left@48x48']) {
+for (const key of ['arm', 'armR', 'armSide', 'leg', 'left', 'side', `front.${'a'.repeat(24)}`, 'side@2x1', 'left@48x48']) {
   const value = key.endsWith('48x48') ? plain(48, 48) : plain();
   variants(`drawing key ${key}`, cleanOwnSkin, skin, ['drawings', key], [[value]], skinPayload);
 }
-for (const key of ['arm', 'armR', 'armSide', 'leg', 'back', 'front.', 'front@02x1', 'front@2X1', `front.${'a'.repeat(25)}`]) {
+for (const key of ['back', 'front.', 'front@02x1', 'front@2X1', `front.${'a'.repeat(25)}`]) {
   variants(`drawing key ${key}`, cleanOwnSkin, skin, ['drawings', key], [[plain(), drop]], skinPayload);
 }
 

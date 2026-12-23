@@ -48,7 +48,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 | `stage-link.js` | the editor's end: makes the frame, sends the designs, loads the frame again when it stops answering |
 | `stage.html`, `stage.js`, `stage.css` | the frame, and its end of the messages |
 | `stage-lock.js` | the frame's first script: closes the functions the desktop app puts into its pages |
-| `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged |
+| `stage-check.js` | the check of a design, used at both ends: one that somebody makes goes through `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)), one with the id of a companion that comes with the app has to be that one, unchanged, but for skins somebody made for it (`my-...`, as `worn()` in [`coloring.js`](coloring.js) gives them), which are checked by themselves |
 | `stage-show.js` | the runtime in the frame: the tour, moves that are asked for, designs that fail |
 | `stage-world.js` | the floor, the two shelves, and how big the companion is |
 
@@ -82,6 +82,7 @@ A known limit: a load of one of the app's own files that never ends (a move, or 
 ```sh
 node --test tools/stage.test.mjs        # the world, the tour and designs that fail, on a pretend clock
 node --test tools/stage-link.test.mjs   # what the editor's end sends, and when
+node --test tools/stage-check.test.mjs  # which designs pass, and which skins on our own companions
 node tools/check-stage.mjs              # everything, in WebKit and Chrome
 node tools/check-stage.mjs walk         # one part of it
 ```

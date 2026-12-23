@@ -13,13 +13,13 @@
 // drawing (made-source.js), its "plan" says which. A design runs without one.
 //
 // The file lies where anything on the computer can change it, so nothing in it is believed: what comes
-// out is new, built field by field, for a skin from what its import can write (maker/plans/player.js), for
-// a drawing from what the engine can draw (design-check.js).
+// out is new, built field by field, for a skin from what its import can write (maker/plans/player.js) and
+// the paint somebody put over it (ink.js), for a drawing from what the engine can draw (design-check.js).
 
-import { cleanDesign } from './design-check.js';
+import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { cleanSource, same } from './made-source.js';
-import { cleanAnimation, skinParts } from './own-file.js';
+import { cleanAnimation, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 
 export { cleanName, inOrder, isMadeId, newMadeId } from './made-name.js';
@@ -175,7 +175,7 @@ function companionIn(file, wanted) {
 // Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
 function readSkin(file) {
   const design = checkPlayer(file.design), source = checkSource(file.source);
-  return design && { design, source, whole: file.source == null || (!!source && source.by <= SOURCE_BY && hasOnly(file.source, SOURCE)) };
+  return design && { design, source, whole: file.source == null || (!!source && source.by <= SOURCE_BY && same(source, file.source)) };
 }
 // A source from a later version ("by") is null here: nothing can be changed then, and the file stays as it is.
 function readDrawn(file) {
@@ -184,7 +184,8 @@ function readDrawn(file) {
 }
 
 // What a player skin's companion was made from, as openSkin gave it: a new object with the fields known
-// here, or null if one of them isn't there or can't be right.
+// here, or null if one of them isn't there or can't be right. What a person added to it comes along as far as it's
+// right (addedTo).
 const SOURCE = ['plan', 'by', 'skin', 'eyes', 'arms'];
 const MAX_SKIN = 32 * 1024;             // letters: a picture of 64 x 64 that can't be packed at all has 22,000
 const isPng = text => typeof text === 'string' && text.length <= MAX_SKIN && text.length % 4 === 0 && /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(text);
@@ -192,7 +193,7 @@ function checkSource(source) {
   if (!isObject(source) || !SOURCE.every(key => Object.hasOwn(source, key))) return null;
   const { plan, by, skin, arms } = source, eyes = checkEyes(source.eyes);
   if (plan !== 'player' || !Number.isSafeInteger(by) || by < 1 || !isPng(skin) || !eyes || !['auto', 'wide', 'slim'].includes(arms)) return null;
-  return { plan, by, skin, eyes, arms };
+  return { plan, by, skin, eyes, arms, ...addedTo(source) };
 }
 // Where its eyes are, as readSkin (maker/skin/read.js) takes it.
 function checkEyes(eyes) {
@@ -200,6 +201,72 @@ function checkEyes(eyes) {
   if (!hasOnly(eyes, ['c', 'r', 'w', 'h'])) return null;
   const { c, r, w, h } = eyes;
   return [c, r, w, h].every(Number.isInteger) && c >= 0 && r >= 0 && w >= 1 && w <= 3 && h >= 1 && h <= 4 && c + w <= 4 && r + h <= 8 ? { c, r, w, h } : null;
+}
+
+// What a person added to the picture, each only where it's there (build in maker/plans/player.js says what comes of
+// the first three):
+//   colors    { letter: "#rrggbb" }, for the paint and the pictures of the animations
+//   follows   { letter of colors: { part, color } }, a color of the figure on that part that it goes along with
+//   painted   { view: { part: rows } }, letters of colors over the pixels of that part (partsOf), "." for none
+//   plays     own animations (own-file.js), and picks: { "walk", "fly", "sleep", "attack": id, "idle": [ids] }, which of
+//             them it uses. A pick can be of one that isn't there (yet).
+// What can't be right in them is left out alone. (Whether an animation fits the figure isn't looked at: nothing plays it
+// from here.) The import asks this too (maker/skin/index.js), so what it makes and keeps is what is read here.
+const MOST_ADDED = { colors: 32, plays: 16, idle: 12 }, MOST_INKS = 16, ON_FIGURE = ['head', 'body', 'arm', 'leg'];
+export function addedTo(source) {
+  const has = (key, isRight) => Object.hasOwn(source, key) && isRight(source[key]);
+  const colors = has('colors', isObject) ? solidsOf(source.colors, isPaint, MOST_ADDED.colors) : null, letters = colors ?? {};
+  return {
+    ...(colors && { colors }),
+    ...(has('follows', isObject) && { follows: followsOf(source.follows, letters) }),
+    ...(has('painted', isObject) && { painted: paintedOf(source.painted, letters) }),
+    ...(has('plays', Array.isArray) && { plays: playsOf(source.plays, letters) }),
+    ...(has('picks', isObject) && { picks: picksOf(source.picks) }),
+  };
+}
+function followsOf(json, letters) {
+  const out = {};
+  for (const ch of Object.keys(json)) {
+    const { part, color } = isObject(json[ch]) ? json[ch] : {};
+    if (Object.hasOwn(letters, ch) && ON_FIGURE.includes(part) && isSolid(color)) out[ch] = { part, color };
+  }
+  return out;
+}
+// How large each part of a skin is in the figure, [width, height], as readSkin (maker/skin/read.js) gives them.
+function partsOf({ size: [W, H], arms, legs }) {
+  const head = [W, HEAD], arm = [arms.width, arms.length], leg = [legs.width, legs.length], turned = { head, body: [W / 2, H - HEAD], arm, leg };
+  return { front: { head, body: [W, H - HEAD], armL: arm, armR: arm, legL: leg, legR: leg }, right: turned, left: turned };
+}
+function paintedOf(json, letters) {
+  const out = {}, used = new Set();
+  for (const [view, parts] of Object.entries(partsOf(PLANS.player.body))) {
+    if (!Object.hasOwn(json, view) || !isObject(json[view])) continue;
+    out[view] = {};
+    for (const [part, [w, h]] of Object.entries(parts)) {
+      const rows = Object.hasOwn(json[view], part) ? json[view][part] : null;
+      if (!Array.isArray(rows) || rows.length !== h || !Array.from(rows).every(row => typeof row === 'string' && row.length === w && [...row].every(ch => ch === '.' || Object.hasOwn(letters, ch)))) continue;
+      out[view][part] = [...rows];
+      for (const ch of rows.join('')) used.add(ch);
+    }
+  }
+  // (Of more colors than a design can have, the first stay.)
+  const kept = [...PAINT_LETTERS].filter(ch => used.has(ch)).slice(0, MOST_INKS);
+  for (const parts of Object.values(out)) for (const part of Object.keys(parts)) parts[part] = parts[part].map(row => row.replace(/[^.]/g, ch => (kept.includes(ch) ? ch : '.')));
+  return out;
+}
+function playsOf(json, letters) {
+  const plays = [];
+  for (const one of json) {
+    const play = plays.length < MOST_ADDED.plays ? cleanPlay(one, letters)?.play : null;
+    if (play && !plays.some(({ id }) => id === play.id)) plays.push(play);
+  }
+  return plays;
+}
+function picksOf(json) {
+  const picks = {};
+  for (const as of ['walk', 'fly', 'sleep', 'attack']) if (Object.hasOwn(json, as) && isMadeId(json[as])) picks[as] = json[as];
+  if (Object.hasOwn(json, 'idle') && Array.isArray(json.idle)) picks.idle = [...new Set(json.idle)].filter(isMadeId).slice(0, MOST_ADDED.idle);
+  return picks;
 }
 
 // ---------- what may be in a design ----------
@@ -219,12 +286,29 @@ const HEAD = 8, AROUND = [[0, -1, 8, 1], [-1, 0, 1, 8], [8, 0, 1, 8]];
 
 // A design as it may run, or null. The given one is a player skin's: its id, its name and its body, with
 // nothing its plan adds. Every field is compared with what the import can write; one that's missing, one
-// that's too much and one with another value all refuse it. What comes back is a new object.
+// that's too much and one with another value all refuse it. The paint over the body ("ink") isn't the import's: it's
+// taken out first and checked by itself, and refuses it too when anything in it is wrong. What comes back is a new object.
 export function checkPlayer(design) {
   if (!hasOnly(design, ['id', 'name', 'plan', 'body'], ['group'])) return null;
   const { id, name, group = GROUP, plan } = design;   // (the import gives no group: all of them are in this one)
   if (!isMadeId(id) || !name || cleanName(name) !== name || group !== GROUP || plan !== 'player') return null;
-  try { return { id, name, group, plan, body: checkBody(design.body, PLANS.player.body) }; } catch { return null; }
+  try {
+    const { ink, ...bare } = design.body, body = checkBody(bare, PLANS.player.body);
+    if (Object.hasOwn(design.body, 'ink')) body.ink = checkInk(ink, body);
+    return { id, name, group, plan, body };
+  } catch { return null; }
+}
+// ink: { "colors", "drawings", "follows" }, for a body that is checked already. Its grids are over drawings that are
+// there, each as large as that, and painted only where something is drawn (cleanInk). "follows" says for a letter of its
+// colors which one of the body's it goes along with. (That is none of the plan's own, which come later, and it doesn't
+// count as drawn because of this.) Throws at the first thing that isn't right.
+function checkInk(ink, body) {
+  const need = ok => { if (!ok) throw new Error('Not paint for this body'); };
+  need(hasOnly(ink, ['colors', 'drawings', 'follows']));
+  const { colors, drawings, follows } = ink, clean = cleanInk({ colors, drawings }, body, () => false, MOST_INKS);
+  need(clean && isObject(follows));
+  for (const ch of Object.keys(follows)) need(Object.hasOwn(clean.colors, ch) && typeof follows[ch] === 'string' && Object.hasOwn(body.palette, follows[ch]));
+  return { colors: clean.colors, drawings: clean.drawings, follows: { ...follows } };
 }
 
 // The same for one that was drawn: { design, left }, or null. The check of designs (cleanDesign) leaves out

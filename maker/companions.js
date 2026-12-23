@@ -27,7 +27,7 @@ import { skinsFor } from '../engine/skins.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
-import { openSkin, skinBytes } from './skin/index.js';
+import { openSkin, reopenSkin } from './skin/index.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -224,7 +224,7 @@ export function createMade({ runtime, host }) {
       if (what.eyes === undefined && what.arms === undefined) return { name, design, source };
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
-      const opened = await openSkin(skinBytes(source), { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms, confirmed: true });
+      const opened = await reopenSkin(source, { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms });
       return opened.design ? { name, ...opened } : refuse('no-picture');
     });
   }
@@ -405,9 +405,9 @@ export function createMade({ runtime, host }) {
     if (!now) return null;
     if (isDrawn(now.design)) return { source: now.source, notes: null, locked: now.locked, rev: now.rev };
     if (now.source && seen.get(id)?.text !== now.text) {
-      const looked = { text: now.text, notes: null }, { eyes, arms } = now.source;
+      const looked = { text: now.text, notes: null };
       seen.set(id, looked);
-      openSkin(skinBytes(now.source), { eyes, arms, confirmed: true }).then(({ notes = null }) => {
+      reopenSkin(now.source).then(({ notes = null }) => {
         looked.notes = notes;
         if (notes && seen.get(id) === looked) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
       }, error => console.error(error));

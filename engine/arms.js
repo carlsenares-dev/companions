@@ -44,12 +44,14 @@ export function fitsArm(rows, { width, length }, arms) {
 }
 
 // One arm, `which` of 'L', 'R' and 'side' (the painted one), with all it doesn't say itself filled in. rows: its drawing,
-// the inner side first, or undefined: a plain bar, in the colors `tag` and `handTag` name. missing: it has none there.
+// the inner side first, or undefined: a plain bar, in the colors `tag` and `handTag` name. key: which drawing that is, as
+// paint names it (ink.js), or undefined. missing: it has none there.
 export function armOf(arms, which) {
   const own = which === 'R' ? !arms.only && arms.right : which === 'side' ? arms.side : null;
   const { row, at, width, length, sleeve, color, hand, rest, lift } = { ...FULL, ...arms, ...own }, R = which === 'R' && !!own;
   const arm = { which, row, at, width, length, sleeve, color, hand, rest, lift, tag: R ? '@armsR' : '@arms', handTag: R ? '@handsR' : '@hands', missing: !!arms.only && which === (arms.only === 'left' ? 'R' : 'L') };
   arm.rows = which === 'side' ? arms.sideArt : which === 'L' || arms.only ? arms.art : !own ? arms.artR || arms.art : [arms.artR, arms.art].find(rows => rows && fitsArm(rows, arm, arms));
+  arm.key = !arm.rows ? undefined : which === 'side' ? 'armSide' : which === 'R' && !arms.only && arm.rows === arms.artR ? 'armR' : 'arm';
   return arm;
 }
 // The arms it has from the front.

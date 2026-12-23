@@ -162,6 +162,8 @@ export function createHand({ tool, paints, color, size, mirrored, colorAt, hasRo
   function typing(text) { if (open?.kind !== 'name') act(() => { open = { kind: 'name', to: text }; }); else open.to = text; }
 
   return {
+    // An editor's own tool colored with that color: it's one of the last ones then, as after a stroke.
+    uses,
     get open() { return open; }, get ended() { return ended; }, get asked() { return asked; }, get tool() { return tool; },
     begin(one) { open = one; }, ask(one) { question = one; }, say(one) { message = one; },
     act, end, take, locked, pressed, down, up, change, goesOn, isAnother,
