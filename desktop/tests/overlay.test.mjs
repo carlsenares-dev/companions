@@ -106,8 +106,9 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
 
   await t.test('the host gets the parts that take clicks, when they change, and who is grabbed', async () => {
     const p = await overlay(['lisp-alien', 'bit']), sent = `bridge.calls.filter(c => c.command === 'set_hit_regions').map(c => c.args)`;
-    await p.evaluate(`rt.on('hitRegions', list => { window.now = list; }); rt.setOptions({ alive: false })`);   // (nobody walks off before the click)
-    await p.until(`rt.inspect.cast.length === 2 && rt.inspect.cast.every(c => c.bbox && c.alpha === 1 && !c.moving && c.anchor) && window.now?.length === 2`);
+    await p.evaluate(`rt.on('hitRegions', list => { if (JSON.stringify(list) !== JSON.stringify(window.now)) window.since = performance.now(); window.now = list; }); rt.setOptions({ alive: false })`);
+    // Nobody walks off before the click, and the little hop of a newcomer is over (their parts have been the same for a while).
+    await p.until(`rt.inspect.cast.length === 2 && rt.inspect.cast.every(c => c.bbox && c.alpha === 1 && !c.moving && c.anchor) && window.now?.length === 2 && performance.now() - since > 500`);
     // One flat list of whole pixels, each with whose it is, around the runtime's parts.
     const { regions, now } = await p.evaluate(`({ regions: ${sent}.at(-1).regions, now })`);
     assert.equal(regions.length, now.reduce((sum, r) => sum + r.parts.length, 0));

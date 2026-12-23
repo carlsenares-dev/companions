@@ -907,9 +907,11 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
 - `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
   every companion's page under On screen (`label` a string or a function, so it follows the
   language): the desktop app's "Clicking it opens the settings".
-- `appSections: [{ key, icon, title, build() }]`: the host's parts of its App settings page, each a
+- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
+  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
+- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
   card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
-  `title` a string or a function. Without any, that page is "Look and language" with only those two.
+  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
   The desktop app's are where companions go, starting with the system and its licenses.
 - `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
   buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,

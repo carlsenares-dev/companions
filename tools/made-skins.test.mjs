@@ -1,7 +1,7 @@
 // The skins somebody made for a companion of their own: in its source (engine/made-source.js, maker/source.js), fitted to
 // what is built from it (maker/plans/skins.js), and in its files (engine/made-file.js, maker/room.js, maker/drafts.js).
 //   node --test tools/made-skins.test.mjs        RUNS=5000 for more companions by chance, SEED=100 for others
-import { pretendRuntime } from './lib/pretend-runtime.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,19 +12,16 @@ import { fitSkin } from '../engine/own-skin.js';
 import { squareColor } from '../engine/drawings.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
-import { createMade } from '../maker/companions.js';
-import { createDrafts } from '../maker/drafts.js';
 import { pieceOf } from '../maker/editor/selection.js';
 import { createWork } from '../maker/editor/work.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
 import { hasRoom } from '../maker/room.js';
 import * as change from '../maker/source.js';
-import { createKept } from '../preview/kept.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
-import { bindMade } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
 import { anySource, anyWalker, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import { anySkin, coloredFor, crowded, filler, skinId } from './lib/made-skins.mjs';
+import { pretendHost, windowOn } from './lib/kept-window.mjs';
 
 const { addSkin, cleanSource, createHistory, MOST, PAINT_LETTERS, removeSkin, renameSkin, replaceSkin } = change;
 const RUNS = Number(process.env.RUNS) || 1000, SEED = Number(process.env.SEED) || 0;
@@ -554,29 +551,3 @@ test('using it keeps its skins, in both parts of the file', async t => {
   assert.deepEqual([file.source.skins, Object.keys(file.design.skins)], [[skin], [skin.id]]);
   assert.equal(texts.drafts.size, 0);
 });
-
-// ---------- a host that keeps files, and a window on it ----------
-// made, drafts: { id: text }, what it has from the beginning. writes: what was saved over it or taken away since. isFull: no
-// draft can be written.
-async function pretendHost({ made = {}, drafts = {} }, { isFull = false } = {}) {
-  const disk = createKept({ setOnScreen() {} }), texts = { made: new Map(), drafts: new Map() }, writes = [], stores = { made: disk, drafts: disk.drafts };
-  for (const [kind, all] of Object.entries({ made, drafts })) for (const [id, text] of Object.entries(all)) { await stores[kind].save(id, text, 0); texts[kind].set(id, text); }
-  const side = kind => ({ ...stores[kind],
-    async save(id, text, on) {
-      if (isFull && kind === 'drafts') throw Object.assign(new Error('There is no room'), { code: 'write-failed' });
-      if (texts[kind].has(id)) writes.push(`${kind} ${id} saved`);
-      const got = await stores[kind].save(id, text, on);
-      texts[kind].set(id, text);
-      return got;
-    },
-    async remove(id, ...more) { writes.push(`${kind} ${id} removed`); const got = await stores[kind].remove(id, ...more); texts[kind].delete(id); return got; } });
-  return { host: { ...side('made'), drafts: side('drafts') }, texts, writes };
-}
-// (A test that fails ends it too: its timers would keep the whole run from ending.)
-async function windowOn(t, host) {
-  const runtime = pretendRuntime(), shown = { ...host, setOnScreen: async (id, on) => runtime.setOnScreen(id, on) }, made = createMade({ runtime, host: shown }), drafts = createDrafts({ host: shown, made });
-  await made.ready;
-  await drafts.ready;
-  t.after(() => { drafts.stop(); bindMade(runtime, shown).stop(); });
-  return { made, drafts };
-}

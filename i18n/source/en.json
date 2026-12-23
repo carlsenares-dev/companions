@@ -349,6 +349,7 @@
   "menu.licenses": "Licenses",
   "menu.licensesHint": "The code’s license, who the characters belong to, and what this app is built with.",
   "menu.licensesShow": "Show",
+  "menu.sourceCode": "Source code",
   "menu.access.title": "Icons and text",
   "menu.access.on": "On",
   "menu.access.ask": "macOS asks you to allow this once. Companions only look at where things are on screen, never at what they say.",
