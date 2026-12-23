@@ -16,17 +16,17 @@ export function createBury({ kind, cast, hits }) {
   const lately = new WeakMap();      // a companion -> what came down on it, [{ at, units }]
   const touches = (me, x, y) => me.bbox && me.hit && [x, x - env.S, x + env.S].some(at => takesClick(me.hit, at, y));
 
-  // Whom a lump met first on its way from `from` to `to`, and how high up: { me, y, how }, or null.
+  // Whom a lump met first on its way from `from` to `to`, and how high up: { me, y }, or null.
   function meets(x, from, to, amid) {
     const { S } = env;
     let first = null;
     for (const me of cast()) {
       const { bbox: b } = me;
       if (!b || x < b.l - S || x > b.r + S || to < b.t || from > b.b || amid.includes(me)) continue;
-      const how = hits.open(me), end = Math.min(to, b.b, first?.y ?? Infinity);
+      const end = Math.min(to, b.b, first?.y ?? Infinity);
       let y = Math.min(end, Math.max(from, b.t));
       while (y < end && !touches(me, x, y)) y = Math.min(end, y + S / 2);
-      if (how !== 'no' && touches(me, x, y)) first = { me, y, how };
+      if (touches(me, x, y) && hits.open(me) !== 'no') first = { me, y };
     }
     return first;
   }
@@ -47,10 +47,10 @@ export function createBury({ kind, cast, hits }) {
     for (const one of caught) chunks.splice(chunks.indexOf(one), 1);
     return [...landed, ...caught.map(({ lump }) => lump)];
   }
-  function comesDown({ me, y, how }, { x, units }) {
+  function comesDown({ me, y }, { x, units }) {
     snowBurst(x, y, env.S, bursts, 0.6);
     hits.stick(me, x, y, units);
-    if (how !== 'yes' || !stands(me)) return;
+    if (!stands(me)) return;
     const now = clockNow(), all = [...(lately.get(me) ?? []).filter(({ at }) => now - at < within), { at: now, units }];
     lately.set(me, all);
     if (all.reduce((sum, one) => sum + one.units, 0) >= enough && hits.react(me, underSnow)) { lately.delete(me); hits.touched(me); hits.clean(me); }

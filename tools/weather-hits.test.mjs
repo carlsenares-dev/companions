@@ -13,6 +13,7 @@ const { canSee } = await import('../engine/clickable.js');
 const { travelTo } = await import('../engine/travel.js');
 const { clockNow } = await import('../engine/clock.js');
 const { SNOW_WEATHER } = await import('../engine/weather/snow.js');
+const { createHits } = await import('../engine/weather/hits.js');
 
 const SMALL = 2, BIG = MIDDLE + 1, FRAME = 33, { hits: rules, buried, reacting } = SNOW_WEATHER;
 const everyone = JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url)));
@@ -39,6 +40,13 @@ function asEver(me, what = me.design.id) {
   assert.deepEqual([leftOn(me), me.pose.eyes, live.errors], [[], 'center', []], what);
 }
 const ends = async (me, most = 1200) => { assert.ok(await live.until(() => w.log.at(-1) === 'put back' && me.idle, most), `${me.design.id}: it ends (${w.log})`); await live.step(2); };
+
+test('the numbers the rules name', () => {
+  const { middle, again, many, within, ducks, edge } = rules, { units, within: atOnce, waits } = buried;
+  assert.deepEqual({ middle, again, many, within, ducks, edge, units, atOnce, waits, sticks: SNOW_WEATHER.specks.sticks, lies: reacting.lies },
+    { middle: 6, again: 4000, many: 3, within: 60000, ducks: 20000, edge: 10, units: 10, atOnce: 500, waits: 1500, sticks: 2000, lies: 1200 });
+  assert.equal(Math.round(rules.wakes * 100), 33);
+});
 
 // ---------- standing and walking ----------
 
@@ -146,6 +154,15 @@ test('where the floor or the screen ends nobody falls off', async () => {
     assert.equal(fell, false, on);
     await ends(me); asEver(me);
   }
+});
+test('a host can make the floor narrower than the screen: nobody falls off that either', async () => {
+  await screen();
+  live.screen.floor = { x1: 200, x2: 1000, y: 790 };
+  const me = w.place('bit', 'floor', 960);
+  await live.step();
+  w.throwAt('bit', BIG);
+  assert.equal((await watch(me, 60)).fell, false);
+  await ends(me); asEver(me);
 });
 
 // ---------- in the air ----------
@@ -331,6 +348,18 @@ for (const [how, begin] of Object.entries({
   me.hosting = me.dancing = false;
 });
 
+test('whoever has something with others is not asked to take it, and sleeps on', async () => {
+  await screen();
+  const me = w.me('bit');
+  let asked = 0;
+  const hits = createHits({ kind: SNOW_WEATHER, host: { cast: () => [me], hittable: () => 'busy', strike: () => { asked++; return true; } } });
+  chance(0);
+  me.sleeping = true;
+  for (const r of [SMALL, BIG]) { assert.equal(hits.hit(me, { x: me.x, y: me.y - 5, r, vx: 1, vy: 0 }), 'stop'); await live.step(frames(rules.again) + 1); }
+  assert.deepEqual([asked, !!me.wakeRequest], [0, false]);
+  me.sleeping = false;
+});
+
 // ---------- ducking ----------
 
 async function hitThrice(size = SMALL, gap = 4500) {
@@ -406,10 +435,13 @@ test('the snow sticks to its body for two seconds, whatever it does, and never b
 });
 test('taken off the screen it leaves no snow behind', async () => {
   await screen({ ids: ['bit', 'duck'] });
+  const me = w.me('bit');
   w.throwAt('bit', SMALL);
   await live.step(3);
+  assert.ok(speckSquares(me).length > 3);
   live.runtime.setOnScreen('bit', false);
-  await live.step(1);
+  assert.ok(await live.until(() => !live.cast.includes(me), 30));
+  assert.deepEqual(speckSquares(me), []);
   await live.step(frames(2500));
   assert.equal(specks(), 0);
 });
@@ -472,6 +504,21 @@ test('each lump counts once, however the frames fall, and for the first it meets
   for (let i = 0; i < 60; i++) { await live.step(); most = Math.max(most, specks()); }
   assert.deepEqual([w.landed.length, most, w.log], [1, 1, []]);
 });
+test('falling past two in one frame it is on the upper one that it bursts', async () => {
+  for (const ids of [['bit', 'duck'], ['duck', 'bit']]) {
+    await screen({ ids, surfaces: [SHELF] });
+    w.place(ids[0], 'shelf', 500); w.place(ids[1], 'floor', 500);
+    await live.step();
+    const [lump] = w.drop(ids[0], [4]), [one] = w.clumps.chunks;
+    Object.assign(lump, { toY: FLOOR.geom().y });
+    await live.step(2);
+    one.vy = 20000;
+    await live.step(2);
+    assert.deepEqual([w.landed.length, speckSquares(w.me(ids[0])).length > 0, specks()], [1, true, 1], ids[0]);
+    await live.stop();
+  }
+  live = null;
+});
 test('who stands in the snow that comes off is not hit by it', async () => {
   await screen({ surfaces: [SHELF] });
   const me = w.place('bit', 'shelf', 500);
@@ -503,6 +550,15 @@ test('busy with others it is not buried, in the hand it is not even hit', async 
   await live.step(3);
   w.drop('bit', [8, 8]); await live.step(60);
   assert.deepEqual([w.log, specks(), w.landed.length], [[], 0, 4]);
+});
+test('hanging by its feet it only gets snow on it', async () => {
+  await screen({ undersides: [UNDER] });
+  const me = w.hang('bit');
+  await live.step(3);
+  w.drop('bit', [8, 8]);
+  assert.ok(await live.until(() => specks(), 30));
+  await live.step(20);
+  assert.deepEqual([me.anchor?.rest, heaps().length, w.log], ['hang', 0, []]);
 });
 test('asleep in its bed it is buried as well, and it is awake then', async () => {
   await screen();

@@ -62,6 +62,7 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
     options: { companions: on, alive, gatherings: 'never', ...options } });
   live.runtime.setOptions({ weather: { kind: 'snow' } });
   await live.step(20);
+  await live.until(() => live.cast.every(me => me.idle));      // (some still come down from where they were put)
   w.me = id => live.all[id];
   // At rest on a surface ('floor' or its id), x pixels from the left.
   w.place = (id, on, x, rest = 'stand') => {
