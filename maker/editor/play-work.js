@@ -420,8 +420,6 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   // As it plays in its moment: retimed() in ../beginnings.js.
   const plain = ({ as, view, back, set, pictures }) => ({ as, view, ...(back && { back }), ...set, pictures });
   const timed = once(about => retimed(plain(about), { design, floats: hovers, set: Object.keys(about.set) }));
-  // (With the same limits for one that waits: what is seen is what is kept.)
-  const numbersOf = once(about => (timed(about).play ? timed(about) : numbered(plain(about), { set: Object.keys(about.set) })));
   // The state with its pictures for another moment: { next } or { why }.
   function inMoment(about, as) {
     if (as === about.as) return { next: about };
@@ -490,7 +488,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   function worked(about) {
     const none = { out: null, design: null, at: [], less: [], seconds: null, eyes: null, mirrored: false };
     if (!about.pictures.length) return { ...none, problem: 'none' };
-    const { as, view, back, name: called } = about, { play: numbers, less } = numbersOf(about);
+    const { as, view, back, name: called } = about, { play: numbers, less } = timed(about).play ? timed(about) : numbered(plain(about), { set: Object.keys(about.set) });
     const { times, stride, hit } = numbers, pictures = numbers.pictures.map(({ ms }, i) => { const one = about.pictures[i], head = headFor(about, one); return { art: one.art, ms, ...(head && { head }) }; });
     const made = { id: mine, name: called || UNNAMED, as, view, ...(back && { back }), ...only({ stride, times, hit }, name => numbers[name] !== undefined), pictures };
     // (Without the letters that only this one had, and hasn't any more.)
@@ -499,8 +497,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     let { next, why: left } = withOthers(made, colors, follows);
     if (left && others) ({ next, why: left } = byItself(made, colors, follows));
     // (Another companion than it was made for, now: it can't play, but whoever colors it has it all the same. It waits.)
-    const waits = WAITS.includes(left), bare = !waits ? [] : pictures.flatMap(({ art }, i) => (alone(about, i).why === 'empty' || art.every(row => /^\.*$/.test(row)) ? [i] : []));
-    if (bare.length) return { ...notes, problem: 'empty', at: bare };
+    const waits = WAITS.includes(left);
     if (left && !waits) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
@@ -779,7 +776,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     },
   });
   function clock(about = now()) {
-    const { play: numbers } = about.pictures.length ? numbersOf(about) : {}, round = numbers ? roundMs(numbers) : 0;
+    const { play: numbers } = about.pictures.length ? timed(about) : {}, round = numbers ? roundMs(numbers) : 0;
     return { round, times: numbers?.times ?? null, most: numbers?.as === 'idle' ? Math.min(20, Math.floor(20000 / round)) : null };
   }
   // The number of the picture that shows before the one on the grid, or null.
@@ -805,7 +802,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     moments: () => MOMENTS.filter(has).map(as => ({ as, why: begins() ? whyNone(as) : inMoment(now(), as).why ?? null })),
     views: () => { const from = begins() ? startsOf(asked.as) : viewsFor(now().as); return VIEWS.filter(view => from.includes(view)); },
     state: () => ({ ...hand.state(), mirror: mirrored(), mirrors: mirrors(), begins: begins(), as: begins() ? asked.as : now().as, view: begins() ? chosenView() : now().view, open, before: seen, hat, mark: mark && marks().length ? mark : null, run: runOf(now()) }),
-    row(about = trial() ?? now()) { const { pictures } = about.pictures.length ? numbersOf(about).play : about; return { pictures: pictures.map(({ key, art, ms }) => ({ key, art, ms, pace: paceOf(ms) })), colors: shades(about), open, back: about.back }; },
+    row(about = trial() ?? now()) { const { pictures } = (about.pictures.length && timed(about).play) || about; return { pictures: pictures.map(({ key, art, ms }) => ({ key, art, ms, pace: paceOf(ms) })), colors: shades(about), open, back: about.back }; },
     picture() {
       if (begins()) return null;
       const tried = trial(), about = tried ?? grid(), rows = tried ? tried.pictures[open].art : select.shown().art, before = seen ? beforeIt() : null;
