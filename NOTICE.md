@@ -1,6 +1,6 @@
 # Characters and credits
 
-The [GNU Affero General Public License v3.0 only](LICENSE) covers this project's code (Copyright (c) 2026 Ares Empire), including the code that draws and animates the companions. It does not cover the third-party characters and logos that the code draws: they aren't ours to license, and all rights in them stay with their owners. Some have terms of their own, listed below.
+The [MIT license](LICENSE) covers this project's code, including the code that draws and animates the companions. It does not cover the third-party characters and logos that the code draws: they aren't ours to license, and all rights in them stay with their owners. Some have terms of their own, listed below.
 
 Companions is a free fan project by Ares Empire. It makes no money: no ads, no donations for the characters, and nothing sold. It is not affiliated with or endorsed by any of the owners below.
 

@@ -264,8 +264,8 @@ export function createMade({ runtime, host }) {
     return now && { name: now.design.name, source: isDrawn(now.design) ? now.source : null, locked: now.locked };
   }
 
-  // The design in its file, with the skins and the animations that its source need not give any more ({}: it isn't one).
-  const wornBy = id => files.kept(id)?.design ?? {};
+  // The skins that are in its design, which its source need not give any more: { id: skin }.
+  const wornBy = id => files.kept(id)?.design.skins ?? {};
 
   // ---------- files from somebody ----------
   // text: a companion's, a skin's or an animation's (readKept in engine/made-file.js). It's kept to the letter, under the

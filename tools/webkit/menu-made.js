@@ -417,11 +417,7 @@ await part('recently deleted', async () => {
   focusOn(`back:${nova}`).focus();
   focusOn(`back:${nova}`).click();
   await until(() => title() === 'Nova', 'its page');
-  // (What is said and where the keyboard is come with the page or right after it.)
-  const isBack = () => isOn(nova) && !undoOf(nova) && said() === 'Nova is back' && document.activeElement === focusOn('hero:onScreen');
-  await until(isBack, 'all of it').catch(() => {});
-  const same = (await made.saveFile(nova)).text === text;
-  check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}, its file ${same ? 'the same' : 'another'}, ${undoOf(nova) ? 'with' : 'without'} an Undo, the keyboard at ${document.activeElement?.dataset?.focus}`, isBack() && same);
+  check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}`, isOn(nova) && (await made.saveFile(nova)).text === text && !undoOf(nova) && said() === 'Nova is back' && document.activeElement === focusOn('hero:onScreen'));
 });
 
 await part('when it can not be seen', async () => {

@@ -13,7 +13,7 @@ import { readLook, saveLook, applyTheme } from './theme.js';
 import { sprite, picture } from './portrait.js';
 import { createRoster } from './roster.js';
 import { companionPage } from './companion-page.js';
-import { appLine, appPage } from './app-page.js';
+import { appPage } from './app-page.js';
 import { createUndo } from './undo.js';
 import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
@@ -39,11 +39,10 @@ import { takeDrops } from './files.js';
 //   there is no trace of it.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
 //   (without close: for as long as the host lists it).
-// openSource(): opens the page where the code is (ui/source-code.js), for a host in which a link can't.
 // themeRoot: the host's element around the panel that takes the same theme (the sheet, the window).
 // It lists the companions whose designs are here: a host that loads them when needed brings every
 // design first (runtime.ready(ids, { moves: false })).
-export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], openSource = null, rows = () => [], brand = true, pause = true, themeRoot = null, made = null, drawing = null, dropOn = null }) {
+export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], rows = () => [], brand = true, pause = true, themeRoot = null, made = null, drawing = null, dropOn = null }) {
   const { all, cast } = runtime.inspect;
   const companions = inListOrder(Object.values(all));   // (read again when some come or go: reread)
   const look = readLook(runtime);
@@ -62,7 +61,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const roster = createRoster({
     runtime, companions, state, look,
     appTitle: () => (appSections.length ? t('appSettings') : t('lookAndLanguage')),
-    appSub: () => appLine(appSections),
+    appSub: () => (appSections.length ? t('appSettingsSub') : t('lookAndLanguageSub')),
     everyone: () => everyoneControls('card'),
     pick: me => choose(me.design.id),
     openApp: () => openApp(),
@@ -249,7 +248,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   };
   function renderPage() {
     back.lastChild.textContent = t('allCompanions');
-    page.replaceChildren(...(state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump, openSource })
+    page.replaceChildren(...(state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump })
       : state.view === 'make' ? mine.page(maker) : companionPage(pageCtx, state.chosen)));
     fitAbout();
   }

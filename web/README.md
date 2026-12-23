@@ -436,16 +436,6 @@ all. A visitor's choices stay in their own browser, and only once they change so
 private windows), the choices are kept in memory until the page closes. `Companions.reset()`
 removes them.
 
-## License
-
-The script is under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), like all code here. A page that has it, a
-company's or a person's, passes it on to every visitor, so:
-
-- `companions.min.js` keeps its first line, which says whose it is and where the source is, and `LICENSES.txt` stays next to it.
-- Whoever changes it offers their visitors the source of the changed version, under the same license.
-
-The characters belong to their owners, whatever the license of the code: [NOTICE.md](../NOTICE.md) lists them and their terms.
-
 ## How they behave
 
 - **Hidden tab:** while the tab is in the background, everything stops: no drawing, no timers.

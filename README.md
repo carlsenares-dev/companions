@@ -355,8 +355,6 @@ Optional in `design.json`:
 
 ## License and characters
 
-Companions is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only). Copyright (c) 2026 Ares Empire. Anyone may use, study, change and share it, also commercially. A changed version they share, or run for others over a network, must stay under the same license, with its source code. That goes for the script for websites, too ([what that means for a page](web/README.md#license)).
-
-The license covers this project's code. It doesn't cover the third-party characters and logos the code draws: those stay with their owners, some under terms of their own. [NOTICE.md](NOTICE.md) lists them, with the credits and how to ask for a removal. A character whose license text has to go along with every copy keeps it as `companions/<id>/LICENSE.txt`, linked from its credit in NOTICE.md.
+The code is under the [MIT license](LICENSE). That doesn't cover the third-party characters and logos it draws: those stay with their owners, some under terms of their own. [NOTICE.md](NOTICE.md) lists them, with the credits and how to ask for a removal. A character whose license text has to go along with every copy keeps it as `companions/<id>/LICENSE.txt`, linked from its credit in NOTICE.md.
 
 The website's files and the desktop app carry all of it in one file, `LICENSES.txt`, which their builds put together (`tools/licenses.mjs`). A link in NOTICE.md to a license text that isn't there stops them.

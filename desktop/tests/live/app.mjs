@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { madeIn } from './cast.mjs';
 import { Log } from './log.mjs';
-import { bytesOf } from './places.mjs';
 import { processesOf, webViewsNow } from './processes.mjs';
-import { reportsAbout } from './reports.mjs';
 
 // The program to start: the one inside a macOS app bundle, or the given file. Throws for a copy that is
 // Companions itself rather than one built for tests (tests/live/build.json): an installed one, or a
@@ -40,7 +38,7 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
   if (made.length) fs.mkdirSync(path.join(config, 'made'), { recursive: true });
   for (const { id, file } of made) fs.copyFileSync(file, path.join(config, 'made', `${id}.json`));
   fs.writeFileSync(commands, '');
-  const before = webViewsNow(), started = Date.now();
+  const before = webViewsNow();
   const output = fs.openSync(own('output.txt'), 'w');
   const child = spawn(program, [], { stdio: ['ignore', output, output],
     env: { ...process.env, COMPANIONS_DEBUG: flags, COMPANIONS_DEBUG_LOG: logFile, COMPANIONS_DEBUG_CONFIG: config,
@@ -56,8 +54,6 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,
     // The companions somebody made whose files are there (cast.mjs).
     made: () => madeIn(path.join(config, 'made')),
-    // The file of one of them, to the byte (places.mjs). Null when it has none.
-    text: id => bytesOf(path.join(config, 'made', `${id}.json`)),
     // Until it's taken back the app can save no companion: something is where it writes their files first (TEMPORARY
     // in src-tauri/src/made.rs).
     refuseCompanions(on) {
@@ -66,8 +62,6 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     },
     // Its processes with those of its web views (processes.mjs), and the processor time all of them have used.
     pid: child.pid,
-    // What the system noted since then about a crash or a hang of it: the reports' names.
-    reports: () => reportsAbout(program, started),
     processes: options => processesOf(child.pid, { before, ...options }),
     cpuSeconds: () => app.processes().reduce((sum, p) => sum + p.seconds, 0),
     async end() {
