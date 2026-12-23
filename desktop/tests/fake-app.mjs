@@ -85,6 +85,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, tickets: 0,
+    pages: 0,                                // how many overlays were loaded: each has its number
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -266,7 +267,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }

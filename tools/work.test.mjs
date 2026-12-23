@@ -50,6 +50,15 @@ test('while a thing is in the hand everything else counts, and so does the next 
   assert.equal(after(...hold, { type: 'cancel', pointerId: 1 }, ...PRESS.map(e => [e, 'bit']), { type: 'move', pressed: true, pointerId: 1 }), 4000);
 });
 
+test('one release is told more than once: what comes after the first is no work', () => {
+  const hold = [PRESS[0], [PRESS[1], BALL]], up = { type: 'up', pointerId: 1 }, gone = { type: 'cancel', pointerId: 1 };
+  assert.equal(after(...hold, up, gone), 0, 'its capture ends after it');
+  assert.equal(after(...hold, up, up, gone), 0, 'the app told of it, then the page heard it');
+  assert.equal(after(...hold, { type: 'move', pressed: false, pointerId: 1 }, gone), 0, 'a move without a button was the first to tell');
+  assert.equal(after(...PRESS.map(e => [e, 'bit']), up, gone), 2000, "a companion's release is work, once");
+  assert.equal(after(...hold, up, gone, ...PRESS.map(e => [e, 'bit']), up, gone), 5000, 'and so is the next one');
+});
+
 test("the host's own count is taken when it is newer, and only then", () => {
   assert.equal(after({ type: 'move', pointerId: 1 }, { type: 'idle', ms: 0, worked: 300 }), 1700);
   assert.equal(after({ type: 'key' }, { type: 'idle', ms: 0, worked: 1500 }), 1000);
@@ -78,6 +87,7 @@ test('the weather can ask for it, and a throw does not count', async () => {
   assert.deepEqual(press({ x: 110, y: 110 }), BALL);
   live.input({ type: 'move', x: 200, y: 110, pointerId: 1, pressed: true });
   live.input({ type: 'up', x: 200, y: 110, pointerId: 1 });
+  live.input({ type: 'cancel', x: 200, y: 110, pointerId: 1 });
   assert.equal(host.resting(), rested);
   assert.equal(host.idle(), 0, 'though it was input');
   assert.equal(press({ x: 5, y: 5 }), false);

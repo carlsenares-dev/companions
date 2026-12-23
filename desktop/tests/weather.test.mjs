@@ -76,7 +76,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await everywhere({ ...second, kind: 'off', often: 'often' });
   await sleep(300);
   assert.equal(await asked(), before);
-  overlays[1].send({ type: 'resume' });
+  overlays[1].send({ type: 'resume', stretch: 1 });
   for (const win of overlays) {
     await win.until(`import('/${MODULE}').then(({ calls }) => calls.at(-1)[0] === 'destroy')`, 'it melts');
     await level(win, 'still');

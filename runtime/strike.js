@@ -9,7 +9,7 @@ const hangs = me => me.anchor?.rest === 'hang';
 
 // `hittable`, `run` and `settle`: index.js. mounted(me): it's on somebody.
 export function createStrikes({ hittable, run, settle, mounted }) {
-  const open = new Map();                    // companion -> the reactions not put back yet, { gen, restore, failed }
+  const open = new Map();                    // companion -> the reactions not put back yet, { gen, restore, failed, look }
 
   // Puts back what is open on it, but for the run `gen`.
   function putBack(me, gen) {
@@ -28,6 +28,25 @@ export function createStrikes({ hittable, run, settle, mounted }) {
       inAir: !hanging && (mounted(me) || jump > LIFT * me.s || !(anchor || walking)) };
   }
 
+  // How one that hangs looks: all a reaction can change on it. The rest of it `settle` puts back.
+  const lookOf = ({ rot, rotAround, jump, sink, bob, alpha, s, view, face, shape, target, pose }) =>
+    ({ rot, rotAround, jump, sink, bob, alpha, s, view, face, shape: { ...shape }, target: { ...target }, pose: { ...pose } });
+  function lookLike(me, { pose, ...look }) {
+    Object.assign(me, look);
+    for (const key of Object.keys(me.pose)) if (!(key in pose)) delete me.pose[key];
+    Object.assign(me.pose, pose);
+  }
+
+  // The reaction is over, however it ended: it rests where it is as before any of it. One that goes on hanging looks as it did
+  // (`look`); any other that has nothing under it falls.
+  async function afterwards(g, look) {
+    const { me } = g, holdsOn = !!look && hangs(me);
+    if (!me.anchor) { me.y -= me.jump; me.jump = 0; }          // (from where its body is)
+    settle(me, false, holdsOn);
+    if (holdsOn && me.anchor) lookLike(me, look);
+    if (!me.anchor) await fallDown(g);
+  }
+
   // Its body stays where it is: walking it stands there, in the air it has nothing under it. (By how it was at the
   // touch: the run that ended since then has cleaned up.)
   function stopBody(me, at, keep) {
@@ -41,16 +60,17 @@ export function createStrikes({ hittable, run, settle, mounted }) {
   // failed(error) hears what goes wrong in `start` or `restore`: that's theirs, not the companion's.
   function strike(me, { start, restore, keep }, failed) {
     if (hittable(me) !== 'yes') return false;
-    const contact = contactOf(me);
+    // (Hit again while it hangs and reacts: what it looks like then is the first reaction's.)
+    const contact = contactOf(me), before = open.get(me)?.find(r => r.look)?.look, its = { restore, failed, look: null };
     run(me, async g => {
+      const look = its.look = keep === 'hanging' && hangs(me) ? before ?? lookOf(me) : null;
       try { await start(g, contact); }
       catch (e) { if (e instanceof Cancelled || !isCurrent(g)) throw e; failed(e); }
       if (!isCurrent(g)) return;                               // (it handed itself over)
       putBack(me);
-      if (hangs(me)) settle(me, false);                        // it lets go
-      if (me.anchor) me.moving = false; else await fallDown(g);
+      await afterwards(g, look);
     }, { settling: () => stopBody(me, contact, keep) });
-    open.set(me, [...open.get(me) ?? [], { gen: me.gen, restore, failed }]);
+    open.set(me, [...open.get(me) ?? [], Object.assign(its, { gen: me.gen })]);
     return true;
   }
   return { strike, putBack };

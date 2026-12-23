@@ -5,6 +5,7 @@ export function createWork(now) {
   let at = now;                              // when it was
   let before = null;                         // ... and before the `activity` that came just now, maybe with a press
   let grab = null;                           // the pointer whose press a thing took: until its button is up, it isn't work
+  let over = null;                           // the pointer whose button is known to be up: what is said of that once more isn't work
 
   // Every input signal, once it was answered. `took`: what a `down` was answered with.
   return {
@@ -17,13 +18,16 @@ export function createWork(now) {
         case 'key': if (!e.guess) at = now; break;
         case 'idle': if (e.worked >= 0) at = Math.max(at, now - e.worked); break;
         case 'down':
+          if (over === e.pointerId) over = null;
           if (took?.thing) { grab = e.pointerId; at = earlier ?? at; } else { if (grab === e.pointerId) grab = null; at = now; }
           break;
         case 'move':
-          if (grab === e.pointerId) { if (e.pressed === false) grab = null; } else if (e.pressed) at = now;
+          if (grab === e.pointerId) { if (e.pressed === false) { grab = null; over = e.pointerId; } } else if (e.pressed) { at = now; if (over === e.pointerId) over = null; }
           break;
+        // (A page hears of one release twice: `up`, then `cancel` as its capture ends. And an app can tell it before that.)
         case 'up': case 'cancel':
-          if (grab === e.pointerId) { if (e.type === 'up') grab = null; } else at = now;
+          if (grab !== e.pointerId && over !== e.pointerId) at = now;
+          if (e.type === 'up') { if (grab === e.pointerId) grab = null; over = e.pointerId; }
           break;
         default: break;
       }

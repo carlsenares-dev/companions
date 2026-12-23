@@ -8,7 +8,7 @@
 
 import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
-import { clamp, env, startRun, tick, wait, animate, Cancelled } from '../../engine/core.js';
+import { env, startRun, tick, wait, animate, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
 import { choose } from '../../engine/paint.js';
@@ -662,50 +662,6 @@ async function snowballBackSheet(designs) {
   }
   return sheet;
 }
-// Rolled up big it takes somebody along inside it, for every kind of body: [label, id, size, how large the ball is made]. And a row of five it goes over.
-const RIDERS = [['Clawd', 'clawd', 0, 12], ['Bit', 'bit', 0, 12], ['Zeus, huge', 'zeus', 2, 20], ['Tux, tiny', 'tux', -2, 11], ['Mallow\nfloats', 'ghost', 0, 14], ['Slonik', 'slonik', 0, 15], ['A snail', 'snail', 0, 14], ['Moby Dock', 'docker', 0, 15], ['Clippy', 'clippy', 0, 14], ['Snowman', 'snowman', 0, 17]];
-const PINS = ['fox', 'tux', 'clawd', 'bit', 'snail'];
-async function snowballRideSheet(designs) {
-  const S = 3, desk = { ...SNOWY, S, w: 300, h: 104, floor: 98, ball: true }, w = 74, h = 66, pins = 5, turns = [0.8, 1.9, Math.PI, 4.3, 5.7], cols = turns.length + 5;
-  const sheet = makeSheet({ file: 'weather-snowball-big.png', group: 'Weather', title: 'Rolled up big', rows: RIDERS.length + 1, cols, cellW: w * S, cellH: h * S, rowLabels: [...RIDERS.map(([label]) => label), 'Five in\na row'],
-    about: 'Rolled along a whole edge the ball gets so large that it takes along whom it meets: round and round, with a bump over the head at every turn, until it bursts and somebody sits there quite dizzy. Everybody else in its way is bowled over.' });
-  const ball = () => hooks.weather.ball();
-  // So much of the desk around x, over `n` cells.
-  const shows = (o, r, c, x, n = 1) => { const cell = sheet.open(r, c), wide = n * w * S + (n - 1) * GAP, left = Math.round(clamp(x - wide / 2, 0, desk.w * S - wide)); inCell(sheet.ctx, { ...cell, w: wide }, ctx => { ctx.translate(-left, -(desk.h - h) * S); o.show(ctx); }); };
-  const until = async (o, there, what) => { for (const end = o.now() + 20000; !there();) { if (o.now() > end) throw new Error(`Rolled up big: ${what} never comes`); await o.play(16, 16); } };
-  // In the hand, as large as that, and let go so that it rolls on, so many units a second; `sees()` before that.
-  async function rolled(o, r, speed, sees = () => {}) {
-    await o.pass(100 * 1000);
-    await o.lies();
-    o.grab();
-    await o.moves(10, 40, 400);
-    ball().r = 0.7 * r;
-    await o.moves(12, desk.floor - ball().r, 200); await o.moves(34, desk.floor - ball().r, 500);
-    sees();
-    ball().r = r;
-    await o.moves(36, desk.floor - r, 100); await o.moves(36 + 0.08 * speed, desk.floor - r + 2, 80);
-    o.drop();
-  }
-  for (const [r, [label, id, size, large]] of RIDERS.entries()) {
-    await snowScene(designs, `snowball-big:${label}`, {}, [[id, 'floor', 112, size]], async o => {
-      const me = o.stands(id);
-      await rolled(o, large, 250, () => shows(o, r, 0, ball().x + 12 * S));
-      await until(o, () => me.x - ball().x < (large + 16) * S, 'just before'); shows(o, r, 1, (ball().x + me.x) / 2);
-      await until(o, () => ball().since !== null, 'the hit'); await o.play(48, 16); shows(o, r, 2, ball().x);
-      const from = ball().angle;
-      for (const [k, turn] of turns.entries()) { await until(o, () => ball().angle - from >= turn, `turn ${k}`); shows(o, r, 3 + k, ball().x); }
-      let x = 0;
-      await until(o, () => { x = ball()?.x ?? x; return !ball(); }, 'the end'); await o.play(80, 16); shows(o, r, cols - 2, x);
-      await until(o, () => me.anchor && !me.dest && ['left', 'up', 'right', 'down'].includes(me.pose.eyes), 'dizzy'); await o.play(500, 16); shows(o, r, cols - 1, me.x);
-    }, desk);
-  }
-  await snowScene(designs, 'snowball-big:pins', {}, PINS.map((id, i) => [id, 'floor', 100 + 25 * i]), async o => {
-    for (const id of PINS) o.stands(id, false);
-    await rolled(o, 16, 440);
-    for (let k = 0; k < pins; k++) { await until(o, () => ball().x > (84 + 30 * k) * S, `pin ${k}`); shows(o, RIDERS.length, 2 * k, ball().x + 10 * S, 2); }
-  }, desk);
-  return sheet;
-}
 // (`desk.ball`: with the snowball, for a hand of its own: o.point, grab, moves and drop, in units from the upper left corner; props and effects show, too.)
 async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) {
   const { S, w, h, floor } = desk, noon = Date.UTC(2026, 11, 22, 12);
@@ -739,10 +695,10 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
       if (hand.x !== null) drawPointer(ctx, hand.x, hand.y);
     },
     now: () => clock.now(),
-    // It is there for what comes: at rest on the floor. `alone`: and nobody else is.
-    stands(id, alone = true) {
+    // It is there for what comes: at rest on the floor.
+    stands(id) {
       const { me, dx } = who.find(o => o.me.design.id === id);
-      cast.splice(0, alone ? cast.length : 0, me);
+      cast.splice(0, cast.length, me);
       arrive(me, { ledge: FLOOR, dx: dx * S, rest: 'stand' }); snapShape(me);
       return me;
     },
@@ -2638,7 +2594,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, footprints: footprintsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snowball-big': snowballRideSheet };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, footprints: footprintsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -2683,7 +2639,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballOfferSheet(designs));
   await add(() => snowballThrowSheet(designs));
   await add(() => snowballBackSheet(designs));
-  await add(() => snowballRideSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
   for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));

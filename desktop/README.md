@@ -203,7 +203,7 @@ Known limits of what is kept:
     a time, turning it on or off among them.
   - An overlay brings a changed one in the place of the one before: it goes on where it stands, or drops
     when it was in the hand or on its way to the edge. In the hand, the page also tells the app that it
-    isn't held any more (`set_capture` with its id). Whatever is asked for a companion waits until its
+    isn't held any more (`set_capture`). Whatever is asked for a companion waits until its
     last change is there; pausing and the windows' places never wait.
 - **Drawings somebody still works on** (`maker/drafts.js`) are the settings window's alone: no overlay hears
   of them, and nothing about them changes who is on screen or what they look like. The commands are
@@ -216,11 +216,40 @@ Known limits of what is kept:
   as well, and a click beside it goes to what is underneath. `set_capture` for one names no companion, so
   it stays on its monitor. Taken out of the hand while the button is down, it is let go at once, but the overlay keeps the
   mouse until the release: the app underneath would else get a release without a press. Only a pause (the tray, a locked
-  screen, the display off, full screen) forgets the button.
+  screen, the display off, full screen) and the loss of its page end that.
+- **Where clicks are taken holds for three seconds** (`app/lease.js`, `overlay/lease.rs`). The page sends the whole list
+  (`set_hit_regions { page, stretch, seq, regions }`) at once when it changes, also the last, empty one, and again every
+  0.7 s while there is any, from a timer that draws nothing; without any it sends nothing. Three seconds after the last
+  one the app takes no more clicks there: such a page counts as hanging. Each says which loading of the page it is from and which stretch between two
+  pauses (both come with the page's configuration, the stretch also with `resume`), and counts up; the app ignores what was
+  overtaken or is from before a pause or a new page. A pause, a page that begins to load anew and one whose process ended clear them at once.
+- **A press belongs to whoever it began on** (`overlay/press.rs`), until every button is up: an overlay, or the app
+  underneath. One that began elsewhere and is dragged over a companion stays elsewhere, for all overlays; more buttons change nothing.
+- **What is in the hand has one number** (`app/hand.js`, `overlay/press.rs`), wherever it is carried. The page says `set_capture
+  { page, grab, turn, active, companion }` once when it grabs and once when it lets go. On to another monitor, the app says
+  `remove { id, grab }` there and `hold { id, x, y, grab, turn }` here, `turn` one higher: what the page before still says changes
+  nothing. A grab ends once: the page says so, or the app does, with `release { grab, x, y }` when the button it began
+  with is up (for every grab, whoever sees it first counts), or `cancel { grab }` when its page, its monitor or the one it was pressed on pauses or goes, or the app
+  quits. `cancel` drops a companion as a release does. A companion whose holder is gone is on a monitor that is there, not in the hand.
+  A page that speaks before the app saw the press means that press; once it is over, what it says only tells whether that was work.
+- **Known limits** of all this:
+  - The app looks at the mouse every 8 ms. A press that begins and crosses a companion's edge between two looks is judged where the second one finds it.
+  - The wheel over a companion or a snowball is ours: the app underneath doesn't scroll there.
+  - That the person works again can reach a page up to a second late (`idle` comes once a second).
+  - Two windows that change the same switch in the same instant can show different things until it is switched again.
+  - A hint that was said can come back after a restart when the disk refused to write that.
+  - Windows: when WebView2's whole browser process ends, nothing of ours takes clicks any more, but the companions only
+    come back when the app starts again. (When only a page's process ends, it loads again by itself, at most
+    five times a minute: `overlay/reloads.rs`. After that it stays away until the app starts again.)
+    On macOS that counts for the settings window too: it is empty then until it is closed and opened again.
+  - Windows, while a permission prompt is there: the app can't see the mouse, so whoever is in the hand is let go.
+  - Two buttons pressed between two looks: the grab ends when both are up.
+  - Carried to another monitor and let go there, or with a second button pressed meanwhile, that counts as work once more: a snowball
+    is thrown back later.
 - **When the person last worked** (`work.rs`), for a snowball that a companion throws back only while nobody works: the pages get the time since the last
   key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
   once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
-  how long ago there was any. There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+  how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
 - **A companion that stops with an error** (`runtime/README.md`, When one fails) goes off its overlay, and
   the others go on. The overlay tells the app (`failed { id, text, last }`), which keeps it for this run and
   tells the settings window (`failed`, and a list of them when it opens). Nobody took it off, so it stays in
@@ -247,7 +276,7 @@ Known limits of what is kept:
   Undo gives it its place back. Each overlay starts with only
   its monitor's designs and abilities, and a catalog of everyone it can bring. Arrivals,
   appearances, drag handoffs and Show me partners wait for `runtime.ready`; native events stay
-  in order while loading, including a drag's release or a later removal. Settings for unloaded
+  in order while loading, including a later removal; the release of what is in the hand counts at once. Settings for unloaded
   companions stay in the store until they arrive. An ability also loads any design it draws
   (`designFor`), without bringing that helper on screen. The settings window still loads everyone.
   On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
@@ -317,7 +346,7 @@ Known limits of what is kept:
   the overlays are rebuilt; companions on a removed monitor appear on the primary.
 - **Dragging across.** The overlay where the press started keeps the mouse until release; when
   the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
-  to that page until it is dropped.
+  to that page until it is dropped (What is in the hand has one number, above).
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
   with "Show over full-screen apps" switched off, below); a locked session,
   sleep or the display turning off pauses everything, and coming back takes a fresh look first.
@@ -1189,6 +1218,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   tested in `tests/by-hand.test.mjs`).
 - `app/regions.js`: the parts that take clicks as the app gets them (tested in `tests/regions.test.mjs`; the page with a thing
   on it in `tests/things.test.mjs`).
+- `app/lease.js`: how the page tells the app where it takes clicks, and that it still lives (tested in `tests/lease.test.mjs`).
+- `app/hand.js`: what is in the hand, as page and app speak of it (tested in `tests/hand.test.mjs`, in every order of events).
 - `app/pacing.js`: how often an overlay draws (tested in `tests/pacing.test.mjs`).
 - `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
@@ -1215,7 +1246,8 @@ app has nothing of it. `tests/live-answers.test.mjs` tests them on a made-up app
   their folder, its rules and limits.
 - `src-tauri/src/overlay/`: one overlay per monitor and click-through (`mod.rs`), snapshots,
   worlds, full screen, staying on top and rebuilds (`desktop.rs`), wandering and dragging across
-  (`transfer.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
+  (`transfer.rs`), whose the pressed button is and what is in the hand (`press.rs`), where a page takes clicks and for how long
+  (`lease.rs`), when the person last worked (`work.rs`), Win32 window styles and the cursor (`windows.rs`), the AppKit counterpart
   (`macos.rs`: non-activating panels, their level and Spaces, click-through, the cursor).
 - `src-tauri/src/macos/`: the app's other macOS pieces: the menu bar icon, giving the keyboard
   back when the settings window closes (`mod.rs`), the app's own menu (`menu.rs`), where the app bundle is (`place.rs`: the build

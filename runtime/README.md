@@ -551,10 +551,12 @@ Duck use other text surfaces or offer help/listen where they are when there is n
 pointer left this page or screen: none here until it moves again). A host that knows the whole computer's input can give `worked` with `idle`: ms since the last
 input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). A
-`down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below), else false; a
+`down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
+used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
 companion can be handed to another screen. An input with `release(pointerId)` is asked to let go of a pointer
-whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. Idle counters can come from the OS.
+whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. A `move` of a pointer that holds something,
+with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
@@ -590,7 +592,8 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
   down to the next one below. Only surfaces it can land on count (`landsOn` in `engine/companion.js`:
   it fits there, and there is room for it between the ends); that holds for every fall.
-  Whatever was in the hand is let go first.
+  Whatever was in the hand is let go first. While the runtime is stopped nothing comes into the hand: it is dropped there, and `hold` gives false.
+- `drop(id, { x, y })`: let go at that point, as if it had been held there until now (its release came before it could be shown).
 - `remove(id)`: off screen at once, without a puff (handed to another runtime).
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
@@ -660,7 +663,7 @@ box that was given out takes one, and the host's is never larger than the page's
 
 - **A thing that is about to move or vanish by itself gives no box one frame before.** That is its own duty: `box()` answers `null`, and in the
   first step in which `things.open(thing)` is false it may go. (`open`: whether a click can still come for it.) A press that was on its
-  way in that one frame still asks its `down`, as its picture is still there. While it moves it gives none.
+  way in that one frame is used up: nobody is asked, neither it nor what is below it. While it moves it gives none.
 - **One that comes to rest under the pointer** takes no press there until the pointer has left it and come back: the click is
   meant for what was there before. The runtime sees to that, for `box()` can answer as ever.
 - Removed, switched off, after an error and while paused it has no box at once, before the next frame.
@@ -669,7 +672,8 @@ box that was given out takes one, and the host's is never larger than the page's
 anybody is asked. It ends one way: first nothing is in the hand any more, then exactly one `up` or one `cancel`, then the pointer is let go. It's
 `cancel` when the thing is removed or replaced, the weather is switched off or fails, the runtime is paused (the desktop also pauses for a locked
 screen and full screen) or destroyed, the host puts a companion in the hand, or the system takes the pointer away. What comes for that
-pointer afterwards is dropped.
+pointer afterwards is dropped. A thing that is removed in its own `down`, or stops the runtime there, but gives a hand all the same: that hears one `cancel`,
+and the press is used up.
 
 An error in one of these functions ends the weather, as one in its own does. `node --test tools/things.test.mjs` checks all of this with a
 stand-in (`tools/lib/stand-in-thing.mjs`), `desktop/tests/regions.test.mjs` the way of the boxes to the app, and `desktop/tests/things.test.mjs` the app's page.
@@ -866,8 +870,9 @@ touches nobody. Otherwise it gives `true`, and what the companion was doing ends
    nothing under it (`anchor` null, `y` where it was drawn), one that hung is upright where its body was, without an anchor. With `keep: 'hanging'` it goes on
    hanging and looks as it did. Pose, turn and size are as in any new action.
 3. `start(g, contact)` is the reaction, an action like any other (`g` is its run token).
-4. When it is over, `restore(me)` is called. If it still hangs, it lets go, and with nothing under it, it falls (`fallDown`). So one that is to swing and hang
-   on does all of that in `start`. Then it goes on with its life.
+4. When it is over, however it ended, `restore(me)` is called, and the runtime puts everything else back: turn, sinking, height, size, transparency and
+   pose. With nothing under it, it falls (`fallDown`). One that was hanging goes on hanging with `keep: 'hanging'`, looking as it did, unless `start` let it go
+   (`turnDown`, `letGo`). Then it goes on with its life; hanging awake, it lets go by itself after a few seconds.
 
 **`restore` is called exactly once for each `strike` that gave `true`,** also when `start` never got its turn, and never by the reaction itself: when it's over; or, if something
 else begins for it, before that is settled; or at once when it leaves the screen, fails or gets a new design; or when the runtime goes, before `destroy()`. What has to be put back belongs

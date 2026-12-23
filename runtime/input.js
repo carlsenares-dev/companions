@@ -16,7 +16,12 @@ export function createBrowserInput({ target, activityTarget = target.ownerDocume
         catch (e) { listeners.abort(); throw e; }
       };
       // A move says what pointer it is (a touch can't hover) and whether a button is down (a drag).
-      on(activityTarget, 'pointermove', e => handle({ type: 'move', ...toPoint(e), pointerId: e.pointerId, pointerType: e.pointerType, pressed: e.buttons !== 0 }), { passive: true });
+      // One without a button while we hold its press: the release was somewhere we couldn't hear it (the runtime ended the grab).
+      on(activityTarget, 'pointermove', e => {
+        const pressed = e.buttons !== 0;
+        handle({ type: 'move', ...toPoint(e), pointerId: e.pointerId, pointerType: e.pointerType, pressed });
+        if (!pressed) release(e.pointerId);
+      }, { passive: true });
       // The pointer left the page (out of the window, or a finger lifted): no pointer here until it moves again.
       on(activityTarget, 'pointerout', e => { if (!e.relatedTarget) handle({ type: 'out', pointerId: e.pointerId }); }, { passive: true });
       on(activityTarget, 'keydown', () => handle({ type: 'key' }), { capture: true });

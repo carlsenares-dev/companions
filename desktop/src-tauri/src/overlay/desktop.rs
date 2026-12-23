@@ -8,9 +8,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::json;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use super::{apply, platform, start_tracker, transfer, Halves, HostEvent, Overlay, Overlays, Shared, State};
+use super::{apply, page_gone, platform, start_tracker, Halves, HostEvent, Overlay, Overlays, Shared, State};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
 use crate::system::{self, Monitor, Snapshot, World};
@@ -23,6 +24,9 @@ const EDGE_INSET: f64 = 4.0;
 /// The floor stays at least this many page pixels above the overlay's bottom (system::to_world's
 /// margin).
 const FLOOR_MARGIN: f64 = 2.0;
+
+/// How long the page of an overlay that is taken down has to finish with what was in the hand there.
+const FINISHES: Duration = Duration::from_millis(150);
 
 /// Raising the overlays again after another window was activated on top of them: at most once a
 /// second and six times a minute, and only when the focus moves, never because a window raised
@@ -58,6 +62,10 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         st.snapshot = Some(Arc::new(first));
         let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(super::OVER_FULL_SCREEN));
         st.over_full_screen = super::over_full_screen(saved.as_deref());
+        for key in [super::WEATHER, super::WEATHER_BALLS] {
+            let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
+            st.snowballs.set(key, saved.as_deref());
+        }
     }
     rebuild(&shared, app)?;
     let over_full_screen = shared.lock().over_full_screen;
@@ -144,15 +152,17 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
             return Ok(()); // no monitor for a moment: keep what is there
         }
         let inset = shared.config.inset;
+        let gone = |o: &Overlay| !wanted.iter().any(|m| same_monitor(m, &o.monitor));
+        let gone: Vec<String> = st.overlays.iter().filter(|o| gone(o)).map(|o| o.label.clone()).collect();
+        let closing = closing(shared, &mut st, &gone);
         let mut kept = Vec::new();
-        let mut close = Vec::new();
         for mut o in std::mem::take(&mut st.overlays) {
             match wanted.iter().find(|m| same_monitor(m, &o.monitor)) {
                 Some(m) => {
                     o.monitor = m.clone(); // the work area or the primary may have changed
                     kept.push(o);
                 }
-                None => close.push(o.label),
+                None => {} // (one of `closing`)
             }
         }
         let mut overlays = Vec::new();
@@ -171,7 +181,6 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         st.overlays = overlays;
         st.monitors = wanted;
-        transfer::let_go(shared, &mut st, &close);
         let State { cast, overlays, monitors, .. } = &mut *st;
         let moved = cast.rehome(monitors);
         for id in &moved {
@@ -186,13 +195,27 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         }
         let shows = shared.sync_pause(&mut st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
-        shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": close, "moved": moved }));
-        (close, open, shows)
+        shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
+        (closing, open, shows)
     };
-    for label in close {
-        if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.destroy();
+    for (label, held) in close {
+        let Some(window) = app.get_webview_window(&label) else { continue };
+        if held {
+            // Its page heard that the grab is over: a moment for it, out of sight.
+            let _ = window.hide();
+            let later = window.clone();
+            if std::thread::Builder::new()
+                .name("companions-closing".into())
+                .spawn(move || {
+                    std::thread::sleep(FINISHES);
+                    let _ = later.destroy();
+                })
+                .is_ok()
+            {
+                continue;
+            }
         }
+        let _ = window.destroy();
     }
     show(shows);
     for (label, area, scale) in open {
@@ -200,6 +223,8 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         // Before its page loads (pages are served from this thread, which is busy here).
         let device_pixels = platform::device_pixels(&window);
         let native = platform::attach(&window, area)?;
+        #[cfg(windows)]
+        platform::watch_page(&window, |window| window.state::<Overlays>().page_ended(window.label()));
         let mut st = shared.lock();
         let over = st.over_full_screen;
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
@@ -233,6 +258,16 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The overlays `gone` lose their monitor: what they hold or were playing is over. Their labels, each with whether its page
+/// had something in the hand until now.
+pub(super) fn closing(shared: &Shared, st: &mut State, gone: &[String]) -> Vec<(String, bool)> {
+    let holder = st.hand.grab.as_ref().map(|g| g.holder.clone());
+    for label in gone {
+        page_gone(shared, st, label, "its monitor is gone");
+    }
+    gone.iter().map(|label| (label.clone(), holder.as_ref() == Some(label))).collect()
+}
+
 fn build_window(app: &AppHandle, label: &str, area: Rect, scale: f64) -> tauri::Result<WebviewWindow> {
     let (w, h) = (f64::from(area.width()) / scale, f64::from(area.height()) / scale);
     WebviewWindowBuilder::new(app, label, WebviewUrl::App(PAGE.into()))
@@ -256,6 +291,12 @@ fn build_window(app: &AppHandle, label: &str, area: Rect, scale: f64) -> tauri::
         .additional_browser_args(crate::BROWSER_ARGS)
         // Shown by the platform code without activation, once its styles and bounds are set.
         .visible(false)
+        // Before anything of the new page runs (the first one, too, which has nothing to lose yet).
+        .on_page_load(|window, load| {
+            if load.event() == PageLoadEvent::Started {
+                window.state::<Overlays>().page_lost(window.label(), "loads anew");
+            }
+        })
         .build()
 }
 
@@ -557,10 +598,11 @@ mod tests {
         for device_pixels in [true, false] {
             o.device_pixels = device_pixels;
             let regions = [part("a", 100.0, 200.0), part("a", 160.0, 200.0), part("a", 100.0, 240.0), part("b", 400.0, 200.0)];
-            o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
-            assert_eq!(o.regions.len(), 4);
+            let boxes = regions.iter().filter_map(|r| o.to_physical(r)).collect();
+            o.lease.begin(1);
+            assert!(o.lease.renew((1, 0, 1), boxes, Instant::now()) && o.lease.boxes().len() == 4);
             let (unit, room) = (o.unit(), super::super::MARGIN * o.pixel_scale());
-            let over = |x: f64, y: f64| o.over(Pointer { x: (x * unit).round() as i32, y: (y * unit).round() as i32, pressed: false });
+            let over = |x: f64, y: f64| o.over(Pointer { x: (x * unit).round() as i32, y: (y * unit).round() as i32, buttons: 0 });
             for r in &regions {
                 assert!(over(r.x + 1.0, r.y + 1.0) && over(r.x + r.width - 1.0, r.y + r.height - 1.0), "{} at {}", r.id, r.x);
             }

@@ -1,53 +1,29 @@
 // What the snowball (ball.js) looks like: a round pixel drawing for each size, `across` units wide, made once and turned as a whole as it rolls. So it is lit
 // from nowhere: darker towards the rim all around, which also shows it on a white window, and with lumps that make it look like snow and tell that it
-// turns. A big one shows how it was rolled up: the snow lies around it in a spiral, broken off here and there.
-import { env, hash, lerp } from '../core.js';
+// turns.
+import { env, hash } from '../core.js';
 
 const TURN = 2 * Math.PI;
-// Where its lumps are: [angle, how far out of all the way to the rim, how many squares wide and high, for balls from so many units across on, and up to so many].
-const LUMPS = [
-  [3.9, 0.5, 2, 1, 0, 19], [0.55, 0.45, 1, 2, 0, 19], [2.3, 0.62, 2, 1, 11, 19], [5.4, 0.62, 1, 1, 11, 19], [1.45, 0.7, 2, 2, 14, 19], [3.1, 0.2, 1, 1, 14, 19], [4.75, 0.72, 2, 1, 17, 19], [2.75, 0.75, 1, 2, 17, 19],
-  [0.5, 0.42, 2, 2, 20, 99], [3.3, 0.66, 3, 2, 20, 99], [5.5, 0.68, 2, 2, 20, 99], [1.75, 0.68, 2, 3, 24, 99], [4.3, 0.36, 2, 1, 24, 99], [2.4, 0.4, 1, 2, 28, 99], [0.1, 0.74, 2, 2, 32, 99],
-];
-// The spiral of the snow on a big one, from `from` units across on: it goes from `inner` to `outer` of the way out and ends at the angle `at`, going round once
-// more for every `every` units across, with a gap wherever `gaps` ([from, to], angles back from its end) says.
-const BIG = { from: 20, inner: 0.2, outer: 0.8, every: 19, at: 1.2, gaps: [[1.3, 1.75], [3.7, 4.3], [6.9, 7.5], [9.6, 10.4]] };
+// Where its lumps are: [angle, how far out of all the way to the rim, how many squares wide and high, for balls from so many units across on].
+const LUMPS = [[3.9, 0.5, 2, 1, 0], [0.55, 0.45, 1, 2, 0], [2.3, 0.62, 2, 1, 11], [5.4, 0.62, 1, 1, 11], [1.45, 0.7, 2, 2, 14], [3.1, 0.2, 1, 1, 14], [4.75, 0.72, 2, 1, 17], [2.75, 0.75, 1, 2, 17]];
 
 // Its squares: [column, row, color], a color of snow.js.
-export function ballSquares(across, { rim, shade, body, top, seam }) {
-  const R = across / 2, inside = (c, r) => (c + 0.5 - R) ** 2 + (r + 0.5 - R) ** 2 <= R * R, rolled = across >= BIG.from ? spiral(R) : null, squares = [];
+export function ballSquares(across, { rim, shade, body, top }) {
+  const R = across / 2, inside = (c, r) => (c + 0.5 - R) ** 2 + (r + 0.5 - R) ** 2 <= R * R, squares = [];
   // How many squares in from the outside: 0 for the rim.
   const deep = (c, r) => { let n = 0; while (n < 4 && inside(c - n - 1, r) && inside(c + n + 1, r) && inside(c, r - n - 1) && inside(c, r + n + 1)) n++; return n; };
   const rings = across < 11 ? [rim, body] : across < 15 ? [rim, shade, body] : [rim, shade, body, body];
-  const lumps = new Set(LUMPS.filter(([, , , , from, to]) => across >= from && across <= to).flatMap(([angle, out, wide, high]) => {
+  const lumps = new Set(LUMPS.filter(([, , , , from]) => across >= from).flatMap(([angle, out, wide, high]) => {
     const c = Math.round(R + Math.cos(angle) * out * R - wide / 2), r = Math.round(R + Math.sin(angle) * out * R - high / 2);
     return Array.from({ length: wide * high }, (_, i) => `${c + i % wide},${r + Math.floor(i / wide)}`);
   }));
   for (let r = 0; r < across; r++) for (let c = 0; c < across; c++) {
     if (!inside(c, r)) continue;
-    const n = deep(c, r), at = `${c},${r}`, wound = n > 1 && rolled?.get(at);
-    squares.push([c, r, wound ? (wound === 'seam' ? seam : body) : n && lumps.has(at) ? shade : rings[n] ?? top]);
+    const n = deep(c, r);
+    squares.push([c, r, n && lumps.has(`${c},${r}`) ? shade : rings[n] ?? top]);
   }
   return squares;
 }
-// The spiral on a ball of that radius: the 'seam' itself, and what is 'beside' it, on its inner side.
-function spiral(R) {
-  const on = new Map(), long = 2 * R / BIG.every * TURN, steps = Math.ceil(long * R * 2);
-  for (let i = 0; i <= steps; i++) {
-    const back = long * i / steps, angle = BIG.at - back, out = lerp(BIG.outer, BIG.inner, i / steps) * R;
-    if (BIG.gaps.some(([from, to]) => back >= from && back <= to)) continue;
-    const at = far => `${Math.floor(R + Math.cos(angle) * far)},${Math.floor(R + Math.sin(angle) * far)}`;
-    on.set(at(out), 'seam');
-    if (!on.has(at(out - 1))) on.set(at(out - 1), 'beside');
-  }
-  return on;
-}
-
-// One of r units is drawn as many whole units across. How large that is from its middle, in pixels, and where its middle is then, across or down: it begins on a
-// whole pixel.
-const acrossOf = r => Math.max(1, Math.round(2 * r));
-export const drawnRadius = r => acrossOf(r) * env.S / 2;
-export const onPixels = (middle, half) => Math.round(middle - half) + half;
 
 export function createBallLook({ colors, glints: { every, chance } }) {
   let canvas = null;
@@ -64,9 +40,11 @@ export function createBallLook({ colors, glints: { every, chance } }) {
     return canvas;
   }
 
-  // The ball with its middle at (x, y), r units large. `ground`: nothing of it shows below that (it sinks away); `twinkles`: now and then it catches the light.
-  return function draw(r, now, { x, y, angle, ground = Infinity, twinkles = false }) {
-    const { ctx, S } = env, dpr = globalThis.devicePixelRatio || 1, half = drawnRadius(r), left = onPixels(x, half) - half, top = onPixels(y, half) - half, image = picture(acrossOf(r), S, dpr);
+  // The ball with its middle at (x, y), or `dx` and `dy` beside that, r units large. `ground`: nothing of it shows below that (it sinks away);
+  // `twinkles`: now and then it catches the light.
+  return function draw({ x, y, r, angle }, now, { dx = 0, dy = 0, ground = Infinity, twinkles = false }) {
+    const { ctx, S } = env, dpr = globalThis.devicePixelRatio || 1, across = Math.max(1, Math.round(2 * r)), half = across * S / 2;
+    const left = Math.round(x + dx - half), top = Math.round(y + dy - half), image = picture(across, S, dpr);
     ctx.save();
     if (ground < Infinity) { ctx.beginPath(); ctx.rect(left - S, top - S, 2 * half + 2 * S, Math.max(0, Math.round(ground) - top + S)); ctx.clip(); }
     ctx.translate(left + half, top + half);

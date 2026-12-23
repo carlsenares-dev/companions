@@ -216,7 +216,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // ---------- running actions ----------
     // A new action first settles the companion's old one: it stops where it walks, or lands where it was
     // going, and what it had put into the world is cleared. A fall keeps its position instead (snap: false).
-    // `hanging`: one that hangs by its feet goes on hanging, looking as it does (strike.js).
+    // `hanging`: one that hangs by its feet goes on hanging, looking as it does (strike.js sees to its look).
     function settle(me, snap, hanging = false) {
       if (snap && me.moving && me.dest && spotPoint(me, me.dest)) {
         // Walking (or hopping along: me.jump), it stops where it is; in the air it lands where it was going.
@@ -761,12 +761,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // a little, else a click.
     function pickUp(me, pointerId, { x, y }, dragging = false) {
       const ptr = { x, y, down: true }, drag = () => run(me, g => acts.dragged(g, ptr, land), { snap: false });
-      gesture.begin(pointerId, me, {
-        move(p) {
-          Object.assign(ptr, p);
-          if (!dragging && Math.hypot(p.x - x, p.y - y) > 5) { dragging = true; drag(); }
-        },
-        up() {
+      const move = p => {
+        Object.assign(ptr, { x: p.x, y: p.y });
+        if (!dragging && Math.hypot(p.x - x, p.y - y) > 5) { dragging = true; drag(); }
+      };
+      gesture.begin(pointerId, me, { move,
+        up(p) {
+          move(p);                                   // (a host can say the release before the last moves were heard)
           ptr.down = false;
           if (dragging) return;
           emit('click', { id: me.design.id });
@@ -778,7 +779,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (dragging) drag();
     }
     // Who takes a press, asked in the reverse of the order they're drawn in: the things in front, the companions, the
-    // other things. Answers with the companion's id or { thing: id }: only a companion can go to another screen.
+    // other things. Answers with the companion's id or { thing: id }: only a companion can go to another screen. With `over`
+    // the press is used up and nothing is in the hand (things.js).
     function press(pointerId, pt) {
       if (gesture.busy()) return false;                        // one at a time: nobody is asked
       const inFront = things.press(pointerId, pt, true);
@@ -800,7 +802,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (e.type === 'out') { things.pointerAt(null); return; }   // it left this screen: no input
       if (e.type === 'key') lastKey = now;
       const pt = { x: e.x, y: e.y };
-      if (e.type === 'move') { things.pointerAt(pt); gesture.move(e.pointerId, pt); }
+      // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
+      if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
       lastInput = now;
       if (e.type === 'down') return press(e.pointerId, pt);
       if (e.type === 'up' || e.type === 'cancel') gesture.finish(e.pointerId, e.type, pt);
@@ -1177,16 +1180,29 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return true;
     }
     // On screen held at (x, y) by the pointer `pointerId`, as if picked up there (dragged in
-    // from another screen): it follows that pointer's moves and drops when it lets go.
+    // from another screen): it follows that pointer's moves and drops when it lets go. While stopped
+    // nothing comes into the hand: it's let go there at once, and false.
     function hold(id, { x, y, pointerId }) {
+      if (!started) { drop(id, { x, y }); return false; }
+      const me = hangAt(id, x, y);
+      if (me) pickUp(me, pointerId, { x, y }, true);
+      return !!me;
+    }
+    // On screen let go at (x, y), as if it had been held there until now.
+    function drop(id, { x, y }) {
+      const me = hangAt(id, x, y);
+      if (me) run(me, land, { snap: false });
+      return !!me;
+    }
+    // Hanging below that point, as in the hand (acts.js: dragged). Whatever was in the hand is let go: the app has moved this one already.
+    function hangAt(id, x, y) {
       const me = companion(id);
-      if (destroyed || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (destroyed || !Number.isFinite(x) || !Number.isFinite(y)) return null;
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
-      if (!cast.includes(me)) return false;                    // it failed too often
-      gesture.take();                                          // (whatever was in the hand: the app has moved this one already)
+      if (!cast.includes(me)) return null;                     // it failed too often
+      gesture.take();
       me.anchor = null; me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
-      pickUp(me, pointerId, { x, y }, true);
-      return true;
+      return me;
     }
     // Off screen at once without a trace (handed to another runtime).
     function remove(id) {
@@ -1248,7 +1264,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       getCompanion: id => settingsOf(companion(id)), getCompanions: () => [...known],
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
-      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
+      commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
     };

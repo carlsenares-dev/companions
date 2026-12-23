@@ -5,7 +5,7 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, onScreen, seatX, resetPose, makeCompanion, morph, takesPlace, cast } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, letGo, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, marginOn, onScreen, seatX, resetPose, makeCompanion, morph, takesPlace, cast } from './companion.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown } from './travel.js';
@@ -14,6 +14,7 @@ import { discoverLedges, discoverWalls, planRoute, visibleOn, surfaceBelow, FLOO
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
+import { turnDown } from './abilities/hang.js';
 import { can, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
 import { attackIn, playNow, sleepIn } from './plays.js';
@@ -554,7 +555,7 @@ export async function dragged(g, ptr, land = fallDown) {
   Object.assign(p, { legs: 'kick', armL: 'up', armR: 'up', eyes: 'wide' });
   me.rotAround = 'top';
   let lastX = ptr.x;
-  while (ptr.down) {
+  do {                                                        // (at least to where it was let go, however soon that was)
     await tick(g);
     const s = me.s, vx = ptr.x - lastX;
     lastX = ptr.x;
@@ -562,7 +563,7 @@ export async function dragged(g, ptr, land = fallDown) {
     me.rot = lerp(me.rot, clamp(-vx * 0.04, -0.45, 0.45), 0.25);
     me.x = ptr.x;
     me.y = ptr.y + (me.shape.bh + me.shape.leg) * s;
-  }
+  } while (ptr.down);
   me.held = false; me.rot = 0; me.rotAround = 'feet';
   await land(g);
 }
@@ -646,6 +647,7 @@ export async function aliveLoop(g, state) {
   // not possible where it is, and turns that take no time stop the whole page.)
   for (; state.alive() && !state.chatOpen(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
+    if (me.anchor?.rest === 'hang') { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await comeDown(g); continue; }
     me.idle = true;
     await dwell(rand(4000, 9000) * after, g, state);
     me.idle = false;
@@ -675,6 +677,15 @@ async function nap(g, state) {
   const { me } = g;
   me.napping = true;
   try { await sleep(g, () => state.wakeUp(me)); } finally { me.napping = me.wakeRequest = false; }
+}
+
+// Hanging under something with nothing to do there (a little hit woke it, and it held on: runtime/strike.js): it lets go. One that
+// hangs with its head down turns over first.
+async function comeDown(g) {
+  const me = g.me;
+  if (Math.abs(me.rot) > Math.PI / 2) await turnDown(g); else letGo(me);
+  resetPose(me); setShape(me, 'normal', 'front'); me.jump = 0;
+  await fallDown(g);
 }
 
 // Staying where it is: a companion at Still (its own last behavior level, activity.js), and one

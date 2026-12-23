@@ -160,7 +160,7 @@ test('hanging: it lets go, upright where its body was, with nothing under it', a
   assert.equal(me.sleeping, false);
 });
 
-test("hanging, with keep: 'hanging': it goes on hanging as it did, and lets go when the reaction is over", async () => {
+test("hanging, with keep: 'hanging': it goes on hanging as it did, also when the reaction is over", async () => {
   await screen({ undersides: [UNDER] });
   const { ledge } = hangUp();
   await live.step(3);
@@ -171,8 +171,22 @@ test("hanging, with keep: 'hanging': it goes on hanging as it did, and lets go w
   assert.equal(it.begun.anchor.ledge, ledge);
   assert.equal(me.sleeping, false);
   it.over = true;
-  assert.ok(await live.until(() => me.anchor?.ledge === FLOOR && me.idle, 200), 'it came down');
-  assert.equal(me.rot, 0);
+  await live.step(60);
+  assert.deepEqual([me.anchor?.ledge, me.x, me.y, me.rot, me.moving], [ledge, 400, 200, Math.PI + 0.05, false]);
+});
+
+test('with a life of its own it lets go after a while, and comes down from where it hung', async () => {
+  await screen({ undersides: [UNDER], alive: true });
+  const { ledge } = hangUp();
+  await live.step(3);
+  host.strike(me, reaction({ keep: 'hanging', start: g => wait(200, g) }));
+  await live.step(60);
+  assert.deepEqual([me.anchor?.ledge, me.idle], [ledge, false], 'it still hangs, and nobody asks it to play');
+  const tall = (me.shape.bh + me.shape.leg) * me.s, ys = [];
+  assert.ok(await live.until(() => { ys.push(me.y); return !me.anchor && me.rot === 0; }, 600), 'it lets go');
+  assert.ok(Math.max(...ys) <= 200 + 1.2 * tall, 'turning over where it hung');
+  assert.ok(await live.until(() => me.anchor?.ledge === FLOOR && !me.moving, 300), 'it came down');
+  assert.deepEqual(live.errors, []);
 });
 
 test("standing, with keep: 'hanging': as without", async () => {
@@ -331,6 +345,50 @@ test('the weather ends: the reaction goes on by itself, and is put back', async 
   it.over = true;
   await live.step(3);
   assert.deepEqual(said, ['begins', 'stops', 'put back']);
+});
+
+// What a reaction may leave behind on it, however it ends.
+const TILTED = { rot: 0.7, rotAround: 'center', sink: 0.4, bob: 3, alpha: 0.6 };
+const POSED = { eyes: 'closed', legs: 'kick', armL: 'up' };
+const LEAVES = {
+  'simply ends': async () => {},
+  'ends in an error': async () => { throw new Error('broken'); },
+  'waits, then ends in an error': async g => { await wait(100, g); throw new Error('broken'); },
+};
+const looks = () => ({ rot: me.rot, rotAround: me.rotAround, sink: me.sink, jump: me.jump, alpha: me.alpha, eyes: me.pose.eyes, legs: me.pose.legs, armL: me.pose.armL });
+for (const [how, ends] of Object.entries(LEAVES)) for (const alive of [false, true]) for (const hangs of [false, true]) {
+  test(`a reaction that leaves it tilted and sunk and ${how}: ${hangs ? 'it hangs' : 'it stands'} as before, ${alive ? 'with' : 'without'} a life of its own`, async () => {
+    await screen({ undersides: [UNDER], alive });
+    if (hangs) hangUp();
+    await live.step(3);
+    const before = looks(), { anchor } = me;
+    let ended = 0;
+    host.strike(me, { keep: 'hanging', restore: () => { ended++; }, start: async g => {
+      if (hangs) before.rot = me.rot;
+      Object.assign(me, TILTED, { jump: 9 }); Object.assign(me.pose, POSED);
+      await ends(g);
+    } });
+    assert.ok(await live.until(() => ended, 20));
+    if (alive && !hangs && me.pose.eyes !== 'closed') before.eyes = me.pose.eyes;   // (where it looks is its life's again)
+    assert.deepEqual(looks(), { ...before, rotAround: 'feet' });
+    assert.equal(me.anchor.ledge, anchor.ledge);
+    await live.step(3);
+    assert.deepEqual([me.rot, me.sink, me.jump], [before.rot, 0, 0]);
+    assert.equal(ended, 1);
+  });
+}
+
+test('hanging and hit again while it is still tilted: in the end it hangs as before the first', async () => {
+  await screen({ undersides: [UNDER] });
+  hangUp();
+  await live.step(3);
+  const before = looks(), hit = () => reaction({ keep: 'hanging', start: async g => { Object.assign(me, TILTED); Object.assign(me.pose, POSED); await wait(400, g); } });
+  before.rot = me.rot;
+  for (let i = 0; i < 3; i++) { host.strike(me, hit()); await live.step(4); }
+  assert.notEqual(me.rot, before.rot);
+  assert.ok(await live.until(() => said.filter(w => w === 'put back').length === 3, 60));
+  await live.step(3);
+  assert.deepEqual(looks(), { ...before, rotAround: 'feet' });
 });
 
 // ---------- what goes wrong ----------

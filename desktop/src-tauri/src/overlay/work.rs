@@ -4,7 +4,8 @@
 //! long ago the last one was (macOS), or only how long ago there was any input at all (Windows). There, input
 //! while the cursor stays where it is counts as work, and a key pressed while it moves as a move.
 //!
-//! A press an overlay took is work too, unless its page says it was on a thing (`set_capture`).
+//! A press an overlay took is work too, unless its page says it was on a thing (`press.rs`, which also knows which
+//! press the page means).
 
 use std::time::{Duration, Instant};
 
@@ -66,17 +67,25 @@ impl Work {
         self.seen += 1;
     }
 
-    /// A page grabbed something there: a companion, or a thing.
+    /// A page grabbed something with the press that is down: a companion, or a thing.
     pub fn grabbed(&mut self, thing: bool) {
-        match self.press {
-            Some(Press::Ours) => self.press = Some(if thing { Press::Thing } else { Press::Companion }),
-            Some(_) => {}
-            None => match self.unsaid.take() {
-                Some((ended, before)) if thing && self.at == ended => self.at = before,
-                Some(_) => {}
-                None => self.seen += 1, // (so short a press that the tracker missed it)
-            },
+        if self.press.is_some() {
+            self.press = Some(if thing { Press::Thing } else { Press::Companion });
         }
+    }
+
+    /// The same of the press that just ended, before its page said so.
+    pub fn ended(&mut self, thing: bool) {
+        if let Some((ended, before)) = self.unsaid.take() {
+            if thing && self.at == ended {
+                self.at = before;
+            }
+        }
+    }
+
+    /// A page saw a press so short that the tracker missed it.
+    pub fn missed(&mut self) {
+        self.seen += 1;
     }
 
     /// The buttons are up again.
@@ -108,6 +117,11 @@ impl Work {
             self.typed(age, now);
         }
         self.seen = self.seen.saturating_sub(new).min(1); // (seen just after the count was read: it is in the next one)
+    }
+
+    /// Nobody looked for a while, and the person may have worked up to now.
+    pub fn unwatched(&mut self, now: Instant) {
+        self.worked(now);
     }
 
     /// The last input of any kind, `age` ago; the cursor last moved at `moved_at`.
@@ -182,7 +196,7 @@ mod tests {
             let (mut work, t) = quiet();
             work.pressed(true, t);
             work.released(t + 80 * MS);
-            work.grabbed(thing);
+            work.ended(thing);
             assert_eq!(work.since(t + 100 * MS), age);
         }
         // What came meanwhile stays.
@@ -190,7 +204,7 @@ mod tests {
         work.pressed(true, t);
         work.released(t + 80 * MS);
         work.typed(5 * MS, t + 90 * MS);
-        work.grabbed(true);
+        work.ended(true);
         assert_eq!(work.since(t + 100 * MS), 15 * MS);
     }
 
@@ -204,7 +218,7 @@ mod tests {
         work.pressed(true, t);
         work.grabbed(true);
         work.released(t + 90 * MS);
-        work.grabbed(true);
+        work.missed();
         work.presses(72, 400 * MS, t + 1000 * MS);
         assert_eq!(work.since(t), hour);
         // Just now: maybe the tracker sees it in a moment. At the next look it is one nobody saw.

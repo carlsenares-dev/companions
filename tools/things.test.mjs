@@ -109,33 +109,63 @@ test('nobody on screen, so nothing is drawn: no box', async () => {
 
 // ---------- before it moves, and where the pointer rests ----------
 
-test('its box goes a frame before it does: until then a press still finds it, afterwards none does', async () => {
+test('its box goes a frame before it does: a press on its way in that frame is used up, and nobody hears of it', async () => {
   await screen();
   const ball = standInThing('ball', { at: square(100, 100) }), open = [];
   await put(ball);
   plan.step = () => { open.push(host.things.open(ball)); if (open.length === 2) ball.at = null; };
   await live.step();
-  ball.takes = false;
   await live.step();
   assert.equal(boxOf('ball'), null);
-  press({ x: 110, y: 110 });
-  assert.deepEqual(ball.heard, ['down'], 'it is still drawn there');
+  assert.deepEqual(press({ x: 110, y: 110 }), { thing: 'ball', over: true }, 'it is still drawn there');
   await live.step();
   assert.deepEqual(open, [true, true, false], 'in the next step it can go');
-  press({ x: 110, y: 110 });
-  assert.deepEqual(ball.heard, ['down'], 'it is not asked any more');
+  assert.equal(press({ x: 110, y: 110 }), false);
+  assert.deepEqual(ball.heard, []);
 });
 
-test('a press in that last frame: it is in the hand, and has its box again', async () => {
+test('a press in that last frame goes to nobody behind it either, and the next one gets through', async () => {
   await screen();
-  const ball = standInThing('ball', { at: square(100, 100) });
-  await put(ball);
-  ball.at = null;
+  const at = onBit(), front = standInThing('front', { front: true, at: around(at) });
+  await put(front);
+  front.at = null;
   await live.step();
-  assert.deepEqual(press({ x: 110, y: 110 }), { thing: 'ball' });
-  await live.step();
-  assert.ok(boxOf('ball'));
+  assert.deepEqual(press(at), { thing: 'front', over: true });
+  live.input({ type: 'move', x: at.x + 40, y: at.y - 100, pressed: true, pointerId });
+  release(at);
+  await live.step(3);
+  assert.deepEqual([front.heard, live.all.bit.held, boxOf('front')], [[], false, null]);
+  await bitTakesTheNext();
 });
+
+// What can happen inside its own `down`, before it has given its hand.
+const INSIDE = {
+  'takes itself away': ball => host.things.remove(ball),
+  'is replaced': () => host.things.add(standInThing('ball', { at: square(600, 300) })),
+  'switches the weather off': () => off(),
+  'pauses the runtime': () => live.runtime.pause(),
+  'has the host put a companion in the hand': () => live.runtime.commands.hold('bit', { x: 400, y: 300, pointerId: 'native' }),
+};
+for (const [how, act] of Object.entries(INSIDE)) {
+  test(`one that ${how} in its down: its hand hears one cancel, the press is used up, and the next one gets through`, async () => {
+    await screen();
+    const at = onBit(), ball = standInThing('ball', { front: true, at: around(at) });
+    ball.plan.down = () => act(ball);
+    await put(ball);
+    assert.deepEqual(press(at), { thing: 'ball', over: true });
+    const mine = pointerId;
+    assert.deepEqual(ball.heard, ['down', 'cancel']);
+    live.input({ type: 'move', ...NOWHERE, pressed: true, pointerId: mine });
+    live.input({ type: 'up', ...NOWHERE, pointerId: mine });
+    assert.deepEqual(ball.heard, ['down', 'cancel']);
+    live.runtime.resume();
+    host.things.remove(ball);
+    live.input({ type: 'up', x: 400, y: 300, pointerId: 'native' });
+    await live.until(() => live.all.bit.idle && boxOf('bit'), 300);
+    await bitTakesTheNext(how);
+    assert.deepEqual([ball.ends(), live.errors], [[0, 1], []]);
+  });
+}
 
 test('one that comes to rest under the pointer takes no press there before the pointer has left and come back', async () => {
   await screen();
@@ -302,6 +332,7 @@ const broken = () => { throw new Error('broken'); };
 const balls = on => live.runtime.setOptions({ weather: { balls: on } });
 const ENDS = {
   'the system took the pointer away': { released: 0, end: () => live.input({ type: 'cancel', ...NOWHERE, pointerId }) },
+  'its pointer moves on without a button down': { released: 0, end: () => live.input({ type: 'move', ...NOWHERE, pressed: false, pointerId }) },
   'removed': { end: ball => host.things.remove(ball) },
   'another one takes its place': { end: () => host.things.add(standInThing('ball', { at: square(600, 300) })) },
   'the weather is switched off': { end: off },
@@ -397,6 +428,44 @@ test('the host puts one in the hand while another is dragged: that one is let go
   runtime.commands.hold('duck', { x: 700, y: 200, pointerId: 'native' });
   await live.step(5);
   assert.deepEqual([live.all.bit.held, live.all.duck.held], [false, true]);
+});
+
+test('a companion whose pointer moves on without a button down is let go, and the next press gets through', async () => {
+  await screen();
+  const at = onBit(), up = { x: at.x + 40, y: at.y - 200 };
+  press(at);
+  live.input({ type: 'move', ...up, pressed: true, pointerId });
+  await live.step(5);
+  assert.equal(live.all.bit.held, true);
+  live.input({ type: 'move', ...up, pressed: false, pointerId });
+  await live.step(3);
+  assert.equal(live.all.bit.held, false);
+  assert.ok(await live.until(() => live.all.bit.idle && live.all.bit.anchor && boxOf('bit'), 300));
+  await bitTakesTheNext();
+});
+
+test('while paused nothing comes into the hand: the host puts one there, and it drops from there afterwards', async () => {
+  const runtime = await screen(), { bit } = live.all;
+  runtime.pause();
+  assert.equal(runtime.commands.hold('bit', { x: 400, y: 200, pointerId: 'native' }), false);
+  runtime.resume();
+  live.input({ type: 'move', x: 700, y: 100, pressed: true, pointerId: 'native' });
+  await live.step(2);
+  assert.deepEqual([bit.held, bit.x], [false, 400]);
+  assert.ok(bit.y < 500, `${bit.y}: from where the cursor was`);
+  assert.ok(await live.until(() => bit.idle && bit.anchor, 300));
+  await bitTakesTheNext();
+});
+
+test('the host lets one go at a place: it drops from there as from the hand, also one that was not here', async () => {
+  const runtime = await screen({ ids: ['bit', 'duck'] }), { duck } = live.all;
+  runtime.commands.remove('duck');
+  assert.equal(runtime.commands.drop('duck', { x: 500, y: 150 }), true);
+  await live.step(2);
+  assert.deepEqual([duck.held, live.cast.includes(duck)], [false, true]);
+  assert.ok(duck.y < 400 && Math.abs(duck.x - 500) < 40);
+  assert.ok(await live.until(() => duck.idle && duck.anchor, 300));
+  assert.equal(runtime.commands.drop('duck', { x: NaN, y: 0 }), false);
 });
 
 // ---------- the owner's end ----------

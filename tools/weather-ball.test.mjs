@@ -66,7 +66,7 @@ test('it hangs at the pointer where it was taken, without a frame in between, an
   }
 });
 
-test('through the snow it takes what lies there, grows by exactly that, turns as far as it rolled and takes nothing more once it is full', async () => {
+test('through the snow it takes what lies there, grows by exactly that, turns as far as it rolled and is full at some size', async () => {
   await withBall();
   await inHand(500, 400);
   const before = desk.snow(440, 680), r0 = ball().r;
@@ -81,18 +81,16 @@ test('through the snow it takes what lies there, grows by exactly that, turns as
   assert.ok(ball().angle - angle > (ball().x - from) / (ball().r * S) - 0.01 && ball().angle - angle < (ball().x - from) / (r0 * S), `turned by ${ball().angle - angle}`);
   assert.ok(Math.abs(ball().y + R() - TOP) < 0.01, 'on the edge');
   assert.ok(desk.depth(550) <= 1 && desk.depth(900) > 2, `the groove: ${desk.depth(550)}, beside it ${desk.depth(900)}`);
-  ball().r = own.most.window;
-  const lies = desk.snow(880, 1380);
   await desk.mouse.moves([{ x: 1300, y: TOP - 20, ms: 1600 }]);
-  assert.equal(ball().r, own.most.window);
-  assert.ok(desk.snow(880, 1380) >= lies, 'a full one leaves the snow where it is');
+  assert.equal(ball().r, own.most);
+  assert.ok(desk.depth(1200) <= 1, 'a full one still leaves a groove');
 });
 
 test('however large it grows, it stays on the edge it rolls along; pushed further down it still takes the snow it covers', async () => {
   await withBall();
   await inHand(300, 400);
   await desk.mouse.moves([{ x: 300, y: TOP - R() + 8, ms: 160 }, { x: 1300, y: TOP - R() + 8, ms: 3000 }]);
-  assert.ok(ball().r > 10 && ball().r < own.most.window, `${ball().r}`);
+  assert.equal(ball().r, own.most);
   assert.ok(Math.abs(ball().y + R() - TOP) < 0.01, `${ball().y + R() - TOP} px under the edge`);
   for (let x = 340; x < 1280; x += 20) assert.ok(desk.depth(x) <= 1, `${desk.depth(x)} units left at ${x}`);
   await desk.close();
@@ -161,7 +159,7 @@ test('somebody it can\'t hit now doesn\'t stop it, and is asked only once', asyn
 });
 
 test('thrown at somebody, a small one makes it flinch and sticks to it, and a large one bowls it over', async () => {
-  for (const [r, over] of [[own.size, false], [9, true]]) {
+  for (const [r, over] of [[own.size, false], [own.most, true]]) {
     await desk?.close();
     await withBall({ at: ['w0:top', 1000] });
     await inHand(500, TOP - 70, r);

@@ -19,7 +19,7 @@ const TOO_SOON = 100;
 export function createThings({ gesture, shown, release, changed }) {
   // In the order they came: { thing, group, given, since, late, under }. given: its boxes as the host has them (null:
   // none), and since when it has any. late: those it had, for the one frame in which it gives none any more but is still
-  // drawn there. under: it came to the pointer, not the pointer to it.
+  // drawn there: a press that was on its way to us then is nobody's. under: it came to the pointer, not the pointer to it.
   const list = [];
   let pointer = null, looking = false;       // where the pointer is, as far as anybody knows; null: not here
   const tell = () => { if (!looking) changed(); };
@@ -56,15 +56,19 @@ export function createThings({ gesture, shown, release, changed }) {
   }
 
   // A press at pt: the one drawn last first, of those in `front` of the companions or of the others. What took it, or null.
+  // `over`: nothing is in the hand, but the press is used up: nobody below it is asked.
   function press(pointerId, pt, front) {
     for (const it of [...list].reverse()) {
-      if (!!it.thing.front !== front || !list.includes(it) || !inside(it.given ?? it.late, pt)) continue;
+      if (!!it.thing.front !== front || !list.includes(it)) continue;
+      if (inside(it.late, pt)) return { thing: it.thing.id, over: true };
+      if (!inside(it.given, pt)) continue;
       let hand = null;
       const guarded = (how, then = () => {}) => at => { try { hand[how]?.(at); } catch (e) { it.group.failed(e); } then(); };
       const over = () => { look(it); it.late = null; tell(); };   // (it isn't drawn where it was grabbed any more)
       try { hand = it.thing.down(pt); } catch (e) { it.group.failed(e); }
-      if (!hand || !list.includes(it)) continue;
-      it.given ??= it.late;                                    // (in the hand it keeps them: the app may not have seen the press yet)
+      if (!hand) continue;
+      // In its `down` it was taken away, or the runtime stopped, or something else came into the hand: it's over already.
+      if (!list.includes(it) || !shown() || gesture.busy()) { guarded('cancel')(); return { thing: it.thing.id, over: true }; }
       gesture.begin(pointerId, it, { move: guarded('move'), up: guarded('up', over), cancel: guarded('cancel', over) }, pt, () => release(pointerId));
       return { thing: it.thing.id };
     }

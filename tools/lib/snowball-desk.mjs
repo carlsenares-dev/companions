@@ -73,7 +73,8 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     down() { return send({ type: 'down', pointerId: 1, x, y }); },
     // Where the ball is, or a point: what took the press.
     press(p = desk.ball()) { this.to({ x: p.x, y: p.y }); return this.down(); },
-    up() { return send({ type: 'up', pointerId: 1, x, y }); },
+    // (A browser says of every release once more that its capture has ended.)
+    up() { const took = send({ type: 'up', pointerId: 1, x, y }); send({ type: 'cancel', pointerId: 1, x, y }); return took; },
     out() { send({ type: 'out' }); },
     async moves(way) {
       for (const step of way) {
