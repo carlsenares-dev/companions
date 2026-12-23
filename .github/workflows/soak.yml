@@ -338,6 +338,10 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # (Some test files build the website, and esbuild does that.)
+      - name: Install esbuild
+        working-directory: web
+        run: npm ci
       - name: The test files
         if: inputs.files != ''
         run: |
