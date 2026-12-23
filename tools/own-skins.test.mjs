@@ -987,6 +987,28 @@ test('replace: one that doesn\'t fit takes nothing\'s place', async () => {
 });
 
 // ---------- no room ----------
+test('no more: at 100 it says so before anybody colors one, for each of ours, in the words “Use it” has for it', async () => {
+  const world = skinWindows(), idOf = n => `my-a${String(n).padStart(11, '0')}`, most = MOST_OF['companion-skin'];
+  for (let n = 2; n <= most; n++) await world.disk.save(idOf(n), file(n, idOf(n)), 0);
+  const window = await world.start(), { skins } = window, now = () => ['bit', 'ghost'].map(skins.noMore);
+  assert.deepEqual([...now(), skins.noMore(A), skins.noMore('nobody')], [null, null, null, null], 'one place is left, and one that can have none has no such reason');
+  // While the last one is on its way it's taken, too.
+  const { id } = await skins.open('bit'), { id: next } = await skins.open('ghost');
+  let goes;
+  window.hook = async (go, what) => { if (what === 'made.save') await new Promise(done => { goes = done; }); return go(); };
+  const using = skins.use('bit', id, { skin: colored(1, id), name: 'Sunset' });
+  await settle();
+  const full = { code: 'too-many', text: STRINGS['made.take.no.too-many-skins'] };
+  assert.deepEqual(now(), [full, full]);
+  goes(); window.hook = null;
+  assert.equal((await using).became, 'kept');
+  assert.deepEqual(now(), [full, full]);
+  const { refused } = await quietly(() => skins.use('ghost', next, { skin: colored(500, next), name: 'Sunset' }));
+  assert.deepEqual({ code: refused.code, text: refused.text }, full);
+  await skins.remove('bit', idOf(2));
+  assert.deepEqual(now(), [null, null]);
+});
+
 test('no room: 100 skins, one that is too big, and a host that is full: it says what is full, and the draft stays', async () => {
   const world = skinWindows();
   for (let n = 1; n <= MOST_OF['companion-skin']; n++) await world.disk.save(`my-a${String(n).padStart(11, '0')}`, file(n, `my-a${String(n).padStart(11, '0')}`), 0);
