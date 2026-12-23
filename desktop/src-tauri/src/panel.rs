@@ -371,6 +371,22 @@ impl Panel {
         !st.going
     }
 
+    /// A page hears from now on what the settings window is told, and gets what it was to show first. None for one whose
+    /// window is on its way out: that is for the next one.
+    fn attached(&self, events: Channel<PanelEvent>) -> Option<(Option<String>, Option<String>)> {
+        let mut st = self.lock();
+        if st.going {
+            return None;
+        }
+        st.events = Some(events);
+        Some((st.show.take(), st.reveal.take()))
+    }
+
+    /// Whether a new window waits for this one to be gone.
+    fn opens_again(&self) -> bool {
+        self.lock().again
+    }
+
     /// It is gone. True when it was asked for meanwhile; the new one shows what was asked for.
     fn closed(&self) -> bool {
         let mut st = self.lock();
@@ -421,8 +437,11 @@ pub fn open(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();
         if let Some(window) = handle.get_webview_window(LABEL) {
-            if handle.state::<Panel>().stays() {
+            let panel = handle.state::<Panel>();
+            if panel.stays() {
                 let _ = come_forward(&handle, &window);
+            } else if panel.opens_again() {
+                crate::take_down::at_once(&window);
             }
             return;
         }
@@ -492,16 +511,15 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let closing = app.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
-            if waits_for_page(&closing) {
-                api.prevent_close();
+            // It never goes by itself, not even with nothing to wait for: `gone` takes it down.
+            api.prevent_close();
+            if !waits_for_page(&closing) {
+                gone(&closing);
             }
         }
         if let WindowEvent::Destroyed = event {
             let again = closing.state::<Panel>().closed();
             closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
-            // macOS: the app you were in gets the keyboard back.
-            #[cfg(target_os = "macos")]
-            crate::macos::settings_closed();
             if again {
                 // From another thread, so it is built after this event and not in the middle of it.
                 let app = closing.clone();
@@ -572,9 +590,20 @@ fn go(app: &AppHandle, ticket: u64) {
         crate::tray::quit_now(app);
         return;
     }
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.destroy();
-    }
+    gone(app);
+}
+
+/// The window goes from the screen now, and is taken down (`WindowEvent::Destroyed`). From any thread.
+fn gone(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = handle.get_webview_window(LABEL) {
+            crate::take_down::take_down(window);
+            // macOS: the app you were in gets the keyboard back.
+            #[cfg(target_os = "macos")]
+            crate::macos::settings_closed();
+        }
+    });
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
@@ -662,11 +691,7 @@ pub async fn settings_attach(
     check(&window)?;
     let mut config = {
         let _still = made.hold();
-        let (show, reveal) = {
-            let mut st = panel.lock();
-            st.events = Some(events);
-            (st.show.take(), st.reveal.take())
-        };
+        let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
         PanelConfig {
             store: settings.values(),
             cast: overlays.cast(),
@@ -1009,6 +1034,19 @@ mod tests {
     }
 
     #[test]
+    fn a_page_that_comes_while_its_window_goes_takes_nothing_from_the_next_one() {
+        let (panel, nobody) = (Panel::default(), || Channel::new(|_| Ok(())));
+        assert_eq!(panel.ask_to_close(), Close::Now, "closed before its page was ready");
+        panel.lock().goes();
+        assert!(!panel.stays(), "asked for again, with a companion to show");
+        panel.lock().show = Some("bit".into());
+        assert_eq!(panel.attached(nobody()), None);
+        assert!(panel.lock().events.is_none(), "nobody waits for its answer");
+        assert!(panel.closed(), "the next one opens");
+        assert_eq!(panel.attached(nobody()), Some((Some("bit".into()), None)));
+    }
+
+    #[test]
     fn a_window_asked_for_while_it_goes_opens_again_with_what_was_asked_for() {
         // Its page answered, or there was none: either way it can't be kept any more.
         for with_page in [true, false] {
@@ -1020,9 +1058,12 @@ mod tests {
             } else {
                 assert_eq!(panel.ask_to_close(), Close::Now);
             }
+            assert!(!panel.opens_again(), "nobody waits for it to be gone");
             panel.show("bit");
             assert!(!panel.stays(), "too late");
+            assert!(panel.opens_again(), "somebody does now, so it goes at once");
             assert!(panel.closed(), "so it opens again");
+            assert!(!panel.opens_again());
             assert_eq!(panel.lock().show.as_deref(), Some("bit"));
             assert!(panel.stays(), "and the new one is a window like any other");
             assert!(!panel.closed());

@@ -77,6 +77,11 @@ export function floorStretches(lo, hi, w = 0) {
   return pieces.filter(([a, b]) => b - a >= w);
 }
 
+// Where a world found something of its own that nobody may stay over (`busy`: points { x, y }; a web page's buttons and links):
+// they pass there, but don't stand, sit or hover where one is within their body's box. (A point stands for its pixel, which
+// has to be all in the box: one that a box only begins or ends in belongs to what is beside it, too.)
+export const busyIn = box => !!current.busy?.some(q => q.x >= box.l && q.x + 1 <= box.r && q.y >= box.t && q.y + 1 <= box.b);
+
 export function discoverLedges() {
   refreshWorld();
   const list = [];
@@ -121,7 +126,7 @@ export function openAir(box, { skip = null, floor = true } = {}) {
   if (current.air === false) return false;
   const f = FLOOR.geom();
   if (box.l < Math.max(0, f.x1) || box.r > Math.min(env.W, f.x2) || box.t < (ceiling() ?? 0) || (floor && box.b > f.y)) return false;
-  return !windowList().some(w => overlaps(w, box) && !skip?.has(w.id));
+  return !windowList().some(w => overlaps(w, box) && !skip?.has(w.id)) && !busyIn(box);
 }
 const overlaps = (w, box) => w.r > box.l && w.l < box.r && w.b > box.t && w.t < box.b;
 // The occluders a box of the screen overlaps.

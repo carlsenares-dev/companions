@@ -19,8 +19,8 @@ const BUTTON_INPUTS = new Set(['button', 'submit', 'reset', 'image']);
 const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number', '']);
 const INLINE = /^(inline|ruby)/;   // display values laid out on the parent's lines
 const DEEP = 512;                  // levels of elements looked into. A page's HTML has no more (browsers stop there); a script can nest thousands, too many to walk down
-const HIDDEN = 20000;              // elements a discovery passes by because nothing of them shows (hidden ones, scripts, line breaks). A page can have more
-                                   // of these than of the others, and they cost little: they don't use up the budget of those that show
+const HIDDEN = 1 / 4;              // what an element nothing of which shows (hidden, a script, a line break) counts against the budget: it costs little,
+                                   // and a page can have more of these than of the others
 
 // ---------- colors: is this box visible against what is behind it? ----------
 function parseColor(text) {
@@ -75,7 +75,7 @@ const clear = cs => {
 // gradient shows, or a color it can't read.
 export function backgroundAt(el, doc, dom) {
   const layers = [];
-  for (let n = el, up = 0; n && up < DEEP; n = dom.parentElement(n) || dom.host(dom.getRootNode(n)), up++) {
+  for (let n = el, up = 0; n && up < DEEP; n = dom.up(n), up++) {
     const cs = dom.style(n), c = parseColor(cs.backgroundColor);
     if (MEDIA.has(dom.localName(n)) || cs.backgroundImage !== 'none' || !c) return null;
     if (c[3] > 0.04) layers.push(c);
@@ -131,28 +131,25 @@ const isShown = (el, cs, dom) => cs.display !== 'none' && dom.getAttribute(el, '
 function ownText(node, dom, left, depth = 0) {
   const type = dom.nodeType(node);
   if (type === 3) return /\S/.test(dom.nodeValue(node));
-  if (type !== 1 || depth > DEEP || SKIP.has(dom.localName(node)) || (depth && --left.most < 0) || isControl(node, dom) || isEditor(node, dom)) return false;
-  if (dom.getAttribute(node, 'aria-hidden') === 'true') return false;
-  const cs = dom.style(node);
-  if (cs.display !== 'inline' || cs.visibility !== 'visible') return false;
-  for (let n = dom.firstChild(node); n; n = dom.nextSibling(n)) if (ownText(n, dom, left, depth + 1)) return true;
+  if (type !== 1 || depth > DEEP) return false;
+  const cs = SKIP.has(dom.localName(node)) || dom.getAttribute(node, 'aria-hidden') === 'true' ? null : dom.style(node), inline = cs?.display === 'inline' && cs.visibility === 'visible';
+  if ((depth && (left.most -= inline ? 1 : HIDDEN) < 0) || !inline || isControl(node, dom) || isEditor(node, dom)) return false;
+  for (let n = dom.firstChild(node); n && left.most >= 0; n = dom.nextSibling(n)) if (ownText(n, dom, left, depth + 1)) return true;
   return false;
 }
 
 // Runs of the block's own inline children, split by block children: [first, last] node pairs. No more than `most` elements
-// that show and `hidden` others are looked at (a list can have tens of thousands); `cut` on the runs: there is more, so
-// where the last one ends isn't known. The others go into `unseen`, so that nobody has to read their style again.
-export function textRuns(el, dom, most = Infinity, hidden = HIDDEN, unseen = null) {
-  const runs = [], left = { most, hidden };
+// are looked at (a list can have tens of thousands), those nothing of which shows counted as HIDDEN; `cut` on the runs:
+// there is more, so where the last one ends isn't known.
+export function textRuns(el, dom, most = Infinity) {
+  const runs = [], left = { most };
   let first = null, last = null, text = false;
   const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
   for (let node = dom.firstChild(el); node; node = dom.nextSibling(node)) {
     const type = dom.nodeType(node);
     if (type === 1) {
-      if (SKIP.has(dom.localName(node))) continue;
-      const cs = dom.style(node), { display } = cs, shown = isShown(node, cs, dom);
-      if (!shown) unseen?.add(node);
-      if (--left[shown ? 'most' : 'hidden'] < 0) { runs.cut = true; break; }
+      const cs = SKIP.has(dom.localName(node)) ? null : dom.style(node), display = cs?.display ?? 'none';
+      if ((left.most -= cs && isShown(node, cs, dom) ? 1 : HIDDEN) < 0) { runs.cut = true; break; }
       if (display === 'none') continue;
       if (!INLINE.test(display) && display !== 'contents') { close(); continue; }
     } else if (type !== 3) continue;
@@ -174,9 +171,10 @@ function* renderedChildren(el, dom) {
 // ---------- the walk ----------
 // band: { top, bottom } in client coordinates; whole subtrees outside it are skipped.
 export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, view }) {
-  const owners = [], blocks = [], items = [], shadowRoots = new Set(), unseen = new Set();
-  let visited = 1, passed = 0, truncated = false;   // elements looked into, against the budget, and those passed by because nothing of them shows
+  const owners = [], blocks = [], items = [], shadowRoots = new Set();
+  let visited = 1;                                 // elements looked at, against the budget (those nothing of which shows: HIDDEN)
   const html = dom.documentElement(doc), body = root === doc ? dom.body(doc) || html : root;
+  const page = dom.style(html).overflowY === 'visible' ? body : html;   // what the window scrolls: a body on an <html> that scrolls or clips by itself is a box like others
   const vw = view.width, vh = view.height;
 
   function addItem(rec) { rec.index = items.length; items.push(rec); return rec; }
@@ -206,8 +204,8 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
   }
 
   // Whether what an element above the band holds comes down to it, past its own box: all of a page does with body { height: 100% }.
-  // (What clips its inside doesn't let it; what the body says of that is about the window.)
-  const reaches = (el, cs, rect) => (el === body || cs.overflowY === 'visible') && rect.top + dom.scrollHeight(el) >= band.top;
+  // (What clips its inside doesn't let it.)
+  const reaches = (el, cs, rect) => (el === page || cs.overflowY === 'visible') && rect.top + dom.scrollHeight(el) >= band.top;
 
   function visit(el, cs, c, depth) {
     if (depth > DEEP) return;
@@ -255,7 +253,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
     const role = roleOf(el, dom);
     if (role === 'search' || name === 'search') next.inSearch = true;
     const clips = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || /paint|strict|content/.test(cs.contain);
-    if (clips && el !== body && el !== html) {
+    if (clips && el !== page && el !== html) {
       if (rect.width <= 2 || rect.height <= 2) return;                  // visually hidden text (sr-only)
       // Its inside is cut to its box; only a box that scrolls moves its inside on its own.
       next = { ...next, clips: [...next.clips, el], ctx: /auto|scroll|overlay/.test(cs.overflowX + cs.overflowY) ? el : next.ctx };
@@ -269,7 +267,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
     let owner = null;
     if (box) {
       const area = rect.width * rect.height, background = !hint && c.layer === 0 && (rect.height > 0.6 * vh || area > 0.4 * vw * vh);
-      owner = addOwner(el, 'box', c, rect, { background, edge: { weight: hint ? 3 : background ? 1 : 2 }, radius: radiusOf(cs, rect) });
+      owner = addOwner(el, 'box', c, rect, { background, hint, edge: { weight: hint ? 3 : background ? 1 : 2 }, radius: radiusOf(cs, rect) });
     } else if (group) {
       owner = addOwner(el, 'group', c, rect);
     }
@@ -282,7 +280,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
     if (name === 'pre') next.code = true;                              // code is read line by line: no seats in it
     // Text: a block with lines of its own.
     if (shown && !next.code && !INLINE.test(cs.display) && cs.display !== 'contents') {
-      const runs = textRuns(el, dom, budget - visited, HIDDEN - passed, unseen);
+      const runs = textRuns(el, dom, budget - visited);
       if (runs.length) addBlock(el, cs, next, rect, runs, false);
     }
     // A nav bar or toolbar without a box: companions stand on its row of links.
@@ -294,11 +292,10 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
     if (shadow) shadowRoots.add(shadow);
     for (const child of renderedChildren(el, dom)) {
       if (dom.nodeType(child) !== 1) continue;
-      const ccs = unseen.has(child) || SKIP.has(dom.localName(child)) || exclude.has(child) ? null : dom.style(child), shown = ccs && isShown(child, ccs, dom);
-      if (shown ? ++visited > budget : ++passed > HIDDEN) truncated = true;
-      if (truncated) return;
+      const ccs = SKIP.has(dom.localName(child)) || exclude.has(child) ? null : dom.style(child), shown = ccs && isShown(child, ccs, dom);
+      if ((visited += shown ? 1 : HIDDEN) > budget) return;
       if (shown) visit(child, ccs, next, depth + 1);
-      if (truncated) return;
+      if (visited > budget) return;
     }
   }
 
@@ -316,7 +313,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
   if (rootCs.display !== 'none') visit(body, rootCs, start, 0);
   overlays(owners, items);
   stack(owners);
-  return { owners, blocks, items, shadowRoots, truncated, visited };
+  return { owners, blocks, items, shadowRoots, truncated: visited > budget, visited };
 }
 
 // Rounded corners: companions keep off the curve.

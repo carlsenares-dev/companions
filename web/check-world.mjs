@@ -450,13 +450,13 @@ async function timing(cdp, base) {
       const markCost = (performance.now() - t0) / 2000;
       for (let i = 0; i < 60; i++) {
         scrollBy(0, i < 30 ? 120 : -120); await frame();
-        const found = w.stats(); candidates = Math.max(candidates, found.owners + found.blocks);
+        const found = w.stats(); candidates = Math.max(candidates, found.owners.length + found.blocks.length);
         t0 = performance.now();
         for (let k = 0; k < 200; k++) { document.dispatchEvent(mark); w.snapshot(); }
         per.push((performance.now() - t0) / 200 - markCost);
       }
       per.sort((a, b) => a - b);
-      const snap = w.snapshot(), stats = w.stats();
+      const snap = w.snapshot(), stats = { ms: w.stats().ms };
       // A poem of 3,000 lines ahead of it all: a frame somewhere in it, and the one after a discovery, when all of it is measured.
       const poem = document.createElement('p'), median = list => list.sort((a, b) => a - b)[list.length >> 1], lines = [], measured = [];
       for (let i = 0; i < 3000; i++) poem.append(`Line ${i} of it`, document.createElement('br'));

@@ -182,8 +182,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
-  one of its squares larger than what shows and 4 pixels more (Clicks, below). `frame` supplies animation
-  time. `destroy` fires once.
+  one of its squares larger than what shows and 4 pixels more (Clicks, below). `draw` comes in each frame when
+  everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
@@ -229,6 +229,8 @@ Known limits:
 - A group's script that goes on after a promise from outside (not a wait on a run token) can still change
   a pose after its group has ended.
 - A wider replacement stays on an edge that is now too short for it until it moves.
+- The drawn arms and legs of a companion that is gone, or has another look now, stay in memory until newer ones push them out
+  (at most 300 small pictures for the page: `limbPicture` in `engine/companion.js`).
 
 `node --test tools/made-designs.test.mjs` checks this section in Node.
 
@@ -513,6 +515,20 @@ around, sit, nap, pull out a bed or the deck chair, or throw a party there; one 
 nowhere else to go either (a page under a dialog), a companion fades out where it is and fades back
 in at the first spot that turns up.
 
+A world that finds something of its own that nobody may stay over gives `busy: [{ x, y }, ...]`: points on
+the screen (the website: where a control of the page takes the click), each standing for its whole pixel.
+Companions pass there, but choose no place and no open air where such a point would be within their body,
+and one that rests where one turns up moves on after a moment (`restless` and `moveOn` in `engine/acts.js`),
+also out of something it does by itself; a nap, a Show me and what it does with others go on. Its body is
+one box for all of that (`bodyAt` in `engine/companion.js`): the same at a place whatever it does there,
+as wide and as high as it is drawn while it just stands, with its own hat, and with its legs under the
+edge only while it sits. What it is drawn with for a while (a stretch, a nightcap, an arm up)
+is not part of it, so nothing it does by itself can make it leave; a host that minds what is under those
+too asks about the box it is drawn in (`restBox`; the website gives its clicks up there). `boxesAhead`
+is what to look under before a companion is there: its body where it is going, and under the edge where
+it may sit down, so that it walks on or stays standing instead of settling and leaving. Where such a
+point is known right under an edge, one only stands on that edge, for as long as it is known.
+
 A world can also offer undersides, where a companion hangs by its feet (a bat roosting):
 `undersides: [{ id, ownerId, x1, x2, y, room, scale }]`, such as a window's bottom edge or under a
 title bar. `y` is the edge it hangs from, `room` the free height below it, `scale` as on a surface.
@@ -764,6 +780,8 @@ from the engine, as an ability does. What it returns is called in this order:
 - `level()`: what the next frame needs, for a host that paces its frames (`runtime.inspect.weatherLevel()` asks for it):
   `'still'`, `'drift'` (it moves slowly all the time, as falling snow does: the desktop draws it 15 times a second),
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
+- `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
+  the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 

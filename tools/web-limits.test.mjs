@@ -27,25 +27,31 @@ test('of a list with tens of thousands of entries no more is read than the budge
   }
 });
 
-test('what is hidden, or nothing to see by itself, does not use up the budget: all that shows after it is found', () => {
+test('what is hidden, or nothing to see by itself, uses up little of the budget: all that shows after it is found', () => {
   const kinds = { 'display: none': i => hidden(i), 'aria-hidden': i => make('b', 'Row ' + i).set('aria-hidden', 'true'), 'line breaks': () => make('br'), scripts: () => make('script', '{}'),
     'see-through': i => Object.assign(make('div', 'Row ' + i), { css: { opacity: '0' } }), 'left out by the page': i => make('div', 'Row ' + i).set('data-companions-ignore', '') };
   for (const [kind, one] of Object.entries(kinds)) {
     const { scan } = discover(make('p', 'Before ', ...many(6000, one), 'and after'), make('div', ...many(6000, one), 'Own words'), ...many(300, i => make('p', 'Line ' + i)), make('button', 'Send'));
-    assert.ok(!scan.truncated && scan.visited === 304, `${kind}: ${scan.visited} elements`);
+    assert.ok(!scan.truncated && scan.visited === 304 + 12000 / 4, `${kind}: ${scan.visited} elements`);
     assert.deepEqual([scan.blocks.length, scan.owners.filter(o => o.type === 'control').length], [302, 1], kind);
     assert.ok(scan.blocks.every(b => !b.runs.cut), `${kind}: no text is cut off`);
   }
 });
 
-test('nor do line breaks inside a part of a text', () => {
-  const { scan } = discover(make('p', make('span', ...many(6000, () => make('br')), 'words')), make('p', 'After'));
-  assert.ok(!scan.truncated && scan.visited === 4 && scan.blocks.length === 2, `${scan.visited} elements, ${scan.blocks.length} blocks`);
+test('so do line breaks and hidden parts inside a part of a text, and no more of them are read than the budget allows', () => {
+  for (const one of [() => make('br'), () => make('b', 'x').set('aria-hidden', 'true')]) {
+    const { scan } = discover(make('p', make('span', ...many(6000, one), 'words')), make('p', 'After'));
+    assert.ok(!scan.truncated && scan.visited === 4 + 6000 / 4 && scan.blocks.length === 2, `${scan.visited} elements, ${scan.blocks.length} blocks`);
+  }
+  const p = make('p', make('span', ...many(30000, () => make('br')), 'words')), dom = reading(pageOf(p));
+  let read = 0;
+  textRuns(p, { ...dom, localName: n => { read++; return dom.localName(n); } }, 5000);
+  assert.ok(read < 20100, `${read} names read`);
 });
 
-test('hidden elements have a limit of their own', () => {
+test('hidden elements have a limit too', () => {
   const { scan, styles } = discover(make('p', 'Before'), make('div', ...many(30000, i => hidden(i))), make('p', 'After'));
-  assert.ok(scan.truncated && scan.blocks.length === 1 && styles < 20100, `${scan.blocks.length} blocks, ${styles} styles read`);
+  assert.ok(scan.truncated && scan.blocks.length === 1 && styles < 40100, `${scan.blocks.length} blocks, ${styles} styles read`);
 });
 
 test('a page within the budget is found whole, a long line of its words too', () => {

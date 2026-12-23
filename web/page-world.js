@@ -6,7 +6,6 @@
 //   const world = createPageWorld({ root: document, exclude: [overlayHost] });
 //   world.snapshot();          // { viewport: { width, height, dpr }, surfaces, occluders, floor }
 //   world.subscribe(changed);  // changed() when the page changed; returns unsubscribe
-//   world.clearFloor();        // [[x1, x2], ...]: where on the floor no content passes under (also floor.rest)
 //   world.colorAt(x, y);       // '#RRGGBB': the page's background behind that point (null: an image, a gradient)
 //   world.destroy();           // removes every observer and listener it added, and its probe element
 //
@@ -30,9 +29,9 @@ import { scanPage, textRuns, seeThrough, backgroundAt } from './page-scan.js';
 import { redrawn } from './redraw.js';
 import { reading } from './dom.js';
 import { createInk } from './ink.js';
+import { createUnder, CONTROL, STEP, TALL_BODY } from './under.js';
 
 const MIN_BODY = 7;           // room above a spot for the smallest companion, in its pixels (Clawd)
-const TALL_BODY = 16;         // ...and for a tall one (most are 9 to 16 rows), against the screen's top and fixed bars
 const ROOM_CAP = 40;          // room is measured up to this, in companion pixels
 const LEGS = 3;               // legs dangling below a line end
 const SEAT = 48;              // a line end's seat, in companion pixels: the widest companion (Krampus) needs 34
@@ -48,10 +47,10 @@ const SAME_FRAME = 4;         // ms: snapshots this close together share their g
 const STAY_COVERED = 800;     // ms a ridden spot stays covered after something was last on top of it (a dialog fading in or out)
 const HIT_EVERY = 100, HIT_BATCH = 6;
 const FLOOR_WEIGHT = 0.3;     // the floor's weight (the engine's default is 1.2): it lies over the page's content
-const CONTENT = new Set(['control', 'search', 'media']);   // owners that clearFloor() keeps free (with text)
+const CONTENT = new Set(['control', 'search', 'media']);   // owners the floor's rest keeps free (with text)
 const EMPTY = Object.freeze({ viewport: { width: 0, height: 0, dpr: 1 }, surfaces: [], occluders: [] });
 
-export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null } = {}) {
+export function createPageWorld({ root = document, exclude = [], maxSurfaces = 200, budget = 5000, riders = null, resting = () => [] } = {}) {
   const doc = root.nodeType === 9 ? root : root.ownerDocument, win = doc.defaultView;
   const excluded = new Set(exclude.filter(Boolean));
   const ids = new WeakMap();
@@ -68,8 +67,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   const lineCache = new WeakMap();
   const dom = reading(doc);              // how the page's nodes are read: a form's fields can hide its own properties (dom.js)
   const ink = createInk(doc, dom);
+  const chosen = new Set();              // ids of the elements the page's author chose for the start (startIds())
+  let hinted = new Set();                // and of those that have data-companions-surface now
   const tracked = new Map();  // occupied spots keep their element even when discovery moves on
   const covered = new Map();  // this frame's spots left out only because something is on top of them
+  const under = createUnder(doc, dom, node => ours(node), now);   // what a click would go to, asked of the browser
   let content = 0, scannedContent = 0;   // counts the page's changes; the count at the last discovery
   let changes = [], waiting = 0;         // what the page changed since anybody last looked (MutationRecords), and how much that is
   const events = new AbortController(), on = (target, type, fn, options = {}) => target?.addEventListener(type, fn, { ...options, signal: events.signal });
@@ -382,6 +384,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     const innerTop = o => (o.inner ??= (() => { const cs = dom.style(o.el); return (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0); })());
 
     // Tops of boxes, images, buttons and search fields, and the insides of round search bars.
+    hinted = new Set(scan.owners.filter(o => o.hint).map(o => o.id));
     for (const o of scan.owners) {
       if (!o.vis || !o.edge) continue;
       const r = o.now;
@@ -389,8 +392,8 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       const inset = Math.max(3, o.radius || 0), s = S;
       const span = free(o, r.left + inset, r.right - inset, r.top, s, 0, c => related(o, c));
       // Legs hanging over the edge would cover what starts just inside it (a button's label or icon
-      // under a thin padding, a field): there they only stand.
-      const tight = span && (o.type === 'search' || (o.type !== 'media' && innerTop(o) < LEGS * s)
+      // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.
+      const tight = span && ((o.type !== 'media' && innerTop(o) < LEGS * s) || (o.linked ??= !!dom.closest(o.el, CONTROL))
         || cuts.some(c => c.item !== o.index && related(o, c) && c.t < r.top + LEGS * s && c.b > r.top && c.l < span.b && c.r > span.a));
       if (span) add(o, o, { id: `${o.id}:top`, kind: 'edge', weight: o.edge.weight, x1: span.a, x2: span.b, y: r.top, room: span.room, ...(tight && { sit: false }) },
         (span.a + span.b) / 2, r.top + 2);
@@ -500,8 +503,12 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     for (const c of cuts) { occluders.push({ id: c.id, z: c.z, l: c.l, t: c.t, r: c.r, b: c.b }); zOf.delete(c.id); }
     // Owners without a box of their own (a group of text, a page-sized background) still need their z.
     for (const [id, z] of zOf) occluders.push({ id, z, l: 0, t: 0, r: 0, b: 0 });
+    const busy = under.frame(t, t - lastScroll > 150 && [scrollEpoch, scans, floor.y] + '', floor, resting().filter(asked), surfaces.filter(asked), S);
+    // (As high as the tallest stands with a hat on, twice a tall body: under that nobody is sent to the floor for a bed,
+    // a chair or a party, to leave again.)
+    for (const { x, y } of busy) if (y > floor.y - 2 * TALL_BODY * S) floor.rest = without(floor.rest, x - STEP, x + STEP);
     // While a modal dialog is open the page under it is dimmed and out of use: no flying around over it.
-    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, air: !scan.modal };
+    return { viewport: { width: view.width, height: view.height, dpr: view.dpr }, surfaces, occluders, floor, busy, air: !scan.modal };
 
     // The bottom of what is visible, above the phone's safe area and the keyboard, and inside the
     // side safe areas; a fixed bar along the bottom is the floor itself. The floor lies over the page,
@@ -517,7 +524,7 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
         if (v.r - v.l >= 0.7 * width) y = Math.min(y, v.t);
       }
       const floor = { x1: view.l + inset.left, x2: view.r - inset.right, y, weight: FLOOR_WEIGHT };
-      floor.rest = clearOf(floor, S);
+      floor.rest = clearOf(floor);
       return floor;
     }
   }
@@ -536,10 +543,10 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   // What passes under the floor only changes sideways, so this holds until the next discovery (or a
   // resize, or another floor or scale).
   let clear = null;
-  function clearOf(floor, scale) {
-    const key = `${scans}|${content}|${scale}|${floor.x1}|${floor.x2}|${floor.y}`;
+  function clearOf(floor) {
+    const key = `${scans}|${content}|${env.S}|${floor.x1}|${floor.x2}|${floor.y}`;
     if (clear?.key === key) return clear.pieces;
-    const top = floor.y - TALL_BODY * scale;
+    const top = floor.y - TALL_BODY * env.S;
     let pieces = [[floor.x1, floor.x2]];
     const cut = q => { if (q.r > q.l && (!q.fixed || (q.b > top && q.t < floor.y))) pieces = without(pieces, q.l, q.r); };
     for (const item of scan.items) {
@@ -575,6 +582,10 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     if (!b.nav && content === scannedContent) lineCache.set(b.el, { lines: b.lines, measured: b.measured, ink: b.ink, content });
   }
 
+  // Whether a control matters to one on this spot ({ id, kind }): where the page's author wants one, and inside a search
+  // field, it may be over one, and nobody asks.
+  function asked({ id, kind }) { const owner = id.split(':')[0]; return kind !== 'pill' && !chosen.has(owner) && !hinted.has(owner); }
+
   function snapshot() {
     if (destroyed) return EMPTY;
     catchUp();
@@ -600,10 +611,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
   }
 
   const world = {
-    snapshot,
+    snapshot, asked,
     subscribe(changed) {
       if (destroyed || typeof changed !== 'function') return () => {};
       subscribers.add(changed);
+      under.back();                                            // (after a pause)
       schedule();
       return () => { subscribers.delete(changed); };
     },
@@ -618,18 +630,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
       tracked.clear(); covered.clear(); changes = [];
       scan = null; cache = null;
     },
-    // The stretches of the floor that no page content passes over while the page scrolls (its side
-    // margins), as [x1, x2] pairs in client pixels: where companions may stay on the floor without
-    // covering anything (the snapshot's floor.rest, for this scale).
-    clearFloor(scale = env.S) {
-      if (destroyed) return [];
-      return clearOf(snapshot().floor, scale).map(p => [...p]);
-    },
     // The color behind a point of the page (runtime/README.md, colorAt): the background of what is
     // topmost there (never the companions' own overlay), else of what holds it, down to the page's.
     colorAt(x, y) {
       if (destroyed) return null;
-      const top = doc.elementsFromPoint(x, y).find(el => !ours(el));
+      const top = under.topAt(x, y);
       return top ? backgroundAt(top, doc, dom) : null;
     },
     // The id this world gives an element: its owner id, and the prefix of its surfaces' ids
@@ -642,10 +647,11 @@ export function createPageWorld({ root = document, exclude = [], maxSurfaces = 2
     startIds(el) {
       if (!scan) rescan(); else catchUp();
       const id = idOf(el);
+      chosen.add(id);
       return scan.blocks.some(b => b.el === el && b.heading) ? [id + ':h', id + ':top'] : [id + ':top', id + ':h'];
     },
-    // Discovery numbers for checks and debugging.
-    stats: () => (scan ? { scans, roots: watchedRoots.size, waiting, owners: scan.owners.length, blocks: scan.blocks.length, visited: scan.visited, truncated: scan.truncated, ms: scan.ms } : null),
+    // The last discovery and some numbers, for checks and debugging.
+    stats: () => scan && { ...scan, scans, roots: watchedRoots.size, waiting },
   };
   try { watchPage(); } catch (e) { world.destroy(); throw e; }   // (what it watches already is let go again)
   return world;

@@ -23,6 +23,7 @@ import { createMotion, createPacer, RATES } from './pacing.js';
 import { createOffer, SAY_FOR } from './offer.js';
 import { languages } from './languages.js';
 import { createReporter, looksOf } from './whereabouts.js';
+import { createTiming } from './timing.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 const canvas = document.getElementById('stage');
@@ -40,6 +41,9 @@ const debug = config.debug.log ? entry => invoke('debug_log', { entry }).catch((
 const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
+// For measurements what every frame costs is timed, and nothing is logged as often as a frame comes (timing.js).
+const timing = debug && config.debug.measure ? createTiming() : null;
+if (config.world) timing?.startsWithWorld();
 debug?.({ kind: 'page', width: innerWidth, height: innerHeight, dpr: devicePixelRatio, config: { ...config, world: undefined } });
 
 // The host makes this page's CSS pixels the monitor's device pixels (its webview draws at scale
@@ -99,8 +103,8 @@ function hostInput(browser) {
           if (grabbedPointer === e.pointerId) grabbedPointer = null;
           if (!grabbed.size) { inHand = null; capture(false); }
         }
-        if (e.type === 'move') moves.browser++;
-        if (debug && ['move', 'down', 'up', 'cancel'].includes(e.type)) {
+        if (e.type === 'move') { moves.browser++; timing?.pointerCame(e.x, e.y); }
+        if (debug && !timing && ['move', 'down', 'up', 'cancel'].includes(e.type)) {
           debug({ kind: 'pointer', type: e.type, x: e.x, y: e.y, pointerId: e.pointerId, hit: e.type === 'down' ? Boolean(hit) : undefined });
         }
         return hit;
@@ -137,13 +141,14 @@ let runtime = null, drawnAt = 0;   // (drawnAt: the runtime's time of the last f
 const motion = createMotion({
   inspect: { get cast() { return runtime?.inspect.cast ?? []; }, get props() { return runtime?.inspect.props ?? []; } },
   effects,
-  weather: () => runtime.inspect.weatherLevel(),
+  weather: () => { const asked = runtime.inspect.weatherLevel(); return timing ? timing.weatherAsked(asked) : asked; },
   clock: clockNow,
   driftMs: () => 1000 / RATES[pacer.mode].drift,
   drawnAt: () => drawnAt,
   nextStep,
 });
-const pacer = createPacer({ level: () => (runtime ? motion() : 'active'), due: () => motion.due(),
+const level = timing ? timing.timed('pacing', motion) : motion;
+const pacer = createPacer({ level: () => (runtime ? level() : 'active'), due: () => motion.due(),
   mode: config.power, cap: config.debug.fps || Infinity, onError: report });
 // Pointer input on a companion (a grab, a drag) gets the fast rate at once and for a moment.
 const GRAB_BOOST = 800;
@@ -173,7 +178,7 @@ runtime = await createRuntime({
   load: (ids, { moves }) => loadDesigns(ids, { abilities: moves }),
   storage: store.storage,
   input: hostInput(createBrowserInput({ target: canvas })),
-  clock: pacer,
+  clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
   weather: () => import('../engine/weather/index.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
@@ -370,13 +375,13 @@ async function hostEvent(event) {
       update();
       break;
     case 'resume': paused = false; update(); break;
-    case 'world': setWorld(event.world); break;
+    case 'world': timing?.worldCame(); setWorld(event.world); break;
     case 'idle':
       idleMs = event.ms;
       feed?.({ type: 'idle', ms: event.ms });
       if (event.active) feed?.({ type: 'key' });   // a key or a click somewhere: sleepers wake
       break;
-    case 'pointer': moves.native++; feed?.({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
+    case 'pointer': moves.native++; timing?.pointerCame(event.x, event.y); feed?.({ type: 'move', x: event.x, y: event.y, pointerId: NATIVE, pressed: Boolean(event.pressed) }); cursorAt(event.x, event.y); break;
     case 'pointerOut': feed?.({ type: 'out', pointerId: NATIVE }); break;   // the cursor went to another monitor
     case 'pointerUp': inHand = null; feed?.({ type: 'up', x: event.x, y: event.y, pointerId: NATIVE }); break;
     case 'wander': wander(event.id, event.side, event.stay).catch(report); break;
@@ -402,7 +407,9 @@ async function hostEvent(event) {
   if (debug && event.type !== 'pointer' && event.type !== 'idle' && event.type !== 'world') debug({ kind: 'host', event: event.type, id: event.id, key: event.key });
 }
 
+if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
 runtime.on('hitRegions', sendRegions);
+if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves/releases in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing and the
 // world never wait for a design.
@@ -417,7 +424,7 @@ if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
     view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }),
     about: ({ design }) => (isMadeId(design.id) ? { name: design.name, looks: looksOf(design, writeMade) } : null) });
-  runtime.on('frame', () => reporter.frame(performance.now()));
+  if (!timing) runtime.on('frame', () => reporter.frame(performance.now()));
   setInterval(() => reporter.beat(performance.now()), 1000);
 }
 // The debug log counts the cursor's moves every 2 s: the host's (while the overlay ignores the
@@ -433,6 +440,15 @@ if (debug) {
     seen = { ...now };
     if (Object.values(frames).some(n => n > 0)) debug({ kind: 'frames', mode: pacer.mode, ms: 10000, ...frames, why: motion.reasons() });
   }, 10000);
+}
+if (timing) {
+  setInterval(() => debug({ kind: 'timing', ...timing.take(), snow: runtime.inspect.weatherCounts() }), 2000);
+  // Once each of those it began with has been drawn.
+  const waiting = new Set(config.companions);
+  const off = runtime.on('frame', () => {
+    for (const me of runtime.inspect.cast) if (me.alpha > 0 && me.bbox) waiting.delete(me.design.id);
+    if (!waiting.size) { off(); debug({ kind: 'everyone' }); }
+  });
 }
 for (const event of early.splice(0)) onHostEvent(event);
 update();

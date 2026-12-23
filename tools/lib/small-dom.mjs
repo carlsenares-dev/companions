@@ -30,6 +30,7 @@ export class Node {
   }
   get shadowRoot() { return this.#shadow; }
   get host() { if (!this.#host) throw new TypeError('Illegal invocation'); return this.#host; }
+  get assignedSlot() { return null; }
   get parentElement() { return this.#parent?.#type === 1 ? this.#parent : null; }
   get textContent() { return this.#type === 3 ? this.#data : this.#kids.map(n => n.textContent).join(''); }
   get isContentEditable() { return false; }

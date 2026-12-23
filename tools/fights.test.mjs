@@ -9,7 +9,7 @@ import { loadAbilities } from './lib/idle-recording.mjs';   // (it also stands i
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, wait, Cancelled } = await import('../engine/core.js');
-const { useClock } = await import('../engine/clock.js');
+const { useClock, clockNow } = await import('../engine/clock.js');
 const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, handPoint, cast } = await import('../engine/companion.js');
 const { initWorld, FLOOR } = await import('../engine/world.js');
 const { arrive } = await import('../engine/travel.js');
@@ -18,6 +18,7 @@ const { toLab } = await import('../engine/color.js');
 const { ability } = await import('../engine/abilities.js');
 const { makePest, BUG_LOOKS, GLITCH_SCHEMES } = await import('../engine/pests.js');
 const fights = await import('../engine/fights.js');
+const { duelOn } = await import('../engine/duel.js');
 const fx = await import('../engine/particles.js');
 
 const read = async path => JSON.parse(await readFile(new URL(`../companions/${path}`, import.meta.url)));
@@ -184,4 +185,19 @@ test('one that is knocked flying in a duel is hit once, not again as it comes do
     const blows = await blowsOf(id);
     assert.ok(blows.length > 0 && blows.every(n => n === 1), `${id}: its attacks that hit land ${blows.join(', ') || 'no'} blows`);
   }
+});
+
+test('a duel that is out of time is over for both, also when a blow still under way lands after one of them has stopped', async () => {
+  let late = null, stopped = 0;
+  await play(['ares', 'duck'], [90, 115], ([a, b]) => fights.duel(a, b, { hits: [7, 3], ledges: () => [FLOOR] }), t => {
+    const D = duelOn();
+    if (!D || D.endAt === Infinity) return;
+    const [ares, duck] = D.fighters.map(me => D.f.get(me));
+    // Its time runs out in the middle of the duck's attack, and neither is losing.
+    if (duck.attack && D.endAt > clockNow()) { D.endAt = clockNow(); ares.hp = 7; duck.hp = 3; }
+    if (D.endAt > clockNow() || late !== null) return;
+    stopped = !ares.act && duck.attack ? stopped + 1 : 0;
+    if (stopped === 3) { late = t; ares.hp = 2; }           // (with so few left it would be losing, and has its ultra to come)
+  });
+  assert.ok(late !== null, 'the one stopped while the other was still at it');
 });

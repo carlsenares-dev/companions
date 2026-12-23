@@ -540,7 +540,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
       if (!own) throw new NotTested('it did not open');
       if (onSettings && notOn(here(ONE), own)) await go(ONE, own);
       const on = PLAYERS.filter(id => here(id)?.owner === own);
-      await ask('the settings window closes', { do: 'closeSettings' }, at => app.log.find(e => e.kind === 'panel' && e.closed, at), 5000);
+      await ask('the settings window closes', { do: 'closeSettings' }, at => app.log.find(e => e.kind === 'panel' && e.closed, at), 10000);
       await until('the settings window closed', () => (inWorld(own) ? "it is still in the app's world" : null), 5000);
       if (!onSettings || !on.length) throw new NotTested('it closes, but nobody stood on it');
       await fall(on, own);
@@ -657,12 +657,14 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
     };
     const thereNow = at => drawnAt(app.log.last('regions', e => e.overlay === label()), at);
 
-    // The pointer is at a place now. (Whether a program may move it is up to the system, so that's no failure of the app.)
+    // The pointer is at a place now. (Whether a program may move it and press its button is up to the system, so that's no
+    // failure of the app. It is asked every time, as the pointer can be at the place without having been moved there.)
     async function isAt(to) {
       for (const end = now() + 2000; ; await sleep(50)) {
         const is = await windows.pointer();
+        if (is.why) throw new NotTested(is.why);
         if (Math.abs(is.x - to.x) <= 1 && Math.abs(is.y - to.y) <= 1) return;
-        if (now() > end) throw new NotTested(`the pointer was put at ${say(to)} but is at ${say(is)}${is.why ? `: ${is.why}` : ''}`);
+        if (now() > end) throw new NotTested(`the pointer was put at ${say(to)} but is at ${say(is)}`);
       }
     }
     // There at once, or on a way as a hand takes it.
@@ -674,16 +676,22 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
       await windows.point(to);
       await isAt(to);
     }
+    // No other window is in front of the test's at that place: it would get the click, and the app has nothing to do with it.
+    async function isClear(at) {
+      const over = await windows.over(behind, at, app.pid);
+      if (over) throw new NotTested(`at ${say(at)} the test's window is not in front: ${over}`);
+    }
     const button = async down => { pressing = down; await windows.button(down); };
     // Goes to a place and presses the button there. What comes back is for after it was let go: it waits until somebody has
     // got the click (`dragged`: was picked up) and says who. `window` is how often the button went down and up on the test's
-    // window, `ids`, `clicked` and `lost` are as in log.mjs pressedIn(), `who` is all of them in words, and `text` has the
-    // place and what is there by the log too.
+    // window, `ids`, `clicked` and `lost` are as in log.mjs pressedIn(), `who` is all of them in words, `there` who is at that
+    // place by the log, and `text` has all of it.
     async function press(at) {
       await point(at);
       await sleep(300);                      // (as a hand does; the app looks 125 times a second where the pointer is)
+      await isClear(at);
       app.log.read();
-      const there = thereNow(at).text, had = await windows.clicks(behind), from = app.log.read();
+      const there = thereNow(at), had = await windows.clicks(behind), from = app.log.read();
       await button(true);
       await sleep(100);
       const sofar = async () => {
@@ -696,8 +704,9 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
         for (const end = now() + 5000; !over(await sofar()) && now() < end;) await sleep(50);
         await sleep(1000);                   // (and whoever else gets it)
         const got = await sofar(), { window: { down, up }, ids, lost } = got;
+        if (!down && !up && !ids.length && !lost) await isClear(at);
         const who = [down || up ? `the window behind (${down} down, ${up} up)` : null, ...ids, lost ? "the app's window, which had nobody there" : null].filter(Boolean);
-        return { ...got, who, text: `at ${say(at)}, where ${there}, it went to ${who.join(' and ') || 'nobody'}` };
+        return { ...got, who, there: there.ids, text: `at ${say(at)}, where ${there.text}, it went to ${who.join(' and ') || 'nobody'}` };
       };
     }
     async function click(at) {
@@ -705,15 +714,34 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
       await button(false);
       return got();
     }
+    // Whether one alone got all of a click, down and up: that companion, or the window behind (null).
+    const went = (got, id) => got.who.length === 1 && (id ? got.clicked[0] === id : got.window.down === 1 && got.window.up === 1);
+    // Clicks at places on Corners, one after the other, and all of them have to go to `id`, as in went(). What can't be
+    // tested at one of them is told only when nothing is wrong at the others.
+    async function clicksAt(places, id) {
+      const right = [], wrong = [], open = [];
+      for (const place of places) {
+        // (It hops when it was clicked.)
+        await until('it rests', () => notResting(here(CORNERS.id), where()) || (here(CORNERS.id).idle ? null : 'it still hops'), 10000);
+        try {
+          const got = await click(placeOn(CORNERS, place));
+          (went(got, id) ? right : wrong).push(got.text);
+        } catch (e) { if (!(e instanceof NotTested)) throw e; open.push(e.message); }
+      }
+      if (wrong.length) throw new Error(wrong.join('; '));
+      if (open.length) throw new NotTested([...new Set(open)].join('; '));
+      return `${right[0]}, and so at ${right.length - 1} more places`;
+    }
 
     try {
       if (!await check('two companions somebody made rest in front of an ordinary window', async () => {
         for (const id of MADE) await home(id);
-        // (Next to the ribbons there is room for the pointer, with nothing of the other one there.)
-        const room = () => { const { x, size } = here(RIBBONS.id); return x > 35 * size && Math.abs(x - here(CORNERS.id).x) > 60 * size; };
-        for (let times = 1; !room(); times++) {
+        // (Next to each there is room for the pointer, with nothing of the other one there. Whoever has none goes elsewhere.)
+        const beside = id => { const { x, size } = here(id); return x > 35 * size && x < where().width - 35 * size; };
+        const needs = () => (!beside(CORNERS.id) ? CORNERS.id : !beside(RIBBONS.id) || Math.abs(here(RIBBONS.id).x - here(CORNERS.id).x) <= 60 * here(RIBBONS.id).size ? RIBBONS.id : null);
+        for (let times = 1; needs(); times++) {
           if (times > 10) throw new NotTested('there is no room for both next to each other');
-          await go(RIBBONS.id, 'floor');
+          await go(needs(), 'floor');
         }
         const { bounds, unit } = page(), top = Math.min(...MADE.map(id => here(id).body.t)), y = Math.max(work.y, u(bounds.top + top * unit) - 160);
         behind = await windows.open({ x: work.x, y, width: work.width, height: work.y + work.height - y });
@@ -740,29 +768,22 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
         const switches = app.log.since(from).filter(e => e.kind === 'accept' && e.overlay === label()), there = `at ${say(edge)}, where ${thereNow(edge).text}`;
         if (switches.length > 1) throw new Error(`${there}, it changed ${switches.length} times in ${u((now() - start) / 1000)} s, after ${switches.slice(0, 6).map(e => ((e.t - switches[0].t) / 1000).toFixed(1)).join(', ')} s`);
         if (!switches.length) throw new NotTested(`${there}, it took no clicks all the time, so there was no edge`);
+        if (!switches[0].accepting) throw new Error(`${there}, it stopped taking clicks when the pointer came: it took them beside that, where nothing is`);
         return `${there}, it takes clicks since the pointer came`;
       });
-      await check('a click there goes to one place only', async () => {
+      await check('a click there goes to whoever is there by the log, down and up, and to nobody else', async () => {
         const got = await click(edge);
-        if (got.who.length !== 1 || got.lost) throw new Error(got.text);
+        if (!went(got, got.there.includes(RIBBONS.id) ? RIBBONS.id : null)) throw new Error(got.text);
         return got.text;
       });
 
-      await check('a click in a gap of a drawing goes to the window behind it, and the companion hears nothing of it', async () => {
-        const got = await click(placeOn(CORNERS, CORNERS.gap));
-        if (got.who.length !== 1 || got.window.down !== 1 || got.window.up !== 1) throw new Error(got.text);
-        return got.text;
-      });
-      const takesIt = await check('a click on what can be seen of it goes to it, and the window behind hears nothing of it', async () => {
-        const got = await click(placeOn(CORNERS, CORNERS.seen));
-        if (got.who.length !== 1 || got.clicked[0] !== CORNERS.id) throw new Error(got.text);
-        return got.text;
-      });
+      await check('a click in any gap of a drawing, or beside it, goes to the window behind it, and the companion hears nothing of it', () => clicksAt(CORNERS.bare, null));
+      const takesIt = await check('a click on each part that can be seen of it goes to it, and the window behind hears nothing of it', () => clicksAt(CORNERS.seen, CORNERS.id));
       await check('a drag that starts there carries it along', async () => {
         if (!takesIt) throw new NotTested('it did not get the click there, or not alone');
         await until('it has heard the click', () => notResting(here(CORNERS.id), where()) || (here(CORNERS.id).idle ? null : 'it still hops'), 10000);
         // (Towards the middle of the screen, and up.)
-        const { bounds, unit } = page(), from = placeOn(CORNERS, CORNERS.seen), way = here(CORNERS.id).x < where().width / 2 ? 1 : -1;
+        const { bounds, unit } = page(), from = placeOn(CORNERS, CORNERS.seen[0]), way = here(CORNERS.id).x < where().width / 2 ? 1 : -1;
         const to = { x: from.x + u(way * 160 * unit), y: from.y - u(60 * unit) }, x = (to.x - bounds.left) / unit;
         const who = await press(from);
         let problem = null;
@@ -771,7 +792,7 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
           await until('it goes with the pointer', () => { const c = here(CORNERS.id); return !c?.held ? 'nobody holds it' : Math.abs(c.x - x) > 10 ? `it is at x ${c.x}, the pointer at ${u(x)}` : null; }, 5000);
         } catch (e) { if (e instanceof NotTested) throw e; problem = e.message; } finally { await button(false); }
         const got = await who({ dragged: true });
-        if (problem || got.who.length !== 1) throw new Error(`${problem ? `${problem}. ` : ''}The press ${got.text}`);
+        if (problem || got.who.length !== 1 || got.ids[0] !== CORNERS.id) throw new Error(`${problem ? `${problem}. ` : ''}The press ${got.text}`);
         await until('it was let go', () => notResting(here(CORNERS.id), where()), 15000);
         return `${way * 160} px, and it landed on ${here(CORNERS.id).on}`;
       });

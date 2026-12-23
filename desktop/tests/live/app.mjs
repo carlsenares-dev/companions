@@ -1,11 +1,12 @@
 // The built app as the live test runs it: started with a settings folder, a log and a command
 // file of its own (desktop/README.md, Debug switches), so it never touches the settings of a copy
 // someone uses.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { madeIn } from './cast.mjs';
 import { Log } from './log.mjs';
+import { processesOf, webViewsNow } from './processes.mjs';
 
 // The program to start: the one inside a macOS app bundle, or the given file. Throws for a copy that is
 // Companions itself rather than one built for tests (tests/live/build.json): an installed one, or a
@@ -37,12 +38,16 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
   if (made.length) fs.mkdirSync(path.join(config, 'made'), { recursive: true });
   for (const { id, file } of made) fs.copyFileSync(file, path.join(config, 'made', `${id}.json`));
   fs.writeFileSync(commands, '');
-  const before = process.platform === 'darwin' ? new Set(webkit().map(p => p.pid)) : null;
+  const before = webViewsNow();
   const output = fs.openSync(own('output.txt'), 'w');
   const child = spawn(program, [], { stdio: ['ignore', output, output],
     env: { ...process.env, COMPANIONS_DEBUG: flags, COMPANIONS_DEBUG_LOG: logFile, COMPANIONS_DEBUG_CONFIG: config,
       COMPANIONS_DEBUG_DO: commands, COMPANIONS_DEBUG_AX_SETTINGS: '0', COMPANIONS_DEBUG_POWER: 'mains', ...env } });
   fs.closeSync(output);
+  // However this process ends, the app ends with it. (Only when it is killed outright does the app stay behind.)
+  const along = () => child.kill('SIGKILL');
+  process.prependOnceListener('exit', along);
+  child.on('exit', () => process.off('exit', along));
   const app = { child, log: new Log(logFile), config, folder, exit: null,
     // Several at once are done one right after the other.
     command: (...what) => fs.appendFileSync(commands, what.map(one => JSON.stringify(one) + '\n').join('')),
@@ -55,7 +60,10 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
       const inTheWay = path.join(config, 'made', 'saving.tmp');
       if (on) fs.mkdirSync(inTheWay, { recursive: true }); else fs.rmdirSync(inTheWay);
     },
-    cpuSeconds: () => cpuSeconds(child.pid, before),
+    // Its processes with those of its web views (processes.mjs), and the processor time all of them have used.
+    pid: child.pid,
+    processes: options => processesOf(child.pid, { before, ...options }),
+    cpuSeconds: () => app.processes().reduce((sum, p) => sum + p.seconds, 0),
     async end() {
       if (app.exit) return;
       child.kill('SIGKILL');
@@ -64,31 +72,4 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
   child.on('error', e => { app.exit = { code: null, why: e.message }; });
   child.on('exit', (code, signal) => { app.exit ??= { code, why: signal ? `signal ${signal}` : `exit code ${code}` }; });
   return app;
-}
-
-// ---------- the processor time it has used, with its web views ----------
-// ps' [days-]hours:minutes:seconds as seconds.
-export function seconds(time) {
-  const [clock, days = 0] = time.split('-').reverse();
-  return Number(days) * 86400 + clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
-}
-const ps = () => execFileSync('ps', ['-axo', 'pid=,time=,comm='], { encoding: 'utf8' }).split('\n')
-  .map(line => line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean).map(([, pid, time, name]) => ({ pid: Number(pid), seconds: seconds(time), name }));
-const webkit = () => ps().filter(p => p.name.includes('com.apple.WebKit'));
-
-// macOS starts a web view's processes on its own, not as the app's children: those that weren't
-// there before it are counted as its. On Windows they are its descendants.
-function cpuSeconds(pid, before) {
-  if (process.platform === 'darwin') {
-    return ps().filter(p => p.pid === pid || (p.name.includes('com.apple.WebKit') && !before.has(p.pid))).reduce((sum, p) => sum + p.seconds, 0);
-  }
-  const list = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command',
-    'Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, KernelModeTime, UserModeTime | ConvertTo-Json -Compress'],
-  { encoding: 'utf8', maxBuffer: 1 << 26 }));
-  const family = new Set([pid]);
-  for (let grown = true; grown;) {
-    grown = false;
-    for (const p of list) if (family.has(p.ParentProcessId) && !family.has(p.ProcessId)) { family.add(p.ProcessId); grown = true; }
-  }
-  return list.filter(p => family.has(p.ProcessId)).reduce((sum, p) => sum + (Number(p.KernelModeTime) + Number(p.UserModeTime)) / 1e7, 0);
 }

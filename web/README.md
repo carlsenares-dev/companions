@@ -4,11 +4,11 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (116.8 kB gzip) and
-the files of those on screen (3.6–57.2 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (56.2 kB gzip) and, opening
-them, every design, for the pictures and descriptions (238.9 kB gzip). On a page with two that
-fight, the fights come once a duel is due, which is after an hour or two (16.0 kB gzip, including
+build step on your side, no account, no cookies. A page loads only the script (116.7 kB gzip) and
+the files of those on screen (3.6–57.1 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (59.0 kB gzip) and, opening
+them, every design, for the pictures and descriptions (239.2 kB gzip). On a page with two that
+fight, the fights come once a duel is due, which is after an hour or two (15.9 kB gzip, including
 shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.6 kB gzip).
 These sizes were measured with all 135 companions.
 
@@ -138,7 +138,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `version` | The version of the script, like `'0.1.0'`. |
 | `start(options)` | Starts them (see above). Returns a promise of the API. |
 | `destroy()` | Takes everything away again: the overlay, the listeners, the frames. Returns a promise. |
-| `pause()`, `resume()` | Your own pause, for a video playing, say: everything holds still until `resume()`. |
+| `pause()`, `resume()` | Your own pause, for a video playing, say: everything holds still until `resume()`, and all clicks go to the page. |
 | `reset()` | Forgets the visitor's choices and starts again with the page's options. |
 | `openSettings(opener)`, `closeSettings()` | Opens or closes the settings sheet. Focus goes back to `opener` (an element) when it closes. |
 | `on(name, callback)` | Listens to an event (below). Returns a function that stops listening. |
@@ -155,7 +155,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
 | `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in its current looks. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
-| `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
+| `regions()` | Where they are now, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, asleep, free, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
 | `shows(id)` | Its Show me's: `[{ key, action, partner }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, `'fight.duel'`, `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion. Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
@@ -395,6 +395,17 @@ removes them.
 - **Clicks:** a click on a companion stays with the companion and never reaches the element under
   it. Everywhere else, also in the empty corners around a companion, the page gets its clicks,
   scrolling, hover and text selection as before.
+- **The page's controls:** a companion may cross a link, a button or a field on its way, but none
+  stays over one (standing on its top edge is fine). The browser is asked what a click would go to,
+  point by point, where they rest and along the bottom edge; one that is over a control walks on
+  within about a second. One that can't leave just then (asleep, on `hold()`, in a duel or a Show me)
+  goes on with what it does, and all clicks on it go through to the page until the control is gone or
+  it has left. So it is with one that only reaches a control for a while (a stretch, a nightcap, a wide arm)
+  while its body is beside it: it stays. On an edge with a control right under it (a card that takes the
+  click all over) they stand rather than sit. One the visitor drags stays in their hand. On a place you chose (`spots`, or
+  `data-companions-surface` for as long as the element has it) and inside an empty search field, up to
+  the first click or key in it, a companion stays and takes its clicks. While they are paused or the
+  tab is hidden, no companion takes a click.
 - **30 frames a second**, to be light on batteries. Moves take as long as they should.
 - **Printing:** they are not printed.
 - **One copy per page:** a second copy of the script only warns in the console.
@@ -418,10 +429,21 @@ Known limits:
   `visibilityState`. There are no companions on such a page, or they leave it, or what the name stands for
   (keeping still in a hidden tab, say) doesn't work. Names of form fields do no harm.
 - A page that replaces the DOM's own methods with others (some old libraries) can stop them the same way.
-- What is in a closed shadow root is unknown to them, and an element that came from another document
-  can't be an opening spot (`spots`).
-- They know the first 5,000 elements that show within two screens above and below, and 512 levels of them. Hidden ones,
-  scripts and line breaks don't count among these, but after 20,000 of them they look no further either.
+- What is in a closed shadow root is unknown to them (a component with one counts as a control), and an
+  element that came from another document can't be an opening spot (`spots`).
+- They find their places among the first 5,000 elements within two screens above and below, and 512 levels
+  of them; four hidden ones, scripts or line breaks count as one. On a larger page they know fewer places.
+- A control smaller than 16 pixels, or one a companion covers by less than that, can take a few seconds to be
+  noticed, and a thinner strip may never be: until they walk on, clicks there go to the companion. Give
+  controls near their places at least 16 pixels.
+- On a page where one question to the browser takes long (20,000 rows in one list, say), it can take seconds
+  until any control is noticed: all questions together get a quarter of a millisecond a frame.
+- What hears clicks only in the page's scripts, on an element without a link, a role, `onclick`, `tabindex` or a
+  hand for a pointer, looks like plain text to them, and so does a closed shadow root in an ordinary element
+  like a `<div>`. Give such an element `role="button"`, or an empty `onclick=""` where a role doesn't fit, and
+  they keep off.
+- A gap between controls along the bottom edge counts as up to 16 pixels narrower on each side, so a large
+  companion may wait out of sight although it would just fit.
 - One text of tens of thousands of lines that keeps changing costs up to 50 ms a frame.
 
 ## As a module
@@ -460,7 +482,8 @@ viewport.
 |---|---|
 | `embed.js` | The host: reads the tag, picks the options, wires the runtime, the page world, the overlay and the sheet, and makes `window.Companions`. |
 | `page-world.js` | The world provider for a web page: what companions can stand on, kept up to date while the page scrolls and changes. |
-| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. It looks into 512 levels of elements, as many as a page's HTML can have, and at no more than 5,000 elements that show and 20,000 that don't (hidden ones, scripts, line breaks), counted before anything else of theirs is read. What is out of reach above is skipped with all it holds, unless that comes down past its own box, as on a page with `body { height: 100% }`. |
+| `page-scan.js` | The page world's bounded walk over the page: text, headings, boxes, images, controls and search fields, and what they must not cover. It looks into 512 levels of elements, as many as a page's HTML can have, and at no more than 5,000 elements (four that don't show, scripts or line breaks count as one). What is out of reach above is skipped with all it holds, unless that comes down past its own box, as on a page with `body { height: 100% }`. |
+| `under.js` | What of the page is under a companion, asked of the browser (`elementsFromPoint`): the points where a control takes the click, under those who stay where they are, along the floor and at the places somebody could go to. It has a time and a number of questions for each frame. |
 | `dom.js` | How the script reads a page's nodes: with the DOM's own getters and methods, taken from their prototypes once. In a form a field's name hides the form's property of that name (`<input name="children">`), and the document does the same with the names of forms and frames. Everything here that reads the page's own elements does it this way. |
 | `redraw.js` | Which new element stands for which old one when a page draws a part of itself anew (`innerHTML`, a framework, a copy in the element's place): equal ones in the same place between the children that stayed. The page world lets them keep their ids, so whoever is on one stays there. It has a limit of nodes for each look and never throws. |
 | `ink.js` | Where the ink of a line of text starts (canvas text metrics in the line's own font), so companions on a heading stand just above its letters. |
@@ -476,7 +499,7 @@ viewport.
 | `parts.mjs` | What goes into each companion's file and each language's, for the build. |
 | `check.mjs` | The embed's check in headless Chrome. |
 | `check-world.mjs` | The page world's check on the fixture pages. |
-| `test/` | The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
+| `test/` | `controls.mjs`: nobody stays on a control, whatever the page is like. The embed check's pages, the page world's fixtures in `test/world/`, the shared check plumbing (`harness.mjs`: a server with the CSP, Chrome, the DevTools client; `cover.mjs`: what a companion's body covers, words by their ink, fields and controls' icons) and `floor.mjs`, which measures how much of their time companions spend covering text or controls, and on the bottom edge. |
 | `demo/` | The demo page (the GitHub Pages front page). |
 | `dist/` | The build's output (not in git). |
 
@@ -522,7 +545,7 @@ them before it makes a companion whose saved settings hold a choice (`runtime/RE
 later), so a visitor who has none never loads them. Where they can't be had, a companion wears its skin as its design has it,
 and the choice stays saved.
 
-What only the parts use (`engine/plans.js` for player skins, say) goes into their files, not into the script: the build looks
+What only the parts use (`engine/plans.js` for player skins, the menu's pictures in `ui/portrait.js`) goes into their files, not into the script: the build looks
 which modules the script holds without them.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
@@ -550,6 +573,8 @@ node web/check-world.mjs --only glyphs       # companions on headings and line e
 node web/check-world.mjs --only redraw       # lines the page draws anew are kept, with whoever is on them
 node web/check-world.mjs --only forms        # forms whose fields are named like the DOM's own properties
 node web/check-world.mjs --only tall         # far down a page whose body is only as high as the window
+node web/test/controls.mjs                   # nobody stays on a control: pages made by chance and some made on purpose
+node web/test/controls.mjs --seed 7 --only chance --page 3   # one of those pages again
 node web/test/floor.mjs                      # time covering text or controls, and on the bottom edge (3 minutes)
 node web/test/floor.mjs --still --only portfolio   # the same in Still, on one page
 node web/test/floor.mjs --companions spark,ghost,cupid,docker --only blog,docs,portfolio   # with fliers

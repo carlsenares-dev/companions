@@ -213,6 +213,22 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
   assert.deepEqual(page.heaps(), [], 'gone');
 });
 
+test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
+  const page = open();
+  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0 }, 'before its first frame');
+  page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
+  const falls = page.weather.counts(), before = redrawn();
+  assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
+  assert.ok(falls.flakes >= flakes(page) && flakes(page) > 0, `${falls.flakes} in the air, ${flakes(page)} of them in front`);
+  page.play(5 * SECOND);
+  assert.equal(page.weather.counts().strips - falls.strips, redrawn() - before, 'each picture is counted once');
+  page.pass(4 * MINUTE); page.play(20 * SECOND);
+  const lies = page.weather.counts();
+  assert.deepEqual([lies.flakes, lies.heaps], [0, falls.heaps]);
+  page.play(MINUTE);
+  assert.deepEqual(page.weather.counts(), lies, 'while it only lies nothing is drawn anew');
+});
+
 test('a window that comes in front takes the snow behind it out of the picture at once, and gives it back when it leaves', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE);
@@ -416,8 +432,7 @@ test('far ones pass behind windows, near ones end where the snow lies, and over 
 });
 
 const NONE = {
-  'reduced motion, as a host says it': page => holdIdle(true),
-  'reduced motion, as the page is asked for': () => { calmPage = true; },
+  'a host that holds everything still': page => holdIdle(true),
   'a computer that saves power': page => { page.saving = true; },
   'nobody there for 10 minutes': page => { page.idle = 10 * MINUTE + 1; },
   'more than 20 companions': page => { page.cast = Array.from({ length: 21 }, (_, i) => someone(`c${i}`)); },
@@ -430,7 +445,7 @@ for (const [why, rule] of Object.entries(NONE)) test(`no flakes, and the snow st
   page.pass(MINUTE);
   assert.ok(sum(page.tall(A[1])) > 100);
   // In the middle of one: those in the air go, and come back.
-  holdIdle(false); calmPage = false;
+  holdIdle(false);
   const other = open();
   other.snow(); other.play(3 * SECOND);
   assert.ok(flakes(other) && hooks.weather.falling());
@@ -473,7 +488,26 @@ test('a dragged window loses most of its snow, which falls and comes to lie belo
   assert.ok(sum(page.tall(FLOOR)) > floor, 'some of it lies on the floor now');
 });
 
-test('the snow of a closed window hangs a moment, asking for frames, and falls; with reduced motion it is simply gone', () => {
+test('a computer set to less motion: far fewer flakes, which fall straight down and do not twinkle; also when that changes while it snows', () => {
+  const shapes = page => page.front().map(([, x, y, wide, high, , color]) => ({ x, y, wide, high, color })).filter(q => q.color === colors.top);
+  const ways = page => {                                     // how far aside flakes are after two seconds: the columns taken then and before
+    const before = new Set(shapes(page).map(q => q.x)); page.play(2 * SECOND);
+    return shapes(page).filter(q => !before.has(q.x)).length / shapes(page).length;
+  };
+  const page = open();
+  page.snow(); page.play(3 * SECOND);
+  const many = shapes(page).length;
+  assert.ok(ways(page) > 0.5, 'they drift');
+  calmPage = true; page.play(3 * SECOND);
+  const few = shapes(page).length;
+  assert.ok(few > 0 && few < many / 2, `${few} of ${many}`);
+  assert.ok(hooks.weather.falling() && page.weather.level() === 'drift');
+  assert.ok(ways(page) < 0.2, 'they fall straight');
+  calmPage = false; page.play(3 * SECOND);
+  assert.ok(shapes(page).length > many / 2);
+});
+
+test('the snow of a closed window hangs a moment, asking for frames, and falls; where everything is held still it is simply gone', () => {
   for (const calm of [false, true]) {
     const page = open({ a: A, b: B });
     page.snow(); page.pass(30 * SECOND);

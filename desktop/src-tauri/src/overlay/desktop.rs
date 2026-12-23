@@ -152,7 +152,13 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
                     o.monitor = m.clone(); // the work area or the primary may have changed
                     kept.push(o);
                 }
-                None => close.push(o.label),
+                None => {
+                    // (What another thread still wants to show doesn't bring it back while it goes.)
+                    if let Some(native) = &o.native {
+                        platform::want_shown(native, false);
+                    }
+                    close.push(o.label);
+                }
             }
         }
         let mut overlays = Vec::new();
@@ -191,7 +197,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
     };
     for label in close {
         if let Some(window) = app.get_webview_window(&label) {
-            let _ = window.destroy();
+            crate::take_down::take_down(window);
         }
     }
     show(shows);
@@ -205,7 +211,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) -> tauri::Result<()> {
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
             // Gone again before it was ready (a monitor unplugged right after it came).
             drop(st);
-            let _ = window.destroy();
+            crate::take_down::take_down(window);
             continue;
         };
         let hidden = o.hidden(over);
