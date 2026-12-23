@@ -262,8 +262,9 @@ impl SaveAs {
         Some(Open { of: self, number: window.last })
     }
 
-    /// The settings window is gone, and the one above it with it, whether the system says so or not: the next settings window
-    /// can open one again.
+    /// The settings window is gone, and on macOS the one above it with it, whether the system says so or not: the next settings
+    /// window can open one again. (On Windows the old one stays until it is answered. Each writes what was confirmed in it, one
+    /// after the other.)
     pub fn settings_closed(&self) {
         self.window().open = None;
     }
