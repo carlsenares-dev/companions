@@ -180,8 +180,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   then returns a promise) and comes unless it was taken off again meanwhile; `setOptions` with
   `companions` does the same for those missing. `getOptions()` returns the current options
   and on-screen IDs (members only, not a Show me's visitors), and for the language `language` (the
-  choice), `languageInUse` (the language whose texts are in use) and `systemLanguage` (what `'auto'`
-  picks here). Explicit initial options override saved global options and membership. A saved list with
+  choice), `languageInUse` (the language whose texts are in use), `systemLanguage` (what `'auto'`
+  picks here) and `systemLanguageFrom` (`'page'` or `'system'`: who says so). Explicit initial options override saved global options and membership. A saved list with
   only companions that no longer exist counts as none; a saved empty one starts with nobody.
   Saved ids that can't be shown (nobody here knows them, or they haven't loaded) are skipped on screen
   but keep their places in the saved list, so a start without them doesn't lose them;
@@ -810,7 +810,8 @@ stay as written, in English. A host's own bubble text (`paintBubble`, the websit
 is drawn as it's given. The option `language` is `'auto'` (the default: the host's preferred languages)
 or a code from `LANGUAGES`. A host supplies at creation `languages: { preferred(), load(code) }`
 (`runtime/language.js`): `preferred()` its languages, best first (a browser's or the system's;
-`navigator.languages` by default), and `load(code)` that language's table (a promise of
+`navigator.languages` by default), on somebody's page also `page()`, the languages that page says it's in, which go
+before them (the menu then says “Like this page” instead of “Like the system”), and `load(code)` that language's table (a promise of
 `{ key: text }`, i18n/<code>.json, or null when there is none). The runtime loads the table in use
 before it resolves (waiting at most 3 s, then it starts in English and reports an `options` change
 once the table is in), and `setOptions({ language })` saves the choice, loads its table, calls
@@ -923,7 +924,7 @@ its styles and colors, `strings.js` and `content.js` its texts). Its options, al
   each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
   the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
   preview gives the whole page). A picture that is dropped while the editor asks what it will be is begun with there, unless it's
-  a player skin. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
+  a player skin; on the editor's page for a picture, every picture that is dropped is for that page. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
   `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
 - `drawing`, beside `made`: `{ menu, drafts, open, check, build, copy }`, with which a person can color a companion in the menu:
   `menu` is `createDrawingMenu` (`ui/drawing.js`: the host brings it, so that a page without the editor doesn't load it), `drafts` from `createDrafts` (`maker/drafts.js`), `open` is `createEditor` (`maker/editor/editor.js`), `check`

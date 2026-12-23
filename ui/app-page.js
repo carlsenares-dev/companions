@@ -35,7 +35,8 @@ function appearance(ctx) {
   ];
 }
 
-// The languages: like the system (the computer's or the browser's), then each in its own name.
+// The languages: like the system (the computer's or the browser's) or like the page the companions are on,
+// whichever 'auto' follows here, then each in its own name.
 // A pick sets the runtime's language option, which loads its texts and redraws the menu.
 // (The website's sheet shows this list in its globe's popover too.)
 export function languageList(runtime, picked = () => {}) {
@@ -45,6 +46,6 @@ export function languageList(runtime, picked = () => {}) {
   const option = (code, text, langAttr) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(choice === code), class: 'lang' + (choice === code ? ' on' : ''),
     lang: langAttr, 'data-focus': `lang:${code}`, onclick: pick(code) }, h('i', { 'aria-hidden': 'true' }), h('span', {}, text));
   return h('div', { class: 'langs', role: 'radiogroup', 'aria-label': t('language') },
-    h('div', { class: 'lang-system' }, option('auto', system && LANGUAGES[system] ? t('languageSystem', { lang: LANGUAGES[system] }) : t('languageSystemPlain'))),
+    h('div', { class: 'lang-system' }, option('auto', system && LANGUAGES[system] ? t(options.systemLanguageFrom === 'page' ? 'languagePage' : 'languageSystem', { lang: LANGUAGES[system] }) : t('languageSystemPlain'))),
     Object.entries(LANGUAGES).map(([code, name]) => option(code, name, code)));
 }

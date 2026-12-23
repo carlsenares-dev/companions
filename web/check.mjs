@@ -1174,7 +1174,7 @@ try {
   {
     // The duck in red, its own yellow left as it is: what each frame shows of it is one of these, by the colors on the canvas.
     const CHOICE = { skin: 'red', paint: { Y: false } }, KEY = 'companions.companion.duck';
-    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/paint-[A-Z0-9]+\.js$/.test(u)).length;
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/colors-[A-Z0-9]+\.js$/.test(u)).length;
     const watch = page => page.eval(`window.__shows = [];
       Companions.on('hitRegions', list => {
         const at = list.find(r => r.id === 'duck'), canvas = ${SHADOW}?.querySelector('canvas');
@@ -1210,7 +1210,7 @@ try {
     await next.close();
 
     // Their file isn't there: the design's own colors for that skin, the choice stays saved, and the menu brings them.
-    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/paint-*.js'] });
+    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/colors-*.js'] });
     await without.waitFor('return !!window.Companions;');
     await watch(without);
     await without.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
@@ -1230,7 +1230,7 @@ try {
     const gone = await openPage('/web/test/spots.html');
     await gone.waitFor('return !!window.Companions;');
     await watch(gone);
-    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/paint-*.js' }] });
+    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/colors-*.js' }] });
     await gone.eval(`${saved} Companions.start({ companions: ['duck'] }).catch(() => {});`);
     for (let i = 0; i < 50 && !files(gone); i++) await sleep(100);
     await sleep(300);
@@ -1252,7 +1252,7 @@ try {
     await page.waitFor('return window.__started;');
     const options = await page.eval('return Companions.getOptions();');
     const langParts = () => page.requests.filter(u => /\/companions\/lang-[\w-]+-[\w]+\.js$/.test(u)).map(u => u.match(/lang-([\w-]+?)-[\w]+\.js$/)[1]);
-    check(options.language === 'auto' && options.systemLanguage === 'de' && options.languageInUse === 'de' && langParts().join() === 'de',
+    check(options.language === 'auto' && options.systemLanguage === 'de' && options.systemLanguageFrom === 'page' && options.languageInUse === 'de' && langParts().join() === 'de',
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
     // The menu's texts are a file of their own that comes with the menu.
     await page.eval('Companions.openSettings();');

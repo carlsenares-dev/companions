@@ -324,6 +324,7 @@ export const STRINGS = {
   language: 'Language',
   languageSystem: 'Like the system ({lang})',
   languageSystemPlain: 'Like the system',
+  languagePage: 'Like this page ({lang})',
 
   // the desktop app's parts (desktop/app/settings.js, access.js)
   clickOpens: 'Clicking it opens the settings',

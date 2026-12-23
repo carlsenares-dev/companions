@@ -296,6 +296,7 @@
   "menu.language": "Language",
   "menu.languageSystem": "Like the system ({lang})",
   "menu.languageSystemPlain": "Like the system",
+  "menu.languagePage": "Like this page ({lang})",
   "menu.clickOpens": "Clicking it opens the settings",
   "menu.clickOpensOn": "A click on {name} opens this window: click to switch it off",
   "menu.clickOpensOff": "Click so that a click on {name} opens this window",

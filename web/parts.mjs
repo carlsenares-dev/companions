@@ -26,6 +26,10 @@ const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => ID
 // What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
 // brings it along as `care`, for a script that goes without (web/build.mjs).
 export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
+// What such a script has in place of engine/careful.js: empty functions, which draw every design without those fields as ever.
+// takeCare() puts what a file brings in their place.
+export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
+export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 const CARE = [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`];
 const careFor = designs => (designs.some(design => carefulFields(design).length) ? CARE : []);
 
@@ -75,6 +79,7 @@ export async function companionParts(ids) {
     ].join('\n');
   }
   const every = Object.values(designs);
+  if (Object.hasOwn(entries, 'designs')) throw new Error('A companion is called designs, like the part with every design.');
   entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
   return { designs, entries };
 }
