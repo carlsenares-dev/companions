@@ -14,8 +14,6 @@ import { createPrints, tread } from './prints.js';
 import { drawHeaps, drawFeetRow } from './heaps.js';
 import { createFlakes, startFlakes, stopFlakes, endFlakes, stepFlakes, drawFlakes } from './flakes.js';
 import { catchFlake, thingsInSnow, playInSnow } from './moves.js';
-import { createHits } from './hits.js';
-import { createBury } from './bury.js';
 import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
 
 export { showerAt, playInSnow };
@@ -23,12 +21,10 @@ export { showerAt, playInSnow };
 // (Its number among the companions: each notices the snow at a moment of its own.)
 const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.length; i++) n = (Math.imul(n, 31) + id.charCodeAt(i)) | 0; return n; };
 
-export function createWeather(host) {
-  const { cast, idle, saving, wallNow, report } = host;
+export function createWeather({ cast, idle, saving, wallNow, report }) {
   const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, playing, flakes: { after, fades } } = kind;
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const clumps = createClumps(kind), prints = createPrints(kind);
-  const hits = createHits({ kind, host }), bury = createBury({ kind, cast, hits });
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
   let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
   let now = null, wall = null;                             // the last step's times
@@ -74,14 +70,13 @@ export function createWeather(host) {
     const late = wall - field.at, due = gap || late < 0 || late >= (shower || !on() ? steps.falling : steps.lying);
     if (due) { if (on()) upToNow(); else left = clear(field, wall); }
     if (on()) tread(prints, field, cast(), due);
-    // (With less motion asked for by the system there are no flakes, but what falls off a window falls: that is something the person does.)
-    const held = idleIsHeld(), lumps = sync(field, world, now, gap);
-    if (held || !on()) endClumps(clumps);
+    const still = idleIsHeld() || calm?.matches, lumps = sync(field, world, now, gap);
+    if (still || !on()) endClumps(clumps);
     else {
-      if (anyClumps(clumps)) for (const lump of bury.step(clumps, stepClumps(clumps, field.S, field.H, dt))) land(field, lump);
+      if (anyClumps(clumps)) for (const lump of stepClumps(clumps, field.S, field.H, dt)) land(field, lump);
       if (lumps.length) drop(clumps, lumps, field.S);      // (these begin to fall now)
     }
-    fall(held || calm?.matches, dt);
+    fall(still, dt);
     if (shower && sighted !== began && seen()) { sighted = began; since = wall; wake(); }
     pace.start = start;
   }

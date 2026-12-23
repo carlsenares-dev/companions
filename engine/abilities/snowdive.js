@@ -76,17 +76,17 @@ export async function wriggleOut(g, { hop = 5 } = {}) {
   p.legs = 'stand'; p.tail = 0;
 }
 
-// A shake, nose to tail, the snow flying off it. `base`: how far it's turned as it rests (it leans on something).
-export async function shake(g, ms = 480, base = 0) {
+// A shake, nose to tail, the snow flying off it.
+export async function shake(g, ms = 480) {
   const me = g.me, s = me.s, p = me.pose;
   me.rotAround = 'feet';
   await animate(ms, g, t => {
-    me.rot = base + 0.07 * Math.sin(t * Math.PI * 9) * (1 - t);
+    me.rot = 0.07 * Math.sin(t * Math.PI * 9) * (1 - t);
     p.tail = 0.35 * Math.sin(t * Math.PI * 9 - 0.8) * (1 - t);
     if (Math.random() < 0.45) fx.emit({ kind: 'square', x: me.x + rand(-7, 7) * s, y: me.y - rand(5, 13) * s, vx: rand(-13, 13) * s, vy: -rand(3, 9) * s,
       g: 60 * s, life: 420, size: rand(0.4, 0.7), color: pick(SNOW), fade: 1 });
   });
-  me.rot = base; p.tail = 0;
+  me.rot = 0; p.tail = 0;
 }
 
 // A pose and place left in the middle of a dive, put right.
