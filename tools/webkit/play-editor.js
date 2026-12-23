@@ -74,12 +74,13 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       await me.color(RED); await me.stroke([eye]);
       check('one pixel is colored in the open picture only', seen(me, eye) === rgb(RED) && await until(() => me.told.length === 2) && arts(me).slice(1).join() === before.slice(1).join() && count(me, RED).join() === '1,0,0,0,0,0', { red: count(me, RED) });
       check('and it hops that way', await until(() => me.shows(0, eye) === RED) && me.shows(2, eye) !== RED && await me.moves(1800) >= 3);
-      // (The mark of the row says what is on beside the grid. It's looked at two frames after the new design is there.)
+      // (The mark of the row says what is on beside the grid. It's looked at two frames after the new design is there: that
+      // picture stays long, or a computer that draws slowly is at the next one by then.)
       const marked = () => me.cards().findIndex(el => el.classList.contains('ed-on')) + 1, spots = [[3, 9], [4, 9], [5, 9], [6, 9], [7, 9]], first = [];
-      me.cards()[3].click(); await frame();
+      me.cards()[3].click(); await frame(); await me.click('[data-focus="pace:slow"]'); await frame();
       for (const spot of spots) { await me.stroke([spot]); await until(() => me.shows(3, spot) === RED); await frame(); await frame(); first.push(marked()); await pause(230); }
       check('after a stroke in the fourth picture it goes on at that one', first.filter(n => n === 4).length >= 4, { first: first.join() });
-      for (const _ of spots) await me.key('z', undo);
+      for (const _ of ['pace', ...spots]) await me.key('z', undo);
       me.cards()[0].click(); await until(() => count(me, RED).join() === '1,0,0,0,0,0');
       const { times } = me.told.at(-1).out.play; await me.click('[data-focus="times:minus"]');
       check('how many times in a row', times > 1 && await until(() => me.told.at(-1).out.play.times === times - 1), { times, says: text(me, '.ed-times > span') });

@@ -168,9 +168,7 @@ Known limits of what is kept:
   reads them from memory (`app/store.js`); a change is sent to native code, saved (about half a
   second later, written whole into a temporary file that then replaces `settings.json`; at once
   on Quit and when Windows ends the session) and passed to every other page, which applies it to
-  its runtime. So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
-  or too many of them) stays in the page it was made in, and no other page hears of it. The store knows it as not saved
-  (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more.
+  its runtime. So a change in the settings window shows at once on every monitor.
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
