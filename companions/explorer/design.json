@@ -1,85 +1,52 @@
 {
   "id": "explorer",
   "name": "Foldi",
-  "group": "Apps",
-  "about": "The File Explorer, brought to life. There's room for everything in Foldi: files it catches, a lamp, a ladder, a giraffe, now and then a friend. Finding it again is another matter. It zips itself up to travel, and it files bugs under B.",
+  "group": "Originals",
+  "about": "A folder, brought to life. There's room for everything in Foldi: files it catches, a lamp, a ladder, a giraffe, now and then a friend. Finding it again is another matter. It zips itself up to travel, and it files bugs under B.",
   "body": {
     "kind": "art",
     "art": [
       ".TTTT.......",
       "TTTTTTTTTTT.",
-      "TFFFFFFFFFFF",
-      "TFFFFFFFFFFF",
-      "TFFFFFFFFFFF",
-      "TFFFFFFFFFFF",
-      "TFFFFFFFFFFF",
-      "TBBBBBBBBBBB",
-      "TBBBBBBBBBBB",
-      ".KKKKKKKKKKK"
+      "TWWWWWWWWWWT",
+      "HHHHHHHHHHHH",
+      "FFFFFFFFFFFF",
+      "FFFFFFFFFFFF",
+      "FFFFFFFFFFFF",
+      "FFFFFFFFFFFF",
+      "KKKKKKKKKKKK"
     ],
     "palette": {
-      "T": "#D99A2B",
-      "F": "#FFC845",
-      "B": "#2C7BE5",
-      "K": "#1F5FB8",
-      "I": "#7A4E10",
-      "S": "#F2EEE6"
+      "T": "#3E9E86",
+      "F": "#7AD3B8",
+      "H": "#9FE6CF",
+      "K": "#35866F",
+      "I": "#1F4F44",
+      "W": "#FFFDF6",
+      "w": "#CFC6B8"
     },
-    "eyes": {
-      "style": "pupil",
-      "at": [
-        [
-          3,
-          3
-        ],
-        [
-          7,
-          3
-        ]
-      ]
-    },
-    "arms": {
-      "row": 5,
-      "color": "#D99A2B"
-    },
-    "legs": {
-      "cols": [
-        3,
-        8
-      ],
-      "color": "#B07A1E"
-    },
+    "keep": ["W", "w"],
+    "eyes": { "style": "pupil", "at": [[3, 4], [7, 4]] },
+    "arms": { "row": 6, "color": "#3E9E86" },
+    "legs": { "cols": [3, 8], "color": "#35866F" },
     "variants": {
       "open": {
         "art": [
           ".TTTT.......",
           "TTTTTTTTTTT.",
-          "TIISIIIIISII",
-          "TIIIIIIIIIII",
-          "TFFFFFFFFFFF",
-          "TFFFFFFFFFFF",
-          "TFFFFFFFFFFF",
-          "TBBBBBBBBBBB",
-          "TBBBBBBBBBBB",
-          ".KKKKKKKKKKK"
+          "TIWWWWWWWIIT",
+          "TIWwwwwWWIIT",
+          "TIWWWWWWWIIT",
+          "HHHHHHHHHHHH",
+          "FFFFFFFFFFFF",
+          "FFFFFFFFFFFF",
+          "KKKKKKKKKKKK"
         ],
-        "eyes": [
-          [
-            3,
-            4
-          ],
-          [
-            7,
-            4
-          ]
-        ]
+        "eyes": [[3, 6], [7, 6]]
       }
     }
   },
-  "outfits": [
-    "head",
-    "body"
-  ],
+  "outfits": ["head", "body"],
   "moves": {
     "idle": ["bottomless", "secondcopy", "filefriend"],
     "travel": ["zipparcel"],
@@ -93,21 +60,9 @@
     "parachute": true
   },
   "skins": {
-    "black": {
-      "colors": {
-        "T": "#1A1A1E",
-        "B": "#45454E",
-        "K": "#36363D"
-      }
-    },
     "manila": {
       "label": "Manila",
-      "colors": {
-        "T": "#B8935A",
-        "F": "#E6CB94",
-        "B": "#D2B079",
-        "K": "#B8935A"
-      }
+      "colors": { "T": "#B8935A", "F": "#E6CB94", "H": "#F3DFB4", "K": "#A67F49", "I": "#5E4524", "arms": "#B8935A", "legs": "#A67F49" }
     }
   }
 }
