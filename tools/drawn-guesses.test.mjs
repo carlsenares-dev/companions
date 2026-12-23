@@ -163,7 +163,10 @@ test('on a body that is split they begin over that, or beside all of it, never b
   }
   // A tail that goes up beside a body is no other half of it: both arms are on the body.
   const tail = [...Array(6).fill('BBBBB......BB.'), ...Array(2).fill('BBBBBBBBBBBBB.')];
-  for (const kind of ['block', 'thin']) assert.ok(readyOn(added(drawing(tail, { colors: COLORS }), 'front', 'arms', kind), 'front').boxes.arms[1][0] <= 5, `a tail, ${kind}`);
+  for (const kind of ['block', 'thin']) {
+    const source = added(drawing(tail, { colors: COLORS }), 'front', 'arms', kind), [left, right] = readyOn(source, 'front').boxes.arms, first = source.front.art[0].indexOf('B');
+    assert.deepEqual([left[2], right[0]], [first - 1, first + 5], `a tail, ${kind}`);
+  }
   // Two ears at the top are no split, and nor is a chimney beside the top of a roof.
   const cat = bars(12, 12, 12, 12, 12, 12, 8, 8, 8, 8, 8), ears = ['.BB........BB.', '.BB........BB.'], chimney = ['.........BB...', '......BB.BB...'];
   assert.deepEqual([ears, chimney].map(over => beginAt([...over, ...cat])), [ears, chimney].map(over => beginAt(cat) + 2));
