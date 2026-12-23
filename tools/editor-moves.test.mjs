@@ -11,7 +11,8 @@ import { keyOf, momentsOf, picked } from '../maker/editor/moves.js';
 import { createWork } from '../maker/editor/work.js';
 import { GENERAL } from '../maker/film-moves.js';
 import { build } from '../maker/plans/free.js';
-import { cleanSource, setKind } from '../maker/source.js';
+import { cleanSource, keepPlay, setKind } from '../maker/source.js';
+import { animated, playId } from './lib/made-plays.mjs';
 
 const read = async name => cleanSource(JSON.parse(await readFile(new URL(`./maker/${name}.json`, import.meta.url), 'utf8')));
 const [bit, clawd, dachshund, jellyfish, lamp] = (await Promise.all(['bit', 'clawd', 'dachshund', 'jellyfish', 'lamp'].map(read))).map(source => ({ ...source, picks: {} }));
@@ -245,6 +246,28 @@ test('the other tab closes what was open of its body, and the grid colors with b
   assert.equal(work.state().about, null); assert.deepEqual(work.marks(), []);
   work.choose('#112233'); work.press([0, 0]);
   assert.equal(kept.length, 1); assert.equal(work.state().tab, 'moves');
+});
+
+test('where an animation somebody made plays, no tile is on, and a click on any of them takes its place', () => {
+  const { sleep, attack } = design(bit).moves;
+  for (const [as, usual] of [['sleep', sleep], ['attack', attack]]) {
+    const source = keepPlay(bit, animated(bit, as, 1)).source, own = row(source, as);
+    assert.deepEqual([own.on, own.own, own.waits, own.tiles.filter(one => one.on)], [[], [playId(1)], [], []], as);
+    const back = click(source, as, usual);
+    assert.deepEqual([back.source.picks[as], row(back.source, as).on, row(back.source, as).own], [usual, [usual], []], as);
+    assert.deepEqual(back.source.plays, source.plays, 'it is still there');
+  }
+});
+
+test('for now and then an animation somebody made stays picked beside the tiles, also one that can\'t play', () => {
+  const usual = row(bit, 'idle').on, mine = playId(1), source = keepPlay(bit, animated(bit, 'idle', 1)).source, alone = { ...source, picks: { idle: [mine] } };
+  assert.ok(usual.length > 1);
+  assert.deepEqual([row(alone, 'idle').on, row(alone, 'idle').own], [[], [mine]]);
+  assert.deepEqual(click(alone, 'idle', 'topple').source.picks.idle, [mine, 'topple']);
+  // It is one square wider than the body, so it's what it does by itself that is on.
+  const wider = { ...alone, plays: alone.plays.map(play => ({ ...play, pictures: play.pictures.map(one => ({ ...one, art: one.art.map(line => `${line}.`) })) })) };
+  assert.deepEqual([design(wider).plays, row(wider, 'idle').on], [undefined, usual]);
+  assert.deepEqual(click(wider, 'idle', usual[0]).source.picks.idle, [mine, ...usual.slice(1)]);
 });
 
 test('a thirteenth is no step, and the row says so until the next thing somebody does', () => {

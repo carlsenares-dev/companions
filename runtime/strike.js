@@ -2,14 +2,36 @@
 // body is, and reacts as the one who hit it says. What the reaction changed on it is put back by its own `restore`, which
 // the runtime calls once, whatever ends the reaction.
 import { isCurrent, Cancelled } from '../engine/core.js';
+import { letGo, resetPose, setShape } from '../engine/companion.js';
+import { duelOn } from '../engine/duel.js';
+import { hooks } from '../engine/hooks.js';
+import { partyOn } from '../engine/together.js';
 import { fallDown, arrive, spotUnder } from '../engine/travel.js';
+import { turnDown } from '../engine/abilities/hang.js';
 
 const LIFT = 4;                              // up to so high (its pixels) a step or a little hop lifts it: it is still on its surface
 const hangs = me => me.anchor?.rest === 'hang';
 
-// `hittable`, `run` and `settle`: index.js. mounted(me): it's on somebody.
-export function createStrikes({ hittable, run, settle, mounted }) {
+// One that hangs with nothing to do there lets go (a little hit woke it, and it held on: acts.js, aliveLoop). With its head
+// down it turns over first.
+async function comeDown(g) {
+  const me = g.me;
+  if (Math.abs(me.rot) > Math.PI / 2) await turnDown(g); else letGo(me);
+  resetPose(me); setShape(me, 'normal', 'front'); me.jump = 0;
+  await fallDown(g);
+}
+
+// `run` and `settle`: index.js. mounted(me): it's on somebody. here(me): it's on this screen, and not in the person's hand.
+// engaged(me): it has something with others there.
+export function createStrikes({ here, engaged, run, settle, mounted }) {
+  hooks.comeDown = comeDown;
   const open = new Map();                    // companion -> the reactions not put back yet, { gen, restore, failed, look }
+
+  // Whether something can hit it: 'no' when it isn't there for it (in the hand, at home, out of sight), 'busy' when it has
+  // something with others, which that would end for all of them, else 'yes'.
+  const hittable = me => (!here(me) || me.held || me.atHome || me.riding || me.alpha < 0.5 ? 'no'
+    : engaged(me) || duelOn()?.fighters.includes(me) || partyOn()?.host === me || me.hosting || me.dancing ? 'busy'
+      : 'yes');
 
   // Puts back what is open on it, but for the run `gen`.
   function putBack(me, gen) {
@@ -73,5 +95,5 @@ export function createStrikes({ hittable, run, settle, mounted }) {
     open.set(me, [...open.get(me) ?? [], Object.assign(its, { gen: me.gen })]);
     return true;
   }
-  return { strike, putBack };
+  return { hittable, strike, putBack };
 }

@@ -218,7 +218,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); } });
     const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, things: things.group,
-      hittable: me => hittable(me), strike: (...hit) => strikes.strike(...hit),
+      hittable: me => strikes.hittable(me), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
     // ---------- running actions ----------
@@ -406,12 +406,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const reachable = me => cast.includes(me) && !me.riding && (!options.ride || me.alpha >= 0.5)
       && !me.sleeping && !me.held && !me.atHome && !me.dancing;
     const free = me => reachable(me) && me.idle;
-    // Whether something can hit it (strike.js): 'no' when it isn't there for it (in the hand, at home, out of sight), 'busy'
-    // when it has something with others, which that would end for all of them, else 'yes'.
-    const hittable = me => (!started || destroyed || !cast.includes(me) || me.held || gesture.holds(me) || me.atHome || me.riding || me.alpha < 0.5 ? 'no'
-      : inGroup(me) || duelOn()?.fighters.includes(me) || together.partyOn()?.host === me || me.hosting || me.dancing || showMe.of(me) || visitors.has(me) || busy.has(me) ? 'busy'
-        : 'yes');
-    const strikes = createStrikes({ hittable, run, settle, mounted });
+    const strikes = createStrikes({ run, settle, mounted, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
+      engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) });
     // Who takes part in what others or the screen start (parties, games, fights, evil spells,
     // helping against pests, what abilities start with others): not one at Still (activity.js), nor
     // one only visiting for a Show me. The companions of a Show me (showme.js) take part in it and

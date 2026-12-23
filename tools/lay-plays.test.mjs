@@ -341,6 +341,19 @@ test('a body that stays where it is, or that nobody could say of where it went, 
   assert.deepEqual(movedIn(bird(), [moving(figure.art, [0, 0]), moving(figure.art, [-3, -4])], figure.colors), [undefined, [-3, -4]]);
 });
 
+test('a large body is found where it went when much of it has other colors, and that takes no time', () => {
+  // (Every other square has another color. Looked at square by square, each place it could be in takes nearly all of them.)
+  const palette = { K: '#208040', L: '#60c080', M: '#c02020', N: '#e0e0e0' }, art = Array.from({ length: 32 }, (_, r) => Array.from({ length: 32 }, (_, c) => (Math.hypot(c - 15.5, r - 15.5) < 16 ? 'KLMN'[(c * 7 + r * 3 + (c * r) % 5) % 4] : '.')).join(''));
+  const large = bird({ palette, art, eyes: { style: 'pupil', at: [[9, 9], [21, 9]], color: '#101010' }, legs: { cols: [10, 21], length: 2, color: '#d08020' } }), whole = standingFigure(large, 'front'), letters = Object.keys(whole.colors).filter(ch => Object.values(palette).includes(whole.colors[ch]));
+  assert.equal(letters.length, 4);
+  const other = (rows, k) => rows.map((row, r) => [...row].map((ch, c) => (letters.includes(ch) && (c + r + k) % 2 ? letters[(letters.indexOf(ch) + 1 + (c * r) % 3) % 4] : ch)).join('')), ways = [[0, 0], [3, 0], [-2, -1], [5, -6], [-6, -3], [0, -9], [6, -2]];
+  const pictures = ways.map((by, k) => other(moving(whole.art, by), k)), lay = arts => layPlays(large, [play(arts, whole.colors)], { colors: whole.colors }).design;
+  assert.deepEqual(Object.values(looksIn(lay(pictures))).map(look => look.moved ?? [0, 0]), ways);
+  const many = Array.from({ length: 24 }, (_, i) => other(moving(whole.art, ways[i % 7]).map((row, r) => (r === i ? `${row.slice(0, 20)}.${row.slice(21)}` : row)), i));
+  const took = Array.from({ length: 3 }, () => { const from = process.cpuUsage(); lay(many); const { user, system } = process.cpuUsage(from); return (user + system) / 1000; });
+  assert.ok(Math.min(...took) < (process.env.CI ? 150 : 60), `${took} ms`);   // (a shared computer is slower; square by square it would be several times as long there, too)
+});
+
 // How a picture of a companion looks in clothes or a hat, and at rest in the same: the tags by their squares. (Some glitter by their place.)
 const NOON = new Date(2026, 0, 1, 12).getTime(), TAGS = { color: tag => tag }, CLOTHES = Object.keys(OUTFITS.body).filter(body => body !== 'none'), clothed = ours.filter(({ outfits }) => outfits?.includes('body'));
 const worn = (laid, i, outfit) => shown({ ...laid, body: { ...laid.body, flicker: undefined } }, i, { look: { ...lookFor(laid), ...TAGS }, pose: { time: NOON, outfit: { head: 'none', body: 'none', ...outfit } } });

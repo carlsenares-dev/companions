@@ -48,7 +48,7 @@ async function openWindow([width, height] = [1040, 782]) {
     title: () => one('.main h1').textContent,
     canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 15000),
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
-    gone: () => until(() => !me.editor(), 'the editor is gone'),
+    gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
     async body() { for (let r = 5; r < 11; r++) await me.stroke([5, r], [7, r]); },
     row: id => on(`roster:${id}`)?.closest('.row'),
@@ -202,7 +202,7 @@ await part('every way out', async () => {
     if (takesBack) { me.send('pointerdown', square); me.key('Escape', {}, me.one('.ed-paper')); if (!me.editor()) wrong.push('Escape in the middle of a stroke leaves'); me.send('pointerup', square); await me.stroke(square); }
     else me.send('pointerdown', square);                       // (still held)
     await go();
-    await me.gone();
+    await me.gone(name);
     await until(() => hasSquare(draftOf(id), square), `the last stroke (${name})`).catch(({ message }) => wrong.push(message));
     if (!to()) wrong.push(`${name}: it’s at ${me.title()}`);
     if (me.w.document.querySelector('[data-maker]') || !me.seen(me.one('.page'))) wrong.push(`${name}: the page isn’t back`);
