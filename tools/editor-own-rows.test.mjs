@@ -4,6 +4,7 @@
 import { click, on, openPage, press } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { look } from '../engine/lost.js';
 import { textsWith } from '../maker/editor/kit.js';
 
 Object.assign(globalThis, { devicePixelRatio: 2, matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} disconnect() {} } });
@@ -42,6 +43,21 @@ test('its picture is drawn again only when it is another, or in other colors', (
   const list = [one(1)], { find, show } = rows(list), canvas = find('.ed-own canvas'), wide = canvas.width;
   canvas.width = 1; show(); assert.equal(canvas.width, 1);
   show(list, { colors: { ...COLORS } }); assert.equal(canvas.width, wide);
+});
+
+test('the pictures the browser has lost are there again, each in a size that is set anew, and none after the editor is gone', () => {
+  const { all, owns, show } = rows([one(1), one(2)], { gone: [one(3, { as: 'walk', why: 'walk' })] }), done = [], canvases = all('.ed-own canvas');
+  assert.equal(canvases.length, 3);
+  canvases.forEach((canvas, i) => {
+    const pen = canvas.getContext('2d'), fill = pen.fillRect.bind(pen), { width } = canvas;
+    Object.defineProperty(canvas, 'width', { get: () => canvas.painted.width, set(v) { canvas.painted.width = v; if (v === width) done.push(`${i} size`); } });
+    pen.fillRect = (...box) => { fill(...box); done.push(`${i} ${pen.fillStyle}`); };
+  });
+  // (The middle picture of each: two rows of two pixels, one of them in the other color.)
+  const again = i => [`${i} size`, ...[COLORS.A, COLORS.B, COLORS.A, COLORS.A].map(color => `${i} ${color}`)];
+  look(true); assert.deepEqual(done.splice(0), [0, 1, 2].flatMap(again));
+  show(); assert.deepEqual(done, [], 'nothing is different about them');
+  owns.destroy(); look(true); assert.deepEqual(done, []);
 });
 
 test('one that is on and isn’t played says why', () => {
