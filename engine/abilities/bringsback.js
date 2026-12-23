@@ -1,4 +1,4 @@
-// What a bin brings back (Binny). It has a rummage in itself: a sheet, another sheet, and an odd sock. Whose is that?
+// What a basket brings back (Binny). It has a rummage in itself: a sheet, another sheet, and an odd sock. Whose is that?
 // Then it rumbles, and out climbs a dodo. The dodo has a look at things, the one way and the other. Then it picks up its
 // sock and gets back in.
 //

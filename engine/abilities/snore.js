@@ -1,4 +1,4 @@
-// Snoring paper, the Recycle Bin's way of sleeping: it settles down with its eyes shut, and with
+// Snoring paper, a waste-paper basket's way of sleeping: it settles down with its eyes shut, and with
 // every snore a scrap of paper floats up out of its open top on the breath out and sinks back in
 // on the breath in. Waking with a start, it coughs the scrap out and away.
 //

@@ -219,11 +219,11 @@ test('the new one is set like the old one, as far as it has that, and on screen 
   for (const [skinOf, wears, wasOn] of [[own, 'original', false], ['gold', 'gold', true]]) {
     const m = await open(t), { runtime } = m.page;
     await m.take(file('nova.json', companion(A)));
-    runtime.setCompanion(A, { ...chosen, skin: skinOf, parachute: { color: skinOf, pattern: 'stripes' } });
+    runtime.setCompanion(A, { ...chosen, skin: skinOf, parachute: { color: skinOf, pattern: 'stripes' }, plays: { walk: own } });
     if (!wasOn) await m.page.made.setOnScreen(A, false);
     await replace(m);
     const [now] = besides(m);
-    assert.deepEqual(runtime.getCompanion(now), { ...chosen, skin: wears, parachute: { color: skinOf === own ? 'match' : skinOf, pattern: 'stripes' } });
+    assert.deepEqual(runtime.getCompanion(now), { ...chosen, skin: wears, parachute: { color: skinOf === own ? 'match' : skinOf, pattern: 'stripes' }, plays: {} }, 'which animation it walks with is for the old one only');
     assert.deepEqual([m.isOn(now), m.rows()[0].says, m.card(now).textContent.includes(words('made.no.not-on-screen'))], [wasOn, replaced('Nova', inBin), false]);
     m.menu.deletedRows()[0].button.click();
     await m.menu.finish();

@@ -19,7 +19,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { animationWork, cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -51,7 +51,7 @@ const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.n
 // { id, rev, which, at, name, design, source }, or null when nobody can bring it back. which: the host's own word for this one,
 // when it keeps more than one of an id. design: for its picture, with what its plan adds. One that can't be used here has no
 // design, and the name its text says it has. One that isn't a companion says so, with kind ("companion-skin", …): it has no
-// design, for: whose it is, and a skin's source is that of a draft (skinWork). The skin of a companion somebody made has a file only
+// design, for: whose it is, and its source is that of a draft (skinWork, animationWork). The skin of a companion somebody made has a file only
 // among the deleted ones (maker/skins-in-drawing.js): then id is the skin's, which is that file's, and isInDrawing is true.
 function deletedOne({ id, rev, which, text, at }) {
   if (!isMadeId(id)) return null;
@@ -62,7 +62,7 @@ function deletedOne({ id, rev, which, text, at }) {
   if (kind && !Object.hasOwn(THING, kind)) return null;
   const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
   try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
-  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : null };
+  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : file.play ? animationWork(file) : null };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -166,11 +166,11 @@ export function createMade({ runtime, host }) {
     if (all[like]) setLike(id, like);
     return all[like] && !belongsOnScreen(like) ? { id } : { id, ...await tryOnScreen(id) };
   }
-  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have. (The runtime leaves out
-  // the clothes and the actions it doesn't have.)
+  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have, and for which of their own
+  // animations plays when: those are for the first one only. (The runtime leaves out the clothes and the actions it doesn't have.)
   function setLike(id, like) {
     try {
-      const { worn, skin, parachute, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
+      const { worn, skin, parachute, plays, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
       runtime.setCompanion(id, { ...rest, ...(has(skin) && { skin }), parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
     } catch (error) { console.error(error); }
   }

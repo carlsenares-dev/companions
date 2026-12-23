@@ -8,6 +8,7 @@ import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
 import * as fx from '../engine/particles.js';
+import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
@@ -31,7 +32,7 @@ import { createPaint } from './paint.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
-import { followOwn } from './own-skins.js';
+import { followOwn } from './follow-own.js';
 import { createWeatherSlot, WEATHER_GONE } from './weather.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
@@ -59,7 +60,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const missed = new Map();                                  // id -> why it couldn't be loaded
     designs = await loadEach(designs, missed);
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom);
-    let destroyed = false, started = false, initializing = true, loopFrame = null;
+    let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
     // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
     const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
@@ -105,27 +106,28 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (known.has(id)) looks.set(id, settings);
       else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
-    // Skins a person made for these companions (setOwn): a companion has its design with them laid in.
-    const ownSkins = followOwn({ all, report, change: change => emit('change', change) });
+    // Skins and animations a person made for these companions (setOwn): a companion has its design with them laid in.
+    const ownFiles = followOwn({ all, report, change: change => emit('change', change) });
     const add = (id, base) => {
-      const laid = ownSkins.lay(id, base), { design } = laid, me = makeCompanion(design, env.S);
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
         parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
       if (page.skin !== undefined) {
-        if (skinsFor(design).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
+        if (skinsFor(base).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
         else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
       }
       for (const slot of ['head', 'body']) {
         const key = page.outfit?.[slot];
         if (key === undefined) continue;
-        if (design.outfits?.includes(slot) && Object.hasOwn(wardrobe(design, slot), key)) defaults.outfit[slot] = key;
+        if (base.outfits?.includes(slot) && Object.hasOwn(wardrobe(base, slot), key)) defaults.outfit[slot] = key;
         else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
       }
-      applySettings(me, loadSettings(store, id, defaults));
+      // (Which of the animations play is one of its settings.)
+      const settings = loadSettings(store, id, defaults), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
+      applySettings(me, settings);
       all[id] = me;                                            // only once all of it worked
-      ownSkins.keep(id, laid);
+      ownFiles.keep(id, laid);
       registerDesigns({ [id]: design });
     };
     // The new ones of these, each on its own like loadEach.
@@ -170,7 +172,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           const came = mine.filter(id => found[id] && all[id]);
           if (moves) for (const id of came) withMoves.add(id);
           if (came.length) emit('change', { type: 'loaded', ids: came, moves });
-          for (const id of fresh) ownSkins.tell(id);
+          for (const id of fresh) ownFiles.tell(id);
         })();
         for (const id of missing) pending.set(key(id), loading);
         loading.finally(() => { for (const id of missing) if (pending.get(key(id)) === loading) pending.delete(key(id)); }).catch(() => {});
@@ -613,6 +615,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       refreshWorld();
       resizeCanvas();
       watchFloor();
+      if (now > looked + 10000) { looked = now; look(); }
       weather.step(now);
       for (const me of [...cast]) {
         try {
@@ -630,6 +633,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
+    // When the browser has lost its pictures (engine/lost.js): on a fresh canvas, as in WebKit this one goes on without its
+    // settings (smoothing, the color last used), and at once, as no next frame comes while everything is paused.
+    const drawAgain = () => { if (everStarted && !destroyed) { canvas.width = 0; resizeCanvas(); draw(clockNow()); } };
+    const showsNoMore = shows(drawAgain);
     const drawBehind = now => weather.draw('drawBehind', now);
     // The order they're drawn in: as they came, and the host's topCompanion in front of all.
     const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
@@ -649,7 +656,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         weather.draw('drawFront', now);
         return true;
       } catch (e) {
-        if (e === WEATHER_GONE) return false;
+        if (e === WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
         else { report(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
@@ -802,7 +809,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
-      if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
+      if (!on) {
+        const saved = kept.has(id);
+        dropKept(id);
+        if (!all[id] && (saved || known.has(id))) return;    // (not here to take off, or not yet: what comes stays off)
+      }
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
       }
@@ -973,7 +984,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         add(id, design);
         listed.push(listing(design)); known.add(id); withMoves.add(id); missed.delete(id);
         emit('change', { type: 'designs', id, how: 'added' });
-        ownSkins.tell(id);
+        ownFiles.tell(id);
       });
     }
     // Another design for a companion: off the screen, swapped, and back on in its place, with its saved
@@ -991,12 +1002,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         failures.delete(id);
         if (old) try { takePlace(all[id], old); } catch (e) { broken = e; }
         emit('change', { type: 'designs', id, how: 'replaced' });
-        ownSkins.tell(id);
+        ownFiles.tell(id);
         if (broken) fail(all[id], broken);
       });
     }
     // Takes a companion away for good: off the screen, out of whatever it did with others, and nothing
-    // of it kept but its saved settings (the host's storage) and the skins somebody made for it (setOwn), so
+    // of it kept but its saved settings (the host's storage) and what somebody made for it (setOwn), so
     // bringing it back finds its look.
     function removeDesign(id) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
@@ -1007,24 +1018,25 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me) { updateOnScreen(me, false, { removed: true }); setBusy(me, false); }
       delete all[id]; unlist(id);
       for (const byId of [withMoves, looks, wanted, failures, changing, missed]) byId.delete(id);
-      ownSkins.forget(id);
+      ownFiles.forget(id);
       for (const kind of ['moves:', 'design:']) pending.delete(kind + id);
       forgetDesign(id);
       if (heardOf) emit('change', { type: 'designs', id, how: 'removed' });   // (else it was still loading, or only in the saved list)
     }
-    // The skins somebody made for one of these companions, all of them, as cleanOwnSkin (engine/own-file.js) gives them, in
-    // the order they are listed in; in the place of the set before. What the companion does goes on, in the new look. For one
-    // that isn't here the set waits until it comes, whenever that is. (One somebody made has its skins in its own design.)
+    // The skins and the animations somebody made for one of these companions, all of them, as cleanOwnSkin and cleanAnimation
+    // (engine/own-file.js) give them, skins in the order they are listed in; in the place of the set before. A kind that is left
+    // out stays as it was. What the companion does goes on, in the new look. For one that isn't here the set waits until it
+    // comes, whenever that is. (One somebody made has both in its own design.)
     function setOwn(id, own) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      ownSkins.set(id, own);
+      ownFiles.set(id, own);
     }
     // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
     // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
     // changed. Those need a whole design (replaceDesign).
     function setSkins(id, skins) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      return !!all[id] && !failures.has(id) && !changing.has(id) && ownSkins.setIn(id, structuredClone(skins));
+      return !!all[id] && !failures.has(id) && !changing.has(id) && ownFiles.setIn(id, structuredClone(skins));
     }
     // The new companion where the old one was: resting where that rested, else on what is under it
     // (up in the air it falls). A visit (a Show me's) ends instead.
@@ -1061,6 +1073,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
+      ownFiles.chosen(me.design.id);
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
       if (keepsStill(me) !== wasStill && cast.includes(me) && !showMe.of(me)) {
@@ -1223,6 +1236,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function destroy() { return disposal ??= dispose(); }
     async function dispose() {
       stop(); destroyed = true; alive = false;
+      showsNoMore();
       showMe.dispose(); lang.reset();
       for (const me of Object.values(all)) { me.gen++; me.evil = null; }
       scheduler.flush();
@@ -1240,7 +1254,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),

@@ -9,12 +9,13 @@ use std::sync::{mpsc, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use ::windows::core::{BOOL, PCWSTR, PWSTR};
+use ::windows::core::{w, BOOL, HSTRING, PCWSTR, PWSTR};
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, WPARAM};
 use ::windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use ::windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, MonitorFromWindow, HDC, HMONITOR, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
 };
+use ::windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
 use ::windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use ::windows::Win32::System::SystemInformation::GetTickCount;
 use ::windows::Win32::System::Threading::{
@@ -29,7 +30,7 @@ use ::windows::Win32::UI::HiDpi::{
 };
 use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use ::windows::Win32::UI::Shell::{
-    SHAppBarMessage, SHQueryUserNotificationState, ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA,
+    SHAppBarMessage, SHQueryUserNotificationState, ShellExecuteW, ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA,
     QUERY_USER_NOTIFICATION_STATE, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::{
@@ -42,7 +43,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_SCROLLINGSTART, GA_PARENT, GA_ROOT,
     GWL_EXSTYLE, GWL_STYLE, GW_OWNER, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, MONITORINFOF_PRIMARY, MSG,
     MWMO_INPUTAVAILABLE, OBJID_CLIENT, OBJID_CURSOR, OBJID_WINDOW, PM_NOREMOVE, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_QUIT,
-    WM_USER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    SW_SHOWNORMAL, WM_USER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
 use super::windows_apps::Apps;
@@ -526,6 +527,31 @@ pub fn power() -> Power {
     }
     // ACLineStatus: 0 battery, 1 plugged in, 255 unknown. SystemStatusFlag 1: battery/energy saver.
     Power { on_battery: status.ACLineStatus == 0, battery_saver: status.SystemStatusFlag & 1 != 0 }
+}
+
+// ---------- a web page ----------
+
+pub fn open_page(address: &str) -> Result<(), String> {
+    let address = HSTRING::from(address);
+    // On a thread of its own: ShellExecuteW wants COM in an apartment, and that belongs to a whole thread.
+    let open = move || {
+        // SAFETY: the strings live until the call is back, and COM is given back only when this thread got it.
+        unsafe {
+            let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
+            let answer = ShellExecuteW(None, w!("open"), &address, None, None, SW_SHOWNORMAL).0 as usize;
+            if com {
+                CoUninitialize();
+            }
+            answer
+        }
+    };
+    // (Above 32 it worked; below, the number says why not.)
+    match thread::Builder::new().name("companions-open".into()).spawn(open).map(JoinHandle::join) {
+        Ok(Ok(answer)) if answer > 32 => Ok(()),
+        Ok(Ok(code)) => Err(format!("Windows didn't open it ({code})")),
+        Ok(Err(_)) => Err("opening it panicked".into()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 // ---------- watching ----------

@@ -22,7 +22,7 @@ import { hasRoom } from '../maker/room.js';
 import * as change from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { STRINGS } from '../ui/strings.js';
-import { anySource, anyWalker, drawing, marked, NONE, unnamed } from './lib/drawn-sources.mjs';
+import { anySource, anyWalker, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { pretendHost, windowOn } from './lib/kept-window.mjs';
 import { animated, anyPlays, everyMoment, flat, given, heaviest, playId } from './lib/made-plays.mjs';
@@ -458,7 +458,7 @@ test('what the editor of animations answers is taken in, in one step: opened aga
       source = next;
     }
     const { picks, ...rest } = source, { picks: other, ...expected } = withAll(bare);
-    assert.deepEqual(unnamed(rest), expected, name);
+    assert.deepEqual(rest, expected, name);
     assert.deepEqual(picks.idle, [...(bare.picks.idle ?? MADE_DEFAULTS[bare.kind].idle), ...source.plays.filter(({ as }) => as === 'idle').map(({ id }) => id)], 'the first for now and then joins what it does by itself');
     whole(source, name);
     for (const { id, as } of source.plays) {

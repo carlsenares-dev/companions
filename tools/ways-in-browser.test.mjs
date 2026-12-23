@@ -183,18 +183,21 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     await me.mouse('mousePressed', ...from);
     for (let i = 1; i <= 20; i++) await me.mouse('mouseMoved', from[0] + (to[0] - from[0]) * i / 20, from[1] + (to[1] - from[1]) * i / 20);
     await me.mouse('mouseReleased', ...to);
+    await me.until(`${me.one('.ed-view > .spr')}.width === 14`, 'the part in the frame');   // (until it's read, the whole picture's stays)
     const { width, height } = await me.drawing();
     assert.deepEqual([width, height], [14, 11]);
     t.diagnostic(`the longest time between two frames while the frame was dragged: ${Math.round(await me.run('window.longest'))} ms`);
     await me.picture('frame');
     await me.click('picture:whole');
     await me.until(`${me.one('.ed-view > .spr')}.width === 24`, 'the whole picture');
+    await me.drawing();
     // And with a finger, by two of its corners. (A finger takes hold of an edge from farther away than the mouse.)
     const finger = (type, ...spot) => me.send('Input.dispatchTouchEvent', { type, touchPoints: spot.length ? [{ x: spot[0], y: spot[1] }] : [] });
     for (const [[x0, y0], [x1, y1]] of [[at(2, all.height - 2), at(645, 25 + card.height)], [at(all.width - 2, 2), at(635 + card.width, 35)]]) {
       await finger('touchStart', x0, y0);
       for (let i = 1; i <= 10; i++) await finger('touchMove', x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10);
       await finger('touchEnd');
+      await me.drawing();                                      // (on a slow computer the first corner is still being worked out)
     }
     await me.until(`${me.one('.ed-view > .spr')}.width === 14`, 'the same part with a finger');
   });
@@ -251,7 +254,7 @@ const unfit = async mayScroll => {
     const { overflowX } = getComputedStyle(el);
     if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
   }
-  for (const el of start.querySelectorAll('button, input:not(.ed-file), .ed-view, .ed-frame-part, .ed-under, h1')) {
+  for (const el of start.querySelectorAll('button, input:not(.ed-file), .ed-view, .ed-frame-part, .ed-beneath, h1')) {
     if (el.closest('.list') && el !== start.querySelector('.tile-pick')) continue;
     el.scrollIntoView({ block: 'center' });
     const b = el.getBoundingClientRect(), what = el.dataset.focus || el.className || el.tagName;
@@ -262,7 +265,7 @@ const unfit = async mayScroll => {
   }
   // (As in every other size check of the editor: only narrow and low pages may scroll.)
   if (!mayScroll) for (const el of [start, document.querySelector('.ed-body')]) if (el.scrollHeight > el.clientHeight + 1) bad.push(el.className + ' scrolls ' + (el.scrollHeight - el.clientHeight) + ' px');
-  const under = [...start.querySelectorAll('.ed-under')], does = start.querySelector('.ed-picture-work > .ed-way-does');
+  const under = [...start.querySelectorAll('.ed-beneath')], does = start.querySelector('.ed-picture-work > .ed-way-does');
   if (does) for (const one of under) if (one.getBoundingClientRect().bottom > does.getBoundingClientRect().top + .5 || one.scrollHeight > one.clientHeight + 1) bad.push('what is under a picture runs into the buttons');
   for (const one of start.querySelectorAll('.ed-from, .ed-picked .btn, .ed-way-does .btn')) if (one.scrollWidth > one.clientWidth + 1) bad.push((one.dataset.focus || one.className) + ' is too narrow for its words');
   start.scrollTop = 0; document.querySelector('.ed-body').scrollTop = 0;
