@@ -20,7 +20,7 @@
 // and those for now and then in the order they were picked. All skins are in before: an animation never pushes one out, and
 // each is fitted to the body without pictures (skins.js). In a skin a picture shows what "follows" says, and where a square of it is one
 // of the companion as it stands, only moved, all that is painted on that one there, eyes too (engine/play-paint.js, which is told
-// what the ready animations look like on this body today: engine/beginnings.js). That is written into the skin, a grid for each picture,
+// what the ready animations look like on this body today: ../beginnings.js). That is written into the skin, a grid for each picture,
 // so a file with many skins and many pictures is full much sooner.
 //
 // What the companion does by itself plays wherever one of its own can't, as if nothing was picked there. For now and then
@@ -45,10 +45,10 @@
 // Laying in as many pictures as there can be takes some 30 ms, and a drawing is built after every stroke, more than once. So it's
 // done once for the same design with the same animations (KEPT).
 
-import { readyPictures } from '../../engine/beginnings.js';
 import { layPlays } from '../../engine/lay-plays.js';
 import { isMadeId } from '../../engine/made-name.js';
 import { paintPictures } from '../../engine/play-paint.js';
+import { readyPictures } from '../beginnings.js';
 import { followsNow, pickedOf } from '../source.js';
 
 const KEPT = 4;                                                // how many: now, before, and what somebody tries out

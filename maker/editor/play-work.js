@@ -1,6 +1,6 @@
 // The work of the editor in which somebody makes an animation of a companion, without a page: its pictures, when it plays, and
 // every action. The hand (hand.js) has the tools, the colors and the rule that one thing is open at a time; play-selection.js has the
-// selection; engine/beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
+// selection; ../beginnings.js makes the pictures to begin from and the numbers nobody has to set. Here is what a person does with
 // them, and what comes out: an animation as it's kept (cleanPlay in engine/own-file.js), or why there is none yet.
 //
 //   const work = createPlayWork({ design, play, colors, follows, reserved, on, others, as, name, id, floats }, { kept, changed, release, clipboard })
@@ -28,11 +28,10 @@
 //   result(about)        { out, design, problem, at, less, seconds, eyes, mirrored }, worked out once for each. known(about): whether it
 //                        has been
 //       out              { play, colors, follows, on }, to be kept: what cleanPlay gives back unchanged and layPlays takes whole.
-//                        Opened and not changed it's what was given. null with a problem, but not with "size" and "kind": then it's
-//                        kept and waits.  (on: only where `reserved` isn't given)
+//                        Opened and not changed it's what was given. null with a problem.  (on: only where `reserved` isn't given)
 //       design           the companion with this animation and the others laid in, for the preview, or with this one alone when there is
 //                        no room for it beside them; its play is the one with the work's `id`. null with a problem
-//       problem          null, or why it can't play, and with all but the two that wait why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
+//       problem          null, or why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
 //                        pictures `at`), "room" (too many pictures or colors, also without the others), "size" or "kind" (the
 //                        companion has another drawing or another kind of body than when it was made). "wrong": anything else
 //       less             what the moment made shorter: "ms", "times"
@@ -135,7 +134,7 @@ import { cleanAnimation, cleanPlay } from '../../engine/own-file.js';
 import { roundMs as roundOfSteps } from '../../engine/play-pictures.js';
 import { lookFor, skinsFor } from '../../engine/skins.js';
 import { standingFigure } from '../../engine/standing.js';
-import { begin as beginWith, beginnings, hasMoment, headIn, headOn, numbered, retimed } from '../../engine/beginnings.js';
+import { begin as beginWith, beginnings, hasMoment, headIn, headOn, retimed } from '../beginnings.js';
 import { createHistory } from '../source.js';
 import { seenOn } from '../ways-seen.js';
 import { STARTER } from './colors.js';
@@ -148,7 +147,6 @@ export const PACES = { quick: 100, normal: 200, slow: 400 };   // ms a picture s
 const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
 const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
-const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
 const FREE = { top: 4, sides: [2, 1, 0] };                     // the room around it when it's moved by hand: rows, and columns at each side, as many of them as there can be
 
@@ -417,11 +415,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     return withPictures(about, list.map(({ spare, ...one }) => one), hit === undefined ? {} : { set: { ...about.set, hit: at < 0 ? Math.min(hit, list.length - 1) : at } });
   }
   const sizeOf = ({ pictures: [{ art }] }) => [art[0].length, art.length];
-  // As it plays in its moment: retimed() in engine/beginnings.js.
-  const plain = ({ as, view, back, set, pictures }) => ({ as, view, ...(back && { back }), ...set, pictures });
-  const timed = once(about => retimed(plain(about), { design, floats: hovers, set: Object.keys(about.set) }));
-  // (With the same limits for one that waits: what is seen is what is kept.)
-  const numbersOf = once(about => (timed(about).play ? timed(about) : numbered(plain(about), { set: Object.keys(about.set) })));
+  // As it plays in its moment: retimed() in ../beginnings.js.
+  const timed = once(({ as, view, back, set, pictures }) => retimed({ as, view, ...(back && { back }), ...set, pictures }, { design, floats: hovers, set: Object.keys(set) }));
   // The state with its pictures for another moment: { next } or { why }.
   function inMoment(about, as) {
     if (as === about.as) return { next: about };
@@ -490,7 +485,8 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
   function worked(about) {
     const none = { out: null, design: null, at: [], less: [], seconds: null, eyes: null, mirrored: false };
     if (!about.pictures.length) return { ...none, problem: 'none' };
-    const { as, view, back, name: called } = about, { play: numbers, less } = numbersOf(about);
+    const { as, view, back, name: called } = about, { play: numbers, less, why } = timed(about);
+    if (why) return { ...none, problem: why };
     const { times, stride, hit } = numbers, pictures = numbers.pictures.map(({ ms }, i) => { const one = about.pictures[i], head = headFor(about, one); return { art: one.art, ms, ...(head && { head }) }; });
     const made = { id: mine, name: called || UNNAMED, as, view, ...(back && { back }), ...only({ stride, times, hit }, name => numbers[name] !== undefined), pictures };
     // (Without the letters that only this one had, and hasn't any more.)
@@ -498,13 +494,9 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     const out = { play: made, colors, follows, ...(inFile && { on: about.on ?? onNow(view, follows) }) }, notes = { ...none, less, seconds: secondsOf(numbers) };
     let { next, why: left } = withOthers(made, colors, follows);
     if (left && others) ({ next, why: left } = byItself(made, colors, follows));
-    // (Another companion than it was made for, now: it can't play, but whoever colors it has it all the same. It waits.)
-    const waits = WAITS.includes(left), bare = !waits ? [] : pictures.flatMap(({ art }, i) => (alone(about, i).why === 'empty' || art.every(row => /^\.*$/.test(row)) ? [i] : []));
-    if (bare.length) return { ...notes, problem: 'empty', at: bare };
-    if (left && !waits) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
+    if (left) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
-    if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
-    if (waits) return { ...notes, out, problem: left };
+    if (!read || read.left || !file || file.left) return { ...notes, problem: file ? 'wrong' : 'size' };
     return { ...notes, out, design: next, problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
   const roundMs = ({ back, pictures }) => roundOfSteps({ back, steps: pictures.map(({ ms }) => [null, ms]) });
@@ -779,7 +771,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     },
   });
   function clock(about = now()) {
-    const { play: numbers } = about.pictures.length ? numbersOf(about) : {}, round = numbers ? roundMs(numbers) : 0;
+    const { play: numbers } = about.pictures.length ? timed(about) : {}, round = numbers ? roundMs(numbers) : 0;
     return { round, times: numbers?.times ?? null, most: numbers?.as === 'idle' ? Math.min(20, Math.floor(20000 / round)) : null };
   }
   // The number of the picture that shows before the one on the grid, or null.
@@ -805,7 +797,7 @@ export function createPlayWork({ design, play = null, colors, follows = {}, rese
     moments: () => MOMENTS.filter(has).map(as => ({ as, why: begins() ? whyNone(as) : inMoment(now(), as).why ?? null })),
     views: () => { const from = begins() ? startsOf(asked.as) : viewsFor(now().as); return VIEWS.filter(view => from.includes(view)); },
     state: () => ({ ...hand.state(), mirror: mirrored(), mirrors: mirrors(), begins: begins(), as: begins() ? asked.as : now().as, view: begins() ? chosenView() : now().view, open, before: seen, hat, mark: mark && marks().length ? mark : null, run: runOf(now()) }),
-    row(about = trial() ?? now()) { const { pictures } = about.pictures.length ? numbersOf(about).play : about; return { pictures: pictures.map(({ key, art, ms }) => ({ key, art, ms, pace: paceOf(ms) })), colors: shades(about), open, back: about.back }; },
+    row(about = trial() ?? now()) { const { pictures } = (about.pictures.length && timed(about).play) || about; return { pictures: pictures.map(({ key, art, ms }) => ({ key, art, ms, pace: paceOf(ms) })), colors: shades(about), open, back: about.back }; },
     picture() {
       if (begins()) return null;
       const tried = trial(), about = tried ?? grid(), rows = tried ? tried.pictures[open].art : select.shown().art, before = seen ? beforeIt() : null;

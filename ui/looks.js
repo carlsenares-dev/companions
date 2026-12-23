@@ -6,7 +6,7 @@ import { possible, can } from '../engine/catalog.js';
 import { SKINS, skinsFor, lookFor } from '../engine/skins.js';
 import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
-import { settingsOf } from '../engine/settings.js';
+import { isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
 import { drawBlock, HIGH, LONG } from '../engine/abilities/playerblocks.js';
 import { t } from './strings.js';
 import { skinName, hatName, clothesName, blockName, patternName } from './content.js';
@@ -30,10 +30,12 @@ function blockPicture(me, kind) {
   return { canvas, w, h };
 }
 
-// ctx: { setCompanion(edit), showMeButton(key) → a Show me button or null, and what recolor.js needs }.
+// ctx: { setCompanion(edit), showMeButton(key) → a Show me button or null, and what recolor.js needs, ownSkins(me) → what the row
+// "Skin" ends with, for one a person can make skins for: theirs, and the way to a new one (skins-menu.js), or null }.
+// (Without that part theirs are among the companion's own ones, to be put on.)
 export function looksCard(ctx, me) {
-  const design = me.design, settings = settingsOf(me);
-  const keys = skinsFor(design), shared = keys.filter(k => SKINS[k]), own = keys.filter(k => !SKINS[k]);
+  const design = me.design, settings = settingsOf(me), { skin: worn } = wornOf(me), theirs = ctx.ownSkins?.(me) ?? null;
+  const keys = skinsFor(design), shared = keys.filter(k => SKINS[k]), own = keys.filter(k => !SKINS[k] && !(theirs && isOwnSkin(k)));
   const wears = design.outfits || [];
   const hats = wears.includes('head') ? Object.keys(OUTFITS.head).filter(k => k !== 'none') : [];
   const clothes = wears.includes('body') ? Object.keys(wardrobe(design, 'body')).filter(k => k !== 'none') : [];
@@ -55,9 +57,10 @@ export function looksCard(ctx, me) {
   const row = (name, chosen, ...body) => h('div', { class: 'look-row' }, h('div', { class: 'look-label' }, h('span', {}, name), chosen ? h('small', {}, chosen) : null),
     oneStop(h('div', { class: 'look-body' }, ...body), '.swatch, .pchip'));
 
-  const skinRow = row(t('skin'), skinName(design, settings.skin),
-    strip(t('skin'), shared.map(key => swatch(lookFor(design, key), skinName(design, key), settings.skin === key, () => ctx.setCompanion({ skin: key })))),
-    own.length ? strip(t('skin'), own.map((key, i) => chip(skinName(design, key), pics.own[i], settings.skin === key, () => ctx.setCompanion({ skin: key }), `own:${key}`))) : null);
+  // (What is on, not what was chosen: one of a person's own can be chosen and not be there.)
+  const skinRow = row(t('skin'), skinName(design, worn),
+    strip(t('skin'), shared.map(key => swatch(lookFor(design, key), skinName(design, key), worn === key, () => ctx.setCompanion({ skin: key })))),
+    own.length ? strip(t('skin'), own.map((key, i) => chip(skinName(design, key), pics.own[i], worn === key, () => ctx.setCompanion({ skin: key }), `own:${key}`))) : null, theirs);
   const hat = settings.outfit.head || 'none', body = settings.outfit.body || 'none';
   const hatRow = hats.length ? row(t('hat'), hat === 'none' ? t('nothing') : hatName(hat),
     strip(t('hat'), chip(t('nothing'), null, hat === 'none', () => ctx.setCompanion({ outfit: { head: 'none' } }), 'hat:none'),
