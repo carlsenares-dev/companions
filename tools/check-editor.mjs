@@ -96,6 +96,8 @@ const ENGINES = {
       use = (method, params) => ask(method, params, sessionId);
       await use('Emulation.setFocusEmulationEnabled', { enabled: true });   // (else it hears of no focus; in WebKit too the window counts as the one in use)
       await use('Emulation.setDeviceMetricsOverride', { width: 1040, height: 840, deviceScaleFactor: 0, mobile: false });   // (some take their own bars off the window's size)
+      await use('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });   // (Windows on a server asks for less)
+      if (process.env.SLOW) await use('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
       await use('Page.navigate', { url: `${page}&run` });
       return fromChrome;
     };
