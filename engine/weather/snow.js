@@ -1,5 +1,5 @@
 // Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, heaps.js,
-// flakes.js and clumps.js: how it looks, hits.js, ride.js and bury.js: what it does to somebody, ball.js, offers.js and throwback.js: the
+// flakes.js and clumps.js: how it looks, hits.js and bury.js: what it does to somebody, ball.js, offers.js and throwback.js: the
 // snowball for the person, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
@@ -58,9 +58,7 @@ export const SNOW_WEATHER = {
   // makes it flinch. For `again` after a hit every other one flies through it. With its `many`th hit `within` that time it ducks for `ducks` afterwards.
   // A sleeper wakes from a small one with this chance (`wakes`). Within `edge` units of the end of a window it falls off there. A ball that comes from
   // above, with less than `aslant` of its speed sideways, knocks it over to the side it didn't hit.
-  // From `large` on (measured like `middle`) one that the person threw or let roll doesn't burst on anybody: it goes on, over everybody it can bowl over and with one of
-  // them inside it (ride.js). Each of those costs it a share of its speed along the ground (`costs`).
-  hits: { middle: 6, large: 11, costs: 0.15, again: 4 * SECOND, many: 3, within: 60 * SECOND, ducks: 20 * SECOND, wakes: 1 / 3, edge: 10, aslant: 0.35 },
+  hits: { middle: 6, again: 4 * SECOND, many: 3, within: 60 * SECOND, ducks: 20 * SECOND, wakes: 1 / 3, edge: 10, aslant: 0.35 },
 
   // Snow that sticks to it: `per` specks for each pixel of the ball's radius, from `least` to `most` of them, for `sticks`. They come off one after the other
   // within `off`.
@@ -75,12 +73,6 @@ export const SNOW_WEATHER = {
     tilt: 0.24, hop: 2.5, jolt: 280, looks: 520, shakes: 520, tips: 260, slides: 4, lies: 1200, rises: 480, dizzy: 1100, drifts: 7,
     tumbles: 560, high: 5, far: 9, hangs: 620, swing: 0.5, swings: 3, swinging: 2200, lets: 260, laughs: 0.4,
   },
-
-  // Inside a large ball (ride.js). It's drawn in within `draws`; its eyes are wide for `wide`, then they go round, too. With somebody in it the ball is heavier and
-  // loses only `slows` units a second every second. It takes them along for `lasts` at most. When it has come to its end it trembles for `trembles`, by `shakes` units to
-  // either side, and bursts. A head that comes round to the underside lifts it by as much as it needs, and it comes down on it with `specks` of snow; where the
-  // ground is gone from under a head the ball sinks back by at most `falls` units a second. Out of it, it's upright again within `rights`.
-  riding: { draws: 100, wide: 450, slows: 90, lasts: 6 * SECOND, trembles: 300, shakes: 0.75, specks: 5, falls: 90, rights: 180 },
 
   // Ducking it's down behind the edge it stands on, in `down`, so far that its eyes are just above that and the snow there, but at least by `least` of its
   // height. Every `peeks` it comes up a little (`peek` of the way) and looks around. A ball that flies over makes it hide altogether for `hides`.
@@ -131,17 +123,15 @@ export const SNOW_WEATHER = {
   // `first`, at most `fights` times in one snowfall.
   playing: { deep: 1, falling: 36, lying: 12, after: 10 * MINUTE, again: [2 * MINUTE, 4 * MINUTE], first: 1 * MINUTE, fights: 2 },
 
-  // The snowball that a person takes, rolls bigger and throws (ball.js). `size`: its radius when it's made, `most` when it is rolled up as far as it goes, on
-  // a window and on the floor, and never more than that share of the page's smaller side (`page`). One that is as large as it gets there takes nothing more.
-  // Each unit of snow it takes adds `gains` to the square of its radius: that is 11 after some 130 columns 4 deep. In the hand it takes the snow it comes past
-  // from up to `reach` units above that, and leaves `leaves` of a column. An edge holds it up until the hand is `gives` units further down, then it follows within
-  // `eases` (ms). It `sits` so many units deep in the snow it lies on, and `follows` the ups and downs of that as it rolls (units a second).
+  // The snowball that a person takes, rolls bigger and throws (ball.js). `size`: its radius when it's made, `most` when it is rolled up as far as it goes;
+  // each unit of snow it takes adds `gains` to the square of it. In the hand it takes the snow it comes past from up to `reach` units above that, and leaves
+  // `leaves` of a column. An edge holds it up until the hand is `gives` units further down, then it follows within `eases` (ms). It `sits` so many units
+  // deep in the snow it lies on, and `follows` the ups and downs of that as it rolls (units a second).
   //
   // Thrown it is as fast as the hand was over the last `over` ms, at most `most` units a second; slower than `least` it is only let go. `tick`: so
   // short are the pieces of its way (ms), `spin` how much slower it turns in the air than it would rolling. Under a radius of `small` it bursts where it comes
   // down; a larger one keeps `keeps` of its speed, rolls on and loses `slows` units a second every second, till it lies there at `stops`. After a
-  // fall of more than `breaks` units that one bursts, too. The snow of it is so much as in `holds` times the square of its radius, and it bursts into at most
-  // `bursts` pieces.
+  // fall of more than `breaks` units that one bursts, too. The snow of it is so much as in `holds` times the square of its radius.
   //
   // Left lying it is gone after `lies.other`, from a radius of `lies.from` on after `lies.big`, sinking for `sinks`; `rights`: how fast it turns until it lies
   // straight (radians a second). `forms`: how long one takes that rolls together by itself, over `along` units.
@@ -149,9 +139,9 @@ export const SNOW_WEATHER = {
   // A companion throws it in an `arc`: `high` units above the higher end of its way and `higher` of the way across on top of that. Under the top of the screen it's
   // lower, but where there isn't room for `least` units it isn't thrown.
   ball: {
-    size: 4, most: { window: 16, floor: 20, page: 1 / 5 }, gains: 0.2, reach: 2, leaves: 0.5, gives: 5, eases: 45,
+    size: 4, most: 10, gains: 0.2, reach: 2, leaves: 0.5, gives: 5, eases: 45,
     throws: { over: 80, least: 40, most: 460 }, gravity: 300, tick: 4, spin: 0.6,
-    sits: 1, follows: 60, small: 6, keeps: 0.7, slows: 220, stops: 10, breaks: 30, holds: 2, bursts: 80,
+    sits: 1, follows: 60, small: 6, keeps: 0.7, slows: 220, stops: 10, breaks: 30, holds: 2,
     lies: { from: 8, big: 10 * SECOND, other: 5 * MINUTE }, sinks: 1 * SECOND, rights: 9, forms: 1400, along: 10,
     arc: { high: 16, higher: 0.25, least: 8 },
   },
@@ -169,6 +159,6 @@ export const SNOW_WEATHER = {
   back: { again: 20 * SECOND, rests: 3.5 * SECOND, ago: 300, beside: 10, looks: 620, winds: 380, leans: 0.24, stays: 160, throws: 420, follows: 0.7, watches: 2 * SECOND },
 
   // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a print, a glint. Flakes: what
-  // shows them on a light wallpaper, the middle of a cross, a sparkle. The ball: its rim, and the seam of the snow that is rolled up in a big one.
-  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#D6E3F5', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A', rim: '#9FB7DB', seam: '#BACCE8' },
+  // shows them on a light wallpaper, the middle of a cross, a sparkle. The ball: its rim.
+  colors: { top: '#FFFFFF', body: '#E9F0FB', shade: '#CBDAF0', deep: '#A9BEDD', print: '#D6E3F5', glint: '#FFF6C8', under: '#8FA8CF', cross: '#BFD3EC', sparkle: '#FFE38A', rim: '#9FB7DB' },
 };

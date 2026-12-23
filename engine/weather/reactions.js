@@ -18,7 +18,7 @@ import { shake } from '../abilities/snowdive.js';
 import { tipOver } from '../abilities/topple.js';
 import { turnDown } from '../abilities/hang.js';
 
-export const TURN = 2 * Math.PI, ROUND = ['left', 'up', 'right', 'down'];
+const TURN = 2 * Math.PI, ROUND = ['left', 'up', 'right', 'down'];
 const EYES = { pupil: 2, block: 1, notch: 1, none: 2 };   // how tall its eyes are, by their style (engine/rig.js), its pixels
 const hangs = me => me.anchor?.rest === 'hang', aloft = me => me.anchor?.ledge.kind === 'air';
 const lookBack = dir => (dir > 0 ? 'left' : 'right');      // to where that came from
@@ -76,24 +76,25 @@ async function laugh(g) {
   me.jump = 0; p.eyes = 'center';
 }
 
-// Hanging by its feet it swings, and goes on hanging there.
+// Hanging it swings, and goes on hanging there: by its feet, or upright (by its arms, or stuck on), those as they hold on.
 export async function swings(g, it) {
-  const { me } = g, { dir, off, kind: { reacting: { swing, swings: times, swinging } } } = it, p = me.pose, still = idleIsHeld();
-  Object.assign(p, { eyes: 'closed', armL: 'up', armR: 'up' });
+  const { me } = g, { dir, off, kind: { reacting: { swing, swings: times, swinging } } } = it, p = me.pose, still = idleIsHeld(), { rot } = me, over = Math.cos(rot) < 0;
+  p.eyes = 'closed';
+  if (over) p.armL = p.armR = 'up';
   if (still) await wait(swinging / 4, g);
   else await animate(swinging, g, t => {
-    me.rot = Math.PI - dir * swing * Math.sin(t * times * TURN) * (1 - t);        // (its head, which is down there, goes to that side)
+    me.rot = rot - dir * swing * Math.sin(t * times * TURN) * (1 - t);        // (the end of it that is down there goes to that side)
     p.eyes = t < 0.12 ? 'closed' : t < 0.4 ? 'wide' : lookBack(dir);
   });
-  me.rot = Math.PI;
-  Object.assign(p, { armL: 'side', armR: 'side' });
+  me.rot = rot;
+  if (over) p.armL = p.armR = 'side';
   off();
 }
 
 // ---------- a middle one ----------
 // Bowled over: off the edge if it's next to one, else down where it is. In the air it goes head over heels and comes down.
 export async function bowled(g, it) {
-  const { me } = g, { dir, contact, kind: { hits: { edge }, reacting: { lets, far } } } = it, p = me.pose, still = idleIsHeld();
+  const { me } = g, { dir, contact, off, kind: { hits: { edge }, reacting: { lets, far, dizzy: ms, laughs } } } = it, p = me.pose, still = idleIsHeld();
   Object.assign(p, { eyes: 'wide', armL: 'up', armR: 'up' });
   const falls = hangs(me) || contact.inAir;
   if (hangs(me)) await turnDown(g, dir, lets);
@@ -107,12 +108,8 @@ export async function bowled(g, it) {
     else if (floats(me) || aloft(me)) await turnsOver(g, it);
     else await (rolls(g, it) ?? topples(g, it));
   }
-  await recovers(g, it);
-}
-// Upright on something again it's dizzy, and the snow comes off. Now and then it laughs about it, and it may throw one back.
-export async function recovers(g, it) {
-  const { me } = g, { off, kind: { reacting: { dizzy: ms, laughs } } } = it, p = me.pose, still = idleIsHeld(), from = clockNow();
   off();
+  const from = clockNow();
   if (still) await wait(ms / 2, g);
   else await dizzy(everyFrame(g, () => { p.eyes = ROUND[Math.floor((clockNow() - from) / 130) % 4]; }), ms);
   p.eyes = 'center';

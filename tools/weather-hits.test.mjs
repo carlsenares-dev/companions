@@ -250,6 +250,21 @@ test('hanging: a small one makes it swing, and it goes on hanging as it did', as
   assert.ok(far > 0.2, `${far}`);
   assert.deepEqual([me.x, me.y, me.rot, me.anchor.ledge, me.idle, me.pose.armL, me.pose.armR], [x, y, rot, ledge, true, 'side', 'side']);
 });
+test('hanging upright, by its arms or stuck on: a small one makes it swing below where it holds on, never over it', async () => {
+  const me = await hanging();
+  Object.assign(me, { rot: 0, rotAround: 'top', jump: -(me.shape.bh + me.shape.leg) * me.s });
+  Object.assign(me.pose, { armL: 'hold', armR: 'hold' });
+  await live.step(2);
+  const { x, y, jump } = me;
+  w.throwAt('bit', SMALL);
+  let far = 0;
+  for (let i = 0; i < frames(reacting.swinging + 300); i++) {
+    await live.step(); far = Math.max(far, Math.abs(me.rot));
+    assert.ok(Math.abs(me.rot) < 1 && me.bbox.t > UNDER.y - 3 * me.s, `${i}: turned ${me.rot}, its top at ${me.bbox.t}`);
+  }
+  assert.ok(far > 0.2, `${far}`);
+  assert.deepEqual([me.x, me.y, me.jump, me.rot, me.rotAround, me.pose.armL, me.anchor.rest], [x, y, jump, 0, 'top', 'hold', 'hang']);
+});
 test('hanging: a middle one makes it let go, awake or asleep', async () => {
   for (const sleeps of [false, true]) {
     const me = await hanging({ sleeps });
@@ -267,20 +282,6 @@ test('asleep and hanging: a small one is as for one that sleeps', async () => {
   assert.equal(w.throwAt('bit', SMALL), 'stop');
   await live.step(60);
   assert.deepEqual([me.gen, me.anchor.rest, me.sleeping, w.log], [gen, 'hang', true, []]);
-});
-
-// ---------- in a large one ----------
-// (The ride itself: tools/weather-big.test.mjs.)
-test('while it goes along inside a large ball nothing else of the weather hits it', async () => {
-  await screen({ surfaces: [{ ...SHELF, x2: 1500 }], width: 1600 });
-  w.place('bit', 'shelf', 500); await live.step();
-  w.rollAt('bit', 13);
-  assert.ok(await live.until(() => w.ball()?.since != null, 60));
-  const { gen } = w.me('bit');
-  for (let k = 0; k <= Math.ceil(rules.again / FRAME); k++) { Object.assign(w.ball(), { x: 600, vx: 1200 }); await live.step(); }     // (by then anybody else could be hit again)
-  assert.deepEqual([w.throwAt('bit', 2), w.throwAt('bit', 8), w.throwAt('bit', 13, { thrown: true })], ['through', 'through', 'through']);
-  await live.step(5);
-  assert.deepEqual([w.ball().since !== null, w.me('bit').gen, w.log], [true, gen, ['begins']]);
 });
 
 // ---------- at Still, and held still ----------

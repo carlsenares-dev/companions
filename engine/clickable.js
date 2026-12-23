@@ -122,16 +122,12 @@ export function takesClick(at, x, y) {
   const c = dx * cos + dy * sin, r = dy * cos - dx * sin + pivot - at.y;
   return y <= at.floor + ROOM && at.parts.some(q => c >= q[0] * s - ROOM && c <= q[2] * s + ROOM && r >= q[1] * s - ROOM && r <= q[3] * s + ROOM);
 }
-// How far it is from a point of the screen: the nearest of the parts themselves.
-export function distanceFrom(at, x, y) {
+// Whether something round of that radius at a point of the screen touches it: one of the parts themselves.
+export function meetsRound(at, x, y, radius) {
   const { s, rot, pivot } = at, cos = Math.cos(rot), sin = Math.sin(rot), dx = x - at.x, dy = y - pivot;
   const c = dx * cos + dy * sin, r = dy * cos - dx * sin + pivot - at.y;
-  let least = Infinity;
-  for (const [l, t, right, b] of at.parts) least = Math.min(least, Math.hypot(Math.max(l * s - c, 0, c - right * s), Math.max(t * s - r, 0, r - b * s)));
-  return least;
+  return y - radius <= at.floor && at.parts.some(([l, t, right, b]) => Math.hypot(Math.max(l * s - c, 0, c - right * s), Math.max(t * s - r, 0, r - b * s)) <= radius);
 }
-// Whether something round of that radius at a point of the screen touches it.
-export const meetsRound = (at, x, y, radius) => y - radius <= at.floor && distanceFrom(at, x, y) <= radius;
 // The same as rectangles on the screen, [{ x, y, width, height }], each with its room. Of a turned one the box
 // around each turned part, which takes in a little more.
 export function clickBoxes(at) {

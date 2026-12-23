@@ -20,7 +20,7 @@ import { readOptions, refuse } from './options.mjs';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
 const { props } = await import('../../engine/stage.js');
-const SMALL = 2, BIG = MIDDLE + 1, LARGE = SNOW_WEATHER.hits.large + 1, FRAME = 33, AGAIN = 4200;       // ms after which it can be hit again
+const SMALL = 2, BIG = MIDDLE + 1, FRAME = 33, AGAIN = 4200;       // ms after which it can be hit again
 const UNDER = { id: 'under', ownerId: null, x1: 250, x2: 750, y: 100, room: 290 };
 const UNSEEN = Symbol('unseen');         // (what flies there is something else, like Athena's owl: a ball goes through)
 const frames = ms => Math.ceil(ms / FRAME);
@@ -32,10 +32,9 @@ export const REACTIONS = {
   'is bowled over': { lasts: 2800, begin: (w, id) => w.throwAt(id, BIG, { dir: -1 }) },
   'falls off the edge': { lasts: 1200, begin: async (w, id) => { const me = w.place(id, 'shelf', 500); w.place(id, 'shelf', SHELF.x2 - me.shape.bw / 2 * me.s - 12); await w.live.step(); w.throwAt(id, BIG); } },
   'is knocked out of the air': { lasts: 700, begin: async (w, id) => { await w.letGo(id, 1000, 160, 1); return w.host.hittable(w.me(id)) === 'no' ? UNSEEN : w.throwAt(id, BIG); } },
-  'swings': { lasts: 5000, begin: async (w, id) => { w.hang(id); await w.live.step(3); w.throwAt(id, SMALL); } },
+  'swings': { lasts: 2100, begin: async (w, id) => { w.hang(id); await w.live.step(3); w.throwAt(id, SMALL); } },
   'wakes with a start': { lasts: 2800, begin: async (w, id) => { w.sleep(id); await w.live.step(3); w.throwAt(id, BIG); } },
   'ducks': { lasts: 18000, begin: (w, id) => thrice(w, id, SMALL) },
-  'goes along in a large one': { lasts: 2600, begin: (w, id) => w.rollAt(id, LARGE) },
   'throws one back': { lasts: 2800, begin: async (w, id) => {
     // (The person's pointer has been there for a while. It is cut once it looks at that.)
     w.live.input({ type: 'move', x: 800, y: 200, pointerId: 2 });
@@ -88,7 +87,6 @@ export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
     const back = w.log.filter(what => what === 'put back').length, begun = w.log.filter(what => what === 'begins').length;
     if (begun !== 1 || back !== 1) wrong.push(`put back ${back} times (${w.log})`);
     for (const prop of props) if (['specks', 'snowHeap', 'dizzy', 'snowball'].includes(prop.kind)) wrong.push(`${prop.kind} left`);
-    if (w.ball()?.rider) wrong.push('the ball still has it');
     if (!['lying', undefined].includes(w.ball()?.state)) wrong.push(`the ball is ${w.ball().state}`);
     await live.step(frames(AGAIN));
     if (w.throwAt(id, SMALL) !== 'stop') wrong.push('the next ball flies through it');
