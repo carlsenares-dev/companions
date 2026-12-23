@@ -24,10 +24,10 @@ window.Worker = class extends Worker {
 
 const place = document.getElementById('place');
 document.body.style.margin = '0';
-const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { createPlayEditor } = await import('/maker/editor/play-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { applyTheme, THEME_CSS } = await import('/ui/theme.js'), { addStyles } = await import('/ui/styles.js');
+const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { applyTheme, THEME_CSS } = await import('/ui/theme.js'), { addStyles } = await import('/ui/styles.js');
 addStyles(document.body, THEME_CSS);
 applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' });
-Object.assign(window, { createEditor, createSkinEditor, createPlayEditor, checkDesign, applyTheme, ready: true });
+Object.assign(window, { createEditor, createSkinEditor, checkDesign, applyTheme, ready: true });
 // In Chrome the page runs the checks itself and hands back what they give.
 if (new URLSearchParams(location.search).has('run')) {
   await fetch('/result', { method: 'POST', body: await import('./editor.js').then(({ default: all }) => all()).catch(e => JSON.stringify([{ what: `the script: ${e.stack || e.message}`, ok: false }])) });

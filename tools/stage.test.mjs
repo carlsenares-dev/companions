@@ -2,17 +2,40 @@
 // on a pretend clock. The frame, its messages and the drawing are checked in the browsers: check-stage.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { design } from './live-runtime.mjs';
+import { PaintedCanvas, design, pretendClock } from './live-runtime.mjs';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { SIZES, open } from './lib/open-stage.mjs';
 import { pointerAt } from '../engine/pointer.js';
 import { build } from '../maker/plans/free.js';
+import { createShow } from '../maker/stage-show.js';
 import { fitStage, sizesFor } from '../maker/stage-world.js';
 
+const SIZES = [[340, 220], [340, 200], [320, 130]];
 const badDrawing = () => { const d = design('bit'); return { ...d, name: 'Bad drawing', body: { ...d.body, eyes: [null] } }; };
 const badMove = () => { const d = design('bit'); return { ...d, name: 'Bad move', moves: { ...d.moves, idle: ['bamboo'] } }; };
 const badMoves = () => ({ ...design('bit'), name: 'Bad moves', moves: { idle: ['nosuchmove'] } });   // can't be had
 const named = name => ({ ...design('bit'), name });
+
+// A preview without its frame. `told` is what it says to the editor.
+async function open(t, [width, height] = SIZES[0], { unit = 1, check = async d => ({ design: d, notes: [] }), away = [], slow = null } = {}) {
+  const { clock, step, until } = pretendClock(), told = [], random = Math.random, consoleError = console.error;
+  Math.random = randomFrom(seedOf(`${t.name}${width}`));
+  console.error = () => {};
+  const space = { width, height, dpr: 1, unit }, last = type => told.findLast(m => m.type === type);
+  let fit = null, arrow = null, calls = 0, count = 0;
+  const show = createShow({ canvas: new PaintedCanvas(), clock, check, view: () => space, scenery: now => { fit = now; }, pretend: at => { arrow = at; },
+    tell: (type, data) => told.push({ type, ...data }), bring: async ids => { await slow; if (ids.some(id => away.includes(id))) throw new Error('away'); return Object.fromEntries(ids.map(id => [id, design(id)])); } });
+  t.after(async () => {
+    const gone = show.destroy();
+    await step(20); await gone;
+    Object.assign(console, { error: consoleError }); Math.random = random;
+  });
+  const me = () => show.runtime()?.inspect.cast.find(c => c.design.id === 'stage');
+  return { show, step, until, told, last, me, space, fit: () => fit, arrow: () => arrow,
+    put: d => { show.show(++count, JSON.stringify(d)); return count; },
+    shown: n => until(() => last('shown')?.design === n),
+    async play(key) { const call = ++calls; show.play(key, call); await until(() => told.some(m => m.call === call), 3000); return told.find(m => m.call === call); } };
+}
 
 test('whatever the browser\'s language is, the preview starts without a word on the console', async t => {
   const { warn } = console, had = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), said = [];

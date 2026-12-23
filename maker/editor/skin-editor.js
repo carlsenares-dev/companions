@@ -27,7 +27,6 @@ import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { createStrip, poseName } from './pose-strip.js';
 import { createScreen } from './screen.js';
 import { createSkinWork } from './skin-work.js';
-import { createTelling } from './telling.js';
 
 const TOOLS = { part: 'A', pencil: 'B', fill: 'G', eraser: 'E', picker: 'I' }, WHOLE = { part: 'A', eraser: 'E', picker: 'I' };   // (one without a drawing has no single pixels)
 const FLOATS = ['none', 'fly'];                                // how one gets about that doesn't walk ("walk" in its moves)
@@ -37,18 +36,26 @@ const HERE = { part: 'skin.part', eraser: 'skin.eraser', nameIt: 'skin.title', t
 export function createSkinEditor(root, { design, skin, from, id, name = '', check, others = () => [], onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createSkinWork({ design, skin, from, id, name }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release() });
-  const screen = createScreen(root, { t, nonce, check, others, onBack() { telling.now(); onBack(); }, tools: work.isDrawn ? TOOLS : WHOLE, wears: work.id,
-    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ skin: about.skin, name: about.name }); },
+  const screen = createScreen(root, { t, nonce, check, others, onBack() { tellNow(); onBack(); }, tools: work.isDrawn ? TOOLS : WHOLE, wears: work.id,
+    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep, onUse(_, about) { tellNow(); return onDone({ skin: about.skin, name: about.name }); },
     design: about => work.dressed(work.workedOut(about)), reason: about => reasons[work.workedOut(about).problem]?.() ?? null, knows: about => !!about.worn, show,
     draw, line, beside: words, describe, locked: () => null, mirrors: () => work.picture().axis, hat() {},
     grid: { over: square => point(square), cursor: square => point(square) }, escape, keys: () => false });
   const reasons = { unchanged: () => t('skin.no.unchanged'), colors: () => t('skin.no.colors') };
 
-  // What the host is told of a step: what the skin is with it.
-  const telling = createTelling(about => {
-    const { skin: made, problem = null } = work.workedOut(about), answer = onChange(made, about.name, problem);
-    return problem === 'colors' ? Promise.resolve(answer).then(() => false) : answer;
-  });
+  // ---------- what the host is told ----------
+  // A step waits for what the skin is with it. Only the newest is told.
+  let waits = null;
+  function onStep(about) { waits?.done(null); return new Promise((done, fail) => { waits = { about, done, fail }; }); }
+  function tellNow() {
+    if (!waits) return;
+    const { about, done, fail } = waits;
+    waits = null;
+    try {
+      const { skin: made, problem = null } = work.workedOut(about), answer = onChange(made, about.name, problem);
+      done(problem === 'colors' ? Promise.resolve(answer).then(() => false) : answer);
+    } catch (error) { fail(error); }
+  }
 
   // ---------- showing it ----------
   // After the next frame, when no pointer is held: what a stroke makes of it is worked out only here.
@@ -56,7 +63,7 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
     const isTrial = about !== work.now(), isNew = !about.worn;
     if (!isTrial) {
       work.workedOut(about);
-      telling.now();
+      tellNow();
       if (work.now() !== about) return;                        // (whoever was told did something)
       if (isNew) { screen.changed('color'); line(); }
       poses();
@@ -117,6 +124,11 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
     return true;
   }
 
+  // (A page that isn't seen draws no next frame. After the screen's own listeners, which end what is held.)
+  const leaving = () => { if (document.hidden) tellNow(); };
+  addEventListener('pagehide', tellNow);
+  document.addEventListener('visibilitychange', leaving);
+
   const parts = screen.begin(work);
   Object.assign(parts, { glow: createGlow(parts.grid.over), strip: work.poses.length ? createStrip(parts.under, { t, seen: work.seen, on: { open(one) { work.pose(one); parts.grid.reveal(); }, bring: work.bring } }) : null });
   parts.preview.kind(FLOATS.includes(design.moves?.walk) ? 'floats' : 'legs');
@@ -124,8 +136,12 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
   screen.changed(); screen.focus();
 
   return {
-    now() { work.settle(); const { skin: made, name: called } = work.workedOut(); telling.now(); return { skin: made, name: called }; },
+    now() { work.settle(); const { skin: made, name: called } = work.workedOut(); tellNow(); return { skin: made, name: called }; },
     using: screen.using, kept: screen.kept, focus: screen.focus,
-    destroy() { telling.end(); screen.destroy(); telling.now(); parts.strip?.destroy(); },
+    destroy() {
+      removeEventListener('pagehide', tellNow);
+      document.removeEventListener('visibilitychange', leaving);
+      screen.destroy(); tellNow(); parts.strip?.destroy();
+    },
   };
 }

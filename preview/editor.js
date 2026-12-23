@@ -1,13 +1,11 @@
-// The page for trying the editors by themselves: the one for a companion (maker/editor/editor.js), with ?skin the one for a
-// skin (skin-editor.js), or with ?play the one for an animation (play-editor.js). The draft is kept in memory, so it's gone when the page is loaded again. In the address:
+// The page for trying the editors by themselves: the one for a companion (maker/editor/editor.js), or with ?skin the one for a
+// skin (skin-editor.js). The draft is kept in memory, so it's gone when the page is loaded again. In the address:
 //   ?theme=dark&colors=neutral&dir=rtl     how it looks
 //   ?drawing=lamp                          goes on with a drawing of tools/maker/
 //   ?skin=medusa&from=golden               a skin for one of ours, from one it has (from can be left out)
-//   ?play=bit&as=walk                      an animation for one of ours (as, the moment it's for, can be left out)
 //   ?shadow                                in a ShadowRoot, as the settings menu can be
 import { newMadeId } from '../engine/made-file.js';
 import { createEditor } from '../maker/editor/editor.js';
-import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { applyTheme, THEME_CSS } from '../ui/theme.js';
@@ -20,16 +18,13 @@ document.documentElement.dir = wants.get('dir') ?? 'ltr';
 const root = wants.has('shadow') ? place.attachShadow({ mode: 'open' }) : place;
 
 let draft = { source: null, name: '' }, editor = null;
-const colored = wants.get('skin'), played = wants.get('play');
-const designOf = async id => (await fetch(`../companions/${encodeURIComponent(id)}/design.json`)).json();
-const blank = colored && { design: await designOf(colored), id: newMadeId(), from: wants.get('from') ?? undefined };
+const colored = wants.get('skin');
+const blank = colored && { design: await (await fetch(`../companions/${encodeURIComponent(colored)}/design.json`)).json(), id: newMadeId(), from: wants.get('from') ?? undefined };
 if (colored) draft = blank;
-if (played) draft = { design: await designOf(played), id: newMadeId(), as: wants.get('as') ?? undefined };
 const drawing = wants.get('drawing');
 if (drawing) { const kept = await (await fetch(`../tools/maker/${encodeURIComponent(drawing)}.json`)).json(); draft = { source: kept.source ?? kept, name: drawing[0].toUpperCase() + drawing.slice(1) }; }
 function open() {
   if (colored) editor = createSkinEditor(root, { ...draft, check: checkDesign, onChange: async (skin, name, why) => { if (skin) draft = { design: draft.design, skin, name }; else if (why === 'unchanged') draft = { ...blank, name }; }, onDone: ({ skin }) => { console.log('Use it:', skin); draft = { design: draft.design, skin }; reopen(); }, onBack: reopen });
-  else if (played) editor = createPlayEditor(root, { ...draft, check: checkDesign, onChange: async (out, name) => { if (out) draft = { design: draft.design, ...out, name }; }, onDone({ name, ...out }) { console.log('Use it:', name, out); draft = { design: draft.design, ...out, name }; reopen(); }, onBack: reopen });
   else editor = createEditor(root, { ...draft, check: checkDesign,
     onChange: async (source, name) => { draft = { source, name }; },
     onDone: ({ design, name }) => { console.log('Use it:', name, design); reopen(); },

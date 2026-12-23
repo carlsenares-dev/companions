@@ -6,14 +6,13 @@
 // Sizes and heights here are in the companion's own pixels ("rows") unless they say otherwise; places in the
 // world are in the canvas's pixels.
 import { clamp, env } from '../engine/core.js';
-import { edgesIn, makeCompanion, marginOn, drawCompanion } from '../engine/companion.js';
+import { makeCompanion, drawCompanion } from '../engine/companion.js';
 import { settingsOf } from '../engine/settings.js';
 import { can, ownTravel, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability, BUILT_IN } from '../engine/abilities.js';
 import { differ } from '../engine/arms.js';
-import { playsOf, shapeIn } from '../engine/play-pictures.js';
 
-const EDGE = 9;                  // what the engine keeps from the ends of a surface at least (marginOn in engine/companion.js)
+const EDGE = 9;                  // what the engine keeps from the ends of a surface (marginOn in engine/companion.js)
 const JUMP = 3;                  // a hop on the spot, and a stretch
 const LEANS = 3;                 // how much further than standing it reaches to the side as it walks
 const SHELF = [6, 11];           // how high above the floor the higher shelf is (from the floor a hop reaches 13)
@@ -35,10 +34,9 @@ const HOP_OTHER = 6;
 const FINDS_ROOM = new Set(['parachute', 'wormhole', 'skywindows']);
 
 // ---------- the companion ----------
-// How much room its drawing takes, front and side, standing and sitting, with everything on it, and the pictures of its own
-// animations: `up` rows above its feet, `side` columns to either side of its middle, `rows` in all with a jump or, asleep, the
-// nightcap. `rise`: what it needs above that to get onto a shelf, in the way it gets about. `edge`: what the engine keeps from
-// the ends of the floor for it.
+// How much room its drawing takes, front and side, standing and sitting, with everything on it: `up` rows
+// above its feet, `side` columns to either side of its middle, `rows` in all with a jump or, asleep, the
+// nightcap. `rise`: what it needs above that to get onto a shelf, in the way it gets about.
 export function measure(me) {
   const { design } = me, outfit = settingsOf(me).outfit, c = makeCompanion(design, 1);
   Object.assign(c, { look: me.look, x: 0, y: 0 });
@@ -54,36 +52,19 @@ export function measure(me) {
   try {
     // (Arms that differ: turned the other way it shows the other one.)
     const awake = [['front'], ['side'], ...(differ(design.body.arms) ? [['side', -1]] : [])].flatMap(([view, face]) => [false, true].map(sit => box(view, sit, outfit.head, face)));
-    const stands = Math.max(...awake.map(b => b.up)), asleep = BUILT_IN.has(sleepStyle(design)) ? box('front', true, 'nightcap').up : 0;
-    const own = picturesIn(me, c, outfit), up = Math.max(stands, own.up), side = Math.max(own.side, ...awake.map(b => b.side));
-    return { up, side, rows: Math.max(stands + JUMP, asleep, up), rise: riseOf(me), edge: marginOn(me, {}, 1) };
+    const up = Math.max(...awake.map(b => b.up)), side = Math.max(...awake.map(b => b.side));
+    const asleep = BUILT_IN.has(sleepStyle(design)) ? box('front', true, 'nightcap').up : 0;
+    return { up, side, rows: Math.max(up + JUMP, asleep), rise: riseOf(me) };
   } finally { env.ctx = before; }
-}
-// How far the pictures of its animations go in the skin it wears: { up, side }. The engine knows that, but for what it has on
-// its head, for which they are drawn once more. (In the air they are as large as its main drawing.)
-function picturesIn(me, c, outfit) {
-  const own = playsOf(me).filter(play => play.as !== 'fly'), edges = own.map(play => edgesIn(me, play)).filter(Boolean), ups = edges.map(({ up }) => up);
-  if (outfit.head !== 'none' || me.look.wear?.head) for (const play of own) {
-    play.steps.forEach(([look], i) => {
-      if (play.steps.findIndex(([name]) => name === look) < i) return;
-      Object.assign(c, { view: play.view, face: 1, outfit, shape: shapeIn(me.look.design || me.design, play, i) });
-      Object.assign(c.pose, { sit: false, variant: look });
-      drawCompanion(c, 0);
-      ups.push(-c.bbox.t);
-    });
-  }
-  return { up: Math.max(0, ...ups), side: Math.max(0, ...edges.flatMap(({ left, right }) => [left, right])) };
 }
 // One that floats or flies takes its own way for every trip (travelTo in engine/travel.js); the others hop.
 function riseOf(me) {
-  const [own] = ownWays(me);
-  if (own && ['none', 'fly'].includes(walkStyle(me.design))) return RISE[own] ?? OTHER;
-  return HOP[me.design.moves?.hop] ?? HOP_OTHER;
+  const { design } = me, own = ownTravel(design).find(way => can(me, way) && ability(way)?.travel);
+  if (own && ['none', 'fly'].includes(walkStyle(design))) return RISE[own] ?? OTHER;
+  return HOP[design.moves?.hop] ?? HOP_OTHER;
 }
-// Its own ways to get about, those that are on. The first is the one it takes along the ground (travelTo).
-export const ownWays = me => ownTravel(me.design).filter(way => can(me, way) && ability(way)?.travel);
 // The rows above its head that a Show me needs where it is highest.
-export const rowsFor = (me, key) => (FINDS_ROOM.has(key) ? 0 : RISE[key] ?? (ownTravel(me.design).includes(key) ? OTHER : 0));
+const rowsFor = (me, key) => (FINDS_ROOM.has(key) ? 0 : RISE[key] ?? (ownTravel(me.design).includes(key) ? OTHER : 0));
 export const roomFor = (fit, me, key) => !fit.still && rowsFor(me, key) <= fit.above;
 
 // ---------- the sizes there are ----------
@@ -97,25 +78,25 @@ export function sizesFor(unit) {
 
 // ---------- the frame ----------
 // Where everything goes in a frame of width x height canvas pixels, for a companion as measured:
-// { size, still, floor: { x1, x2, y }, shelves: [{ id, x1, x2, y }], above, over }. above: the rows left over
-// its head where it stands highest, over: those on the floor.
+// { size, still, floor: { x1, x2, y }, shelves: [{ id, x1, x2, y }], above }. above: the rows left over
+// its head where it stands highest.
 export function fitStage({ width, height, unit = 1 }, body, { min, max }) {
-  const y = height - Math.round(clamp(height * 0.06, 8 * unit, 14 * unit)), margin = Math.max(EDGE, body.side + LEANS), ends = margin - Math.max(EDGE, body.edge ?? 0);
-  const floorAt = size => ({ x1: ends * size, x2: width - ends * size, y });
+  const y = height - Math.round(clamp(height * 0.06, 8 * unit, 14 * unit)), margin = Math.max(EDGE, body.side + LEANS);
+  const floorAt = size => ({ x1: (margin - EDGE) * size, x2: width - (margin - EDGE) * size, y });
   for (let size = max; size >= min; size--) {
     const free = Math.floor(y / size) - body.up, need = Math.max(body.rise, body.rows - body.up);
     const long = Math.min(Math.floor((width - GAP * size) / 2), Math.max(Math.round(width * LONGEST), (2 * margin + WALK) * size));
     if (free - need < SHELF[0] || long < (2 * margin + WALK) * size) continue;
     // As high as leaves room for the general ways to travel, if there is any.
     const high = clamp(free - Math.max(need, RISE.jetpack), ...SHELF);
-    return { size, still: false, floor: floorAt(size), above: free - high, over: free,
+    return { size, still: false, floor: floorAt(size), above: free - high,
       shelves: [{ id: 'shelf:left', x1: 0, x2: long, y: y - (high - STEP) * size }, { id: 'shelf:right', x1: width - long, x2: width, y: y - high * size }] };
   }
   for (let size = max; size >= min; size--) {
     if (body.rows * size > y || (2 * margin + WALK) * size > width) continue;
-    return { size, still: false, floor: floorAt(size), above: Math.floor(y / size) - body.up, over: Math.floor(y / size) - body.up, shelves: [] };
+    return { size, still: false, floor: floorAt(size), above: Math.floor(y / size) - body.up, shelves: [] };
   }
-  return { size: 1, still: true, floor: { x1: 0, x2: width, y }, above: 0, over: 0, shelves: [] };
+  return { size: 1, still: true, floor: { x1: 0, x2: width, y }, above: 0, shelves: [] };
 }
 
 // ---------- the world, for the runtime ----------

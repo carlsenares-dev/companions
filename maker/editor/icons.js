@@ -15,7 +15,6 @@ const ICONS = {
   size: `<rect x="4.6" y="4.6" width="6.8" height="6.8" rx=".8" ${line}/><path d="M8 2.6V.9M8 15.1v-1.7M2.6 8H.9M15.1 8h-1.7" ${line}/>`,
   redo: `<path d="M10.2 3l3 3-3 3M13 6H6.6a3.6 3.6 0 0 0 0 7.2h2.8" ${line}/>`,
   walk: `<circle cx="9" cy="2.9" r="1.4" fill="currentColor"/><path d="M4.8 14l2-3.7L6.5 7l-2.2 1.7M6.5 6.6c1-1.2 2.3-1.3 3 0l.6 1.5 2 .7M7 10l2.3 1.5.7 2.7" ${line}/>`,
-  stop: '<rect x="3.4" y="3.4" width="9.2" height="9.2" rx="1.6" fill="currentColor"/>',
   hat: `<path d="M4.6 10.5V3.7c0-.6.4-.9.9-.9h5c.5 0 .9.3.9.9v6.8M1.9 11.8c0-.8.6-1.3 1.4-1.3h9.4c.8 0 1.4.5 1.4 1.3M4.6 8.3h6.8" ${line}/>`,
   trash: `<path d="M3 4.4h10M6.2 4.4V2.9h3.6v1.5M4.2 4.4l.6 8.2c0 .5.4.9.9.9h4.6c.5 0 .9-.4.9-.9l.6-8.2" ${line}/>`,
   copy: `<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.2" ${line}/><path d="M10.4 3.4v-.1c0-.5-.4-.8-.9-.8H3.3c-.5 0-.8.4-.8.8v6.2c0 .5.4.9.8.9h.1" ${line}/>`,
@@ -23,7 +22,6 @@ const ICONS = {
   paste: `<path d="M5.6 3.4H4.2c-.5 0-.9.4-.9.9v8.4c0 .5.4.9.9.9h7.6c.5 0 .9-.4.9-.9V4.3c0-.5-.4-.9-.9-.9h-1.4" ${line}/><path d="M5.8 2.3h4.4v2.3H5.8zM5.8 8.9h4.4M8 6.9v4" ${line}/>`,
   picture: `<rect x="2" y="2.8" width="12" height="10.4" rx="1.4" ${line}/><circle cx="5.6" cy="6.2" r="1.1" fill="currentColor"/><path d="M2.4 11.4l3.4-3 2.3 2 2.7-3 3 3.2" ${line}/>`,
   becomes: `<path d="M2.6 8h10.2M9.2 4.4 12.8 8l-3.6 3.6" ${line}/>`,
-  behind: `<rect x="1.9" y="4.6" width="8.2" height="9" rx="1.2" ${line} stroke-dasharray="1.7 1.9"/><rect x="5.9" y="2.4" width="8.2" height="9" rx="1.2" fill="currentColor" opacity=".25"/><rect x="5.9" y="2.4" width="8.2" height="9" rx="1.2" ${line}/>`,
   minus: '<path d="M3.4 8h9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   // what can be added, as it looks
   'eyes-round': '<path d="M1.5 5h5v6h-5zM9.5 5h5v6h-5z" fill="currentColor" opacity=".35"/><path d="M4 8h2.5v3H4zM12 8h2.5v3H12z" fill="currentColor"/>',

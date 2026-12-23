@@ -649,9 +649,6 @@ test('one of ours that has more than the check lets anybody have: only the pictu
     const { plays: _, body, ...rest } = laid, { body: own, ...others } = design;
     assert.deepEqual([rest, body.art, Object.keys(own.variants || {})], [others, own.art, Object.keys(body.variants).filter(name => !isPicture(name))]);
   }
-  // Corner stands on the ground and never walks: it has only its own way to get about.
-  const corner = frozen(byId('corner')), art = [corner.body.art.map(row => row.replace(/[^.]/g, 'b'))];
-  assert.deepEqual(layPlays(corner, ['walk', 'fly'].map((as, k) => play([...art, ...art], colors, { as, id: idOf(k) })), { colors }).left, [0, 1].map(k => ({ id: idOf(k), why: 'kind' })));
 });
 
 test('heaps of plays by chance: the check takes the design without a word, the same every time', () => {

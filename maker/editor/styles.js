@@ -255,7 +255,7 @@ const rules = String.raw`
 & .ed-mood { grid-column: 1 / -1; padding-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 & .ed-switch .labeled { display: flex; min-height: var(--ctl); color: var(--ink); }
 & .ed-switch .labeled-text { line-height: 1.3; }
-& .ed-switch small, & .ed-fast small { display: block; font-size: 12px; color: var(--muted); }
+& .ed-switch small { display: block; font-size: 12px; color: var(--muted); }
 & .ed-about .note { margin: 0; }
 & .ed-choices { display: grid; gap: 4px; }
 & .ed-choice { display: flex; align-items: center; gap: 10px; min-height: calc(var(--ctl) + 2px); padding: 4px 12px; border: 0; border-radius: 10px; background: var(--well); color: var(--ink-2); font-size: 13px; text-align: start; }
@@ -317,68 +317,6 @@ const rules = String.raw`
 /* (as many squares as it will have) */
 & .ed-blank { width: 54px; height: 54px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); background: repeating-conic-gradient(color-mix(in srgb, var(--ink-2) 16%, var(--card)) 0 25%, var(--card) 0 50%) 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
 
-/* an animation's editor. The page it begins on lies over the rest, which is there already */
-&.ed-play .ed-start { position: absolute; inset: 44px 0 0; z-index: 4; padding: 12px; background: var(--page); border-radius: 18px 18px 0 0; box-shadow: inset 0 1px 0 var(--line); }
-@media (pointer: coarse) { &.ed-play .ed-start { top: 52px; } }
-&.ed-to-begin .ed-body > :not(.ed-start) { visibility: hidden; }
-& .ed-play-start .card { width: min(780px, 100%); gap: 18px; }
-& .ed-begin-head { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
-& .ed-begin-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; text-align: center; }
-& .ed-moments { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
-& .ed-begin-head .ed-moments { justify-content: center; }
-& .ed-moments .ed-choice { padding: 4px 11px; font-size: 12.5px; line-height: 1.2; }
-& .ed-choice.ed-cant { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
-& .ed-begins { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-& .ed-begin { flex: 1 1 128px; max-width: 200px; display: grid; justify-items: center; align-content: end; gap: 8px; padding: 14px 8px 9px; border: 0; border-radius: 14px; background: var(--well); color: var(--ink); }
-& .ed-begin:hover { box-shadow: 0 0 0 1px var(--line-2); background: var(--acc-soft); }
-& .ed-begin-pic { display: grid; place-items: end center; }
-& .ed-begin-pic canvas { display: block; image-rendering: pixelated; }
-& .ed-begin b { font-size: 14px; font-weight: 650; }
-& .ed-begin small { font-size: 12px; color: var(--muted); }
-/* the line over the row, and the row: it goes on to the side, never the page */
-& .ed-row-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: var(--ctl); margin-bottom: 4px; }
-& .ed-row-line > p { flex: 1 1 100px; min-width: 0; line-height: 1.25; }
-& .ed-row-line > .ed-grow { flex: 1 1 0; }
-& .ed-pictures { --pic: 52px; position: relative; display: flex; gap: 4px; padding: 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-& .ed-picture { position: relative; flex: none; min-width: 62px; display: grid; justify-items: center; gap: 3px; padding: 5px 6px 4px; border: 0; border-radius: 11px; background: var(--well); color: var(--ink-2); touch-action: pan-x; user-select: none; -webkit-user-select: none; }
-& .ed-picture:hover { background: var(--hover); color: var(--ink); }
-& .ed-picture[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-text); box-shadow: 0 0 0 2px var(--acc); }
-& .ed-picture.ed-on::after { content: ""; position: absolute; inset: auto 12px 1px; height: 3px; border-radius: 2px; background: var(--acc); }   /* it's on beside the grid now */
-& .ed-picture:focus-visible { outline-offset: -4px; }
-& .ed-picture-pic { height: var(--pic); display: grid; place-items: end center; }
-& .ed-picture-pic canvas { display: block; image-rendering: pixelated; pointer-events: none; }
-& .ed-picture-of { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
-& .ed-picture b { font-size: 11.5px; font-weight: 650; }
-& .ed-picture small { font-size: 11px; color: var(--muted); }
-& .ed-picture.ed-dragged { z-index: 2; opacity: .9; cursor: grabbing; box-shadow: var(--shadow-pop), 0 0 0 1px var(--line-2); background: var(--popover); }
-& .ed-drop { position: absolute; z-index: 3; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: var(--acc); }
-& .ed-drop[hidden], & .ed-row-end[hidden] { display: none; }
-& .ed-row-end { flex: none; align-self: center; padding: 0 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-& .ed-row-end.ed-alone { flex: 0 1 auto; min-width: 0; white-space: normal; }
-& .ed-offer { border-color: var(--acc-line); background: var(--acc-soft); color: var(--acc-text); }
-& .ed-top > .ed-offer { flex: 0 1 auto; min-width: 0; }
-& .ed-brief { display: none; overflow: hidden; text-overflow: ellipsis; }
-&.ed-play .ed-top > p { flex: 1 1 0; }
-&.ed-play .ed-top > p ~ .ed-grow { display: none; }
-/* what is one for all of its pictures */
-& .ed-when, & .ed-play-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-& .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
-& .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
-& .ed-fast .seg { flex: none; }
-& .ed-fast { flex-wrap: wrap; }   /* (the speeds go under it where they don't fit beside it) */
-& .ed-times > span { flex: 1; }
-& .ed-play-more > .btn { justify-self: start; }
-/* (where there is little room: a button whose picture says enough, a shorter offer, and the row alone says which one is open) */
-@container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 9px; } }
-@container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@container editor (min-width: 700px) and (max-width: 899px) { & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 9px; } }
-@container editor (max-width: 979px) { & .ed-offer .ed-full, & .ed-offer .ic { display: none; } & .ed-offer .ed-brief { display: inline; } & .ed-offer { padding: 0 10px; } }
-@container editor (min-width: 700px) and (max-width: 759px) { & .ed-top:has(.ed-offer) { gap: 4px; } }
-@container editor (min-height: 740px) and (min-width: 900px) { & .ed-pictures { --pic: 64px; } }
-@container editor (min-height: 704px) and (min-width: 980px) { & .ed-play-start .card { width: min(940px, 100%); } & .ed-begin { max-width: 230px; } }
-@container editor (max-height: 560px) { & .ed-pictures { --pic: 38px; } & .ed-picture { min-width: 56px; padding: 3px 5px 2px; gap: 1px; } }
-
 /* a lower window, then a small one */
 @container editor (max-height: 730px) { & .ed-body { --stage-high: 200px; } }
 @container editor (min-width: 700px) and ((max-width: 899px) or (max-height: 560px)) {
@@ -430,7 +368,7 @@ const rules = String.raw`
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
   & .ed-back span:not(.ic) { display: none; }
-  & .ed-state { flex: none; }   /* (the name makes room for it) */
+  & .ed-state.ed-bad { flex: none; }   /* (the name makes room for it) */
   & .ed-state:not(.ed-bad) .ed-state-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   & .ed-body { --stage-high: 112px; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 24px; overflow: auto; }
   & .ed-body > * { flex: none; }
@@ -448,9 +386,6 @@ const rules = String.raw`
   & .ed-colors { height: auto; }
   & .ed-under { order: 7; }
   & .ed-tabbed, & .ed-chooser { order: 6; flex: none; overflow: visible; }
-  &.ed-play .ed-under { order: 3; }   /* (the row belongs to the grid) */
-  & .ed-row-line > p { flex-basis: 180px; }
-  & .ed-top:has(.ed-offer) { flex-wrap: nowrap; gap: 6px; }   /* (what is offered never moves the grid) */
   & .ed-about { overflow: visible; }
   & .ed-shades { flex: none; height: 104px; min-height: 0; }
   & .ed-hand { flex: none; max-height: 86px; }

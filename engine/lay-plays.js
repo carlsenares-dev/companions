@@ -11,7 +11,7 @@
 //            has plays, those, their looks and the colors only they have go first, so laying the same in again gives the
 //            same. Without anything to lay in or to take out it is the one given
 //   left     [{ id, why }], those that can't play with this body. Nothing of them is in the design. why:
-//              kind   a walk for one that never walks (one that floats, or Corner), flying for one that doesn't float
+//              kind   a walk for one that floats, flying for one that doesn't
 //              size   its pictures are wide in odd and the main drawing of that view in even, or the other way round;
 //                     flying they aren't as large as it; or it has no drawing for that view, or none at all (Clawd)
 //              empty  too little to see in a picture, also with its eyes shut and in each skin of its own
@@ -43,7 +43,7 @@
 
 import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
-import { airborne, walks } from './catalog.js';
+import { airborne } from './catalog.js';
 import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
 import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, isColor, kindOf, spend, staysSeen, takePictures } from './design-check.js';
 import { SEEN } from './clickable.js';
@@ -103,7 +103,7 @@ function known(base, colors, follows) {
   const followed = ch => (Object.hasOwn(follows, ch) && Object.hasOwn(named, follows[ch]) ? follows[ch] : null);
   return {
     base, body, colors, made, followed, named, forLimbs,
-    floats: floatsIn(base, made), walks: made ? !floatsIn(base, made) : walks(base),
+    floats: floatsIn(base, made),
     // The letters of the design by their colors, and those nothing in it uses.
     letters: byColor(base), free: [...PICTURE_LETTERS].filter(ch => !used.has(ch) && !forLimbs.has(ch)),
     // What a letter of the pictures looks like in this design.
@@ -190,7 +190,7 @@ const solid = color => color.slice(0, 7).toLowerCase();
 function layIn(now, { name, pictures, ...rest }, own) {
   const { id, as, view } = rest, main = mainOf(own.base, view), h = pictures[0].art.length, w = pictures[0].art[0].length;
   if (now.plays?.some(one => one.id === id)) return { why: 'room' };
-  if ((as === 'walk' && !own.walks) || (as === 'fly' && !own.floats)) return { why: 'kind' };
+  if ((as === 'walk' && own.floats) || (as === 'fly' && !own.floats)) return { why: 'kind' };
   if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
   // Its looks by their names, each picture once, with the letters they came with for now.
   const looks = new Map(), names = new Map(), nothing = { arms: false, legs: [], hanging: false, ...(view === 'side' && { tail: false }) }, steps = [];
