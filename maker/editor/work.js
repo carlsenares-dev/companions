@@ -26,6 +26,7 @@
 import { cleanName } from '../../engine/made-file.js';
 import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
+import { hasRoom } from '../room.js';
 import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
 import { STARTER } from './colors.js';
 import { createHand, middle } from './hand.js';
@@ -54,14 +55,17 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const sides = new WeakMap();                                 // a source -> the side that is made from its front, to draw on
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
 
+  // (False when the files have no room for it.)
   function keep(what, called = now().name) {
     const next = what === now().source ? what : settled(what);
-    if (next === now().source && called === now().name) return;
+    if (next === now().source && called === now().name) return true;
+    if (!hasRoom(next, called, now().source)) { say({ at: 'top', key: 'fileFull' }); return false; }
     history.push({ source: next, name: called });
     kept(now());
+    return true;
   }
   // A step that turns the front's mirror along with it: Undo and Redo of that step turn it too.
-  function turn(to, next) { const from = mirror.front, was = now(); mirror.front = to; keep(next); if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  function turn(to, next) { const from = mirror.front, was = now(); mirror.front = to; if (!keep(next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
   // Back to coloring. True when marks were open.
   function leaveMarks() { const was = about || aim; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
 

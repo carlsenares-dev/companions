@@ -183,7 +183,7 @@ function asItWas(source, next, name, place, { view, at, was, left }) {
   return VIEWS.filter(one => one !== name || same(place, at)).reduce((next, one) => {
     const [now, then, bare, is] = [source, was, left, next].map(of => viewOf(of, one));
     if (!now || !then || !same(picture(next, one), picture(was, one)) || !same(partColors(next, then), partColors(was, then))) return next;
-    const isBack = part => same(now[part], bare[part]) || (one !== name && source.front[part]?.how !== 'added'), goes = part => one === name || (READY[part] && !same(source.front[part], next.front[part]));
+    const isBack = part => same(now[part], bare[part]) || (one !== name && then[part]?.how === 'added' && source.front[part]?.how !== 'added'), goes = part => one === name || (READY[part] && !same(source.front[part], next.front[part]));
     return ALL.filter(part => !same(is[part], then[part]) && isBack(part) && goes(part)).reduce((of, part) => setPart(of, one, part, then[part] ?? null), next);
   }, next);
 }

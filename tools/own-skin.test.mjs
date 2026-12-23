@@ -757,13 +757,14 @@ test('the skin it was started from is gone: ours lies under it, and it is to be 
 
 // ---------- time ----------
 // (Other programs only ever make it slower: one run in time is enough, of up to 20.)
-function quickest(run, limit = 0) {
+// given: makes what a run gets, anew for each, as what was compared before is kept (carry.js).
+function quickest(run, limit = 0, given = () => []) {
   let best = Infinity;
-  for (let i = 0; i < 20 && best >= limit; i++) { const start = performance.now(); run(); best = Math.min(best, performance.now() - start); }
+  for (let i = 0; i < 20 && best >= limit; i++) { const those = given(), start = performance.now(); run(...those); best = Math.min(best, performance.now() - start); }
   return best;
 }
-function inTime(limit, run, what) {
-  const best = quickest(run, limit);
+function inTime(limit, run, what, given) {
+  const best = quickest(run, limit, given);
   assert.ok(best < limit, `${what}: ${best.toFixed(0)} ms, not in ${limit.toFixed(0)}`);
 }
 test('all of Medusa redrawn in under 200 ms', () => {
@@ -784,8 +785,7 @@ test('the largest skins there can be: no more is compared than there is time for
     const base = Array.from({ length: side }, () => Array.from({ length: side }, () => letters[Math.floor(random() * letters.length)]));
     const near = () => base.map(row => row.map(ch => (random() < 0.1 ? letters[Math.floor(random() * letters.length)] : ch)).join(''));
     const looks = n => ({ front: near(), side: near(), looks: Object.fromEntries(Array.from({ length: n - 2 }, (_, i) => [`look${i}`, near()])), sideLooks: {} });
-    const skin = skinOn(small(looks(many))), now = small(looks(Math.min(many, 128)));
-    const [from, to] = [near(), near()], pairs = 90000 / (side * side);
-    inTime(2 * pairs * quickest(() => matchOf(from, to)) + 20, () => fitSkin(skin, now), `${letters.length} letters, ${many} of ${side}`);
+    const pairs = 90000 / (side * side), one = quickest(matchOf, 0, () => [near(), near()]);
+    inTime(2 * pairs * one + 20, fitSkin, `${letters.length} letters, ${many} of ${side}`, () => [skinOn(small(looks(many))), small(looks(Math.min(many, 128)))]);
   }
 });

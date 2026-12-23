@@ -733,6 +733,7 @@
   "menu.editor.went.side": "The ones you added are gone from the side too.",
   "menu.editor.went.front": "The ones you added are gone in front too.",
   "menu.editor.readyHolds": "What you added wouldn’t fit any more.",
+  "menu.editor.fileFull": "There’s no room left for that. Take out one of its skins first.",
   "menu.editor.cuts.eyes": "This cuts off an eye.",
   "menu.editor.cuts.mouth": "This cuts off its mouth.",
   "menu.editor.cuts.arms": "This cuts off an arm.",

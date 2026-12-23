@@ -13,9 +13,15 @@
 // Marks (the boxes of its eyes, legs, arms and hanging parts, its mouth and its head) stay where they are while
 // squares are painted, and go along when the drawing is shifted or gets another edge. Painting never moves what
 // was found by itself either: foundAgain (guess.js) looks once more after a stroke.
+//
+// Its skins stay as they are whatever is done to the drawing: no function here but the four for skins (addSkin ...) changes
+// one, and Undo needs nothing for them. The build step fits them to what it is then (plans/skins.js), and there it says
+// what somebody sees of a skin after each of these changes, and what is said about it.
 
 import { boxOf, cleanPart, cleanSource, headOf, mayPick, mouthOf, partIn, picksOf, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, PARTS, SMALLEST, same } from '../engine/made-source.js';
 
+import { cleanName } from '../engine/made-name.js';
+import { cleanOwnSkin } from '../engine/own-file.js';
 import { alone } from './arms.js';
 
 export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, partIn, PARTS, SMALLEST };
@@ -57,13 +63,27 @@ function lettersIn(value, used = new Set()) {
   else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of inner.flat().join('')) used.add(ch); else lettersIn(inner, used);
   return used;
 }
+// Every letter a skin of it says something about: what somebody chose for a letter would color whatever gets it next.
+const said = new WeakMap();
+function lettersSaid({ palette, colors, drawings }) {
+  return new Set([...Object.keys(palette), ...Object.keys(colors), ...Object.values(drawings).flatMap(({ on }) => on).join('')].filter(key => key.length === 1));
+}
+function isSaid(source, letter) {
+  return !!source.skins?.some(skin => { if (!said.has(skin)) said.set(skin, lettersSaid(skin)); return said.get(skin).has(letter); });
+}
 // The letter a color has here, with the colors it's in then: the one it has, a free one, or one nothing is drawn in
-// any more (but for `taken`, letters that are about to be used). Null when all are taken.
+// any more (but for `taken`, letters that are about to be used). One that a skin says something about only when there is no
+// other: then the drawing isn't the one that was colored, and that is said of the skin. Null when all are taken.
 function letterFor(source, color, taken = []) {
   const { colors } = source, hex = color.toLowerCase(), has = Object.keys(colors).find(ch => sameColor(colors[ch], hex));
   if (has) return { letter: has, colors };
-  let letter = [...PAINT_LETTERS].find(ch => !Object.hasOwn(colors, ch));
-  if (!letter) { const used = new Set(taken); for (const view of ['front', 'side']) if (viewOf(source, view)) lettersIn(source[view], used); letter = [...PAINT_LETTERS].find(ch => !used.has(ch)); }
+  let letter = [...PAINT_LETTERS].find(ch => !Object.hasOwn(colors, ch) && !isSaid(source, ch));
+  if (!letter) {
+    const used = new Set(taken);
+    for (const view of ['front', 'side']) if (viewOf(source, view)) lettersIn(source[view], used);
+    const left = [...PAINT_LETTERS].filter(ch => !used.has(ch));
+    letter = left.find(ch => !isSaid(source, ch)) ?? left[0];
+  }
   return letter ? { letter, colors: { ...colors, [letter]: hex } } : null;
 }
 // Whether another color can still be painted (it has at most MOST.colors).
@@ -330,6 +350,31 @@ export function pickMove(source, as, value) {
   const ok = Array.isArray(value) ? value.every(name => mayPick(as, name)) : mayPick(as, value);
   const got = ok ? picksOf({ [as]: value })[as] : undefined;
   return got === undefined || same(got, was) ? source : { ...source, picks: { ...rest, [as]: got } };
+}
+
+// ---------- its skins ----------
+// A skin is what coloring.result() gives (coloring.js), or what cleanOwnSkin (engine/own-file.js) gives for one without "from".
+// Anything else changes nothing. Whether the file has room for it is for room.js to say.
+const skinOf = json => { const got = cleanOwnSkin(json, { inFile: false }); return got && !got.left ? json : null; };
+const withSkins = ({ skins, ...source }, next) => (next.length ? { ...source, skins: next } : source);
+// One more, as the last. Not when there are MOST.skins already, or one with its id.
+export function addSkin(source, skin) {
+  const { skins = [] } = source;
+  return skins.length < MOST.skins && skinOf(skin) && !skins.some(({ id }) => id === skin.id) ? { ...source, skins: [...skins, skin] } : source;
+}
+// The one with its id becomes this one.
+export function replaceSkin(source, skin) {
+  const at = source.skins?.findIndex(({ id }) => id === skin?.id) ?? -1;
+  return at < 0 || !skinOf(skin) || same(source.skins[at], skin) ? source : { ...source, skins: source.skins.map((one, i) => (i === at ? skin : one)) };
+}
+// Another name, and nothing else. A text that shows nothing is no name.
+export function renameSkin(source, id, name) {
+  const skin = source.skins?.find(one => one.id === id), called = cleanName(name);
+  return skin && called ? replaceSkin(source, { ...skin, name: called }) : source;
+}
+export function removeSkin(source, id) {
+  const left = source.skins?.filter(one => one.id !== id);
+  return left && left.length < source.skins.length ? withSkins(source, left) : source;
 }
 
 // ---------- undo ----------

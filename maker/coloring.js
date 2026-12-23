@@ -87,7 +87,7 @@ import { lightness, ramp } from '../engine/color.js';
 import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
-import { areAlike, behindOf, drawingsOf, fitSkin, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
+import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
 
@@ -404,7 +404,7 @@ export function openColoring(design, { skin, from, id, name } = {}) {
       let last = followed.get(figure);
       if (!last || asked.some((ink, i) => ink !== last.asked[i])) {
         // (Nothing painted anywhere, or nothing there to paint: that's no doubt.)
-        const got = asked.some(isPainted) ? fitSkin(handedOver(figure, state), figure.design).skin.ink.drawings : null;
+        const got = asked.some(isPainted) ? followersIn(handedOver(figure, state), figure.design) : null;
         last = { asked, given: new Map([...figure.keys].map(([as, key]) => [key, got && isPainted(it.today.get(key)) ? got[as] ?? null : blankOf(it.today.get(key))])) };
         followed.set(figure, last);
       }
@@ -463,8 +463,9 @@ export function openColoring(design, { skin, from, id, name } = {}) {
   // The state it's in on the companion of today. Which of its drawings followed isn't in the file: those that have just
   // what they would get now do. { state, lost, another }
   function openKept() {
-    const drawings = Object.fromEntries(withNewNames(new Map(Object.entries(skin.drawings)), it.today)), has = key => Object.hasOwn(drawings, key);
-    const fit = fitSkin(skin, design), hadPaint = Object.keys(skin.drawings).filter(key => isPainted(skin.drawings[key].ink));
+    // (What somebody made keeps all paint that finds its place: there the fit says what is kept of today's drawings.)
+    const fit = fitSkin(skin, design), drawings = fit.stayed?.kept ?? Object.fromEntries(withNewNames(new Map(Object.entries(skin.drawings)), it.today)), has = key => Object.hasOwn(drawings, key);
+    const hadPaint = Object.keys(skin.drawings).filter(key => isPainted(skin.drawings[key].ink));
     // (A choice for a letter we no longer have means nothing, and no file would take it.)
     const colors = Object.fromEntries(Object.entries(skin.colors).filter(([key]) => key.length > 1 || Object.hasOwn(it.ours, key)));
     if (!fit.skin) return { state: { ...bare, colors }, lost: hadPaint, another: true };
@@ -503,7 +504,7 @@ export function openColoring(design, { skin, from, id, name } = {}) {
     // step of an idle animation it's all of them.
     for (const key of it.today.keys()) if (isPlain(key) && (firsts.includes(key) || followers.get(key))) for (const one of it.about.get(key).together) state.plain.add(one);
     const isRenamed = key => mine.some(one => !Object.hasOwn(skin.drawings, one) && same(drawings[key], { on: it.today.get(one), ink: inkOf(one) }));
-    return { state, lost: hadPaint.filter(key => (it.today.has(key) ? !inkOf(key) : !isRenamed(key))), another: false };
+    return { state, lost: fit.stayed?.lost ?? hadPaint.filter(key => (it.today.has(key) ? !inkOf(key) : !isRenamed(key))), another: false };
   }
 }
 
@@ -602,7 +603,7 @@ function familiesOf(body, limbs) {
 }
 
 // By letter, and by the names of the parts it has (the eyes as drawEyes in rig.js draws them). from: in that skin.
-function oursIn(design, body, from) {
+export function oursIn(design, body, from) {
   const own = from && design.skins[from], look = stillLook(design, from ?? 'original'), { style, color, white, iris, lid } = { ...body.eyes, ...own?.eyes }, block = body.kind !== 'art', out = {};
   for (const [key, value] of Object.entries({ ...body.palette, ...own?.colors })) if (isLetter(key, { made: false })) out[key] = value;
   const parts = { ...limbColors(body), ...(block && { body: design.colors.body }) };

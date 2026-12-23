@@ -3,7 +3,7 @@
 // runtime/README.md), maker/companions.js the companions.
 //
 //   const drafts = createDrafts({ host, made });               // made: createMade's
-//   const { source, name, from } = await drafts.open(id);      // from: 'draft' or 'companion'; or { refused: { code, text } }
+//   const { source, name, from, skins } = await drafts.open(id);   // from: 'draft' or 'companion'; or { refused: { code, text } }
 //   const answer = await drafts.keep(id, source, name);        // after every change, right away: it waits a moment itself
 //   const answer = await drafts.use(id, { design, source, name });
 //
@@ -19,9 +19,15 @@
 // goes, and nobody's work is written over. When somebody else has changed or deleted the same one meanwhile, this
 // drawing goes on as one of its own. And a companion changes by use() only.
 //
+// skins, from open: there is something to say before anybody goes on. What is on screen is the design in the companion's file, and
+// its source need not give that design any more (somebody changed the file, or an older version built it). use() builds
+// it from the source, so these skins would look otherwise after it: [{ id, name, what }], what: "gone" (only the design has
+// it, so it would be lost) or "other". Missing when there are none. Opening writes nothing.
+//
 // A draft has the id of its companion. `was` in its file is the mark of the companion's drawing when the work on it
 // began: use() changes the companion only if that is still how it looks.
 import { cleanName, isMadeId, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
+import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
@@ -39,6 +45,14 @@ const isEmpty = source => ![source.front, source.side].some(view => view?.art?.s
 
 // What didn't work, in words for a drawing: made.draft.no.… or made.draft.use.… (else those for any companion).
 const refuse = (code, otherwise = 'failed', words = 'made.draft.no.') => refuseIn(code, otherwise, words);
+
+// See "skins, from open" above. now: made.drawing(id), worn: made.wornBy(id).
+function otherSkins(now, worn, build) {
+  const { source, name } = now ?? {}, own = source?.skins ?? [];
+  if (!source || !(own.length || Object.keys(worn).length)) return [];
+  const given = build(source, { name }).design?.skins ?? {}, names = new Map([...Object.entries(worn).map(([id, { label }]) => [id, label]), ...own.map(one => [one.id, one.name])]);
+  return [...names].filter(([id]) => !same(worn[id], given[id])).map(([id, called]) => ({ id, name: called, what: own.some(one => one.id === id) ? 'other' : 'gone' }));
+}
 
 export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   // id -> { rev, text, name, was, source, locked, problem }: the newest change of each, and its file, read (readDraft).
@@ -67,10 +81,11 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   });
   const there = id => { const file = files.get(id); return file && file.text !== null && !file.problem ? file : null; };
   const isLocked = id => left.has(id) || !!files.get(id)?.locked;
-  // Whether a draft says what its companion says already: nothing is lost with it.
+  // Whether a draft says what its companion says already: nothing is lost with it. (Of a locked companion not everything is
+  // known, so a draft that looks the same can be without something it has.)
   function saysNothingNew(id, { source, name }) {
     const now = made.drawing(id);
-    return !!(now?.source && source) && mark(now.source) === mark(source) && (name === null || name === now.name);
+    return !!(now?.source && source && !now.locked) && mark(now.source) === mark(source) && (name === null || name === now.name);
   }
   // Takes one away that isn't needed any more, if it's still this one: what is in it was kept elsewhere, so the host needn't
   // keep it for an undo. The undo of a discard before it is over then, but not that of a deletion.
@@ -241,10 +256,19 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   }
 
   const open = id => inTurn(id, async () => {
+    // (The build step comes with the editor, not with the menu: only somebody who opens a drawing needs it. It comes first here, so
+    // that all below is read at one moment.)
+    const { build } = await import('./plans/free.js').catch(error => { console.error(error); return {}; });
     moved.delete(id);
     if (there(id) && !isLocked(id) && !work.get(id)?.unsent && saysNothingNew(id, there(id))) await clear(id, there(id).rev);
     const held = work.get(id), file = there(id), now = made.drawing(id);
-    if (held?.unsent) return { source: held.state.source, name: held.state.name ?? held.named ?? held.called ?? null, from: 'draft' };
+    // (Only a hint: what somebody drew is given back whether or not it can be worked out.)
+    let more = {};
+    try {
+      const skins = otherSkins(now, made.wornBy(id), build);
+      if (skins.length) more = { skins };
+    } catch (error) { console.error(error); }
+    if (held?.unsent) return { source: held.state.source, name: held.state.name ?? held.named ?? held.called ?? null, from: 'draft', ...more };
     if (isLocked(id)) return refuse('locked');
     if (!file) {
       if (!now) return refuse('gone');
@@ -253,7 +277,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     }
     work.delete(id);
     begin(at(id), file);
-    return file ? { source: file.source, name: file.name ?? now?.name ?? null, from: 'draft' } : { source: now.source, name: now.name, from: 'companion' };
+    return file ? { source: file.source, name: file.name ?? now?.name ?? null, from: 'draft', ...more } : { source: now.source, name: now.name, from: 'companion', ...more };
   });
 
   // ---------- Use it ----------
@@ -285,7 +309,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
     }
     // (It can look like this all the same, when its old look couldn't be saved again: the next try goes on from there.)
     if (isHere(draft)) w.was = its;
-    if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', 'made.draft.use.') };
+    if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', done.refused.code === 'too-big' ? 'made.draft.no.' : 'made.draft.use.') };
 
     await w.sending;
     w.paused = true;                                           // (what is colored from here on is a draft of the companion as it is now)

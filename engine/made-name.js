@@ -28,6 +28,8 @@ export function newMadeId() {
 
 const NAME = 24;            // characters, as a person counts them
 const NAME_UNITS = 384;     // and no more than this in all: one "character" can be a chain of any length
+// A name that takes as much room in a file as any can: three bytes for each unit.
+export const LONGEST_NAME = `\u0e01${'\u0e38'.repeat(NAME_UNITS / NAME - 1)}`.repeat(NAME);
 
 // What a name can't have: control and direction characters and others that don't show. Kept are the
 // invisible ones that belong to what they stand in: the joiner in an emoji made of several, the joiners

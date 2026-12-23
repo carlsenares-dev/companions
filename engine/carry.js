@@ -136,6 +136,29 @@ function compare({ w, h }, from, to, wide, x, y, sums, fives) {
   }
   return { x, y, hits, strong };
 }
+// What compare counts, and nothing else, without a question at any square: in a drawing in which hardly a square is like the one
+// beside it no answer can be guessed, and asking takes three times as long there. (n >>> 31 is 1 for any n below 0.)
+// OFF_SUMS: five times what is different plus what is empty, and in the square's own row ALL more where its letter isn't there.
+const OFF_SUMS = ROW_SUMS.map((sums, y) => sums.map((sum, five) => 5 * differences(sum) + empties(sum) + (y === 0 && ((five >> 4) & 3) ? ALL : 0)));
+function countAt({ w, h }, from, to, wide, x, y, fives) {
+  const [same, next, last] = OFF_SUMS, move = y * wide + x, size = w * h, two = 2 * w, three = 3 * w, four = 4 * w;
+  for (let r = -2, at = 0; r < h + 2; r++) {
+    let p = (r + EDGE) * wide + EDGE - 2, five = 0;
+    for (let c = -4; c < w; c++, p++) {
+      const letter = to[p], isOther = -(letter ^ from[p - move]) >>> 31;
+      five = ((five << 2) | (isOther << 1) | (((letter - 1) >>> 31) & (isOther ^ 1))) & 1023;
+      if (c >= 0) fives[at++] = five;
+    }
+  }
+  let hits = 0, strong = 0;
+  for (let at = 0; at < size; at++) {
+    const own = fives[at + two];
+    hits += (((own >> 4) & 3) - 1) >>> 31;
+    strong += (last[fives[at]] + next[fives[at + w]] + same[own] + next[fives[at + three]] + last[fives[at + four]] - ALL) >>> 31;
+  }
+  return { x, y, hits, strong };
+}
+const isRestless = ({ letters, w }) => letters.reduce((n, letter, at) => n + (at % w && letter === letters[at - 1] ? 1 : 0), 0) < 5 / 8 * letters.length;
 // Such a sum as a number from 0 to ALIKE.
 const alikeOf = sum => (sum < 0 ? 0 : Math.floor(ALIKE * (ALL - empties(sum) - differences(sum)) / (ALL - empties(sum))));
 
@@ -148,8 +171,17 @@ function pairsOf(A, B) {
   return B.letters.reduce((sum, letter) => sum + (counts.get(letter) ?? 0), 0);
 }
 
-// For each square of `to` its place in `from` as a number, row * width + column, or -1.
+// For each square of `to` its place in `from` as a number, row * width + column, or -1. Read it, don't write to it: the
+// newest ones are kept. All skins of a companion are fitted after each change of its drawing, and mostly several of them
+// were colored on the same one.
+const KEPT = 64, kept = new Map();
 export function matchOf(from, to) {
+  const both = JSON.stringify([from, to]), match = kept.get(both) ?? findMatch(from, to);
+  kept.delete(both); kept.set(both, match);
+  if (kept.size > KEPT) kept.delete(kept.keys().next().value);
+  return match;
+}
+function findMatch(from, to) {
   const A = read(from), B = read(to), { w, h } = B, size = w * h;
   const wide = Math.max(A.w, w) + 2 * EDGE, high = Math.max(A.h, h) + 2 * EDGE, before = gridOf(A, wide, high), after = gridOf(B, wide, high);
   const sums = new Int32Array(size), fives = new Uint16Array(w * (h + 4)), lookAt = (x, y) => compare(B, before, after, wide, x, y, sums, fives);
@@ -158,7 +190,10 @@ export function matchOf(from, to) {
   // ones. (Sorting keeps the order of those that are equal in everything.)
   let moves = [];
   if (pairsOf(A, B) < 40 * size) moves = movesByLetters(A, B, before, after, wide);
-  else for (let y = -REACH; y <= REACH; y++) for (let x = -REACH; x <= REACH; x++) moves.push(lookAt(x, y));
+  else {
+    const count = isRestless(B) ? (x, y) => countAt(B, before, after, wide, x, y, fives) : lookAt;
+    for (let y = -REACH; y <= REACH; y++) for (let x = -REACH; x <= REACH; x++) moves.push(count(x, y));
+  }
   const length = move => Math.abs(move.x) + Math.abs(move.y);
   const whole = moves.reduce((best, move) => (100 * (move.hits - best.hits) > length(move) - length(best) ? move : best));
   const away = move => Math.abs(move.x - whole.x) + Math.abs(move.y - whole.y);
@@ -212,7 +247,7 @@ export function matchOf(from, to) {
 
 // Squares that lie together and have the same number (0 has none), as lists of their places. Paint also
 // holds together at its corners.
-function piecesOf({ letters, w, h }, corners) {
+export function piecesOf({ letters, w, h }, corners) {
   const pieces = [], left = letters.slice();
   for (let start = 0; start < left.length; start++) {
     const letter = left[start];

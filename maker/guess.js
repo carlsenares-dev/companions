@@ -31,19 +31,6 @@ const widthOf = ([a, b]) => b - a + 1;
 const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 const widest = row => runs(row).reduce((best, run) => (!best || widthOf(run) > widthOf(best) ? run : best), null);
 const touches = ([a, b], [c, d]) => a <= d && c <= b;
-export const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-// The spots of a drawing, [[column, row], ...] each: squares of one color that touch, at a corner too.
-export function spotsOf(cells) {
-  const left = cells.map(row => [...row]), spots = [];
-  left.forEach((row, r) => row.forEach((ch, c) => {
-    if (!SOLID(ch)) return;
-    const squares = [], take = (x, y) => { if (left[y]?.[x] === ch) { left[y][x] = '.'; squares.push([x, y]); } };
-    take(c, r);
-    for (const [x, y] of squares) for (const [dx, dy] of AROUND) take(x + dx, y + dy);
-    spots.push(squares);
-  }));
-  return spots;
-}
 
 // ---------- eyes ----------
 const SMALL = 0.08;                                            // an eye's colors each cover less than this of what is painted
@@ -113,6 +100,7 @@ function eyeIn({ W, H, squares, small }, c, r) {
 
 // ---------- mouth ----------
 const UNDER = 0.4;                                             // how far under its eyes it's looked for, for each column they reach over
+const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 // Its mouth, one box, or null when that isn't certain. eyes: their boxes. It is the one spot of a color that covers little
 // of the drawing right in the middle under two eyes: wider than one square and not higher than wide, with nothing but the
@@ -121,15 +109,24 @@ export function mouthIn(art, eyes) {
   if (eyes.length !== 2) return null;
   const [left, right] = [...eyes].sort((a, b) => a[0] - b[0]), low = Math.max(left[3], right[3]), twice = left[0] + right[2];   // (twice the column in their middle)
   if (left[2] >= right[0] || left[1] > right[3] || right[1] > left[3]) return null;
-  const { small } = readEyes(art), spots = [], wide = right[2] - left[0] + 1, top = Math.min(left[1], right[1]), bottom = low + 1 + Math.round(UNDER * wide);
-  const isEye = (c, r) => eyes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1), cells = art.map((row, r) => [...row].map((ch, c) => (isEye(c, r) ? null : ch)));
-  for (const all of spotsOf(cells)) {
-    const [c, r] = all[0], ch = cells[r][c];
-    if (!small.has(ch) || !all.some(([x, y]) => x >= left[0] && x <= right[2] && y >= top && y <= bottom)) continue;
-    const next = all.flatMap(([x, y]) => AROUND.map(([dx, dy]) => (cells[y + dy] ?? [])[x + dx])), cs = all.map(q => q[0]), rs = all.map(q => q[1]);
-    if (next.some(is => is === '.' || is === undefined)) continue;                 // (a stripe across it, or what is at its edge, is no mouth and no nose)
-    // (plain: only large colors are around it)
-    spots.push({ box: [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)], plain: next.every(is => is === ch || !small.has(is)) });
+  const { W, H, squares, small } = readEyes(art), spots = [], seen = new Set(), wide = right[2] - left[0] + 1;
+  const isEye = (c, r) => eyes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1);
+  const at = (c, r) => (c < 0 || c >= W || r < 0 || r >= H ? '.' : isEye(c, r) ? null : squares[r * W + c]);
+  for (const r of range(Math.min(left[1], right[1]), Math.min(H - 1, low + 1 + Math.round(UNDER * wide)))) for (const c of range(left[0], right[2])) {
+    const ch = at(c, r);
+    if (!small.has(ch) || seen.has(r * W + c)) continue;
+    const box = [c, r, c, r], all = [[c, r]];
+    let plain = true, inside = true;                           // whether only large colors are around it; whether it's away from the drawing's outside
+    seen.add(r * W + c);
+    for (const [x, y] of all) {
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+      for (const [dx, dy] of AROUND) {
+        const next = at(x + dx, y + dy), key = (y + dy) * W + x + dx;
+        if (next === '.') inside = false; else if (next !== ch) plain &&= !small.has(next);
+        else if (!seen.has(key)) { seen.add(key); all.push([x + dx, y + dy]); }
+      }
+    }
+    if (inside) spots.push({ box, plain });                    // (a stripe across it, or what is at its edge, is no mouth and no nose)
   }
   const [mouth, second] = spots.filter(({ box }) => 2 * box[0] <= twice && 2 * box[2] >= twice);
   if (!mouth?.plain || second) return null;
@@ -213,35 +210,6 @@ export function headOf(art, eyes = []) {
   while (top < end && wide(top) < most / 2) top++;
   const a = widest(art[top]) || [0, art[0].length - 1], b = widest(art[top + 1] || '') || a;
   return { cols: [Math.min(a[0], b[0]), Math.max(a[1], b[1])], top, sure: eyes.length > 0 && top - first <= 1 };
-}
-
-// ---------- a body under a head ----------
-// The body's stretch in each row: the one in the middle (a column) of all that is colored, since a row can have several (a tail beside
-// it), else the widest one, or of two as wide the one nearer the middle.
-export function trunkOf(art, middle) {
-  const off = ([a, b]) => Math.abs((a + b) / 2 - middle);
-  return art.map(row => { const all = runs(row); return all.find(([a, b]) => a - 0.5 <= middle && middle <= b + 0.5) ?? all.sort((p, q) => widthOf(q) - widthOf(p) || off(p) - off(q))[0]; });
-}
-// Whether row r is under a head (widths: how wide each row of a trunk is): at least two columns narrower than the widest row above
-// it. A round body gets narrower too, but goes on with it to the bottom. So under a head it either
-//   isNotch     gets narrower at once (the row over it has at most two columns less than the head: a bowl and a balloon get
-//               narrower bit by bit) and by more than any round body: by two columns less than a straight line from the head to
-//               a row further down, or
-//   isStraight  stays as wide from there on: at least four rows, no fewer than it took from the head to there, and at most a
-//               quarter of all from there on are narrower again.
-export function isUnderHead(widths, r) {
-  const wide = widths[r], last = widths.findLastIndex(Boolean), head = range(0, r - 1).reduce((a, b) => (widths[b] >= widths[a] ? b : a), 0);   // (the last row of the widest above r)
-  if (!wide || wide > widths[head] - 2) return false;
-  const isNotch = widths[r - 1] >= widths[head] - 2 && range(r + 1, last).some(b => (widths[head] * (b - r) + widths[b] * (r - head)) / (b - head) - wide >= 2);
-  const under = widths.slice(r, last + 1), less = under.filter(n => n < wide).length;
-  return isNotch || under.length - less >= Math.max(4, r - head, 3 * less);
-}
-// The first row of the body under a head whose face goes down to row `face`. A chin that goes on getting narrower in the next rows is
-// the head's. Without a body it's all head: a creature that is one round thing with a face on it.
-export function bodyUnder(art, face) {
-  const all = art.flatMap(runs).flat(), widths = trunkOf(art, (Math.min(...all) + Math.max(...all)) / 2).map(run => (run ? widthOf(run) : 0));
-  const under = range(face + 1, art.length - 1).filter(r => isUnderHead(widths, r));
-  return under.find(r => widths.slice(r, r + 4).every(n => !n || n >= widths[r])) ?? under[0] ?? art.length;
 }
 
 // ---------- after a change ----------

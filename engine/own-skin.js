@@ -8,6 +8,12 @@
 //            another character, in which even the plain colors would mean other parts
 //   → again  what the person should look at: the keys of today's drawings that aren't the ones that were colored, and
 //            "from" when the skin it was started from is gone
+//   → stayed only for a companion somebody made: { kept, lost }, what is kept of today's drawings now and the keys of those
+//            whose paint has no place any more (made-skin.js)
+//
+// There are two rules, and the design's id says which one holds (isTheirs). A companion somebody made is changed by themselves,
+// stroke by stroke: whatever paint finds its place stays, in every drawing by itself (made-skin.js). Ours change behind the
+// person's back, and there a drawing that lost much of its paint is better plain. The rest of this is about those.
 //
 // A drawing that is still the same has its paint square for square. For a changed or a new one, carry.js brings the
 // paint of the kept drawing it is most like, and it's used when at least 80 % of the paint landed and 80 % of the
@@ -34,32 +40,58 @@
 // cover a choice stays behind: see uncovered.
 //
 // Pure: nothing given to it is changed, and the same skin and design always give the same result, also when it's cut
-// short: how much is compared is counted in squares, not in time (WORK).
+// short: how much is compared is counted in squares, not in time (WORK, WORK_STAYING).
 
 import { limbColors } from './arms.js';
 import { carry, carryAll, likeness, matchInPlace, matchOf, sameOutline } from './carry.js';
 import { NUMBERED, limbDrawings } from './drawings.js';
 import { behindShown, keyShown } from './ink.js';
 import { LOOK_GROUPS } from './look-groups-data.js';
+import { isMadeId } from './made-name.js';
+import { stayingPaint } from './made-skin.js';
 import { SKINS, lookFor } from './skins.js';
+import { sameInPlace, whereNow } from './stay.js';
 
 const SIGN = 0.8, ANOTHER = 0.1;        // when paint is used, and when it's another character
+const SURELY = 0.5;                     // when it's the same character, without a closer look
 const ASKED = 4;                        // of how many kept drawings a drawing's paint may come
 const WORK = 90000;                     // how many squares may be compared, all matches together (see Matches)
+const WORK_STAYING = 6000;              // the same on what somebody made: up to twelve skins are fitted there after every stroke
 const VIEWS = ['front', 'side', 'left'];
 
+// The one place that says which rule holds for a skin that is kept: whoever fits one gives a design and nothing else. Ours have an id
+// that is no made one. What somebody made has a made one, or none yet while it's being built.
+const isTheirs = ({ id }) => id === undefined || isMadeId(id);
+export const fitSkin = (skin, design) => fit(skin, design, { stays: isTheirs(design) });
+
+// What the painted drawings of a companion give to its others as it is drawn now: key -> grid. (For whoever colors one: nothing was
+// changed there, so whoever made it, a drawing nobody colored gets its paint or it doesn't.)
+export const followersIn = (skin, design) => fit(skin, design).skin.ink.drawings;
+
 // found: a Map to be filled, for whoever lets a person go on from what was found (foundIn).
-export function fitSkin(skin, design, found) {
+function fit(skin, design, { stays = false, found } = {}) {
   const again = [], base = startOf(skin, design);
   if (skin.from !== undefined && !base) again.push('from');
   const drawn = base && lookFor(design, skin.from).design || design, { body } = drawn;
-  const today = drawingsOf(body), limbs = limbsOf(body), all = new Map([...today, ...limbs]), file = new Map(Object.entries(skin.drawings)), kept = withNewNames(file, all), matches = new Matches(today);
-  if (!sameCompanion(kept, today)) return { skin: null, again };
+  const today = drawingsOf(body), limbs = limbsOf(body), all = new Map([...today, ...limbs]), file = new Map(Object.entries(skin.drawings)), kept = withNewNames(file, all);
+  const changed = [...all.keys()].filter(key => !file.has(key) || !sameRows(file.get(key).on, all.get(key)));
+  // (What is drawn as it was needs no comparing. For ours it's in the count all the same.)
+  const matches = stays ? new Matches(changed.map(key => all.get(key)), WORK_STAYING) : new Matches([...today.values()]);
+  if (!sameCompanion(kept, today, stays && matches)) return { skin: null, again };
 
-  for (const [key, rows] of all) if (!file.has(key) || !sameRows(file.get(key).on, rows)) again.push(key);
+  again.push(...changed);
   const colors = colorsOf(skin, drawn, design, base), out = { ...base, label: skin.name, ...colors.chosen };
-  if (today.size) out.ink = { colors: { ...skin.inks }, plain: plainOf(skin, kept, colors.known), drawings: paintOf(kept, { today, limbs, steps: stepsOf(body, today), behind: behindOf(body, limbs), groups: groupsOf(design, body, today) }, matches, found) };
-  return { skin: base ? uncovered(out, skin.colors, all) : out, again };
+  let stayed;
+  if (today.size) {
+    const about = { today, limbs, steps: stepsOf(body, today), behind: behindOf(body, limbs), groups: groupsOf(design, body, today) }, inks = { colors: { ...skin.inks } };
+    if (!stays) out.ink = { ...inks, plain: plainOf(skin, kept, colors.known), drawings: paintOf(kept, about, matches, found) };
+    else {
+      const { drawings, plain, ...more } = stayingPaint(skin, kept, about, colors.known, matches, (key, painted, animation) => brought(askFor(key, today, new Map(), painted, matches, animation)));
+      out.ink = { ...inks, plain, drawings };
+      stayed = more;
+    }
+  }
+  return { skin: base ? uncovered(out, skin.colors, all) : out, again, ...(stayed && { stayed }) };
 }
 
 // What is found for each of today's drawings of the body before anything is judged: key -> { ink, best }. ink: the grid, or
@@ -67,7 +99,7 @@ export function fitSkin(skin, design, found) {
 // square). Those with a grid of their own have no best.
 export function foundIn(skin, design) {
   const found = new Map();
-  fitSkin(skin, design, found);
+  fit(skin, design, { found });
   return found;
 }
 
@@ -159,7 +191,7 @@ export function idleOf(steps) {
   return new Map([...animations].map(([key, keys]) => [key, { keys, ...Object.fromEntries(['byPlace', 'turns'].map(name => [name, steps.some(one => one[name] && one.keys.includes(key))])) }]));
 }
 // Lists of keys, those with a key in common made one: key -> the set it is in.
-function joined(lists) {
+export function joined(lists) {
   const sets = new Map();
   for (const list of lists) {
     const whole = new Set(list.flatMap(key => [...(sets.get(key) ?? [key])]));
@@ -197,7 +229,7 @@ export function groupsOf(design, body, today) {
 
 // ---------- how alike two drawings are ----------
 
-const count = rows => rows.reduce((sum, row) => sum + row.replaceAll('.', '').length, 0);
+export const count = rows => { let n = 0; for (const there of lettersOf(rows).values()) n += there; return n; }, sizeOf = rows => rows.length * (rows[0]?.length ?? 0);
 
 // How often each letter is in a drawing.
 const letters = new WeakMap();
@@ -210,22 +242,29 @@ function lettersOf(rows) {
   return letters.get(rows);
 }
 // They can't be more alike than this: a square is only found where its letter is.
-function atMost(from, to) {
+export function atMost(from, to) {
   let n = 0;
   for (const [letter, there] of lettersOf(from)) n += Math.min(there, lettersOf(to).get(letter) ?? 0);
   return n / (count(from) || 1);
 }
 
 // Finds the places of squares, but not of any number: comparing 40 large drawings in every way takes seconds. Each of
-// today's drawings can always ask one kept drawing (`must`), more of them only as long as WORK lasts.
+// today's drawings (all: those that have to ask) can always ask one kept drawing (`must`), more of them only as long as the work
+// that there may be lasts.
 class Matches {
-  constructor(today) { this.left = WORK - [...today.values()].reduce((sum, rows) => sum + rows.length * rows[0].length, 0); }
-  lasts(to) { return to.length * to[0].length <= this.left; }
+  constructor(all, work = WORK) { this.left = work - all.reduce((sum, rows) => sum + sizeOf(rows), 0); }
+  lasts(to) { return sizeOf(to) <= this.left; }
+  // Whether there is time for so many squares more. Then it's gone.
+  takes(squares) {
+    if (squares > this.left) return false;
+    this.left -= squares;
+    return true;
+  }
   // The match, and how alike they are: the share of the squares of one that are found in the other, for both, and the
   // smaller of the two. (likeness in carry.js looks for each in the other. That's twice the time and hardly ever another
   // order.) Null when there's no more time for it.
   of(from, to, must = false) {
-    if (!must) { if (!this.lasts(to)) return null; this.left -= to.length * to[0].length; }
+    if (!must && !this.takes(sizeOf(to))) return null;
     const match = matchOf(from, to), places = match.filter(place => place >= 0);
     return { match, like: Math.min(places.length / (count(to) || 1), new Set(places).size / (count(from) || 1)) };
   }
@@ -240,9 +279,22 @@ export function areAlike(from, to, match, matchBack = matchOf) {
 }
 
 // By its front, or by the first main drawing both have when there's none of it. Without any there is nothing to compare.
-function sameCompanion(kept, today) {
-  const view = VIEWS.find(view => kept.has(view) && today.has(view));
-  return !view || sameRows(kept.get(view).on, today.get(view)) || likeness(kept.get(view).on, today.get(view)) >= ANOTHER;
+// (matches: only for what somebody made. It may have got other colors, too. Its letters say little then, but it is the same one.
+// Turned around or upside down it is the same one too, and a quick look says so: what looking closely takes is left for its
+// paint then. Where there is no time for more, some of it in its place is enough. Without that it's always looked at closely, or a
+// skin would go.)
+function sameCompanion(kept, today, matches) {
+  const view = VIEWS.find(view => kept.has(view) && today.has(view)), from = kept.get(view)?.on, to = today.get(view);
+  if (!view || sameRows(from, to)) return true;
+  if (matches) {
+    const { like } = whereNow(from, to);
+    if (like >= SURELY || [from.map(row => [...row].reverse().join('')), from.toReversed()].some(rows => sameInPlace(rows, to).like >= SURELY)) return true;
+    if (!matches.takes(2 * sizeOf(to)) && like >= ANOTHER) return true;
+  }
+  // (Mostly it's the same one with a few squares changed. Where so much of both was found one way, the other way is no
+  // question, and looking for it takes as long again.)
+  const found = matchOf(from, to).filter(place => place >= 0);
+  return Math.min(found.length / count(to), new Set(found).size / count(from)) >= SURELY || likeness(from, to) >= ANOTHER;
 }
 
 // How many squares have the same letter in the same place.
@@ -386,6 +438,11 @@ function askFor(key, today, kept, painted, matches, animation) {
   if (isStep && got.landed < got.painted && areAlike(best.on, rows, best.match, (from, to) => matches.of(from, to)?.match)) return asStep({ ...carryAll(best.on, best.ink, rows, best.match), best });
   return { ...got, ...(!got.landed && { ink: null }), best };       // (nothing landed: the plain colors are nearer to it)
 }
+// Its grid with a blank for each square nothing was found for, or null (made-skin.js).
+function brought({ ink, best }) {
+  const w = ink?.[0].length;
+  return ink && best?.match ? ink.map((row, r) => Array.from(row, (ch, c) => (ch === '.' && best.match[r * w + c] < 0 ? ' ' : ch)).join('')) : ink;
+}
 // (None of it landed: that spot isn't in this step, and nothing says that the step isn't the same thing.)
 const asStep = got => (got.landed ? got : { ...got, painted: 0 });
 
@@ -446,13 +503,14 @@ function uncovered({ wear, edges, ...skin }, chosen, today) {
   return { ...skin, ...(wear && { wear }), ...(edges && { edges }) };
 }
 
-// The letters something is drawn with: those in rows, and in every field that names one ("letter": "R", "colors": ["@R"]).
+// The letters something is drawn with: those in rows, and in every field that names one ("letter": "R", "colors": ["@R"],
+// "white": "@K").
 // (Rather one too many: a choice for a letter nobody sees does no harm.)
 function lettersIn(value, out = new Set()) {
   for (const [key, inner] of Object.entries(value ?? {})) {
     if (NAMES.has(key) || (key === 'variants' && Array.isArray(inner))) continue;
     if (typeof inner === 'object') lettersIn(inner, out);
-    else if (typeof inner === 'string' && inner[0] !== '#' && (Array.isArray(value) || inner.length === 1)) for (const ch of inner.replace(/^@/, '')) out.add(ch);
+    else if (typeof inner === 'string' && inner[0] !== '#' && (Array.isArray(value) || /^(@~?)?.$/u.test(inner))) for (const ch of inner.replace(/^@/, '')) out.add(ch);
   }
   return out;
 }

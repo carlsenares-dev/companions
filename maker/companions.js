@@ -19,7 +19,7 @@
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, isMadeId, kindOf, MAX_FILE, newMadeId, readKept, readMade, THING, withId, writeMade } from '../engine/made-file.js';
+import { cleanName, isMadeId, isTooLong, kindOf, MAX_FILE, newMadeId, readKept, readMade, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
@@ -104,9 +104,11 @@ export function createMade({ runtime, host }) {
     return isOnScreen(id) ? { onScreen: true, unsaved: true } : { onScreen: false };
   });
 
-  // The file's text for an opened skin, read back: only what can be read again is kept.
+  // The file's text for an opened skin, read back: only what can be read again is kept. (Or an answer: a drawing with many
+  // skins of its own can be too large.)
   function textOf(id, name, { design, source }) {
     const text = writeMade({ design: { ...design, id, name, group: GROUP }, source });
+    if (isTooLong(text)) return refuse('too-big', 'failed', 'made.draft.no.');
     const read = readMade(text, { id, source: true });
     if (read.problem || read.locked || (source && !read.source)) throw new Error(`The file of ${id} can't be read back: ${read.problem ?? 'its source'}`);
     return { text, design: read.design };
@@ -132,7 +134,8 @@ export function createMade({ runtime, host }) {
     try {
       if (count('companion') >= MOST_OF.companion) return refuse('too-many');
       coming.set(id, { kind: 'companion', name });
-      const { text, design } = textOf(id, name, opened);
+      const { text, design, refused } = textOf(id, name, opened);
+      if (refused) return { refused };
       seen.set(id, { text, notes: opened.notes });
       try { return await bring(id, design, text); } catch (error) {
         console.error(error);
@@ -183,7 +186,8 @@ export function createMade({ runtime, host }) {
         const { rev: on, problem } = files.now(id);            // (a damaged file is written again, from the one before it: runtime/made.js)
         const next = await remake(was);
         if (!next.design) return next;
-        const { text } = textOf(id, next.name, next), saw = seen.get(id);
+        const { text, refused } = textOf(id, next.name, next), saw = seen.get(id);
+        if (refused) return { refused };
         seen.set(id, { text, notes: next.notes ?? saw?.notes ?? null });
         if (text === was.text && !problem && !next.sure) return { id };
         try {
@@ -256,6 +260,9 @@ export function createMade({ runtime, host }) {
     const now = files.kept(id);
     return now && { name: now.design.name, source: isDrawn(now.design) ? now.source : null, locked: now.locked };
   }
+
+  // The skins that are in its design, which its source need not give any more: { id: skin }.
+  const wornBy = id => files.kept(id)?.design.skins ?? {};
 
   // ---------- files from somebody ----------
   // text: a companion's, a skin's or an animation's (readKept in engine/made-file.js). It's kept to the letter, under the
@@ -420,7 +427,7 @@ export function createMade({ runtime, host }) {
 
   return {
     ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which }) => restore(id, rev, which), setOnScreen, get,
-    addDrawn, changeDrawn, drawing, canSave, saveFile,
+    addDrawn, changeDrawn, drawing, wornBy, canSave, saveFile,
     isMade: id => files.kept(id) !== null,
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: files.problems,

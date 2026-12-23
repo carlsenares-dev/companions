@@ -189,8 +189,7 @@ test('the finder leaves a lone protrusion for the painter to mark', () => {
 });
 
 const fixture = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-// Designs produced by the public builder before per-arm fields were introduced. (Two of them have a side that is made
-// from the front, bit and the jellyfish: that is as sideFromFront in maker/plans/free.js makes it now.)
+// Designs produced by the public builder before per-arm fields were introduced.
 const earlier = JSON.parse(fixture('./lib/maker-kept-designs.json'));
 // (They don't say yet where a mouth that was marked is.)
 const withoutMouth = ({ body: { mouths, side: { mouths: aside, ...side }, ...body }, ...design }) => ({ ...design, body: { ...body, side } });

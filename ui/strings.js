@@ -757,6 +757,7 @@ export const STRINGS = {
   'editor.went.side': 'The ones you added are gone from the side too.',
   'editor.went.front': 'The ones you added are gone in front too.',
   'editor.readyHolds': 'What you added wouldn’t fit any more.',
+  'editor.fileFull': 'There’s no room left for that. Take out one of its skins first.',
   'editor.cuts.eyes': 'This cuts off an eye.',
   'editor.cuts.mouth': 'This cuts off its mouth.',
   'editor.cuts.arms': 'This cuts off an arm.',

@@ -8,6 +8,7 @@
 //     "colors": { letter: "#rrggbb" },
 //     "front": VIEW,
 //     "side": { "from": "front" } | { "from": "plain" } | { "from": "drawn", ...VIEW }, missing with "faces",
+//     "skins": [SKIN], or missing: those somebody made for it, in the order they came in,
 //     "picks": { "walk", "hop", "sleep", "attack", "pointer": name, "travel", "idle", "no": [names] } }   only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
 //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
@@ -18,6 +19,9 @@
 //              or null, [x, y] in half squares from the drawing's top left corner (1 is the middle of the first square)
 //        | { "how": "added", ... }                         not in the drawing: the engine's own fields (ADDED below)
 //   BOX  = [first column, first row, last column, last row], both ends included, [0, 0] top left
+//   SKIN = as in a skin's own file (own-file.js), but never with "from". It holds the companion as it was when it was colored,
+//            and stays as it is whatever becomes of the drawing: the build step fits it to that (maker/plans/skins.js).
+//            Its id counts only in here: a copy of the companion has skins with the same ids
 //
 // The drawing is as it was painted, with its limbs and eyes in it; "." is nothing.
 //
@@ -26,11 +30,12 @@
 
 import { MADE_MOVES } from './made-moves.js';
 import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
+import { cleanOwnSkin } from './own-file.js';
 
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
 export const PARTS = ['eyes', 'legs', 'arms', 'hanging'];
-export const MOST = { colors: 64, eyes: 8, mouth: 1, legs: 12, arms: 2, hanging: 8, height: 12 };
+export const MOST = { colors: 64, eyes: 8, mouth: 1, legs: 12, arms: 2, hanging: 8, height: 12, skins: 12 };
 export const SMALLEST = 4, LARGEST = 48;         // squares a side of a drawing
 
 // The letters a drawing's colors get, in this order. The rest of the check's list (COLOR_LETTERS) is for what the
@@ -69,7 +74,18 @@ function sourceOf(json) {
   if (!front) return null;
   const faces = json.faces === 'right', side = faces ? null : sideOf(json.side, colors);
   return { plan: 'free', by: FREE_BY, kind: json.kind, ...(json.kind === 'floats' && { height: isWhole(json.height, 1, MOST.height) ? json.height : 2 }),
-    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), picks: picksOf(json.picks) };
+    ...(json.firm === true && { firm: true }), ...(faces && { faces: 'right' }), colors, front, ...(side && { side }), ...(Array.isArray(json.skins) && { skins: skinsOf(json.skins) }), picks: picksOf(json.picks) };
+}
+
+// Those that are right, as many as there may be. Of two with the same id it's the first.
+function skinsOf(json) {
+  const skins = new Map();
+  for (const one of json) {
+    if (skins.size === MOST.skins) break;
+    const skin = cleanOwnSkin(one, { inFile: false })?.skin;
+    if (skin && !skins.has(skin.id)) skins.set(skin.id, skin);
+  }
+  return [...skins.values()];
 }
 
 function colorsOf(json) {

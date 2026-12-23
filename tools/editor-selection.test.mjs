@@ -401,6 +401,15 @@ test('what went from the side with the front’s last ones comes back with them,
   one.cut(boxesOf(plain, 'eyes')[0]); one.work.look('side'); one.work.none('eyes'); one.work.look('front');
   assert.deepEqual([one.pasted().front.eyes.at.length, one.source().side.eyes], [2, NONE]);
 });
+test('what somebody says of colored parts on the side between a cut and a paste in front stays said', () => {
+  const eyes = marked([5, 3, 5, 4], [10, 3, 10, 4]), legs = marked([5, 9, 5, 10], [10, 9, 10, 10]);
+  for (const [part, mark] of Object.entries({ eyes, legs })) for (const by of [[0, 0], [1, 0]]) {
+    const source = freeze(tidy(setPart(setPart(start({ aside: true }), 'front', part, mark), 'side', part, mark))), me = open(source);
+    me.cut(allOf(source)); me.work.look('side'); me.work.none(part); const { side } = me.source(); me.work.look('front');
+    assert.notDeepEqual(side[part], source.side[part], part);
+    assert.deepEqual([me.pasted(by).side, me.source().front[part].boxes.length], [side, 2], `${part}, put down ${by}`);
+  }
+});
 test('ready legs go with the last squares over them, and hang from what is left until then', () => {
   for (const kind of Object.keys(M.READY.legs)) {
     const source = ready({ legs: kind }, { aside: true }), was = boxesOf(source, 'legs'), low = was[0][1] - 1, me = open(source), lower = me.cut([0, low, 15, low]);
