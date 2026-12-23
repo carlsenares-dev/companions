@@ -529,8 +529,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     },
     takeFiles: files => mine?.takeFiles(files),   // files that were dropped before the menu was there
     // Before the host closes it: takes over what is typed or picked but not kept yet, and resolves once nothing is
-    // under way any more (files still opening, changes on their way to the host). Never rejects.
-    finish: async () => { await Promise.all([maker?.finish(), mine?.finish()]); },
+    // under way any more (files still opening, changes on their way to the host): to words for what somebody colored and would lose
+    // now (visits.js), or to null. Never rejects.
+    finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
   };
 }

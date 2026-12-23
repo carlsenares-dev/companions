@@ -84,7 +84,7 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     if (mine.editor.using()) return;
     mine.editor.now();
     if (visit !== mine) return;                                // (whoever was told of the last stroke closed it all)
-    if (!mine.draft.problem()) through(mine, mine.draft.back());
+    if (!mine.draft.problem()) through(mine, { source: mine.draft.now() });
   }
   function use(mine) {
     const { out } = mine.editor.now(), { source, says, problem } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
@@ -95,8 +95,8 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     open, isOpen: () => !!visit,
     now() { const mine = visit; mine?.editor?.now(); return mine && { source: mine.draft.now(), name: mine.name }; },
     using: () => visit?.editor?.using() ?? null,
-    // (While the companion can't have it, or it can't be shown, that is what the bar says, whatever became of a draft from before.)
-    kept(value) { if (visit.draft.isNewest()) visit.editor?.kept(value); },
+    // (As long as the companion can't have it, that is what the bar says, whatever became of a draft.)
+    kept(value) { if (!visit.draft.problem()) visit.editor?.kept(value); },
     focus() { visit.editor?.focus(); },
     // (The host has to hear of the last stroke, and may close it once more when it does.)
     destroy() {

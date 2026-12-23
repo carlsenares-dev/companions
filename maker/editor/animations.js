@@ -180,6 +180,6 @@ export function createAnimations(el, { t, on }) {
   return {
     show, focusOwn: owns.focus,
     wait: films.wait,
-    destroy() { gone = true; clearTimeout(soon); films.destroy(); owns.destroy(); },
+    destroy() { gone = true; clearTimeout(soon); films.destroy(); },
   };
 }
