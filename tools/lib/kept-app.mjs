@@ -1,0 +1,98 @@
+// The desktop app's side of what a person made and of the drawings they still work on, for tests of what outlives a
+// restart: its files and what was deleted stay, and everything a page knew is gone. Played by the rules of
+// desktop/src-tauri/src/kept.rs: numbers begin anew at each start, and what was deleted before that has the number 0.
+//
+//   const app = keptApp();
+//   const window = await app.open();          // { runtime, host, made, drafts, asked }, through desktop/app/made-host.js
+//   app.restart();                             // every window is closed; the next open() is the next start
+//   app.made.files, app.made.deleted           // what is on the disk: Map id -> text, and id -> { text, at, wasOn }
+//   app.now                                    // what the clock says, for the next delete
+import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
+import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
+import { bytesIn, readDraft, readKept } from '../../engine/made-file.js';
+import { createDrafts } from '../../maker/drafts.js';
+import { createMade } from '../../maker/companions.js';
+
+const MOST = { count: 50, bytes: 4 * 1024 * 1024 };
+const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKept(text).problem), drafts: text => { const { problem, locked } = readDraft(text); return !problem && !locked; } };
+
+export function keptApp() {
+  const disk = { made: { files: new Map(), deleted: new Map() }, drafts: { files: new Map(), deleted: new Map() } };
+  const app = { ...disk, now: Date.now(), refuses: null, answers: {}, cast: new Set(), open, restart };
+  let running = null;
+  function restart() { running?.windows.forEach(one => one.drafts.stop()); running = null; }
+  // One run of the app.
+  function start() {
+    const windows = [], revs = { made: new Map(), drafts: new Map() }, last = { made: 0, drafts: 0 };
+    const tell = event => { for (const { host } of windows) host.hear(event); };
+    const now = (what, id) => ({ id, rev: revs[what].get(id) ?? 0, text: disk[what].files.get(id) ?? null });
+    const no = (code, what, id) => ({ code, message: `the app says ${code}`, now: now(what, id) });
+    for (const what of ['made', 'drafts']) for (const id of disk[what].files.keys()) revs[what].set(id, ++last[what]);
+    function changed(what, id, text) {
+      revs[what].set(id, ++last[what]);
+      if (text === null) disk[what].files.delete(id); else disk[what].files.set(id, text);
+      const is = what === 'made' ? 'made' : 'draft';
+      tell({ type: is + (text === null ? 'Removed' : 'Saved'), ...now(what, id) });
+      return now(what, id);
+    }
+    function onScreen(id, on) {
+      if (on) app.cast.add(id); else app.cast.delete(id);
+      const list = { rev: ++last.made, companions: [...app.cast] };
+      tell({ type: 'cast', ...list });
+      return list;
+    }
+    const buildsOn = (what, id, on) => { if ((on ?? null) !== null && now(what, id).rev !== on) throw no('changed', what, id); };
+    const commands = what => ({
+      save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
+      delete({ id, on }) {
+        buildsOn(what, id, on);
+        const { text } = now(what, id);
+        if (text === null) throw no('not-found', what, id);
+        disk[what].deleted.set(id, { text, at: app.now, wasOn: app.cast.has(id) });
+        const gone = changed(what, id, null);
+        if (what === 'made' && app.cast.has(id)) onScreen(id, false);
+        return gone;
+      },
+      restore({ id, on }) {
+        buildsOn(what, id, on);
+        const was = disk[what].deleted.get(id);
+        if (!was || now(what, id).text !== null) throw no('not-found', what, id);
+        disk[what].deleted.delete(id);
+        const back = changed(what, id, was.text);
+        if (what === 'made' && was.wasOn) onScreen(id, true);
+        return back;
+      },
+      deleted() {
+        const found = [...disk[what].deleted].filter(([id, { text }]) => now(what, id).text === null && isGood[what](text))
+          .map(([id, { text, at }]) => ({ id, rev: now(what, id).rev, text, at })).sort((a, b) => b.at - a.at), all = [];
+        let bytes = 0;
+        for (const one of found.slice(0, MOST.count)) if ((bytes += bytesIn(one.text)) <= MOST.bytes) all.push(one); else break;
+        return { all, more: all.length < found.length };
+      },
+    });
+    const made = commands('made'), drafts = commands('drafts');
+    const all = { made_save: made.save, made_delete: made.delete, made_restore: made.restore, made_deleted: made.deleted,
+      draft_save: drafts.save, draft_delete: drafts.delete, draft_restore: drafts.restore, draft_deleted: drafts.deleted,
+      set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file: ({ id }) => { throw no('write-failed', 'made', id); } };
+    const listed = what => ({ rev: last[what], files: [...disk[what].files.keys()].map(id => now(what, id)) });
+    return { windows, listed, async invoke(command, args) {
+      if (app.refuses?.(command, args)) throw { code: app.refuses(command, args), message: 'the app was told to refuse' };
+      return app.answers[command] ? app.answers[command](args) : all[command](args);
+    } };
+  }
+  async function open() {
+    running ??= start();
+    const { invoke, listed, windows } = running, runtime = newRuntime(), asked = [], follow = followScreen(runtime, [...app.cast]);
+    const host = createMadeHost({ made: listed('made'), drafts: listed('drafts'), screen: follow, invoke: async (command, args) => { asked.push([command, args]); return invoke(command, args); } });
+    const window = { runtime, host, asked, isOn: id => runtime.getOptions().companions.includes(id) };
+    windows.push(window);
+    window.making = createMade({ runtime, host });
+    window.drafts = createDrafts({ host, made: window.making });
+    const { remove, restore, deleted, restoreDeleted } = window.drafts;
+    window.made = { ...window.making, remove, restore, deleted, restoreDeleted };
+    await window.drafts.ready;
+    follow();
+    return window;
+  }
+  return app;
+}

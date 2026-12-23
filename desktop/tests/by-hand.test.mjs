@@ -9,8 +9,9 @@ import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { MADE_DEFAULTS } from '../../engine/made-moves.js';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
-import { madeIn, writeSkin } from './live/cast.mjs';
+import { allDesigns, madeIn, writeSkin } from './live/cast.mjs';
 import { PICK } from './live/checks.mjs';
+import { dayOf } from './live/day.mjs';
 import { notAsMade, notPlayed, settled, showMeResult } from './live/log.mjs';
 
 const server = await servePages(), browser = await launchBrowser();
@@ -159,5 +160,23 @@ test('what changes while nobody can see the window is in the first picture its p
   await put('normal');
   const first = await line(app, e => e.drawn, app.logged.indexOf(drawn()[0]) + 1);
   assert.deepEqual([first.done, first.hidden, first.notices], [true, false, notices]);
+  await app.close();
+});
+
+test('companions are switched off and others on in the list, as the long run does it (live/day.mjs)', { timeout: 60000 }, async () => {
+  const { cast } = dayOf({ seed: 1, rounds: 1, designs: allDesigns(), work: { x: 0, y: 25, width: 1200, height: 755 } }), [first, second] = cast.regulars.slice(1);
+  const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: cast.regulars } });
+  await app.openOverlay(0);
+  await app.openSettings();
+  const there = ids => e => e.kind === 'where' && e.overlay === 'overlay-0' && e.companions.map(c => c.id).sort().join() === [...ids].sort().join();
+  await line(app, there(cast.regulars));
+  let now = cast.regulars;
+  for (const [id, on] of [[first, false], [cast.visitors[0], true], [second, false], [cast.visitors[1], true], [cast.visitors[0], false], [cast.visitors[1], false], [first, true], [second, true]]) {
+    const from = app.logged.length, did = await byHand(app, { does: 'press', on: `onscreen:${id}` });
+    assert.equal(did.done, true, did.why);
+    now = on ? [...now, id] : now.filter(x => x !== id);
+    await line(app, there(now), from);
+  }
+  assert.deepEqual(app.errors, []);
   await app.close();
 });

@@ -576,14 +576,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const air = base.kind === 'air';
         const shows = hang ? visibleUnder(base, pt.x, pt.y, me.s) : visibleOn(base, pt.x, pt.y, me.s);
         const hidden = off || !shows || !fits(me, base) || (air && !inOpenAir(me, pt.x, pt.y));
-        if ((hidden || acts.restless(me)) && place(me, 'lost', me.anchor)) return;
+        if (hidden && place(me, 'lost', me.anchor)) return;
         if (hidden) {
           me.lost = true;                          // covered by a window, or no room left above: it moves somewhere visible
           // (Without a life of its own just now it moves here: Alive off, at Still, a Show me, a visit; up in
           // the air it always does.)
-          if ((!alive || !own(me) || showMe.of(me) || air) && me.idle) { me.lost = false; run(me, g => travelTo(acts.spots.near(me) || acts.spots.far(me), g)); }
+          if (me.idle && air) { me.lost = false; run(me, g => acts.moveOn(g, true)); }
+          else if (me.idle && (!alive || !own(me) || showMe.of(me))) { me.lost = false; run(me, g => travelTo(acts.spots.near(me) || acts.spots.far(me), g)); }
         }
       }
+      // Where it may not stay it moves on, also from the middle of something it does by itself, but not out of a nap, a
+      // Show me or what it does with others while that lasts.
+      if (!me.sleeping && !mainBusy(me) && !showMe.of(me) && (me.idle || me.living === me.gen) && acts.restless(me)
+        && (alive || !place(me, 'lost', me.anchor))) run(me, acts.moveOn);
     }
 
     // It watches the pointer when it's close, else an evil one (fights.js), if there is one.
@@ -617,9 +622,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         } catch (e) { fail(me, e); }
       }
       try { director(now); showMe.frame(now); } catch (e) { report(e); }
+      emit('draw', now);
       // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
       // left this one clipped or turned).
       for (let left = cast.length + props.size + 2; !draw(now) && left > 0; left--) { canvas.width = 0; resizeCanvas(); }
+      emit('drawn', now);
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
@@ -1230,7 +1237,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
-      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still') },
+      // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
+      inspect: { all, cast, state, clocks, props, free, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts() },
     };
   } catch (e) {
     cast.length = 0; props.clear(); fx.clear(); useClock(null); initWorld(null); env.ctx = null; env.unit = 1;

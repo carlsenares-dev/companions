@@ -77,5 +77,6 @@ semver = "1"
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# Not "abort": what macOS throws could not be caught any more. A mistake of our own ends the app all the same (src/mistakes.rs).
+panic = "unwind"
 strip = true

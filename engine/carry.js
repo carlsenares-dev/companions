@@ -9,6 +9,12 @@
 //   matchOf(from, to)            which square of `from` each square of `to` is
 //   carry(from, ink, to, match)  the ink for `to`, and how much of it found its place
 //   likeness(a, b)               how much of two drawings is the same, without any paint: 0 to 1
+// and for the steps of an idle animation, where no painted square may come and go:
+//   matchInPlace(from, to)       which square is which by where it is, for steps whose letters don't say it
+//   strays(from, to, match)      where the squares belong that weren't found, by where their surroundings went
+//   nearest(from, to, match)     and the squares next to that, for those with no such place
+//   carryAll(from, ink, to, match)   carry, with all of these: whatever is painted, some of it is in every step
+//   sameOutline(a, b)            whether two drawings have their squares in the same places, whatever their letters
 //
 // How a square is found: first the move of the whole drawing that puts most squares on their own letter;
 // then for each square the move after which its surroundings look most like they did, where the move of the
@@ -226,6 +232,8 @@ function piecesOf({ letters, w, h }, corners) {
   return pieces;
 }
 
+const rowsOf = (letters, { w, h }) => Array.from({ length: h }, (_, r) => Array.from(letters.subarray(r * w, (r + 1) * w), code => (code ? String.fromCharCode(code) : '.')).join(''));
+
 // from, ink: a drawing and the paint on it. to: the drawing the paint is wanted for. match: matchOf(from, to),
 // for whoever keeps it. It has to be of these two drawings: one of others isn't always noticed. Returns
 //   ink      the paint for `to`
@@ -236,9 +244,13 @@ function piecesOf({ letters, w, h }, corners) {
 // A painted piece less than half of which is found is left out: a few of its squares would only be specks. Where a
 // drawing got larger, one painted square can become two, and the rest of its area can be painted with it.
 export function carry(from, ink, to, match = matchOf(from, to)) {
+  return carried(from, ink, to, match, (a, b) => a === b);
+}
+// isMeant: whether a square with the one letter can be one with the other.
+function carried(from, ink, to, match, isMeant) {
   const A = read(from), B = read(to), paint = read(ink);
   if (paint.w !== A.w || paint.h !== A.h) throw new RangeError(`Paint of ${paint.w} x ${paint.h} squares on a drawing of ${A.w} x ${A.h}.`);
-  if (match.length !== B.letters.length || match.some((place, at) => place !== -1 && !(B.letters[at] && A.letters[place] === B.letters[at]))) {
+  if (match.length !== B.letters.length || match.some((place, at) => place !== -1 && !(B.letters[at] && A.letters[place] && isMeant(A.letters[place], B.letters[at])))) {
     throw new RangeError('This match belongs to other drawings.');
   }
   paint.letters.forEach((_, at) => { if (!A.letters[at]) paint.letters[at] = 0; });
@@ -262,8 +274,7 @@ export function carry(from, ink, to, match = matchOf(from, to)) {
     for (const [letter, n] of counts) if (letter && 5 * n >= 4 * known.length) for (const at of area) if (match[at] < 0) out[at] = letter;
   }
 
-  const rows = Array.from({ length: B.h }, (_, r) => Array.from(out.subarray(r * B.w, (r + 1) * B.w), code => (code ? String.fromCharCode(code) : '.')).join(''));
-  return { ink: rows, painted, landed, squares: B.squares, placed: match.reduce((sum, place) => sum + (place >= 0 ? 1 : 0), 0) };
+  return { ink: rowsOf(out, B), painted, landed, squares: B.squares, placed: match.reduce((sum, place) => sum + (place >= 0 ? 1 : 0), 0) };
 }
 
 // How much of two drawings is the same: the share of the squares of one that are found in the other, looked at
@@ -274,4 +285,110 @@ export function likeness(a, b) {
     return squares ? matchOf(from, to).reduce((sum, place) => sum + (place >= 0 ? 1 : 0), 0) / squares : Number(!read(from).squares);
   };
   return Math.min(share(a, b), share(b, a));
+}
+
+// ---------- the steps of an idle animation ----------
+// They are the same drawing with a part of it squeezed or in other colors, or a wing that is turned and folded. A painted
+// square that has no place in one of them would go on and off.
+
+// As matchOf, for steps so unlike each other that their letters don't say which square is which: the one in the same place
+// is, measured from edge to edge of what is drawn, or the nearest one within two squares. So a wing half as wide has every
+// second column of it, and in a drawing with the same outline each square is its own.
+export function matchInPlace(from, to) {
+  const A = read(from), B = read(to), a = edgesOf(A), b = edgesOf(B), along = (at, mine, its) => its.first + Math.floor((2 * (at - mine.first) + 1) * its.size / (2 * mine.size));
+  return Int16Array.from(B.letters, (letter, at) => {
+    if (!letter || !A.squares) return -1;
+    const c = at % B.w;
+    return around(A, along(c, b.columns, a.columns), along((at - c) / B.w, b.rows, a.rows), 0)[0]?.at ?? -1;
+  });
+}
+// The squares of a drawing within two squares of a place, the nearest first, of two that are as near the one with that
+// letter: [{ at, off }, ...].
+function around({ w, h, letters }, c, r, letter) {
+  const out = [];
+  for (let y = Math.max(0, r - 2); y <= r + 2 && y < h; y++) for (let x = Math.max(0, c - 2); x <= c + 2 && x < w; x++) {
+    const at = y * w + x;
+    if (letters[at]) out.push({ at, off: Math.abs(x - c) + Math.abs(y - r) });
+  }
+  return out.sort((a, b) => a.off - b.off || (letters[b.at] === letter) - (letters[a.at] === letter) || a.at - b.at);
+}
+// The first row and column with a square in it, and how many there are up to the last one.
+function edgesOf({ letters, w }) {
+  const rows = [], columns = [];
+  letters.forEach((letter, at) => { if (letter) { rows.push(Math.floor(at / w)); columns.push(at % w); } });
+  const span = list => { const first = Math.min(...list); return { first, size: Math.max(...list) - first + 1 }; };
+  return { rows: span(rows), columns: span(columns) };
+}
+
+// A match the other way: place in `from` -> its places in `to`.
+function wentTo(match) {
+  const went = new Map();
+  match.forEach((place, at) => { if (place >= 0) { if (!went.has(place)) went.set(place, []); went.get(place).push(at); } });
+  return went;
+}
+
+// The squares of `from` that weren't found, each with the squares of `to` it could be, the likeliest first: Map place ->
+// places. It goes where its surroundings went. Of the moves that the squares found within two squares of it have, the one
+// that most of them have comes first; of two that as many have, the one of a nearer square, then the shorter one. Moves
+// to where `to` has no square are left out. Where none is left it stays where it is, if the drawings are of one size and
+// there is a square. Squares without any place aren't in the map.
+export function strays(from, to, match = matchOf(from, to)) {
+  return placesFor(from, to, match).astray;
+}
+// And those without any, which are at the edge of what is squeezed or folded, a wing's tip: the squares of `to` within two
+// squares of where the likeliest move leads, the nearest first, of two that are as near the one with its letter. In a map
+// like that one. A square with nothing near isn't in it: that part isn't there.
+export function nearest(from, to, match = matchOf(from, to)) {
+  return placesFor(from, to, match).near;
+}
+function placesFor(from, to, match) {
+  const A = read(from), B = read(to), went = wentTo(match), astray = new Map(), near = new Map(), sameSize = A.w === B.w && A.h === B.h;
+  // The place in `to` that is there, or -1.
+  const placeAt = (c, r) => (c >= 0 && c < B.w && r >= 0 && r < B.h && B.letters[r * B.w + c] ? r * B.w + c : -1);
+  A.letters.forEach((letter, place) => {
+    if (!letter || went.has(place)) return;
+    const c = place % A.w, r = (place - c) / A.w, moves = new Map(), length = move => Math.abs(move.right) + Math.abs(move.down);
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+      if (c + x < 0 || c + x >= A.w || r + y < 0 || r + y >= A.h) continue;
+      for (const at of went.get(place + y * A.w + x) ?? []) {
+        const right = at % B.w - c - x, down = Math.floor(at / B.w) - r - y, name = `${right},${down}`, off = Math.abs(x) + Math.abs(y), move = moves.get(name);
+        if (move) { move.n++; move.off = Math.min(move.off, off); } else moves.set(name, { right, down, n: 1, off });
+      }
+    }
+    const likely = [...moves.values()].sort((a, b) => b.n - a.n || a.off - b.off || length(a) - length(b) || a.down - b.down || a.right - b.right);
+    const there = likely.map(({ right, down }) => placeAt(c + right, r + down)).filter(at => at >= 0);
+    if (there.length) { astray.set(place, there); return; }
+    if (sameSize && placeAt(c, r) >= 0) { astray.set(place, [place]); return; }
+    const [move] = likely.length || !sameSize ? likely : [{ right: 0, down: 0 }], beside = move ? around(B, c + move.right, r + move.down, letter) : [];
+    if (beside.length) near.set(place, beside.map(({ at }) => at));
+  });
+  return { astray, near };
+}
+
+// As carry, and then every painted square that isn't in the new ink goes there too: a found one to its place (carry leaves
+// out pieces of which it finds less than half), any other to the first of its places in `strays` that has no paint yet. When
+// that place has its color already, two squares became one. A piece of which nothing is there after all that, a freckle on
+// a painted cheek or on the tip of a wing, gets one square: of the paint around it, or the nearest there is (never the only
+// one of another color). match: also one of matchInPlace.
+export function carryAll(from, ink, to, match = matchOf(from, to)) {
+  const got = carried(from, ink, to, match, () => true);
+  if (got.landed === got.painted) return got;
+  const A = read(from), B = read(to), paint = read(ink), out = read(got.ink).letters, went = wentTo(match), { astray, near } = placesFor(from, to, match);
+  paint.letters.forEach((_, at) => { if (!A.letters[at]) paint.letters[at] = 0; });
+  const pieces = piecesOf(paint, true), there = new Set();                // (there: the painted squares that are in the new ink)
+  const put = (place, at) => { if (!out[at]) out[at] = paint.letters[place]; if (out[at] === paint.letters[place]) there.add(place); return there.has(place); };
+  for (const place of pieces.flat()) for (const at of went.get(place) ?? []) put(place, at);
+  for (const place of pieces.flat()) if (!there.has(place)) (astray.get(place) ?? []).some(at => put(place, at));
+  for (const piece of pieces) if (!piece.some(place => there.has(place))) {
+    const isSpare = at => out.indexOf(out[at]) !== out.lastIndexOf(out[at]);
+    const [[place, at] = []] = piece.map(place => [place, (went.get(place) ?? astray.get(place) ?? near.get(place) ?? []).find(isSpare)]).filter(([, at]) => at !== undefined);
+    if (at === undefined) continue;
+    out[at] = paint.letters[place];
+    there.add(place);
+  }
+  return { ...got, ink: rowsOf(out, B), landed: there.size };
+}
+
+export function sameOutline(a, b) {
+  return a.length === b.length && a.every((row, r) => row.length === b[r].length && [...row].every((ch, c) => isEmpty(ch.charCodeAt(0)) === isEmpty(b[r].charCodeAt(c))));
 }

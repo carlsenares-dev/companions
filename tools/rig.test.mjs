@@ -730,7 +730,7 @@ test('the room it asks for holds at their widest turn, and a picture of it shows
     drawCompanion(me, 700); assert.ok(turns > 0);
     turns = 0; holdIdle(true); drawCompanion(me, 700); holdIdle(false); assert.equal(turns, 0);
     document.createElement = canvas;
-    const { sprite, drawPortrait } = await import('../ui/portrait.js');
+    const { sprite } = await import('../ui/portrait.js'), { drawPortrait } = await import('../ui/draw-portrait.js');
     sprite(d, me.look); drawPortrait(Object.assign(one, { width: 90, height: 90 }), me); assert.equal(turns, 0);
   } finally { document.createElement = make; env.ctx = own; }
 });

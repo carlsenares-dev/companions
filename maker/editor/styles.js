@@ -129,6 +129,39 @@ const rules = String.raw`
 & .ed-palette { position: relative; }
 & .ed-palette > .ed-words { position: absolute; inset-inline: 0; bottom: calc(100% + 2px); z-index: 2; width: fit-content; margin-inline: auto; padding: 7px 13px; border-radius: 10px; background: var(--popover); box-shadow: var(--shadow-pop), 0 0 0 1px var(--line-2); color: var(--ink); }
 
+& .ed-under { flex: none; min-width: 0; }
+& .ed-under:empty { display: none; }
+
+/* a skin's editor: what lights up on the grid, and the companion's other poses under it */
+& .ed-glow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+& .ed-glow path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: square; }
+& .ed-glow .ed-glow-area { opacity: .7; }
+& .ed-glow .ed-glow-under { stroke: rgba(255, 255, 255, .9); stroke-width: 5px; }
+& .ed-glow .ed-glow-line { stroke: var(--acc); stroke-width: 2.5px; }
+& .ed-under h2 { font-weight: 550; margin-bottom: 4px; }
+/* (all colors of a companion, and those to start with under them) */
+@container editor (min-width: 900px) and (min-height: 561px) {
+  &.ed-skin .ed-colors { height: calc(3 * var(--ctl)); }
+}
+& .ed-poses { --pose: 52px; display: flex; gap: 4px; padding: 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+& .ed-pose-card { flex: none; display: flex; align-items: center; border-radius: 11px; }
+& .ed-pose-card[data-state="unsure"], & .ed-pose-card[data-state="plain"] { padding-inline-end: 8px; background: var(--well); }
+& .ed-pose-card small { color: var(--muted); font-size: 12px; }
+& .ed-pose { min-width: 68px; display: grid; justify-items: center; gap: 3px; padding: 5px 6px 4px; border: 0; border-radius: 11px; background: none; color: var(--ink-2); }
+& .ed-pose:hover { background: var(--hover); color: var(--ink); }
+& .ed-pose[aria-pressed="true"] { background: var(--acc-soft); color: var(--acc-text); box-shadow: 0 0 0 1px var(--acc-line); }
+& .ed-pose-pic { height: var(--pose); display: grid; place-items: end center; }
+& .ed-pose-pic canvas { display: block; image-rendering: pixelated; }
+& .ed-pose b { font-size: 11.5px; font-weight: 550; white-space: nowrap; }
+& .ed-todo::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-inline-start: 6px; border-radius: 50%; background: var(--acc); }
+& .ed-turns { flex: none; display: flex; align-items: center; direction: ltr; }
+& .ed-top > .btn { flex: none; }
+&.ed-skin .ed-top { flex-wrap: wrap; }
+&.ed-skin .ed-top > p { flex: 1 1 150px; }
+&.ed-skin .ed-top > p ~ .ed-grow { display: none; }
+@container editor (max-width: 899px) { & .ed-top:has(.ed-turns) > .ed-to-front span:not(.ic) { display: none; } }
+& .ed-top > .btn[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc-line); color: var(--acc-text); }
+
 /* beside it: how it moves, and what a person says about it */
 & .ed-beside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 & .ed-preview { flex: none; padding: 0; overflow: hidden; }
@@ -137,7 +170,7 @@ const rules = String.raw`
 & .ed-stage.ed-away { visibility: hidden; }
 & .ed-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); background: radial-gradient(120px 30px at 50% 84%, var(--floor), transparent 70%), var(--stage); }
 & .ed-cover span { max-width: 24ch; }
-& .ed-plays { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--line); }
+& .ed-plays { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--line); }
 & .ed-plays .btn { gap: 6px; padding: 0 10px 0 8px; border-color: transparent; background: none; font-size: 12.5px; }
 & .ed-plays .btn:not([aria-disabled]):hover { background: var(--hover); }
 & .ed-plays .btn[aria-pressed="true"] { background: var(--acc-soft); border-color: var(--acc-line); }
@@ -299,7 +332,7 @@ const rules = String.raw`
   & .ed-plus { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--page); border-radius: 0; }
   & .ed-asks > .seg, & .ed-asks > .ed-count { display: none; }
   & .ed-palette { padding: 2px 0 0; }
-  & .ed-plays { padding: 1px 6px; }
+  & .ed-plays { padding: 1px 6px; } & .ed-plays .btn { gap: 5px; padding: 0 7px 0 5px; }
   & .ed-tabs { padding: 0 6px; } & .ed-tab { height: var(--ctl); }
   & .ed-about { gap: 6px; padding: 8px 12px; }
   & .ed-moves { gap: 0; padding: 6px; }
@@ -322,6 +355,15 @@ const rules = String.raw`
 @container editor (max-width: 759px) and (min-width: 700px) { & .ed-arrows ~ .ed-count { display: none; } }
 /* too low for the smallest squares of a large grid: its column scrolls */
 @container editor (min-width: 700px) and (max-height: 455px) { & .ed-body { --stage-high: 100px; } & .ed-work { margin: -4px; padding: 4px; overflow: auto; } }
+/* what is under the preview keeps enough room to be used, also in wide letters: before that, the preview gets lower. The animations show a whole line */
+@container editor (min-width: 700px) {
+  & .ed-beside > * { flex-shrink: 9999; }
+  & .ed-beside > .ed-preview { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  & .ed-preview > * { flex: none; }
+  & .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
+  & .ed-tabbed { min-height: 131px; }
+}
+@container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 186px; } }
 /* narrow: one under the other */
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
@@ -342,6 +384,7 @@ const rules = String.raw`
   & .ed-line { width: 1px; height: 22px; margin: 0 5px; }
   & .ed-palette { order: 5; padding: 0; }
   & .ed-colors { height: auto; }
+  & .ed-under { order: 7; }
   & .ed-tabbed, & .ed-chooser { order: 6; flex: none; overflow: visible; }
   & .ed-about { overflow: visible; }
   & .ed-shades { flex: none; height: 104px; min-height: 0; }
@@ -383,6 +426,7 @@ const rules = String.raw`
   & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + var(--ctl) + 24px); }
   & .ed-preview { position: sticky; top: -10px; z-index: 3; }
   & .ed-top { position: sticky; top: calc(var(--over) - 10px); z-index: 2; margin: -10px -12px; padding: 10px 12px; background: var(--page); }
+  &.ed-skin .ed-body { scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
 }
 `;
 export const EDITOR_CSS = rules.replace(/&/g, '.companion-editor');

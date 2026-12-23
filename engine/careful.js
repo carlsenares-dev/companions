@@ -7,6 +7,7 @@
 // (WITHOUT_CARE), and the file of a companion with one of the fields (carefulFields) brings it along.
 
 import { clamp } from './core.js';
+import { square } from './pixels.js';
 
 // Which of the two fields a design has, in its body, a side view or a skin with drawings of its own.
 export function carefulFields({ body, skins = {} }) {
@@ -186,21 +187,26 @@ function linesAt(shown, size) {
 // empty) or, without that, the front's. Those of another drawing than the one shown (the front's on a
 // side view, or on a look of another size) keep their size: their places are brought over in
 // proportion and moved inside. What still sticks out of the drawing is left off.
+// inks: what a person painted on the part (ink.js), cut as its drawing is.
 export function partsOn(body, profile, w, h) {
   const own = profile?.hanging?.parts, parts = own || body.hanging?.parts;
   if (!parts?.length) return [];
+  // (There is no paint yet on the parts of a left side drawn by itself.)
+  const word = !own ? 'hanging' : own === body.side?.hanging?.parts ? 'sideHanging' : null, grids = word && body.ink?.drawings;
   const from = (own && profile.art) || body.art, w0 = from[0].length, h0 = from.length;
   return parts.map(({ at: [c, r], art }, i) => {
     const wide = art[0].length, long = art.length;
+    let inks = grids?.[`${word}.${i}`];
     if (w0 !== w || h0 !== h) {
       c = clamp(Math.round((c + wide / 2) * w / w0 - wide / 2), 0, Math.max(0, w - wide));
       r = clamp(Math.round(r * h / h0), 0, Math.max(0, h - long));
     }
     if (c < 0 || r < 0 || c + wide > w || r + long > h) {
-      art = art.slice(Math.max(0, -r), Math.max(0, h - r)).map(row => row.slice(Math.max(0, -c), Math.max(0, w - c)));
+      const cut = rows => rows.slice(Math.max(0, -r), Math.max(0, h - r)).map(row => row.slice(Math.max(0, -c), Math.max(0, w - c)));
+      art = cut(art); inks &&= cut(inks);
       c = Math.max(0, c); r = Math.max(0, r);
     }
-    return { at: [c, r], art, wave: i / parts.length };
+    return { at: [c, r], art, inks, wave: i / parts.length };
   }).filter(q => q.art[0]?.length);
 }
 // They keep their size when the body is resized, on whole pixels, and go along with the place they hang
@@ -210,9 +216,9 @@ const DIP = 2;
 export function hangingLimbs(body, { profile, W, H, bw, bh, places: to }, p, now, L0, top) {
   if (body.kind !== 'art') return [];
   const { turn = 8, every = 2400 } = body.hanging || {}, pace = p.pace ?? 1;
-  return partsOn(body, profile, W, H).map(({ at: [c, r], art, wave }) => {
+  return partsOn(body, profile, W, H).map(({ at: [c, r], art, inks, wave }) => {
     const w = art[0].length, x = Math.round(to.middle(c + (w - 1) / 2) - (w - 1) / 2), y = clamp(to.row(r), 0, bh), rows = art.slice(0, bh - y);
-    const px = rows.flatMap((row, k) => [...row].flatMap((ch, j) => (ch === '.' || ch === ' ' ? [] : [[j, k, '@' + ch]])));
+    const px = rows.flatMap((row, k) => [...row].flatMap((ch, j) => (ch === '.' || ch === ' ' ? [] : [square(j, k, '@' + ch, inks?.[k]?.[j])])));
     const most = Math.asin(Math.min(1, DIP / w)), widest = clamp(turn * Math.PI / 180, -most, most);
     const angle = pace ? widest * Math.sin((now * pace / every - wave) * 2 * Math.PI) : 0;
     return { kind: 'hanging', w, n: rows.length, px, pivot: [L0 + (w <= bw ? clamp(x, 0, bw - w) : x) + w / 2, top + y], ox: -w / 2, oy: 0, angle, widest, layer: 'back' };

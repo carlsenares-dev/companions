@@ -1,18 +1,18 @@
 // The part of a companion's page that changes it, for one a person made: its name, where its eyes are, how wide
-// its arms, another file, and Delete. One that was drawn has no skin: only its name and Delete. Everything is
-// kept at once.
+// its arms, another file, Save as a file, and Delete. One that was drawn has no skin: only its name and the last two.
+// Everything is kept at once.
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
 import { eyesPicker, faceOf } from './eyes.js';
-import { yesOrNo } from './made-page.js';
 
-// ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed, on),
-//   chooseOther(id), remove(id, byKey), draftBack(id), redraw(), hold(on), focus(key) }.
+// ctx: { state (made.js), made, coloring (drawing.js, or null), change(id, what), pickEyes(id, eyes, { typed }),
+//   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
+//   focus(key) }.
 export function madeCard(ctx, me) {
   const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
-  const words = locked ? t('made.no.newer') : state.notes.get(id), asked = state.asked?.id === id ? state.asked : null;
+  const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id);
   return card({ icon: 'change', title: t('made.change') },
-    words ? note(words) : null,
+    [locked ? t('made.no.newer') : null, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(t('made.draft.notBack'), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
       row(t('made.name'), nameField(ctx, me)),
@@ -23,8 +23,17 @@ export function madeCard(ctx, me) {
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
-      h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete'))));
+      h('div', { class: 'made-does' },
+        canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
+        h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
+    canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,
+    canSave && ctx.coloring?.list().changed.has(id) ? h('p', { class: 'hint of-file' }, t('made.saveWithout')) : null);
 }
+
+const yesOrNo = (yes, no) => [
+  h('button', { type: 'button', class: 'btn primary', 'data-focus': 'made:yes', onclick: yes }, t('made.yes')),
+  h('button', { type: 'button', class: 'btn', 'data-focus': 'made:no', onclick: no }, t('made.notOne')),
+];
 
 const row = (label, ...body) => h('div', { class: 'look-row' }, h('div', { class: 'look-label' }, h('span', {}, label)), h('div', { class: 'look-body' }, ...body));
 
@@ -44,15 +53,20 @@ function nameField(ctx, me) {
         else if (e.key === 'Escape' && mine.typed) { e.stopPropagation(); mine.typed = false; field.value = mine.last(); }
       } });
     const mine = { id, field, name, typed: false, refused: false, sent: null, last: () => mine.sent?.name ?? mine.name,
+      // Resolves to whether the newest one is kept then.
       async keep() {
-        if (!mine.typed) return;
+        if (mine.typed && field.value !== mine.last()) {
+          const sent = mine.sent = { name: field.value };
+          sent.kept = ctx.change(id, { name: sent.name }).then(({ refused }) => {
+            if (mine.sent !== sent) return mine.sent?.kept ?? !mine.refused;   // another one was sent since, and that one's answer counts
+            mine.sent = null;
+            if (!refused) ctx.redraw();
+            else if (!mine.typed) mine.typed = mine.refused = true;  // (not when something else was typed since)
+            return !refused;
+          });
+        }
         mine.typed = false;
-        if (field.value === mine.last()) return;
-        const sent = mine.sent = { name: field.value }, { refused } = await ctx.change(id, { name: sent.name });
-        if (mine.sent !== sent) return;      // another one was sent since, and that one's answer counts
-        mine.sent = null;
-        if (!refused) ctx.redraw();
-        else if (!mine.typed) mine.typed = mine.refused = true;      // (not when something else was typed since)
+        return mine.sent?.kept ?? true;
       } };
     state.name = mine;
     field.value = name;

@@ -469,8 +469,9 @@ await part('Bit and Clawd', async () => {
   const color = async code => {
     await me.click('color:+');
     const swatch = me.one(`.ed-hand [aria-label="Bit"] [data-color="${code.toLowerCase()}"]`), field = me.on('code');
-    if (swatch) { fromHand++; await me.click(swatch); if (me.one('.ed-chooser')) throw new Error('one click takes a color'); return; }
-    field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); await me.click('chooser:done');
+    if (swatch) { fromHand++; await me.click(swatch); if (field.value.toLowerCase() !== code.toLowerCase()) throw new Error('one click takes a color'); }
+    else { field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); }
+    await me.click('chooser:done');
   };
   const start = async kind => { await me.click('makeentry'); await me.click('made:color'); await me.click(`start:${kind}`); await me.click('start:empty'); };
   const name = async text => { const field = me.one('.ed-name'); field.value = text; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await pause(40); };

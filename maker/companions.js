@@ -12,20 +12,25 @@
 // One that somebody colored comes here through maker/drafts.js, which keeps the drawing until it's used: addDrawn and
 // changeDrawn are for that.
 //
-// A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. Nothing that is
-// here gives way to it unless the person says so.
+// A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. It never takes
+// the place of anything. The other way, a companion is saved as such a file with saveFile(id).
 //
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
-import { cleanName, newMadeId, readKept, readMade, THING, withId, writeMade } from '../engine/made-file.js';
+import { cleanName, isMadeId, kindOf, MAX_FILE, newMadeId, readKept, readMade, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
+import { applyPlan } from '../engine/plans.js';
+import { withPlays } from '../engine/plays.js';
+import { skinsFor } from '../engine/skins.js';
 import { STRINGS, t } from '../ui/strings.js';
+import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
-import { openSkin, skinBytes } from './skin/index.js';
+import { openSkin, reopenSkin } from './skin/index.js';
 
 const GROUP = 'Yours';
+const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
 const isDrawn = design => design.plan === undefined;           // not made from a player skin (engine/made-file.js)
 
 // What didn't work, in words for a person: those for where it happened (ui/strings.js: `words` and the code), or else
@@ -38,6 +43,18 @@ const codeOf = error => error?.code;
 // The same about a file from somebody. (The host has room for so many files of every kind together, and for so much.)
 const refuseFile = (code, otherwise) => (code === 'too-many' || code === 'too-much' ? { refused: { code, text: t('made.take.no.no-room') } } : refuse(code, otherwise, 'made.take.no.'));
 const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.no.too-many-skins', 'companion-animation': 'made.take.no.too-many-animations' };
+
+// ---------- one of the deleted ones ----------
+// What a host's list of them has about one (runtime/README.md), read like any kept file before anything of it is shown:
+// { id, rev, at, name, design, source }, or null when it isn't a companion's. design: for its picture, with what its plan
+// adds. One that can't be used here has no design, and the name its text says it has.
+function deletedOne({ id, rev, text, at }) {
+  if (!isMadeId(id)) return null;
+  const one = { id, rev, at: Number.isFinite(at) ? at : null, name: null, design: null, source: null }, { kind = kindOf(text), design, source } = readKept(text, { id, source: true });
+  if (kind && kind !== 'companion') return null;
+  try { one.name = cleanName(design?.name ?? JSON.parse(text).design.name) || null; } catch { /* (it says none) */ }
+  try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
+}
 
 // ---------- a name from a file's ----------
 // Words that say nothing about who it is, and codes: "skin (2).png", "download.png", "8f3a…c1.png".
@@ -55,7 +72,7 @@ export function nameFromFile(fileName) {
 export function createMade({ runtime, host }) {
   const files = bindMade(runtime, host), { all } = runtime.inspect;
   const coming = new Map();                                    // id -> { kind, name }: being added, so they count already
-  const deleted = new Map();                                   // id -> { text, wasOn }: what it was, and whether it was on screen, for an undo
+  const deleted = new Map();                                   // id -> { rev, text, wasOn }: what it was, and whether it was on screen, for an undo; rev: of the deletion
   const seen = new Map();                                      // id -> { text, notes }: what its picture said (openSkin), for that file
   const listeners = new Set(), turns = new Map();
 
@@ -79,7 +96,7 @@ export function createMade({ runtime, host }) {
     if (isOnScreen(id) !== now) throw Object.assign(new Error(`${id} isn't ${now ? 'on' : 'off'} the screen`), { code: 'not-shown' });
     return now;
   }
-  // Resolves to what is so then, { onScreen, unsaved }: a host that can't save it may have put it there all the same.
+  // Resolves to what is so then, { onScreen, unsaved }: a host that can't save it may have done it all the same.
   const tryOnScreen = id => putOnScreen(id, true).then(onScreen => ({ onScreen }), error => {
     console.error(error);
     return isOnScreen(id) ? { onScreen: true, unsaved: true } : { onScreen: false };
@@ -115,23 +132,34 @@ export function createMade({ runtime, host }) {
       coming.set(id, { kind: 'companion', name });
       const { text, design } = textOf(id, name, opened);
       seen.set(id, { text, notes: opened.notes });
-      try { return await bring(id, design, text, 0); } catch (error) {
+      try { return await bring(id, design, text); } catch (error) {
         console.error(error);
         return refuse(codeOf(error), 'not-saved');
       }
     } finally { coming.delete(id); }
   }
-  // Keeps this text under an id that no companion has, saved on the change `on`. With a design it is a companion: that
-  // is shown first, then kept, and then on screen. Rejects as the host does: then nothing is there that wasn't.
-  async function bring(id, design, text, on) {
+  // Keeps this text under an id that nothing has. With a design it is a companion: that is shown first, then kept, and
+  // then on screen. With the id `like` of another one it is as that one was set, and on screen only if that one belongs
+  // there. Rejects as the host does: then nothing is there that wasn't.
+  async function bring(id, design, text, like = null) {
     if (design && !await files.put(id, design).catch(error => { console.error(error); return false; })) return refuse('not-shown');
-    try { await files.save(id, text, on); } catch (error) {
+    try { await files.save(id, text, 0); } catch (error) {
       if (design && !files.kept(id)) await files.put(id, null);
       throw error;
     }
     if (design ? !files.kept(id) : files.now(id).text === null) return refuse('gone');   // deleted elsewhere already
     if (!design) return { id };
-    return files.shown(id) ? { id, ...await tryOnScreen(id) } : refuse('not-shown');
+    if (!files.shown(id)) return refuse('not-shown');
+    if (all[like]) setLike(id, like);
+    return all[like] && !belongsOnScreen(like) ? { id } : { id, ...await tryOnScreen(id) };
+  }
+  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have. (The runtime leaves out
+  // the clothes and the actions it doesn't have.)
+  function setLike(id, like) {
+    try {
+      const { worn, skin, parachute, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
+      runtime.setCompanion(id, { ...rest, ...(has(skin) && { skin }), parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
+    } catch (error) { console.error(error); }
   }
   // "My skin", then "My skin 2" …
   function freeName(name) {
@@ -196,7 +224,7 @@ export function createMade({ runtime, host }) {
       if (what.eyes === undefined && what.arms === undefined) return { name, design, source };
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
-      const opened = await openSkin(skinBytes(source), { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms, confirmed: true });
+      const opened = await reopenSkin(source, { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms });
       return opened.design ? { name, ...opened } : refuse('no-picture');
     });
   }
@@ -229,49 +257,79 @@ export function createMade({ runtime, host }) {
 
   // ---------- files from somebody ----------
   // text: a companion's, a skin's or an animation's (readKept in engine/made-file.js). It's kept to the letter, under the
-  // id in it. Resolves to one of these:
-  //   { id, kind }                             it's kept; a companion is on screen too, as addSkin answers: { onScreen, unsaved }
-  //   { id, kind, same: true }                 it's there already, with the very same text
-  //   { ask, id, kind, name, was, on }         something else has its id, and nothing was done. ask: "replace" (that, or
-  //                                            keep both), or "both" (only that: what is there has something in it that
-  //                                            this version can't see). kind, name: of what is in the file. was: the
-  //                                            { kind, name } of what is there, null when that isn't known
-  //   { refused: { code, text } }              it can't be used, or couldn't be kept
-  // Once the person has answered, takeIn(text, { how, on }) with the same text:
-  //   how: 'replace', on (from the question)   in the place of what they were asked about; "changed" when that isn't the newest any more
-  //   how: 'both'                              under a new id, and otherwise as it is
+  // id in it when nothing has that and nothing had it: a host keeps one deleted file for an id, and that one couldn't
+  // come back any more. Nothing is ever written over. Resolves to one of these:
+  //   { id, kind }                     it's kept; a companion is on screen too, as addSkin answers: { onScreen, unsaved }.
+  //                                    With another id than the file's, that one was deleted here
+  //   { id, kind, same: true }         it's there already, with the very same text
+  //   { ask, id, kind, name, was }     something else has its id, and nothing was done. kind, name: of what is in the
+  //                                    file. was: the { kind, name } of what is there, null when that isn't known.
+  //                                    ask: "replace" (a companion: it can be deleted once the file is here), "both" (a
+  //                                    skin or an animation) or "newer" (this version can't read all of it)
+  //   { refused: { code, text } }      it can't be used, or couldn't be kept
+  // how: 'both' keeps it under a new id, beside whatever is there. like: the id of a companion whose place it takes for
+  // the person: it's set like that one, and on screen only if that one belongs there.
   // Skins and animations are only kept: nobody puts them on or plays them because of this.
-  async function takeIn(text, { how, on } = {}) {
+  async function takeIn(text, { how, like } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
-    const { id } = file[THING[kind]];
-    if (how !== 'both') return inTurn(id, () => takeOne(id, text, { how, on }));
-    const own = newMadeId();
-    return inTurn(own, () => takeOne(own, withId(text, own), { how }));
+    const { id, name } = file[THING[kind]], isFree = () => (files.now(id)?.text ?? null) === null;
+    const asNew = () => { const own = newMadeId(); return inTurn(own, () => keepFile(own, withId(text, own), like)); };
+    return how === 'both' ? asNew() : inTurn(id, async () => {
+      for (let tries = 1; ; tries++) {
+        const isListed = isFree() && await isDeletedThere(id), now = files.now(id), there = files.file(id);
+        const question = ask => ({ ask, id, kind, name, was: there && { kind: there.kind, name: there[THING[there.kind]].name } });
+        if (now?.text === text) return { id, kind, same: true };
+        if (!isFree()) return question(!there || there.locked || now.problem ? 'newer' : there.kind === 'companion' ? 'replace' : 'both');
+        if (isListed || files.rev(id)) return asNew();
+        const answer = await keepFile(id, text), code = answer.refused?.code;
+        // Something is there that this page hadn't heard of, or was.
+        if (code === 'newer') return question('newer');
+        if (code !== 'changed' || tries === 3) return answer;
+      }
+    });
   }
-  async function takeOne(id, text, { how, on }) {
-    const file = readKept(text, { id }), { kind, design } = file, { name } = file[THING[kind]];
-    for (let tries = 1; ; tries++) {
-      // What the host has under this id, and what of it can be used here (runtime/made.js).
-      const now = files.now(id), there = files.file(id), rev = files.rev(id);
-      const was = design && files.kept(id), isClosed = there?.locked || (!!now?.problem && now.problem !== 'damaged');
-      const question = ask => ({ ask, id, kind, name, was: there && { kind: there.kind, name: there[THING[there.kind]].name }, on: rev });
-      if (how === 'replace' && rev !== on) return refuse('changed');
-      if (now?.text === text) return { id, kind, same: true };
-      if (how === 'replace' && isClosed) return refuse('newer');
-      if (how !== 'replace' && now && now.text !== null) return question(isClosed ? 'both' : 'replace');
-      if (there?.kind !== kind && count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(TOO_MANY[kind]) } };
-      coming.set(id, { kind, name });
-      try {
-        const answer = await (was ? instead(id, was, text, rev) : bring(id, design, text, rev));
-        return answer.refused ? refuseFile(answer.refused.code) : { ...answer, kind, ...(was && await tryOnScreen(id)) };
-      } catch (error) {
-        // Something is there that this page hadn't heard of: then the person is asked about that.
-        if (!how && codeOf(error) === 'newer') return question('both');
-        if (!how && codeOf(error) === 'changed' && tries < 3) continue;
-        console.error(error);
-        return refuseFile(codeOf(error), 'not-saved');
-      } finally { coming.delete(id); }
+  // Whether the host has it among what was deleted. One that should say and doesn't counts as yes, and so does a list that
+  // isn't all of them.
+  async function isDeletedThere(id) {
+    if (!host.deleted) return false;
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(no, LIST_WAITS, new Error('The host doesn\'t say what was deleted.')); });
+    try { const list = await Promise.race([host.deleted(), late]); return list.more || list.all.some(one => one.id === id); } catch (error) {
+      console.error(error);
+      return true;
+    } finally { clearTimeout(timer); }
+  }
+  async function keepFile(id, text, like) {
+    const file = readKept(text, { id }), { kind } = file;
+    if (count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(TOO_MANY[kind]) } };
+    coming.set(id, { kind, name: file[THING[kind]].name });
+    try {
+      const answer = await bring(id, file.design, text, like);
+      return answer.refused ? refuseFile(answer.refused.code) : { ...answer, kind };
+    } catch (error) {
+      if (!['changed', 'newer'].includes(codeOf(error))) console.error(error);   // (takeIn looks again)
+      return refuseFile(codeOf(error), 'not-saved');
+    } finally { coming.delete(id); }
+  }
+
+  // ---------- as a file ----------
+  // Whether there is a file to save of it: what the host has of it can be read here.
+  const canSave = id => !!files.kept(id) && !files.now(id).problem;
+  // Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to
+  // { id, text, file }: exactly what is kept, for the page to save under that name. An unfinished drawing isn't in it.
+  // (The host's window can stay open for long. Nothing waits for it.)
+  async function saveFile(id) {
+    const what = await inTurn(id, () => {
+      if (!canSave(id)) return refuse(files.kept(id) ? 'newer' : 'gone');
+      const { text, kind, design } = files.kept(id);
+      return { id, text, file: fileNameFor(kind, design.name) };
+    });
+    if (what.refused || !host.saveFile) return what;
+    try { return { id, saved: await host.saveFile(id) === 'saved' }; } catch (error) {
+      console.error(error);
+      const code = codeOf(error) === 'not-found' ? 'gone' : codeOf(error);
+      return refuse(['gone', 'newer'].includes(code) ? code : 'not-saved', 'not-saved', 'made.save.no.');
     }
   }
 
@@ -288,18 +346,21 @@ export function createMade({ runtime, host }) {
         if (files.now(id).text !== null) return refuse('gone');
         rev = files.rev(id);
       }
-      deleted.set(id, { text, wasOn });
+      deleted.set(id, { rev, text, wasOn });
       return { id, rev };
     });
   }
   // As it was when it was deleted, on screen too if it was. (Its look and its switches are the runtime's settings,
   // which stay.) rev: the one `remove` gave. When something else has its id by now, it's gone, and that stays as it is.
   // When somebody else has brought it back already, that is what was asked for.
+  // One that wasn't deleted since this page came has the number `deleted` gives, and the host says whether it's there. It
+  // also puts it on screen itself then, if it knows that it was.
   function restore(id, rev) {
     return inTurn(id, async () => {
-      // (One that is here and wasn't deleted here, or is back since: that is it.)
-      const was = deleted.get(id), isAnother = () => !!was && files.kept(id).text !== was.text;
-      if (files.kept(id) ? isAnother() : !was) return refuse('gone');
+      // (One that is here and wasn't deleted here, or is back since: that is it. And what was deleted here says nothing
+      // about another deletion, one somebody else did later.)
+      const last = deleted.get(id), was = rev === undefined || last?.rev === rev ? last : null, isAnother = () => !!was && files.kept(id).text !== was.text;
+      if (files.kept(id) ? isAnother() : !was && rev === undefined) return refuse('gone');
       if (!files.kept(id)) {
         try { await files.restore(id, rev); } catch (error) {
           console.error(error);
@@ -308,12 +369,23 @@ export function createMade({ runtime, host }) {
           if (!files.kept(id)) return refuse({ 'too-many': 'too-many', 'not-found': 'gone', changed: 'gone' }[codeOf(error)] ?? 'not-restored');
           if (isAnother()) return refuse('gone');
         }
-        if (!files.kept(id)) return refuse('gone');            // (deleted again already)
-        if (!files.shown(id)) return refuse('not-shown');
+        if (!files.kept(id) && !files.now(id)?.text) return refuse('gone');   // (deleted again already)
+        if (!files.kept(id) || !files.shown(id)) return refuse('not-shown', 'failed', 'made.bin.no.');
       }
       deleted.delete(id);
       return { id, ...(was?.wasOn ? await tryOnScreen(id) : { onScreen: isOnScreen(id) }) };
     });
+  }
+  // The ones that were deleted and can be brought back, newest first, for the menu: { rows, more, days }, or null when the
+  // host has no such list. A row: { id, rev, at, name, design, source } (deletedOne), and it comes back with
+  // restoreDeleted(row). more: the host has older ones too. days: how long it keeps them, null when it doesn't say.
+  async function listDeleted() {
+    if (!host.deleted) return null;
+    await files.ready;
+    const { all: found, more } = await host.deleted(), rows = [];
+    const isBack = ({ id, rev }) => !!files.now(id)?.text && files.rev(id) >= rev;
+    for (const one of found) try { if (!isBack(one)) rows.push(deletedOne(one)); } catch (error) { console.error(error); }
+    return { rows: rows.filter(Boolean), more: !!more, days: host.keepsDeleted ?? null };
   }
   function setOnScreen(id, on) {
     return inTurn(id, async () => {
@@ -333,9 +405,9 @@ export function createMade({ runtime, host }) {
     if (!now) return null;
     if (isDrawn(now.design)) return { source: now.source, notes: null, locked: now.locked, rev: now.rev };
     if (now.source && seen.get(id)?.text !== now.text) {
-      const looked = { text: now.text, notes: null }, { eyes, arms } = now.source;
+      const looked = { text: now.text, notes: null };
       seen.set(id, looked);
-      openSkin(skinBytes(now.source), { eyes, arms, confirmed: true }).then(({ notes = null }) => {
+      reopenSkin(now.source).then(({ notes = null }) => {
         looked.notes = notes;
         if (notes && seen.get(id) === looked) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
       }, error => console.error(error));
@@ -344,11 +416,13 @@ export function createMade({ runtime, host }) {
   }
 
   return {
-    ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, setOnScreen, get,
-    addDrawn, changeDrawn, drawing,
+    ready: files.ready, addSkin, takeIn, change, useFile, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev }) => restore(id, rev), setOnScreen, get,
+    addDrawn, changeDrawn, drawing, canSave, saveFile,
     isMade: id => files.kept(id) !== null,
+    nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: files.problems,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     maxBytes: MAX_BYTES,                                       // a skin's file is never bigger: more needn't be read
+    maxFile: MAX_FILE,                                         // the same for a companion's, a skin's or an animation's (takeIn)
   };
 }

@@ -213,6 +213,22 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
   assert.deepEqual(page.heaps(), [], 'gone');
 });
 
+test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
+  const page = open();
+  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0 }, 'before its first frame');
+  page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
+  const falls = page.weather.counts(), before = redrawn();
+  assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
+  assert.ok(falls.flakes >= flakes(page) && flakes(page) > 0, `${falls.flakes} in the air, ${flakes(page)} of them in front`);
+  page.play(5 * SECOND);
+  assert.equal(page.weather.counts().strips - falls.strips, redrawn() - before, 'each picture is counted once');
+  page.pass(4 * MINUTE); page.play(20 * SECOND);
+  const lies = page.weather.counts();
+  assert.deepEqual([lies.flakes, lies.heaps], [0, falls.heaps]);
+  page.play(MINUTE);
+  assert.deepEqual(page.weather.counts(), lies, 'while it only lies nothing is drawn anew');
+});
+
 test('a window that comes in front takes the snow behind it out of the picture at once, and gives it back when it leaves', () => {
   const page = open();
   page.snow(); page.pass(4 * MINUTE);

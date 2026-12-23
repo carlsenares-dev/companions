@@ -37,6 +37,7 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     await until('its page comes up', () => (log.find(e => e.kind === 'panel' && e.cast, from) ? null : 'it has not'), 30000);
     return entry.window;
   }
+  const closeSettings = () => ask('the settings window closes', { do: 'closeSettings' }, from => running().log.find(e => e.kind === 'panel' && e.closed, from), 15000);
   // Has a person's hand do something in the settings window (app/by-hand.js), and returns what its page says about it.
   // A control that isn't there yet, or can't be used yet, gets a few seconds, as a person would wait for it.
   async function byHand(command) {
@@ -72,5 +73,5 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     if (app.exit.code !== 0) throw new Error(`it ended with ${app.exit.why}`);
     if (!app.log.last('quit')) throw new Error('its log has no "quit" line');
   }
-  return { until, ask, openSettings, byHand, dropSkin, quit };
+  return { until, ask, openSettings, closeSettings, byHand, dropSkin, quit };
 }

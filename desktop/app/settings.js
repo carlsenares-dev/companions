@@ -99,7 +99,10 @@ const host = createMadeHost({ made: config.made, drafts: config.drafts, draftPro
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
 const drawing = createDrafts({ host, made: making });
 const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
-  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)) };
+  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
+  takeIn: (text, how) => closing.track(how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  deleted: () => drawing.deleted(),
+  restoreDeleted: row => closing.track(row.name ?? t('made.myDrawing'), drawing.restoreDeleted(row)) };
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
   const name = runtime.inspect.all[id]?.design.name;
@@ -108,7 +111,7 @@ function nameOf(id) {
 }
 for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
 // (A companion's draft goes and comes back with it.)
-for (const what of ['remove', 'restore']) made[what] = id => closing.track(nameOf(id), drawing[what](id));
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how));
 // What isn't kept yet of a drawing is asked for when the window closes (settled, below): not here, or one refused
 // save would be said twice.
 const drafts = { ...drawing };

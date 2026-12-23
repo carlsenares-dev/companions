@@ -105,3 +105,12 @@ test('while a color is mixed only the colors are shown again, and everything onc
   work.leave();
   assert.ok(work.open('color'), 'a chooser in which nothing is changed stays when the window goes to the back');
 });
+
+test('a color that an editor’s own tool colored with is one of the last ones, as after a stroke; one that is only pressed beside something isn’t', () => {
+  const { work } = squares();
+  press(work, at(1, 0)); work.up();
+  assert.deepEqual(work.colors().last, [], 'nothing was there to color');
+  press(work, at(0, 0)); work.up();
+  work.tool('pencil'); work.choose(BLUE); press(work, at(1, 0)); work.up();
+  assert.deepEqual(work.colors().last, [BLUE, GREEN]);
+});

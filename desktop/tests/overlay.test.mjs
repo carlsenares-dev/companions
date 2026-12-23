@@ -15,8 +15,8 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
   const browser = await launchBrowser();
   t.after(() => browser.close());
 
-  // `lost`: their design files can't be had, until the test clears bridge.lost.
-  async function overlay(companions = ['bit'], early = [], lost = []) {
+  // `lost`: their design files can't be had, until the test clears bridge.lost. `debug`: more of its debug switches.
+  async function overlay(companions = ['bit'], early = [], lost = [], debug = {}) {
     const page = await openTarget(browser.cdp);
     const evaluate = async expression => {
       const result = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -53,7 +53,7 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
             bridge.send = event => args.events.onmessage(event);
             for (const event of ${JSON.stringify(early)}) bridge.send(event);
             return { companions: ${JSON.stringify(companions)}, made: { rev: 0, files: [] }, width: 1200, height: 800,
-              debug: { log: true, freeze: true }, store: { language: 'en' }, power: 'mains', paused: false };
+              debug: ${JSON.stringify({ log: true, freeze: true, ...debug })}, store: { language: 'en' }, power: 'mains', paused: false };
           }
           return false;
         }
@@ -276,6 +276,34 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     assert.equal(notShown(result, { rise: 15 }), null);
     assert.ok(result.rise > 350, `${result.rise} px up`);
     await p.clean();
+  });
+
+  await t.test('measured, every frame is told with what its parts took, and nothing as often as a frame comes', async () => {
+    const lines = kind => `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === '${kind}').map(c => c.args.entry)`;
+    const world = { viewport: { width: 1200, height: 800 }, floor: { x1: 0, x2: 1200, y: 790 }, surfaces: [], occluders: [] };
+    const p = await overlay(['bit', 'chrome'], [{ type: 'world', world }], [], { measure: true });
+    await p.until(`${lines('everyone')}.length === 1 && rt.inspect.all.chrome.bbox`);
+    // What comes between the drawing and the click areas, 3 ms in every frame from here on, isn't drawing.
+    await p.evaluate(`rt.on('drawn', () => { const end = performance.now() + 3; while (performance.now() < end); }); 0`);
+    await p.send({ type: 'pointer', x: 300, y: 200, pressed: false });
+    await p.evaluate(`document.getElementById('stage').dispatchEvent(new PointerEvent('pointermove', { clientX: 310, clientY: 210, bubbles: true }))`);
+    await p.until(`${lines('timing')}.some(e => e.pointer.length) && ${lines('timing')}.some(e => e.at.length > 5)`);
+    const told = await p.evaluate(lines('timing')), all = told.flatMap(e => e.at), sum = part => told.flatMap(e => e.ms[part]).reduce((a, b) => a + b, 0);
+    for (const e of told) for (const list of Object.values(e.ms)) assert.equal(list.length, e.at.length);
+    assert.equal(told.map(e => e.levels).join('').length, all.length);
+    assert.equal(told.map(e => e.modes).join(''), 'm'.repeat(all.length));
+    assert.ok(all.every((at, i) => !i || at > all[i - 1]) && all.at(-1) <= told.at(-1).now, 'in order, on one clock');
+    for (const part of ['moving', 'drawing', 'pacing']) assert.ok(sum(part) > 0, part);
+    assert.ok(sum('areas') > 10, `${sum('areas')} ms for the click areas`);
+    assert.deepEqual(told.flatMap(e => e.worlds.map(([n]) => n)), [1], 'the first one it was told, as it began with none');
+    assert.deepEqual(told.flatMap(e => e.pointer.map(([, x, y]) => [x, y])), [[300, 200], [310, 210]], "the app's and the browser's own");
+    assert.deepEqual(await p.evaluate(lines('pointer')), []);
+    assert.equal(await p.evaluate(`${lines('everyone')}.length`), 1);
+    await p.clean();
+    const other = await overlay();
+    await other.until(`${lines('frames')}.length > 0`);
+    assert.equal(await other.evaluate(`${lines('timing')}.length + ${lines('everyone')}.length`), 0, 'without the switch nothing is timed');
+    await other.clean();
   });
 
   await t.test('failed Show me loads answer false and do not block subsequent events', async () => {

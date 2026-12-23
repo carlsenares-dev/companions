@@ -21,7 +21,7 @@ import { bindMade } from '../../runtime/made.js';
 const NOTHING = async () => {};
 
 // The pretend runtime, which also takes a list of who is on screen and tells of designs that come (followScreen).
-function newRuntime() {
+export function newRuntime() {
   const runtime = pretendRuntime(), { addDesign, inspect: { all } } = runtime, listeners = new Set();
   return Object.assign(runtime, {
     on(type, fn) { if (type === 'change') listeners.add(fn); return () => listeners.delete(fn); },
@@ -70,14 +70,14 @@ function telling(later = tell => tell()) {
 // ---------- browser tabs ----------
 export function tabs(options = {}) {
   const values = new Map(), { tell, all } = telling(options.later), listeners = [];
-  const textOf = (entry = null) => { const written = entry?.match(/^\d+(?: ([\s\S]*))?$/); return written ? written[1] ?? null : entry; };
+  const textOf = (entry = null) => { if (/^-\d+ \d+ /.test(entry)) return null; const written = entry?.match(/^\d+(?: ([\s\S]*))?$/); return written ? written[1] ?? null : entry; };
   let turn = Promise.resolve(), full = false;
   const locks = { request(_, job) { const answer = turn.then(job); turn = answer.catch(() => {}); return answer; } };
   function put(key, value, from) {
     const before = values.get(key) ?? null;
     if (before === value) return;
     if (value === null) values.delete(key); else values.set(key, value);
-    if (textOf(before) !== textOf(value)) options.wrote?.(key.slice('made.'.length), textOf(before), textOf(value), from);
+    if (key.startsWith('made.') && textOf(before) !== textOf(value)) options.wrote?.(key.slice('made.'.length), textOf(before), textOf(value), from);
     // (The browser tells a tab in order.)
     for (const { page, target, storage, queue } of listeners) if (page !== from) {
       queue.push(key);
@@ -173,6 +173,8 @@ export function app({ files = new Map(), ...options } = {}) {
       put(id, text, page);
       return { id, rev: changed(id, text), text };
     },
+    made_deleted: () => ({ all: [...deleted].reverse().filter(([id, text]) => now(id).text === null && !disk.has(id) && what(text) === 'good')
+      .map(([id, text]) => ({ id, rev: now(id).rev, text, at: Date.now() })), more: false }),
     set_on_screen: ({ id, on }) => { if (readKept(loaded.get(id)).kind !== 'companion') throw refused('not-found', id); return putOnScreen(id, on); },
   };
   for (const [id, text] of disk) if (what(text) === 'good') { loaded.set(id, text); revs.set(id, ++rev); }

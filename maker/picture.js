@@ -212,7 +212,8 @@ const LEFT = 1 / 8;                                            // how much of it
 // kind: "clear"  there is nothing behind it already      "gone"  one color, joined to the edge: it goes
 //       "mixed"  more than one color at the edge         "kept"  one color, but too little would be left
 // sprite: true when each pixel is one of its squares, then only the very color goes. wanted: true when a person says it has to go.
-function groundOf(picture, { sprite = false, wanted = false } = {}) {
+// known: what knownIn says, or null.
+function groundOf(picture, { sprite = false, wanted = false, known = null } = {}) {
   const { width: w, height: h, data } = picture, gone = new Uint8Array(w * h), edge = [];
   const all = kind => ({ kind, color: null, gone, box: boxOf(picture, gone) });
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
@@ -225,7 +226,10 @@ function groundOf(picture, { sprite = false, wanted = false } = {}) {
     near = PAPER[0];
     if (share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
   }
-  if (share() < EDGE) { if (!wanted) return all('mixed'); color = commonColor(data, edge); }
+  if (share() < EDGE) {
+    if (!known && !wanted) return all('mixed');
+    color = known ? closest(data, edge, known) ?? known.color : commonColor(data, edge);
+  }
   const like = likeColor(data, color, near);
   const next = edge.filter(like);                              // from the edge over all that touch side by side
   for (const i of next) gone[i] = 1;
@@ -246,6 +250,16 @@ function commonColor(data, at) {
   for (const i of at) { const key = (data[i * 4] << 16) | (data[i * 4 + 1] << 8) | data[i * 4 + 2]; count.set(key, (count.get(key) || 0) + 1); }
   const key = [...count].reduce((best, one) => (one[1] > best[1] ? one : best))[0];
   return [key >> 16, (key >> 8) & 255, key & 255];
+}
+// The color among those pixels that is closest to one and not further away than `near`, or null.
+function closest(data, at, { color, near }) {
+  const lab = labOf(...color.map(v => LIGHT[v]));
+  let best = null, least = near;
+  for (const i of at) {
+    const far = data[i * 4 + 3] < CLEAR ? Infinity : apart(labAt(data, i * 4), lab);
+    if (far <= least && (best === null || far < least)) { least = far; best = [...data.subarray(i * 4, i * 4 + 3)]; }
+  }
+  return best;
 }
 // Whether pixel i has that color, or nearly.
 function likeColor(data, [r, g, b], near) {
@@ -473,7 +487,7 @@ export function readPicture(picture) {
   const ground = groundOf(picture);
   if (!ground.box) return no('empty');
   if (ground.nothing) return no('one-color');
-  const grid = gridOf(picture), seen = grid && groundIn(picture, grid), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
+  const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
   const count = Math.max(c - a, d - b) + 1;
   if (count > LARGEST) return { problem: null, grid: null, background: ground.kind, ground };
   const part = ({ pitch, from }, n) => ({ pitch: pitch / n, from }), finer = n => ({ ...grid, across: part(grid.across, n), down: part(grid.down, n), others: [] });
@@ -489,7 +503,15 @@ function spriteOf(picture, grid) {
   return small;
 }
 const rgbOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const groundIn = (picture, grid) => groundOf(spriteOf(picture, grid), { sprite: true });
+// A margin that is narrower than half a square is no square of the sprite, whose edge has the figure's own colors then. So the
+// picture has to say what color is behind it: { color, near }, near: how far off that may be in the sprite. Null without such a margin.
+function knownIn({ width, height }, { across, down, noisy }, ground) {
+  const cutOff = ({ pitch, from }, n) => {
+    const first = Math.ceil(-from / pitch - 0.5), end = Math.ceil((n - from) / pitch - 0.5);   // (the squares middlesOf has)
+    return Math.max(from + first * pitch, n - (from + end * pitch)) >= 1;
+  };
+  return ground.kind === 'gone' && (cutOff(across, width) || cutOff(down, height)) ? { color: ground.color, near: noisy ? PAPER[0] : 0.01 } : null;
+}
 
 // The drawing: { art, colors, kept, cut }, or null when there's nothing to draw (read.problem).
 //   size        squares on its longer side, 12 to 48: only for what is shrunk (24), or to shrink a small picture anyway
@@ -501,7 +523,7 @@ const groundIn = (picture, grid) => groundOf(spriteOf(picture, grid), { sprite: 
 export function drawingOf(picture, read, { size, colors, background } = {}) {
   if (!read || read.problem) return null;
   const sprite = read.grid ? spriteOf(picture, read.grid) : null, from = sprite ?? picture, wanted = background === true;
-  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { sprite: sprite !== null, wanted }) : read.ground;
+  let ground = sprite || (wanted && read.ground.kind !== 'gone') ? groundOf(from, { sprite: sprite !== null, wanted, known: sprite && knownIn(picture, read.grid, read.ground) }) : read.ground;
   const figure = ground.box;                                   // (before the background is given back)
   if (!figure) return null;
   if (background === false && ground.kind === 'gone') { const gone = new Uint8Array(ground.gone.length); ground = { kind: 'back', color: null, gone, box: boxOf(from, gone) }; }

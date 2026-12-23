@@ -385,6 +385,7 @@ async function fighter(D, me) {
       if (f.heldBy) await inGrip(D, me);
       else await perform(D, me, ...choose(D, me));
     }
+    D.stop = true;                                                      // decided, for the other one too: a blow still to land changes the hits, not that
     if (f.struck && me.alpha >= 0.5) await defeat(f.g, D, D.ultra.by);   // (the end takes it from there)
   } catch (e) {
     if (!(e instanceof Cancelled)) D.over = true;                       // its fight failed: over for the other one too

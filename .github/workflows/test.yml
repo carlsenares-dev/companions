@@ -153,6 +153,9 @@ jobs:
       - name: Check the page world
         if: ${{ !cancelled() }}
         run: node web/check-world.mjs --out "$RUNNER_TEMP/shots/world"
+      - name: Check that nobody stays on a control
+        if: ${{ !cancelled() }}
+        run: node web/test/controls.mjs --pages 4
       - name: Check the runtime's contract with its hosts
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 20000 contract

@@ -617,7 +617,8 @@ try {
     const left = await leftOver(page, 2);
     check(ended && nothing(left) && await page.eval('return window.__bought === 1;'), 'a page that breaks later: the script ends itself, leaves nothing, and the button gets the click', JSON.stringify(left));
     const lines = ourLines(page);
-    check(lines.length === 1 && lines[0].level === 'error' && /createRange/.test(lines[0].text), 'a page that breaks later: one line in the console names the first error', lines.map(l => l.text.slice(0, 120)).join(' | '));
+    // (Where the button came under it, it sets off, and what goes wrong with that is a line of its own.)
+    check([1, 2].includes(lines.length) && lines.every(l => l.level === 'error' && /createRange/.test(l.text)) && /have left/.test(lines.at(-1).text), 'a page that breaks later: the console says that they left, and why', lines.map(l => l.text.slice(0, 120)).join(' | '));
     const later = await page.eval(`const before = !!document.querySelector('companions-overlay');
       document.querySelector('form[name=createRange]').remove(); document.querySelector('#its-own').remove();
       await Companions.start(); await new Promise(r => setTimeout(r, 600)); return !before && Companions.regions().length;`);
@@ -1147,11 +1148,13 @@ try {
   {
     const page = await openPage('/web/test/bundle.html', { reducedMotion: true });
     await page.waitFor('return Companions.regions().length === 2;');
+    await sleep(1500);                                    // (one that starts over a control of the page's is put somewhere else once that is known)
     const first = JSON.stringify(await regions(page));
     await sleep(2500);
     const options = await page.eval('return Companions.getOptions();');
     check(options.motion === 'still' && !options.alive, 'reduced motion: starts still', `motion ${options.motion}, alive ${options.alive}`);
-    check(JSON.stringify(await regions(page)) === first, 'reduced motion: no hop, no moves of their own');
+    const later = JSON.stringify(await regions(page));
+    check(later === first, 'reduced motion: no hop, no moves of their own', later === first ? '' : `${first} > ${later}`);
     reportLogs(page, 'reduced motion');
     await page.close();
   }
@@ -1271,15 +1274,19 @@ try {
       await sleep(250);
       const beside = await page.eval('return window.__clicks.splice(0);');
       check(beside.length === 1 && beside[0] !== 'companions-overlay', `${label}: a click next to a companion reaches the page`, beside.join() || 'no click');
-      await (phone ? tap(page, at.on) : click(page, at.on));
-      await sleep(250);
-      const on = await page.eval('return window.__clicks.splice(0);');
+      // (They go about meanwhile, so where one is now; and one that has just set off is another try.)
+      let on = ['none found'];
+      for (let i = 0; i < 4 && !on.every(t => t === 'companions-overlay'); i++) {
+        const now = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);
+        if (now) { await (phone ? tap(page, now.on) : click(page, now.on)); await sleep(250); on = await page.eval('return window.__clicks.splice(0);'); }
+      }
       check(on.every(t => t === 'companions-overlay'), `${label}: a click on a companion does not reach the page under it`, on.join());
     } else check(false, `${label}: a spot beside a companion to click`, 'none found');
     // The visitor reads on: they stay on the page (riding their spots, or falling to what is below).
     await page.eval('scrollBy(0, Math.round(innerHeight / 2));');
     await sleep(2000);
-    check((await regions(page)).length === count, `${label}: after scrolling they are still on screen`);
+    // (One that finds something of the page's under it may be out of sight for a moment, until there is a place.)
+    check(await page.waitFor(`return Companions.regions().length === ${count};`, 6000), `${label}: after scrolling they are still on screen`);
     check(!(await page.eval('return window.__test.violations;')).length, `${label}: no CSP violations`, (await page.eval('return window.__test.violations;')).join(', '));
     reportLogs(page, label);
     await page.close();
@@ -1357,6 +1364,7 @@ try {
     await mouse(page, 'mouseMoved', from.x, from.y, { button: 'none', buttons: 0 });
     await mouse(page, 'mousePressed', from.x, from.y, { buttons: 1 });
     for (let i = 1; i <= 15; i++) { await mouse(page, 'mouseMoved', from.x + (to.x - from.x) * i / 15, from.y + (to.y - from.y) * i / 15, { buttons: 1 }); await sleep(16); }
+    await sleep(400);                                     // (in the hand it trails the pointer a little)
     await page.eval(`window.__drop = []; window.__dropOff = Companions.on('hitRegions', list => { const r = list.find(q => q.id === '${me.id}'); window.__drop.push(r ? Math.round(r.x) + ',' + Math.round(r.y) : '-'); });`);
     await mouse(page, 'mouseReleased', to.x, to.y, { buttons: 0 });
     await sleep(1200);

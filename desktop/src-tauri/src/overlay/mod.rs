@@ -141,7 +141,9 @@ pub enum Halves {
 ///   `freeze` keeps the companions in place (`alive: false`) so tests can find and hit them;
 ///   `awake` reports no idle time, so they never nap (tests without input); `away` reports an
 ///   hour of idle time and no input, so they nap as if nobody were there (measurements);
-///   `behind` keeps the app out of the way of whoever uses the computer (`stays_behind`).
+///   `behind` keeps the app out of the way of whoever uses the computer (`stays_behind`);
+///   `measure` has the pages time every frame (`app/timing.js`), and leaves out of the log what is
+///   said as often as a frame comes: with everyone on screen that would cost more than it tells.
 /// - `COMPANIONS_DEBUG_LOG`: write the log to this file instead of stdout.
 /// - `COMPANIONS_DEBUG_COMPANIONS`: who is on screen per monitor, primary first, monitors
 ///   separated by `;` (for example `clawd,chrome,terminal,explorer;chrome`).
@@ -163,6 +165,7 @@ pub struct Config {
     awake: bool,
     away: bool,
     behind: bool,
+    measure: bool,
     companions: Option<Vec<Vec<String>>>,
     /// How often the tracker samples the cursor.
     poll: Duration,
@@ -358,6 +361,7 @@ impl Config {
             awake: flag("awake"),
             away: flag("away"),
             behind: flag("behind"),
+            measure: flag("measure"),
             companions,
             poll,
             inset,
@@ -528,6 +532,7 @@ pub struct Offer {
 pub struct DebugFlags {
     log: bool,
     freeze: bool,
+    measure: bool,
     fps: Option<u32>,
 }
 
@@ -1385,7 +1390,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
         power: power.mode,
-        debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, fps: shared.config.fps },
+        debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions, "paused": config.paused,
@@ -1417,7 +1422,7 @@ pub async fn set_hit_regions(
         }
         o.regions_seq = seq;
         o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
-        if shared.logging() {
+        if shared.logging() && !shared.config.measure {
             // Of each companion all its parts.
             let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
             for r in &regions {

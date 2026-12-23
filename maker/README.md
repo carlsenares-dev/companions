@@ -4,7 +4,7 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 
 | File | What it does |
 |---|---|
-| `skin/index.js` | `openSkin(bytes)`: the whole way from a file to a design |
+| `skin/index.js` | `openSkin(bytes)`: the whole way from a file to a design; `reopenSkin(source)`: once more from what was kept |
 | `skin/file.js` | checks the bytes before anything is decoded: a PNG, at most 1 MiB, 64, 128, 256 or 512 wide and as high or half as high; lets only the chunks with the picture through (no color profiles, animation, text) |
 | `skin/png.js` | reads and writes PNGs, exact to the pixel |
 | `skin/read.js` | `normalize` brings a picture to 64 wide, `looksLikeSkin` says whether it is a skin at all (which places it looks at and the limits are written there), `readSkin` gives the figure's parts and finds the eyes |
@@ -23,6 +23,7 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `editor/` | the pixel editor itself, the screen (below) |
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
+| `file-name.js` | `fileNameFor(kind, name)`: what the file is called that somebody saves of what they made |
 
 ## Opening a skin
 
@@ -43,7 +44,8 @@ else {
 
 - `eyes` is `"auto"`, `"none"` or where its left eye is on the 8 x 8 face, `{ c, r, w, h }` (column, row, width, height, in the left half, at most 3 x 4). `arms` is `"auto"`, `"wide"` or `"slim"`.
 - `result.design` has the body and nothing else. Its moves, sword, bed and clothes come from the plan each time it's loaded ([`engine/plans.js`](../engine/plans.js)), so saved companions get what the plan learns later.
-- `result.source` is what to keep with the companion: `{ plan, by, skin, eyes, arms }`, `skin` the picture at 64 wide as a PNG in base64. The design is made from exactly the pixels in it, so `openSkin(skinBytes(source), { eyes: source.eyes, arms: source.arms, confirmed: true })` gives the same design again.
+- `result.source` is what to keep with the companion: `{ plan, by, skin, eyes, arms }`, `skin` the picture at 64 wide as a PNG in base64. The design is made from exactly the pixels in it, so `reopenSkin(source)` gives the same design again, and `reopenSkin(source, { eyes, arms })` the same with other eyes or arms.
+- What a person adds to a skin goes in with it and is kept in `result.source` too, each only where there is any: `painted` (letters over the pixels of each part, as `readSkin` gives them), `colors` (what the letters are, at most 32 of which 16 are painted with) and `follows` (which color of the figure one of them goes along with in the shared skins) make the design's paint; `plays` (animations of its own) and `picks` (which of them it uses) are only kept. Paint goes with the pixel, so it stays when the eyes or arms are set anew. Without paint the design is the same to the byte.
 - `result.notes`: `eyes` is `"found"`, `"unsure"` (show the person where they are and let them correct it) or `"none"`; `patch` where they are; `arms`; `old` for the 64 x 32 layout; `creature` for one that is one color all over; `colors` and `kept`.
 
 ## A picture as a beginning
@@ -67,6 +69,7 @@ const source = foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 
 - One color all around it is taken away as far as it's joined to the edge (`kept.background` is `"gone"`). `background: false` gives it back, `true` takes it away where that wasn't clear (`"mixed"`, `"kept"`). `cut` lists the squares of the drawing that went with it, so that a white eye at a white edge can be painted back.
 - Without `colors` a sprite and a small picture keep up to 64 colors, and anything else gets at most 16.
 - While somebody drags a frame or a slider, `createReader(picture, (drawing, isNewest) => …)` in `picture-reader.js` does all of that in a worker: `ask({ part: [x, y, width, height], size, colors, background })`. One wish is worked out at a time, and of those that come meanwhile only the newest. `drawing` is `{ art, colors, kept }` or `{ problem }`: those of `read.problem`, `"nothing"` when a part leaves no square, and `"slow"` after 10 seconds, when that worker is ended and the next wish gets a new one. Where there are no workers the page does it itself, after the next frame. `size` and `colors` count only for a picture that is shrunk, so pixel art stays as it is whatever they say. `node --test tools/picture-reader.test.mjs`.
+- What isn't done better: empty squared paper, or a table with nothing in it, is taken for a sprite of one color. And a picture of 2,048 by 2,048 pixels of pure noise needs up to 850 MB for a moment when it's shrunk to 48 squares. A figure in nearly the color of its background that is cropped tightly can lose squares at its edge; with the background kept they are back. WebKit reads only the first picture of a GIF, so one whose first picture is smaller than its screen is refused there as damaged.
 
 ## A drawing
 
@@ -136,6 +139,8 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 |---|---|
 | `hand.js` | what somebody has in the hand while they color, without a page and whatever is colored: the tool, the colors, the one thing that is open right now and the rule for it |
 | `work.js` | the drawing somebody works on, on top of that and without a page either: its steps, selections, marks, its size, and every action |
+| `play-work.js` | the animation of a companion somebody makes, on top of the hand like `work.js` and without a page: how it begins, its pictures, when it plays, every action, and what is kept of it. Every call is at its top; `node --test tools/play-work.test.mjs` |
+| `play-selection.js` | selecting, moving, copying and turning over squares in a picture that is rows of letters: each square keeps its letter |
 | `screen.js` | the screen of an editor, whatever is colored in it: the bar, the tools, the grid's presses, the colors with their chooser, what the host is told, showing after the next frame, keys |
 | `editor.js` | the companion's editor on that screen: the first question, what the grid and the line over it show, building the companion, and beside the grid what is known of it and its animations |
 | `marks.js` | what somebody says about the drawing by pointing at it: where its eyes, mouth, arms, legs and what hangs down are, ready ones that lie over it, where an arm turns and where its hat sits; pure, for tests in Node |
@@ -184,18 +189,56 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - **It's a file of its own.** `films.js` starts it by its address beside itself, `new Worker(new URL('../film-worker.js', import.meta.url), { type: 'module' })`, never from a `blob:` or `data:` address, which the app's rules refuse. The app has it because `desktop/scripts/stage.mjs` copies `maker/` whole. Whether it starts there is seen in the live test (`desktop/tests/live/checks.mjs`, part `made`). The website leaves `maker/` out: an editor there needs `film-worker.js`, with all it imports, as a file of its own in that build, and `films.js` has to find it.
 - A click plays the move once in the preview (`preview.play`, see [`STAGE.md`](STAGE.md)), as soon as the design with it is there. When it can't, the line under the preview says why, and the pick stays.
 
+## The editor of a skin
+
+The same screen for a companion that is there already: a click makes its jacket red in all its shades and poses, the pencil colors single pixels, and beside the grid it walks about in it. What that comes to is [`coloring.js`](coloring.js).
+
+```js
+import { createSkinEditor } from './maker/editor/skin-editor.js';
+
+const editor = createSkinEditor(root, { design, skin, from, id, name, check: checkDesign,   // skin: a kept one to go on with; from: the key of one of its skins to start from; id: a new one's (newMadeId)
+  onChange(skin, name, why) {}, onDone({ skin, name }) {}, onBack() {}, tr, nonce });
+```
+
+`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above. `skin` is null while there is nothing to keep: a new one nobody has colored yet, or one with more than 64 colors.
+
+| File in `editor/` | What it does |
+|---|---|
+| `figure.js` | the whole companion on one grid, arms, legs, tail and eyes too: where each square comes from, and what a click on it means. The rig says it, so nothing about where a limb goes is worked out twice |
+| `poses.js` | its other poses: which there are, which belong together, what they're called, which of them want a look first |
+| `skin-work.js` | every action, on `hand.js` and `coloring.js`, without a page |
+| `skin-editor.js` | the screen: the grid, the line over it, what there is to say |
+| `glow.js`, `pose-strip.js` | what lights up under the pointer; the row of poses under the grid |
+
+- A click with "A part" means a thing in all its shades (`ui/colorgroups.js`), with everything of it on a limb or in another pose. Where somebody has painted, it means that paint, as far as it lies together.
+- A limb in one color, a body that is no drawing and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
+- A companion without any drawing (Clawd) has "A part", "Its own color again" and picking a color up, and nothing about pixels or poses.
+- During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
+- "Plain colors" isn't offered for a pose that is shown in turn with how it stands (a bee's wings): it would take the front's paint away, too.
+- Undo leads to the side or the pose where the step was made.
+- The preview shows one of ours with the skin in it, so the stage's check takes that ([`STAGE.md`](STAGE.md)).
+- `node --test tools/skin-figure.test.mjs tools/skin-work.test.mjs tools/stage-check.test.mjs`, and on the page `node tools/check-editor.mjs skin poses others opened skinSizes skinSpeed skinClose`. `EVERY=1` goes through all companions. `preview/editor.html?skin=medusa` is for trying it.
+
 ## Keeping it
 
 [`engine/made-file.js`](../engine/made-file.js) has the file of a made companion: `{ "format": "companion", "version": 1, "design", "source" }`, one JSON text.
 
 - `writeMade({ design, source })` gives the text. The same companion always gives the same text, and the design's part of it stays the same whatever changes in the source.
 - `readMade(text, { id, source: true })` never throws. It gives `{ design, source }`, or `{ problem }`: `"damaged"` (not such a file), `"newer"` (from a later version) or `"refused"` (a design this app doesn't make, or not the one with this `id`). `source` is `null` when there is none, when it can't be used, and when it wasn't asked for. `locked: true` beside a design means that the file has something this version would lose by writing it again: the companion runs, but its file has to stay as it is.
-- A skin's design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused.
+- A skin's design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused. The paint in its body (`"ink"`) is checked by itself, and a wrong one refuses the design as well. In the source, what a person added is read piece by piece: what can't be right is left out, and the file is `locked`.
 - One that was drawn has no `"plan"` in its design and `"plan": "free"` in its source. Its design goes through `cleanDesign`, its source through `cleanSource`. What this version doesn't know in either is left out, the companion runs, and the file is `locked`. So is one whose design comes out of the check any other way than it's in the file (a name that's too long, a description over two lines).
 - `newMadeId()` and `cleanName(text)` make its id and its name: at most 24 characters as a person counts them, nothing invisible, `""` when nothing is left. (They are in `engine/made-name.js`, which everything that reads one kind of file can ask.)
 - `readKept(text, { id, source })` reads a file of any kind: a companion, or somebody's own skin or animation for one of ours ([`engine/own-file.js`](../engine/own-file.js)). It gives what is in it with its `kind`, or `{ problem }`, which is `"too-big"` too, and says `"damaged"` of the same texts as the desktop app ([`tools/made-texts.json`](../tools/made-texts.json)). `withId(text, id)` gives the same file under another id, with everything else to the letter.
 
-`takeIn(text)` in [`companions.js`](companions.js) takes in such a file from somebody. When something else has its id, nothing is done and the answer is a question: replace that, or keep both. What has something in it that this version can't see is never replaced. Skins and animations are only kept by it.
+`takeIn(text)` in [`companions.js`](companions.js) takes in such a file from somebody. It never writes over anything: when something else has its id, nothing is done and the answer is a question. Skins and animations are only kept by it.
+
+- The question is `{ ask, id, kind, name, was }`: `name` is the file's, `was` the `{ kind, name }` of what is there, or null. `ask` says what that is: `"replace"` (a companion), `"both"` (a skin or an animation, which the menu can't delete yet) or `"newer"` (this version can't read all of it). `takeIn(text, { how: "both" })` keeps the file beside it, under a new id.
+- "Replace" in the menu (`ui/made.js`) is that and then the old one's Delete, with its unfinished drawing, its Undo and its place under "Recently deleted". Whatever stops in between, both are there. `like: id` sets the new one like the old one, as far as it has the same skins and clothes, and puts it on screen only if the old one belongs there.
+- A file whose id was deleted here comes in under a new id, without a question: a host keeps one deleted file for an id, and that one could never come back. Deleted here is what this page heard of, what `host.deleted()` lists, and everything while a host that has such a list refuses it, takes more than 2 seconds or says that it isn't all of them.
+- Known limits: when a save went through and its answer got lost, trying again keeps a second one. A drawing that was discarded less than a minute before its companion comes back with it. When another window deletes the new one in the very moment of "Replace", the old one goes too; both are under "Recently deleted". With the most companions there may be, "Replace" says that one has to go first.
+- `saveFile(id)` is the way out: `{ id, saved }` when the host saved the file itself (`saved: false`: its window was closed), else `{ id, text, file }`, exactly the text that is kept and a name for the page's own download. An unfinished drawing isn't in it; the skin a companion was made from is. `canSave(id)`: whether there is one to save. One with something in it that this version doesn't know goes out to the letter too; one from a newer version or a damaged one doesn't.
+- The name is `fileNameFor`'s: `Nova.companion.json`, without anything a file's name can't have on Windows, macOS or Linux. The desktop app names its files in its own code; both follow the cases in [`tools/file-names.json`](../tools/file-names.json).
+- The menu opens every file at the same place (`ui/made.js`): one that begins like a PNG goes to `addSkin`, any other to `takeIn`, whatever it's called, and no more of it is read than `maxBytes` or `maxFile`.
 
 ## Making, changing and deleting them
 
@@ -209,8 +252,9 @@ const answer = await made.addSkin(bytes, 'nova.png');    // { id, onScreen }, { 
 - `addSkin(bytes, fileName, { confirmed })` opens the file, shows the companion, has it kept and puts it on screen, in this order. What can't be shown or kept leaves nothing behind. `onScreen: false`: it's there, but putting it on screen failed, or somebody else has taken it off again. `unsaved: true` beside `onScreen: true`: it's on screen, but the host couldn't save that.
 - `change(id, { name, eyes, arms })` and `useFile(id, bytes, { confirmed })` give `{ id }` or the same answers. The new file is kept first, then shown; if it can't be shown, the old one is kept again, unless somebody has changed it since. When somebody else changed it before it was kept, the same change is made once more on what is kept by then. `{ refused, kept: 'new' }`: that failed too.
   One that was drawn has no skin: `change` takes only a name for it, and `useFile` refuses.
-- `remove(id)`, `restore(id)` (as it was when it was deleted, on screen if it was) and `setOnScreen(id, on)`.
-- `get(id)`: `{ source, notes, locked }`. `notes` is what `openSkin` found, null until its picture was looked at again after a start (`on(fn)` hears of it). `locked`: its file is from a newer version, so `change` and `useFile` refuse. `isMade(id)`, `problems()`, `ready` and `maxBytes` (more of a file needn't be read).
+- `remove(id)`, `restore(id, rev)` (as it was when it was deleted, on screen if it was) and `setOnScreen(id, on)`.
+- `deleted()`: the ones that can be brought back, for a list: `{ rows, more, days }`, or null when the host has no such list. A row is `{ id, rev, at, name, design, source }`, newest first; `design` is for its picture, null when this version can't show it, and `name` null when its text says none. `restoreDeleted(row)` brings one back and answers like `restore`; after a start that works from the list alone. Skins and animations are left out for now.
+- `get(id)`: `{ source, notes, locked }`. `notes` is what `openSkin` found, null until its picture was looked at again after a start (`on(fn)` hears of it). `locked`: its file is from a newer version, so `change` and `useFile` refuse. `isMade(id)`, `nameOf(id)` (of a skin or an animation too), `problems()`, `ready`, `maxBytes` and `maxFile` (more of a skin's file, or of any other, needn't be read).
 - Everything for one companion happens in the order it was asked for, and nothing is kept for one after its `remove` until its `restore`. `text` in a refusal is a sentence from `ui/strings.js` (`made.no.<code>`) that says what to do.
 
 ## Drawings somebody still works on
@@ -230,12 +274,19 @@ Nothing that was confirmed as kept is lost, and a companion changes only by `use
 - **`keep`** sends the newest state 0.8 seconds after a change at the latest, one save at a time. A new drawing (its id is from `newMadeId()`) is first kept when a square is colored. `became` in the answer: `'kept'`; `'as-new'` with the new `id` (somebody else has changed, used or deleted the same draft since: this one goes on beside it, and `text` says so); `'refused'` with `refused: { code, text }` (the last kept state stays, this page holds the newer one and tries again every 5 seconds); `'empty'`; `'discarded'`.
 - **`use`** keeps the drawing as it is now (that goes before anything that is colored after the call), saves the companion and looks whether that is what is kept, puts a new one on screen (one that is off stays off), and only then takes the draft away. Whatever fails, the draft stays. When the companion doesn't look any more as it did when the work began, or is gone, it becomes one of its own (`'as-new'`). A draft that says what its companion says goes away at the next start.
 - `discard(id)` and `undoDiscard(id)`; `remove(id)` and `restore(id)` for a companion with its draft, the draft first each time. They answer `{ id }` or `{ refused }`, the last two like `createMade`'s. `discard` takes the draft that was opened or kept here: when another window has changed it since, the answer is `changed` and nothing is taken; asked again, it takes the one in the list. When a draft can't be deleted, its companion isn't either, and `remove` answers `not-deleted`. `restore` has `draft: { code, text }` when only the draft couldn't come back, and so has `remove` when the companion couldn't be deleted and its draft couldn't be put back: `restore(id)` tries that again.
+- `deleted()` and `restoreDeleted(row)` are `createMade`'s with the drawings: a companion's row has the drawing that went with it in `draft` (`{ rev, text, name, was, source, at }`, else null): one that was deleted within a minute of it. Both come back together, the draft first. Any other drawing (its companion never was, is there, or was deleted later) has a row of its own with `rev` null, and its answer is `undoDiscard`'s. One that says what its companion says is left out.
 - **After an undo** this page goes on with the draft only if it's the one its work was painted on. When another one has its place by then, that one stays, and what this page still has goes on beside it as a new one: `on` tells it with `'as-new'` and the new `id`, and `undoDiscard` answers with that when the discarded one itself came back like this. When the host can't bring the draft back, changes that were never sent stay in `all()` and `unsent()` and are tried again like any other.
 - `all()`: `[{ id, name, new, locked, source }]` for a list, `on(fn)` for its changes, `problems()`, `ready`. `unsent()` is what this page holds and the host hasn't confirmed, and `flush()` sends it now: for a page that is hidden or closed.
 
 Known limits: a browser tab that is closed within 0.8 seconds of the last stroke, or while one is still held, can lose that stroke, since the browser doesn't wait for its storage (the desktop app's window does, for 0.7 seconds before it says what isn't kept). A drawing that goes on as one of its own exists twice until one is discarded. A companion always has a name, so when the name of its draft is taken away, the draft is called what the companion is called once it's opened again. A named shape that was kept because the page was hidden stays unfinished when Undo leads back to the first question after that. The host keeps the last thing it deleted under an id, so Undo brings back that one: a drawing that went with a companion can't come back once another one of the same companion has gone after it. A file that another program puts into the folder in the instant between the app's look at it and its own save is written over. Another program that writes into the app's own folder just as a companion is deleted: the drawing kept here
 stays in the list as one of its own. When that can't be saved right away (the disk is full, or there are 50 drafts already), Delete does nothing until it can, and
 has to be clicked again; and when what the other program wrote is word for word a state this page had tried to save itself, it isn't told apart from the page's own.
+
+- A discarded drawing that differs from its companion only by its name isn't in the list of the deleted ones.
+- A drawing that was used and whose companion was deleted so long ago that the list has no room for it any more (50 newer ones) can be in the list as an unfinished one.
+- With a second window on the same list, an old row can bring back the newer one that was deleted since.
+- A browser tab can save as a file what it knew a moment before another one changed it.
+- When a companion can't come back, its drawing does, as one of its own.
 
 ## Its own PNG reader, and the tests
 
@@ -250,12 +301,14 @@ To look at a skin as a companion: `node tools/skin-to-design.mjs skin.png`, then
 ```sh
 node --test --test-concurrency=2 tools/skin-to-design.test.mjs tools/skin-outside.test.mjs tools/plans.test.mjs tools/made-file.test.mjs tools/made-companions.test.mjs tools/made-orders.test.mjs tools/made-menu.test.mjs
 node --test --test-concurrency=2 tools/made-kinds.test.mjs tools/own-file.test.mjs tools/made-kept.test.mjs tools/take-in.test.mjs   # skins and animations too, and files from somebody; TAKE_RUNS=20000 plays so many orders by chance (long)
+node --test --test-concurrency=2 tools/file-name.test.mjs tools/made-files.test.mjs tools/made-deleted.test.mjs   # files in and out in the menu, and what was deleted
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
 node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance, and more changes (long)
 node --test tools/drawn-cat.test.mjs   # a cat with a lollipop: its arms, its nose, and ready arms at its shoulders
 node --test tools/drawn-guesses.test.mjs   # the same guesses on many drawings: what goes with the mouth, which arms go up, where ready ones begin
 node --test tools/arms-drawn.test.mjs tools/editor-arms.test.mjs   # two arms that differ and one arm: from the drawing to the companion, and in the editor
 node --test tools/picture-reader.test.mjs tools/ways-in.test.mjs   # beginning with a copy of one of ours, and with a picture; ways-in-browser.test.mjs: the same in Chrome, with files of every kind
+node --test tools/player-paint.test.mjs tools/player-paint-outside.test.mjs   # coloring single squares of a skin's companion; PAINT_CHANGES=20000 tries so many wrong files by chance (long)
 node tools/lib/painted-companions.mjs -v                   # how often the guesses are right, and where they're wrong
 node tools/check-skin-decode.mjs    # the same pixels in Chrome, WebKit (on a Mac) and Node
 ```

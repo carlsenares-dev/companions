@@ -74,7 +74,7 @@ define_class!(
 
 /// An overlay's window, whether it should currently ignore the mouse, and whether it should be
 /// shown (full screen in front hides it). The AppKit window is only touched on the main thread,
-/// looked up through Tauri each time (a window that is gone is skipped).
+/// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
     window: WebviewWindow,

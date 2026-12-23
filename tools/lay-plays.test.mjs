@@ -9,6 +9,7 @@ import { laidFlat, standsAtRest } from '../engine/at-rest.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
 import { DesignError, LIMITS, cleanDesign } from '../engine/design-check.js';
+import { OUTFITS } from '../engine/outfits.js';
 import { cleanPlay } from '../engine/own-file.js';
 import { LIMB_LETTERS, PICTURE_LETTERS, isPicture, shapeIn } from '../engine/play-pictures.js';
 import { colorOf } from '../engine/pixels.js';
@@ -338,6 +339,126 @@ test('a body that stays where it is, or that nobody could say of where it went, 
   const curled = moving(figure.art, [0, 0], 0).map((row, r) => (r < figure.art.length - 3 ? row.replace(/./g, '.') : row));
   assert.deepEqual(movedIn(bird(), [curled], figure.colors), [undefined]);
   assert.deepEqual(movedIn(bird(), [moving(figure.art, [0, 0]), moving(figure.art, [-3, -4])], figure.colors), [undefined, [-3, -4]]);
+});
+
+// How a picture of a companion looks in clothes or a hat, and at rest in the same: the tags by their squares. (Some glitter by their place.)
+const NOON = new Date(2026, 0, 1, 12).getTime(), TAGS = { color: tag => tag }, CLOTHES = Object.keys(OUTFITS.body).filter(body => body !== 'none'), clothed = ours.filter(({ outfits }) => outfits?.includes('body'));
+const worn = (laid, i, outfit) => shown({ ...laid, body: { ...laid.body, flicker: undefined } }, i, { look: { ...lookFor(laid), ...TAGS }, pose: { time: NOON, outfit: { head: 'none', body: 'none', ...outfit } } });
+const atRestIn = (design, view, outfit) => { const { design: still, pose } = standsAtRest(design, view), { lowest } = figureOf(design, view); return new Map(buildCompanion(still, { ...pose, outfit: { head: 'none', body: 'none', ...outfit } }, 0).layers.flatMap(({ px, limb }) => px || limb.px).map(([c, r, tag]) => [`${c},${r - lowest}`, tag])); };
+const squaresOf = map => [...map.keys()].map(at => at.split(',').map(Number)), rowsOf = map => squaresOf(map).map(([, r]) => r), colsOf = map => squaresOf(map).map(([c]) => c);
+const picturesOf = (laid, view, number = 0) => laid.plays[number].steps.map(([name]) => looksIn(laid, view)[name]);
+// What the outfit puts on it: the squares that are others with it.
+const puts = (laid, i, outfit) => { const bare = worn(laid, i), dressed = worn(laid, i, outfit); return new Map([...dressed].filter(([at, tag]) => bare.get(at) !== tag)); };
+
+test('all clothes go along in a hop or a lean, a cape as long as when it stands, and none goes under the ground', () => {
+  let seen = 0;
+  for (const design of clothed) for (const view of VIEWS) {
+    const { art, colors, follows } = standingFigure(design, view) || {};
+    if (!art || Math.max(art.length, art[0].length) + 2 * ROOM > 48) continue;
+    const { design: laid } = layPlays(design, [play(PLACES.map(by => moving(art, by)), colors, { view })], { colors, follows });
+    // (The glints of the armor and the stripes of a scarf or a chain go by the place: of these which squares they are.)
+    for (const body of CLOTHES) {
+      const on = i => { const all = puts(laid, i, { body }); return ['armor', 'scarf', 'chain'].includes(body) ? new Map([...all.keys()].map(at => [at, body])) : all; }, first = on(0);
+      PLACES.forEach((by, i) => assert.equal(differ(on(i), shift(first, by)), 0, `${design.id} ${view} ${body} ${by}`));
+    }
+    // The cape is the one it has at rest: as wide, and down to the same row.
+    const cape = map => { const red = new Map([...map].filter(([, tag]) => ['#d23a3a', '#8f2020'].includes(tag.toLowerCase()))); return [Math.min(...colsOf(red)), Math.max(...colsOf(red)), Math.max(...rowsOf(red))]; };
+    assert.deepEqual(cape(worn(laid, 0, { body: 'cape' })), cape(atRestIn(design, view, { body: 'cape' })), `${design.id} ${view}`);
+    seen++;
+  }
+  assert.ok(seen > 30, String(seen));
+  // With its knees bent the body is two rows lower: the cape lies on the ground then.
+  const { art, colors, follows, parts } = standingFigure(byId('skeleton'), 'front'), legs = Math.min(...parts.legs.flat().map(([, r]) => r)), bent = moving(art.filter((_, r) => r !== legs && r !== legs + 1), [0, 0]);
+  const { design } = layPlays(byId('skeleton'), [play([moving(art, [0, 0]), ['.'.repeat(bent[0].length), '.'.repeat(bent[0].length), ...bent]], colors)], { colors, follows });
+  assert.deepEqual(looksIn(design)[`${ONE}-1`].moved, [0, 2]);
+  for (const i of [0, 1]) assert.equal(Math.max(...rowsOf(puts(design, i, { body: 'cape' }))), 0);
+});
+
+// A picture of one of ours with its head moved over a body that stays, in a frame with room for it. (neck: the first row of art that isn't its head)
+const nodding = ({ art }, neck, [dc, dr], room = 4) => {
+  const frame = moving(art, [0, 0], room), from = 2 * room;
+  return frame.map((row, r) => [...row].map((ch, c) => { const head = r - dr < from + neck ? frame[r - dr]?.[c - dc] ?? '.' : '.'; return head !== '.' ? head : r >= from + neck ? ch : '.'; }).join(''));
+};
+
+test('where only its head moves, clothes stay on the body, and the hat and the eyes go with the head', () => {
+  let seen = 0;
+  for (const id of ['skeleton', 'elf', 'zombie', 'gingerbread']) for (const view of VIEWS) {
+    const design = byId(id), stands = standingFigure(design, view), { art, colors, follows } = stands, { rig, lowest } = figureOf(design, view), neck = rig.ar - lowest + art.length - 1, ways = [[0, 0], [2, 0], [-2, 0], [3, 0], [0, 1], [0, 2], [1, 1]];
+    const { design: laid } = layPlays(design, [play(ways.map(by => nodding(stands, neck, by)), colors, { view })], { colors, follows }), looks = picturesOf(laid, view), below = neck - art.length + 1;
+    assert.deepEqual(looks.map(look => look.moved), ways.map(() => undefined), `${id} ${view}`);
+    const hat = puts(laid, 0, { head: 'tophat' });
+    ways.forEach((by, i) => {
+      const at = `${id} ${view} ${by}`;
+      for (const body of CLOTHES) {
+        // Under what the head covers it is dressed as ever.
+        const as = map => new Map([...map].filter(([square]) => Number(square.split(',')[1]) >= below + by[1])), still = as(worn(laid, 0, { body }));
+        assert.equal(differ(as(worn(laid, i, { body })), still), 0, `${at} ${body}`);
+      }
+      assert.equal(differ(puts(laid, i, { head: 'tophat' }), shift(hat, by)), 0, `${at} hat`);
+      assert.deepEqual(looks[i].eyes, looks[0].eyes?.map(([c, r]) => [c + by[0], r + by[1]]), `${at} eyes`);
+      seen++;
+    });
+  }
+  assert.equal(seen, 56);
+});
+
+test('no head goes its own way for an arm in front of the body, a few squares in other colors, or a pattern all over it', () => {
+  for (const design of clothed) {
+    const { art, colors, follows } = standingFigure(design, 'front'), all = { ...colors, x: BLUE, y: '#e8c05a' }, by = [1, -3], hop = moving(art, by), { rig, lowest } = figureOf(design, 'front'), chest = rig.ar - lowest + hop.length - 1 + by[1], middle = Math.floor(hop[0].length / 2);
+    const inks = [row => row, (row, r) => (r === chest || r === chest + 1 ? `${row.slice(0, middle - 3)}xxxxx${row.slice(middle + 2)}` : row), (row, r) => row.replace(/[^.]/g, (ch, c) => ((r * 7 + c * 3) % 11 ? ch : 'x')), (row, r) => row.replace(/[^.]/g, (_, c) => ((r + c) % 3 ? 'x' : 'y'))];
+    const { design: laid } = layPlays(design, [play(inks.map(ink => hop.map(ink)), all)], { colors: all, follows });
+    for (const look of picturesOf(laid)) assert.deepEqual([look.moved, look.head], [by, undefined], design.id);
+  }
+});
+
+test('where its body isn\'t as it stands, a hat sits on top of what is drawn, in the middle', () => {
+  // A low heap of one color with its eyes shut, as wide as it stands: asleep.
+  const heap = (w, ch, high = 6) => Array.from({ length: high }, (_, r) => Array.from({ length: w }, (_, c) => { const x = (c + 0.5 - w / 2) / (w / 2), y = (high - r - 0.5) / high; return x * x + y * y > 1.02 ? '.' : r === 3 && Math.abs(c + 0.5 - w / 2) > 1 && Math.abs(c + 0.5 - w / 2) < 4 ? 'x' : ch; }).join(''));
+  const over = [];
+  const sits = (laid, art, name) => {
+    const top = art.findIndex(row => /[^.]/.test(row)) - art.length + 1, brim = puts(laid, 0, { head: 'tophat' }), low = Math.max(...rowsOf(brim)), cols = colsOf(new Map([...brim].filter(([at]) => at.endsWith(`,${low}`)))), first = art.find(row => /[^.]/.test(row)), left = Math.floor(first.length / 2);
+    assert.ok(low >= top - 1, `${name}: ${top - 1 - low} rows above it`);
+    // (Now and then a heap has the color of its body where that is, so it is taken for it and wears the hat as low as that does.)
+    if ({ ...laid.body.variants, ...laid.body.side?.variants }[`${ONE}-0`].moved) { over.push(name); return; }
+    assert.equal(low, top - 1, `${name}: right on top`);
+    const off = (Math.min(...cols) + Math.max(...cols)) / 2 - ((first.search(/[^.]/) + first.search(/\.*$/) - 1) / 2 - left);
+    assert.ok(Math.abs(off) <= 1, `${name}: ${off} beside the middle`);
+  };
+  let seen = 0, bare = 0;
+  for (const design of ours) for (const view of VIEWS) {
+    const { art, colors } = standingFigure(design, view) || {};
+    if (!art || !(view === 'side' ? design.body.side : design.body).art) continue;
+    const count = ch => art.join('').split(ch).length, ch = Object.keys(colors).sort((a, b) => count(b) - count(a))[0], all = { ...colors, x: '#101010' };
+    for (const high of [3, 4, 6]) {
+      const low = heap(art[0].length, ch, high), { design: laid, left } = layPlays(design, [play([low], all, { view, as: 'sleep' })], { colors: all });
+      if (left.length || high > art.length / 2) continue;
+      sits(laid, low, `${design.id} ${view} ${high}`);
+      seen++;
+      if (!(view === 'side' ? design.body.side : design.body).head) bare++;
+    }
+  }
+  assert.ok(seen > 500 && bare > 11 && over.length < seen / 10, `${seen}, ${bare}, ${over.join(', ')}`);
+  // Another shape altogether, in a frame with room above it: Glyph as a question mark.
+  const { art, letters } = { art: ['..............', '..............', '....xxxxxx....', '...xx....xx...', '.........xx...', '........xx....', '.......xx.....', '......xx......', '..............', '......xx......'], letters: { x: '#101010' } }, { design: asks } = layPlays(byId('glyph'), [play([art], letters)], { colors: letters });
+  sits(asks, art, 'glyph');
+  // A head somebody marked stays where it is.
+  const marked = layPlays(byId('mail'), [play([{ art: heap(14, 'm'), head: { cols: [1, 3], top: 2 } }], { m: '#3088e8', x: '#101010' })], { colors: { m: '#3088e8', x: '#101010' } }).design;
+  assert.deepEqual(looksIn(marked)[`${ONE}-0`].head, { cols: [1, 3], top: 2 });
+});
+
+test('a picture that is there twice, also in two animations, is looked at once', () => {
+  const still = moving(figure.art, [0, 0]), hop = moving(figure.art, [1, -2]), { design } = layPlays(bird(), [play([hop], figure.colors), play([still, hop], figure.colors, { id: idOf(2) })], { colors: figure.colors }), { [`${ONE}-0`]: one, [`${idOf(2)}-1`]: two } = looksIn(design);
+  assert.deepEqual(one.moved, [1, -2]);
+  // (The very same answer, not only an equal one.)
+  assert.equal(one.moved, two.moved);
+});
+
+test('one that is left out is left out before anybody looks for its body', () => {
+  // 96 large pictures in 237 kB, in a color that a skin of its own hardly shows: looking in each of them took most of a second.
+  const large = Array.from({ length: 46 }, (_, r) => Array.from({ length: 48 }, (_, c) => 'KLM'[(c * 7 + r * 3 + (c * r) % 5) % 3]).join('')), misty = { ...bird({ art: large, eyes: { style: 'pupil', at: [[2, 2], [40, 2]], color: '#101010' }, legs: { cols: [2, 45], length: 2, color: '#d08020' }, palette: { ...PALETTE, L: '#c04020' } }), skins: { mist: { label: 'Mist', opacity: { K: 0.02 } } } }, green = { K: '#208040' };
+  const plays = [1, 2, 3, 4].map(n => play(Array.from({ length: 24 }, (_, i) => Array.from({ length: 48 }, (_, r) => (r === 0 ? `${'K'.repeat(i)}.${'K'.repeat(47 - i)}` : r === 1 ? `${'K'.repeat(n)}.${'K'.repeat(47 - n)}` : 'K'.repeat(48)))), green, { id: idOf(n) }));
+  const took = Array.from({ length: 3 }, () => { const from = process.cpuUsage(), { left } = layPlays(misty, plays, { colors: green, follows: { K: 'K' } }), { user, system } = process.cpuUsage(from); assert.deepEqual(left.map(({ why }) => why), Array(4).fill('empty')); return (user + system) / 1000; });
+  assert.ok(Math.min(...took) < 250, `${took} ms`);
 });
 
 test('what a picture says of where its body is is checked like the rest of it', () => {

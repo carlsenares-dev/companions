@@ -13,8 +13,9 @@ const bytes = (...parts) => Uint8Array.from(parts.flat());
 // The beginning of a file of each kind, as far as its size and a little further.
 const png = (w, h) => bytes(0x89, text('PNG\r\n\u001a\n'), big(13, 4), text('IHDR'), big(w, 4), big(h, 4), 8, 6, 0, 0, 0, big(0, 4), text('....'));
 const segment = (mark, data) => [0xff, mark, big(data.length + 2, 2), data].flat();
-const jpeg = (w, h, { before = [segment(0xe0, text('JFIF\0....')), segment(0xdb, Array(65).fill(1))], mark = 0xc0 } = {}) => bytes(0xff, 0xd8, before.flat(), segment(mark, [8, big(h, 2), big(w, 2), 3, Array(9).fill(1)].flat()), 0xff, 0xda, 0, 2);
-const gif = (w, h, version = '89a') => bytes(text(`GIF${version}`), small(w, 2), small(h, 2), 0, 0, 0, 0);
+const jpeg = (w, h, { before = [segment(0xe0, text('JFIF\0....')), segment(0xdb, Array(65).fill(1))], mark = 0xc0, after = [] } = {}) => bytes(0xff, 0xd8, before.flat(), segment(mark, [8, big(h, 2), big(w, 2), 3, Array(9).fill(1)].flat()), 0xff, 0xda, 0, 2, after.flat());
+// first: where its first picture lies, [left, top, width, height]. between: what stands before that.
+const gif = (w, h, version = '89a', { first = [0, 0, w, h], between = [0x21, 0xf9, 4, 0, 0, 0, 0, 0] } = {}) => bytes(text(`GIF${version}`), small(w, 2), small(h, 2), 0x81, 0, 0, Array(12).fill(0x2c), between, 0x2c, first.flatMap(n => small(n, 2)), 0, 0);
 const riff = (kind, data) => bytes(text('RIFF'), small(data.length + 12, 4), text('WEBP'), text(kind), small(data.length, 4), data);
 const webp = {
   lossy: (w, h) => riff('VP8 ', [0x10, 0, 0, 0x9d, 0x01, 0x2a, small(w | 0x4000, 2), small(h, 2), 0, 0].flat()),      // (the two bits above the size say how it's scaled)
@@ -33,10 +34,38 @@ test('a PNG that was really written says it, too', async () => {
   assert.deepEqual(checkPicture(file), { kind: 'png', width: 7, height: 5 });
 });
 test('a JPEG’s size is found behind whatever comes before it', () => {
-  const notes = segment(0xe1, Array(60000).fill(0xff)), before = [notes, notes, segment(0xc4, [0, 1, 2]), [0xff, 0xff, 0xff], segment(0xfe, text('a comment')).slice(1), [0xff, 0x01]];
+  const notes = segment(0xe1, Array(60000).fill(0xff)), before = [notes, notes, segment(0xc4, [0, 1, 2]), [0xff, 0xff, 0xff], segment(0xfe, text('a comment')).slice(1)];
   for (const mark of [0xc0, 0xc1, 0xc2, 0xc3, 0xcf]) assert.deepEqual(checkPicture(jpeg(640, 480, { before, mark })), { kind: 'jpeg', width: 640, height: 480 });
-  // Not behind more than 1 MB, not after its pixels or its end, and not with a length that leads nowhere.
-  for (const wrong of [Array(20).fill(notes), [[0xff, 0xda, 0, 2]], [[0xff, 0xd9]], [[0xff, 0xe0, 0, 0]], [segment(0xe0, [1, 2]), [0x12, 0x34]]]) assert.throws(() => checkPicture(jpeg(640, 480, { before: wrong })), refused('damaged'));
+  assert.equal(checkPicture(jpeg(640, 480, { before: Array(20).fill(notes) })).width, 640, 'behind more than 1 MB of them');
+  // Not after its pixels or its end, and not with a length that leads nowhere.
+  for (const wrong of [[[0xff, 0xda, 0, 2]], [[0xff, 0xd9]], [[0xff, 0xe0, 0, 0]], [segment(0xe0, [1, 2]), [0x12, 0x34]]]) assert.throws(() => checkPicture(jpeg(640, 480, { before: wrong })), refused('damaged'));
+});
+test('a file that says one size and holds another one is damaged, before anything decodes it', () => {
+  // A decoder goes past each of these; read as something with a length, they lead over the larger frame to a small one.
+  const frame = (w, h, mark = 0xc0) => segment(mark, [8, big(h, 2), big(w, 2), 3, Array(9).fill(1)].flat()), large = frame(5000, 5000);
+  for (const odd of [0x00, 0x01, 0x02, 0xd0, 0xd8, 0xdc, 0xf0]) {
+    assert.throws(() => checkPicture(jpeg(20, 20, { before: [[0xff, odd], big(large.length + 2, 2), large] })), refused('damaged'), `ff ${odd.toString(16)}`);
+  }
+  // Two of them, whichever comes first: one decoder takes the first, another one the last.
+  for (const [w, first] of [[5000, frame(20, 20)], [20, large], [5000, frame(20, 20, 0xc2)]]) {
+    assert.throws(() => checkPicture(jpeg(w, w, { before: [first, segment(0xdb, Array(65).fill(1))] })), refused('damaged'), `${w}`);
+  }
+  // Nor behind its pixels, or behind some that come before the first ones; and no part there that gives it another height.
+  const pixels = [1, 2, 0xff, 0x00, 3, 0xff, 0xd3, 4], more = [segment(0xc4, [0, 1, 2]), segment(0xda, [1, 2]), pixels];
+  for (const after of [[pixels, large], [pixels, ...more, large], [pixels, [0xff], large], [pixels, segment(0xdc, big(5000, 2))]]) assert.throws(() => checkPicture(jpeg(20, 20, { after })), refused('damaged'), after.flat().slice(-12).join());
+  // What is no other size: more pixels, damage and a cut in them, and another file behind the end.
+  for (const after of [[pixels, ...more, [0xff, 0xd9]], [pixels, ...more], [pixels, [0xff, 0x05, 9], ...more], [pixels, [0xff]], [pixels, [0xff, 0xc4, 0]], [pixels, [0xff, 0xc4, 0, 90, 1]], [pixels, [0xff, 0xd9], large], []]) {
+    assert.deepEqual(checkPicture(jpeg(20, 30, { after })), { kind: 'jpeg', width: 20, height: 30 }, after.flat().slice(-12).join());
+  }
+  // Its end before any pixels: one decoder reads on behind it.
+  const frameOnly = bytes(0xff, 0xd8, frame(20, 20), 0xff, 0xd9), whole = jpeg(5000, 5000, { after: [pixels, [0xff, 0xd9]] });
+  for (const behind of [[], [0, 2], [...whole], [0, 2, ...whole.subarray(2)]]) assert.throws(() => checkPicture(bytes([...frameOnly], behind)), refused('damaged'), `${behind.length} behind its end`);
+  for (const first of [[0, 0, 12000, 12000], [1, 0, 20, 20], [0, 1, 20, 20]]) assert.throws(() => checkPicture(gif(20, 20, '89a', { first })), refused('damaged'), String(first));
+});
+test('a GIF’s first picture is found behind whatever comes before it, and can be smaller', () => {
+  const note = [0x21, 0xfe, 3, 0x2c, 0x21, 0x2c, 200, Array(200).fill(0x2c), 0].flat();
+  for (const between of [[], note, [...note, ...note]]) assert.deepEqual(checkPicture(gif(20, 30, '89a', { first: [5, 6, 15, 24], between })), { kind: 'gif', width: 20, height: 30 });
+  assert.throws(() => checkPicture(gif(20, 30, '89a', { between: [0x3b] })), refused('damaged'), 'its end, without one');
 });
 test('what isn’t one of them is refused, whatever it’s called', () => {
   for (const file of ['', 'P', '<svg xmlns="http://www.w3.org/2000/svg"/>', 'BM......', 'RIFF....WAVEfmt ', '%PDF-1.7', '{"plan":"free"}']) assert.throws(() => checkPicture(bytes(text(file))), refused('not-picture'), file);
@@ -81,6 +110,14 @@ test('a picture is decoded as what it is, read and let go', async () => {
   done();
   assert.deepEqual((await result).picture.width, 300);
   assert.deepEqual(log, ['decode image/png', 'pixels 300 x 200', 'close']);
+});
+test('a decoder gets a JPEG up to its end, and nothing of what is behind it', async () => {
+  const its = jpeg(300, 200, { after: [[1, 2, 0xff, 0x00, 3, 0xff, 0xd9]] }), cut = jpeg(300, 200, { after: [[1, 2, 3]] });
+  for (const [given, gets] of [[its, its.length], [bytes([...its], 0xff), its.length], [bytes([...its], [...jpeg(5000, 5000)]), its.length], [cut, cut.length], [bytes([...cut], 0xff), cut.length + 1]]) {
+    let got = null;
+    const { picture } = await openPicture(file(given), { decode: async blob => { got = blob.size; return { width: 300, height: 200, close() {} }; }, pixels: (_, width, height) => ({ width, height }) });
+    assert.deepEqual([picture.width, got], [300, gets]);
+  }
 });
 test('one that lies on its side is fine, one with another size than it said is not', async () => {
   for (const [w, h, fine] of [[200, 300, true], [300, 201, false], [6000, 6000, false]]) {
@@ -134,6 +171,20 @@ test('one that takes longer than ten seconds is given up, and closed when it com
     const next = pretended(9, 9), after = openPicture(file(png(9, 9)), next.browser);
     await until(() => next.log.length === 1);
     next.done();
+    assert.equal((await after).picture.width, 9);
+  } finally { mock.timers.reset(); }
+});
+test('a file that can’t be read to its end is given up as well, and the next one opens', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    let asked = 0;
+    const stuck = { size: 100, arrayBuffer: () => { asked++; return new Promise(() => {}); } };
+    const { log, done, browser } = pretended(9, 9), first = openPicture(stuck, browser), after = openPicture(file(png(9, 9)), browser);
+    await until(() => asked === 1);
+    mock.timers.tick(LIMITS.wait);
+    assert.deepEqual((await first).refused, { code: 'slow', text: PROBLEMS.slow });
+    await until(() => log.length === 1);
+    done();
     assert.equal((await after).picture.width, 9);
   } finally { mock.timers.reset(); }
 });

@@ -70,7 +70,7 @@ const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ d
   set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
 const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
-  set() {}, step() {}, draw() {}, level: () => 'still', destroy() {} });
+  set() {}, step() {}, draw() {}, level: () => 'still', counts: () => null, destroy() {} });
 export const WEATHER_GONE = {};`;
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
 // along with the menu, where they are chosen. The script has PAINT_LATER in its place.

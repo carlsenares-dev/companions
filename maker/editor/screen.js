@@ -3,8 +3,9 @@
 // made once and keeps itself up to date. What is colored, and what else there is to say and to choose, is the editor's (editor.js).
 //
 //   const screen = createScreen(root, { t, nonce, check, others, onBack, tools, ...what the editor says })
-//   screen.begin(work)       the tools, the grid, the colors and the preview for that work. Gives { top, grid, preview, beside }, the
-//                            places for what the editor has of its own; then it calls changed() and focus(). The work has all that
+//   screen.begin(work)       the tools, the grid, the colors and the preview for that work. Gives { top, grid, under, preview, beside }, the
+//                            places for what the editor has of its own (under: the grid and its colors, nothing as long as it's
+//                            empty); then it calls changed() and focus(). The work has all that
 //                            hand.js's work() gives with its `does`, and redo(), mirror(), trial() (what is seen while something is
 //                            open, like now(), or null) and state(): that of the hand, `mirror`, and `aim` while a press is for
 //                            something else than the tool
@@ -30,6 +31,8 @@
 //   draw(), line(), beside() bring the grid, the line over it and what stands beside it up to date
 //   describe(square), grid   what canvas.js asks for, and what it tells of besides coloring: arrow, confirm, tap ...
 //   locked()                 why nothing can be colored now, in words, or null
+//   mirrors()                whether there are two halves to color at once here, or the switch for that isn't shown. (Missing: always)
+//   wears                    the key of a skin of the design that it wears in the preview. (Missing: its own colors)
 //   hat(on)                  the preview's hat was put on or taken off
 //   holds(on)                a press on the grid begins, or no pointer is held there any more (may be left out)
 //   escape()                 what Escape is for when nothing is open to be taken back: true when it did something
@@ -67,7 +70,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
 
   function begin(next) {
     const rail = h('div', { class: 'ed-rail', role: 'toolbar', 'aria-label': t('tools'), 'aria-orientation': 'vertical' }), top = h('div', { class: 'ed-top' }), middle = h('div', { class: 'ed-grid' });
-    const colors = h('div', { class: 'ed-palette' }), beside = h('div', { class: 'ed-beside' }), space = h('main', { class: 'ed-work' }, top, middle, colors);
+    const colors = h('div', { class: 'ed-palette' }), under = h('div', { class: 'ed-under' }), beside = h('div', { class: 'ed-beside' }), space = h('main', { class: 'ed-work' }, top, middle, colors, under);
     body.replaceChildren(rail, space, beside);
     work = next;
     const goOn = more => { if (more) parts.grid.hold(more.squares, more.color); };
@@ -75,8 +78,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
       down(place, grip, alt) { el.classList.add('ed-drawing'); holds(true); goOn(work.down(place, grip, alt)); }, move: places => goOn(work.move(places)), up: work.up, cancel: work.takeBack, leave: work.leave,
       free() { el.classList.remove('ed-drawing'); holds(false); plan(); },
       pick: work.pick, press: work.press, settle: work.end, locked: work.locked, ...its.grid } });
-    const preview = createPreview(beside, { t, check, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat } });
-    parts = { rail, top, grid, preview, beside, palette: createPalette(colors, { t, on: { choose: work.choose, open: work.chooser, add: () => work.chooser(work.colors().chosen, true) } }) };
+    const preview = createPreview(beside, { t, check, wears: its.wears, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat } });
+    parts = { rail, top, grid, under, preview, beside, palette: createPalette(colors, { t, on: { choose: work.choose, open: work.chooser, add: () => work.chooser(work.colors().chosen, true) } }) };
     return parts;
   }
   function stop() {
@@ -173,12 +176,12 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     const { message } = work.state();
     parts.palette.say(message?.at === 'colors' ? t(message.key) : null);
   }
-  const letterTip = (text, key) => (key ? `${text} (${key})` : text);
+  const letterTip = (text, key) => (key ? `${text} (${key})` : text), mirrors = () => its.mirrors?.() ?? true;
   function rail() {
     const { tool, mirror, aim } = work.state(), why = its.locked();
     const one = (called, key, on, press) => button({ name: called, label: t(called), title: letterTip(t(called), key), cls: 'ed-tool', focus: `tool:${called}`, on: on && !why, why, press });
     redraw(parts.rail, Object.entries(tools).map(([called, key]) => one(called, key, tool === called && !aim, () => work.tool(called))),
-      h('span', { class: 'ed-line', 'aria-hidden': 'true' }), one('mirror', MIRROR, mirror, work.mirror));
+      mirrors() && [h('span', { class: 'ed-line', 'aria-hidden': 'true' }), one('mirror', MIRROR, mirror, work.mirror)]);
   }
   function choices() {
     const { tool, tip, area } = work.state();
@@ -212,8 +215,10 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
   bar.append(button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } }), field, undoing, h('span', { class: 'ed-grow' }), status, voice, useIt);
   function barAll() {
     if (!work?.open('name')) { const { name: called } = its.now(); if (field.value !== called) field.value = called; }
-    const can = its.can();
+    const can = its.can(), had = undoing.contains(el.getRootNode().activeElement);
     redraw(undoing, ['undo', 'redo'].map(which => { const one = button({ name: which, label: t(which), cls: 'ed-small', focus: which, press: () => (which === 'undo' ? its.undo() : work.redo()) }); one.disabled = !can[which]; return one; }));
+    // (With nothing left to take back its button lets go of the keyboard: the other one is the next to press.)
+    if (had && !undoing.contains(el.getRootNode().activeElement)) undoing.querySelector('button:enabled')?.focus({ preventScroll: true });
     useState();
   }
   // (Without building it here: what is being built will say so soon.)
@@ -251,7 +256,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     if (its.keys(e, key, command)) { done(); return; }
     if (command || e.altKey || e.repeat) return;
     const tool = Object.keys(tools).find(one => tools[one]?.toLowerCase() === key);
-    if (tool) work.tool(tool); else if (key === MIRROR.toLowerCase()) work.mirror(); else return;
+    if (tool) work.tool(tool); else if (key === MIRROR.toLowerCase() && mirrors()) work.mirror(); else return;
     done();
   });
   const lost = () => work?.leave(), hidden = () => { if (document.hidden) lost(); };

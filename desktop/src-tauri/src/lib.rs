@@ -17,12 +17,14 @@ mod made;
 mod made_kinds_outside;
 #[cfg(test)]
 mod made_outside_tests;
+mod mistakes;
 mod overlay;
 mod panel;
 mod places;
 mod settings;
 mod starts;
 mod system;
+mod take_down;
 mod test_commands;
 mod texts;
 mod tray;
@@ -124,6 +126,7 @@ fn config_dir(app: &AppHandle) -> PathBuf {
 struct Watching(Mutex<Option<overlay::Running>>);
 
 pub fn run() {
+    mistakes::end_the_app();
     let mut context = tauri::generate_context!();
     // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
     // of its own here, before anything reads it (the single-instance lock, folders, webviews).
