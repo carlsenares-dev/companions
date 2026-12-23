@@ -319,6 +319,10 @@ async function tour([nova, zuzu]) {
   panel.openApp('places');
   await until(() => one('.access-row'), 'App settings');
   await visit('App settings, after the Mac was asked', page);
+  runtime.setOptions({ weather: { kind: 'snow' } });
+  await until(() => focusOn('weather.balls'), 'the weather\'s rows');
+  await visit('App settings, where it snows now and then', page);
+  runtime.setOptions({ weather: { kind: 'off' } });
   config.dock = false;
   app.given = true;
   dispatchEvent(new Event('focus'));

@@ -1,6 +1,7 @@
 // How a companion takes it that something of the weather hits it, for any body: with humor, and never for long. Each is a reaction for the
 // runtime's `strike` (hits.js and bury.js start them) and hears of `it`: { kind, contact: how it was at the touch, dir: to which
-// side it goes (1 right, -1 left), off(ms): the snow on it comes off, ducks: that this is once too often }. All it changes on its companion are things
+// side it goes (1 right, -1 left), off(ms): the snow on it comes off, ducks: that this is once too often, back(g): it may throw one back, once it stands
+// upright on something again }. All it changes on its companion are things
 // the runtime puts back by itself, so there is no `finally` here. Where the host holds everybody still (holdIdle) nobody turns or jumps. What the system
 // says about motion doesn't count: whoever throws a ball wants to see what it does.
 import { env, wait, tick, animate, chance, clamp, rand, lerp, pick, easeOut, easeInOut } from '../core.js';
@@ -64,6 +65,7 @@ export async function flinches(g, it) {
   if (!still && !keepsStill(me) && chance(laughs)) await laugh(g);
   if (me.anchor === place) applyRest(me, place);
   await ducking(g, it);
+  await it.back?.(g);
 }
 
 // Two quick little hops, its eyes shut.
@@ -115,6 +117,7 @@ export async function bowled(g, it) {
   if (!still && !keepsStill(me) && chance(laughs)) await laugh(g);
   if (me.anchor) applyRest(me, me.anchor);
   await ducking(g, it);
+  await it.back?.(g);
 }
 
 // Where it is when it's all past the edge on that side, or null: there is none near, or beyond it the screen ends.

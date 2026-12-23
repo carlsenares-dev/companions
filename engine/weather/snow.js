@@ -1,5 +1,6 @@
 // Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, heaps.js,
-// flakes.js and clumps.js: how it looks, hits.js and bury.js: what it does to somebody, index.js: what makes one weather of them).
+// flakes.js and clumps.js: how it looks, hits.js and bury.js: what it does to somebody, ball.js, offers.js and throwback.js: the
+// snowball for the person, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
 const SECOND = 1000, MINUTE = 60 * SECOND;
@@ -134,11 +135,15 @@ export const SNOW_WEATHER = {
   //
   // Left lying it is gone after `lies.other`, from a radius of `lies.from` on after `lies.big`, sinking for `sinks`; `rights`: how fast it turns until it lies
   // straight (radians a second). `forms`: how long one takes that rolls together by itself, over `along` units.
+  //
+  // A companion throws it in an `arc`: `high` units above the higher end of its way and `higher` of the way across on top of that. Under the top of the screen it's
+  // lower, but where there isn't room for `least` units it isn't thrown.
   ball: {
     size: 4, most: 10, gains: 0.2, reach: 2, leaves: 0.5, gives: 5, eases: 45,
     throws: { over: 80, least: 40, most: 460 }, gravity: 300, tick: 4, spin: 0.6,
     sits: 1, follows: 60, small: 6, keeps: 0.7, slows: 220, stops: 10, breaks: 30, holds: 2,
     lies: { from: 8, big: 10 * SECOND, other: 5 * MINUTE }, sinks: 1 * SECOND, rights: 9, forms: 1400, along: 10,
+    arc: { high: 16, higher: 0.25, least: 8 },
   },
 
   // Who holds one out, and when (offers.js). The first in a snowfall comes once `columns` side by side have `deep` units, and rolls together by itself if
@@ -146,6 +151,12 @@ export const SNOW_WEATHER = {
   // for longer than `until`; the next one only when the pointer was `away` units from there. It is held out for `holds`, `clear` units or more beside the
   // pointer. One that nobody took lies there for a while: so long (`ignored`) there is no other. "Throw it!" stands there for `says`.
   offers: { columns: 12, deep: 3, waits: 20 * SECOND, rests: 1400, near: 26, until: 1 * MINUTE, away: 40, holds: 8 * SECOND, clear: 3, ignored: 5 * MINUTE, says: 3500 },
+
+  // Throwing one back (throwback.js). Somebody on the page does it `again` after the last one at the earliest, and only when the person hasn't worked for `rests`: asked
+  // as it begins, as it winds up and as it lets go. The ball goes to `beside` units beside where the pointer was `ago`. First it looks there for `looks`, a glint in
+  // its eye. It winds up in `winds`, leaning back by `leans` (radians), and stays like that for `stays`; the throw takes it `follows` of that forward, in `throws`. Then it
+  // watches the ball for up to `watches`.
+  back: { again: 20 * SECOND, rests: 3.5 * SECOND, ago: 300, beside: 10, looks: 620, winds: 380, leans: 0.24, stays: 160, throws: 420, follows: 0.7, watches: 2 * SECOND },
 
   // Lying snow: its top, what is under that, the shaded pixel under a step down, the line of shadow where it lies, a print, a glint. Flakes: what
   // shows them on a light wallpaper, the middle of a cross, a sparkle. The ball: its rim.

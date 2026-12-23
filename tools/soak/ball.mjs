@@ -1,6 +1,7 @@
 // Two hours with the snowball (engine/weather/ball.js, offers.js): some companions live on a pretend desktop with a shower after five minutes and another
-// one in the second hour, and somebody whose pointer rests here and there, who takes a ball now and then, rolls it, throws it, or only looks at it. It counts
-// the balls and how they ended, and looks at every frame: one ball at most, no boxes without one, none that moves under its boxes, nothing left at the end.
+// one in the second hour, and somebody whose pointer rests here and there, who takes a ball now and then, rolls it, throws it, also at somebody, or only looks at
+// it. It counts the balls, how they ended and how many were thrown back, and looks at every frame: one ball at most, no boxes without one, none that moves under
+// its boxes, none thrown back too soon after another one, nothing left at the end.
 //
 //   node tools/soak/ball.mjs 20 [--minutes 120] [--seed a] [--idle]
 //
@@ -15,7 +16,7 @@ const MINUTE = 60000, SHOWERS = [5 * MINUTE, 75 * MINUTE], FRAME = 32;
 export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {}) {
   const chance = randomFrom(seedOf(`person:${seed}`)), between = (a, b) => a + chance() * (b - a), some = list => list[Math.floor(chance() * list.length)];
   const desk = await snowballDesk(who, { seed, alive: true, every: FRAME, snow: false, windows: [[60, 560, 520], [700, 1180, 380, 600], [1220, 1560, 640]], host: { hintDue: () => true } });
-  const got = { who, minutes, offered: 0, formed: 0, taken: 0, thrown: 0, ends: {}, longest: 0, by: new Map(), wrong: new Set() };
+  const got = { who, minutes, offered: 0, formed: 0, taken: 0, thrown: 0, aimed: 0, returned: [], ends: {}, longest: 0, by: new Map(), wrong: new Set() };
   const wrong = text => { if (got.wrong.size < 20) got.wrong.add(text); }, from = desk.world.now, t = () => desk.world.now - from;
   let was = null, last = null, since = 0;
   function look() {
@@ -31,10 +32,18 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
     if (ball && ball === was && last.boxes && ball.state !== 'inHand' && last.state !== 'inHand' && Math.hypot(ball.x - last.x, ball.y - last.y) > 8) wrong(`${last.state} went ${Math.hypot(ball.x - last.x, ball.y - last.y).toFixed(0)} px under its boxes at ${t()}`);
     if (ball && !(ball.r >= 0.9 && ball.r <= SNOW_WEATHER.ball.most && Number.isFinite(ball.x + ball.y + ball.angle))) wrong(`a ball of ${ball.r} at ${ball.x}, ${ball.y} at ${t()}`);
     if (ball?.state === 'lying' && !ball.going && ball.on.hangs === false && (ball.x < 0 || ball.x > 1600 || ball.y > 880)) wrong(`it lies at ${ball.x}, ${ball.y} at ${t()}`);
+    if (ball && ball === was && last.state === 'offered' && ball.state === 'flying' && ball.let === 'gently' && ball.vx) {
+      if (t() - (got.returned.at(-1) ?? -Infinity) < SNOW_WEATHER.back.again) wrong(`thrown back at ${t()}, ${t() - got.returned.at(-1)} ms after another one`);
+      got.returned.push(t());
+    }
     was = ball; last = ball && { state: ball.state, x: ball.x, y: ball.y, boxes: !!boxes };
   }
   const play = async ms => { for (const end = desk.world.now + ms; desk.world.now < end;) { await desk.play(1); look(); } };
-  const mouse = async (x, y, ms) => { await desk.mouse.moves([{ x, y, ms }]); look(); };
+  // (In pieces of one frame at most, to look at each.)
+  const mouse = async (x, y, ms) => {
+    const { x: x0, y: y0 } = desk.mouse.at, n = Math.ceil(ms / FRAME);
+    for (let k = 1; k <= n; k++) { await desk.mouse.moves([{ x: x0 + (x - x0) * k / n, y: y0 + (y - y0) * k / n, ms: ms / n }]); look(); }
+  };
   async function person() {
     const me = desk.me(some(who)), ball = desk.ball(), b = me.bbox;
     if (chance() < 0.65 && b) {                            // beside somebody
@@ -45,8 +54,9 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
     await play(between(1000, 14000));
     if (!takes || chance() < 0.4 || !desk.ball() || !desk.boxes()) return;
     if (desk.mouse.press()?.thing !== 'snowball') return;
-    got.taken++;
-    const way = Math.floor(chance() * 4), { x, y } = desk.mouse.at;
+    got.taken++; look();
+    const way = Math.floor(chance() * 6), { x, y } = desk.mouse.at;
+    if (way > 3 && me.bbox) { got.thrown++; got.aimed++; await desk.throwsAt(some(who), { from: some([-1, 1]) * between(150, 450) }); await play(300); return; }
     if (way < 2) for (let k = 0; k < 4; k++) await mouse(between(80, 1540), y + between(-20, 10), 700);     // rolled
     if (way === 2) await mouse(x, y - 200, 500);
     if (way > 0) { await mouse(desk.mouse.at.x + between(-160, 160), desk.mouse.at.y + between(-100, 40), 80); got.thrown++; }
@@ -78,9 +88,12 @@ export async function hours(who, { minutes = 120, seed = 'a', takes = true } = {
 
 if (process.argv[1]?.endsWith('soak/ball.mjs')) {
   const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or), t0 = performance.now();
+  const most = (times, within) => Math.max(0, ...times.map((from, i) => times.slice(i).filter(at => at < from + within).length));
   const got = await hours(crowd(Number(args[0]) || 5), { minutes: +value('--minutes', 120), seed: value('--seed', 'a'), takes: !args.includes('--idle') });
   console.log(`${got.who.length} for ${got.minutes} minutes: ${got.offered} held out by ${got.by.size}, ${got.formed} rolled together, ${got.taken} times taken, ${got.thrown} times thrown (${Math.round((performance.now() - t0) / 1000)} s)`);
   console.log(`  how they ended: ${Object.entries(got.ends).map(([state, n]) => `${n} ${state}`).join(', ')}; the longest was there for ${Math.round(got.longest / 1000)} s`);
+  const gaps = got.returned.slice(1).map((at, i) => at - got.returned[i]);
+  console.log(`  thrown at somebody ${got.aimed} times, thrown back ${got.returned.length} times: at most ${most(got.returned, 10 * MINUTE)} in ten minutes${gaps.length ? `, at least ${Math.round(Math.min(...gaps) / 1000)} s apart` : ''}`);
   for (const text of got.wrong) console.log('  WRONG ' + text);
   process.exit(got.wrong.length ? 1 : 0);
 }

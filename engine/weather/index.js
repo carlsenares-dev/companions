@@ -1,7 +1,8 @@
 // The weather on this page: what a host's `weather` loads (runtime/README.md, Weather). It ties together when it snows (showers.js), the snow
 // that lies (field.js, heaps.js) and is trodden on (prints.js), what falls off a window (clumps.js), also on somebody (bury.js), the flakes (flakes.js) and
-// the snowball for the person (ball.js, offers.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), and tells the
-// companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on the ones that come anyway.
+// the snowball for the person (ball.js, offers.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), who may throw
+// one back (throwback.js), and tells the companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on
+// the ones that come anyway.
 import { env, hash, pick } from '../core.js';
 import { can } from '../catalog.js';
 import { clockNow } from '../clock.js';
@@ -19,6 +20,7 @@ import { createHits } from './hits.js';
 import { createBury } from './bury.js';
 import { createBall } from './ball.js';
 import { createOffers } from './offers.js';
+import { createThrowBack } from './throwback.js';
 import { createClumps, drop, anyClumps, endClumps, stepClumps, drawClumps } from './clumps.js';
 
 export { showerAt, playInSnow };
@@ -27,11 +29,11 @@ export { showerAt, playInSnow };
 const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.length; i++) n = (Math.imul(n, 31) + id.charCodeAt(i)) | 0; return n; };
 
 export function createWeather(host) {
-  const { cast, idle, saving, wallNow, report } = host;
+  const { cast, idle, resting, saving, wallNow, report } = host;
   const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, playing, flakes: { after, fades } } = kind;
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), calmer = { ...kind, flakes: { ...kind.flakes, ...kind.calmer } };
   const clumps = createClumps(kind), prints = createPrints(kind);
-  const hits = createHits({ kind, host }), bury = createBury({ kind, cast, hits });
+  const hits = createHits({ kind, host, back: async g => { if (balls() && field) await back(g); } }), bury = createBury({ kind, cast, hits });
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
   let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
   let now = null, wall = null;                             // the last step's times
@@ -46,6 +48,7 @@ export function createWeather(host) {
   let threw = false;                                       // the host knows that the person has thrown one
   const ball = host.things ? createBall({ kind, things: host.things, cast, hit: hits.hit, upToNow, thrown: () => { if (!threw) { threw = true; host.hintDone?.(); } } }) : null;
   const offers = ball && createOffers({ kind, ball, cast, idle, hint: () => !!host.hintDue?.() });
+  const back = ball && createThrowBack({ kind, ball, offers, resting });
 
   const on = () => chosen.kind === kind.id;
   const balls = () => ball && on() && chosen.balls !== false;

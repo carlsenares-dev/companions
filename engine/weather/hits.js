@@ -19,8 +19,9 @@ function flies(me) {
 // It's on something that snow could lie on, too.
 export const stands = me => !hangs(me) && !flies(me) && me.anchor?.ledge.kind !== 'air';
 
-// `host`: whom it can hit and how (runtime/README.md, Hitting a companion); without one that knows, nobody.
-export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false } }) {
+// `host`: whom it can hit and how (runtime/README.md, Hitting a companion); without one that knows, nobody. back(g): how one hit by the person's throw throws
+// one back, as the last part of what it does about it (throwback.js).
+export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null }) {
   const { hits: { middle, again, many, within, wakes, aslant } } = kind;
   const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow }
   const markOf = me => { let mark = marks.get(me); if (!mark) marks.set(me, mark = { at: -Infinity, times: [], ducks: false, over: -Infinity, snow: null }); return mark; };
@@ -37,17 +38,17 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     mark.at = now;
     mark.times = [...mark.times.filter(then => now - then < within), now];
     stick(me, ball.x, ball.y, size);
-    if (how === 'yes') takes(me, mark, away(me, ball), size >= middle);
+    if (how === 'yes') takes(me, mark, away(me, ball), size >= middle, ball.thrown);
     return 'stop';
   }
   // What it does about it: the first line that fits.
-  function takes(me, mark, dir, hard) {
+  function takes(me, mark, dir, hard, thrown) {
     if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest = true; return; }     // (as a click does)
     if (flies(me) && !hard) return;
     const loose = me.sleeping || hangs(me) || flies(me);                                  // (these fall whether they are at Still or not)
     const reaction = hard && (loose || !keepsStill(me)) ? bowled : hangs(me) ? swings : flinches;
     const ducks = mark.times.length >= many && { begin() { mark.times = []; mark.ducks = true; }, over: () => mark.over, end() { mark.ducks = false; } };
-    react(me, reaction, { dir, ducks });
+    react(me, reaction, { dir, ducks, back: thrown && !ducks ? back : null });
   }
   // The way there for both: a reaction(g, { kind, contact, off, ...more }) of reactions.js.
   function react(me, reaction, more = {}) {

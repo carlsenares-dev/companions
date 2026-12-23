@@ -92,6 +92,11 @@ function withPurpose(now) {
 
 // The pointer on this screen ({ x, y, hover }), or null. For the eyes that follow it (the runtime).
 export const pointerAt = () => (pt.here ? { x: pt.x, y: pt.y, hover: pt.hover } : null);
+// Where it was so many ms ago (canvas pixels), or null: it wasn't here yet, or it is one that can't hover.
+export function pointerWas(ms, now = clockNow()) {
+  const was = pt.hover && at(now - ms);
+  return was && was.t <= now - ms ? { x: was.x, y: was.y } : null;
+}
 // How far it went over the last `ms` (canvas pixels): a lot of it wakes sleepers (the runtime).
 export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0);
 // The person is working with it: typing, clicking, scrolling or dragging just now, or it just

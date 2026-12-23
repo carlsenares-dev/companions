@@ -1,7 +1,7 @@
 // The real runtime in Node (tools/live-runtime.mjs) with a weather that is only what hits companions: the real rules and reactions of
-// engine/weather/hits.js and bury.js, through the runtime's own `strike`, and a ball and snow of the test's own.
+// engine/weather/hits.js, bury.js and throwback.js, through the runtime's own `strike`, and a ball and snow of the test's own.
 //   const w = await snowy({ ids: ['bit'], surfaces: [SHELF] });
-//   w.throwAt('bit', 2);                       a small one from the left ({ dir: -1 }: from the right); 'stop' or 'through'
+//   w.throwAt('bit', 2);                       a small one from the left ({ dir: -1 }: from the right); 'stop' or 'through'. ({ thrown: true }: by the person)
 //   w.drop('bit', [4, 4, 4]);                  lumps of so many units that come down on it
 //   await w.live.step(30); ... await w.live.stop();
 import { startLive, design } from '../live-runtime.mjs';
@@ -10,28 +10,16 @@ const { env, wait } = await import('../../engine/core.js');
 const { SNOW_WEATHER } = await import('../../engine/weather/snow.js');
 const { createHits } = await import('../../engine/weather/hits.js');
 const { createBury } = await import('../../engine/weather/bury.js');
+const { createField } = await import('../../engine/weather/field.js');
+const { createBall } = await import('../../engine/weather/ball.js');
+const { createOffers } = await import('../../engine/weather/offers.js');
+const { createThrowBack } = await import('../../engine/weather/throwback.js');
 const { createClumps, drop, stepClumps } = await import('../../engine/weather/clumps.js');
 const { arrive } = await import('../../engine/travel.js');
-const { snapShape, spotPoint, LEAN_ROT } = await import('../../engine/companion.js');
-const { props } = await import('../../engine/stage.js');
+const { snapShape } = await import('../../engine/companion.js');
 const { discoverLedges, discoverUndersides } = await import('../../engine/world.js');
 
-// What of a reaction is left on somebody that should be done with it: a list of words, empty for one that rests on something, upright, whole, to be seen
-// and with its hands free.
-export function leftOn(me) {
-  const { pose: p } = me, wrong = [], spot = me.anchor && spotPoint(me, me.anchor), rot = { lean: LEAN_ROT, hang: Math.PI }[me.anchor?.rest] ?? 0;
-  const is = (what, value, right) => { if (value !== right) wrong.push(`${what}: ${value}`); };
-  is('idle', me.idle, true);
-  if (!spot) wrong.push('on nothing'); else if (Math.hypot(spot.x - me.x, spot.y - me.y) > 1) wrong.push(`beside its place: ${me.x - spot.x}, ${me.y - spot.y}`);
-  is('rot', Math.abs(me.rot), rot); is('rotAround', me.rotAround, 'feet');
-  for (const key of ['jump', 'sink', 'bob', 'chute']) is(key, me[key], 0);
-  is('alpha', me.alpha, 1);
-  for (const key of ['moving', 'steady', 'held', 'sleeping']) is(key, !!me[key], false);
-  for (const [key, right] of Object.entries({ hold: null, grip: null, legs: 'stand', pace: 1, tail: 0, armsFront: false })) is(`pose.${key}`, p[key], right);
-  for (const prop of props) if (prop.owner === me && prop.kind !== 'pointerTrail') wrong.push(`a prop: ${prop.kind}`);      // (the Cursor's trail stays, with nothing in it)
-  return wrong;
-}
-
+export const { leftOn } = await import('./left-on.mjs');
 export const SHELF = { id: 'shelf', kind: 'edge', x1: 100, x2: 900, y: 400 };
 export const MIDDLE = SNOW_WEATHER.hits.middle;
 
@@ -47,13 +35,19 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
         try { await it.start(g, contact); done = true; } finally { w.log.push(done ? 'over' : 'stops'); }
       },
       restore(who) { w.log.push('put back'); it.restore?.(who); } });
-    w.hits = createHits({ kind, host: { ...given, strike } });
+    // (The ball is there for whoever throws one back.)
+    const { cast } = given, upToNow = () => {}, field = createField(kind, env.S, env.W, env.H, 0);
+    w.hits = createHits({ kind, host: { ...given, strike }, back: g => back(g) });
+    const ball = createBall({ kind, things: given.things, cast, hit: w.hits.hit, upToNow });
+    const back = createThrowBack({ kind, ball, offers: createOffers({ kind, ball, cast, idle: given.idle, hint: () => false }), resting: given.resting });
+    w.ball = () => ball.now();
     w.clumps = createClumps(kind);
     const bury = createBury({ kind, cast: given.cast, hits: w.hits });
     let last = null;
-    return { set() {}, drawBehind() {}, drawFeet() {}, drawFront() {}, destroy() {}, over: () => true, level: () => 'active',
+    return { set() {}, drawBehind() {}, drawFeet() {}, drawFront: ball.draw, destroy() {}, over: () => true, level: () => 'active',
       step(now) {
-        w.before?.(); w.before = null;                      // (the ball comes first)
+        ball.step(now, field);
+        w.before?.(); w.before = null;                      // (the test's ball comes first)
         w.landed.push(...bury.step(w.clumps, stepClumps(w.clumps, env.S, env.H, last === null ? 0 : now - last)));
         last = now;
       } };
@@ -88,9 +82,9 @@ export async function snowy({ ids = ['bit'], on = ids, surfaces = [], alive = fa
     return me;
   };
   // A ball `size` of its pixels thick flies against its side, half way up. dir: to which side it flies.
-  w.throwAt = (id, size, { dir = 1, vx = 400 * dir, vy = 60 } = {}) => {
+  w.throwAt = (id, size, { dir = 1, vx = 400 * dir, vy = 60, thrown = false } = {}) => {
     const me = w.me(id), b = me.bbox;
-    return w.hits.hit(me, { x: dir > 0 ? b.l : b.r, y: (b.t + b.b) / 2, r: size * me.s / env.S, vx, vy });
+    return w.hits.hit(me, { x: dir > 0 ? b.l : b.r, y: (b.t + b.b) / 2, r: size * me.s / env.S, vx, vy, thrown });
   };
   // Lumps from `up` units above its head, `apart` units from one to the next, around its middle.
   w.drop = (id, units, { up = 12, apart = 2 } = {}) => {

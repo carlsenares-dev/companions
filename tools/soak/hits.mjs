@@ -9,7 +9,7 @@
 //
 // How it's ended: it's picked up and let go (grab), the window it's on goes away (window), it's taken off the screen and put back (off), it's asked for
 // in a duel (duel) or for a party (party). Afterwards it has to rest somewhere upright, whole and with its hands free, what the reaction changed is put
-// back exactly once, and the next ball hits it again. A reaction that never began, and one that was over before it was cut, is a finding as well.
+// back exactly once, and the next ball hits it again. The ball it made to throw it back lies somewhere then, or there is none. A reaction that never began, and one that was over before it was cut, is a finding as well.
 // Exit code 1 with a finding.
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 import { snowy, leftOn, MIDDLE, SHELF } from '../lib/snow-hits.mjs';
 import { readOptions, refuse } from './options.mjs';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
 const { props } = await import('../../engine/stage.js');
 const SMALL = 2, BIG = MIDDLE + 1, FRAME = 33, AGAIN = 4200;       // ms after which it can be hit again
@@ -34,6 +35,13 @@ export const REACTIONS = {
   'swings': { lasts: 5000, begin: async (w, id) => { w.hang(id); await w.live.step(3); w.throwAt(id, SMALL); } },
   'wakes with a start': { lasts: 2800, begin: async (w, id) => { w.sleep(id); await w.live.step(3); w.throwAt(id, BIG); } },
   'ducks': { lasts: 18000, begin: (w, id) => thrice(w, id, SMALL) },
+  'throws one back': { lasts: 2800, begin: async (w, id) => {
+    // (The person's pointer has been there for a while. It is cut once it looks at that.)
+    w.live.input({ type: 'move', x: 800, y: 200, pointerId: 2 });
+    await w.live.step(frames(SNOW_WEATHER.back.rests + 100));
+    w.throwAt(id, SMALL, { thrown: true });
+    if (!await w.live.until(() => [...props].some(o => o.kind === 'glint' && o.owner === w.me(id)), 200)) throw new Error("it doesn't throw one back");
+  } },
   'is buried': { lasts: 2200, begin: (w, id) => { w.drop(id, [6, 6, 6]); } },
 };
 const touch = (w, id) => { const { l, r, t, b } = w.me(id).bbox; return { x: (l + r) / 2, y: (t + b) / 2, pointerId: 1 }; };
@@ -78,7 +86,8 @@ export async function cut(id, reaction, how, { late = 0, seed = 1 } = {}) {
     if (!await live.until(() => ended() && !leftOn(w.me(id)).length, 900)) wrong.push(...leftOn(w.me(id)));
     const back = w.log.filter(what => what === 'put back').length, begun = w.log.filter(what => what === 'begins').length;
     if (begun !== 1 || back !== 1) wrong.push(`put back ${back} times (${w.log})`);
-    for (const prop of props) if (['specks', 'snowHeap', 'dizzy'].includes(prop.kind)) wrong.push(`${prop.kind} left`);
+    for (const prop of props) if (['specks', 'snowHeap', 'dizzy', 'snowball'].includes(prop.kind)) wrong.push(`${prop.kind} left`);
+    if (!['lying', undefined].includes(w.ball()?.state)) wrong.push(`the ball is ${w.ball().state}`);
     await live.step(frames(AGAIN));
     if (w.throwAt(id, SMALL) !== 'stop') wrong.push('the next ball flies through it');
     for (const e of live.errors) wrong.push(String(e?.stack ?? e).split('\n').slice(0, 3).join(' | '));

@@ -216,8 +216,8 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
   }
 
   // ---------- on its way ----------
-  // Let go from where it is: 'gently' (an offer that ended, taken out of the hand) it hits nobody and lies wherever it comes down; 'dropped' by the
-  // person, or 'thrown'.
+  // Let go from where it is: 'gently' (an offer that ended, taken out of the hand, thrown back) it hits nobody and lies wherever it comes down; 'dropped' by
+  // the person, or 'thrown'.
   function falls(how, vx = 0, vy = 0) {
     Object.assign(ball, { state: 'flying', let: how, vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), offer: null, going: null, hand: null, on: null });
   }
@@ -225,22 +225,28 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
     lookAround();
     for (ball.rest += dt; ball?.rest >= own.tick && (ball.state === 'flying' || ball.state === 'rolling'); ball && (ball.rest -= own.tick)) (ball.state === 'flying' ? fly : roll)(own.tick / SECOND);
   }
+  // A piece of the way through the air of one that is there and so fast: where it is after that, or what it comes against before (`side`: where that is, of
+  // the screen or a window; `down`: the edge it comes down on, and how low it gets there).
+  function piece({ x: x0, y: y0, vx, vy: was }, s) {
+    const { S, W } = field, R = radius(), vy = was + own.gravity * S * s, x = x0 + vx * s, y = y0 + (was + vy) / 2 * s;
+    const side = vx < 0 && x - R <= 0 ? 0 : vx > 0 && x + R >= W ? W : wallBetween(x0, x, y0);
+    return { x, y, vx, vy, side, down: side === null && vy > 0 ? edgeBetween(x0, y0 + R, x, y + R) : null };
+  }
   // The first it meets on a piece of its way: somebody who stops it, a side of the screen, a window's, an edge.
   function fly(s) {
-    const { x: x0, y: y0, vx } = ball, { S, W, H } = field, R = radius(), vy = ball.vy + own.gravity * S * s, x1 = x0 + vx * s, y1 = y0 + (ball.vy + vy) / 2 * s;
-    const side = vx < 0 && x1 - R <= 0 ? 0 : vx > 0 && x1 + R >= W ? W : wallBetween(x0, x1, y0);
+    const { x: x0, vx } = ball, { H } = field, R = radius(), { x, y, vy, side, down } = piece(ball, s);
     if (side !== null) {
-      const x = side - Math.sign(vx) * R;
-      if ((x - x0) * vx > 0) ball.x = x;                 // (never backwards)
-      if (!met()) bursts();
+      const at = side - Math.sign(vx) * R;
+      if ((at - x0) * vx > 0) ball.x = at;               // (never backwards)
+      if (ball.let === 'gently') ball.vx = 0;            // (something came into its way: it falls there)
+      else if (!met()) bursts();
       return;
     }
-    const down = vy > 0 ? edgeBetween(x0, y0 + R, x1, y1 + R) : null;
-    Object.assign(ball, { x: x1, y: (down?.bottom ?? Math.min(y1 + R, H)) - R, vy, top: Math.min(ball.top, y1) });
+    Object.assign(ball, { x, y: (down?.bottom ?? Math.min(y + R, H)) - R, vy, top: Math.min(ball.top, y) });
     if (turns()) ball.angle += own.spin * vx * s / R;
     if (met()) return;
     if (down) lands(down.edge);
-    else if (y1 + R >= H) bursts();
+    else if (y + R >= H) bursts();
   }
   // The edge its underside comes down on between two points, and how low it gets there.
   function edgeBetween(x0, from, x1, to) {
@@ -263,6 +269,26 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
     if (edge.heap) dent(edge.heap);
     ball.vx = ball.let === 'thrown' ? ball.vx * own.keeps : 0;
     if (Math.abs(ball.vx) > own.stops * field.S) Object.assign(ball, { state: 'rolling', vy: 0 }); else lie(edge, clockNow());
+  }
+  // How fast one that is held out has to go to come to lie at x, on the edge nearest to the height y that it gets to: { vx, vy }, or null where it can't. It
+  // goes in an arc (`arc` in snow.js), and that is gone through to the end: nothing may be in its way.
+  function wayTo(x, y) {
+    heldNow();
+    lookAround();
+    const { x: x0, y: y0 } = ball, { S } = field, G = own.gravity * S, across = Math.abs(x - x0), sky = (world.ceiling() ?? 0) + radius();
+    for (const edge of edges.filter(one => shows(one, x)).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))) {
+      const y1 = edge.y - seat(edge.heap, x) * S - radius(), higher = Math.min(y0, y1), top = Math.max(sky, higher - own.arc.high * S - own.arc.higher * across);
+      if (higher - top < own.arc.least * S) continue;
+      const up = Math.sqrt(2 * (y0 - top) / G), down = Math.sqrt(2 * (y1 - top) / G), way = { vx: (x - x0) / (up + down), vy: -G * up };
+      if (Math.hypot(way.vx, way.vy) <= own.throws.most * S && comesTo(edge, { x: x0, y: y0, ...way })) return way;
+    }
+    return null;
+  }
+  function comesTo(edge, from) {
+    for (let at = from; ;) {
+      at = piece(at, own.tick / SECOND);
+      if (at.down || at.side !== null || at.y > field.H) return at.down?.edge === edge;
+    }
   }
   function dent(heap) {
     upToNow();
@@ -300,7 +326,7 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
       if (vx * ((l + right) / 2 - x) + vy * ((t + b) / 2 - y) <= 0) continue;
       const mine = ball;
       ball.met.add(me);
-      const answer = hit(me, { x, y, r, vx, vy });
+      const answer = hit(me, { x, y, r, vx, vy, thrown: ball.let === 'thrown' });
       if (ball !== mine) return true;                    // (it was taken away meanwhile)
       if (answer === 'stop') { bursts(); return true; }
     }
@@ -360,10 +386,12 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
     if (part === 1) Object.assign(ball, { state: 'lying', since: at });
   }
 
+  // One that is held out is where its offer says, and as large.
+  function heldNow() { const { offer } = ball; Object.assign(ball, offer.at()); ball.r = offer.r; }
   function draw(now) {
     if (!ball) return;
-    const { offer, state, sunk } = ball;
-    if (state === 'offered') { Object.assign(ball, offer.at()); ball.r = offer.r; }
+    const { state, sunk } = ball;
+    if (state === 'offered') heldNow();
     // (Between two pieces of its way it is drawn where it would be by now.)
     const ahead = state === 'flying' || state === 'rolling' ? ball.rest / SECOND : 0;
     ball.still = Math.abs(ball.x - ball.shown.x) <= 0.5 && Math.abs(ball.y - ball.shown.y) <= env.S;
@@ -404,6 +432,13 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
     // Whether it is still that offer's; and that offer ends: if it is, it falls.
     offeredBy: g => ball?.state === 'offered' && ball.offer.g === g,
     leave(g) { if (ball?.state === 'offered' && ball.offer.g === g) goes('fall'); },
+    // Whether it could throw it from there so that it lies at x, near the height y; and it does (false: it can't).
+    reaches: (x, y) => ball?.state === 'offered' && !!wayTo(x, y),
+    lob(x, y) {
+      const way = ball?.state === 'offered' && wayTo(x, y);
+      if (way) falls('gently', way.vx, way.vy);
+      return !!way;
+    },
     // One rolls together on this heap, towards x (`to`: from which side).
     form(heap, x, to) {
       if (ball || !field) return;
@@ -413,8 +448,8 @@ export function createBall({ kind, things, cast, hit, upToNow, thrown = () => {}
     },
     // One that lies there makes room for another.
     crumble() { if (ball?.state === 'lying') goes('crumble'); },
-    // Gone at once, out of the hand, too.
-    clear: end,
+    // Gone at once, out of the hand, too, and there is none before the next step.
+    clear() { end(); field = null; },
     // For whoever wants to know: { state, x, y, r, ... } or null. Only to look at.
     now: () => ball,
   };

@@ -6,7 +6,8 @@
 // lies. After a while it is put down. However that ends, by itself or because it is picked up, clicked or sent off: a ball that nobody took by then
 // lies there afterwards, and one the person has in their hand is theirs.
 //
-// It is asked for as a companion rests (notice in engine/acts.js), so nobody is ever stopped in the middle of something for it.
+// It is asked for as a companion rests (notice in engine/acts.js), so nobody is ever stopped in the middle of something for it. One that was hit makes its
+// ball here, too, and throws it back (throwback.js).
 import { env, tick, animate, lerp, pick, easeOut } from '../core.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
@@ -33,8 +34,11 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
   let used = null, quiet = -Infinity;                    // where the pointer was given one already; when there is another one after one that nobody took
   let first = null, ready = null, looked = -Infinity;    // the snowfall that had its first one; since when there is enough snow for that, looked for when
   let hinted = null;                                     // the snowfall in which "Throw it!" was said
+  let maker = null;                                      // whoever makes one or holds it out (their run's token)
 
   const radius = () => size * env.S;
+  // Nobody makes one, and none is held out, in the hand or on its way. (One that lies there makes room.)
+  const nobodyHas = () => !maker && (ball.now()?.state ?? 'lying') === 'lying';
   // Whether a ball fits beside it on that side, held out and then on the ground: on the surface and the screen, and clear of the pointer.
   function roomAt(me, side, p) {
     const ledge = baseOf(me.anchor), g = ledge.geom(), R = radius(), { body } = me.look?.design || me.design, bare = handless(me);
@@ -55,9 +59,9 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
   function beside(me, p) { const d = distanceTo(me, p); return d > clearOf(me) && d < own.near * me.s; }
   // A pointer that could be given one: somebody there, not busy with it, and with none already.
   function wants(p) {
-    if (!p || !p.hover || used || at < quiet || !field || !calm() || restingFor() > own.until) return false;
+    if (!p || !p.hover || used || at < quiet || !field || !calm() || restingFor() > own.until || !nobodyHas()) return false;
     const has = ball.now();
-    return !has || (has.state === 'lying' && Math.hypot(has.x - p.x, has.y - p.y) > own.away * env.S);
+    return !has || Math.hypot(has.x - p.x, has.y - p.y) > own.away * env.S;
   }
 
   // `began`: the snowfall that is on, or null.
@@ -78,6 +82,7 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
   function firstOne(p) {
     if (idle() >= there) { ready = null; return; }       // (nobody there to throw it: when they are back)
     if (ball.now()) { first = snowfall; ready = null; return; }
+    if (!nobodyHas()) return;
     if (ready === null) {
       if (at - looked < 1000) return;
       looked = at;
@@ -126,28 +131,29 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
   // One will come for the pointer if it goes on resting beside this one, so that it doesn't begin to play with it first.
   const waits = me => { const p = pointerAt(); return wants(p) && beside(me, p) && may(me) && sideFor(me, p) !== 0; };
 
-  async function holdOut(g, side, { never, left }) {
+  // Makes one and holds it out on that side. never(): it didn't come to that. left(): nobody took it. throws({ arm, low, keeps, inHand, atFeet }): throws it
+  // first, once it has it in that arm's hand (inHand(): where that is), or beside its feet (`low`: it has no hands or is smaller than its ball; atFeet()); keeps(at):
+  // the ball is at at() from now on. Then it's held out only if that says so; else, if it still has it, it puts it down at once.
+  async function holdOut(g, side, { never = () => {}, left = () => { quiet = clockNow() + own.ignored; }, throws = null }) {
     const { me } = g, p = me.pose, arm = side > 0 ? 'armR' : 'armL', hand = side > 0 ? 'R' : 'L', bare = handless(me), offer = { g, r: 1, ready: false, at: null };
     let made = null, given = false, taken = false, bubble = null;
     const look = () => { const q = pointerAt(); if (q) eyesOn(me, q); else p.eyes = side > 0 ? 'right' : 'left'; };
     // On the ground beside it (as deep in the snow as it will lie there), and at the end of the arm it holds out.
     const ground = () => { const x = groundX(me, side); return { x, y: me.y - (offer.r + ball.seatOn(baseOf(me.anchor), x)) * env.S }; };
     // (One that is smaller than its ball stands beside it, a little further off, so that what it says can be read.)
-    const held = () => {
-      const h = handPoint(me, hand), R = offer.r * env.S, low = ground();
-      if (me.bbox && me.y - me.bbox.t < 2 * R) return { x: low.x + side * 0.5 * R, y: low.y };
-      return { x: h.x + side * 0.5 * R, y: Math.min(low.y, h.y - 0.7 * R) };
-    };
+    const tooSmall = () => me.bbox && me.y - me.bbox.t < 2 * offer.r * env.S;
+    const inHand = () => { const h = handPoint(me, hand), R = offer.r * env.S; return { x: h.x + side * 0.5 * R, y: Math.min(ground().y, h.y - 0.7 * R) }; };
+    const atFeet = () => { const { x, y } = ground(); return { x: bare ? x : x + side * 0.5 * offer.r * env.S, y }; };
+    const held = () => (tooSmall() ? atFeet() : inHand());
+    // The ball is at at() from now on. (Where it was, once its surface is gone: this run is about to end.)
+    const keeps = at => { let was = at(); offer.at = () => (me.anchor ? was = at() : was); };
     // From one of these places to another, in so many ms.
     const goes = (from, to, ms, each = () => {}) => {
-      let part = 0, was = from();
-      offer.at = () => {
-        if (!me.anchor) return was;                      // (its surface is gone: this run is about to end)
-        const a = from(), b = to(), k = easeOut(part);
-        return was = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) };
-      };
+      let part = 0;
+      keeps(() => { const a = from(), b = to(), k = easeOut(part); return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) }; });
       return () => animate(ms, g, t => { part = t; each(t); });
     };
+    maker = g;
     standHere(me);
     try {
       ball.crumble();                                    // (one that still lies somewhere)
@@ -161,14 +167,16 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
       if (!bare) Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', [arm]: 'hold' });
       look();
       await out();
-      offer.ready = true;
-      const until = clockNow() + own.holds, says = hint() && hinted !== snowfall;
-      if (says) { hinted = snowfall; bubble = await speak(g, 'Throw it!'); }
-      const quietAt = clockNow() + own.says;
-      while (clockNow() < until && ball.offeredBy(g)) {
-        look();
-        if (bubble && clockNow() >= quietAt) { const said = bubble; bubble = null; await said.close(); }
-        await tick(g);
+      if (!throws || await throws({ arm, low: bare || !!tooSmall(), keeps, inHand, atFeet })) {
+        offer.ready = true;
+        const until = clockNow() + own.holds, says = hint() && hinted !== snowfall;
+        if (says) { hinted = snowfall; bubble = await speak(g, 'Throw it!'); }
+        const quietAt = clockNow() + own.says;
+        while (clockNow() < until && ball.offeredBy(g)) {
+          look();
+          if (bubble && clockNow() >= quietAt) { const said = bubble; bubble = null; await said.close(); }
+          await tick(g);
+        }
       }
       if (ball.offeredBy(g)) {
         // Nobody wants it now: down beside its feet, once no click can come for it any more.
@@ -190,10 +198,11 @@ export function createOffers({ kind, ball, cast, idle, hint }) {
       if (bubble) props.delete(bubble);
       if (!given) never(); else if (!taken && ball.offeredBy(g)) left();
       ball.leave(g);
+      if (maker === g) maker = null;
       Object.assign(p, { armsFront: false, armL: 'side', armR: 'side', eyes: 'center', grip: null, blink: false });
       Object.assign(me, { rot: 0, jump: 0 });
     }
   }
 
-  return { step, notice, waits };
+  return { step, notice, waits, nobodyHas, sideFor, holdOut };
 }

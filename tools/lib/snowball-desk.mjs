@@ -6,13 +6,16 @@
 //   desk.mouse.press(desk.ball());                 // (at its middle)
 //   await desk.mouse.moves([{ x, y, ms }, ...]);   // so far within so many ms, a move every 8
 //   desk.mouse.up();
+//   await desk.throwsAt('bit');                    // or, once it is taken: throws it at somebody
 //   await desk.close();
 //
 // A window is [left, right, top, bottom], the later the further in front. `every`: ms between two frames.
 import { live } from './live.mjs';
+import { env } from '../../engine/core.js';
 import { hooks } from '../../engine/hooks.js';
 import { props } from '../../engine/stage.js';
 import { nextSnow } from '../../engine/weather/showers.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
 const MINUTE = 60000, MOVES = 8;
 // (A time at which it snows only when somebody asks for it.)
@@ -56,6 +59,8 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     depth: (x, i = 0) => hooks.weather.depthAt(edge(i), x),
     snow(from = 0, to = 1600, i = 0) { let sum = 0; for (let x = from + 2; x < to; x += 4) sum += desk.depth(x, i); return sum; },
     take: (x, units, i = 0) => hooks.weather.take(edge(i), x, units),
+    // Any other input signal: { type: 'key' }, the wheel, ... (runtime/README.md)
+    hears: e => send(e),
     speaks: () => [...props].some(o => o.kind === 'speech'),
     left: () => [...props].filter(o => ['snowball', 'flake'].includes(o.kind)),
     async close() { try { await world.close(); } finally { Date.now = wallNow; } },
@@ -81,6 +86,18 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
         }
       }
     },
+  };
+  // Throws what is in the hand at somebody: lets it go so far beside them (`from`; below 0: on their left) and so high that it comes down on their head, if it hasn't
+  // met them before (`falls`: how far on its way, pixels). The mouse stays there. `r`: makes it so large; `every`: for the frames from the swing on.
+  desk.throwsAt = async (id, { from = -440, falls = 140, r = null, every = desk.every } = {}) => {
+    const { throws, gravity, size } = SNOW_WEATHER.ball, { x, bbox } = desk.me(id), { S } = env, high = bbox.t - (r ?? size) * S / 2 - falls;
+    const went = -from / Math.sqrt(2 * falls / (gravity * S)) * throws.over / 1000, start = x + from - went, up = Math.min(high, 180);
+    await desk.mouse.moves([{ x: desk.mouse.at.x, y: up, ms: 160 }, { x: start, y: up, ms: 400 }, { x: start, y: high, ms: 240 }]);
+    await desk.play(160);
+    if (r) desk.ball().r = r;
+    desk.every = every;
+    await desk.mouse.moves([{ x: start + went, y: high, ms: throws.over }]);
+    desk.mouse.up();
   };
   if (snow) desk.snows();
   return desk;

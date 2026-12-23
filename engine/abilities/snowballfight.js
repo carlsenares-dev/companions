@@ -95,14 +95,19 @@ function roomBeside(me) {
   return q && (x < q.x1 || x > q.x2) ? -side : side;
 }
 
-// And off it goes: it leans back, and with a hop it kicks the ball to `aim` (a point, or a function giving it).
-async function kick(g, ball, aim, side, ms, height) {
-  const me = g.me, s = me.s;
-  await animate(180, g, t => { me.rot = -side * 0.12 * t; });
+// The two halves of a kick at a ball on that side: it leans back (by `far`, radians), and kicks it with a hop. The ball goes as the second one begins.
+const LEANS = 0.12;
+export const leanBack = (g, side, ms = 180, far = LEANS) => animate(ms, g, t => { g.me.rot = -side * far * t; });
+export async function kickHop(g, side, far = LEANS) {
+  const { me } = g;
   pulse(me, 'stretch');
-  const hop = animate(260, g, t => { me.rot = -side * 0.12 * (1 - t); me.jump = 4 * 3 * s * t * (1 - t); });
-  await Promise.all([lob(g, ball, { x: ball.x, y: ball.y }, aim, ms, height), hop]);
+  await animate(260, g, t => { me.rot = -side * far * (1 - t); me.jump = 4 * 3 * me.s * t * (1 - t); });
   Object.assign(me, { rot: 0, jump: 0 });
+}
+// And off it goes to `aim` (a point, or a function giving it).
+async function kick(g, ball, aim, side, ms, height) {
+  await leanBack(g, side);
+  await Promise.all([kickHop(g, side), lob(g, ball, { x: ball.x, y: ball.y }, aim, ms, height)]);
 }
 
 // Hit! It jumps with its arms up, shakes the snow off and grins.
