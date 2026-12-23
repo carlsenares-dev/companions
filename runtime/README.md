@@ -545,6 +545,7 @@ feet. Regenerate after changing designs, abilities, drawing or the measuring too
 node tools/idle-reach.mjs
 node tools/idle-reach.mjs --only duck   # just this one, into the table there is
 node tools/idle-reach.mjs --check
+node tools/idle-reach.mjs --check new.js   # and when it doesn't follow, the right table goes there
 node --test tools/idle-reach.test.mjs
 ```
 

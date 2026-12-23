@@ -171,9 +171,11 @@ export const STRINGS = {
   'made.saveFile': 'Save as a file',
   'made.saveSkin': 'The file has its skin in it.',
   'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it
+  'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
+  'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
@@ -947,8 +949,8 @@ export const STRINGS = {
   'editor.play.no.none': 'Choose what it does first.',
   'editor.play.no.empty': { one: 'There’s hardly anything to see in picture {at}. Color it, or delete it.', other: 'There’s hardly anything to see in pictures {at}. Color them, or delete them.' },
   'editor.play.no.room': 'That’s more pictures or colors than fit. Delete a picture, or undo.',
-  'editor.play.no.size': '{name} looks different now, so this can’t play. What you color is kept.',
-  'editor.play.no.kind': '{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.',
+  'editor.play.no.size': '{name} looks different now, so these pictures don’t fit it. Begin again.',
+  'editor.play.no.kind': '{name} is another character now, so this doesn’t fit it. Begin again.',
   'editor.play.fault': 'Something about this animation doesn’t work. Undo the last change.',
   // what its other poses are called
   'editor.pose.n': 'Pose {n}',
