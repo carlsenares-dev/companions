@@ -150,4 +150,5 @@ await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 for (const { title, lines } of checks) console.log(`${title}\n  ${lines.join('\n  ')}`);
 const ran = checks.filter(c => c.ran);
 if (!ran.length) console.error('Neither WebKit nor Chrome was found.');
+await new Promise(done => process.stdout.write('', done));   // (a long list can still be on its way, and exit() would drop the rest)
 process.exit(ran.length && ran.every(c => c.ok) ? 0 : 1);
