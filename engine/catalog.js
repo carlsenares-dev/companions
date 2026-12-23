@@ -32,6 +32,8 @@ export const ownTravel = design => design.moves?.travel || [];
 export const ownIdle = design => design.moves?.idle || [];
 export const attackStyle = design => design.moves?.attack || 'sword';
 export const sleepStyle = design => design.moves?.sleep || (design.bed ? 'bed' : 'sit');
+// One that ever walks. (Not one that floats, nor Corner, which stands on the ground and has only its own way to get about.)
+export const walks = design => walkStyle(design) !== 'none';
 // One that floats: it hovers above the ground (legs "none" with a length) and can't walk, so it
 // gets around through the air (Moby Dock). It flies around in open air now and
 // then (wander.js) and rests hovering, never lounging.

@@ -607,9 +607,12 @@ test('Show me: no room is not tested with only the floor, and fails with a windo
 });
 
 // ---------- the rest ----------
-test('a crash on quitting and a busy app at rest fail', async () => {
+test('a crash on quitting, a busy app at rest and a browser that stays away fail', async () => {
   const crash = await run(['crashes on quit'], { only: ['start'] });
   only(crash.failed, 'quits cleanly');
   assert.match(crash.failed[0].detail, /exit code 3/);
   only((await run(['busy at rest'], { only: ['rest'] })).failed, 'resting, it uses less than 20 %');
+  const closed = (await run(['no browser opens'], { only: ['rest'] })).failed;
+  only(closed, '"Source code" opens the page with the code in the browser');
+  assert.match(closed[0].detail, /it is not there/);
 });

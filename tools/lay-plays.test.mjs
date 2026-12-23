@@ -249,7 +249,7 @@ test('all of ours in blue: a lid is the skin of the face around it, there as at 
   assert.deepEqual(sorted(is[BLUE]), sorted(['discord front', ...both('ferris', 'ares', 'anubis')]));
   assert.deepEqual(sorted(is[DARKER]), sorted(both('android', 'zeus', 'poseidon', 'hades', 'cerberus', 'athena', 'artemis', 'hermes', 'apollo', 'aphrodite', 'persephone', 'phoenix', 'medusa')));
   // A mask, the dark round an eye, a line that stays of it.
-  assert.deepEqual(sorted(is.same), sorted(both('corner', 'panda', 'skeleton', 'spider', 'bastet', 'anansi')));
+  assert.deepEqual(sorted(is.same), sorted(both('corner', 'panda', 'skeleton', 'spider', 'bastet', 'anansi', 'cheshire-cat', 'dracula', 'frankenstein', 'snake')));
 });
 
 test('each eye goes with the face around it, and one that is as it was shuts as ever', () => {
@@ -649,6 +649,9 @@ test('one of ours that has more than the check lets anybody have: only the pictu
     const { plays: _, body, ...rest } = laid, { body: own, ...others } = design;
     assert.deepEqual([rest, body.art, Object.keys(own.variants || {})], [others, own.art, Object.keys(body.variants).filter(name => !isPicture(name))]);
   }
+  // Corner stands on the ground and never walks: it has only its own way to get about.
+  const corner = frozen(byId('corner')), art = [corner.body.art.map(row => row.replace(/[^.]/g, 'b'))];
+  assert.deepEqual(layPlays(corner, ['walk', 'fly'].map((as, k) => play([...art, ...art], colors, { as, id: idOf(k) })), { colors }).left, [0, 1].map(k => ({ id: idOf(k), why: 'kind' })));
 });
 
 test('heaps of plays by chance: the check takes the design without a word, the same every time', () => {

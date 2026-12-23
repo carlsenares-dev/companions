@@ -483,7 +483,7 @@ try {
     const bubble = await rectOf(page, "document.getElementById('bubble')");
     await page.shot('page-bubble', { x: bubble.l - 4, y: bubble.t - 4, width: bubble.r - bubble.l + 8, height: bubble.b - bubble.t + 8 });
     // One that isn't on screen is listed (the script has only ids, names and groups), but its looks and
-    // description need its design: load() brings it, and putting it on screen brings its own file.
+    // description need its design: load() brings it in its own file, and it goes on screen with that.
     const later = await page.eval(`let early = ''; try { Companions.skins('ferris'); } catch (e) { early = e.message; }
       const about = () => Companions.designs().find(d => d.id === 'ferris').about;
       const aboutBefore = about();
@@ -495,7 +495,10 @@ try {
     const ferrisFile = page.requests.filter(u => /\/web\/dist\/companions\/ferris-[A-Z0-9]+\.js$/.test(u));
     check(/isn't loaded yet/.test(later.early) && later.aboutBefore === '' && later.aboutAfter.length > 0 && later.skins > 0
       && later.on === 'clawd,chrome,ferris' && later.shown && ferrisFile.length === 1,
-      'page API: load() brings designs (and descriptions) for menus; setOnScreen() brings its own file, then it comes', JSON.stringify(later));
+      'page API: load() of one brings its own file, with its looks and description, and setOnScreen() puts it there', JSON.stringify(later));
+    const everyDesign = () => page.requests.filter(u => /\/web\/dist\/companions\/designs-[A-Z0-9]+\.js$/.test(u)).length, before = everyDesign();
+    await page.eval('await Companions.load();');
+    check(before === 0 && everyDesign() === 1, 'page API: the file with every design comes only when they are all asked for', `${before}, then ${everyDesign()}`);
     // When the settings button's face can't be drawn, the page still hears who left.
     const heard = await page.eval(`const face = ${SHADOW}.querySelector('.opener canvas'), report = console.error, heard = [], reported = [];
       const off = Companions.on('change', c => heard.push(c.type + ' ' + c.id));

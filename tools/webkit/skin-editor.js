@@ -12,10 +12,9 @@ import { openColoring } from '/maker/coloring.js';
 import { createFigures } from '/maker/editor/figure.js';
 import { encodePng, openSkin } from '/maker/skin/index.js';
 import { TEST_SKINS } from '/tools/skin/test-skins.mjs';
+import { SIZES, look } from './look.js';
 
 const ID = 'my-000000000001', OTHER = 'my-000000000002', RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f';
-
-const SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]];
 
 export function skinParts({ open: openAny, check, until, frame, pause, place, seen, rgb }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
@@ -48,33 +47,6 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
         return { same: !wrong.length && figure.squares.length > 0, wrong: wrong.slice(0, 4) };
       },
     });
-  }
-  // What is cut off, covered or too small in it as it stands now.
-  function look(me, { size: [wide, high], name }) {
-    const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32, stacked = wide < 700, scrolls = stacked || high < 456, box = place.getBoundingClientRect(), body = me.one('.ed-body');
-    for (const el of [place.firstElementChild, ...me.all('*')]) {
-      const { overflowY, overflowX } = getComputedStyle(el);
-      if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-poses, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
-      if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
-    }
-    for (const el of me.all('button, input, [role="slider"]')) {
-      if (!el.getBoundingClientRect().width || el.closest('.ed-colors')) continue;
-      const what = el.dataset.focus || el.className || el.type;
-      if (scrolls || el.closest('.ed-poses')) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
-      const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), tall = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;
-      if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.top < box.top || b.bottom > box.bottom + 0.5) bad.push(`${name}: ${what} is outside`);
-      if (Math.round(tall) < least && el.getAttribute('role') !== 'slider') bad.push(`${name}: ${what} is ${tall} px high`);
-      if (!(el.closest('label') ?? el).contains(there) && !there?.contains(el)) bad.push(`${name}: ${what} is under ${there?.className}`);
-    }
-    const strip = me.one('.ed-poses'); if (strip) strip.scrollLeft = 0;
-    if (scrolls) me.one('.ed-grid').scrollIntoView({ block: 'start' });
-    const paper = me.paper().getBoundingClientRect(), room = me.one('.ed-grid').getBoundingClientRect(), sq = parseFloat(me.paper().style.getPropertyValue('--sq')), rows = Math.round(paper.height / sq);
-    if (paper.left < room.left || paper.right > room.right || paper.top < room.top - 0.5 || paper.bottom > room.bottom + 0.5) bad.push(`${name}: the grid is larger than its place`);
-    if (sq < 6 || !Number.isInteger(Math.round(sq * devicePixelRatio * 1000) / 1000)) bad.push(`${name}: a square is ${sq} px`);
-    const covered = [0.5, rows / 2, rows - 0.5].filter(r => !me.one('.ed-place').contains(document.elementFromPoint(paper.left + 3, paper.top + r * sq)));
-    if (covered.length) bad.push(`${name}: rows ${covered.map(Math.floor)} of the grid are covered`);
-    body.scrollTop = 0; me.one('.ed-work').scrollTop = 0;
-    return bad;
   }
   const passes = skin => { const got = skin && cleanOwnSkin(JSON.parse(JSON.stringify(skin))); return !!got && !got.left && JSON.stringify(got.skin) === JSON.stringify(skin); };
   const undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, tip = me => me.one('.ed-top p')?.textContent;

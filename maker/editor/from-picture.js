@@ -46,7 +46,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
 
   const chooser = h('input', { type: 'file', accept: TYPES, class: 'ed-file', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const [file] = chooser.files; chooser.value = ''; if (file) take(file); } });
   const place = h('div', { class: 'ed-picture-in' }), said = h('div', { class: 'said', role: 'status' }), dropHere = h('div', { class: 'drop-here', hidden: true }, h('div', {}, icon('picture'), h('b', {}, t('picture.dropNow'))));
-  const element = h('div', { class: 'ed-picture' }, chooser, place, said, dropHere);
+  const element = h('div', { class: 'ed-from-picture' }, chooser, place, said, dropHere);
   const say = text => said.replaceChildren(h('span', {}, text));   // (a new element, so the same words are read again)
   const choose = () => chooser.click();
 
@@ -142,8 +142,8 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     const size = slider('size', SIZES, t('picture.size'), n => t('picture.squares', { n })), colors = slider('colors', COLORS, t('picture.colors'), n => String(n)), sliders = h('div', { class: 'ed-slides' }, size.element, colors.element), ground = h('div', { class: 'ed-behind' });
     const next = button('picture:go', t('picture.goOn'), go, 'btn primary');
     const element = h('div', { class: 'ed-picture-work' },
-      h('h2', {}, t('picture.its')), h('div', { class: 'ed-view' }, crop.element), h('div', { class: 'ed-under' }, how, whole),
-      h('h2', {}, t('picture.drawn'), busy), h('div', { class: 'ed-view' }, drawn, no), h('div', { class: 'ed-under' }, about, sliders, ground),
+      h('h2', {}, t('picture.its')), h('div', { class: 'ed-view' }, crop.element), h('div', { class: 'ed-beneath' }, how, whole),
+      h('h2', {}, t('picture.drawn'), busy), h('div', { class: 'ed-view' }, drawn, no), h('div', { class: 'ed-beneath' }, about, sliders, ground),
       h('div', { class: 'ed-way-does' }, note, h('span', { class: 'ed-grow' }), button('picture:other', t('picture.other'), choose), next));
     let shown = null;
     return {

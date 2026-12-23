@@ -10,6 +10,9 @@
 //   flying(me, trip)                     runs a way of its own with the pictures on it
 //   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves
 //
+// Each begins with its first picture. Only the editor's preview wants another beginning: `me.playFrom` is the number of a
+// picture, which somebody just changed, or { ms }, how far into a round. The next one to play takes it, once.
+//
 // While a picture shows, the companion has the picture's size, and its limbs are those in the picture. However it ends,
 // also cut off at any frame, or with the play taken out of the design or the skin changed: the look is off and the
 // companion has its own size again at once.
@@ -36,6 +39,13 @@ function show(me, play, i) {
   me.shape = shape;
   me.target = { ...shape, view: play.view, face: me.target.face };
   shown.set(me, { look, shape });
+}
+// How far into its first round it begins, ms.
+function beginsAt(me, play) {
+  const i = me.playFrom;
+  if (i === undefined) return 0;
+  me.playFrom = undefined;
+  return i.ms ?? startOf(play, i);
 }
 // Its own drawing and size again, in the view it has. What something else has set since stays.
 function takeOff(me) {
@@ -64,11 +74,12 @@ async function turnBack(g, each = () => {}) {
 }
 
 // Shows its pictures for that many ms, or until it doesn't play any more. each(ms) is called with every picture on.
-async function run(g, play, ms, each) {
+// from: how far into a round it begins, ms.
+async function run(g, play, ms, each, from = 0) {
   const me = g.me, start = clockNow();
   try {
     for (let t = 0; t < ms && plays(me, play); t = (clockNow() - start) / (g.tempo ?? 1)) {
-      show(me, play, pictureAt(play, t));
+      show(me, play, pictureAt(play, from + t));
       each?.(t);
       await tick(g);
     }
@@ -88,9 +99,10 @@ export async function walkIn(play, ledge, toX, g, { stayTurned = false } = {}) {
   p.eyes = dir < 0 ? 'left' : 'right';
   try {
     await turnTo(g, play.view, dir, stay);
+    const from = beginsAt(me, play);
     for (let last = clockNow(); Math.abs(goal - at) > 0.5;) {
       // (Taken out on the way, it glides the rest of it as it is.)
-      if (plays(me, play)) show(me, play, pictureAt(play, round * roundMs(play))); else takeOff(me);
+      if (plays(me, play)) show(me, play, pictureAt(play, from + round * roundMs(play))); else takeOff(me);
       await tick(g);
       const now = clockNow(), dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -110,7 +122,8 @@ async function idle(g, name) {
   if (!play) return;
   standHere(me);
   await turnTo(g, play.view);
-  await run(g, play, play.times * roundMs(play));
+  const from = beginsAt(me, play);
+  await run(g, play, play.times * roundMs(play) - from, null, from);
   await turnBack(g);
 }
 
@@ -118,17 +131,17 @@ async function idle(g, name) {
 // The nap goes on between these (sleepOn in acts.js), so the look comes off in the two that end it. Taken out meanwhile, it
 // sleeps on as it is.
 export function sleepIn(play) {
-  let start = 0;
+  let start = 0, from = 0;
   return {
     async fallAsleep(g) {
       standHere(g.me);
       await turnTo(g, play.view);
-      start = clockNow();
-      if (plays(g.me, play)) show(g.me, play, 0);
+      start = clockNow(); from = beginsAt(g.me, play);
+      if (plays(g.me, play)) show(g.me, play, pictureAt(play, from));
     },
     sleeping(me, now) {
       if (!plays(me, play)) { takeOff(me); return; }
-      show(me, play, pictureAt(play, now - start));
+      show(me, play, pictureAt(play, from + (now - start)));
       me.pose.breath = false;                                  // (it would take the corners off the picture)
     },
     // Above the top of what is drawn.
@@ -152,7 +165,8 @@ export const attackIn = play => async (g, mite) => {
     const { left, right } = edgesOf(play, design);
     await miteTo(g, mite, me.x + dir * ((dir > 0 || mirrors(play, design) ? right : left) + 1) * me.s, COMES);
   }
-  await run(g, play, roundMs(play), t => { if (t >= startOf(play, play.hit)) strike(); });
+  const from = beginsAt(me, play);
+  await run(g, play, roundMs(play) - from, t => { if (from + t >= startOf(play, play.hit)) strike(); }, from);
   if (plays(me, play)) strike();                               // (a long frame went past it)
   await turnBack(g);
   // Cut before the hit, with another skin on or the play taken out: nothing hit the bug, and it goes by itself.
@@ -165,8 +179,9 @@ export const attackIn = play => async (g, mite) => {
 export async function flying(me, trip) {
   const play = playNow(me, 'fly'), start = clockNow();
   if (!play) return trip();
+  const from = beginsAt(me, play);
   // (By the clock, not by the time it is drawn for: that stands still with reduced motion, where Show me still plays them.)
-  const fly = me.pose.fly = (_, view) => (view === play.view && plays(me, play) ? play.steps[pictureAt(play, clockNow() - start)][0] : null);
+  const fly = me.pose.fly = (_, view) => (view === play.view && plays(me, play) ? play.steps[pictureAt(play, from + (clockNow() - start))][0] : null);
   try { return await trip(); } finally { if (me.pose.fly === fly) me.pose.fly = null; }
 }
 

@@ -10,7 +10,7 @@ import { createStage } from '../maker/stage-link.js';
 // frame says something. pass(ms): time goes by.
 function open(t, check = async design => { if (design.refuse) throw Object.assign(new Error('no'), { code: 'here' }); return { design, notes: [] }; }) {
   let now = 0, hear = null, look = null;
-  const frames = [], said = [], checked = [], were = {};
+  const frames = [], said = [], checked = [], looks = [], states = [], were = {};
   const put = (name, value) => { were[name] = Object.getOwnPropertyDescriptor(globalThis, name); Object.defineProperty(globalThis, name, { value, configurable: true, writable: true }); };
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   put('performance', { now: () => now });
@@ -24,14 +24,14 @@ function open(t, check = async design => { if (design.refuse) throw Object.assig
   put('removeEventListener', () => {});
   const over = new EventTarget(), stage = createStage(Object.assign(over, { append: frame => frames.push(frame) }), {
     check(design) { checked.push(design.name); return check(design); },
-    onState: ({ state, design }) => said.push(design ? `${state} ${design}` : state),
+    onState: ({ state, design, look, key, reason }) => { states.push({ state, key, reason }); if (state === 'picture') looks.push(look); else said.push(design ? `${state} ${design}` : state); },
     onRefused: ({ design }) => said.push(`refused ${design}`), onFailed: ({ design, code }) => { said.push(`${code} ${design}`); box.failed?.(); } });
   t.after(() => {
     stage.destroy();
     for (const [name, was] of Object.entries(were)) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name];
   });
   const frame = () => frames.at(-1);
-  const box = { stage, frames, said, checked,
+  const box = { stage, frames, said, checked, looks, states,
     // A pointer over what is around the frame, and where the newest frame was told it is.
     points(clientX, clientY, pointerType = 'mouse') { over.dispatchEvent(Object.assign(new Event('pointermove'), { clientX, clientY, pointerType })); }, leaves: () => over.dispatchEvent(new Event('pointerleave')),
     pointed: () => frame().got.filter(m => m.type === 'pointer').map(m => m.at?.join() ?? null),
@@ -225,6 +225,242 @@ test('... an older one is dropped: by a newer design, by drop(), and when its de
   stage.destroy();
   await say('shown', { design: n + 1 }); await pass(50);
   assert.deepEqual([played().length, how], [2, ['paused', 'paused']], 'closed, none comes any more');
+});
+
+// An animation over and over. with(name, ...ids): a design that has these. loops(): what this frame was told of loops, each
+// with the design it's for. how: what each was answered.
+const MY = 'my-000000000001', OTHER = 'my-000000000002';
+function looping(t) {
+  const box = open(t), how = [];
+  return { ...box, how, having: (name, ...ids) => ({ name, plays: ids.map(id => ({ id })) }),
+    loops: () => box.frames.at(-1).got.filter(m => m.type === 'loop').map(m => `${m.id === null ? 'none' : m.id.at(-1)} ${m.design}`), last: () => box.frames.at(-1).got.findLast(m => m.type === 'loop'),
+    ask(id, design) { box.stage.loop(id, { design }).then(({ played, reason }) => how.push(played || reason)); },
+    // The frame says that it goes on over and over now.
+    async goes(id) { await box.say('played', { call: box.frames.at(-1).got.findLast(m => m.type === 'loop').call, played: true, reason: null }); await box.say('looping', { design: 0, key: id, reason: null }); } };
+}
+test('an animation over and over: it goes out with its design once that is there, and to nobody else', async t => {
+  const { stage, first, say, pass, ask, loops, how, goes, having } = looping(t);
+  await first();
+  const n = stage.show(having('Second', MY));
+  ask(MY, n); await pass(200);
+  assert.deepEqual(loops(), [], 'its design is on its way');
+  await say('shown', { design: n });
+  assert.deepEqual(loops(), [`1 ${n}`]);
+  await goes(MY);
+  assert.deepEqual(how, [true]);
+  ask(MY, n); await pass(50);
+  assert.deepEqual(loops(), [`1 ${n}`, `1 ${n}`], 'asked for again');
+  ask(MY, n - 1); ask(OTHER, n); await pass(50);
+  assert.deepEqual([how.slice(1), loops().length], [['dropped', 'unknown'], 2], 'an older design, and one that isn\'t in it');
+});
+
+test('... with a newer design on its way it goes over to that, and isn\'t dropped', async t => {
+  const { stage, first, say, pass, ask, loops, how, having } = looping(t);
+  await first();
+  ask(MY, stage.show(having('Second', MY)));
+  stage.show(having('Third', MY)); await pass(200);
+  const n = stage.show(having('Fourth', MY));
+  await say('shown', { design: 3 }); await pass(200); await say('shown', { design: n });
+  assert.deepEqual([loops(), how], [[`1 ${n}`], []]);
+  // To one without it: it isn't there.
+  ask(OTHER, stage.show(having('Fifth', OTHER))); stage.show(having('Sixth', MY)); await pass(200); await say('shown', { design: 6 });
+  assert.deepEqual([loops().length, how.at(-1)], [1, 'unknown']);
+  // One that is refused, or fails, takes it along.
+  ask(MY, stage.show({ ...having('Seventh', MY), refuse: true })); await pass(200);
+  ask(MY, stage.show(having('Eighth', MY))); await pass(200); await say('failed', { design: 8, key: null, text: '', empty: false });
+  ask(MY, stage.show(having('Ninth', MY))); stage.drop(); await pass(200);
+  assert.deepEqual([loops().length, how.slice(-3)], [1, ['dropped', 'dropped', 'dropped']]);
+});
+
+test('... without a design: whichever is there, once nothing newer is on its way', async t => {
+  const { stage, first, say, pass, ask, loops, how, having } = looping(t);
+  ask(MY); await pass(50);
+  await first();
+  assert.deepEqual([loops(), how.splice(0)], [[], ['unknown']], 'the first has none');
+  stage.show(having('Second', MY)); ask(MY); await pass(200);
+  assert.deepEqual(loops(), []);
+  await say('shown', { design: 2 });
+  assert.deepEqual(loops(), ['1 2']);
+  stage.show({ ...having('Third', MY), refuse: true }); ask(MY); await pass(200);
+  assert.deepEqual(loops(), ['1 2', '1 2'], 'the one that was refused isn\'t there');
+});
+
+test('... of a thousand at once only the last goes out, and each has its answer; what isn\'t an id is refused here', async t => {
+  const { stage, first, say, pass, ask, loops, how, having } = looping(t);
+  await first();
+  await pass(200);
+  const n = stage.show(having('Second', MY, OTHER)); await pass(200); await say('shown', { design: n });
+  for (let i = 0; i < 1000; i++) ask(i % 2 ? MY : OTHER, i % 3 ? n : undefined);
+  await pass(50);
+  assert.deepEqual([loops(), how.length, new Set(how)], [[`1 ${n}`], 999, new Set(['replaced'])]);
+  how.length = 0;
+  for (const id of ['', 'hop', 'my-1', MY.toUpperCase(), 5, undefined, {}, [MY], '__proto__']) ask(id, n);
+  await pass(50);
+  assert.deepEqual([loops().length, how], [1, Array(9).fill('unknown')]);
+});
+
+test('... null ends it, also one that hasn\'t begun, and a move takes the place of one that waits', async t => {
+  const { stage, first, say, pass, ask, loops, how, goes, having } = looping(t);
+  await first();
+  const n = stage.show(having('Second', MY));
+  ask(MY, n); ask(null); await pass(200); await say('shown', { design: n });
+  assert.deepEqual([loops().filter(one => !one.startsWith('none')), how.splice(0)], [[], ['stopped', 'stopped']]);
+  ask(MY, n); await pass(50); await goes(MY); ask(null); await pass(50);
+  assert.ok(loops().at(-1).startsWith('none'));
+  assert.deepEqual(how.splice(0), [true, 'stopped']);
+  const next = stage.show(having('Third', MY));
+  ask(MY, next); stage.play('hop', { design: next }); await pass(200); await say('shown', { design: next });
+  assert.deepEqual([loops().at(-1).startsWith('none'), how], [true, ['replaced']]);
+});
+
+// pictures: a design with that many of them in MY. begins(): what the last design that went out brought along.
+const pictures = (name, n) => ({ name, plays: [{ id: MY, steps: Array.from({ length: n }, (_, i) => [`${MY}-${i}`, 100]) }] });
+test('... the picture it is to begin with goes along with its design, and with the answer to it', async t => {
+  const { stage, frames, first, say, pass, last, goes } = looping(t), begins = () => frames.at(-1).got.findLast(m => m.type === 'design').begins;
+  const ask = (n, picture, id = MY) => { stage.loop(id, { design: n, picture }); };
+  await first();
+  assert.equal(begins(), undefined);
+  for (const picture of [4, 0]) {
+    const n = stage.show(pictures('Five', 5)); ask(n, picture); await pass(200);
+    assert.deepEqual(begins(), { id: MY, picture });
+    await say('shown', { design: n });
+    assert.deepEqual([last().design, last().picture], [n, picture]);
+    await goes(MY);
+  }
+  // Without a design it's for the newest.
+  let n = stage.show(pictures('Five', 5)); ask(undefined, 2); await pass(200);
+  assert.deepEqual(begins(), { id: MY, picture: 2 });
+  await say('shown', { design: n });
+  assert.equal(last().picture, 2);
+  // It goes over to a newer one with the animation, and the last that was asked for counts.
+  ask(stage.show(pictures('Five', 5)), 1); n = stage.show(pictures('Four', 4)); await pass(200);
+  assert.deepEqual(begins(), { id: MY, picture: 1 });
+  await say('shown', { design: n });
+  n = stage.show(pictures('Five', 5)); ask(n, 1); ask(n, 3); await pass(200);
+  assert.deepEqual(begins(), { id: MY, picture: 3 });
+  await say('shown', { design: n });
+  // The next design has no part in it.
+  n = stage.show(pictures('Five', 5)); await pass(200); await say('shown', { design: n });
+  assert.equal(begins(), undefined);
+  // Asked for once its design is there.
+  ask(n, 2); await pass(50);
+  assert.deepEqual([last().design, last().picture], [n, 2]);
+});
+
+test('... what isn\'t the number of one of its pictures doesn\'t go out', async t => {
+  const { stage, frames, first, say, pass, last } = looping(t), designs = () => frames.at(-1).got.filter(m => m.type === 'design');
+  await first();
+  for (const [picture, design] of [...[-1, 5, 1.5, NaN, Infinity, '1', '', null, true, {}, [1]].map(picture => [picture, pictures('Five', 5)]), [0, { name: 'None', plays: [{ id: MY }] }], [2, { name: 'Another', plays: [{ id: OTHER, steps: [1, 2, 3] }] }]]) {
+    const n = stage.show(design); stage.loop(MY, { design: n, picture }); await pass(200);
+    assert.equal(designs().at(-1).design, n);
+    assert.equal('begins' in designs().at(-1), false, String(picture));
+    await say('shown', { design: n });
+    if (design.plays[0].id === MY) assert.deepEqual([last().design, 'picture' in last()], [n, false], String(picture));
+  }
+});
+
+test('... a frame that is loaded again gets its last good design without it, and then the picture', async t => {
+  const { stage, frames, first, say, pass, goes, last } = looping(t);
+  await first();
+  const n = stage.show(pictures('Five', 5)); stage.loop(MY, { design: n }); await pass(200); await say('shown', { design: n }); await goes(MY);
+  await say('again');
+  stage.loop(MY, { design: n, picture: 3 });
+  await say('ready'); await pass(200);
+  assert.equal(frames.at(-1).got.find(m => m.type === 'design').begins, undefined);
+  await say('shown', { design: n }); await pass(50);
+  assert.deepEqual([last().id, last().picture], [MY, 3]);
+});
+
+test('... which picture of it is on is passed on when it is another one, and none is once its frame is gone', async t => {
+  const { stage, first, say, pass, goes, lost, looks } = looping(t);
+  await first();
+  const n = stage.show(pictures('Five', 5)); stage.loop(MY, { design: n }); await pass(200); await say('shown', { design: n }); await goes(MY);
+  for (const look of [`${MY}-0`, `${MY}-0`, `${MY}-1`, null, null, `${MY}-12`]) await say('picture', { look });
+  assert.deepEqual(looks.splice(0), [`${MY}-0`, `${MY}-1`, null, `${MY}-12`]);
+  for (const look of ['my-1', MY, `${MY}-`, `${MY}-x`, `${MY}-1 `, 'crown', 5, {}, [`${MY}-1`], undefined, '__proto__']) await say('picture', { look });
+  assert.deepEqual(looks.splice(0), [null], 'what is no picture is none');
+  await say('picture', { look: `${MY}-2` });
+  await lost();
+  assert.deepEqual(looks.splice(0), [`${MY}-2`, null]);
+  await say('ready'); await say('shown', { design: n }); await say('picture', { look: `${MY}-2` });
+  stage.destroy();
+  assert.deepEqual(looks, [`${MY}-2`], 'closed, it says nothing');
+});
+
+test('... stopped, or in the way of a move, while its frame is loaded again: it is said that it is over', async t => {
+  for (const [reason, does] of [['stopped', ({ stage }) => stage.loop(null)], ['replaced', ({ stage }) => stage.play('hop')]]) await t.test(reason, async t => {
+    const box = looping(t), { stage, first, say, pass, ask, goes, having, loops, states } = box;
+    await first();
+    const n = stage.show(having('Second', MY));
+    ask(MY, n); await pass(200); await say('shown', { design: n }); await goes(MY);
+    await say('again'); await say('ready');
+    does(box);
+    await say('shown', { design: n }); await pass(200);
+    assert.deepEqual(states.filter(({ state }) => state === 'looping').map(({ key, reason }) => [key, reason]), [[MY, null], [null, reason]], 'once');
+    assert.ok(!loops().some(loop => loop.startsWith('1')), 'and it doesn\'t go on');
+  });
+});
+
+test('... during a rest it waits, and begins after it', async t => {
+  const { stage, first, say, pass, ask, loops, how, having } = looping(t);
+  await first();
+  stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
+  stage.rest(true); ask(MY, 2); await pass(400);
+  assert.deepEqual([loops(), how], [[], []]);
+  stage.rest(false); await pass(50);
+  assert.deepEqual(loops(), ['1 2']);
+});
+
+test('... a frame that is loaded again on another screen goes on with it, before anything newer', async t => {
+  const { stage, frames, first, say, pass, ask, loops, designs, goes, last, having } = looping(t);
+  await first();
+  stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
+  ask(MY, 2); await pass(50); await goes(MY);
+  await say('again');
+  assert.equal(frames.length, 2);
+  stage.show(having('Third', MY));
+  await say('ready'); await pass(200);
+  assert.deepEqual([designs(), loops()], [['Second'], []]);
+  await say('shown', { design: 2 });
+  assert.deepEqual([loops(), last().call], [['1 2'], 0]);
+  await pass(200);
+  assert.deepEqual(designs(), ['Second', 'Third']);
+  // One that was over by then isn't begun again.
+  await say('looping', { design: 3, key: null, reason: 'gone' }); await say('shown', { design: 3 });
+  await say('again'); await say('ready'); await say('shown', { design: 3 }); await pass(200);
+  assert.deepEqual(loops(), []);
+});
+
+test('... one that hangs is named once with its id, and isn\'t tried again by itself', async t => {
+  const { stage, said, first, say, pass, ask, loops, goes, lost, how, having } = looping(t);
+  await first();
+  stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
+  ask(MY, 2); await pass(50); await goes(MY);
+  said.length = 0;
+  await lost();
+  assert.deepEqual(said.filter(one => !one.startsWith('loading')), ['looping 2', 'stuck 2']);
+  await say('ready'); await say('shown', { design: 2 }); await pass(400);
+  assert.deepEqual([loops(), said.filter(one => one.startsWith('stuck'))], [[], ['stuck 2']], 'the design is back, without it');
+  // The same while its first picture is still awaited: whoever waits hears that it failed.
+  how.length = 0;
+  ask(MY, 2); await pass(50); await lost();
+  assert.deepEqual(how, ['failed']);
+  await say('ready'); await say('shown', { design: 2 }); await pass(200);
+  assert.deepEqual(loops(), []);
+});
+
+test('... what a frame says of it that can\'t be is taken for nothing, and closed there is no more of it', async t => {
+  const { stage, frames, first, say, pass, ask, loops, how, having } = looping(t);
+  await first();
+  stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
+  for (const key of ['hop', 5, {}, undefined]) await say('looping', { design: 2, key, reason: null });
+  await say('played', { call: 77, played: true, reason: null });
+  await say('again'); await say('ready'); await say('shown', { design: 2 }); await pass(200);
+  assert.deepEqual(loops(), [], 'none of these was one');
+  ask(MY, 2); await pass(50);
+  stage.destroy(); await pass(50);
+  ask(MY, 2); ask(null); await pass(50);
+  assert.deepEqual([how, frames.length], [['paused', 'paused', 'paused'], 2]);
 });
 
 test('closed while it tells of a failure, it says nothing after that', async t => {

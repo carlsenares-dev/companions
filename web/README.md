@@ -4,13 +4,13 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page loads only the script (117.0 kB gzip) and
-the files of those on screen (3.6–57.1 kB each, including shared parts; those shared parts load
-once). A visitor who reaches for the settings also gets the menu (59.0 kB gzip) and, opening
-them, every design, for the pictures and descriptions (239.2 kB gzip). On a page with two that
+build step on your side, no account, no cookies. A page loads only the script (117.1 kB gzip) and
+the files of those on screen (8.1–59.6 kB each, including shared parts; those shared parts load
+once). A visitor who reaches for the settings also gets the menu (66.0 kB gzip) and, opening
+them, every design, for the pictures and descriptions (249.1 kB gzip). On a page with two that
 fight, the fights come once a duel is due, which is after an hour or two (15.9 kB gzip, including
-shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.6 kB gzip).
-These sizes were measured with all 135 companions.
+shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.7 kB gzip).
+These sizes were measured with more than a hundred companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -149,7 +149,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
-| `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
+| `load(ids)` | Loads these companions ahead, so that they go on screen at once: each one's own file, up to eight of them. For more, or without `ids`, it loads the one file with every design. Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
 | `groups()` | The group names in the order the settings show them (Originals, Critters, Monsters, Objects, Holidays, Apps, Mascots, Classics, Mythology). |
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |
@@ -435,6 +435,16 @@ all. A visitor's choices stay in their own browser, and only once they change so
 `data-storage="mysite"` puts them under `mysite.` instead. Where site data is blocked (some
 private windows), the choices are kept in memory until the page closes. `Companions.reset()`
 removes them.
+
+## License
+
+The script is under the GNU Affero General Public License v3.0 only (AGPL-3.0-only), like all code here. A page that has it, a
+company's or a person's, passes it on to every visitor, so:
+
+- `companions.min.js` keeps its first line, which says whose it is and where the source is, and `LICENSES.txt` stays next to it.
+- Whoever changes it offers their visitors the source of the changed version, under the same license.
+
+The characters belong to their owners, whatever the license of the code: [NOTICE.md](../NOTICE.md) lists them and their terms.
 
 ## How they behave
 

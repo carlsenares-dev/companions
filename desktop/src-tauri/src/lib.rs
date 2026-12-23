@@ -186,6 +186,7 @@ pub fn run() {
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
+            panel::open_source,
             panel::show_me,
             #[cfg(target_os = "macos")]
             macos::accessibility::accessibility_state,

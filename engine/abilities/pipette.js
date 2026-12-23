@@ -3,7 +3,7 @@
 // The friend looks down at itself, and then at Painty, for quite a while. All right. The color goes back into the
 // dropper, one drop flies over onto the friend's head, and it runs down it again.
 //
-// With nobody about it tries the dropper on the best blue it knows, and holds it up to the light, very pleased. Then
+// With nobody about it tries the dropper on the best color it knows, and holds it up to the light, very pleased. Then
 // it notices where that came from.
 //
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has (its eyes, a
@@ -13,7 +13,7 @@ import { env, wait, animate, lerp, chance, easeInOut, rand, isCurrent } from '..
 import { clockNow } from '../clock.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { travelTo } from '../travel.js';
-import { mixHex } from '../color.js';
+import { lightness, mixHex } from '../color.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
@@ -71,7 +71,7 @@ const splash = (o, ink, now = clockNow()) => fx.burst(o.x, top(o), o.s, [ink(-3,
 // it and its brush stay as they are.
 const wearing = (me, ink) => {
   const { palette, main, paint } = me.design.body, limbs = ['arms', 'legs'];
-  const shade = Object.fromEntries((paint || [main]).map(k => [k, k === main ? 1 : limbs.includes(k) ? 0.6 : palette[k] === '#5CD0F7' ? 1.35 : 0.78]));
+  const shade = Object.fromEntries((paint || [main]).map(k => [k, k === main ? 1 : limbs.includes(k) ? 0.6 : lightness(palette[k]) > lightness(palette[main]) ? 1.35 : 0.78]));
   return dyed(me, (hex, tag, c, r, now) => { const f = shade[tag.slice(1)]; return f ? mixHex(ink(r, now), f) : hex.slice(0, 7); });
 };
 const paler = (me) => {
@@ -181,7 +181,7 @@ export async function borrowed([g, gF]) {
   }
 }
 
-// By itself: the best blue it knows.
+// By itself: the best color it knows.
 async function alone(g) {
   const me = g.me, p = me.pose, s = me.s, ink = colorOf(me);
   setShape(me, 'normal', 'front');
