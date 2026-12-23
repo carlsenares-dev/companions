@@ -19,7 +19,7 @@ import { hasRoom } from '../maker/room.js';
 import * as change from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { STRINGS } from '../ui/strings.js';
-import { anySource, anyWalker, drawing, marked, NONE } from './lib/drawn-sources.mjs';
+import { anySource, anyWalker, drawing, marked, NONE, unnamed } from './lib/drawn-sources.mjs';
 import { anySkin, coloredFor, crowded, filler, skinId } from './lib/made-skins.mjs';
 import { pretendHost, windowOn } from './lib/kept-window.mjs';
 
@@ -203,7 +203,7 @@ test('whatever is done to the drawing, its skins stay as they are, the very same
     assert.notEqual(next, source, what);
     assert.equal(next.skins, source.skins, what);
     const { skins, ...bare } = next, { skins: was, ...before } = source;
-    assert.deepEqual(bare, does(before), `${what}: the drawing is as it would be without them`);
+    assert.deepEqual(unnamed(bare), unnamed(does(before)), `${what}: the drawing is as it would be without them`);
   }
 });
 

@@ -144,7 +144,7 @@ export function withId(text, id) {
 //
 // Its skins have no files, they lie in its source. One that is deleted gets this one, which is deleted at once, so that it's among
 // what can be brought back (maker/skins-in-drawing.js). It has an id of its own, not the skin's. after: the skins that stood before it.
-// colors: those the companion had. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
+// colors: {}. Older versions wrote the companion's there, and read no such file without it. Nobody wears such a file, and readKept refuses it: "for" is none of ours.
 export const writeTaken = ({ for: whose, skin, after, colors }) => JSON.stringify({ format: 'companion-skin', version: 1, for: whose, skin: inOrder(skin), after, colors: inOrder(colors) });
 // Whether a text says that it's one, whatever else is in it.
 export function isTaken(text) {
@@ -476,10 +476,8 @@ function checkBody(body, plan) {
 //     grid and a finished one. The draft has its companion's id
 //   a skin, { "plan": "skin", "by": 1, "for": id of the companion, "id": of the skin, "skin": SKIN } (own-file.js), in
 //     which the skin has that id too. The draft has an id of its own, which no companion and no skin has
-//   an animation for one of ours, { "plan": "animation", "by": 1, "for", "id", "colors", "follows", "on", "play" }, the last four as in
-//     its file (own-file.js), with that id in "play". The draft has an id of its own here too
 // name null: it's called what the kept one is called. was: the mark of the kept one when the work on it began (markOf: of
-// the companion's source, or of the skin or the animation without its id and name), null for one that is still to come.
+// the companion's source, or of the skin without its id and name), null for one that is still to come.
 const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
 
 // How long a draft's text may be, in bytes as in the app (src-tauri/src/kept.rs), not in letters. (How many there may
@@ -493,7 +491,7 @@ export function writeDraft({ name = null, was = null, source }) {
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
-// { name, was, source }, for a skin with kind: 'skin', for an animation with kind: 'animation'. With locked: true it says more than this version knows (a newer
+// { name, was, source }, for a skin with kind: 'skin'. With locked: true it says more than this version knows (a newer
 // version wrote it, or something in it would be lost by writing it again): source is then what can still be shown of it,
 // or null, and nothing may write over the file or take it away.
 export function readDraft(text) {
@@ -505,8 +503,8 @@ export function readDraft(text) {
   if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
   if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
   if (!isObject(file.source)) return { problem: 'damaged' };
-  const { plan } = file.source, kind = Object.hasOwn(READ, plan ?? '') && { kind: plan };
-  const { name = null, was = null } = file, source = (kind ? READ[plan] : cleanSource)(file.source);
+  const isSkin = file.source.plan === 'skin', kind = isSkin && { kind: 'skin' };
+  const { name = null, was = null } = file, source = isSkin ? skinSource(file.source) : cleanSource(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
   return whole ? { ...kind, name, was, source } : { ...closed, ...kind, name: cleanName(name) || null, source };
@@ -521,24 +519,6 @@ function skinSource({ by, for: whose, id, skin }) {
 }
 // What a draft of this skin has for a source.
 export const skinWork = ({ for: whose, skin }) => ({ plan: 'skin', by: SKIN_WORK_BY, for: whose, id: skin.id, skin });
-// The same for an animation.
-const ANIMATION_WORK_BY = 1;
-function animationSource({ by, id, ...file }) {
-  const got = by === ANIMATION_WORK_BY && isMadeId(id) ? cleanAnimation(file) : null;
-  return got && got.play.id === id ? animationWork(got) : null;
-}
-export const animationWork = ({ for: whose, colors, follows, on, play }) => ({ plan: 'animation', by: ANIMATION_WORK_BY, for: whose, id: play.id, colors, follows, on, play });
-
-// What there are drafts of besides drawings, as `plan` in their source and `kind` in readDraft's answer say it. The files of such a thing
-// are called "companion-" and that.
-const READ = { skin: skinSource, animation: animationSource };
-export const WORKS = Object.keys(READ);
-// What such a source says of its thing, without the id and the name: another name isn't another one. Null for a drawing's.
-export function bareWork({ plan, skin, colors, follows, on, play }) {
-  if (!WORKS.includes(plan)) return null;
-  const { id, name, ...its } = plan === 'skin' ? skin : play;
-  return plan === 'skin' ? its : { colors, follows, on, play: its };
-}
 
 // A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
 // restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)

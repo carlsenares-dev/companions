@@ -1,17 +1,12 @@
 // Lays the animations a person drew into a companion's design, so the engine can play them (plays.js): each picture
 // becomes a look, with the engine's eyes back in it where they can be found, and with its colors as letters of the design.
 //
-//   layPlays(design, plays, { colors, follows, each })  → { design, left }
+//   layPlays(design, plays, { colors, follows })  → { design, left }
 //
 //   plays    clean ones (cleanPlay in own-file.js), only those that are to play, those that matter most first
 //   colors   letter -> "#rrggbb", of all letters in their pictures
 //   follows  letter -> the letter of the design it was drawn as, or the name of the limb (standing.js), for those that have
 //            one. Without that letter or limb in the design it counts for nothing
-//   each     id -> { colors, follows, notIn }, for animations with letters of their own (each from a file of its own): for
-//            that one these count, in the place of the two above.
-//            notIn: the skins of the design it rests in, by their keys (own-play.js). With this list, also an empty one, its
-//            pictures go into the looks of every skin that has some of its own, too, so it plays in all the others. Without
-//            the list it rests wherever a skin has looks of its own
 //   design   a new one, with "plays" and their looks as play-pictures.js tells it. The one given isn't changed. If that one
 //            has plays, those, their looks and the colors only they have go first, so laying the same in again gives the
 //            same. Without anything to lay in or to take out it is the one given
@@ -19,7 +14,7 @@
 //              kind   a walk for one that never walks (one that floats, or Corner), flying for one that doesn't float
 //              size   its pictures are wide in odd and the main drawing of that view in even, or the other way round;
 //                     flying they aren't as large as it; or it has no drawing for that view, or none at all (Clawd)
-//              empty  too little to see in a picture, also with its eyes shut and in each skin of its own it plays in
+//              empty  too little to see in a picture, also with its eyes shut and in each skin of its own
 //              room   too many of them, too many looks, letters or drawings, or too many squares in one frame; or there is
 //                     one with that id. Each is asked for beside those before it in the list that are in, so a smaller one
 //                     after it can still fit
@@ -44,7 +39,7 @@
 // have: there the same questions are asked of the pictures alone, and its own drawings count for nothing. But its looks
 // count, since there is one limit for all of a view: Medusa has 38 from the front, which leaves room for 10 pictures.
 //
-// Pure: nothing from the browser.
+// Pure: nothing from the browser. (Skins with drawings of their own don't get the pictures: there these don't play.)
 
 import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
@@ -59,19 +54,18 @@ import { buildCompanion, headOf } from './rig.js';
 import { lookFor } from './skins.js';
 import { eyePlaces, figureOf, withEyes } from './standing.js';
 
-export function layPlays(design, plays, { each = {}, ...shared } = {}) {
+export function layPlays(design, plays, { colors = {}, follows = {} } = {}) {
   if (design.body.kind !== 'art') return { design, left: plays.map(({ id }) => ({ id, why: 'size' })) };
   const base = withoutPlays(design), left = [];
   if (!plays.length) return { design: base, left };
-  const own = known(base), forAll = inLetters(own, shared), pictures = [], restsIn = ({ id }) => (Object.hasOwn(each, id) && each[id].notIn?.length ? { notIn: each[id].notIn } : null);
+  const own = known(base, colors, follows), pictures = [];
   let now = base;
   for (const play of plays) {
-    const { next, why, how } = layIn(now, play, Object.hasOwn(each, play.id) ? inLetters(own, each[play.id]) : forAll);
+    const { next, why, how } = layIn(now, play, own);
     if (why) left.push({ id: play.id, why }); else { now = next; pictures.push(...how); }
   }
   if (pictures.length) laid.set(now.body, { own, pictures });
-  // (Said last: the check knows no such field, since no file has it.)
-  return { design: now.plays?.some(restsIn) ? { ...now, plays: now.plays.map(play => ({ ...play, ...restsIn(play) })) } : now, left };
+  return { design: now, left };
 }
 const laid = new WeakMap();                                    // the body of a design from here -> howLaid
 export const howLaid = ({ body }) => laid.get(body) ?? null;
@@ -86,8 +80,7 @@ export function laidOver(base, { plays, body }) {
   return found.some(({ play }) => unseen(next, play, own)) || (made && !passes(next)) ? null : next;
 }
 
-// The design without its plays: their looks go, also in its skins, the letters that only those have, and what its skins have
-// painted on them.
+// The design without its plays: their looks go, the letters that only those have, and what its skins have painted on them.
 export function withoutPlays(design) {
   const [body, pictures] = takePictures(design.body);
   if (!design.plays?.length && !Object.keys({ ...pictures.front, ...pictures.side }).length) return design;
@@ -96,47 +89,34 @@ export function withoutPlays(design) {
   return { ...rest, body: { ...body, palette: Object.fromEntries(Object.entries(palette).filter(([ch]) => !PICTURE_LETTERS.includes(ch) || used.has(ch))) } };
 }
 function unpainted(skin) {
-  const all = Object.entries(skin.ink?.drawings ?? {}), left = all.filter(([key]) => !isPicture(key.slice(key.indexOf('.') + 1))), [body] = takePictures(skin.body), bare = body === skin.body ? skin : { ...skin, body };
-  return left.length < all.length ? { ...bare, ink: { ...skin.ink, drawings: Object.fromEntries(left) } } : bare;
+  const all = Object.entries(skin.ink?.drawings ?? {}), left = all.filter(([key]) => !isPicture(key.slice(key.indexOf('.') + 1)));
+  return left.length < all.length ? { ...skin, ink: { ...skin.ink, drawings: Object.fromEntries(left) } } : skin;
 }
 // (All characters of all it says. A letter found in a text only is one too many, which does no harm.)
 const lettersIn = design => new Set(JSON.stringify(design));
 
 // ---------- what is asked of the design again and again ----------
-// (Kept with the design: one of ours stays the same one while its animations come and go.)
-const bases = new WeakMap();
-function known(base) {
-  if (!bases.has(base)) bases.set(base, readBase(base));
-  return bases.get(base);
-}
-function readBase(base) {
-  const { body } = base, made = passes(base), used = lettersIn(base), views = new Map();
+function known(base, colors, follows) {
+  const { body } = base, made = passes(base), used = lettersIn(base), views = new Map(), seen = new Map();
   // Its letters and limbs with their colors. (A limb whose letter for pictures the drawing has itself has only its color.)
   const limbs = Object.fromEntries(Object.entries(limbColors(body)).filter(([name]) => !used.has(LIMB_LETTERS[name]))), named = { ...body.palette, ...limbs }, forLimbs = new Set(Object.keys(limbs).map(name => LIMB_LETTERS[name]));
+  const followed = ch => (Object.hasOwn(follows, ch) && Object.hasOwn(named, follows[ch]) ? follows[ch] : null);
   return {
-    base, body, made, named, forLimbs,
+    base, body, colors, made, followed, named, forLimbs,
     floats: floatsIn(base, made), walks: made ? !floatsIn(base, made) : walks(base),
     // The letters of the design by their colors, and those nothing in it uses.
     letters: byColor(base), free: [...PICTURE_LETTERS].filter(ch => !used.has(ch) && !forLimbs.has(ch)),
+    // What a letter of the pictures looks like in this design.
+    colorOf(ch) { if (!seen.has(ch)) seen.set(ch, solid(named[followed(ch)] ?? colors[ch])); return seen.get(ch); },
     // It at rest from there: the squares of its eyes, what is behind those the engine draws, by their squares, and what
     // the painted ones turn into and what the engine shuts its own with.
     standing(view) {
       if (!views.has(view)) {
         const figure = figureOf(base, view), eyes = figure?.parts.eyes.flat() || [];
-        views.set(view, { figure, eyes, near: new Map(), trunk: figure && trunkOf(figure, view === 'side' ? body.side : body), behind: eyes.some(q => q.engine) ? atRest(withEyes(base, view, []), view)?.squares ?? new Map() : null, lids: eyes.length ? lidsOf(body, figure, eyes) : [], eyelids: eyes.length ? eyelidsOf(base, view, figure, eyes) : [] });
+        views.set(view, { figure, eyes, looked: new Map(), trunk: figure && trunkOf(figure, view === 'side' ? body.side : body), behind: eyes.some(q => q.engine) ? atRest(withEyes(base, view, []), view)?.squares ?? new Map() : null, lids: eyes.length ? lidsOf(body, figure, eyes) : [], eyelids: eyes.length ? eyelidsOf(base, view, figure, eyes) : [] });
       }
       return views.get(view);
     },
-  };
-}
-// The same for animations with these letters, and for the pictures drawn in them where its body is in each (looked).
-function inLetters(own, { colors = {}, follows = {}, notIn }) {
-  const { named } = own, seen = new Map(), views = new Map(), followed = ch => (Object.hasOwn(follows, ch) && Object.hasOwn(named, follows[ch]) ? follows[ch] : null);
-  return {
-    ...own, colors, followed, notIn,
-    // What a letter of the pictures looks like in this design.
-    colorOf(ch) { if (!seen.has(ch)) seen.set(ch, solid(named[followed(ch)] ?? colors[ch])); return seen.get(ch); },
-    standing(view) { if (!views.has(view)) views.set(view, { ...own.standing(view), looked: new Map() }); return views.get(view); },
   };
 }
 // The letters its painted eyes are drawn as while they shut or look aside: { ch, from: the squares of the eyes that turn into
@@ -234,13 +214,10 @@ function layIn(now, { name, pictures, ...rest }, own) {
   const { figure } = own.standing(view), how = figure ? [...looks].map(([name, { art }]) => ({ view, name, corner: cornerOf(art, rest, figure), lies: lies.get(name), eyes: next === alive ? moved.get(name) : null })) : [];
   return { next, how };
 }
-function withLooks({ body, ...now }, play, looks, { palette = body.palette, inSkins = false } = {}) {
-  const side = play.view === 'side', more = Object.fromEntries(looks), withMore = body => { const variants = { ...(side ? body.side : body).variants, ...more }; return { ...body, ...(side ? { side: { ...body.side, variants } } : { variants }) }; };
-  // (The looks of a skin take the place of the design's: outfitOf in skins.js.)
-  const skins = inSkins && now.skins && Object.fromEntries(Object.entries(now.skins).map(([key, skin]) => [key, looksIn(skin, play) ? { ...skin, body: withMore(skin.body) } : skin]));
-  return { ...now, ...(skins && { skins }), plays: [...(now.plays || []), play], body: { ...withMore(body), palette } };
+function withLooks({ body, ...now }, play, looks, palette = body.palette) {
+  const side = play.view === 'side', variants = { ...(side ? body.side : body).variants, ...Object.fromEntries(looks) };
+  return { ...now, plays: [...(now.plays || []), play], body: { ...body, palette, ...(side ? { side: { ...body.side, variants } } : { variants }) } };
 }
-const looksIn = ({ body }, { view }) => (view === 'side' ? body?.side : body)?.variants;
 
 // Where a square of a picture lies when that stands as the companion does: its lowest row where the lowest square of it is.
 // (Flying it is drawn in place of the main drawing: there it lies as that does.)
@@ -396,7 +373,7 @@ function laidIn(now, play, looks, own, moved) {
     if ([...rows.flat(), ...Object.values(shut)].includes(undefined)) return null;
     out.set(name, { ...look, art: rows.map(row => row.join('')), ...(engine && { eyes }), ...(lids.length && { lids: shut }), ...(eyelids.some(Boolean) && { eyelids: eyelids.map(one => (one ? one.as + letterOn(one.ch) : '')) }) });
   }
-  return withLooks(now, play, out, { palette, inSkins: !!own.notIn });
+  return withLooks(now, play, out, palette);
 }
 
 // What lies where its eyes were found in a picture: { eyes: where the engine draws them, squares, lids, eyelids }. squares:
@@ -426,22 +403,17 @@ function cutOut(art, play, own, [dc, dr]) {
 //   face()              the letter most squares around the eyes have, where they have another color than at rest
 //   inInk(q)            { ch, color } of a square, or undefined where the picture has nothing
 function underEye({ standing, colorOf }, view, inPicture) {
-  const { figure, eyes, near: known } = standing(view), its = new Set(eyes.map(q => squareOf(q.c, q.r))), painted = new Set(eyes.filter(q => !q.engine).map(q => q.tag)), rest = [...figure.squares.values()].filter(q => !its.has(squareOf(q.c, q.r)));
+  const { figure, eyes } = standing(view), its = new Set(eyes.map(q => squareOf(q.c, q.r))), painted = new Set(eyes.filter(q => !q.engine).map(q => q.tag)), rest = [...figure.squares.values()].filter(q => !its.has(squareOf(q.c, q.r)));
   const near = around(eyes, eyes), inInk = q => { const ch = inPicture(q); return ch === '.' ? undefined : { ch, color: colorOf(ch) }; };
   // The color most squares around the eyes have at rest, and the letter most have in the picture.
   const face = most(near, q => figure.squares.get(squareOf(q.c, q.r)))?.color, ink = most(near, inInk), changed = !!ink && ink.color !== face;
-  // The squares at rest with that tag, those nearest to an eye first. (The same for every picture.)
-  const nearest = (from, tag) => {
-    const which = `${tag} ${from.map(q => squareOf(q.c, q.r))}`, far = q => Math.min(...from.map(eye => Math.hypot(q.c - eye.c, q.r - eye.r)));
-    if (!known.has(which)) known.set(which, rest.filter(q => q.tag === tag).map(q => ({ q, by: far(q) })).sort((a, b) => a.by - b.by).map(({ q }) => q));
-    return known.get(which);
-  };
   const others = new Set(rest.map(q => q.tag)), stays = ({ tag }) => painted.has(tag) || (!changed && !others.has(tag));
   return {
     behind(from, back) {
       if (!back) return '.';
       if (stays(back)) return back;
-      const same = nearest(from, back.tag).find(q => inPicture(q) !== '.'), now = same ? inInk(same) : ink;
+      const far = q => Math.min(...from.map(eye => Math.hypot(q.c - eye.c, q.r - eye.r))), same = rest.filter(q => q.tag === back.tag && inPicture(q) !== '.');
+      const now = same.length ? inInk(same.reduce((best, q) => (far(q) < far(best) ? q : best))) : ink;
       return now?.color === back.color ? back : now?.ch ?? '.';
     },
     face: () => (changed ? ink.ch : '.'),
@@ -494,14 +466,14 @@ function spendAll(found) {
   return true;
 }
 // Why that play can't be seen in it, in itself or in a skin of its own, or is too much to draw, or null.
-function unseen(design, play, { made, notIn = [] }) {
-  const [body, pictures] = takePictures(design.body), c = begin(made), one = { play, looks: Object.fromEntries(play.steps.map(([look]) => [look, pictures[play.view][look]])) };
+function unseen(design, play, { made }) {
+  const [body, pictures] = takePictures(design.body), c = begin(made), side = play.view === 'side', one = { play, looks: Object.fromEntries(play.steps.map(([look]) => [look, pictures[play.view][look]])) };
   c.colors = colorsOf(body);
   c.free = true;                       // (how much there is to read of it all is asked once, at the end)
   const everywhere = squaresIn => [null, ...Object.keys(design.skins || {})].every(key => {
-    // (It doesn't play in one it rests in, nor where a skin has looks of its own without the pictures.)
-    const skin = key ? design.skins[key] : {}, looks = looksIn(skin, play), look = key ? lookFor(design, key) : lookFor(design), worn = look.design || design;
-    return notIn.includes(key) || (!!looks && !Object.hasOwn(looks, play.steps[0][0])) || drawn(squaresIn(worn, skin), staysSeen(worn.body, look), worn.body, c)(one);
+    // (A skin with looks of its own doesn't have the pictures: there it doesn't play.)
+    const skin = key ? design.skins[key] : {}, look = key ? lookFor(design, key) : lookFor(design), worn = look.design || design;
+    return !!(side ? skin.body?.side : skin.body)?.variants || drawn(squaresIn(worn, skin), staysSeen(worn.body, look), worn.body, c)(one);
   });
   if (!everywhere(() => () => 0)) return 'empty';
   return everywhere(({ body: figure, items }, { extra }) => countSquares(figure, { base: body, shapes: design.shapes, extra, items }, c).picture) ? null : 'room';

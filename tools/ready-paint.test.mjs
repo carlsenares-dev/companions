@@ -1,4 +1,4 @@
-// The paint of a skin in animations that somebody began with a ready one (engine/beginnings.js): there it is known which square is which, and
+// The paint of a skin in animations that somebody began with a ready one (maker/beginnings.js): there it is known which square is which, and
 // not guessed from the colors (engine/play-paint.js).
 //   node --test tools/ready-paint.test.mjs
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
@@ -16,7 +16,7 @@ import { shapeIn } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
-import { begin, beginnings, readyPictures } from '../engine/beginnings.js';
+import { begin, beginnings, readyPictures } from '../maker/beginnings.js';
 import { openColoring } from '../maker/coloring.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { build } from '../maker/plans/free.js';

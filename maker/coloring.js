@@ -8,7 +8,9 @@
 //   shown.skins[id] = coloring.worn();                        // for the preview, a copy of the design
 //   const skin = coloring.result();                           // for the file (writeSkin in engine/own-file.js)
 //
-// design: one of ours or a made companion's, checked; it's never changed. What is colored is one of three:
+// design: one of ours or a made companion's, checked; it's never changed. A made one's brings the names of its colors ("names" of its
+// source, engine/made-source.js), and a skin notes those of the letters it knows ("of"): so it says for good which thing each of its
+// colors is for. What is colored is one of three:
 //   skin        one that is kept, as cleanOwnSkin (engine/own-file.js) gives it. Its id and its name stay.
 //   from        the key of one of the companion's skins to start from. One with only colors gives its colors, as if they
 //               had been chosen, and moving says that its effect stays behind. One with more (drawings, things, a hat,
@@ -87,6 +89,7 @@ import { lightness, ramp } from '../engine/color.js';
 import { PAINT_LETTERS, isLetter } from '../engine/design-check.js';
 import { cleanName } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
+import { namesOf } from '../engine/own-file.js';
 import { areAlike, behindOf, drawingsOf, fitSkin, followersIn, foundIn, groupsOf, idleOf, limbsOf, mainOf, nameOf, plainOf, stepsOf, withNewNames } from '../engine/own-skin.js';
 import { SKINS, lookFor } from '../engine/skins.js';
 import { createHistory } from './source.js';
@@ -444,9 +447,9 @@ export function openColoring(design, { skin, from, id, name } = {}) {
   // in it all the same, or it would be gone from the file.)
   function wornIn(state, shown, propped) {
     const grids = new Map([...shown].map(([key, { ink }]) => [key, propped.get(key) ?? ink])), { inks, lettered } = asWritten([...grids.values()], state.inks);
+    const palette = Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))), of = namesOf(design.names, key => Object.hasOwn(palette, key));
     const whole = { ...about, name: state.name,
-      palette: Object.fromEntries(Object.entries(it.ours).filter(([key]) => key.length > 1 || it.drawn.has(key) || Object.hasOwn(state.colors, key))),
-      colors: { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
+      palette, ...(of && { of }), colors: { ...state.colors }, inks, drawings: Object.fromEntries([...grids].map(([key, ink]) => [key, { on: it.today.get(key), ...(ink ? { ink: lettered(ink) } : { plain: true }) }])) };
     return { whole, worn: fitSkin(whole, design).skin, lettered };
   }
   function resultOf(state) {

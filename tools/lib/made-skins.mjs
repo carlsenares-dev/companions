@@ -10,6 +10,8 @@ import { cleanSource, PAINT_LETTERS } from '../../maker/source.js';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
 export const skinId = n => `my-${String(n).padStart(12, '0')}`;
+// A design with the names of its source's colors, as a skin of a made companion is colored on it (`bare` in maker/skins-in-drawing.js).
+export const withNames = (design, { names }) => (names ? { ...design, names } : design);
 const COLORS = { B: '#3db4f5', D: '#1f78c2', K: '#1b2a40', W: '#ffffff', P: '#ff8fb0', G: '#4caf50', L: '#8b5a2b', A: '#aa3355' };
 const byChance = seed => {
   const random = randomFrom(seedOf(seed)), whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[Math.floor(random() * list.length)];
@@ -20,7 +22,7 @@ const byChance = seed => {
 export function coloredFor(source, n, { id = skinId(n), name = `Skin ${n}`, share = 0.5 } = {}) {
   const { design } = build(source, { name: 'Pebble' }), { whole, one, chance, color } = byChance(`skin ${n}`);
   if (!design) return null;
-  const { skins, ...bare } = design, coloring = openColoring(bare, { id, name });
+  const { skins, ...bare } = design, coloring = openColoring(withNames(bare, source), { id, name });
   for (const { key, on } of coloring.drawings()) {
     if (key !== 'front' && chance(0.4)) continue;
     const [w, h] = [on[0].length, on.length], size = Math.max(1, Math.round(Math.max(w, h) * share));

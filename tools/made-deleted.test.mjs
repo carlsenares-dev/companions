@@ -9,7 +9,7 @@ import { file, menuOn, words } from './lib/menu-on.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { pretendRuntime } from './lib/pretend-runtime.mjs';
-import { animationWork, bytesIn, MAX_FILE, readDraft, skinWork, writeDraft, writeMade } from '../engine/made-file.js';
+import { bytesIn, MAX_FILE, readDraft, skinWork, writeDraft, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createMade } from '../maker/companions.js';
@@ -97,7 +97,7 @@ test('a companion and its unfinished drawing are one row; one without a companio
   const { rows } = await made.deleted(), others = rows.filter(({ kind }) => kind);
   assert.deepEqual((await listed(page)).filter(([id]) => !others.some(one => one.id === id)).sort(), [[A, true, 'Nova', true, true], [B, false, 'Kim', false, true], [C, false, 'Nova', false, true]]);
   assert.deepEqual(others.map(({ id, kind, name, design, draft, for: whose, source }) => [id, kind, name, design, draft, whose, source]).sort(), [
-    ['my-0000000000an', 'companion-animation', 'Wing dance', null, null, 'nessie', animationWork({ ...ANIMATION, play: { ...ANIMATION.play, id: 'my-0000000000an' } })],
+    ['my-0000000000an', 'companion-animation', 'Wing dance', null, null, 'nessie', null],
     ['my-0000000000sk', 'companion-skin', 'Sunset', null, null, 'ghost', skinWork({ for: 'ghost', skin })]]);
   // They come back by their numbers: only what that deletion took.
   for (const { id, rev } of others) assert.equal((await quietly(() => made.restoreDeleted({ ...others.find(one => one.id === id), rev: rev - 1 }))).refused.code, 'gone');

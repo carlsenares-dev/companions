@@ -9,7 +9,6 @@
 //
 // seen(about, pose) → { figure, colors }, see skin-work.js.
 import { oneStop } from '../../ui/dom.js';
-import { whenLost } from '../../ui/lost.js';
 import { button, h } from './kit.js';
 
 const TURN = 260, WIDE = 64;                                   // ms a picture of a pose that moves stays; how wide one may be, in CSS pixels
@@ -44,7 +43,6 @@ export function createStrip(parent, { t, seen, on }) {
     squares.forEach(({ c, r }, n) => { pen.fillStyle = colors[n]; pen.fillRect(c * k, r * k, k, k); });
   }
   const drawAll = () => { if (now) for (const card of cards.values()) if (card.isSeen) draw(card); };
-  const unheard = whenLost(() => { for (const card of cards.values()) card.done = null; drawAll(); });
   function go() {
     if (timer || still.matches || ![...cards.values()].some(card => card.isSeen && card.pictures.length > 1)) return;
     timer = setTimeout(() => {
@@ -91,6 +89,6 @@ export function createStrip(parent, { t, seen, on }) {
       if (isFirst) oneStop(row);
       drawAll(); go();
     },
-    destroy() { clearTimeout(timer); timer = -1; unheard(); watch.disconnect(); },
+    destroy() { clearTimeout(timer); timer = -1; watch.disconnect(); },
   };
 }
