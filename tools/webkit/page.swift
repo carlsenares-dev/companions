@@ -7,6 +7,8 @@
 // 2 s, and all of them in a line at the end, with that process and what it uses.
 // The page can use a real mouse, which only this window has (nothing on the screen moves):
 //   await webkit.messageHandlers.mouse.postMessage({ type: 'down' | 'move' | 'up', x, y })     CSS pixels; move: held down
+// and see what happens when the process that draws is gone:
+//   await webkit.messageHandlers.drawing.postMessage('end')
 import AppKit
 import WebKit
 
@@ -50,6 +52,16 @@ final class Mouse: NSObject, WKScriptMessageHandlerWithReply {
   }
 }
 settings.userContentController.addScriptMessageHandler(Mouse(), contentWorld: .page, name: "mouse")
+// Ends the process that draws this page's canvases (this program's own), as the system does when it needs the memory.
+final class Drawing: NSObject, WKScriptMessageHandlerWithReply {
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    let name = "_gpuProcessIdentifier"
+    guard let view = message.webView, view.responds(to: NSSelectorFromString(name)), let pid = view.value(forKey: name) as? Int32, pid > 0 else { replyHandler(nil, "no process that draws"); return }
+    kill(pid, SIGKILL)
+    replyHandler(nil, nil)
+  }
+}
+settings.userContentController.addScriptMessageHandler(Drawing(), contentWorld: .page, name: "drawing")
 // ---------- reading canvases back ----------
 let countsReads = """
   (() => {

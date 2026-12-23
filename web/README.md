@@ -10,7 +10,7 @@ once). A visitor who reaches for the settings also gets the menu (59.0 kB gzip) 
 them, every design, for the pictures and descriptions (239.2 kB gzip). On a page with two that
 fight, the fights come once a duel is due, which is after an hour or two (15.9 kB gzip, including
 shared parts), and a visitor who chose which parts of a companion take a color gets the code for that (3.6 kB gzip).
-These sizes were measured with all 135 companions.
+These sizes were measured with more than a hundred companions.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
 
@@ -149,7 +149,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
-| `load(ids)` | Loads these companions' designs (every one without `ids`; one file, once). Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
+| `load(ids)` | Loads these companions ahead, so that they go on screen at once: each one's own file, up to eight of them. For more, or without `ids`, it loads the one file with every design. Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
 | `groups()` | The group names in the order the settings show them (Originals, Critters, Monsters, Objects, Holidays, Apps, Mascots, Classics, Mythology). |
 | `skins(id)` | Its skins: `[{ key, label, own, moving, swatch }]`. `swatch` is a CSS background for a round chip. |
 | `outfits(id)` | What it can wear, by slot: `{ head: [{ key, label }], body: [...] }`, only the slots it has. |

@@ -8,6 +8,8 @@ import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/co
 import { settingsOf } from '../engine/settings.js';
 import { broughtClothes } from '../engine/outfits.js';
 import { hangStill } from './draw-portrait.js';
+import { keeps } from '../engine/lost.js';
+import { glance, missed, whenLost } from './lost.js';
 
 // Designs in a look and outfit, each drawn still at one art pixel and cropped to what was drawn:
 // [{ canvas, w, h, x, y }] for a list of [design, look, outfit, parachute, view, instead]. With a parachute ({ color,
@@ -21,7 +23,10 @@ import { hangStill } from './draw-portrait.js';
 // process that draws. For each picture alone that was most of the time a companion's page took to open. So
 // those that are missing are put side by side (AT_ONCE at most: a canvas can only be so wide) and read
 // together. (A canvas with `willReadFrequently` is quicker to read, but smooths turned parts another way.)
+// What couldn't be read (pixelsOf) is an empty picture with `missed`. It isn't kept, so it's drawn anew when it's wanted again.
+// Nor is any of them when what was drawn is lost (lost.js).
 const kept = new Map(), numbers = new WeakMap();
+keeps(() => kept.clear());
 const KEEP = 600, AT_ONCE = 40, BARE = { head: 'none', body: 'none' };
 let designs = 0;
 export function sprites(list) {
@@ -33,33 +38,56 @@ export function sprites(list) {
       key: `${numbers.get(design)}|${look.id}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}|${view}`,
       W: (art?.[0].length ?? 12) + 60, H: (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60 };   // room for hats, wings and tails
   });
-  const missing = wanted.filter(({ ready, key }) => !ready && !kept.has(key));
-  for (let i = 0; i < missing.length; i += AT_ONCE) drawTogether(missing.slice(i, i + AT_ONCE));
-  const all = wanted.map(({ ready, key }) => ready ?? kept.get(key));
+  for (let tries = 2, isRead = false; tries && !isRead; tries--) {
+    glance();
+    const missing = wanted.filter(({ ready, key }) => !ready && !kept.has(key));
+    isRead = true;
+    for (let i = 0; i < missing.length && isRead; i += AT_ONCE) isRead = drawTogether(missing.slice(i, i + AT_ONCE));
+  }
+  const all = wanted.map(({ ready, key }) => ready ?? kept.get(key) ?? { canvas: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), w: 1, h: 1, x: 0, y: 0, missed: true });
   for (const key of kept.keys()) { if (kept.size <= KEEP) break; kept.delete(key); }
   return all;
 }
 export const sprite = (...one) => sprites([one])[0];
 
+// The pixels of what paint(ctx) draws on a canvas of w by h, row by row, or null when they can't be had: the process that
+// draws is gone or too busy to answer (WebKit gives an error or nothing but empty pixels). A square under the picture, in a
+// row of its own, tells whether anything came back: a picture can be empty.
+export function pixelsOf(w, h, paint, how) {
+  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', how);
+  sheet.width = w; sheet.height = h + 1;
+  paint(ctx);
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, h, 1, 1);
+  try {
+    const { data } = ctx.getImageData(0, 0, w, h + 1);
+    if (data[w * h * 4 + 3]) return data;
+  } catch (error) { console.warn(error); }
+  missed();
+  return null;
+}
+
 // Where it stands in a canvas of W by H.
 const middle = W => Math.round(W / 2), feet = H => H - 20;
-// Each is drawn into a canvas of its own (W by H); all of them are read from one sheet.
+// Each is drawn into a canvas of its own (W by H); all of them are read from one sheet. false: that couldn't be read.
 function drawTogether(missing) {
-  const sheet = document.createElement('canvas'), width = sheet.width = missing.reduce((sum, { W }) => sum + W, 0);
-  const height = sheet.height = Math.max(...missing.map(({ H }) => H)), all = sheet.getContext('2d');
-  let end = 0;
-  const drawn = missing.map(one => {
-    const left = end;
-    let work;
-    try { work = draw(one); } catch (error) {                // (one that can't be drawn stays empty, and the others are there)
-      console.error(error);
-      work = one.instead?.().canvas ?? Object.assign(document.createElement('canvas'), { width: one.W, height: one.H });
-    }
-    all.drawImage(work, left, 0);
-    end += one.W;
-    return { ...one, work, left };
+  const width = missing.reduce((sum, { W }) => sum + W, 0), height = Math.max(...missing.map(({ H }) => H));
+  let drawn;
+  const px = pixelsOf(width, height, all => {
+    let end = 0;
+    drawn = missing.map(one => {
+      const left = end;
+      let work;
+      try { work = draw(one); } catch (error) {              // (one that can't be drawn stays empty, and the others are there)
+        console.error(error);
+        work = one.instead?.().canvas ?? Object.assign(document.createElement('canvas'), { width: one.W, height: one.H });
+      }
+      all.drawImage(work, left, 0);
+      end += one.W;
+      return { ...one, work, left };
+    });
   });
-  const px = all.getImageData(0, 0, width, height).data;
+  if (!px) return false;
   for (const { key, work, left, W, H } of drawn) {
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -71,6 +99,7 @@ function drawTogether(missing) {
     if (x1 >= 0) out.getContext('2d').drawImage(work, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
     kept.set(key, { canvas: out, w: out.width, h: out.height, x: x0 - middle(W), y: y0 - feet(H) });
   }
+  return true;
 }
 function draw({ design, look, outfit, parachute, view, W, H }) {
   const work = document.createElement('canvas');
@@ -116,27 +145,32 @@ export function picture(sp, k, cls = 'spr') {
 
 // A picture that is drawn when it comes into view: an empty canvas of the right size until then. Those that come into
 // view together are drawn together. what: one for `sprites`, or a function that gives it by then, when it takes some
-// work to know it (a companion somebody still colors has to be built first: drawing.js).
+// work to know it (a companion somebody still colors has to be built first: drawing.js). When what was drawn is lost, those
+// in view are painted again, the others when they come into view: whoever made them keeps the canvas. So is one that couldn't be read.
 let watcher = null;
-const pending = new WeakMap();               // canvas -> what to draw into it
+const wants = new WeakMap(), all = new Set(), gone = new FinalizationRegistry(ref => all.delete(ref));   // canvas -> what to draw into it; a WeakRef to each
 export function lazyPicture(what, size) {
   const canvas = document.createElement('canvas');
   canvas.width = size.w; canvas.height = size.h;
   canvas.className = 'spr';
   canvas.setAttribute('aria-hidden', 'true');
   if (typeof IntersectionObserver !== 'function') { paintInto(canvas, sprites([known(what)])[0]); return canvas; }
-  watcher ??= new IntersectionObserver(entries => {
-    const seen = entries.filter(entry => entry.isIntersecting && pending.has(entry.target)).map(entry => entry.target);
-    const drawn = sprites(seen.map(canvas => known(pending.get(canvas))));
-    seen.forEach((canvas, i) => {
-      watcher.unobserve(canvas);
-      pending.delete(canvas);
-      paintInto(canvas, drawn[i]);
-    });
-  }, { rootMargin: '200px' });
-  pending.set(canvas, what);
+  if (!watcher) {
+    watcher = new IntersectionObserver(entries => paintSeen(entries.filter(entry => entry.isIntersecting).map(entry => entry.target)), { rootMargin: '200px' });
+    whenLost(() => { for (const ref of all) { const one = ref.deref(); if (one) { watcher.unobserve(one); watcher.observe(one); } } });   // (it's told anew where they are)
+  }
+  const ref = new WeakRef(canvas);
+  wants.set(canvas, what); all.add(ref); gone.register(canvas, ref);
   watcher.observe(canvas);
   return canvas;
+}
+function paintSeen(canvases) {
+  const drawn = sprites(canvases.map(canvas => known(wants.get(canvas))));
+  canvases.forEach((canvas, i) => {
+    if (drawn[i].missed) return;
+    watcher.unobserve(canvas);
+    paintInto(canvas, drawn[i]);
+  });
 }
 function known(what) {
   if (typeof what !== 'function') return what;
@@ -154,8 +188,8 @@ export const smallPicture = (me, size) => lazyPicture([me.design, me.look, setti
 function paintInto(canvas, sp) {
   const k = fitScale([sp], canvas.width, canvas.height, 3);
   const ctx = canvas.getContext('2d');
+  canvas.width = canvas.width;                               // (empties it, and what is set on it is really set: lost.js)
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const w = sp.w * k, h = sp.h * k;
   ctx.drawImage(sp.canvas, Math.round((canvas.width - w) / 2), canvas.height - h, w, h);
 }
@@ -166,9 +200,10 @@ function paintInto(canvas, sp) {
 const colors = new WeakMap();
 export function mainColor(sp) {
   if (colors.has(sp)) return colors.get(sp);
-  const px = sp.canvas.getContext('2d').getImageData(0, 0, sp.w, sp.h).data;
+  const px = pixelsOf(sp.w, sp.h, ctx => ctx.drawImage(sp.canvas, 0, 0));
+  if (!px) return null;
   const count = new Map(), hues = new Map();
-  for (let i = 0; i < px.length; i += 4) {
+  for (let i = 0; i < sp.w * sp.h * 4; i += 4) {
     if (px[i + 3] < 200) continue;
     const [hue, light, sat] = hsl(px[i], px[i + 1], px[i + 2]);
     if (light < 0.18 || light > 0.9 || sat < 0.3) continue;

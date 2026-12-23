@@ -1,0 +1,212 @@
+// The editor in which somebody makes an animation of a companion, picture by picture: they click "Hop", their companion hops
+// beside the grid at once, and whatever they change in one of its pictures, it hops that way. It stands in an element or a
+// ShadowRoot, is made once and keeps itself up to date.
+//
+//   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, on, others, as, name, id, floats,
+//                                           check, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
+//   editor.now()              { out, name }, with everything that is on the grid. out: null as long as there is none to keep
+//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js
+//
+// design to floats: what play-work.js takes, and what it says about them. Only the design has to be there: then it's a new one,
+// and somebody chooses first how it begins.
+// check(design): the check the preview and "Use it" go through (../stage-check.js).
+// atHand: () => [{ name, colors }], whose colors are at hand in the chooser. clipboard: what is copied, as in editor.js.
+// onChange(out, name, why): after every step, once it's worked out what comes of it: strokes made quickly one after the other
+//     are told once, and nothing is ever left untold before now(), "Use it", onBack, destroy(), or when the page is hidden or
+//     left. out: { play, colors, follows, on }, see play-work.js, or null while there is nothing to keep, and why says
+//     which: a `problem` of play-work.js. "none" is one nobody has begun. With any other the one that was kept before stays, and
+//     the bar says that this isn't. What a promise it gives means is in editor.js.
+// onDone({ ...out, name }): "Use it".     onBack(): the way out.
+// Where an animation is kept, and what else the companion does at that moment, is the host's.
+//
+// The screen is screen.js, the same for every editor; play-work.js has the pictures and every action. Here is what is seen of
+// that: the page it begins on (play-start.js), the grid with the picture before showing through, the line over it, the row of
+// pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell.
+import { textsWith, button, colorName, h, redraw } from './kit.js';
+import { roundOf } from '../../engine/play-pictures.js';
+import { createRow, placeOf } from './picture-row.js';
+import { createPlayCard } from './play-card.js';
+import { createPlayStart } from './play-start.js';
+import { createPlayWork } from './play-work.js';
+import { createScreen } from './screen.js';
+import { createTelling } from './telling.js';
+
+const TOOLS = { pencil: 'B', eraser: 'E', fill: 'G', picker: 'I', select: 'S' }, PAINTS = ['pencil', 'eraser', 'fill'];
+const HEAVY = 40, CALM = 350, AGAIN = 120, SOME = 8;           // ms what comes of a step may take to be worked out right after it; else it waits for such a pause; looks again so soon while a pointer is held; and looks through other pictures for so long at a time
+// What has another name here than where somebody makes a companion.
+const HERE = { nameIt: 'play.title', thisDrawing: 'play.colors', changeHow: 'play.changeHow', tipOf: 'skin.tipOf', selectHow: 'play.selectHow', tooMany: 'play.tooMany', tooManyPasted: 'play.tooManyPasted', most: 'play.widest' };
+
+export function createPlayEditor(root, { design, check, atHand = () => [], clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce, ...given } = {}) {
+  const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
+  const work = createPlayWork({ design, ...given }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release(), clipboard });
+  const screen = createScreen(root, { t, nonce, check, others: atHand, onBack() { telling.now(); onBack(); }, tools: TOOLS,
+    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ ...work.result(about).out, name: about.name }); },
+    design: about => work.result(about).design, reason: about => wrong(work.result(about)), knows: work.known, show,
+    draw, line, beside: words, describe, locked: () => (work.state().begins ? t('play.no.none') : null), mirrors: () => work.state().mirrors, hat: work.hat, plays,
+    grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), hold: id => work.hold(id), away: id => work.away(id) },
+    holds(on) { if (on) roomy = null; }, escape, keys });
+  const telling = createTelling(about => {
+    const { out, problem } = work.result(about), answer = onChange(out, about.name, problem);
+    return problem && problem !== 'none' ? Promise.resolve(answer).then(() => false) : answer;
+  });
+  let gone = false, roomy = null;                              // roomy: the tool there was when somebody began to make the pictures larger; that ends with another tool, and with a stroke
+
+  // ---------- showing it ----------
+  // After the next frame, when no pointer is held. What comes of a step can take a third of a second to work out, with many
+  // large pictures: then it waits until somebody pauses, so that no stroke ever waits for it.
+  let took = 0, waits = 0;
+  function show(about) {
+    clearTimeout(waits); waits = 0;
+    if (took > HEAVY && !work.known(about)) waits = setTimeout(late, CALM, about); else build(about);
+  }
+  function late(about) {
+    waits = 0;
+    if (gone || about !== (work.trial() ?? work.now())) return;   // (a newer one is on its way)
+    if (parts.grid.busy()) { waits = setTimeout(late, AGAIN, about); return; }
+    build(about); screen.changed();
+  }
+  function build(about) {
+    const from = performance.now(), isNew = !work.known(about), { design: next, problem } = work.result(about);
+    if (isNew) took = performance.now() - from;
+    if (about === work.now()) {
+      telling.now();
+      if (work.now() !== about || gone) return;                // (whoever was told did something)
+      findElsewhere();
+    }
+    if (problem === 'none') { parts.preview.empty(t('play.no.none')); return; }
+    if (!next) { parts.preview.hold(wrong({ problem, at: work.result(about).at })); return; }
+    parts.preview.show(next, about);
+    parts.preview.loop(work.id, about, { picture: justColored(about) });
+    seen = about.pictures; played = next.plays.find(({ id }) => id === work.id);
+  }
+  // The picture on the grid, if that is what is different now: the animation goes on there, so whoever colors sees it at once.
+  let seen = [], played = null;                                // the pictures that were shown last, and the animation as it is in that design
+  function justColored({ pictures }) {
+    const { open } = work.state(), now = pictures[open], was = seen.find(({ key }) => key === now?.key);
+    return was && was.art !== now.art ? open : undefined;
+  }
+  // While it plays the row shows which picture is on. (It's one of those that were shown last. What comes of a newer step may still
+  // be waiting for a pause, and nobody asks for it here.)
+  let at = -1;
+  function plays(look) {
+    const order = look && played ? roundOf(played) : [];
+    at = placeOf(look, played?.steps.map(([one]) => one) ?? [], order, at);
+    const on = seen[order[at]], i = on ? (work.trial() ?? work.now()).pictures.findIndex(({ key }) => key === on.key) : -1;
+    parts.row.mark(i < 0 ? null : i);
+  }
+  // Why there is nothing to use, in words, or null.
+  const numbers = at => at.map(i => i + 1).join(', ');
+  const wrong = ({ problem, at }) => (!problem ? null : problem === 'wrong' ? t('play.fault') : t(`play.no.${problem}`, { n: at.length, at: numbers(at) }));
+
+  // ---------- the grid ----------
+  function draw() {
+    const picture = work.picture(), { tool, tip, color, mirror, open, mark } = work.state();
+    screen.element.classList.toggle('ed-to-begin', !picture);
+    if (!picture) return;
+    const { key, w, h: tall, art, colors, before, held } = picture, paints = PAINTS.includes(tool);
+    parts.grid.show({ key, art, colors, before, tools: true, label: t('play.grid', { w, h: tall, i: open + 1, n: work.now().pictures.length }) });
+    if (held) parts.grid.hold(held.squares, held.color);
+    parts.grid.pen({ color: tool === 'eraser' || !paints ? null : color, tip: !paints ? (tool === 'picker' ? 1 : 0) : tool === 'fill' ? 1 : tip, mirror: paints && mirror });
+    parts.grid.select(work.selected());
+    parts.grid.marks(work.marks().map(one => ({ ...one, label: t('mark.head'), name: t('row.head'), away: t('putBack') })), mark);
+  }
+  function describe([c, r]) { return t('at', { c: c + 1, r: r + 1, color: colorName(t, work.colorAt([c, r])) }); }
+
+  // ---------- the same in all pictures ----------
+  // How many more pictures have the place somebody just colored. It's looked for only once the stroke is shown, a little at a
+  // time, and stays there while they go on coloring this picture.
+  let elsewhere = null, looks = 0;                             // elsewhere: { run, n, all }
+  function findElsewhere() {
+    clearTimeout(looks);
+    if (gone || parts.grid.busy() || work.trial()) return;     // (once it's free again this is asked anew)
+    const was = elsewhere, next = work.elsewhere(SOME);
+    if (next === undefined) { looks = setTimeout(findElsewhere); return; }
+    elsewhere = next && { run: work.state().run, ...next };
+    if (elsewhere?.run !== was?.run || elsewhere?.n !== was?.n || elsewhere?.all !== was?.all) line();
+  }
+
+  // ---------- the line over the grid ----------
+  function line() {
+    if (work.state().begins) { begins(); return; }
+    const { tool, message, before, run } = work.state(); if (roomy !== tool) roomy = null;
+    const plain = (called, label, press, title) => button({ name: called, label, title, cls: 'ed-small', focus: `do:${called}`, press }), paste = work.canPaste() && plain('paste', t('paste'), pasted);
+    const larger = (where, text) => { const why = work.fits(where); return button({ name: 'plus', label: text, text, cls: 'btn ed-larger', focus: `more:${where}`, why: why && t(why === 'fly' ? 'play.flyRoom' : 'most', { n: 48 }), press: () => work.more(where) }); };
+    let choices;
+    if (message?.at === 'top') choices = h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars));
+    else if (roomy) choices = [larger('top', t('play.moreTop')), larger('sides', t('play.moreSides'))];
+    else if (tool === 'select') choices = work.selected() ? h('div', { class: 'ed-chosen' }, [plain('across', t('flipAcross'), () => work.flip('across')), plain('over', t('flipOver'), () => work.flip('down')), plain('copy', t('copy'), () => work.copy(), t('copyHow')), plain('cut', t('cutOut'), () => work.copy(true)), paste, plain('trash', t('empty'), work.empty)])
+      : [h('p', { class: 'ed-hint' }, t('selectHow')), paste];
+    else choices = screen.choices();
+    const offer = !roomy && message?.at !== 'top' && run && elsewhere?.run === run ? elsewhere : null, how = offer?.all ? 'play.inAll' : 'play.inMore', about = offer && { n: offer.all ? work.now().pictures.length : offer.n };
+    redraw(parts.top, choices, offer && button({ name: 'becomes', label: t(how, about), title: t('play.inAllHow'), text: [h('span', { class: 'ed-full' }, t(how, about)), h('span', { class: 'ed-brief' }, t(`${how}Short`, about))], cls: 'btn ed-offer', focus: 'do:everywhere', press: () => work.repeat() }), h('span', { class: 'ed-grow' }),
+      button({ name: 'behind', label: t('play.before'), title: t('play.beforeHow'), text: t('play.before'), cls: 'btn ed-short', focus: 'do:before', on: before, press: () => work.before(!work.state().before) }),
+      button({ name: 'size', label: t('play.more'), title: t('play.moreHow'), text: t('play.more'), cls: 'btn ed-short', focus: 'do:more', on: !!roomy, press: () => { roomy = roomy ? null : work.state().tool; work.no(); } }));
+    pictures();
+  }
+  function pasted() { work.paste(); parts.grid.focus(); }
+
+  // ---------- its pictures, and all that is one for all of them ----------
+  // How many more there is room for takes a moment to find out the first time: only once something is shown.
+  let room = null;
+  function pictures() {
+    const { message, as } = work.state(), about = work.now(), at = message?.at === 'row' ? message : null, forMoment = at?.key.startsWith('play.not.'), says = at && t(at.key, at.vars);
+    const row = work.row(), [{ pace }] = row.pictures;
+    parts.row.show(row, { room, says: forMoment ? null : says });
+    parts.card.show({ moments: work.moments(), as, alone: row.pictures.length < 2, pace: row.pictures.every(one => one.pace === pace) ? pace : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
+  }
+  function countRoom() { const next = work.now().pictures.length ? work.room() : null; if (next !== room) { room = next; pictures(); } }
+
+  // ---------- how it begins ----------
+  let start = null;
+  function begins() {
+    const { as, view, message } = work.state(), n = work.now().pictures.length;
+    const isNew = !start;
+    start ??= createPlayStart(screen.body, { t, name: design.name, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id) { work.begin(id); parts.grid.focus(); } } });
+    start.show({ ways: work.ways(), moments: work.moments(), as, view, views: work.views(), goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
+    if (isNew && parts) start.focus();
+  }
+
+  // ---------- what there is to say about it ----------
+  let said = null;
+  function words() {
+    if (start && !work.state().begins) { const had = start.hasKeyboard(); start.destroy(); start = null; if (had) parts.grid.focus(); }
+    const about = work.now();
+    if (work.state().begins || !work.known(about)) return;
+    const { problem, at, less, seconds, eyes, mirrored } = work.result(about);
+    const all = screen.fault() === about ? [t('play.fault')] : problem ? [wrong({ problem, at })] : [
+      seconds && t('play.seconds', { n: Math.round(seconds) }), less.includes('ms') && t('play.less.ms'), less.includes('times') && t('play.less.times'),
+      eyes && t(eyes.all ? 'play.stares' : 'play.staresIn', { n: eyes.at.length, at: numbers(eyes.at) }), mirrored && t('play.mirrored')].filter(Boolean);
+    if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
+    countRoom();
+  }
+
+  // ---------- keys ----------
+  // The innermost thing first.
+  function escape() {
+    const { message, mark, begins: isStart } = work.state();
+    if (isStart) { if (!work.now().pictures.length) return false; work.stay(); } else if (message) work.no(); else if (mark) work.hold(null); else if (work.selected()) work.unselect(); else if (roomy) { roomy = null; work.no(); } else return false;
+    return true;
+  }
+  function keys(e, key, command) {
+    if (work.state().begins) return !command && !e.altKey && key.length === 1 && key !== ' ';   // (there is no tool to take yet)
+    // Copying, in the editor's own clipboard. (Without anything to copy or to paste the keys are the browser's.)
+    if (command && !e.altKey && !e.shiftKey && (key === 'v' ? work.canPaste() : ['c', 'x'].includes(key) && work.selected())) { if (!e.repeat) { if (key === 'v') pasted(); else work.copy(key === 'x'); } return true; }
+    if (command || e.altKey) return false;
+    if (key === ',' || key === '.') { work.turn(key === ',' ? -1 : 1); return true; }
+    if (e.repeat || !['Delete', 'Backspace'].includes(e.key)) return false;
+    if (work.state().mark) work.away(); else if (work.selected()) work.empty(); else return false;
+    return true;
+  }
+
+  const parts = screen.begin(work);
+  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, time: ms => work.time(ms), back: work.thereAndBack, often: work.often, anew: () => work.anew() } }) });
+  screen.element.classList.add('ed-play');
+  screen.changed(); focus();
+
+  function focus() { if (start) start.focus(); else screen.focus(); }
+  return {
+    now() { work.settle(); const { out } = work.result(); telling.now(); return { out, name: work.now().name }; },
+    using: screen.using, kept: screen.kept, focus,
+    destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
+  };
+}

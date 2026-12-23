@@ -8,6 +8,7 @@ import { initWorld, discoverLedges, visibleOn, visibleUnder, surfaceBelow, FLOOR
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
 import { clickBoxes, takesClick } from '../engine/clickable.js';
 import * as fx from '../engine/particles.js';
+import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
@@ -59,7 +60,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const missed = new Map();                                  // id -> why it couldn't be loaded
     designs = await loadEach(designs, missed);
     const scheduler = createClock(clock), store = createStorage(storage), events = new Map(), busy = new Set(), fights = createFights(fightsFrom);
-    let destroyed = false, started = false, initializing = true, loopFrame = null;
+    let destroyed = false, started = false, initializing = true, loopFrame = null, looked = -Infinity;
     // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
     const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
@@ -613,6 +614,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       refreshWorld();
       resizeCanvas();
       watchFloor();
+      if (now > looked + 10000) { looked = now; look(); }
       weather.step(now);
       for (const me of [...cast]) {
         try {
@@ -630,6 +632,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       emit('hitRegions', hitRegions());
       emit('frame', now);
     }
+    // When the browser has lost its pictures (engine/lost.js): on a fresh canvas, as in WebKit this one goes on without its
+    // settings (smoothing, the color last used), and at once, as no next frame comes while everything is paused.
+    const drawAgain = () => { if (everStarted && !destroyed) { canvas.width = 0; resizeCanvas(); draw(clockNow()); } };
+    const showsNoMore = shows(drawAgain);
     const drawBehind = now => weather.draw('drawBehind', now);
     // The order they're drawn in: as they came, and the host's topCompanion in front of all.
     const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
@@ -802,7 +808,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && barred(id)) { emit('change', failedChange(id, failures.get(id).text)); return; }   // stays off, and says why again
       wanted.set(id, !!on);
       if (!on) asked = asked.filter(o => o !== id);
-      if (!on && kept.has(id)) { dropKept(id); if (!all[id]) return; }   // saved, but not here to take off
+      if (!on) {
+        const saved = kept.has(id);
+        dropKept(id);
+        if (!all[id] && (saved || known.has(id))) return;    // (not here to take off, or not yet: what comes stays off)
+      }
       if (on && known.has(id) && !withMoves.has(id)) {
         return ready([id]).then(() => { if (!destroyed && wanted.get(id) === true) updateOnScreen(companion(id), true); });
       }
@@ -1216,6 +1226,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function destroy() { return disposal ??= dispose(); }
     async function dispose() {
       stop(); destroyed = true; alive = false;
+      showsNoMore();
       showMe.dispose(); lang.reset();
       for (const me of Object.values(all)) { me.gen++; me.evil = null; }
       scheduler.flush();

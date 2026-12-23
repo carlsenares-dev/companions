@@ -40,6 +40,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
   work: { file: '/tools/webkit/menu-work.js', checks: 18 },
   colors: { file: '/tools/webkit/menu-colors.js', checks: 46 },
+  lost: { file: '/tools/webkit/menu-lost.js', checks: 5, page: `${PREVIEW}?lang=en` },
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: `${PREVIEW}?lang=en` },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 70, page: `${PREVIEW}?lang=en` },
   texts: { file: '/tools/webkit/menu-texts.js', checks: 48, page: SETTINGS, long: 1200000 },

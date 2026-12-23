@@ -34,6 +34,7 @@
 //   mirrors()                whether there are two halves to color at once here, or the switch for that isn't shown. (Missing: always)
 //   wears                    the key of a skin of the design that it wears in the preview. (Missing: its own colors)
 //   hat(on)                  the preview's hat was put on or taken off
+//   plays(look)              the look its own animation shows in the preview now, or null (may be left out)
 //   holds(on)                a press on the grid begins, or no pointer is held there any more (may be left out)
 //   escape()                 what Escape is for when nothing is open to be taken back: true when it did something
 //   keys(e, key, command)    a key of its own: true when it was one
@@ -78,7 +79,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
       down(place, grip, alt) { el.classList.add('ed-drawing'); holds(true); goOn(work.down(place, grip, alt)); }, move: places => goOn(work.move(places)), up: work.up, cancel: work.takeBack, leave: work.leave,
       free() { el.classList.remove('ed-drawing'); holds(false); plan(); },
       pick: work.pick, press: work.press, settle: work.end, locked: work.locked, ...its.grid } });
-    const preview = createPreview(beside, { t, check, wears: its.wears, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat } });
+    const preview = createPreview(beside, { t, check, wears: its.wears, dark: getComputedStyle(el).colorScheme.includes('dark'), on: { fault: about => { fault = about; words(); }, hat: its.hat, plays: its.plays } });
     parts = { rail, top, grid, under, preview, beside, palette: createPalette(colors, { t, on: { choose: work.choose, open: work.chooser, add: () => work.chooser(work.colors().chosen, true) } }) };
     return parts;
   }

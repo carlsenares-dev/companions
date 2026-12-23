@@ -212,6 +212,7 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 | `moves.js` | which moves a drawing can have for each moment, which are on, need something or wait, and what a click on one does; pure, for tests in Node |
 | `films.js` | the small pictures on the tiles: asks the worker below for them, one at a time |
 | `kit.js`, `icons.js`, `styles.js` | what they share |
+| `telling.js` | tells the host of steps whose outcome is worked out only after them: the newest of several, and never none |
 
 - In the menu it stands over the list and the page ([`ui/drawing.js`](../ui/drawing.js), the `drawing` option in `runtime/README.md`), which also shows the ones that aren't finished. `node tools/check-menu.mjs drawing` goes through all of that in WebKit and Chrome.
 - Under the first question are two more ways to begin, each a page in the same place: a copy of one of our companions, and a picture. What was chosen is still there on the way back, and an Undo right after beginning leads back to that page with the same companion or picture on it. A copy and a picture bring a name, which stands in the name's field unless somebody typed one before; that Undo takes it out again. Escape and the editor's own Back go one page back, wherever the keyboard's focus is; only on the first question they are the host's. A drawing that began with a picture is kept from the moment it's on the grid; a copy isn't before something is changed on it, nor is a ready shape without a name. `createStart(parent, { ways: [] })` leaves them out, or one of them. `onSkin(file)` takes a player skin that was brought as a picture; without it the page says where in the menu that's done. A host has only the editor's elements, so it talks to the question in events, listed at the top of `start.js`: open a picture that is there already, go one page back, take files that were dropped, and which way it began. `node --test tools/ways-in.test.mjs`; with real files in Chrome, and in every size: `tools/ways-in-browser.test.mjs`.
@@ -280,6 +281,34 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
 - Undo leads to the side or the pose where the step was made.
 - The preview shows one of ours with the skin in it, so the stage's check takes that ([`STAGE.md`](STAGE.md)).
 - `node --test tools/skin-figure.test.mjs tools/skin-work.test.mjs tools/stage-check.test.mjs`, and on the page `node tools/check-editor.mjs skin poses others opened skinSizes skinSpeed skinClose`. `EVERY=1` goes through all companions. `preview/editor.html?skin=medusa` is for trying it.
+
+## The editor of an animation
+
+The same screen again: a click on "Hop" and the companion hops beside the grid, and whatever is changed in one of its pictures, it hops that way.
+
+```js
+import { createPlayEditor } from './maker/editor/play-editor.js';
+
+const editor = createPlayEditor(root, { design, play, colors, follows, reserved, on, others, as, name, id, floats,   // see play-work.js; only the design has to be there
+  check: checkDesign, atHand, clipboard,                                // atHand: the groups of colors in the chooser, what `others` is in the other editors
+  onChange(out, name, why) {}, onDone({ play, colors, follows, on, name }) {}, onBack() {}, tr, nonce });
+```
+
+`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above; `now()` gives `{ out, name }`. `out` is `{ play, colors, follows, on }`, what `cleanPlay` gives back unchanged and `layPlays` takes, or null while there is nothing to keep; `why` says which (`problem` in `play-work.js`: "none" is one nobody has begun). Keeping it, and what else plays at that moment, is the host's.
+
+| File in `editor/` | What it does |
+|---|---|
+| `play-start.js` | the page it begins on: what the companion can do, moving, with the moment it's for and the side it's seen from |
+| `play-editor.js` | the screen: the grid with the picture before showing through, the line over it, what there is to say |
+| `picture-row.js` | the row of pictures under the grid: opening, adding, moving, deleting one, and how long it shows |
+| `play-card.js` | the card beside it, for all pictures: when it plays, how fast, there and back, how often, beginning again |
+| `same-squares.js` | where the squares of one picture are in another one, for doing the same in all of them; pure, for tests in Node |
+
+- What comes of a stroke takes up to a third of a second to work out with 24 large pictures. So it's asked for only after the next frame, and when it took long the last time only once somebody pauses; the grid and the small pictures never wait for it. `now()`, "Use it", "Back" and `destroy()` leave no stroke out.
+- "Do this in all pictures" is offered after a stroke, a fill or an eraser's stroke, for as long as somebody goes on coloring that picture. Strokes one after the other are one thing. Where a square is in another picture goes by the letters around it, close and further away, and a little by the whole picture; only the same letter counts, both have to find each other, and a picture with room for less than half of it stays as it is.
+- Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
+- The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system both it and the beginnings stand still until they're asked.
+- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it
 
