@@ -26,7 +26,7 @@ const EDGE = 1;                                                 // squares that 
 const STAND = { legs: 'stand', shape: 'normal', up: 0 };
 const KINDS = {
   walks: {
-    at: ms => (Math.floor(ms / STEP) % 2 ? { legs: 'walkB', shape: 'normal', up: 0 } : { legs: 'walkA', shape: 'normal', up: 0 }),
+    at: ms => (Math.floor(ms / STEP) % 2 ? { legs: 'walkB', shape: 'normal', up: 0.4 } : { legs: 'walkA', shape: 'normal', up: 0 }),
     all: [{ legs: 'walkA', shape: 'normal', up: 0 }, { legs: 'walkB', shape: 'normal', up: 1 }],
   },
   hops: {
@@ -65,7 +65,7 @@ export function movingPictures(list) {
   }
   // The room it needs around its feet for all it does, in squares.
   function roomOf(one) {
-    const boxes = [STAND, ...one.kind.all].map(way => { paint(one, scratch, way, 0, 0); const { l, r, t, b } = one.me.bbox; return { l, r, t, b }; });
+    const boxes = [STAND, ...one.kind.all].map(way => { paint(one, scratch, way, 0, 0); const { l, r, t, b } = one.me.bbox; return { l, r, t: t - way.up, b }; });
     return { l: Math.min(...boxes.map(box => box.l)) - EDGE, r: Math.max(...boxes.map(box => box.r)) + EDGE, t: Math.min(...boxes.map(box => box.t)) - EDGE, b: Math.max(...boxes.map(box => box.b)) + EDGE };
   }
 
@@ -84,7 +84,7 @@ export function movingPictures(list) {
   }
   function draw(one) {
     const { me, canvas, at: [x, y], pixels } = one, way = wayOf(one), up = Math.ceil(way.up * me.s), key = `${way.legs} ${way.shape} ${up} ${way.blink}`;
-    
+    if (one.drawn === key) return;
     one.drawn = key;
     attempt(one, () => {
       [canvas.width, canvas.height] = pixels;                   // (empties it, and what is set on it is really set: engine/lost.js)
@@ -93,7 +93,7 @@ export function movingPictures(list) {
       paint(one, ctx, way, x, y - up);
     });
   }
-  const isCalm = () => false, moves = ({ i }) => !rests && (!isCalm() || pointed === i);
+  const isCalm = () => !!calm?.matches, moves = ({ i }) => !rests && (!isCalm() || pointed === i);
   function wayOf(one) {
     if (!moves(one)) return { ...STAND, blink: false };
     const ms = isCalm() ? time - since : time + one.i * APART, turn = ms % (MOVES + STANDS);
@@ -103,7 +103,7 @@ export function movingPictures(list) {
   // ---------- time ----------
   function step(now = performance.now()) {
     frame = 0;
-    time = now;
+    time += Math.min(LONGEST, Math.max(0, now - last));
     last = now;
     show();
   }
@@ -125,7 +125,7 @@ export function movingPictures(list) {
 
   calm?.addEventListener('change', show);
   document.addEventListener('visibilitychange', turned);
-  const unheard = () => {};
+  const unheard = whenLost(again);
   watchDensity();
   return {
     point(i) { if (pointed !== i) { pointed = i; since = time; show(); } },

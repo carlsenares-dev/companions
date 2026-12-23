@@ -176,7 +176,7 @@ export function createMade({ runtime, host }) {
     const taken = new Set([...files.all().map(id => files.kept(id).design.name), ...[...coming.values()].filter(({ kind }) => kind === 'companion').map(one => one.name)]);
     const own = cleanName(t('made.myDrawing')), name = cleanName(text) || own;
     if (!taken.has(name)) return name;
-    const nth = n => `${name} ${n}`;
+    const nth = n => numbered(name, n) || numbered(own, n);
     let n = 2;
     while (taken.has(nth(n))) n++;
     return nth(n);
@@ -333,7 +333,7 @@ export function createMade({ runtime, host }) {
   // Whether it was made from an app's icon ("icon" in engine/made-source.js). The kept text says it, not the source that was read
   // from it: there is none of one that a newer version wrote. And any such mark counts, also one this version doesn't know.
   function isFromIcon(id) {
-    const source = files.kept(id)?.source;
+    const { source } = JSON.parse(files.kept(id)?.text ?? '{}');
     return typeof source === 'object' && source !== null && Object.hasOwn(source, 'icon');
   }
   // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.

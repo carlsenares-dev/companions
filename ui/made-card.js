@@ -25,7 +25,7 @@ export function madeCard(ctx, me) {
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('div', { class: 'made-does' },
-        
+        isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
         canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
     canSave && isSkin && source ? h('p', { class: 'hint of-file' }, t('made.saveSkin')) : null,

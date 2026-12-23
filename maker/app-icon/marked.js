@@ -14,7 +14,7 @@ export const createMarker = picture => ({ name, category } = {}) => {
     const { characters, problem } = appIconCharacters(picture, { name, category });
     if (problem) return { problem: ['empty', 'broken'].includes(problem) ? problem : 'failed' };
     return { characters: characters.map(({ source: drawn }) => {
-      const source = { ...drawn }, { design } = build(source, { name });
+      const source = { ...drawn, icon: true }, { design } = build(source, { name });
       if (!design) throw new Error('No design came of a character');
       return { design, source };
     }) };
