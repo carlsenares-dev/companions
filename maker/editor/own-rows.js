@@ -6,13 +6,15 @@
 //                              from: the key (data-focus) of what was pressed. as: a moment, null: they choose it there
 //   owns.top, owns.gone        the elements over and under the rows
 //   owns.row(as)               the one for a row. It's empty until show() has that row open
-//   owns.show({ own, colors, open, why })     own: ownMoves(...). colors: of the companion. open: the row that is open, or null.
+//   owns.show({ own, colors, open, why })     own: ownMoves(...). colors: shownColors(...). open: the row that is open, or null.
 //                              why: why nobody can draw one now, { text, isBrief }, or null. isBrief: only for a moment, so it
 //                              has no line of its own that would move everything under it
 //   owns.focus(id)             the keyboard's focus to that one, if it can be seen. Gives whether it is there
+//   owns.destroy()
 //
 // For the keyboard those of a row are one stop, like the tiles: the arrow keys go from one to the next. From the one it's on the Tab
 // key goes on to its Change and its Delete.
+import { whenLost } from '../../ui/lost.js';
 import { MOST } from '../source.js';
 import { button, h, icon } from './kit.js';
 import { drawPicture, seenPart } from './picture-row.js';
@@ -45,7 +47,9 @@ export function createOwnRows({ t, on }) {
     const does = (what, press) => h('button', { type: 'button', class: 'btn', 'data-focus': `own:${what}:${id}`, onclick: press }, t(`own.${what}`));
     const change = does('change', () => { if (!noChange) on.change(id, `own:change:${id}`); }), remove = does('delete', () => on.remove(id));
     let drawn = null;                                          // what its picture was drawn from: { play, colors }
-    return { id, stops: as ? [face, change, remove] : [change, remove], el: h('div', { class: 'ed-own' }, face, h('div', { class: 'ed-does' }, change, remove)),
+    function draw() { const art = stillOf(drawn.play); drawPicture(canvas, { art, colors: drawn.colors, part: seenPart([art]), room: ROOM }); }
+    return { id, again() { canvas.width = 0; draw(); },        // (its size anew: a canvas the browser has lost has lost its settings, too)
+      stops: as ? [face, change, remove] : [change, remove], el: h('div', { class: 'ed-own' }, face, h('div', { class: 'ed-does' }, change, remove)),
       show({ play, on: isOn, plays, why }, colors) {
         const { name } = play;
         put(called, name); put(says, why ? t(`own.no.${why}`) : ''); says.hidden = !why;
@@ -54,8 +58,7 @@ export function createOwnRows({ t, on }) {
         for (const [el, text, no] of [[change, t('own.changeOne', { name }), noChange], [remove, t('own.deleteOne', { name }), null]]) { el.setAttribute('aria-label', text); closed(el, no, text); }
         if (drawn?.play === play && drawn.colors === colors) return;
         drawn = { play, colors };
-        const art = stillOf(play);
-        drawPicture(canvas, { art, colors, part: seenPart([art]), room: ROOM });
+        draw();
       } };
   }
 
@@ -74,7 +77,7 @@ export function createOwnRows({ t, on }) {
       shown[to]?.stops[item.stops.indexOf(e.target)]?.focus();
     });
     return {
-      box, find: id => shown.find(one => one.id === id),
+      box, find: id => shown.find(one => one.id === id), again() { for (const one of items.values()) one.again(); },
       show(list, colors) {
         const active = box.getRootNode().activeElement, held = itemOf(active), was = shown.indexOf(held);
         for (const id of [...items.keys()]) if (!list.some(one => one.id === id)) items.delete(id);
@@ -93,8 +96,9 @@ export function createOwnRows({ t, on }) {
 
   const top = createWay(null, t('own.make')), rows = new Map(), gone = createList(null, t('own.gone'));
   const row = as => { if (!rows.has(as)) rows.set(as, createList(as, t('own.list', { when: t(`when.${as}`) }))); return rows.get(as); };
+  const unheard = whenLost(() => { for (const list of [...rows.values(), gone]) list.again(); });
   return {
-    top: top.el, gone: gone.box, row: as => row(as).box,
+    top: top.el, gone: gone.box, row: as => row(as).box, destroy: unheard,
     show({ own, colors, open, why }) {
       noChange = why; noNew = why ?? (own.isFull ? { text: t('own.most', { n: MOST.plays }), isBrief: false } : null);
       top.show();

@@ -1,16 +1,20 @@
 // The checks of the animations somebody draws for a companion of their own, from that companion's editor and back
 // (maker/editor/own-rows.js, play-visit.js), run by editor.js in its page:
-//   ownMoves     from the button over the rows to an animation that the preview plays: Escape, Back, Undo, "Use it", Change, Delete
+//   ownMoves     from the button over the rows to an animation that the preview plays: Escape, Back, Undo, "Use it", Change, Delete. And
+//                its small picture: in the colors of now, and there again when the browser has lost it
 //   ownDrafts    what the host has while one is drawn, whichever way somebody leaves, and what the bar says
 //   ownKeys      all of it with the keyboard alone, and where it is afterwards
 //   ownSizes     every size of the window, light and dark, left to right and the other way
-//   ownClose     the companion's editor rests meanwhile and is as it was, and nothing is left when both are closed
+//   ownClose     the companion's editor rests meanwhile and is as it was, a host closes all of it while it's told the last step, and
+//                nothing is left when both are closed
 // kit: what editor.js has for all of them (see its open()).
 import { animated, given, heaviest, playId } from '/tools/lib/made-plays.mjs';
+import { look as lookAgain } from '/engine/lost.js';
+import { added, tinted } from '/maker/editor/marks.js';
 import { setKind } from '/maker/source.js';
-import { SIZES, look } from './look.js';
+import { SIZES, WIDER, look } from './look.js';
 
-const RED = '#e5484d', undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, WAIT = 25000;
+const RED = '#e5484d', LIME = '#00ff01', undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, WAIT = 25000;
 
 export function ownParts({ open: openAny, check, until: soon, frame, pause, place, figure, ready }) {
   const at = name => `[data-focus="${name}"]`, own = (id, what = '') => at(`own:${what && `${what}:`}${id}`);
@@ -50,6 +54,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       async use() { await until(() => me.can(at('use')), '“Use it”'); await me.click(at('use')); await until(() => !me.visits(), 'the companion'); await frame(); },
       async back() { await me.click(at('back')); await until(() => !me.visits(), 'the companion'); await frame(); },
     });
+  }
+  // What the small picture of one of theirs shows: its pixels, and the colors that are in it.
+  function small(me, id) {
+    const canvas = me.one(`${own(id)} canvas`), { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), all = [canvas.width, canvas.height], colors = new Set();
+    for (let i = 0; i < data.length; i += 4) { const one = data[i + 3] ? `#${[0, 1, 2].map(k => data[i + k].toString(16).padStart(2, '0')).join('')}` : ''; all.push(one); colors.add(one); }
+    return { pixels: all.join(), colors };
   }
   const has = (me, n, hex) => { const { source } = me.now(); return source.plays[n].pictures.some(({ art }) => [...art.join('')].some(ch => source.colors[ch]?.slice(0, 7).toLowerCase() === hex)); };
 
@@ -136,6 +146,21 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       await walked.click(at('when:sleep')); await walked.back();
       check('given another moment there it’s in that row', walked.focus() === `own:${playId(2)}` && walked.plays()[0].as === 'sleep' && walked.one(at('moment:sleep')).getAttribute('aria-expanded') === 'true', { on: walked.focus(), as: walked.plays()[0].as });
       walked.close();
+
+      // Its small picture. Ready legs have a color that no letter of the drawing is: in the row they have the one of now.
+      const standing = tinted(added(legs, 'front', 'legs', 'block2'), 'front', 'legs', RED), one = playId(3), stands = given(standing, animated(standing, 'sleep', 3, { does() {} }));
+      const row = async source => { const me = open(source); await ready(me); await me.moves(); await me.click(at('moment:sleep')); await until(() => me.one(own(one)), 'the row'); await frame(); return me; };
+      const before = await row(stands), was = small(before, one); before.close();
+      const now = await row(tinted(stands, 'front', 'legs', LIME)), is = small(now, one), colors = [was, is].map(({ colors }) => [RED, LIME].map(color => colors.has(color)).join());
+      check('in the small picture ready legs have the color they have now, as in the preview', colors.join(' ') === 'true,false false,true', { colors });
+      // (In WebKit the process that draws really ends: page.swift. In Chrome the picture is emptied, and everybody is told.)
+      const real = window.webkit?.messageHandlers.drawing, canvas = now.one(`${own(one)} canvas`);
+      if (real) { await pause(2100); await real.postMessage('end'); await pause(300); } else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      const empty = small(now, one).colors.size === 1;
+      if (real) window.dispatchEvent(new Event('focus')); else lookAgain(true);
+      await until(() => small(now, one).colors.size > 1, 'the picture again');
+      check('the browser has lost it, and it’s there again, every pixel as before', empty && small(now, one).pixels === is.pixels, { empty });
+      now.close();
     },
 
     async ownDrafts() {
@@ -217,9 +242,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
     async ownSizes() {
       const bad = [], legs = figure(); let source = given(legs, animated(legs, 'walk', 1, { name: 'March' })); source = setKind(source, 'floats');
       for (const [n, name] of [[2, 'Snore'], [3, 'A nap that has quite a long name']]) source = given(source, animated(source, 'sleep', n, { name }));
-      for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of [...SIZES, [760, 520], [360, 700]]) {
+      const all = [...SIZES, [760, 520], [360, 700]], small = all.filter(([wide]) => wide < 1000), wider = new CSSStyleSheet();
+      wider.replaceSync(WIDER);
+      for (const [theme, dir, sizes, letters] of [['light', 'ltr', all], ['dark', 'rtl', all], ['light', 'ltr', small, 'wide letters']]) for (const size of sizes) {
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
         applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
-        const name = `${size.join('x')} ${theme}`; let me = null;
+        const name = `${size.join('x')} ${letters ?? theme}`; let me = null;
         try {
           me = open(source, { size }); await ready(me); await me.moves();
           const box = me.one('.ed-moves'), make = me.one(at('own:make')), stacked = size[0] < 700, inside = el => { const b = el.getBoundingClientRect(), room = (stacked ? me.one('.ed-body') : box).getBoundingClientRect(); return b.width > 0 && b.top >= room.top - .5 && b.bottom <= room.bottom + .5 && b.left >= room.left - .5 && b.right <= room.right + .5; };
@@ -234,7 +262,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
             if (!el.getBoundingClientRect().width) continue;
             el.scrollIntoView({ block: 'nearest' });
             const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + (el.matches('.ed-tile') ? 12 : b.height / 2)), least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
-            if (!el.contains(there)) bad.push(`${name}: ${el.dataset.focus} is under ${there?.className}`);
+            if (!el.contains(there)) { const from = me.one('.ed-body'), y = one => Math.round(one.getBoundingClientRect().bottom - from.getBoundingClientRect().top); bad.push(`${name}: ${el.dataset.focus} is under ${there?.className} (it ends at ${y(el)}, the line on top at ${y(me.one('.ed-top'))}, room is kept for ${getComputedStyle(from).scrollPaddingTop})`); }
             if (b.height < least) bad.push(`${name}: ${el.dataset.focus} is ${b.height} px high`);
           }
           if (box.scrollWidth > box.clientWidth + 1) bad.push(`${name}: the card is ${box.scrollWidth - box.clientWidth} px too wide`);
@@ -242,6 +270,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
           await me.back(); if (!inside(me.one(own(playId(3))))) bad.push(`${name}: back, the one that was changed isn't seen`);
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
       applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
     },
@@ -261,6 +290,16 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
 
       const first = open(source); await ready(first); first.close(); await pause(500);
       const count = () => ({ timers: running.timers.size, listeners: running.listeners, sizes: running.sizes, elements: document.querySelectorAll('*').length, sheets: document.adoptedStyleSheets.length }), before = JSON.stringify(count());
+      // The host may close all of it while it's told something (the head of editor.js): the last step too, once the companion is back.
+      const wrong = [], heard = e => wrong.push(e.message); window.addEventListener('error', heard);
+      for (const way of ['use', 'back']) {
+        const one = open(source, { host() { if (one.top() && !one.visits()) one.close(); } }); await ready(one); await one.moves(); await one.click(at('own:make')); await one.begins();
+        if (way === 'use') await until(() => one.can(at('use')), '“Use it”');
+        one.one(at(way)).click(); await one.editor.using()?.catch(error => wrong.push(`it was refused: ${error.message}`)); await frame();
+        if (place.childElementCount || one.told.at(-1).source.plays.length !== 2) wrong.push(`${way}: ${place.childElementCount} left, ${one.told.at(-1).source.plays.length} animations`);
+      }
+      window.removeEventListener('error', heard);
+      check('a host closes it while it’s told the last step, of “Use it” and of Back: it has the animation, and nothing goes wrong', !wrong.length, { wrong });
       for (let i = 0; i < 3; i++) { const one = open(source); await ready(one); await one.moves(); await one.click(at('own:make')); if (i) await one.begins(); if (i > 1) await one.back(); one.close(); }
       await pause(800);
       check('closed with the screen of an animation open or not, nothing is left', JSON.stringify(count()) === before && !place.childElementCount, { before, after: JSON.stringify(count()) });

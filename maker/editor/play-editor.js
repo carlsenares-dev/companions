@@ -5,7 +5,8 @@
 //   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, on, others, as, name, id, floats,
 //                                           check, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
 //   editor.now()              { out, name }, with everything that is on the grid. out: null as long as there is none to keep
-//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js
+//   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js. While a step wasn't told yet,
+//                             kept() is about an older one, and nothing is said of that
 //
 // design to floats: what play-work.js takes, and what it says about them. Only the design has to be there: then it's a new one,
 // and somebody chooses first how it begins.
@@ -206,7 +207,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   function focus() { if (start) start.focus(); else screen.focus(); }
   return {
     now() { work.settle(); const { out } = work.result(); telling.now(); return { out, name: work.now().name }; },
-    using: screen.using, kept: screen.kept, focus,
+    using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus,
     destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };
 }
