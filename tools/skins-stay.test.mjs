@@ -48,6 +48,8 @@ const built = source => { const { design, skins } = build(source, { name: 'Pebbl
 // As the editor does it: what is an arm, a leg or an eye is looked for again after each change.
 const changed = (source, does) => ['front', 'side'].reduce((now, view) => foundAgain(now, view, source), does(source));
 
+// (An outline that looks like the front eye keeps a square between them: the eyes stand elsewhere on a side made from the front.)
+const turnsOtherwise = (source, { body }) => JSON.stringify(built(source).design.body.side.eyes) !== JSON.stringify(body.side.eyes);
 const SMALL = ['BBBBBBBB', 'BBBBBBBB', 'BKBBBBKB', 'BBBWWBBB', 'BBBWWBBB', 'BBBBBBBB', '.DD..DD.', '.DD..DD.'];
 const LEGS = marked([1, 6, 2, 7], [5, 6, 6, 7]), small = (rows = SMALL, more) => drawing(rows, { kind: 'legs', legs: LEGS, eyes: marked([1, 2, 1, 2], [6, 2, 6, 2]), ...more });
 const allOf = (rows, letters) => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (letters.includes(ch) ? [[c, r]] : [])));
@@ -95,9 +97,18 @@ test('a color changed or two that become one: all paint stays on its very square
       const { design } = built(change.mergeColors(start, from, into)), after = everything(design, ID), [was, now] = [built(start).design, design].map(drawingsIn);
       // (A side that is made from the front can have a square of another color then. That one is new.)
       const isThat = (key, c, r) => now.get(key)[r][c] === was.get(key)[r][c].replace(from, into), paintOf = (key, grid) => grid.map((row, r) => row.map((one, c) => isThat(key, c, r) && [PINK, GOLD].includes(one) && one));
-      for (const [key, grid] of Object.entries(after)) if (before[key]) assert.deepEqual(paintOf(key, grid), paintOf(key, before[key]), `${name}: ${from} becomes ${into}, ${key}`);
+      for (const [key, grid] of Object.entries(after)) if (before[key] && !(key === 'side' && turnsOtherwise(start, design))) assert.deepEqual(paintOf(key, grid), paintOf(key, before[key]), `${name}: ${from} becomes ${into}, ${key}`);
       assert.ok(now.get('front').every((row, r) => [...row].every((_, c) => isThat('front', c, r))), name);
     }
+  }
+});
+test('an outline that becomes as dark as the eyes: a side made from the front turns a little less, and its paint goes along', () => {
+  const [, source] = FIVE.find(([name]) => name === 'bit'), start = withSkin(source, striped), painted = grid => count(grid, PINK) + count(grid, GOLD), before = everything(built(start).design, ID);
+  for (const does of [s => change.changeColor(s, 'D', '#101010'), s => change.mergeColors(s, 'D', 'K')]) {
+    const { design } = built(changed(start, does)), after = everything(design, ID);
+    assert.ok(turnsOtherwise(start, design));
+    assert.equal(painted(after.front), painted(before.front));
+    assert.ok(painted(after.side) >= 0.9 * painted(before.side), `${painted(after.side)} of ${painted(before.side)}`);
   }
 });
 

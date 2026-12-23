@@ -199,7 +199,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   show();
 
   return {
-    element, shown, focus: () => focusOn('picture:asPicture', 'picture:go', 'picture:choose'),
+    element, shown, take, focus: () => focusOn('picture:asPicture', 'picture:go', 'picture:choose'),
     state: () => ({ its, asks, opens }),
     destroy() { gone = true; opening++; reader?.close(); clearTimeout(slow); clearTimeout(later); for (const end of ends) end(); },
   };

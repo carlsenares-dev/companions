@@ -11,7 +11,7 @@ async function part(name, run) {
   try { await run(); } catch (error) { check(name, error?.message || error, false); }
 }
 const wait = ms => new Promise(done => setTimeout(done, ms));
-async function until(done, what, most = 6000) {
+async function until(done, what, most = 20000) {               // (a slow computer can take that long)
   for (const start = performance.now(); performance.now() - start < most; await wait(25)) if (done()) { await frames(); return; }
   throw new Error(`${what} didn't happen`);
 }

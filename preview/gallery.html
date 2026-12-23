@@ -51,7 +51,7 @@ async function compareWithSaved(sheet) {
   const res = await fetch(`../gallery/${sheet.file}`, { cache: 'no-store' });
   if (!res.ok) return 'new';
   const blob = await res.blob();
-  const saved = await createImageBitmap(blob).catch(e => { throw new Error(`gallery/${sheet.file} (${blob.size} bytes, ${blob.type}): ${e.message}`); });
+  const saved = await opened(blob, sheet.file);
   const { width: w, height: h } = sheet.canvas;
   if (saved.width !== w || saved.height !== h) { saved.close(); return 'changed'; }
   const canvas = new OffscreenCanvas(w, h), copy = canvas.getContext('2d');
@@ -61,8 +61,20 @@ async function compareWithSaved(sheet) {
   empty(canvas);
   return comparePixels(theirs, sheet.canvas.getContext('2d').getImageData(0, 0, w, h));
 }
-// Gives a canvas's memory back at once. All the pictures together take a lot, and on GitHub's runner a
-// saved one sometimes couldn't be decoded any more.
+// On GitHub's runner the browser now and then can't open one of a thousand pictures, each time another one: so it gets a
+// second try. When that fails too, the error says whether the file is whole (a PNG ends with an IEND chunk).
+async function opened(blob, file) {
+  try { return await createImageBitmap(blob); } catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+  try {
+    const saved = await createImageBitmap(blob);
+    console.log(`gallery: ${file} opened at the second try`);
+    return saved;
+  } catch (e) {
+    const end = new TextDecoder('latin1').decode(await blob.slice(-8, -4).arrayBuffer());
+    throw new Error(`gallery/${file} (${blob.size} bytes, ${blob.type}, ${end === 'IEND' ? 'whole' : 'cut off'}): ${e.message}`);
+  }
+}
+// Gives a canvas's memory back at once: all the pictures together take a lot.
 const empty = canvas => { canvas.width = canvas.height = 0; };
 
 // ?only=duck,snail: just those companions, as a preview (nothing is compared or kept in gallery/).

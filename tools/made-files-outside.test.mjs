@@ -418,7 +418,7 @@ test('a different kind occupying an id survives Keep both, the only way in there
   assert.deepEqual(world.made.files, new Map([[id, newer], [both.id, underId(incoming, id, both.id)]]));
 });
 
-test('foreign kinds stay off screen and out of Recently deleted without hiding companions', async () => {
+test('foreign kinds stay off screen, say what they are in Recently deleted, and hide no companions', async () => {
   const world = keptApp(), { made, drafts, runtime, host } = await world.open();
   const id = idFor(29), animationId = idFor(30), unusable = idFor(31);
   const text = drawing(id, 29);
@@ -445,7 +445,8 @@ test('foreign kinds stay off screen and out of Recently deleted without hiding c
   assert.ok((await host.deleted()).all.some(row => row.id === animationId));
   assert.ok((await host.deleted()).all.some(row => row.id === unusable));
   const { rows } = await drafts.deleted();
-  assert.ok(!rows.some(row => row.id === animationId));
+  assert.equal(rows.find(row => row.id === animationId)?.kind, 'companion-animation');
+  assert.ok(rows.every(row => row.id === animationId || !row.kind));
   assert.equal(rows.find(row => row.id === id)?.design?.id, id);
   const row = rows.find(row => row.id === unusable);
   assert.equal(row?.name, 'Worn tile');

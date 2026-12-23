@@ -1169,9 +1169,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Saved ones the host didn't bring yet come once they have loaded.
     for (const id of saved) if (known.has(id) && !withMoves.has(id) && !missed.has(id)) setOnScreen(id, true)?.catch?.(e => sayFailed(id, report(e.cause ?? e)));
     // language: the choice ('auto' or a code); languageInUse: the language whose texts are in use
-    // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here.
+    // ('en' until a table is in, and when it can't be had); systemLanguage: what 'auto' picks here,
+    // systemLanguageFrom: whether the 'page' says so or the 'system'.
     const getOptions = () => ({ size, alive, activity: pace.activity, gatherings: pace.gatherings, companions: members(), weather: weather.options(),
-      language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system() });
+      language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom() });
 
     // ---------- moving between runtimes ----------
     // A host with one runtime per screen (the desktop app, one per monitor) moves companions
@@ -1293,6 +1294,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, replaceDesign, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
+      isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, drop, remove, startShower },

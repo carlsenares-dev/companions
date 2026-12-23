@@ -258,8 +258,7 @@ function install() {
     // The language: 'auto' (unless the visitor chose one in the sheet) takes the page's own first
     // (the option or data-language, else <html lang>), then the browser's. Each language's texts
     // are a file of their own, loaded only when it's the one in use.
-    const languages = { load: loadLanguage,
-      preferred: () => [options.language, document.documentElement.lang, ...(navigator.languages || [])].filter(Boolean) };
+    const languages = { load: loadLanguage, page: () => [options.language, document.documentElement.lang] };
     // Newcomers start on the page's own spots (the floor only when there are none); in Still
     // without the puff and the hop.
     const runtime = await createRuntime({

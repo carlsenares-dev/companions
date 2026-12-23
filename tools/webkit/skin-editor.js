@@ -130,9 +130,10 @@ export function skinParts({ open: openAny, check, until, frame, pause, place, se
       // With the keyboard alone.
       const paper = me.one('.ed-paper'); paper.focus(); await me.key('a');
       const steps = me.told.length;
-      for (let i = 0; i < 40 && !me.glows(); i++) await me.key('ArrowDown');
-      const lights = me.glows(); await me.key('Enter');
-      check('with the arrow keys the thing under the cursor lights up, Enter colors it, and it’s said what is there', lights && await until(() => me.told.length === steps + 1) && /^Column \d+, row \d+: /.test(me.one('.ed-place .ed-said').textContent), { said: me.one('.ed-place .ed-said').textContent });
+      // (Once in any case: a mouse that rests on the grid can have lit up something already.)
+      for (let i = 0; i < 40 && (!i || !me.glows()); i++) await me.key('ArrowDown');
+      const lights = me.glows(), isShown = !me.one('.ed-cursor').hidden; await me.key('Enter');
+      check('with the arrow keys the thing under the cursor lights up, Enter colors it, and it’s said what is there', lights && await until(() => me.told.length === steps + 1) && /^Column \d+, row \d+: /.test(me.one('.ed-place .ed-said').textContent), { said: me.one('.ed-place .ed-said').textContent, lights, isShown, told: me.told.length - steps, focus: document.activeElement?.className, color: me.one('.ed-colors .on')?.dataset.color });
       me.close();
     },
 

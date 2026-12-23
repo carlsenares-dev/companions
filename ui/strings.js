@@ -255,6 +255,12 @@ export const STRINGS = {
   // … and for turning it into a companion.
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
+  // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
+  'made.skin.anew': '{name} looks different now, so what you color is a new skin. The old one stays as it is.',   // name: of the companion
+  'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
+  'made.skin.no.not-worn': 'It’s kept, but it couldn’t be put on. Try again.',
+  'made.skin.no.another': 'We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',   // name: of the companion
+  'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
 
   // its actions
   'group.travel': 'Getting around',
@@ -318,6 +324,7 @@ export const STRINGS = {
   language: 'Language',
   languageSystem: 'Like the system ({lang})',
   languageSystemPlain: 'Like the system',
+  languagePage: 'Like this page ({lang})',
 
   // the desktop app's parts (desktop/app/settings.js, access.js)
   clickOpens: 'Clicking it opens the settings',

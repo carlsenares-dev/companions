@@ -11,6 +11,7 @@ import { IDLE_REACH } from '../engine/idle-reach-data.js';
 import { PLANS } from '../engine/plans.js';
 import { CARE_USES } from '../web/parts.mjs';
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
+import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +49,18 @@ test('the script leaves out what only some companions or hosts need, and says so
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
   assert.throws(() => without.set('bit', { skins: [] }), /goes without skins somebody made/);
+});
+
+test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {
+  // (Paint is a companion of ours, and the colors a person chose come from engine/paint.js.)
+  const design = JSON.parse(await readFile(path.join(ROOT, 'companions/paint/design.json'), 'utf8'));
+  const { parts, files, sources } = buildWith(t, [], ['bit', 'paint']);
+  const own = files.filter(file => file.startsWith('paint-')), colors = files.filter(file => sources(file).includes('engine/paint.js'));
+  assert.deepEqual([own.length, colors.length, own.includes(colors[0])], [1, 1, false]);
+  const text = await readFile(path.join(parts, own[0]), 'utf8');
+  assert.match(text, /\bas design\b/);
+  assert.ok(text.includes(JSON.stringify(design.name)), 'its design is in it');
+  for (const id of ['menu', 'designs']) assert.throws(() => buildWith(t, [{ ...design, id }], [id]), /Command failed/, id);
 });
 
 test('a companion drawn with care brings the code for it, and the script has only empty functions', async t => {

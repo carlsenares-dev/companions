@@ -65,7 +65,7 @@ companions' files load as module scripts; GitHub Pages allows that from any site
 | `data-size="4"` | The pixel scale, 3 to 8. The default is 4. Phones use 3 instead (see `phone` below). |
 | `data-activity="calm"` | How lively they are: `lively`, `normal`, `calm` (the default), `chill` or `background`. |
 | `data-gatherings="normal"` | How often they play together or throw a party: `often`, `normal` (the default), `sometimes`, `rarely` or `never`. Parties and games happen on one clock for the page, about every 6 to 10 minutes at `normal` activity and rarer the calmer it is (every 12 to 20 at `calm`); this makes them that much more or less frequent, and the visits and games some companions start with others too. The page's choice only: the settings don't offer it, and it isn't saved. |
-| `data-language="de"` | The page's language: the settings' "like the browser" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
+| `data-language="de"` | The page's language: the settings' "Like this page" (the default) takes it first, before the page's `<html lang>` and then the browser's languages. One of `en`, `de`, `es`, `fr`, `pt-BR`, `it`, `ja`, `zh-Hans`, `ko`, `ru` (a tag like `de-AT` or `pt` finds its language too). The visitor's own pick in the settings wins and is saved. Only the texts of the language in use are loaded (one small file of its own). |
 | `data-scroll="ride"` | Keep companions with their page spots, even off screen. The default, `fall`, lets them fall onto what is below when a spot leaves the screen. Unknown values warn once and use `fall`. |
 | `data-settings-button="false"` | No round button. Use your own: any element with `data-companions-settings` opens the settings. |
 | `data-storage="mysite"` | Keep the visitor's choices under another name than `companions` (see [Privacy](#privacy)). |
@@ -142,7 +142,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `reset()` | Forgets the visitor's choices and starts again with the page's options. |
 | `openSettings(opener)`, `closeSettings()` | Opens or closes the settings sheet. Focus goes back to `opener` (an element) when it closes. |
 | `on(name, callback)` | Listens to an event (below). Returns a function that stops listening. |
-| `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page. |
+| `getOptions()` | `{ size, activity, gatherings, companions, alive, motion, language, languageInUse, systemLanguage, systemLanguageFrom }`: `companions` are the ids on screen, `motion` is the visitor's Pause choice, `'moving'`, `'still'` or `'hidden'`; `language` the language chosen (`'auto'` or a code), `languageInUse` the one whose texts are in use (English while a language has no texts yet), `systemLanguage` what `'auto'` picks on this page, `systemLanguageFrom` whether your page says so (`'page'`) or the visitor's browser (`'system'`). |
 | `setOptions(changes)` | Changes any of `size`, `activity`, `gatherings` (for this visit: it isn't saved), `companions` (the ids on screen), `motion` and `language` (`'auto'` or a code; saved). Those in `companions` that haven't loaded yet come once they have. |
 | `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. With `{ place: { on, x } }` it stands at that very point from the start: see [At a point you say](#at-a-point-you-say). |
 | `addDesign(design)`, `removeDesign(id)` | A companion of your own, made in the pixel editor or from a player skin: see [Companions of your own](#companions-of-your-own). Both return a promise. |
@@ -491,7 +491,7 @@ removes them.
   still as in Still, and are hidden again once it's over. One that came only for the move leaves
   again in a puff in Still and Hidden, and walks off in Moving.
 - **Pause:** the settings sheet has Moving, Still and Hidden. The choice lasts for the visit.
-  Beside it a globe picks the language: like the browser, or one of ten. The sheet is the shared
+  Beside it a globe picks the language: like this page (or like the system, when the page names none of ours), or one of ten. The sheet is the shared
   menu (`ui/panel.js`, `runtime/README.md`) in its own colors (light or dark like the system, or
   as picked under Look and language), a window in the middle on a computer and a sheet along the
   bottom on a phone, where the list of companions comes first and a companion's page over it.

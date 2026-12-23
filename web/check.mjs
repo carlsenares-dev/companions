@@ -1174,7 +1174,7 @@ try {
   {
     // The duck in red, its own yellow left as it is: what each frame shows of it is one of these, by the colors on the canvas.
     const CHOICE = { skin: 'red', paint: { Y: false } }, KEY = 'companions.companion.duck';
-    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/paint-[A-Z0-9]+\.js$/.test(u)).length;
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/colors-[A-Z0-9]+\.js$/.test(u)).length;
     const watch = page => page.eval(`window.__shows = [];
       Companions.on('hitRegions', list => {
         const at = list.find(r => r.id === 'duck'), canvas = ${SHADOW}?.querySelector('canvas');
@@ -1210,7 +1210,7 @@ try {
     await next.close();
 
     // Their file isn't there: the design's own colors for that skin, the choice stays saved, and the menu brings them.
-    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/paint-*.js'] });
+    const without = await openPage('/web/test/spots.html', { blocked: ['*/web/dist/companions/colors-*.js'] });
     await without.waitFor('return !!window.Companions;');
     await watch(without);
     await without.eval(`${saved} await Companions.start({ companions: ['duck'] });`);
@@ -1230,7 +1230,7 @@ try {
     const gone = await openPage('/web/test/spots.html');
     await gone.waitFor('return !!window.Companions;');
     await watch(gone);
-    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/paint-*.js' }] });
+    await gone.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/colors-*.js' }] });
     await gone.eval(`${saved} Companions.start({ companions: ['duck'] }).catch(() => {});`);
     for (let i = 0; i < 50 && !files(gone); i++) await sleep(100);
     await sleep(300);
@@ -1252,7 +1252,7 @@ try {
     await page.waitFor('return window.__started;');
     const options = await page.eval('return Companions.getOptions();');
     const langParts = () => page.requests.filter(u => /\/companions\/lang-[\w-]+-[\w]+\.js$/.test(u)).map(u => u.match(/lang-([\w-]+?)-[\w]+\.js$/)[1]);
-    check(options.language === 'auto' && options.systemLanguage === 'de' && options.languageInUse === 'de' && langParts().join() === 'de',
+    check(options.language === 'auto' && options.systemLanguage === 'de' && options.systemLanguageFrom === 'page' && options.languageInUse === 'de' && langParts().join() === 'de',
       "language: the page's own (data-language) comes first, and only its file loads", JSON.stringify({ ...options, parts: langParts() }));
     // The menu's texts are a file of their own that comes with the menu.
     await page.eval('Companions.openSettings();');
@@ -1397,20 +1397,28 @@ try {
     await page.shot(`site-${name}-${phone ? 'phone' : 'desktop'}`);
     // A click (a tap) right beside a companion reaches the page; one on the companion doesn't.
     await page.eval(`window.__clicks = []; addEventListener('click', e => { window.__clicks.push(e.target.localName); e.preventDefault(); }, true);`);
-    const at = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);   // a finger's tap snaps to a companion within a few pixels
-    if (at) {
-      await (phone ? tap(page, at.beside) : click(page, at.beside));
-      await sleep(250);
-      const beside = await page.eval('return window.__clicks.splice(0);');
-      check(beside.length === 1 && beside[0] !== 'companions-overlay', `${label}: a click next to a companion reaches the page`, beside.join() || 'no click');
-      // (They go about meanwhile, so where one is now; and one that has just set off is another try.)
-      let on = ['none found'];
-      for (let i = 0; i < 4 && !on.every(t => t === 'companions-overlay'); i++) {
-        const now = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);
-        if (now) { await (phone ? tap(page, now.on) : click(page, now.on)); await sleep(250); on = await page.eval('return window.__clicks.splice(0);'); }
+    // They go about meanwhile, so there are several tries, a moment apart: when nobody is there to click at, and when the one it was
+    // meant for has moved since. One that stayed where it was has had its answer.
+    const clickAt = async (which, isRight) => {
+      let got = null;
+      for (let i = 0; i < 12; i++) {
+        const at = await page.eval(`const gap = ${phone ? 16 : 6}; ${BESIDE}`);   // a finger's tap snaps to a companion within a few pixels
+        if (at) {
+          await (phone ? tap(page, at[which]) : click(page, at[which]));
+          await sleep(250);
+          got = await page.eval('return window.__clicks.splice(0);');
+          const stayed = await page.eval(`return Companions.regions().some(r => Math.abs(r.x + r.width / 2 - ${at.on.x}) < 1 && Math.abs(r.y + r.height / 2 - ${at.on.y}) < 1);`);
+          if (isRight(got) || stayed) break;
+        }
+        await sleep(300);
       }
-      check(on.every(t => t === 'companions-overlay'), `${label}: a click on a companion does not reach the page under it`, on.join());
-    } else check(false, `${label}: a spot beside a companion to click`, 'none found');
+      return got;
+    };
+    const reaches = got => got.length === 1 && got[0] !== 'companions-overlay', isKept = got => got.every(t => t === 'companions-overlay');
+    const beside = await clickAt('beside', reaches);
+    check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, beside ? beside.join() || 'no click' : 'no spot beside one found');
+    const on = await clickAt('on', isKept);
+    check(on && isKept(on), `${label}: a click on a companion does not reach the page under it`, on ? on.join() : 'none found');
     // The visitor reads on: they stay on the page (riding their spots, or falling to what is below).
     await page.eval('scrollBy(0, Math.round(innerHeight / 2));');
     await sleep(2000);
