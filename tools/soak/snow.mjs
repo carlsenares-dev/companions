@@ -80,6 +80,7 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
     world.runtime.setOptions({ alive: false });
     for (const id of who) world.runtime.commands.run(world.me(id), async () => {});
     await world.play(1500);
+    for (let k = 0; k < 20 && who.some(id => !world.me(id).idle); k++) await world.play(500);      // (one that had lost its place is on its way to another)
     for (const id of who) {
       const me = world.me(id), p = me.pose, left = [...props].filter(o => o.owner === me && ['snowball', 'flake'].includes(o.kind)).map(o => o.kind);
       if (tilted(me) || me.jump || me.sink || me.alpha < 1 || p.grip || p.armsFront || left.length) got.wrong.push(`${id} at the end: ${[me.rot, me.jump, me.sink, me.alpha, p.grip && 'grip', ...left]}; ${me.idle ? 'idle' : 'busy'}${me.atHome ? ', at home' : ''}${me.riding ? ', riding' : ''}${me.moving ? ', moving' : ''}, on ${me.anchor?.ledge.kind} (${me.anchor?.rest}), with ${[...props].filter(o => o.owner === me).map(o => o.kind).join(' ') || 'nothing'}`);
