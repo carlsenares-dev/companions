@@ -15,7 +15,7 @@ import { duelOn } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
-import { applySettings, settingsOf } from '../engine/settings.js';
+import { applySettings, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
 import { can, airborne } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
@@ -31,16 +31,17 @@ import { createPaint } from './paint.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
+import { followOwn } from './own-skins.js';
 import { createWeatherSlot, WEATHER_GONE } from './weather.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
 const runtimeSlot = Symbol.for('companions.runtime');
 // The moves of these designs, and the designs registered: each on its own, so one that can't have its
 // moves (it names one that isn't there) costs only itself. Resolves to those that are here; the others'
-// errors are in `missed` (id -> error).
-async function loadEach(designs, missed) {
+// errors are in `missed` (id -> error). counts(id): whether it's still wanted once its moves are here.
+async function loadEach(designs, missed, counts = () => true) {
   await Promise.all(Object.entries(designs).map(([id, design]) => importMoves([design]).catch(e => { missed.set(id, e); })));
-  const here = Object.fromEntries(Object.entries(designs).filter(([id]) => !missed.has(id)));
+  const here = Object.fromEntries(Object.entries(designs).filter(([id]) => !missed.has(id) && counts(id)));
   registerDesigns(here);
   await loadWanted();
   return here;
@@ -104,14 +105,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (known.has(id)) looks.set(id, settings);
       else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
-    const add = (id, design) => {
-      const me = makeCompanion(design, env.S);
+    // Skins a person made for these companions (setOwn): a companion has its design with them laid in.
+    const ownSkins = followOwn({ all, report, change: change => emit('change', change) });
+    const add = (id, base) => {
+      const laid = ownSkins.lay(id, base), { design } = laid, me = makeCompanion(design, env.S);
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
         parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
       if (page.skin !== undefined) {
-        if (skinsFor(design).includes(page.skin)) defaults.skin = page.skin;
+        if (skinsFor(design).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
         else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
       }
       for (const slot of ['head', 'body']) {
@@ -122,6 +125,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       applySettings(me, loadSettings(store, id, defaults));
       all[id] = me;                                            // only once all of it worked
+      ownSkins.keep(id, laid);
+      registerDesigns({ [id]: design });
     };
     // The new ones of these, each on its own like loadEach.
     const addEach = found => {
@@ -150,19 +155,22 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (!load) throw new Error('These companions are not loaded and the host has no load(): ' + missing.join(', '));
         const loading = (async () => {
           for (const id of missing) missed.delete(id);
-          let [found] = await Promise.all([loadApart(load, missing, { moves }, missed), paintFor(missing)]);
+          // Removed meanwhile (removeDesign), also when one with the same id was added since: what this load brings for it is
+          // dropped, whatever that is. (Nothing of it is registered; an error of it is nobody's.)
+          const counts = id => pending.get(key(id)) === loading, failed = new Map();
+          let [found] = await Promise.all([loadApart(load, missing, { moves }, failed), paintFor(missing)]);
           if (destroyed) return;
-          if (moves) found = await loadEach(found, missed); else registerDesigns(found);
+          found = Object.fromEntries(missing.filter(id => found[id] && counts(id)).map(id => [id, found[id]]));
+          if (moves) found = await loadEach(found, failed, counts); else registerDesigns(found);
           if (destroyed) return;
-          // Removed meanwhile: not any more. Here already, maybe newer (replaceDesign): that one counts.
-          const gone = missing.filter(id => !known.has(id));
-          for (const id of gone) forgetDesign(id);
-          found = Object.fromEntries(Object.entries(found).filter(([id]) => !gone.includes(id)));
-          for (const id of missing) if (all[id]) registerDesigns({ [id]: all[id].design });
-          addEach(found);
-          const came = missing.filter(id => found[id] && all[id]);
+          const mine = missing.filter(counts), fresh = mine.filter(id => found[id] && !all[id]);
+          for (const id of mine) if (failed.has(id)) missed.set(id, failed.get(id));
+          for (const id of mine) if (all[id]) registerDesigns({ [id]: all[id].design });   // (here already, maybe newer: replaceDesign. That one counts)
+          addEach(Object.fromEntries(fresh.map(id => [id, found[id]])));
+          const came = mine.filter(id => found[id] && all[id]);
           if (moves) for (const id of came) withMoves.add(id);
           if (came.length) emit('change', { type: 'loaded', ids: came, moves });
+          for (const id of fresh) ownSkins.tell(id);
         })();
         for (const id of missing) pending.set(key(id), loading);
         loading.finally(() => { for (const id of missing) if (pending.get(key(id)) === loading) pending.delete(key(id)); }).catch(() => {});
@@ -956,9 +964,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (known.has(id) || changing.has(id) || id in all) throw new Error(`There is a companion called ${id} already.`);
       return bring(id, given, design => {
         add(id, design);
-        registerDesigns({ [id]: design });
         listed.push(listing(design)); known.add(id); withMoves.add(id); missed.delete(id);
         emit('change', { type: 'designs', id, how: 'added' });
+        ownSkins.tell(id);
       });
     }
     // Another design for a companion: off the screen, swapped, and back on in its place, with its saved
@@ -972,16 +980,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const old = all[id];
         let broken = null;
         add(id, design);                                       // throws before it changes anything
-        registerDesigns({ [id]: design });
         Object.assign(listed.find(c => c.id === id), listing(design)); withMoves.add(id); missed.delete(id);
         failures.delete(id);
         if (old) try { takePlace(all[id], old); } catch (e) { broken = e; }
         emit('change', { type: 'designs', id, how: 'replaced' });
+        ownSkins.tell(id);
         if (broken) fail(all[id], broken);
       });
     }
     // Takes a companion away for good: off the screen, out of whatever it did with others, and nothing
-    // of it kept but its saved settings (the host's storage), so bringing it back finds its look.
+    // of it kept but its saved settings (the host's storage) and the skins somebody made for it (setOwn), so
+    // bringing it back finds its look.
     function removeDesign(id) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       const me = all[id], heardOf = known.has(id);
@@ -991,9 +1000,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me) { updateOnScreen(me, false, { removed: true }); setBusy(me, false); }
       delete all[id]; unlist(id);
       for (const byId of [withMoves, looks, wanted, failures, changing, missed]) byId.delete(id);
+      ownSkins.forget(id);
       for (const kind of ['moves:', 'design:']) pending.delete(kind + id);
       forgetDesign(id);
       if (heardOf) emit('change', { type: 'designs', id, how: 'removed' });   // (else it was still loading, or only in the saved list)
+    }
+    // The skins somebody made for one of these companions, all of them, as cleanOwnSkin (engine/own-file.js) gives them, in
+    // the order they are listed in; in the place of the set before. What the companion does goes on, in the new look. For one
+    // that isn't here the set waits until it comes, whenever that is. (One somebody made has its skins in its own design.)
+    function setOwn(id, own) {
+      if (destroyed) throw new Error('This companion runtime was destroyed.');
+      ownSkins.set(id, own);
     }
     // The new companion where the old one was: resting where that rested, else on what is under it
     // (up in the air it falls). A visit (a Show me's) ends instead.
@@ -1036,6 +1053,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         if (wasStill ? me.idle : !me.held) { if (!wasStill) me.evil = null; run(me, async () => {}); }
       }
       emit('change', { type: 'companion', id: me.design.id });
+    }
+    // What was chosen; `worn` only when it wears something else, because a skin somebody made isn't here.
+    function getCompanion(id) {
+      const me = companion(id), worn = wornOf(me), other = worn.skin !== me.chosen.skin || worn.chute !== me.chosen.chute;
+      return { ...settingsOf(me), ...(other && { worn }) };
     }
     function setOptions(next) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
@@ -1202,8 +1224,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, removeDesign, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
-      getCompanion: id => settingsOf(companion(id)), getCompanions: () => [...known],
+      ready, isReady, addDesign, replaceDesign, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      getCompanion, getCompanions: () => [...known],
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: { run, runPair, runGroup, startParty, startDuel: onceHere(startDuel), turnEvil: onceHere(turnEvil), setBusy: (id, on) => setBusy(companion(id), on), leave, enter, hold, remove, startShower },

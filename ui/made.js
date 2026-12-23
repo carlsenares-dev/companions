@@ -22,7 +22,7 @@ export function createMadeMenu(ctx) {
     offScreen: new Map(),                    // id -> { text, on }: the same about putting it on screen, under its switch until it goes on (or off)
     eyesOpen: new Map(),                     // id -> whether its eyes' part is open
     draft: null,                             // { id, box }: its eyes, changed but not kept yet
-    asked: null,                             // { id, bytes }: another file for it, which may not be a skin
+    asked: null,                             // { id, bytes, on }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
     deleted: new Map(),                      // id -> { id, rev, name, wasOn, failed, over }: for its row, while it has an Undo, or says that there is none (over)
     halfBack: new Set(),                     // ids: here without their unfinished drawing, which couldn't be brought back, said in their card until it's there too
@@ -41,9 +41,13 @@ export function createMadeMenu(ctx) {
   // change of its own. Resolves once nothing is under way any more, files that are still opening too. What didn't work
   // was said where it belongs; this never rejects.
   async function finish() {
+    sendTyped();
+    while (underWay.size) await Promise.all(underWay);
+  }
+
+  function sendTyped() {
     state.name?.keep();
     if (typed) sendEyes();
-    while (underWay.size) await Promise.all(underWay);
   }
 
   // Whether something is typed, picked or under way that isn't kept yet. One that was refused only is as long as it's
@@ -120,12 +124,19 @@ export function createMadeMenu(ctx) {
     ctx.container.append(input);
     return () => input.click();
   }
-  let otherFor = null;                       // whose other file is being chosen
+  let otherFor = null;                       // { id, on }: whose other file is being chosen, and which one it had when they set out to (made.useFile)
   const chooseNew = chooser('new', true, takeFiles);
-  const chooseOther = chooser('other', false, during(async ([file]) => {
-    const id = otherFor;
-    await useFile(id, await bytesOf(file), false);
+  const openOther = chooser('other', false, during(async ([file]) => {
+    const { id, on } = otherFor;
+    await useFile(id, await bytesOf(file), false, await on);
   }));
+  // The file takes the place of what they see now, and what they changed until now belongs to that.
+  function chooseOther(id) {
+    sendTyped();
+    const seen = () => { const now = made.get(id); return now && { source: now.source, rev: now.rev }; };
+    otherFor = { id, on: underWay.size ? Promise.all(underWay).then(seen) : seen() };
+    openOther();
+  }
 
   // ---------- one of them ----------
   // What came of a change: kept, or why not, on its page.
@@ -139,16 +150,16 @@ export function createMadeMenu(ctx) {
     changed(id, answer);
     return answer;
   });
-  const useFile = during(async (id, bytes, confirmed) => {
+  const useFile = during(async (id, bytes, confirmed, on) => {
     state.asked = null;
-    const answer = await made.useFile(id, bytes, { confirmed });
+    const answer = await made.useFile(id, bytes, { confirmed, on });
     if (!answer.unsure) {
       if (answer.id) state.eyesOpen.delete(id);   // (it's another face)
       changed(id, answer);
       ctx.focus('made:other');
       return;
     }
-    state.asked = { id, bytes };
+    state.asked = { id, bytes, on };
     undo.say(t('made.ask'));
     redraw();
     ctx.focus('made:yes');
@@ -264,8 +275,7 @@ export function createMadeMenu(ctx) {
     isMade: made.isMade, inOrder, takeFiles, finish, unsaved, putOnScreen, tellScreen, underSwitch, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
     page: coloring => makePage({ state, coloring, problems: () => [...made.problems?.() ?? [], ...coloring?.problems() ?? []], chooseNew, confirm, dismiss, open: ctx.show, cameTo, setWhere: on => { state.where = on; } }),
-    card: me => madeCard({ state, made, change, pickEyes, useFile, remove, draftBack, redraw, hold: ctx.hold, focus: ctx.focus,
-      chooseOther: id => { otherFor = id; chooseOther(); } }, me),
+    card: me => madeCard({ state, made, change, pickEyes, useFile, remove, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther }, me),
     // The person opens "Make your own" anew: what came of earlier files is over.
     startOver() { if (!state.opening) Object.assign(state, { answers: [], tooMany: false }); },
     // Another page is open now: what was said on the last one is over.

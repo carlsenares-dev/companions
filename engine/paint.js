@@ -114,6 +114,19 @@ function staysWith(design, colors, keep, paint) {
   return { stays, held, wanted };
 }
 
+// The same for the colors that only the pictures of its animations have (added: letter -> color): nobody could choose
+// anything about them. One does what the nearest color of the drawing does, if that is near enough, else what the design
+// says, and stays where the main color does: there is nothing it could be placed around.
+function addedToo({ added, colors, main, keep }, choice) {
+  const { stays, held, wanted } = choice;
+  for (const [ch, hex] of Object.entries(added)) {
+    const near = nearest(hex, Object.keys(colors), one => colors[one]), its = apart(hex, colors[near]) < NEAR ? near : null;
+    if (held.has(its) || (!wanted.has(its) && held.has(main) && !keep.has(main))) { stays.add(ch); held.add(ch); }
+    else if (wanted.has(its) && stays.delete(ch)) wanted.add(ch);
+  }
+  return choice;
+}
+
 // The choice (paint) after these names were all switched on or off. usual: the letters that stay with nothing chosen,
 // a Set for each of the shared skins (skins.js: usualIn). What was clicked holds in all of them, so it is only null,
 // "as its design says", where that is the same in every one. It says something about every color there is; {} when all
@@ -143,7 +156,7 @@ function middles(design, colors, main) {
 // A design's palette in the shared skins (pal: skins.js) with a person's choice over it. held: what stays because the person
 // wants it to, wanted: what takes the color only because of that.
 export function chosenPalette(design, pal, paint) {
-  const { stays, held, wanted } = staysWith(design, pal.colors, pal.keep, paint);
+  const { stays, held, wanted } = addedToo(pal, staysWith(design, pal.colors, pal.keep, paint));
   return { ...pal, keep: stays, held, wanted, around: held.has(pal.main) && !pal.keep.has(pal.main) ? middles(design, pal.colors, pal.main) : pal.around, placed: new Map() };
 }
 

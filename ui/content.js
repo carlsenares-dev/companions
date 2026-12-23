@@ -62,6 +62,7 @@ export const attackName = design => styleName('attack', attackStyle(design), ATT
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
+  if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
 export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);

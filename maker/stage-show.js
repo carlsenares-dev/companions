@@ -18,6 +18,7 @@ import { later } from '../engine/clock.js';
 import { Cancelled, rand, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
 import { OUTFITS } from '../engine/outfits.js';
+import { withPlays } from '../engine/plays.js';
 import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo } from '../engine/travel.js';
@@ -53,6 +54,9 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
   const onStage = () => !!runtime && runtime.inspect.cast.includes(me());
 
   // ---------- designs ----------
+  // As it runs in here: under its id here, with the animations somebody drew for it among its moves. (The frame is a page
+  // of its own, so nobody else loads what plays them: engine/plays-here.js.)
+  const running = design => withPlays({ ...design, id: ID });
   // The latest one counts: what came before it and hasn't been looked at yet is left out.
   function show(n, text) { next = { n, text }; take(); }
   function take() {
@@ -79,7 +83,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
     entry.shown = entry.off = false;
     arriving = entry;
     try {
-      if (runtime) await runtime.replaceDesign(ID, entry.design); else await begin(entry);
+      if (runtime) await runtime.replaceDesign(ID, running(entry.design)); else await begin(entry);
     } catch (e) {                                              // (its moves can't be had: whoever was there still is)
       tell('failed', { design: entry.n, key: null, text: String(e?.message ?? e), empty: !onStage() && !back });
       return;
@@ -96,7 +100,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
   async function begin(entry) {
     sizes = sizesFor(view().unit);
     world.set(view(), { floor: { x1: 0, x2: view().width, y: view().height }, shelves: [] });
-    runtime = await createRuntime({ canvas, world, clock, designs: { [ID]: { ...entry.design, id: ID } },
+    runtime = await createRuntime({ canvas, world, clock, designs: { [ID]: running(entry.design) },
       options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
     current = entry;

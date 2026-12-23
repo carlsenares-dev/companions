@@ -25,7 +25,9 @@ import { loadEveryone } from '../engine/designs.js';
 import { isMadeId } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
@@ -269,7 +271,7 @@ const sections = [
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
 if (debug) window.__companions = { runtime, store, config, panel, made, drafts };

@@ -49,7 +49,7 @@ function capProp(me) {
   const look = me.evil ? evilLook(me.design, me.look) : me.look;
   const rig = buildCompanion(look.design || me.design, { ...me.pose, variant: null, armL: 'side', armR: 'side', legs: 'stand', eyes: 'closed', grip: null, hold: null,
     sit: false, outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, clockNow());
-  const px = rig.px.filter(q => q[1] < -UNDER).map(([c, r, t]) => [c, r + UNDER, t]);
+  const px = rig.px.filter(q => q[1] < -UNDER).map(([c, r, t, ink]) => [c, r + UNDER, t, ink]);
   const cap = { kind: 'heinzelCap', owner: me, y: 0, rot: 0, drawFront(now) {
     if (cap.rot) drawTurned(px, me.x + me.s / 2, me.y - (cap.y - 0.5) * me.s, me.s, cap.rot, look, now);
     else blit(px, me.x, me.y - cap.y * me.s, me.s, now, look);

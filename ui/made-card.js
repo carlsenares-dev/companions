@@ -6,7 +6,7 @@ import { h, card, icon, note, seg } from './dom.js';
 import { eyesPicker, faceOf } from './eyes.js';
 import { yesOrNo } from './made-page.js';
 
-// ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed),
+// ctx: { state (made.js), made, change(id, what), pickEyes(id, eyes, { typed }), useFile(id, bytes, confirmed, on),
 //   chooseOther(id), remove(id, byKey), draftBack(id), redraw(), hold(on), focus(key) }.
 export function madeCard(ctx, me) {
   const { state } = ctx, { id } = me.design, { source, notes, locked } = ctx.made.get(id), isSkin = me.design.plan === 'player';
@@ -20,7 +20,7 @@ export function madeCard(ctx, me) {
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
       isSkin && source ? eyes(ctx, me, source, notes) : null,
       asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
-        ...yesOrNo(() => ctx.useFile(id, asked.bytes, true), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
+        ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
       h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete'))));

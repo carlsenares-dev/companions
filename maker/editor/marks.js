@@ -13,7 +13,8 @@
 //   markSized(source, view, id, way, by, mirror)    way: the sides that move, [-1 left | 0 | 1 right, -1 top | 0 | 1 bottom]
 //   markGone(source, view, id, mirror)              without it; the hat sits where it looks right again
 //   framed(source, view, part, box, mirror)         one more, over colored squares (of its mouth: that one and no other)
-//   added(source, view, part, kind)                 ready ones: a kind of READY
+//   added(source, view, part, kind)                 ready ones: a kind of READY, in its main color (wide arms a shade darker, where
+//                                                   they lie against that)
 //   tinted(source, view, part, color, i)            ready ones in another color; i: only that arm
 //   eyeTaken(source, view, eye)                     what eyeAt (../guess.js) found under a click
 //   without(source, view, part), lookedFor(source, view, part)      none, and found by itself again
@@ -31,6 +32,7 @@
 // is done says which of them go; unmixed sees to it after everything else (work.js keeps no step without it).
 import { armsIn, foundAgain, hangingIn, legsIn, mouthIn, runs } from '../guess.js';
 import { eachArm } from '../../engine/arms.js';
+import { apart as unlike, fromLab, toLab } from '../../engine/color.js';
 import { alone, apart, asideOf, together } from '../arms.js';
 import { addedIn, build, turnOf } from '../plans/free.js';
 import { LARGEST, MOST, partIn, PARTS, resize, setPart, viewOf } from '../source.js';
@@ -49,6 +51,7 @@ const INSET = 8, WIDEST = { legs: 8, arms: 6 }, LONGEST = 16;  // as many square
 const NONE = { how: 'none' }, FOUND = { how: 'auto', boxes: [] };
 const DARK = '#1b2a40', PALE = '#ffffff';
 
+const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 const clamp = (v, lo, hi) => Math.min(Math.max(lo, hi), Math.max(lo, v));
 const sizeOf = view => [view.art[0].length, view.art.length];
 const otherOf = name => (name === 'front' ? 'side' : 'front');
@@ -275,6 +278,9 @@ export function eyeTaken(source, name, { box, twin, sure }) {
 
 // ---------- ready ones ----------
 const lightness = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return 0.3 * r + 0.59 * g + 0.11 * b; };
+// A color darker by a step that is seen at once, or lighter where it's nearly black.
+const SAME = 0.06, STEP = 0.12;
+const shaded = hex => { const [light, a, b] = toLab(hex); return fromLab([light > 0.35 ? light - STEP : light + STEP, a, b]).toLowerCase(); };
 // The color most of it has.
 function mainColor(source, view) {
   const count = new Map();
@@ -305,6 +311,20 @@ function bodyIn(view) {
   const art = rows.some(row => /[^.]/.test(row)) ? rows : view.art, top = Math.max(0, art.findIndex(row => /[^.]/.test(row))), last = art.findLastIndex(row => /[^.]/.test(row));
   return { art, top, last: last < 0 ? art.length - 1 : last };
 }
+// The first and the last column that has something.
+const endsOf = art => { const all = art.flatMap(row => { const some = runs(row); return some.length ? [some[0][0], some.at(-1)[1]] : []; }); return [Math.min(...all), Math.max(...all)]; };
+// Where ready arms hang in front: { row, run: the body's stretch there }. A row can have several stretches (a tail beside it): the
+// body's is the one in the middle of all that is colored, else the widest one, or of two as wide the one nearer the middle.
+// They hang on the shoulders, the first row that is narrower than its head (two columns, and it stays so in the next row), thin
+// ones a row further down. usual: their row on a body without any.
+function hangsOn({ art, top, last }, middle, block, usual) {
+  const wide = ([a, b]) => b - a + 1, off = ([a, b]) => Math.abs((a + b) / 2 - middle);
+  const body = art.map(row => { const all = runs(row); return all.find(([a, b]) => a - 0.5 <= middle && middle <= b + 0.5) ?? all.sort((p, q) => wide(q) - wide(p) || off(p) - off(q))[0]; });
+  const high = last - top + 1, width = r => (body[r] ? wide(body[r]) : 0), isShoulder = r => width(r) > 0 && width(r) <= Math.max(...body.slice(top, r).map((_, k) => width(top + k))) - 2 && width(r + 1) <= width(r);
+  const found = range(top + Math.ceil(high * 0.3), top + Math.floor(high * 0.75)).find(isShoulder), row = found === undefined ? usual : !block && width(found + 1) ? found + 1 : found;
+  const near = body.map((run, r) => [Math.abs(r - row), run]).filter(q => q[1]).sort((p, q) => p[0] - q[0])[0];
+  return { row, run: near?.[1] ?? [0, art[0].length - 1] };
+}
 const sizeOfEye = { pupil: [2, 2], bead: [2, 3], notch: [1, 1], block: [2, 1] };
 // A ready one as it's first put there, in one view.
 function placed(source, name, part, kind, color) {
@@ -320,15 +340,23 @@ function placed(source, name, part, kind, color) {
     const first = a + (wide >= n * (width + 1) + 1 ? Math.max(1, Math.round((wide - n * width) * (n > 2 ? 0.08 : 0.16))) : 0), near = first + width + 1, half = n > 2 ? [first, near] : [first];
     return { ...fields, cols: [...half, ...half.map(c => a + b + 1 - width - c).reverse()].map(c => clamp(c, 0, view.art[0].length - width)), ...(block && { width }), length, ...inColor(part, style, color) };
   }
-  const width = clamp(Math.round(high / 6), 1, 3), length = clamp(Math.round(high * 0.4), 2, 8), row = clamp(top + Math.round(high * (block ? 0.45 : 0.5)), 0, last), [a, b] = stretch(art, row);
-  const cs = art.flatMap(line => { const all = runs(line); return all.length ? [all[0][0], all.at(-1)[1]] : []; }), inset = clamp(Math.min(a - Math.min(...cs), Math.max(...cs) - b), 0, INSET);
-  return { ...fields, row, ...(!aside && inset && { at: inset }), ...(block && { width, length }), ...inColor(part, style, color) };
+  const width = clamp(Math.round(high / 6), 1, 3), length = clamp(Math.round(high * 0.4), 2, 8), usual = clamp(top + Math.round(high * (block ? 0.45 : 0.5)), 0, last);
+  // A wide one that lies against its own color would vanish in it: beside the body in front, over its middle from the side.
+  const size = (row, [a, b]) => {
+    const mid = Math.floor((a + b + 1 - width) / 2), beside = range(row, row + length - 1).flatMap(r => [a, b, ...range(mid, mid + width - 1)].map(c => source.colors[art[r]?.[c]]));
+    return { ...(block && { width, length }), ...inColor(part, style, block && beside.some(own => own && unlike(own, color) < SAME) ? shaded(color) : color) };
+  };
+  if (aside || !view.art.some(line => runs(line).length)) return { ...fields, row: usual, ...size(usual, stretch(art, usual)) };
+  // Each at its own end of the body, as far in from the ends of the drawing as that is. (What was an arm until now is the body's then.)
+  const { row, run } = hangsOn({ art, top, last }, endsOf(view.art).reduce((a, b) => (a + b) / 2), block, usual), [first, end] = endsOf(bodyIn({ ...view, arms: NONE }).art);
+  const [left, right] = [run[0] - first, end - run[1]].map(far => ({ row, at: clamp(far, 0, INSET), ...size(row, run) }));
+  return together(fields, left, right);
 }
 // In both views, each where it fits there. The drawing gets the rows and columns they need to be seen, up to the largest.
 export function added(source, name, part, kind) {
   const was = viewOf(source, name)[part], views = ['front', 'side'].filter(one => viewOf(source, one));
   if (kindOf(part, was) === kind) return source;
-  const { front } = source, main = mainColor(source, front), color = was.how === 'added' ? colorOf(was) : part !== 'eyes' ? main : lightness(main) < 70 ? PALE : DARK;
+  const { front } = source, main = mainColor(source, front), color = part === 'arms' ? main : was.how === 'added' ? colorOf(was) : part !== 'eyes' ? main : lightness(main) < 70 ? PALE : DARK;
   let next = source, shared = null;
   for (const one of views) {
     const old = viewOf(source, one)[part], value = placed(source, one, part, kind, color), n = value.cols?.length ?? value.at?.length;
@@ -337,15 +365,18 @@ export function added(source, name, part, kind) {
     const { at, cols, row, ...rest } = value;
     shared ??= rest;
     if (part === 'eyes' && stay.at) { const size = sizeOf(viewOf(source, one)), eye = sizeOfEye[shared.style]; stay.at = stay.at.map(place => place.map((v, i) => clamp(v, 0, size[i] - eye[i]))); }
-    next = setPart(next, one, part, { how: 'added', ...value, ...shared, ...stay });
+    // (From the side they are those in front, in a place of their own.)
+    next = setPart(next, one, part, part === 'arms' && one === 'side' ? asideOf(viewOf(next, 'front').arms, { row }) : { how: 'added', ...value, ...shared, ...stay });
   }
-  if (part === 'arms' && front.arms.how === 'added') next = withPlaces(next, source);
+  if (part === 'arms' && front.arms.how === 'added') next = withPlaces(next, source, main);
   for (const one of views) next = withRoom(next, one, part);
   return next;
 }
-// Ready arms of another kind where the ones before were, each in its color, or just the one there was.
-function withPlaces(source, before) {
-  const { arms } = source.front, [is, was] = [arms, before.front.arms].map(apart), theirs = viewOf(before, 'side')?.arms, put = (arm, old) => old && { ...arm, row: old.row, at: old.at, ...inColor('arms', arms.style, old.color) };
+// Ready arms of another kind where the ones before were, each in its color, or just the one there was. One that still has the
+// color it came with (main, or a shade of it) gets the one this kind comes with.
+function withPlaces(source, before, main) {
+  const { arms } = source.front, [is, was] = [arms, before.front.arms].map(apart), theirs = viewOf(before, 'side')?.arms, usual = [main, shaded(main)];
+  const put = (arm, old) => old && { ...arm, row: old.row, at: old.at, ...(!usual.includes(old.color.toLowerCase()) && inColor('arms', arms.style, old.color)) };
   return withArms(source, together(arms, put(is.left, was.left), put(is.right, was.right)), theirs?.how === 'added' ? { row: theirs.row, ...(theirs.at !== undefined && { at: theirs.at }) } : undefined);
 }
 function withRoom(source, name, part) {

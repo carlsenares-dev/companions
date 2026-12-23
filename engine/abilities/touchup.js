@@ -12,7 +12,7 @@ import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
-import { redyed, onFours, drops, DYED, worn } from './bluedye.js';
+import { redyed, undyed, onFours, drops, DYED, worn } from './bluedye.js';
 
 const CLAY = { C: '#B5643C', c: '#D58A5A', d: '#8A4527', W: '#F1D9B0' };
 // A small clay pot with a band of white dots; the letter q is the dye in it.
@@ -20,9 +20,8 @@ const POT = ['.qqqqqqq.', 'cCCCCCCCd', '.cCCCCCd.', 'cCCCCCCCd', 'cWCWCWCWd', 'c
 const OFF = 17;                  // how far behind him it stands
 
 export function potProp(me, x) {
-  const own = me.look.dyeOver?.own || me.look;
   const pot = { kind: 'dyepot', owner: me, x, y: me.y, up: 0, tip: 0, drawFront(now) {
-    const s = me.s, n = Math.round(POT.length * pot.up), art = sprite(POT.slice(0, n).join('\n'), { ...CLAY, q: own.color('@i', 0, 0, now) }, -4, -n);
+    const s = me.s, n = Math.round(POT.length * pot.up), art = sprite(POT.slice(0, n).join('\n'), { ...CLAY, q: undyed(me).color('@i', 0, 0, now) }, -4, -n);
     blit(art, pot.x + pot.tip * s, pot.y, s, now, null);
   } };
   props.add(pot);

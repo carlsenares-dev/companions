@@ -10,9 +10,13 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `skin/read.js` | `normalize` brings a picture to 64 wide, `looksLikeSkin` says whether it is a skin at all (which places it looks at and the limits are written there), `readSkin` gives the figure's parts and finds the eyes |
 | `plans/player.js` | `build`: the parts as a design with `"plan": "player"` |
 | `shades.js` | comparing colors and merging those that look alike |
+| `picture-file.js` | `openPicture`: from the file of any other picture (PNG, JPEG, WebP, GIF) to its pixels; reads its kind and size before anything decodes it |
+| `picture.js` | makes a drawing of it: `readPicture` says what is seen in it, `drawingOf` draws it (below) |
+| `picture-part.js`, `picture-reader.js`, `picture-worker.js` | the same for a part of a picture, again and again while somebody changes it, beside the page (below) |
 | `source.js` | a drawing in the pixel editor (its source), every change to it, undo; what a source is and its check are in [`engine/made-source.js`](../engine/made-source.js) |
 | `guess.js` | finds eyes from one tap, legs, arms, hanging parts and where a hat sits; says how often it's right |
 | `plans/free.js` | `build`: a drawing as a design |
+| `copy.js` | `copyOf`: one of our companions as a drawing in the pixel editor, to begin with |
 | `arms.js` | two arms, each by itself: `apart` takes a design's arms apart, `together` writes them as the design says them, `alone` leaves one, `asideOf` gives ready ones as the side view has them |
 | `shapes.json` | the shapes somebody can start from in the pixel editor (below) |
 | `editor/` | the pixel editor itself, the screen (below) |
@@ -41,6 +45,28 @@ else {
 - `result.source` is what to keep with the companion: `{ plan, by, skin, eyes, arms }`, `skin` the picture at 64 wide as a PNG in base64. The design is made from exactly the pixels in it, so `openSkin(skinBytes(source), { eyes: source.eyes, arms: source.arms, confirmed: true })` gives the same design again.
 - `result.notes`: `eyes` is `"found"`, `"unsure"` (show the person where they are and let them correct it) or `"none"`; `patch` where they are; `arms`; `old` for the 64 x 32 layout; `creature` for one that is one color all over; `colors` and `kept`.
 
+## A picture as a beginning
+
+```js
+import { foundAgain } from './maker/guess.js';
+import { openPicture } from './maker/picture-file.js';
+import { drawingOf, readPicture } from './maker/picture.js';
+import { emptySource } from './maker/source.js';
+
+const { picture, refused } = await openPicture(file);     // refused: "not-picture", "too-big", "too-large", "damaged", "slow"
+const read = readPicture(picture);                        // once for a picture; read.problem: "empty", "one-color", "narrow", "broken"
+const { art, colors, kept, cut } = drawingOf(picture, read, { size: 24, colors: 16 });   // again for every change
+const empty = emptySource('legs', art[0].length, art.length);
+const source = foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 'front', empty);
+```
+
+- **A sprite drawn larger** (`kept.as` is `"sprite"`) comes back square for square, whatever its scale, also with soft edges or out of a JPEG. It has its own size, so `size` does nothing. `read.grid.others` are the same with finer squares: `drawingOf(picture, { ...read, grid: read.grid.others[0] })`; with `grid: null` it's shrunk like any other picture.
+- **A small picture** (`"pixels"`, its figure at most 48 pixels a side) is taken as it is, a pixel a square, unless a smaller `size` is asked for.
+- **Anything else** (`"small"`) is shrunk to `size` squares, 12 to 48. Each square gets the color it has most of, never a mixture; thin dark lines stay, and small spots that may be eyes are the last to lose their color. It's a rough beginning, to be cleaned up by hand.
+- One color all around it is taken away as far as it's joined to the edge (`kept.background` is `"gone"`). `background: false` gives it back, `true` takes it away where that wasn't clear (`"mixed"`, `"kept"`). `cut` lists the squares of the drawing that went with it, so that a white eye at a white edge can be painted back.
+- Without `colors` a sprite and a small picture keep up to 64 colors, and anything else gets at most 16.
+- While somebody drags a frame or a slider, `createReader(picture, (drawing, isNewest) => …)` in `picture-reader.js` does all of that in a worker: `ask({ part: [x, y, width, height], size, colors, background })`. One wish is worked out at a time, and of those that come meanwhile only the newest. `drawing` is `{ art, colors, kept }` or `{ problem }`: those of `read.problem`, `"nothing"` when a part leaves no square, and `"slow"` after 10 seconds, when that worker is ended and the next wish gets a new one. Where there are no workers the page does it itself, after the next frame. `size` and `colors` count only for a picture that is shrunk, so pixel art stays as it is whatever they say. `node --test tools/picture-reader.test.mjs`.
+
 ## A drawing
 
 ```js
@@ -59,16 +85,28 @@ const { design, notes, parts, problem } = build(history.now(), { name: 'Pebble' 
 
 - A source never changes: every function gives a new one, or the same object when nothing changes or it can't be done (moved further, an added part wouldn't fit any more). `cleanSource(json)` gives one from anywhere, or `null`, and never throws; it gives back what these functions made as it is. `fill` takes one square, or a list of them for one change (a square and its mirror image).
 - What a person painted is never changed. Its limbs and eyes are painted into `art`; the parts only say where they are: `"auto"` (found, and looked for again after a stroke, legs and hanging parts also after `setKind`: `foundAgain`), `"painted"` (marked by the person), `"added"` (not in the drawing, in the engine's own fields) or `"none"`.
-- A view has one mouth at most, in `mouth`: a box when a person said where it is, `{ "how": "auto", "boxes": [box] }` when it was found, `{ "how": "none" }` when a person said there is none, and nothing while nobody knows. `partIn(view, 'mouth')` gives it like any other part. `build` moves it whole between the eyes on the side it makes, takes it away with "Front without the face", and tells the engine the middle of its upper edge (`mouths` in `body` and `side`). No companion moves its mouth when it speaks, eats or sleeps. Two moves of others look for it: the red panda holds its leaf there, and the Baku's good dream puts a smile there.
+- A view has one mouth at most, in `mouth`: a box when a person said where it is, `{ "how": "auto", "boxes": [box] }` when it was found, `{ "how": "none" }` when a person said there is none, and nothing while nobody knows. `partIn(view, 'mouth')` gives it like any other part. `build` moves it whole between the eyes on the side it makes, with what else is painted in the face (a nose, freckles: `inFace` in `plans/free.js`), takes it away with "Front without the face", and tells the engine the middle of its upper edge (`mouths` in `body` and `side`). No companion moves its mouth when it speaks, eats or sleeps. Two moves of others look for it: the red panda holds its leaf there, and the Baku's good dream puts a smile there.
 - `mouthIn` in `guess.js` finds a mouth only when it can be nothing else: two eyes side by side, and under them, in the middle between them, one spot of a rare color that is wider than high, with nothing else small around it. A single square may be a nose, so it isn't taken for one. Of the 76 of ours that have two eyes and a mouth it finds 16, and none on the 40 with two eyes and no mouth (`tools/free-drawing.test.mjs` holds it to that).
 - `build` always answers for a source that `cleanSource` gave: with a design that `cleanDesign` ([`engine/design-check.js`](../engine/design-check.js)) gives back unchanged, or with a `problem`. The codes in `problem` and `notes`, and what `parts` has for the outlines, are at the top of `plans/free.js`.
 - At rest a companion shows every painted square where it was painted, in its color, from the front and from a side drawn by hand; what can't be shown like that has a note. An arm that begins behind the body of such a side, or in front of it, gets the empty columns it needs, like a part that hangs beside it: the middle of all that is drawn there is what turns on the spot. The engine has one length for all legs and one kind of eyes for both views. So when the legs are longer in one view, there only their lowest rows move, as many as both views have (`legs-part`), and when a part is added in one view and painted in the other, `build` paints the added one in, as it looks at rest: in the colors it had (`"@main"` stays the main color of the front), in a drawing that gets the rows and columns this needs, up to 48. What doesn't fit then isn't there (`eyes-cut`, `legs-cut`).
   Known limits of that mix (a part added in one view and painted in the other), all seen at once in the preview: near the drawing's edge an added eye can lose squares, and its glow; an added arm can cover a painted one; a main color that changes can hide an eye that has it; on a drawing of a few squares, marks that lie over each other can leave nothing to build. The same kind of part in both views has none of this, so a screen that offers added parts gives both views the same kind.
+- An arm painted going up from the body (more than half of it above the row it hangs on: its dot's, else the first in which it goes on into the body in the same color, else the first that has the body beside it) is lifted when it's raised, never turned, so a lollipop stays upright (`"lift"`, [`engine/arms.js`](../engine/arms.js)). Its dot then changes nothing else.
+- Seen from the side a painted arm would lie over the face when it holds something as high as that. On a side nobody drew it goes toward the front until it's off the eyes and the mouth, or at the body's end. One wider than the room in front of the face still covers some of it; a side colored by hand has it wherever a person wants.
 - In a side drawn by hand `"none"` is what a person said: it has no legs or arms there, whatever the front has. `"auto"` with nothing found shows the front's (`side-legs`, `side-arms`). The engine always draws a thin pair of arms, so there only the note says it. An arm added in both views has its height and its place (`row`, `at`) in each. `addedIn` gives the squares and places of what was added, for a screen that shows them over the drawing.
 - Five whole drawings are in [`tools/maker/`](../tools/maker), with a companion's file as the first version wrote it (`saved-free-1.json`), from before a design said where its mouth is, and one with that and a side drawn by hand (`saved-free-2.json`): they always have to open and build the same design, but for the first one's `mouths`.
 
 - `sideToPaint(source)` in `plans/free.js` gives the side that's made from the front as a drawing to go on with, for `setSide(source, { from: 'drawn', ...side })`. The companion looks the same with it, ready eyes included, wherever they are. Three things can differ, all from the side: of two painted arms that aren't alike the left one shows both ways then (the made side shows the right one facing left), what a painted arm hides as a whole (an eye, a leg, an edge) isn't in the drawing, and ready arms can be further in or out when something ready lies beside the body, because they stand at the side's edge and a drawn side is only as large as what is on it.
 - The shapes to start from are drawings too, in [`shapes.json`](shapes.json): `{ id: source }`, each just as `cleanSource` gives it back, in the order they're shown. A new one needs nothing but its drawing there and a name in `ui/strings.js` (`editor.shape.<id>`): the start screen shows it under its kind of body, with its picture made from it. Keep it a beginning: one or two colors of the starter palette (`STARTER` in `editor/colors.js`) and its eyes, in the middle of its grid because the mirror is on, with empty squares around it for ears and a tail. `node --test tools/shapes.test.mjs` checks that and lets each live a day.
+
+### Beginning with one of ours
+
+`copyOf(design)` in `copy.js` gives `{ source, lost }`: one of our companions as a source like any other, or null where that can't be done.
+
+- The source has the companion's own drawing. Its eyes, arms and legs are ready parts wherever a source can have them like that, else they are painted and marked. What else is seen of it at rest is painted in: its tail, a cape, what it holds. Its mouth is marked if the design says where it is (`mouths`).
+- At rest the copy looks like the companion in front and from both sides; at most 3 % of its squares may differ. It walks, hops or floats like it, and blinks where it does. Otherwise it isn't given.
+- `lost` says what stays with the companion, in codes for one line on the screen: its own moves, further drawings, skins, what was see-through, what moved, what it held, its own way to blink.
+- Clawd has no drawing, so that copy was drawn by hand. No other companion is named in the code.
+- `node --test tools/copies.test.mjs` makes a copy of all of them, compares every square and says which ones can't be copied.
 
 ## The editor
 
@@ -92,19 +130,27 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 
 | File in `editor/` | What it does |
 |---|---|
-| `work.js` | the drawing somebody works on, without a page: its steps, the one thing that is open right now, and every action |
-| `editor.js` | the screen over it: which part shows what, what the host is told, building and showing, keys |
+| `hand.js` | what somebody has in the hand while they color, without a page and whatever is colored: the tool, the colors, the one thing that is open right now and the rule for it |
+| `work.js` | the drawing somebody works on, on top of that and without a page either: its steps, selections, marks, its size, and every action |
+| `screen.js` | the screen of an editor, whatever is colored in it: the bar, the tools, the grid's presses, the colors with their chooser, what the host is told, showing after the next frame, keys |
+| `editor.js` | the companion's editor on that screen: the first question, what the grid and the line over it show, building the companion, what is known of it |
 | `marks.js` | what somebody says about the drawing by pointing at it: where its eyes, mouth, arms, legs and what hangs down are, ready ones that lie over it, where an arm turns and where its hat sits; pure, for tests in Node |
 | `tools.js` | what each tool does with the places somebody points at; pure, for tests in Node |
 | `canvas.js` | the grid: any drawing, the pointer and the keyboard on it, frames that can be taken hold of, which square was clicked. It doesn't know what a companion is |
 | `palette.js`, `chooser.js`, `colors.js` | the row of colors, choosing one, and what a color is called |
 | `preview.js`, `words.js` | the moving companion ([`STAGE.md`](STAGE.md)) with its buttons, and what is said about a drawing |
 | `panel.js`, `sizing.js`, `start.js` | what kind of body it is, what is known of its eyes, mouth, arms, legs and what hangs down, and where its side comes from; the size at the grid's edges; the first question, with the shapes to start from |
+| `from-companion.js` | the page to pick one of our companions on, to begin with a copy of it; `canCopy(id)` says which are offered |
+| `from-picture.js`, `crop.js` | the page for a picture somebody has: choosing, dropping or pasting one, its drawing beside it; the frame around the part that's used |
+| `ways-styles.js` | the styles of those two pages |
 | `kit.js`, `icons.js`, `styles.js` | what they share |
 
 - In the menu it stands over the list and the page ([`ui/drawing.js`](../ui/drawing.js), the `drawing` option in `runtime/README.md`), which also shows the ones that aren't finished. `node tools/check-menu.mjs drawing` goes through all of that in WebKit and Chrome.
+- Under the first question are two more ways to begin, each a page in the same place: a copy of one of our companions, and a picture. What was chosen is still there on the way back, and an Undo right after beginning leads back to that page with the same companion or picture on it. Escape and the editor's own Back go one page back, wherever the keyboard's focus is; only on the first question they are the host's. A drawing that began with a picture is kept from the moment it's on the grid; a copy isn't before something is changed on it, nor is a ready shape without a name. `createStart(parent, { ways: [] })` leaves them out, or one of them. `onSkin(file)` takes a player skin that was brought as a picture; without it the page says where in the menu that's done. A host has only the editor's elements, so it talks to the question in events, listed at the top of `start.js`: open a picture that is there already, go one page back, take files that were dropped, and which way it began. `node --test tools/ways-in.test.mjs`; with real files in Chrome, and in every size: `tools/ways-in-browser.test.mjs`.
+- The four companions `copyOf` gives nothing for are a list in `from-companion.js`, as finding out takes seconds for all of them. `tools/copies.test.mjs` fails when the list is wrong.
+- Another editor uses `hand.js` and `screen.js` as they are; what it has to give them is at the top of each. The smallest one there can be is a list of eight squares ([`tools/lib/squares.js`](../tools/lib/squares.js)), for the tests: `node --test tools/editor-hand.test.mjs`, and on the screen `node tools/check-editor.mjs other`.
 - A language that changes while it's open reaches it only the next time it's opened. Nobody can change it from there: App settings is behind it.
-- One thing is open at a time: a stroke, a selection that floats, a frame that's being moved, a color that's being changed, a name that's being typed. Whatever else is done first ends it and keeps what's there as one step, also `now()` (but for a chooser in which nothing is changed yet: that stays open) and `destroy()`; only Escape and a press the system breaks off take it back. A second finger anywhere in the editor ends a stroke too, and so does a grid that gets another size or place under the pointer: the stroke is what was colored until then. A new action goes into `DOES` in `work.js` and has that by itself; `node --test tools/editor-open.test.mjs` tries every action with everything that can be open.
+- One thing is open at a time: a stroke, a selection that floats, a frame that's being moved, a color that's being changed, a name that's being typed. Whatever else is done first ends it and keeps what's there as one step, also `now()` (but for a chooser in which nothing is changed yet: that stays open) and `destroy()`; only Escape and a press the system breaks off take it back. A second finger anywhere in the editor ends a stroke too, and so does a grid that gets another size or place under the pointer: the stroke is what was colored until then. The rule is in `hand.js`: a new action goes into `DOES` in `work.js` and has that by itself; `node --test tools/editor-open.test.mjs` tries every action with everything that can be open.
 - A press on the grid colors, until somebody asks for something else. "Click its eyes" under the preview, or its eyes in the panel while none are known, makes the next click take an eye. "Frame them" makes a press draw a frame. So does the row Mouth by itself while nothing is known of its mouth, and as there is only one, the next frame takes the place of the one before. A row of the panel that is open shows its frames, and they can be moved, made larger and taken away; coloring closes it. The line of the hat is there while somebody colors, so the middle of every square beside it, and beside a frame, is for coloring, however small squares are (`gripOn` in `canvas.js`). What a person set stays where it is when the squares under it change. What was found is looked for again after a stroke, until somebody moves it.
 - Ready ones and colored ones are never mixed: adding some takes the frames off the colored ones in both views, and putting a frame around colored ones takes the ready ones out of both. After every other step `unmixed` in `marks.js` sees to it, whatever was done before: with "No legs" and back to "Has legs" a side whose legs were set to "None" still has none beside ready ones in front. No square changes with that, and the line over the grid says what it means for the other view.
 - "Both sides at once" is one state, `mirror` in `work.js`, for the button, the key M and the switch in the open rows Eyes, Arms and Legs (front only). On, the other half goes along by as much as it goes itself: of two arms the other one, whatever each looks like, of eyes and legs the one nearest to the place across. Off, each is moved, sized, colored and taken away alone, and a click takes one eye. Switching it changes nothing on the drawing and is no step. From the side one arm is seen; its size is for both while the switch is on, its place is that view's own.
@@ -127,7 +173,10 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - `readMade(text, { id, source: true })` never throws. It gives `{ design, source }`, or `{ problem }`: `"damaged"` (not such a file), `"newer"` (from a later version) or `"refused"` (a design this app doesn't make, or not the one with this `id`). `source` is `null` when there is none, when it can't be used, and when it wasn't asked for. `locked: true` beside a design means that the file has something this version would lose by writing it again: the companion runs, but its file has to stay as it is.
 - A skin's design that comes out of it was checked field by field (`checkPlayer`) against what this import can write and built anew. One wrong, missing or unknown field refuses it; nothing is repaired, only a missing `"group"` is put in. So a new field, letter or size in `plans/player.js` has to be added there too, and an app from before doesn't show such a companion. `applyPlan` comes after it: a design that already has its moves is refused.
 - One that was drawn has no `"plan"` in its design and `"plan": "free"` in its source. Its design goes through `cleanDesign`, its source through `cleanSource`. What this version doesn't know in either is left out, the companion runs, and the file is `locked`. So is one whose design comes out of the check any other way than it's in the file (a name that's too long, a description over two lines).
-- `newMadeId()` and `cleanName(text)` make its id and its name: at most 24 characters as a person counts them, nothing invisible, `""` when nothing is left.
+- `newMadeId()` and `cleanName(text)` make its id and its name: at most 24 characters as a person counts them, nothing invisible, `""` when nothing is left. (They are in `engine/made-name.js`, which everything that reads one kind of file can ask.)
+- `readKept(text, { id, source })` reads a file of any kind: a companion, or somebody's own skin or animation for one of ours ([`engine/own-file.js`](../engine/own-file.js)). It gives what is in it with its `kind`, or `{ problem }`, which is `"too-big"` too, and says `"damaged"` of the same texts as the desktop app ([`tools/made-texts.json`](../tools/made-texts.json)). `withId(text, id)` gives the same file under another id, with everything else to the letter.
+
+`takeIn(text)` in [`companions.js`](companions.js) takes in such a file from somebody. When something else has its id, nothing is done and the answer is a question: replace that, or keep both. What has something in it that this version can't see is never replaced. Skins and animations are only kept by it.
 
 ## Making, changing and deleting them
 
@@ -181,9 +230,12 @@ To look at a skin as a companion: `node tools/skin-to-design.mjs skin.png`, then
 
 ```sh
 node --test --test-concurrency=2 tools/skin-to-design.test.mjs tools/skin-outside.test.mjs tools/plans.test.mjs tools/made-file.test.mjs tools/made-companions.test.mjs tools/made-orders.test.mjs tools/made-menu.test.mjs
+node --test --test-concurrency=2 tools/made-kinds.test.mjs tools/own-file.test.mjs tools/made-kept.test.mjs tools/take-in.test.mjs   # skins and animations too, and files from somebody; TAKE_RUNS=20000 plays so many orders by chance (long)
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
 node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance, and more changes (long)
+node --test tools/drawn-cat.test.mjs   # a cat with a lollipop: its arms, its nose, and ready arms at its shoulders
 node --test tools/arms-drawn.test.mjs tools/editor-arms.test.mjs   # two arms that differ and one arm: from the drawing to the companion, and in the editor
+node --test tools/picture-reader.test.mjs tools/ways-in.test.mjs   # beginning with a copy of one of ours, and with a picture; ways-in-browser.test.mjs: the same in Chrome, with files of every kind
 node tools/lib/painted-companions.mjs -v                   # how often the guesses are right, and where they're wrong
 node tools/check-skin-decode.mjs    # the same pixels in Chrome, WebKit (on a Mac) and Node
 ```

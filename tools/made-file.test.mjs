@@ -473,7 +473,7 @@ test('without the browser\'s own way to count characters the names come out the 
   const { Segmenter } = Intl;
   delete Intl.Segmenter;
   try {
-    const { cleanName: without } = await import('../engine/made-file.js?without');
+    const { cleanName: without } = await import('../engine/made-name.js?without');
     for (const [given, name] of NAMES) assert.equal(without(given), name, JSON.stringify(given));
   } finally { Object.defineProperty(Intl, 'Segmenter', { value: Segmenter, configurable: true, writable: true }); }
 });

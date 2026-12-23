@@ -36,7 +36,7 @@ function portraitOf(o) {
     extra: look.extra, eyeColors: look.eyes, bw: n.bw, bh: n.bh, leg: n.leg }, now);
   const b = bounds(rig.px), w = b.c1 - b.c0 + 1, h = b.r1 - b.r0 + 1, side = Math.max(w, h) + 2, dc = Math.floor((side - w) / 2) - b.c0, dr = side - 1 - b.r1;
   const rows = Array.from({ length: side }, () => Array(side).fill(null));
-  for (const [c, r, tag] of rig.px) { const color = colorOf(tag, c, r, now, look); if (!color.startsWith('#') || color.endsWith('00') && color.length === 9) continue; rows[r + dr][c + dc] = color.slice(0, 7); }
+  for (const [c, r, tag, ink] of rig.px) { const color = colorOf(tag, c, r, now, look, ink); if (!color.startsWith('#') || color.endsWith('00') && color.length === 9) continue; rows[r + dr][c + dc] = color.slice(0, 7); }
   return rows;
 }
 const mean = colors => rgbToHex([0, 1, 2].map(i => colors.reduce((a, c) => a + c[i], 0) / colors.length));

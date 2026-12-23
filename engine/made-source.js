@@ -25,7 +25,7 @@
 // it that isn't known here, would lose something if this version wrote it again: made-file.js locks such a file.
 
 import { MADE_MOVES } from './made-moves.js';
-import { NAMES, cleanDesign } from './design-check.js';
+import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
 
 export const FREE_BY = 1;
 export const KINDS = ['legs', 'noLegs', 'floats'];
@@ -33,9 +33,9 @@ export const PARTS = ['eyes', 'legs', 'arms', 'hanging'];
 export const MOST = { colors: 64, eyes: 8, mouth: 1, legs: 12, arms: 2, hanging: 8, height: 12 };
 export const SMALLEST = 4, LARGEST = 48;         // squares a side of a drawing
 
-// The letters a drawing's colors get, in this order. All are in the check's list (COLOR_LETTERS); the rest of
-// that list is for what the build step adds.
-export const PAINT_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\u00C0\u00C1';
+// The letters a drawing's colors get, in this order. The rest of the check's list (COLOR_LETTERS) is for what the
+// build step adds.
+export { PAINT_LETTERS };
 
 // The engine's fields an added part can have (README.md, "design.json"): without those that are about painted
 // eyes, about things it holds, and without marks of their own.
@@ -46,8 +46,8 @@ export const ADDED = {
   hanging: ['parts', 'turn', 'every'],
 };
 
-const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isWhole = (value, lo, hi) => Number.isInteger(value) && value >= lo && value <= hi;
+export const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isWhole = (value, lo, hi) => Number.isInteger(value) && value >= lo && value <= hi;
 const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 // At most the first `most` of a list: how long one in a file is says nothing about how long it may be.
 const listOf = (value, most) => (Array.isArray(value) ? value.slice(0, most) : []);

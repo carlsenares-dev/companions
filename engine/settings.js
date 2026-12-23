@@ -14,8 +14,13 @@
 // reaches the other pages a host tells: setCompanion there merges.)
 // applySettings checks everything against what exists, so old or broken settings fall back to
 // the defaults instead of breaking the companion.
+//
+// skin and parachute.color are what was chosen. A skin somebody made ("my-...") can be chosen and not be there: its file
+// comes later, is gone for now, or another window has it. Then the choice is kept (me.chosen) and written back, and
+// meanwhile the companion wears "original", its parachute the color of what it wears ("match"). wornOf says what it wears
+// (runtime/own-skins.js asks it again when such a skin comes or goes).
 
-import { ownLook, skinsFor } from './skins.js';
+import { lookFor, skinsFor } from './skins.js';
 import { wardrobe } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { actionsFor, canByDefault } from './catalog.js';
@@ -33,9 +38,19 @@ export function checkPaint(paint) {
 
 // What it builds with when nobody chose.
 const firstBlock = design => Object.keys(design.blocks)[0];
+// The key of a skin somebody made, whether it's there or not. (Shaped like the id of a companion somebody made:
+// made-file.js, which the website's script does without.)
+export const isOwnSkin = key => typeof key === 'string' && /^my-[a-z0-9]{12}$/.test(key);
+
+// What it wears of what was chosen: { skin, chute }.
+export function wornOf({ design, chosen }) {
+  const skins = skinsFor(design), there = (key, none) => (skins.includes(key) ? key : none);
+  return { skin: there(chosen.skin, 'original'), chute: there(chosen.chute, 'match') };
+}
+
 export function settingsOf(me) {
   const head = 'restoreHead' in me ? me.restoreHead : me.outfit.head;     // not the nightcap it sleeps in
-  return { skin: me.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute },
+  return { skin: me.chosen.skin, paint: { ...me.paint }, outfit: { ...me.outfit, head }, size: me.size || 0, activity: me.activity ?? null, parachute: { ...me.parachute, color: me.chosen.chute },
     ...(me.design.blocks && { block: me.block === firstBlock(me.design) ? null : me.block ?? null }), does: { ...me.does } };
 }
 
@@ -46,10 +61,12 @@ export function wear(me, look) {
 }
 
 export function applySettings(me, s = {}) {
-  const design = me.design, skins = skinsFor(design);
+  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key);
+  const color = s.parachute?.color, pattern = s.parachute?.pattern;
+  me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match' };
   me.paint = checkPaint(s.paint);
-  me.skin = skins.includes(s.skin) ? s.skin : 'original';
-  wear(me, ownLook(me));
+  const worn = wornOf(me);
+  wear(me, lookFor(design, worn.skin, me.paint));
   const outfit = { body: 'none', head: 'none' };
   for (const slot of design.outfits || []) if (typeof s.outfit?.[slot] === 'string' && Object.hasOwn(wardrobe(design, slot), s.outfit[slot])) outfit[slot] = s.outfit[slot];
   if ('restoreHead' in me) { me.restoreHead = outfit.head; outfit.head = me.outfit.head; }   // asleep: the nightcap stays on
@@ -58,11 +75,10 @@ export function applySettings(me, s = {}) {
   me.size = String(s.size) in SIZES ? Number(s.size) : 0;
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
   me.activity = Object.hasOwn(OWN_LEVELS, s.activity) ? s.activity : null;
-  const color = s.parachute?.color, pattern = s.parachute?.pattern;
-  me.parachute = { color: color === 'match' || skins.includes(color) ? color : 'match', pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
+  me.parachute = { color: worn.chute, pattern: CHUTE_PATTERNS[pattern] ? pattern : 'plain' };
   if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   // Only choices that differ from the defaults are kept, so a later change of a default still reaches it.
-  const known = new Set(actionsFor(design).map(a => a.id));
+  const actions = new Set(actionsFor(design).map(a => a.id));
   me.does = Object.fromEntries(Object.entries(s.does || {})
-    .filter(([id, on]) => known.has(id) && typeof on === 'boolean' && on !== canByDefault(design, id)));
+    .filter(([id, on]) => actions.has(id) && typeof on === 'boolean' && on !== canByDefault(design, id)));
 }

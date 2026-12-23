@@ -3,6 +3,7 @@
 //   node --test tools/plays-live.test.mjs
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { startLive, design as ours } from './live-runtime.mjs';
 import { BITE, DANCE, PLAYED, WALK, plain } from './lib/hostile-designs.mjs';
 import { readMade, writeMade } from '../engine/made-file.js';
@@ -56,6 +57,35 @@ test('each plays where its moment is', async () => {
     assert.equal(live.all[id].pose.variant, null, key);
   }
   assert.deepEqual([live.failed(), live.errors], [[], []]);
+});
+
+test('one that is on screen without any gets its first: it stays there, nothing starts again, and it plays', async () => {
+  await keep(plain());
+  await live.runtime.setOnScreen(id, true);
+  for (let i = 0; i < 60; i++) await live.step();
+  await keep(PLAYED);
+  assert.ok(live.runtime.inspect.cast.includes(live.all[id]), 'still on screen');
+  const got = await show(name);
+  assert.deepEqual([got.played, got.looks, live.failed(), live.errors], [true, pictures(DANCE), [], []]);
+});
+
+// The engine doesn't load what plays them (engine/plays-here.js), so each page that makes a runtime has it from its start:
+// a first animation can come at any time. On a website and in Try it, it comes with the companions' own files and with
+// what brings a person's own ones (web/parts.mjs, site/try/making.js).
+test('each page that makes a runtime has what plays them from its start, or gets it with the companion', () => {
+  const root = new URL('../', import.meta.url), read = file => readFileSync(new URL(file, root), 'utf8');
+  // (The app's build puts desktop/app beside engine/ and runtime/: desktop/scripts/stage.mjs.)
+  function has(file, seen = new Set()) {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    for (const [, from] of read(file).matchAll(/^(?:import|export)\b[^'"\n]*(?:\bfrom )?['"](\.[^'"\n]+\.js)['"]/gm)) has(new URL(from, new URL(file, root)).href.slice(root.href.length).replace(/^desktop\/(?!app\/)/, ''), seen);
+    return seen;
+  }
+  const pages = ['desktop/app', 'maker', 'preview', 'site/try', 'ui', 'web'].flatMap(folder => readdirSync(new URL(folder, root)).filter(name => name.endsWith('.js')).map(name => `${folder}/${name}`))
+    .filter(file => /^import \{[^}]*\bcreateRuntime\b/m.test(read(file)));
+  assert.deepEqual(pages.sort(), ['desktop/app/overlay.js', 'desktop/app/settings.js', 'maker/stage-show.js', 'preview/main.js', 'site/try/companions.js', 'web/embed.js']);
+  assert.deepEqual(pages.filter(file => !has(file).has('engine/plays.js')), ['site/try/companions.js', 'web/embed.js']);
+  assert.ok(has('site/try/making.js').has('engine/plays.js'));
 });
 
 test('another drawing or none in the middle of one: the new design is there at once, without the old picture', async () => {

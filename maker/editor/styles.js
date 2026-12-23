@@ -206,7 +206,7 @@ const rules = String.raw`
 & .ed-hues .ed-dot { top: 50%; }
 & .ed-code { width: 86px; flex: none; height: var(--ctl); font-variant-numeric: tabular-nums; }
 /* the colors at hand, by whose they are */
-& .ed-hand { flex: 0 1 auto; min-height: 60px; max-height: calc(6 * var(--ctl) + 18px); display: grid; align-content: start; margin: 0 -14px; padding: 6px 14px 0; border-top: 1px solid var(--line); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+& .ed-hand { flex: 0 1 auto; min-height: 60px; max-height: calc(6 * var(--ctl) + 18px); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; margin: 0 -14px; padding: 6px 14px 0; border-top: 1px solid var(--line); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .ed-hand-of { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px; }
 & .ed-hand-of b { font-size: 12px; font-weight: 550; line-height: var(--ctl); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 & .ed-hand-of div { display: flex; flex-wrap: wrap; }

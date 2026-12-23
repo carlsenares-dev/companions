@@ -12,7 +12,9 @@ import { createStorage } from '../runtime/storage.js';
 import { isMadeId, isOtherKind } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
+import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
 import { build } from '../maker/plans/free.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
@@ -107,7 +109,7 @@ on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); })
 on(window, 'pagehide', () => drafts.flush());
 for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build }, dropOn: document.documentElement,
+const panel = mountSettings({ root: $('settings'), runtime, made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: document.documentElement,
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);

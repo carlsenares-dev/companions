@@ -12,8 +12,9 @@
 //   hit     attack: the number of the picture that hits the bug, from 0
 //   notIn   the skins it rests in, by their keys
 
-// Whether a look is one of a play's pictures. (No look of a design's own has a name like that.)
-export const isPicture = look => look.startsWith('my-');
+import { atRest } from './at-rest.js';
+import { bringPictures } from './plays-here.js';
+export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
 
 // ---------- which ones play ----------
 const looksOf = ({ body }, { view }) => (view === 'side' ? body.side?.variants : body.variants) || {};
@@ -33,9 +34,8 @@ export const playsOf = me => (me.design.plays || []).filter(play => plays(me, pl
 // The one that plays instead of what it does by itself, or null.
 export const playNow = (me, as) => me.design.plays?.find(play => play.as === as && plays(me, play)) ?? null;
 
-// One for now and then is among its "idle" moves by a name of its own, which no file of a move can have: with a dot.
+// The name of one for now and then among its "idle" moves (isPlayName in plays-here.js).
 export const playName = (design, { id }) => `${design.id}.${id}`;
-export const isPlayName = name => name.includes('.');
 export const playOf = (me, name) => me.design.plays?.find(play => play.as === 'idle' && playName(me.design, play) === name && plays(me, play)) ?? null;
 
 // ---------- which picture shows ----------
@@ -52,19 +52,30 @@ export function pictureAt(play, ms) {
 export const startOf = ({ steps }, i) => steps.slice(0, i).reduce((ms, step) => ms + step[1], 0);
 
 // ---------- how big they are ----------
-// Its feet and legs are in the picture: one that stands, stands on the picture's lowest row. One that floats keeps the
-// height it hovers at.
-export const heightUnder = ({ body: { legs } }) => (legs?.style === 'none' && legs.length > 0 ? legs.length : 0);
+// How high the lowest row of a picture of that view is above the ground: as high as the lowest square of the companion at
+// rest, so its body stays where it is when an animation begins. Its feet and legs are in the picture: one that stands,
+// stands on that row (0), and one that floats, or has no legs in that view, has it further up. Below 0 for one that reaches
+// under the ground at rest (a spider's claws from the side, a long arm): just as far, and no picture of it any further.
+export const heightUnder = (design, view) => -1 - lowestOf(design, view).row;
+// How many rows that square lies below the last row of the main drawing.
+export const belowDrawing = (design, view) => lowestOf(design, view).below;
+const lowest = new WeakMap();                                  // design -> view -> the lowest square at rest: { row, below }
+function lowestOf(design, view) {
+  if (!lowest.has(design)) lowest.set(design, {});
+  const known = lowest.get(design);
+  if (!known[view]) { const rest = atRest(design, view); known[view] = rest ? { row: rest.lowest, below: rest.lowest - rest.rig.bottom } : { row: -1, below: 0 }; }
+  return known[view];
+}
 // The shape of its body in that picture: the picture's own size, so nothing of it is squeezed.
 export function shapeIn(design, play, i) {
   const { art } = looksOf(design, play)[play.steps[i][0]];
-  return { bw: art[0].length, bh: art.length, leg: heightUnder(design) };
+  return { bw: art[0].length, bh: art.length, leg: heightUnder(design, play.view) };
 }
 
 // How far what is drawn in its pictures goes, in squares from the middle of its feet: to the left and right as they are
 // drawn (from the side: to the right is ahead), and up.
 export function edgesOf(play, design) {
-  const edges = { left: 0, right: 0, up: 0 }, looks = looksOf(design, play), under = heightUnder(design);
+  const edges = { left: 0, right: 0, up: 0 }, looks = looksOf(design, play), under = heightUnder(design, play.view);
   for (const [look] of play.steps) {
     const { art } = looks[look], middle = Math.floor(art[0].length / 2);         // (as placeOf in rig.js puts it)
     art.forEach((row, r) => {
@@ -77,6 +88,19 @@ export function edgesOf(play, design) {
   }
   return edges;
 }
+
+// How far a place of its main drawing (of the view) lies from there in one of its pictures, [columns, rows], where the
+// picture can have another size and has its legs in it: a body that stands as it does at rest is as far from the middle of
+// its feet, and one that hops or leans is so much further ("moved": lay-plays.js). What goes with its head moves as that
+// does, if the picture says where it is ("head"), else with the body as well. below: how many rows of the picture come
+// after the last one of the main drawing: its legs, and what reaches further down.
+// (rig.js asks, for what the picture doesn't say itself. W, H: the picture's size)
+function placeIn({ art, head: from }, { head: to, moved: [c, r] = [0, 0] }, W, H, below) {
+  const w = art[0].length, middle = ({ cols: [l, r] }) => (l + r) / 2;
+  const body = [Math.floor(W / 2) - Math.floor(w / 2) + c, H - art.length - below + r];
+  return { w, body, head: from && to ? [Math.round(middle(to) - middle(from)), (to.top || 0) - (from.top || 0)] : body };
+}
+
 // Whether its pictures are mirrored when it faces left.
 export const mirrors = (play, { body }) => play.view === 'side' || body.faces === 'right';
 // The room it takes, whichever way it faces, as the table of the other moves has it (idle-reach-data.js).
@@ -85,3 +109,5 @@ export function roomOf(play, design, edges = edgesOf(play, design)) {
   const { left, right, up } = edges, most = Math.max(left, right), bob = Math.ceil(design.body.bob?.[0] ?? 0);
   return { local: true, up: up + bob, ...(mirrors(play, design) ? { left: most, right: most } : { left, right }) };
 }
+
+bringPictures({ belowDrawing, placeIn });

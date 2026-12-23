@@ -10,6 +10,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { designOf } from './weapons.js';
+import { inkAt } from '../ink.js';
 import { arc } from './pebble.js';
 import { sprinkle } from './snowfall.js';
 
@@ -17,11 +18,11 @@ const NOSE = ['O', 'o'];         // the carrot's letters in its drawing
 
 // The carrot's pixels in its drawing (front view), from its top-left cell, and that cell.
 function carrotOf(me) {
-  const art = designOf(me).body.art, cells = [];
-  art.forEach((row, r) => [...row].forEach((ch, c) => { if (NOSE.includes(ch)) cells.push([c, r, '@' + ch]); }));
+  const { body } = designOf(me), { art } = body, cells = [];
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (NOSE.includes(ch)) cells.push([c, r, '@' + ch, inkAt(body, 'front', c, r)]); }));
   if (!cells.length) return null;
   const c0 = Math.min(...cells.map(q => q[0])), r0 = Math.min(...cells.map(q => q[1]));
-  return { at: [c0, r0], px: cells.map(([c, r, t]) => [c - c0, r - r0, t]) };
+  return { at: [c0, r0], px: cells.map(([c, r, t, ink]) => [c - c0, r - r0, t, ink]) };
 }
 
 // The carrot as a prop in its skin's colors: at x, y (its top-left), or held (a function giving where).

@@ -1,8 +1,8 @@
 // Our own chooser for a color, the same in every browser: how strong and how light on a field, the hue on a bar under
-// it, its code, and the colors at hand: one click takes one. It takes the panel's place, so it never covers the drawing or
-// the preview.
+// it, its code, and the colors at hand: one click takes one, which can then be made lighter or darker. It takes the panel's
+// place, so it never covers the drawing or the preview.
 //   groups: [{ name, colors: ['#rrggbb'] }], what is at hand
-//   const chooser = openChooser(parent, { t, title, sub, color, groups, on: { input(color, picked), take(color), done(), cancel() } })
+//   const chooser = openChooser(parent, { t, title, sub, color, groups, on: { input(color, picked), done(), cancel() } })
 //     picked: false when nobody has picked one (the system broke the first drag off): it's the color it began with
 //   chooser.close()
 import { oneStop } from '../../ui/dom.js';
@@ -23,7 +23,7 @@ export function openChooser(parent, { t, title, sub, color, groups, on }) {
     // The first click takes all of it, so that another code can be typed: it's full, and nothing goes in beside the caret.
     onfocus: () => { entered = true; }, onclick: () => { if (entered && code.selectionStart === code.selectionEnd) code.select(); entered = false; } });
   const now = h('i', { class: 'ed-now' });
-  const swatch = one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one), onclick: () => on.take(one) }, h('i', { style: { backgroundColor: one } }));
+  const swatch = one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one), onclick: () => set(toHsv(one)) }, h('i', { style: { backgroundColor: one } }));
   const hand = groups.length ? oneStop(h('div', { class: 'ed-hand', role: 'group', 'aria-label': t('atHand'), 'data-focus': 'hand' },
     groups.map(({ name, colors }) => h('div', { class: 'ed-hand-of', role: 'group', 'aria-label': name }, h('b', { dir: 'auto', title: name }, name), h('div', {}, colors.map(swatch)))))) : null;
   const el = h('section', { class: 'card ed-chooser', 'aria-label': title },

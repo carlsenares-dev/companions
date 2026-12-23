@@ -64,6 +64,10 @@ const licenseTexts = licenses();                 // (stops here when one is miss
 const CARE = 'engine/careful.js';
 const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
 export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
+// Skins somebody made for a companion (runtime/own-skins.js) come from the files a host keeps, and no website keeps any: the
+// script has this instead. (Once a website does, this goes. Fitting them to a design takes 5 kB.)
+const WITHOUT_OWN = `export const followOwn = () => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
+  set() { throw new Error("The website's script goes without skins somebody made: setOwn isn't there (web/build.mjs)."); } });`;
 // The website has no weather (runtime/weather.js) yet: the script has this in its place.
 const WITHOUT_WEATHER = `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0 }),
   set() {}, step() {}, draw() {}, level: () => 'still', destroy() {} });
@@ -87,7 +91,7 @@ entries.fights = `export * from './${FIGHTS}';`;
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js and menu.js, runtime/fights-source.js and
 // paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, for runtime/weather.js and for the table of reaches.
+// engine/paint.js, for runtime/own-skins.js and weather.js and for the table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
@@ -95,13 +99,15 @@ const loaders = sources => ({
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     b.onLoad({ filter: /[\\/]runtime[\\/]weather\.js$/ }, () => ({ contents: WITHOUT_WEATHER, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
+    b.onLoad({ filter: /[\\/]runtime[\\/]own-skins\.js$/ }, () => ({ contents: WITHOUT_OWN, loader: 'js' }));
     for (const [name, contents] of Object.entries(sources)) {
       b.onLoad({ filter: new RegExp(String.raw`[\\/]` + name.replace('/', String.raw`[\\/]`) + String.raw`\.js$`) }, () => ({ contents, loader: 'js', resolveDir: WEB }));
     }
   },
 });
 // The script's own modules: what it holds without any part. What only parts use goes into theirs (the menu's own modules,
-// what the engine has for player skins): into a file several of them share where it's more than one, so it's there once too.
+// what the engine has for player skins, engine/plays.js): into a file several of them share where it's more than one, so
+// it's there once too.
 const scriptAlone = await build({
   entryPoints: [path.join(WEB, 'embed.js')], format: 'iife', write: false, metafile: true,
   define: { 'import.meta.url': JSON.stringify('about:invalid') },

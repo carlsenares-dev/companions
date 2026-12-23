@@ -1,6 +1,7 @@
-// The file of a made companion: one a person made, not one of the repo's; and at the end that of a draft, a
-// drawing somebody still works on. The only place that knows their text, their id and their name, and that
-// decides what may be in them. Pure: nothing from Node or the browser.
+// The files of what a person made: a companion of their own, a skin or an animation for one of the repo's, and at the
+// end that of a draft, a drawing somebody still works on. The only place that knows what their texts have in common
+// (readKept) and what may be in a companion's. Pure: nothing from Node or the browser. Beside it: own-file.js, what may
+// be in a skin and an animation; made-name.js, their ids and names.
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "source": { ... } }
 //
@@ -16,22 +17,29 @@
 // a drawing from what the engine can draw (design-check.js).
 
 import { cleanDesign } from './design-check.js';
+import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { cleanSource, same } from './made-source.js';
+import { cleanAnimation, skinParts } from './own-file.js';
 import { PLANS } from './plans.js';
+
+export { cleanName, inOrder, isMadeId, newMadeId } from './made-name.js';
 
 // The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
 // whether one can be on screen. The desktop app has the same table (KINDS in src-tauri/src/made.rs;
-// desktop/tests/kinds.test.mjs compares them) and leaves files of any other kind alone. This module reads companions.
+// desktop/tests/kinds.test.mjs compares them) and leaves files of any other kind alone.
 export const KINDS = {
   companion: { version: 1, onScreen: true },
   'companion-skin': { version: 1, onScreen: false },
   'companion-animation': { version: 1, onScreen: false },
 };
+// What each kind of file is about, by its key: its id and its name stand in there, and nowhere else.
+export const THING = { companion: 'design', 'companion-skin': 'skin', 'companion-animation': 'play' };
 // How long a file may be, how many there may be, and how long all of them together: in bytes of UTF-8 (bytesIn).
 export const LIMITS = { file: 256 * 1024, count: 200, together: 16 * 1024 * 1024 };
 // How many companions of their own a person can add, and how many drafts there may be.
 export const MOST_MADE = 50;
 export const bytesIn = text => new TextEncoder().encode(text).length;
+const isLonger = text => text.length > LIMITS.file || bytesIn(text) > LIMITS.file;
 
 const FORMAT = 'companion', VERSION = KINDS[FORMAT].version;
 const GROUP = 'Yours';                  // where the menu lists every made companion
@@ -45,11 +53,6 @@ const hasOnly = (value, needed, optional = []) => isObject(value) && needed.ever
 
 // ---------- writing ----------
 
-// The same thing with the keys of every object in one order, so that the same companion always
-// gives the same text, however its objects were put together.
-const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
-  : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, inOrder(value[key])])) : value);
-
 // The file's text. The design's part of it depends on the design alone. Without a source there is none
 // in the file. Nothing is checked here: read the text back (readMade) before it's kept.
 export function writeMade({ design, source = null }) {
@@ -61,15 +64,81 @@ export function writeMade({ design, source = null }) {
 // Whether this is a version: a whole number from 1 on. One too high to count with (1e400) is one too.
 const wholeFromOne = version => typeof version === 'number' && version >= 1 && (Number.isInteger(version) || version === Infinity);
 
-// The kind of file a text says it is, known here or not, or null when it's none (as `examine` in made.rs).
-export function kindOf(text) {
+// The object in a text, or null for a damaged one: no JSON object, no `format` a kind can be called, no such version, or a
+// key at its top level that is there twice. Damaged is only that, for the desktop app too (`examine` in made.rs): what is
+// in a whole one, it doesn't look at.
+function fileIn(text) {
   let file;
   try { file = JSON.parse(text); } catch { return null; }
-  return isObject(file) && typeof file.format === 'string' && /^[a-z-]{1,32}$/.test(file.format) && wholeFromOne(file.version) ? file.format : null;
+  if (!isObject(file) || typeof file.format !== 'string' || !/^[a-z-]{1,32}$/.test(file.format) || !wholeFromOne(file.version)) return null;
+  const keys = membersOf(text).map(({ key }) => key);
+  return new Set(keys).size === keys.length ? file : null;
 }
+
+// The members of an object in a text that JSON.parse has read, in their order: [{ key, from, to }], the value being
+// text.slice(from, to) with the spaces around it. at: where in the text the object begins.
+function membersOf(text, at = text.indexOf('{')) {
+  const members = [];
+  for (let i = at, depth = 0, key = null, from = 0; ; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      const start = i++;
+      while (text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+      if (depth === 1 && key === null) key = JSON.parse(text.slice(start, i + 1));
+    } else if (ch === ':') {
+      if (depth === 1) from = i + 1;
+    } else if (ch === '{' || ch === '[') depth++;
+    else if (ch === ',' || ch === '}' || ch === ']') {
+      if (depth === 1 && key !== null) { members.push({ key, from, to: i }); key = null; }
+      if (ch !== ',' && --depth === 0) return members;
+    }
+  }
+}
+
+// The kind of file a text says it is, known here or not, or null when it says none: a damaged one, or one too long to be read.
+export const kindOf = text => (typeof text === 'string' && !isLonger(text) ? fileIn(text)?.format ?? null : null);
 // (One that says nothing of the kind counts as a companion that is damaged.)
 export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 
+// A file of any kind, from the host or from somebody else. text: the file's. Never throws, whatever it holds. Returns
+// what it holds, with its kind, or { problem }:
+//   { kind: "companion", design, source, locked }
+//   { kind: "companion-skin", for, skin, locked }
+//   { kind: "companion-animation", for, colors, follows, on, play, locked }
+//   "too-big"  it's longer than a file may be, and wasn't read
+//   "damaged"  it isn't such a file at all (fileIn)
+//   "newer"    a later version of the app wrote it, or it's of a kind that isn't known here
+//   "refused"  it's whole, but what it's about is missing or can't be used, or isn't the one it should be
+// Options:
+//   id      the id the file is kept under: what it's about has to have it. Without one, the id in the text counts
+//   source  true: also give a companion's source, else it's null (readMade)
+// locked: true when it has something that would be lost by writing it again: from a newer version, unknown, or not
+// usable. It can be used, but nothing may write over its file.
+export function readKept(text, options) {
+  try { return readAny(text, options); } catch { return { problem: 'refused' }; }
+}
+function readAny(text, { id, source = false } = {}) {
+  if (typeof text !== 'string') return { problem: 'damaged' };
+  if (isLonger(text)) return { problem: 'too-big' };
+  const file = fileIn(text);
+  if (!file) return { problem: 'damaged' };
+  const { format: kind, version } = file;
+  if (!Object.hasOwn(KINDS, kind) || version > KINDS[kind].version) return { problem: 'newer' };
+  const read = kind === FORMAT ? companionIn(file, source) : kind === 'companion-skin' ? skinParts(file) : cleanAnimation(file);
+  if (!read || (id !== undefined && read[THING[kind]].id !== id)) return { problem: 'refused' };
+  const { left, ...parts } = read;
+  return { kind, ...parts, locked: left };
+}
+
+// The same file under another id, for a text readKept has read: only the id in its one place is another, and all else
+// stays to the letter, also what isn't known here.
+export function withId(text, id) {
+  const thing = membersOf(text).find(({ key }) => key === THING[fileIn(text).format]);
+  const { from, to } = membersOf(text, text.indexOf('{', thing.from)).findLast(({ key }) => key === 'id');   // (of one that is there twice the last counts)
+  return text.slice(0, from) + text.slice(from, to).replace(/".*"/, () => JSON.stringify(id)) + text.slice(to);
+}
+
+// Only a companion's file, for whoever has nothing to do with the other kinds, or knows that it is one.
 // text: the file's. Never throws, whatever it holds. Returns { design, source } or { problem }:
 //   "damaged"  it isn't the file of a made companion
 //   "newer"    a later version of the app wrote it
@@ -85,16 +154,22 @@ export function readMade(text, options) {
   try { return read(text, options); } catch { return { problem: 'refused' }; }
 }
 function read(text, { id, source: wanted = false } = {}) {
-  if (typeof text !== 'string' || text.length > LIMITS.file || bytesIn(text) > LIMITS.file) return { problem: 'damaged' };
+  if (typeof text !== 'string' || isLonger(text)) return { problem: 'damaged' };
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
   if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
-  const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  const got = companionIn(file, wanted);
   if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
-  const whole = got.whole && hasOnly(file, ['format', 'version', 'design'], ['source']);
-  return { design: got.design, source: wanted ? got.source : null, ...(!whole && { locked: true }) };
+  const { left, ...parts } = got;
+  return { ...parts, ...(left && { locked: true }) };
+}
+// The parts of a companion's file, or null when its design is refused. left: writing it again would lose something.
+function companionIn(file, wanted) {
+  if (!isObject(file.design)) return null;
+  const got = Object.hasOwn(file.design, 'plan') ? readSkin(file) : readDrawn(file);
+  return got && { design: got.design, source: wanted ? got.source : null, left: !got.whole || !hasOnly(file, ['format', 'version', 'design'], ['source']) };
 }
 
 // Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
@@ -286,51 +361,6 @@ function checkBody(body, plan) {
     side: sideOf(body.side), ...behind(body), gap: body.gap, ...painted(), sized: sizes(body.sized) };
   need(partOf.size === letters.length);
   return checked;
-}
-
-// ---------- its id ----------
-// (A draft has the id of its companion, or the one its companion is going to have.)
-
-const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
-export const isMadeId = id => typeof id === 'string' && /^my-[a-z0-9]{12}$/.test(id);
-
-// A new id: "my-" and 12 of a-z and 0-9, by chance.
-export function newMadeId() {
-  let id = 'my-';
-  while (id.length < 15) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < 252 && id.length < 15) id += CHARS[byte % 36];   // (252 = 7 x 36: each letter as likely)
-  }
-  return id;
-}
-
-// ---------- its name ----------
-
-const NAME = 24;            // characters, as a person counts them
-const NAME_UNITS = 384;     // and no more than this in all: one "character" can be a chain of any length
-
-// What a name can't have: control and direction characters and others that don't show. Kept are the
-// invisible ones that belong to what they stand in: the joiner in an emoji made of several, the joiners
-// of Arabic and Indic scripts, and the letters in the flags of England, Scotland and Wales.
-const UNSEEN = /(\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,6}\u{E007F}|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]\u200D(?=\p{Extended_Pictographic})|[\p{M}\p{Script=Arabic}][\u200C\u200D](?=\p{L}))|[\p{Cc}\p{Cf}\p{Cs}]/gu;
-const SHOWS = /[^\p{M}\p{Z}\u115F\u1160\u3164\uFFA0\u2800]/u;    // (without one of these it looks empty)
-
-// The characters of a text as a person counts them: an emoji of several parts is one, a letter with
-// its accents too.
-const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
-const CHARACTER = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}]*)*|\P{M}[\p{M}\u200C\u200D]*|\p{M}+/gu;
-const characters = text => (segmenter ? Array.from(segmenter.segment(text), s => s.segment) : text.match(CHARACTER) || []);
-
-// A name as it can be kept, or "" when nothing is left of it. Cleaning a clean name changes nothing.
-export function cleanName(text) {
-  let name = typeof text === 'string' ? text.slice(0, 4 * NAME_UNITS) : '', before;
-  do {
-    before = name;
-    name = name.replace(/[\p{Z}\t-\r]+/gu, ' ').replace(UNSEEN, '$1').trim();
-    let kept = '';
-    for (const ch of characters(name).slice(0, NAME)) { if (kept.length + ch.length > NAME_UNITS) break; kept += ch; }
-    name = kept.trim();
-  } while (name !== before);   // (what is left can have come together anew; it only gets shorter)
-  return SHOWS.test(name) ? name : '';
 }
 
 // ---------- a draft ----------

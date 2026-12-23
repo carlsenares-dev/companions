@@ -11,6 +11,7 @@ import { clockNow } from '../clock.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
+import { inkAt } from '../ink.js';
 import * as fx from '../particles.js';
 import { mouthOf } from './anybody.js';
 import { roomBeside } from './roombeside.js';
@@ -65,8 +66,8 @@ export default {
     const side = place.side, arm = side > 0 ? 'R' : 'L', key = 'arm' + arm, toward = side > 0 ? 'right' : 'left', away = side > 0 ? 'left' : 'right';
     let easel = null, brush = null, mine = null, reach = null;
     // The likeness, in the colors it wears now, its eyes looking `to` (or null: shut), with a mustache or without.
-    const now = clockNow(), top = -(art.length + me.shapes.normal.leg), half = Math.floor(art[0].length / 2);
-    const likeness = art.map((row, r) => [...row].map((ch, c) => (ch === '.' ? AROUND : me.look.color('@' + ch, c - half, r + top, now).slice(0, 7))));
+    const now = clockNow(), worn = (me.look.design || me.design).body, top = -(art.length + me.shapes.normal.leg), half = Math.floor(art[0].length / 2);
+    const likeness = art.map((row, r) => [...row].map((ch, c) => (ch === '.' ? AROUND : me.look.color('@' + ch, c - half, r + top, now, inkAt(worn, 'front', c, r)).slice(0, 7))));
     let whiskers = 0;
     const face = to => {
       const cells = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => likeness[r - MARGIN]?.[c - MARGIN] ?? AROUND));

@@ -1,6 +1,10 @@
 // Runs inside editor.html (tools/check-editor.mjs): the editor as somebody uses it, with a mouse, a finger and the
 // keyboard. Gives a JSON list of { what, ok, ...what was seen }. ?part=colors&part=sizes: only those parts.
+import { createSquares, GREEN, HIGH, WIDE } from '/tools/lib/squares.js';
 import { createGrid } from '/maker/editor/canvas.js';
+import { STARTER } from '/maker/editor/colors.js';
+import { textsWith } from '/maker/editor/kit.js';
+import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
 
 const results = [], place = document.getElementById('place');
@@ -10,12 +14,12 @@ const until = async (done, ms = 8000) => { const end = performance.now() + ms; w
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
 
-// An editor in the page, and hands for it. host: what onChange gives back.
-function open({ size = [1040, 782], host = async () => {}, ...options } = {}) {
+// An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
+function open({ size = [1040, 782], host = async () => {}, create = createEditor, ...options } = {}) {
   Object.assign(place.style, { width: `${size[0]}px`, height: `${size[1]}px` });
   const told = [], done = [];
   let outs = 0;
-  const editor = createEditor(place, { check: checkDesign, onChange: (source, name) => { told.push({ source, name }); return host(source, name); }, onDone: got => done.push(got), onBack: () => { outs++; }, ...options });
+  const editor = create(place, { check: checkDesign, onChange: (source, name) => { told.push({ source, name }); return host(source, name); }, onDone: got => done.push(got), onBack: () => { outs++; }, ...options });
   const one = selector => place.querySelector(selector), all = selector => [...place.querySelectorAll(selector)], paper = () => one('.ed-paper');
   const at = ([c, r]) => { const b = paper().getBoundingClientRect(), sq = parseFloat(paper().style.getPropertyValue('--sq')); return { clientX: b.left + (c + 0.5) * sq, clientY: b.top + (r + 0.5) * sq }; };
   const send = (type, square, { id = 1, pointer = 'mouse', button = type === 'pointermove' ? -1 : 0, buttons = type === 'pointerup' ? 0 : 1, primary = true, alt = false, spot = at(square) } = {}) =>
@@ -64,6 +68,24 @@ const ready = me => until(() => me.one('.ed-cover').hidden && !me.one('[data-foc
 const seen = (me, [c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), [red, green, blue, a] = canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data; return a ? `${red},${green},${blue}` : ''; };
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
 const drawingOf = me => me.one('.ed-squares').toDataURL();
+
+// The smallest editor on the screen they all have: a list of squares and colors, and no companion (tools/lib/squares.js).
+function createOther(root, { onChange, onDone, onBack }) {
+  const t = textsWith(), screen = createScreen(root, {
+    t: (key, vars) => ({ part: 'A part', none: 'Nothing is colored.' })[key] ?? t(key, vars), check: async design => ({ design }), others: () => [], onBack, tools: { part: 'A', pencil: 'B', eraser: 'E', fill: 'G', picker: 'I' },
+    now: () => work.now(), typing: text => work.typing(text), undo: () => work.undo(), can: () => work.can(), onStep: about => onChange(about, about.name), onUse: (design, about) => onDone({ design, about }),
+    design: about => ({ colors: about.colors }), reason: about => (about.colors.some(Boolean) ? null : 'Nothing is colored.'), knows: () => true, show(about) { parts.preview.hold(`shown: ${about.colors.filter(Boolean).length}`); },
+    draw() {
+      const colors = (work.trial() ?? work.now()).colors, all = [...new Set(colors)].filter(Boolean), art = Array.from({ length: HIGH }, (_, r) => colors.slice(r * WIDE, (r + 1) * WIDE).map(color => (color ? 'ABCDEFGH'[all.indexOf(color)] : '.')).join(''));
+      parts.grid.show({ key: 'squares', art, colors: Object.fromEntries(all.map((color, i) => ['ABCDEFGH'[i], color])), label: 'squares' });
+      const held = hand.held();
+      if (held) parts.grid.hold(held.squares, held.color);
+    },
+    line() { parts.top.replaceChildren(...screen.choices() ?? ['a part']); }, beside() {}, describe: String, locked: () => null, hat() {}, escape: () => false, keys: () => false,
+  }), { work, hand } = createSquares({ kept: screen.tell, changed: screen.changed, release: screen.release }), parts = screen.begin(work);
+  screen.changed(); screen.focus();
+  return { now() { work.settle(); return work.now(); }, destroy: screen.destroy };
+}
 
 const PARTS = {
   // From the first question to a companion that moves.
@@ -623,19 +645,20 @@ const PARTS = {
     // The colors at hand: this drawing's and those of others, one click for one of them.
     const others = [{ name: 'Clay', colors: ['#d77757', '#211a16'] }, { name: 'Nobody', colors: [] }, { name: 'Bit', colors: [BLUE, '#8fdcff'] }], it = open({ source: lettersSource(FIGURE), others: () => others }), hand = () => it.all('.ed-hand-of').map(of => [of.querySelector('b').textContent, ...[...of.querySelectorAll('button')].map(b => b.dataset.color)].join(' '));
     const order = JSON.stringify(it.now().source.colors), inPalette = () => it.all('.ed-colors [data-color]').map(b => b.dataset.color);
+    const before = inPalette();
     await it.color(BLUE); await it.click('.ed-plus');
     check('at hand are the colors of this drawing and of the others, by whose they are', hand().join('; ') === `This drawing ${DARK}; Clay #d77757 #211a16; Bit ${BLUE} #8fdcff`, { hand: hand() });
     await it.click('.ed-hand [data-color="#d77757"]');
-    check('one click takes one: the chooser is over, and it is the color to draw with', !it.one('.ed-chooser') && it.one('.ed-color.on').dataset.color === '#d77757' && !it.told.length && it.on() === it.paper(), { on: it.one('.ed-color.on')?.dataset.color });
+    check('one click takes one, and the chooser stays, to make it lighter or darker', !!it.one('.ed-chooser') && it.one('.ed-code').value === '#d77757' && !it.told.length, { code: it.one('.ed-code')?.value });
     await it.stroke([[0, 0]]);
-    check('drawn with, it comes after the drawing’s own, whose order stays', JSON.stringify(it.now().source.colors).startsWith(order.slice(0, -1)) && inPalette().slice(0, 3).join() === [BLUE, DARK, '#d77757'].join(), { palette: inPalette().slice(0, 3) });
+    check('coloring goes on with it, and the chooser is over; it comes after the others, which stay where they were', !it.one('.ed-chooser') && it.one('.ed-color.on').dataset.color === '#d77757' && JSON.stringify(it.now().source.colors).startsWith(order.slice(0, -1)) && inPalette().join() === [...before.filter(color => !STARTER.includes(color)), '#d77757', ...STARTER].join(), { before, palette: inPalette() });
     await it.click('.ed-plus');
     const buttons = it.all('.ed-hand button'), stops = buttons.filter(b => b.tabIndex === 0);
     buttons[0].focus(); await it.key('ArrowRight');
     check('with the keyboard they are one stop, and the arrows go along them', stops.length === 1 && it.on() === buttons[1], { stops: stops.length });
     await it.key('Escape');
-    await it.color(BLUE); await it.click('.ed-color.on'); await it.click('.ed-hand [data-color="#8fdcff"]');
-    check('while a color is changed, a click changes every square with it, as one step', it.told.length === 2 && inPalette()[0] === '#8fdcff' && !Object.values(it.now().source.colors).includes(BLUE) && !it.one('.ed-chooser'), { told: it.told.length, palette: inPalette().slice(0, 3) });
+    await it.color(BLUE); await it.click('.ed-color.on'); await it.click('.ed-hand [data-color="#8fdcff"]'); await it.click('[data-focus="chooser:done"]');
+    check('while a color is changed, a click changes every square with it, as one step', it.told.length === 2 && inPalette().includes('#8fdcff') && !Object.values(it.now().source.colors).includes(BLUE) && !it.one('.ed-chooser'), { told: it.told.length, palette: inPalette().slice(0, 3) });
     await it.key('z', { metaKey: true });
     check('and one Undo brings the old one back', Object.values(it.now().source.colors).includes(BLUE));
     it.close();
@@ -1082,7 +1105,7 @@ const PARTS = {
     const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
     for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]]) {
       applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
-      const others = () => ['Clay', 'A name of twenty-four le', 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
+      const others = () => ['Clay', 'W'.repeat(24), 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
       let me = open({ size, others }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
       try {
         const look = when => {
@@ -1167,6 +1190,38 @@ const PARTS = {
     changes.sort((a, b) => a - b);
     check('so does changing a color on it', changes[37] <= 8, { ms: `${(changes.reduce((a, b) => a + b, 0) / 40).toFixed(2)} on average, ${changes[37].toFixed(1)} the slowest 5 %, ${changes[39].toFixed(1)} the longest` });
     me.close();
+  },
+
+  // Another editor on the same screen: nothing in it needs a companion.
+  async other() {
+    const me = open({ create: createOther }), rows = () => me.now().colors.map(color => ({ [RED]: 'R', [BLUE]: 'B', [GREEN]: 'G' })[color] ?? (color ? '?' : '.')).join(''), on = () => me.one('.ed-tool[aria-pressed="true"]')?.dataset.focus, undo = () => me.key('z', { metaKey: true });
+    check('it has its tools, its colors and its name', me.all('.ed-rail button').map(el => el.dataset.name).join() === 'part,pencil,eraser,fill,picker,mirror' && on() === 'tool:part' && me.one('.ed-name').value === 'Bo' && me.all('.ed-colors [data-color]').slice(0, 2).map(el => el.dataset.color).join() === `${RED},${BLUE}` && me.one('.ed-color.on').dataset.color === GREEN, { on: on(), name: me.one('.ed-name').value });
+    await me.stroke([[0, 0]]);
+    check('its own tool is a step, shown at once, and what is shown beside it follows', rows() === 'G..GBB..' && seen(me, [3, 0]) === rgb(GREEN) && me.told.length === 1 && await until(() => me.one('.ed-cover').textContent === 'shown: 4'), { rows: rows(), told: me.told.length, cover: me.one('.ed-cover').textContent });
+    await me.key('b'); await me.color(BLUE);
+    me.send('pointerdown', [1, 0]); me.send('pointermove', [2, 0]);
+    const during = [seen(me, [2, 0]), me.told.length];
+    me.send('pointerup', [2, 0]); await frame();
+    check('a key takes the pencil, and a stroke is one step', on() === 'tool:pencil' && during.join() === `${rgb(BLUE)},1` && rows() === 'GBBGBB..' && me.told.length === 2 && me.one('.ed-tips'), { on: on(), during, rows: rows() });
+    me.send('pointerdown', [2, 1]); me.send('pointermove', [3, 1]); await me.key('Escape'); me.send('pointerup', [3, 1]); await frame();
+    check('Escape takes a stroke back', rows() === 'GBBGBB..' && me.told.length === 2, { rows: rows() });
+    await me.click('.ed-color.on');
+    const code = me.one('.ed-code'), type = hex => { code.value = hex; code.dispatchEvent(new Event('input', { bubbles: true })); };
+    type(RED); await frame();
+    const mixing = [seen(me, [1, 0]), me.told.length];
+    type(DARK); await me.click('[data-focus="chooser:done"]');
+    check('a color is mixed in one step, and seen meanwhile', mixing.join() === `${rgb(RED)},2` && rows() === 'G??G??..' && me.told.length === 3 && !me.one('.ed-chooser'), { mixing, rows: rows(), told: me.told.length });
+    await undo(); await undo();
+    const undone = rows(); await me.click('[data-focus="redo"]');
+    check('Undo and Redo, with the keys and the buttons', undone === 'G..GBB..' && rows() === 'GBBGBB..', { undone, rows: rows() });
+    const field = me.one('.ed-name'); field.focus(); field.value = 'Bea'; field.dispatchEvent(new Event('input', { bubbles: true })); await me.key('Enter');
+    check('a name is a step, and the draft is kept', me.now().name === 'Bea' && me.on() === me.paper() && await until(() => me.one('.ed-state').textContent === 'Draft kept'), { name: me.now().name, said: me.one('.ed-state').textContent });
+    await me.click('[data-focus="use"]');
+    check('“Use it” hands over what was there', await until(() => me.done.length) && me.done[0].about === me.now(), { done: me.done.length });
+    await me.key('e'); for (const r of [0, 1]) await me.stroke([[0, r], [3, r]]);
+    check('and says why when it can’t', rows() === '........' && me.one('[data-focus="use"]').title === 'Nothing is colored.', { rows: rows(), title: me.one('[data-focus="use"]').title });
+    me.close();
+    check('closed, nothing is left', !place.childElementCount);
   },
 
   // The grid by itself: any drawing, frames on its parts, and which square was tapped.

@@ -4,7 +4,8 @@
 import { colorGroups } from './colorgroups.js';
 import { choose, eyesApart } from '../engine/paint.js';
 import { settingsOf } from '../engine/settings.js';
-import { SKINS, choicesOf, lookFor, ownLook, usualIn } from '../engine/skins.js';
+import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
+import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
 import { sprites, picture } from './portrait.js';
@@ -78,7 +79,7 @@ export function recolorRow(ctx, me) {
   if (figureOf(me.design).groups.length < 2) return null;
   const line = h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(state.open), 'data-focus': 'recolor', onclick: () => { state.open = !state.open; ctx.rerender(); } },
     icon('down'), h('span', {}, t('recolor.open')));
-  return h('div', { class: 'recolor' }, line, !state.open ? null : SKINS[me.skin]?.color ? picker(ctx, me) : h('p', { class: 'hint' }, t('recolor.pickFirst')));
+  return h('div', { class: 'recolor' }, line, !state.open ? null : SKINS[ownLook(me).key]?.color ? picker(ctx, me) : h('p', { class: 'hint' }, t('recolor.pickFirst')));
 }
 
 // What is said of one: "Head: takes the color". What the parts of ours are has no name, so there it's only what it does.

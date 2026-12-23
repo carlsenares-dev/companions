@@ -50,12 +50,13 @@ function start(t, made = {}) {
     remove(id) { find(menu.card(all[id]), 'made:delete').dispatchEvent(new Event('click')); return tick(); },
     rows: () => menu.deletedRows().map(({ id, failed }) => (failed ? [id, failed] : id)),
     undo(id) { menu.deletedRows().find(row => row.id === id).button.dispatchEvent(new Event('click')); return tick(); },
-    chooseOther(id, ...files) {
-      find(menu.card(all[id]), 'made:other').dispatchEvent(new Event('click'));
+    openOther(id) { find(menu.card(all[id]), 'made:other').dispatchEvent(new Event('click')); },
+    choose(...files) {
       const input = container.children.find(node => node.attributes['data-files'] === 'other');
       input.files = files;
       input.dispatchEvent(new Event('change'));
     },
+    chooseOther(id, ...files) { this.openOther(id); this.choose(...files); },
     page: () => menu.page().map(node => node.textContent).join('\n'),
   };
 }
@@ -310,6 +311,47 @@ test('a name that was refused stays in the field, and can be sent again', async 
   await tick();
   field.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
   assert.deepEqual([field.value, m.menu.unsaved()], ['Ada', false], 'Escape gives it up');
+});
+
+// ---------- another skin file ----------
+test('another file is for the picture that was there when they set out to choose it, through the question too', async t => {
+  let now = { source: { skin: 'one' }, notes: null, locked: false, rev: 3 }, answer = { unsure: true };
+  const asked = [], m = start(t, { get: () => now, useFile: async (id, bytes, options) => { asked.push([id, options]); return answer; } });
+  const seen = { source: now.source, rev: 3 };
+  m.on('a', 'Nova');
+  m.openOther('a');
+  now = { ...now, source: { skin: 'two' }, rev: 4 };           // somebody else, while the browser's window is open
+  m.tell({ type: 'designs', id: 'a' });
+  m.choose(file());
+  await tick();
+  now = { ...now, source: { skin: 'three' }, rev: 5 };
+  m.tell({ type: 'designs', id: 'a' });
+  answer = { refused: { code: 'changed', text: 'Try again.' } };
+  m.control('a', 'made:yes').dispatchEvent(new Event('click'));
+  await tick();
+  assert.deepEqual(asked, [['a', { confirmed: false, on: seen }], ['a', { confirmed: true, on: seen }]]);
+  assert.ok(m.menu.card(m.of('a')).textContent.includes('Try again.'));
+  // The next try is for what is there now.
+  m.chooseOther('a', file());
+  await tick();
+  assert.deepEqual(asked[2], ['a', { confirmed: false, on: { source: { skin: 'three' }, rev: 5 } }]);
+});
+
+test('what they typed or picked before that belongs to what they saw', async t => {
+  let now = { source: { skin: 'one', arms: 'auto' }, notes: null, locked: false, rev: 3 };
+  const wait = Promise.withResolvers(), asked = [];
+  const m = start(t, { get: () => now, change: async id => { await wait.promise; now = { ...now, source: { skin: 'one', arms: 'slim' }, rev: 4 }; return { id }; },
+    useFile: async (id, bytes, { on }) => { asked.push(on); return { id }; } });
+  m.on('a', 'Nova');
+  const field = m.control('a', 'made:name');
+  field.value = 'Ada';
+  field.dispatchEvent(new Event('input'));
+  m.chooseOther('a', file());
+  await tick();
+  assert.deepEqual(asked, [], 'their own change goes first');
+  wait.resolve();
+  await m.menu.finish();
+  assert.deepEqual(asked, [{ source: { skin: 'one', arms: 'slim' }, rev: 4 }]);
 });
 
 // ---------- what couldn't be read ----------

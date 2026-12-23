@@ -1,7 +1,9 @@
-// The row of colors under the grid: a plus for a new one, the drawing's own, then those of the starter palette (and the
-// ones somebody mixed) it doesn't have yet. The chosen one has a ring; a click on that one opens it for changing.
+// The row of colors under the grid: a plus for a new one, those of the drawing and the ones somebody mixed, then the
+// starter palette. Each keeps its place: one of the starter palette stays there once it's drawn with, a new one comes
+// last before them, and one that is changed stays where it was. The chosen one has a ring; a click on that one opens it
+// for changing.
 import { oneStop } from '../../ui/dom.js';
-import { STARTER } from './colors.js';
+import { keepPlaces, STARTER } from './colors.js';
 import { colorName, h, icon, redraw } from './kit.js';
 
 // on: { choose(color), open(color), add() }
@@ -9,6 +11,7 @@ export function createPalette(parent, { t, on }) {
   const row = h('div', { class: 'ed-colors', role: 'group', 'aria-label': t('colors') }), words = h('p', { class: 'ed-words', role: 'status', hidden: true });
   parent.append(row, words);
   oneStop(row);                                                // (one stop for the Tab key, the arrows go along it)
+  const places = keepPlaces();
   let drawn = '', was = null;
   // Where all of them are in one row, a wheel moves along it.
   row.addEventListener('wheel', e => {
@@ -37,16 +40,17 @@ export function createPalette(parent, { t, on }) {
       const key = JSON.stringify([own, mixed, chosen, open]);
       if (key === drawn) return;
       drawn = key;
-      const has = new Set(own.map(([, color]) => color.toLowerCase())), others = [...mixed.filter(color => !STARTER.includes(color)), ...STARTER].filter(color => !has.has(color));
+      own = own.map(([letter, color]) => [letter, color.toLowerCase()]);
+      const front = places(own, mixed), letters = new Map(own.map(([letter, color]) => [color, letter])), swatches = colors => colors.map(color => swatch([letters.get(color), color], chosen));
       const at = row.scrollLeft;
       redraw(row, h('button', { type: 'button', class: 'ed-color ed-plus', 'data-focus': 'color:+', 'aria-label': t('newColor'), title: t('newColor'), 'aria-expanded': String(!!open), onclick: () => on.add() }, icon('plus')),
-        own.map(one => swatch([one[0], one[1].toLowerCase()], chosen)), own.length ? h('span', { class: 'ed-gap', 'aria-hidden': 'true' }) : null, others.map(color => swatch([null, color], chosen)));
+        swatches(front), front.length ? h('span', { class: 'ed-gap', 'aria-hidden': 'true' }) : null, swatches(STARTER));
       const all = [...row.children].filter(el => el.tagName === 'BUTTON'), focused = all.find(el => el === row.getRootNode().activeElement);
       for (const one of all) one.tabIndex = one === (focused ?? row.querySelector('.on') ?? all[0]) ? 0 : -1;
       row.scrollLeft = at;
-      const place = `${chosen} ${own.length}`;                 // (the chosen one goes to the front once it's drawn with)
-      if (place !== was) reveal();
-      was = place;
+      const now = `${chosen} ${front.length}`;                 // (one more in front moves the others along)
+      if (now !== was) reveal();
+      was = now;
     },
     say(text) { words.textContent = text ?? ''; words.hidden = !text; },
   };

@@ -24,8 +24,9 @@ export { env, props, cast, fx, hooks, ability, loadAbilities, FLOOR, spotPoint, 
 let began = 0;                  // (each stage begins an hour after the last: what waits its turn is due again)
 
 // windows: [{ id, x1, x2, rise, foot }] in companion pixels at scale s (rise: how high its top is above the floor).
-export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], fps = 60 }) {
-  let t = (began += 3600000), frames = [], timers = [], id = 0;
+// start: the clock's time it begins at, for two stages with the same time (or later than all before).
+export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], fps = 60, start: at }) {
+  let t = at ?? (began += 3600000), frames = [], timers = [], id = 0;
   const realRandom = Math.random;
   Math.random = randomFrom(seedOf(String(seed)));
   useClock({ now: () => t, frame: cb => { frames.push(cb); }, later: (cb, ms = 0) => { timers.push({ cb, at: t + ms, id: ++id }); return id; } });

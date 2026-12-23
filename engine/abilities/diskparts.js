@@ -28,7 +28,7 @@ export const mouthOf = me => ({ x: me.x - 2.5 * me.s, y: me.y - me.jump - 2.5 * 
 // The colors of someone as they're drawn now: every `step`th square, [x, y, color], from the top down.
 export function squaresOf(o, step = 3) {
   const look = o.evil ? evilLook(o.design, o.look) : o.look, now = clockNow(), s = o.s, all = o.rig?.px ?? [];
-  return all.filter((q, i) => i % step === 0).map(([c, r, tag]) => [o.x + c * s, o.y - o.jump + r * s, colorOf(tag, c, r, now, look)])
+  return all.filter((q, i) => i % step === 0).map(([c, r, tag, ink]) => [o.x + c * s, o.y - o.jump + r * s, colorOf(tag, c, r, now, look, ink)])
     .filter(q => !(q[2].length === 9 && q[2].endsWith('00'))).sort((a, b) => a[1] - b[1]);
 }
 // Squares that fly into its hole one after the other, over ms: a prop, gone by itself when they're all in.

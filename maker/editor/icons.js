@@ -19,6 +19,8 @@ const ICONS = {
   copy: `<rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.2" ${line}/><path d="M10.4 3.4v-.1c0-.5-.4-.8-.9-.8H3.3c-.5 0-.8.4-.8.8v6.2c0 .5.4.9.8.9h.1" ${line}/>`,
   cut: `<path d="M4.6 2.4l5.9 8.4M11.4 2.4l-5.9 8.4" ${line}/><circle cx="4.2" cy="12" r="1.7" ${line}/><circle cx="11.8" cy="12" r="1.7" ${line}/>`,
   paste: `<path d="M5.6 3.4H4.2c-.5 0-.9.4-.9.9v8.4c0 .5.4.9.9.9h7.6c.5 0 .9-.4.9-.9V4.3c0-.5-.4-.9-.9-.9h-1.4" ${line}/><path d="M5.8 2.3h4.4v2.3H5.8zM5.8 8.9h4.4M8 6.9v4" ${line}/>`,
+  picture: `<rect x="2" y="2.8" width="12" height="10.4" rx="1.4" ${line}/><circle cx="5.6" cy="6.2" r="1.1" fill="currentColor"/><path d="M2.4 11.4l3.4-3 2.3 2 2.7-3 3 3.2" ${line}/>`,
+  becomes: `<path d="M2.6 8h10.2M9.2 4.4 12.8 8l-3.6 3.6" ${line}/>`,
   minus: '<path d="M3.4 8h9.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   // what can be added, as it looks
   'eyes-round': '<path d="M1.5 5h5v6h-5zM9.5 5h5v6h-5z" fill="currentColor" opacity=".35"/><path d="M4 8h2.5v3H4zM12 8h2.5v3H12z" fill="currentColor"/>',

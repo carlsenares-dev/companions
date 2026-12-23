@@ -12,16 +12,18 @@ class Node extends EventTarget {
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(key, value) { this.attributes[key] = value; }
   getRootNode() { return document; }
-  querySelector() { return null; }
+  querySelector(selector) { return this.found?.[selector] ?? null; }
   contains(node) { return node === this; }
   get textContent() { return this.children.map(node => node.textContent).join(''); }
 }
-globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hidden: false, defaultView: new EventTarget(), createElement: tag => new Node(tag),
+globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hidden: false, defaultView: Object.assign(new EventTarget(), { CustomEvent }), createElement: tag => new Node(tag),
   createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) });
 globalThis.CSS = { escape: String };
 const { createDrawingMenu } = await import('../ui/drawing.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
 const { designs } = await import('./lib/live.mjs'), { lookFor } = await import('../engine/skins.js'), { colorsOf } = await import('../ui/swatches.js');
 const tick = () => new Promise(done => setImmediate(done));
+Object.assign(globalThis, { requestAnimationFrame: does => setTimeout(does), cancelAnimationFrame: clearTimeout });
+const painted = () => new Promise(done => setTimeout(done, 30));   // (what the page says is seen before it's at it)
 const A = { source: 'A', name: 'Nova' }, B = { source: 'B', name: 'Nova' };
 
 const me = (id, name = designs[id].name) => ({ design: { ...designs[id], id: `${id}-here`, name }, skin: 'original', look: lookFor(designs[id]) });
@@ -36,18 +38,20 @@ function start(t, own = {}) {
     async flush() { log.push('flush'); return unsent; }, ...own,
   };
   let options = null, state = null, using = null;
+  const pictures = [], question = Object.assign(new Node('div'), {}); // the editor's first question, and what it's told
+  question.addEventListener('companions:picture', ({ detail }) => pictures.push(detail));
   const worn = { 'my-1': me('bit'), clawd: me('clawd'), 'my-2': me('bit', 'My own') };
   const editor = {
     now() { log.push('now'); return state; }, using: () => using, kept: value => log.push(`kept ${value}`), focus: () => log.push('focus'), destroy: () => log.push('destroy'),
   };
   const menu = createDrawingMenu({ drafts, undo, check() {}, build: () => ({}), redraw: () => redraws.push(1), focus: (...keys) => log.push(`focus ${keys[0]}`), show: id => log.push(`show ${id}`),
-    open: (el, given) => { options = given; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
-    made: { drawing: () => null, isMade: () => true }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
+    copy: own.copy, open: (el, given) => { options = given; if (!given.source) el.found = { '.ed-start': question }; state = { source: given.source, name: given.name }; if (own.broken) throw new Error('no editor'); return editor; },
+    made: { drawing: () => null, isMade: own.isMade ?? (() => true) }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   return {
-    menu, log, places, unsent, redraws, worn, state: about => { state = about; },
+    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), button: id => menu.copyButton(worn[id]), state: about => { state = about; },
     // "Use it" is pressed, and what the editor hands over is still being checked.
     checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
@@ -314,4 +318,137 @@ test('a host without the editor loads nothing of it: the menu imports neither th
   const wrong = files.flatMap(name => [...readFileSync(new URL(name, ui), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g)].map(([, from]) => `${name}: ${from}`))
     .filter(line => /\/drawing\.js$|\/maker\//.test(line));
   assert.deepEqual(wrong, []);
+});
+
+// ---------- a copy of one of ours, and a picture ----------
+const COPY = { of: ({ id }) => (id === 'bit-here' ? null : { source: `copy of ${id}` }), offered: id => id !== 'gone-here' }, OURS = { copy: COPY, isMade: id => id.startsWith('my-') };
+
+test('a copy of one of ours opens with its name; left without a change nothing is kept, a changed one is', async t => {
+  const m = start(t, OURS), press = () => m.button('clawd').dispatchEvent(new Event('click'));
+  m.worn['clawd-here'] = m.worn.clawd;                         // (the page it stands on asks for it by its design's id)
+  assert.equal(m.button('clawd').textContent, STRINGS['made.copyThis']);
+  press();
+  assert.deepEqual([m.places.length, m.button('clawd').textContent, m.button('clawd').attributes['aria-busy']], [0, 'Copying Clawd…', 'true'], 'it says so before it stands still for it');
+  press();                                                     // (a second press asks for nothing)
+  await painted();
+  assert.deepEqual([m.places.length, m.given()], [1, { source: 'copy of clawd-here', name: 'My Clawd' }]);
+  m.did(); m.back();
+  assert.deepEqual([m.places.length, m.did()], [0, ['now', 'destroy', 'flush', 'focus made:copy']]);
+  press();
+  await painted();
+  m.did(); m.color(B); m.back();
+  const [kept, ...others] = m.did().filter(what => what.startsWith('keep'));
+  assert.match(kept, /^keep my-[a-z0-9]{12} B$/);
+  assert.deepEqual(others, []);
+});
+
+test('no button for one that can’t be copied, one somebody made, or without a host that copies', t => {
+  const m = start(t, OURS);
+  m.worn['my-3'] = { design: { ...m.worn.clawd.design, id: 'my-3' } };
+  m.worn.gone = { design: { ...m.worn.clawd.design, id: 'gone-here' } };
+  assert.deepEqual([m.button('my-3'), m.button('gone'), start(t, { isMade: OURS.isMade }).button('clawd')], [null, null, null]);
+});
+
+test('a copy that fails says so, and one that was overtaken doesn’t open any more', async t => {
+  const m = start(t, OURS);
+  m.menu.openCopy('my-1', 'made:copy');                        // (Bit: nothing comes of it here)
+  await painted();
+  assert.deepEqual([m.places.length, m.words()], [0, [STRINGS['made.noCopy'].replace('{name}', m.worn['my-1'].design.name)]]);
+  m.menu.openCopy('clawd', 'made:copy');
+  await m.open('my-2');
+  await painted();
+  assert.deepEqual([m.places.length, m.given().source], [1, 'A']);
+});
+
+test('a picture from outside opens the editor, and its first question hears of the file', t => {
+  const m = start(t, OURS), file = { name: 'a.png' };
+  m.menu.openPicture(file, 'made:drop');
+  assert.deepEqual([m.places.length, m.given(), m.pictures], [1, { source: null, name: '' }, [file]]);
+  m.did(); m.back();
+  assert.deepEqual(m.did(), ['now', 'destroy', 'flush', 'focus made:drop']);
+});
+
+// ---------- what the first question tells, and what it's asked (maker/editor/start.js) ----------
+const OUT = { back: m => m.back(), 'another page': m => m.menu.leave(), 'the menu closes': m => m.menu.finish(), 'the page goes': () => document.defaultView.dispatchEvent(new Event('pagehide')) };
+// Something was chosen at the first question, and it's on the grid.
+function begun(m, way, about) { m.state(about); m.places[0].dispatchEvent(new CustomEvent('companions:begun', { detail: { way } })); }
+const keptIn = m => m.did().filter(what => what.startsWith('keep')).map(what => what.replace(/ .* /, ' '));
+const escape = () => Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape' });
+
+test('what began with a picture is kept as soon as it’s on the grid, with or without a name, and once whichever way somebody leaves', async t => {
+  for (const [way, go] of Object.entries(OUT)) for (const name of ['', 'Nova']) {
+    const m = start(t);
+    m.press('made:color');
+    begun(m, 'picture', { source: 'P', name });
+    assert.deepEqual(m.did().filter(what => /^(keep|flush)/.test(what)).map(what => what.replace(/ .* /, ' ')), ['keep P', 'flush'], 'at once, and sent');
+    go(m);
+    if (m.menu.isOpen) m.menu.leave();
+    assert.deepEqual(keptIn(m), [], `${way}, ${name}`);
+  }
+  // Used without a stroke, nothing of it is left to go on with.
+  const m = start(t);
+  m.press('made:color');
+  begun(m, 'picture', { source: 'P', name: '' });
+  await m.done({ source: 'P', name: '' });
+  assert.deepEqual([m.places.length, keptIn(m)], [0, ['keep P']]);
+});
+
+test('a copy of one of ours nobody touched isn’t kept, with or without a name, and one that was changed is', t => {
+  for (const [way, go] of Object.entries(OUT)) for (const name of ['', 'Nova']) {
+    const m = start(t);
+    m.press('made:color');
+    begun(m, 'companion', { source: 'C', name });
+    go(m);
+    if (m.menu.isOpen) m.menu.leave();
+    assert.deepEqual(keptIn(m), [], `${way}, ${name}`);
+  }
+  const m = start(t);
+  m.press('made:color');
+  begun(m, 'companion', A);
+  m.color(B); m.back();
+  assert.deepEqual(keptIn(m), ['keep B']);
+});
+
+test('after an Undo back to the question, what is chosen there next counts', t => {
+  for (const [way, about, kept] of [[null, A, ['keep A']], [null, { source: 'A', name: '' }, []], ['companion', A, []], ['picture', { source: 'Q', name: '' }, ['keep Q']]]) {
+    const m = start(t);
+    m.press('made:color');
+    begun(m, 'picture', { source: 'P', name: '' });
+    m.state({ source: null, name: '' });
+    m.did();
+    begun(m, way, about);
+    m.back();
+    assert.deepEqual(keptIn(m), kept, `${way}, ${about.name}`);
+  }
+});
+
+test('Escape and the editor’s Back go one page back first, wherever the keyboard’s focus is', t => {
+  const ways = { 'the editor’s Back': m => m.back(), 'Escape in the editor': m => m.places[0].dispatchEvent(escape()), 'Escape with the focus on nothing': () => document.dispatchEvent(escape()) };
+  for (const [way, go] of Object.entries(ways)) {
+    const m = start(t);
+    let page = true;                                           // (one of the question's pages is there)
+    m.question.addEventListener('companions:back', e => { if (page) e.preventDefault(); page = false; });
+    m.press('made:color');
+    m.did();
+    go(m);
+    assert.deepEqual([page, m.places.length, m.did()], [false, 1, []], way);
+    go(m);
+    // (From the question the editor is left as before: not when the focus is on nothing.)
+    assert.equal(m.places.length, way.includes('nothing') ? 1 : 0, way);
+    m.menu.leave();
+  }
+});
+
+test('dropped files are the first question’s when it takes them, and nobody’s here without it', async t => {
+  const m = start(t), files = [{ name: 'a.png' }], heard = [], otherwise = () => {};
+  let takes = true;
+  m.question.addEventListener('companions:dropped', e => { heard.push(e.detail); if (takes) e.preventDefault(); });
+  assert.equal(m.menu.takeFiles(files, otherwise), false, 'no editor');
+  m.press('made:color');
+  assert.equal(m.menu.takeFiles(files, otherwise), true);
+  assert.deepEqual(heard, [{ files, otherwise }]);
+  takes = false;
+  assert.equal(m.menu.takeFiles(files, otherwise), false, 'it doesn’t want them');
+  await m.open();
+  assert.equal(m.menu.takeFiles(files, otherwise), false, 'on the grid');
 });

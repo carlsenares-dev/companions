@@ -1,7 +1,7 @@
 // A companion's two arms, each by itself: taken apart, changed one by one and put together again as a design says them
 // (engine/arms.js). Pure, like everything that makes a design.
 //
-//   apart(arms) → { left, right }      each with its own fields only: { row, at, width, length, sleeve, color, hand, rest };
+//   apart(arms) → { left, right }      each with its own fields only: { row, at, width, length, sleeve, color, hand, rest, lift };
 //                                      null where there is none (both, where there are no ready arms at all)
 //   together(arms, left, right)        "arms" with these two in place of its own (it can have none yet): what both have, the
 //                                      left one's (or the one there is), and "right" with what the right one has different,
@@ -11,8 +11,8 @@
 //                                      ("row", "at"), which is that of the one that is seen there
 import { armOf, eachArm } from '../engine/arms.js';
 
-const OWN = ['row', 'at', 'width', 'length', 'sleeve', 'color', 'hand', 'rest'], THIN = ['row', 'at', 'color'];   // (thin ones have no size)
-const USUAL = { at: 0, width: 2, length: 4, sleeve: 2, rest: 'side' };
+const OWN = ['row', 'at', 'width', 'length', 'sleeve', 'color', 'hand', 'rest', 'lift'], THIN = ['row', 'at', 'color'];   // (thin ones have no size)
+const USUAL = { at: 0, width: 2, length: 4, sleeve: 2, rest: 'side', lift: false };
 const NONE = { how: 'none' };
 const isThere = arms => !!arms && (arms.how ?? 'added') === 'added' && arms.style !== 'none';
 const own = (arm, { style }) => Object.fromEntries((style === 'block' ? OWN : THIN).filter(key => arm[key] !== undefined).map(key => [key, arm[key]]));

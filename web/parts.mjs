@@ -27,6 +27,13 @@ export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widest
 const careFor = designs => (designs.some(design => carefulFields(design).length)
   ? [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`] : []);
 
+// A design as source. One with animations of its own ("plays") has them among its moves, and brings the code that plays them
+// (engine/plays.js, and what only that needs): a script that loads companions one by one goes without (engine/plays-here.js).
+const hasPlays = design => design.plays?.length > 0;
+const playsCodeFor = designs => (designs.some(hasPlays) ? ["import { withPlays } from './engine/plays.js';"] : []);
+const sourceOf = design => (hasPlays(design) ? `withPlays(${JSON.stringify(design)})` : JSON.stringify(design));
+const sourcesOf = designs => `{ ${Object.entries(designs).map(([id, design]) => `${JSON.stringify(id)}: ${sourceOf(design)}`).join(', ')} }`;
+
 // The other companions' designs a companion's abilities draw (designFor('id') in them, or in the
 // helpers they import): they go into its file, so Hades brings Cerberus along.
 async function drawnBy(names) {
@@ -54,16 +61,19 @@ export async function companionParts(ids) {
       if (other === id) continue;
       extra[other] = designs[other] ?? await readDesign(other);
     }
+    const drawn = [designs[id], ...Object.values(extra)];
     entries[id] = [
       ...names.map((name, i) => `import ability${i} from ${JSON.stringify(`./engine/abilities/${name}.js`)};`),   // (from ROOT: no machine's paths in the output)
-      `export const design = ${JSON.stringify(designs[id])};`,
+      ...playsCodeFor(drawn),
+      `export const design = ${sourceOf(designs[id])};`,
       `export const abilities = { ${names.map((name, i) => `${JSON.stringify(name)}: ability${i}`).join(', ')} };`,
-      `export const extra = ${JSON.stringify(extra)};`,
+      `export const extra = ${sourcesOf(extra)};`,
       `export const reach = ${JSON.stringify(reachOf(id, designs[id]))};`,
-      ...careFor([designs[id], ...Object.values(extra)]),
+      ...careFor(drawn),
     ].join('\n');
   }
-  entries.designs = [`export default ${JSON.stringify(designs)};`, ...careFor(Object.values(designs))].join('\n');
+  const every = Object.values(designs);
+  entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
   return { designs, entries };
 }
 

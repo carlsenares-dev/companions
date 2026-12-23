@@ -18,7 +18,9 @@
 //      What a view's legs have above those stays in its body too.
 //   4. Empty edges go, and everything named in squares of the drawing moves along.
 //   5. Eyes like one of the engine's own become that one, others stay painted and get letters of their own.
-//   6. The side view, sizes, moves.
+//   6. The side view, sizes, moves. In one that is made from the front, what is painted in its face (a nose) goes along with the
+//      mouth. In one nobody drew, a painted arm goes toward the front until it's off the eyes and the mouth, as far as its body
+//      goes ("armCol", "armColR").
 //
 // problem: there is no design. "empty": less than 4 squares of the body are left, "flat": the body is only one row
 // high or one column wide, "too-big": more than the engine takes, `what`: "legs", "arms", "hanging" or "all".
@@ -52,7 +54,8 @@
 //   squares], head: { cols, top } }. Added parts aren't in it: addedIn has those.
 //
 // Each arm is the one that was painted: its size, its height, how far in it begins, where it turns, and whether it hangs down or
-// points out. Only what the right one has different is said twice (../arms.js). An added arm has its place in "row" and "at": in front
+// points out. One that was painted going up from the body ("lift", goesUp) never turns: a raised arm would have what it holds upside
+// down. Only what the right one has different is said twice (../arms.js). An added arm has its place in "row" and "at": in front
 // "at" is how many columns further in than the drawing's edge it begins, in a side that's drawn by hand how many columns the one there
 // is from the middle of its row. There "right" says nothing about places.
 
@@ -60,7 +63,7 @@ import { cleanName } from '../../engine/made-file.js';
 import { COLOR_LETTERS, KEPT_LETTERS, MOVE_LETTERS, NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { LARGEST, PAINT_LETTERS, partIn, same } from '../../engine/made-source.js';
-import { armOf, armsInView, eachArm, rowOfArm } from '../../engine/arms.js';
+import { armOf, armsInView, eachArm, nearColumn, rowOfArm } from '../../engine/arms.js';
 import { partsOn, pickLines } from '../../engine/careful.js';
 import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
@@ -109,7 +112,7 @@ function made(source, name) {
   const eyes = eyesOf(front, drawn, views, letters, notes);
   const legs = walks ? legsOf(front, drawn, letters, notes) : { style: 'none', length: kind === 'floats' ? source.height : 0 };
   const mouth = mouthOn(front, source.front);
-  const side = source.faces ? turnedAsItIs(front, eyes, mouth) : drawn ? drawnSide(drawn, eyes, mouthOn(drawn, source.side)) : source.side?.from === 'plain' ? plainSide(front, mouth) : sideFromFront(front, mouth, eyes, legs);
+  const side = source.faces ? turnedAsItIs(front, eyes, mouth) : drawn ? drawnSide(drawn, eyes, mouthOn(drawn, source.side)) : source.side?.from === 'plain' ? plainSide(front, mouth, eyes) : sideFromFront(front, mouth, eyes, legs);
 
   const body = { kind: 'art', art: rowsOf(front.art), palette: {}, eyes: eyes.fields, legs: legs.fields || legs, fit: 'careful', side: { art: rowsOf(side.art) } };
   if (source.faces) body.faces = 'right';
@@ -209,7 +212,7 @@ export function addedIn(source, name, got = null) {
     const was = got.parts[name].head, { cols, top } = seen.head || { cols: [0], top: 0 }, dx = cols[0] - was.cols[0], dy = top - was.top;   // (how far it was moved)
     more.stands = [-dy, seen.art.length - 1 - dy];
     boxes.arms = (aside ? [armsInView(arms, true, 1).R] : eachArm(arms)).map(arm => {
-      const c0 = (aside ? (block ? nearColumn(seen.armCol, arms, arm) : wide) : arm.which === 'L' ? (arm.at ?? 0) - thick(arm) : wide - (arm.at ?? 0)) - dx, r0 = rowOfArm(arms, arm, aside ? seen.armRow : undefined) - dy, long = block ? arm.length : 1;
+      const c0 = (aside ? (block ? nearColumn(arms, arm, seen) : wide) : arm.which === 'L' ? (arm.at ?? 0) - thick(arm) : wide - (arm.at ?? 0)) - dx, r0 = rowOfArm(arms, arm, aside ? seen.armRow : undefined) - dy, long = block ? arm.length : 1;
       // (From the front they're behind the body.)
       for (let r = r0; r < r0 + long; r++) for (let c = c0; c < c0 + thick(arm); c++) if (block && aside ? true : !isOn(c, r)) squares.push([c, r, block && r - r0 >= arm.sleeve ? arm.hand ?? arm.color : arm.color]);
       return [c0, r0, c0 + thick(arm) - 1, r0 + long - 1];
@@ -222,8 +225,6 @@ export function addedIn(source, name, got = null) {
   }
   return { squares, boxes, ...more };
 }
-// The column an arm begins at from the side: one that isn't as wide as the first has the same middle, on whole squares.
-const nearColumn = (armCol, { width = 2 }, arm) => armCol + (arm.which === 'side' ? 0 : Math.floor((width - arm.width) / 2));
 // The letter of a color; one that no letter has yet gets the next of those that are left.
 function letterOf(color, letters) {
   const hex = color.toLowerCase(), letter = [...order.keys()].find(ch => letters[ch]?.toLowerCase() === hex) ?? EYE_LETTERS.find(ch => !letters[ch]);
@@ -255,16 +256,28 @@ function claimed(view, has) {
   whose.forEach((row, r) => { if (row.some((one, c) => view.art[r][c] !== EMPTY && one?.part !== 'legs' && one?.part !== 'arms')) low = Math.max(low, r); });
   return { whose, added, boxesOf, low, long: Math.max(0, whose.findLastIndex(row => row.some(one => one?.part === 'legs')) - low) };
 }
-// What was cut out of a view as a part, { box, art, turn, over }: box around its squares, which can be fewer than were marked.
+// What was cut out of a view as a part, { box, art, turn, over, lift }: box around its squares, which can be fewer than were marked.
 function piecesOf(view, { whose, boxesOf }, part, overs) {
   return boxesOf(part).flatMap((box, i) => {
     const mine = (r, c) => whose[r][c]?.part === part && whose[r][c].i === i, cells = [];
     for (let r = box[1]; r <= box[3]; r++) for (let c = box[0]; c <= box[2]; c++) if (mine(r, c)) cells.push([c, r]);
     if (!cells.length) return [];                              // nothing is painted there
     const cs = cells.map(q => q[0]), rs = cells.map(q => q[1]), tight = [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)];
-    return [{ box: tight, turn: view[part].turn?.[i] ?? null, over: part === 'arms' && !!overs?.has(i),
+    const turn = view[part].turn?.[i] ?? null;
+    return [{ box: tight, turn, over: part === 'arms' && !!overs?.has(i), ...(part === 'arms' && { lift: goesUp(view, whose, cells, tight, turn) }),
       art: range(tight[1], tight[3] + 1).map(r => range(tight[0], tight[2] + 1).map(c => (mine(r, c) ? view.art[r][c] : EMPTY)).join('')) }];
   }).sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]);
+}
+// Whether an arm was painted going up from the body: more than half of its squares are above the row it hangs on. That is the
+// row of its dot, if a person put one there. Else the highest row in which it goes on into the body, in the same color: what it
+// holds can touch the head further up. (Not where it already lay against the body right above that, in the same color itself: an
+// arm that hangs down past a belt of its color.) Else the highest one that has the body beside it, else its top.
+function goesUp(view, whose, cells, [, top, , low], turn) {
+  const isBody = (c, r) => (view.art[r][c] ?? EMPTY) !== EMPTY && (!whose[r][c] || whose[r][c].part === 'eyes');
+  const { art } = view, beside = cells.filter(([c, r]) => isBody(c - 1, r) || isBody(c + 1, r)), touches = new Set(beside.map(q => q[1]));
+  const goesOn = beside.filter(([c, r]) => [c - 1, c + 1].some(x => isBody(x, r) && art[r][x] === art[r][c]) && !(touches.has(r - 1) && cells.some(([x, y]) => y < r && art[y][x] === art[r][c])));
+  const row = turn ? Math.min(low, Math.floor(turn[1] / 2)) : Math.min(...(goesOn.length ? goesOn : beside.length ? beside : [[0, top]]).map(q => q[1]));
+  return 2 * cells.filter(q => q[1] < row).length > cells.length;
 }
 // Everything read from one view, in its own squares until trim moves it:
 //   art       the body, its eyes in it, as rows of letters
@@ -405,12 +418,13 @@ function outlines(view, source, pivots, head) {
 // ---------- arms ----------
 // An arm as the engine takes it: hanging down, its inner side on the left (the right arm). It turns at the middle of a
 // square as wide as it is at its top, or where a person put the dot (then it gets empty squares around it). across: it was
-// painted pointing out, so that's how it's held at rest.
-function limbOf({ box: [c0, r0, c1, r1], art, turn, over }, left) {
+// painted pointing out, so that's how it's held at rest. lift: it was painted going up, so it never turns (engine/arms.js), and
+// its dot says nothing about how it's drawn.
+function limbOf({ box: [c0, r0, c1, r1], art, turn, over, lift }, left) {
   const wide = c1 - c0 + 1, long = r1 - r0 + 1, across = wide > long, rows = left ? mirrored(art) : art;
   const hanging = across ? range(0, wide).map(k => range(0, long).map(j => rows[long - 1 - j][k]).join('')) : rows;
-  const [w, n] = across ? [long, wide] : [wide, long], arm = { left, across, w, n, art: hanging, box: [c0, r0, c1, r1], turn, over };
-  if (turn) {
+  const [w, n] = across ? [long, wide] : [wide, long], arm = { left, across, w, n, art: hanging, box: [c0, r0, c1, r1], turn, over, lift };
+  if (turn && !lift) {
     const inward = left ? 2 * (c1 + 1) - turn[0] : turn[0] - 2 * c0;                 // in half squares, from its inner and its top edge
     const [x, y] = across ? [2 * (r1 + 1) - turn[1], inward] : [inward, turn[1] - 2 * r0];
     arm.x = clamp(x, Math.max(0, 2 * w - MOST.arm[0]), Math.min(2 * w, MOST.arm[0]));
@@ -422,8 +436,8 @@ function limbOf({ box: [c0, r0, c1, r1], art, turn, over }, left) {
 // Its squares in a drawing `width` wide, and where the engine has to put that: edge, the column its inner side is at
 // (for a left arm the one after it), and its row. own: the same column for its own squares.
 function fitted(arm, width) {
-  const { left, across, w, art, box: [c0, r0, c1, r1], turn } = arm;
-  const inner = turn ? Math.floor((width - arm.x) / 2) : 0, top = turn ? Math.floor((width - arm.y) / 2) : 0, outer = Math.max(0, width - w - inner);
+  const { left, across, w, art, box: [c0, r0, c1, r1], need } = arm;
+  const inner = need ? Math.floor((width - arm.x) / 2) : 0, top = need ? Math.floor((width - arm.y) / 2) : 0, outer = Math.max(0, width - w - inner);
   const rows = [...Array(top).fill(EMPTY.repeat(width)), ...art.map(row => (EMPTY.repeat(inner) + row + EMPTY.repeat(outer)).slice(0, width))];
   const out = across ? top : inner;                            // how many empty squares are on its inner side as it was painted
   const row = across ? r1 + inner - width + 1 : r0 - top;
@@ -458,10 +472,12 @@ function armsOf(front, drawn, colors, notes) {
     near = same ? { ...fit(near, first.width), length: first.length } : fit(near);
   }
   if (drawn && !near && (thin || !drawn.none.arms)) notes.add('side-arms');
-  // The body is in front of an arm at rest: one painted over it goes out to the body's edge beside its top.
+  // The body is in front of an arm at rest: one painted over it goes out to the body's edge beside its top. That's the end of the
+  // stretch it touches with its inner side, or lies in: what comes after a gap (a tail) isn't in front of it.
   if (arms.some(arm => arm.over)) notes.add('arms-out');
   for (const arm of arms) {
-    const at = runs(rowsOf([front.art[clamp(arm.row, 0, front.art.length - 1)]])[0]), edge = at.length ? (arm.left ? at[0][0] : at.at(-1)[1] + 1) : arm.own;
+    const [c0, , c1] = arm.box, all = runs(rowsOf([front.art[clamp(arm.row, 0, front.art.length - 1)]])[0]), on = (from, to) => all.find(([a, b]) => a <= to && b >= from);
+    const run = on(arm.own - 1, arm.own) ?? on(c0, c1), edge = !run ? arm.own : arm.left ? run[0] : run[1] + 1;
     if (arm.left ? edge < arm.own : edge > arm.own) { arm.edge += edge - arm.own; notes.add('arms-out'); }
   }
   const turns = arm => arm.turn || turnOf(arm.box, arm.left), rows = arms.map(rowsAtRest);
@@ -472,6 +488,8 @@ export function turnOf([c0, r0, c1, r1], left) {
   const wide = c1 - c0 + 1, long = r1 - r0 + 1, thick = Math.min(wide, long);
   return [wide <= long ? c0 + c1 + 1 : left ? 2 * (c1 + 1) - thick : 2 * c0 + thick, 2 * r0 + thick];
 }
+// The rows of an arm as they are at rest: one that is held out points forward (or to the right).
+const heldAtRest = ({ rest, rows, width }) => (rest === 'hold' ? range(0, width).map(k => rows.map(text => text[width - 1 - k]).join('')) : rows);
 const longAs = (rows, length, width) => [...rows, ...Array(Math.max(0, length - rows.length)).fill(EMPTY.repeat(width))];
 const placed = (arms, dy, high) => ({ ...arms, row: clamp(arms.row + dy, 0, high - 1) });
 function armFields(arms, front, notes) {
@@ -483,12 +501,12 @@ function armFields(arms, front, notes) {
     const row = arm.row + front.dy, inset = arm.left ? arm.edge + front.dx : wide - arm.edge - front.dx, got = { row: clamp(row, 0, high - 1), at: clamp(inset, -MOST.inset, MOST.inset) };
     if (got.at !== inset) notes.add('arms-far');
     if (got.row !== row) notes.add('arms-height');
-    return { ...got, ...(thin ? { color: arm.color } : { width: arm.width, length: arm.length, ...(arm.across && { rest: 'hold' }) }) };
+    return { ...got, ...(thin ? { color: arm.color } : { width: arm.width, length: arm.length, ...(arm.across && { rest: 'hold' }), ...(arm.lift && { lift: true }) }) };
   };
   if (thin) return together({}, own(left), own(right));
   // The engine draws `art` for the first arm, mirrored if that's the left one, and `artR` for a right one that differs.
   const [first, other] = left && right ? [left, right] : [left ?? right, null], alike = !other || equal(first.rows, other.rows), rest = arm => (arm.across ? 'hold' : 'side');
-  const aside = near && { ...(near.width !== first.width && { width: near.width }), ...(near.length !== first.length && { length: near.length }), ...(near.across !== first.across && { rest: rest(near) }) };
+  const aside = near && { ...(near.width !== first.width && { width: near.width }), ...(near.length !== first.length && { length: near.length }), ...(near.across !== first.across && { rest: rest(near) }), ...(near.lift !== first.lift && { lift: near.lift }) };
   return { ...together({ style: 'block' }, own(left), own(right), { alike }), art: first.rows, ...(!alike && { artR: other.rows }), ...(near && { sideArt: longAs(near.rows, near.length, near.width) }), ...(aside && Object.keys(aside).length && { side: aside }) };
 }
 
@@ -654,8 +672,10 @@ function paintedEyes(views, letters) {
 }
 
 // ---------- 6: the side view ----------
-// Each gives { art, eyes: places, boxes, mouth: its box or missing, legs, head, high, top }: squares of its own drawing.
-const turnedAsItIs = (front, eyes, mouth) => ({ ...front, eyes: eyes.fields.at, mouth: mouth?.box, legs: null, head: headIn(front, front.boxes) });
+// Each gives { art, eyes: places, boxes, mouth: its box or missing, legs, head, high, top }: squares of its own drawing. Those that
+// nobody painted also say where its face is, which an arm stays off: face, the boxes of its eyes and its mouth.
+const faceOf = (eyes, mouth) => [...eyes, ...(mouth ? [mouth] : [])];
+const turnedAsItIs = (front, eyes, mouth) => ({ ...front, eyes: eyes.fields.at, mouth: mouth?.box, legs: null, head: headIn(front, front.boxes), face: faceOf(eyes.front.map(eye => eye.box), mouth?.box) });
 const drawnSide = (drawn, eyes, mouth) => ({ ...drawn, eyes: eyes.side, eye: eyes.eye, mouth: mouth?.box, legs: null, head: headIn(drawn, drawn.boxes) });
 // The mouth in a view that was trimmed, null where none is known or nothing is painted. source: that view as it was painted.
 //   { box, cells: [{ c, r, ch }], those of its squares that aren't what is around it, base: the face without it }
@@ -671,42 +691,88 @@ function mouthOn(view, source) {
 }
 // Where moves find it (a bite that is passed on, a smile): the middle of its box, between two squares too.
 const middleOf = ([c0, r0, c1, r1]) => [(c0 + c1) / 2, (r0 + r1) / 2];
-function plainSide(front, mouth) {
-  return { ...front, art: (mouth?.base ?? front.base).map(row => [...row]), eyes: [], boxes: [], legs: null, head: headIn(front, front.boxes) };
+function plainSide(front, mouth, eyes) {
+  return { ...front, face: faceOf(eyes.front.map(eye => eye.box), mouth?.box), art: (mouth?.base ?? front.base).map(row => [...row]), eyes: [], boxes: [], legs: null, head: headIn(front, front.boxes) };
 }
 // A side for a body that's about the same all round: a little narrower, its eyes closer together and near the front, its
-// mouth between them as before, a gap between its legs.
+// mouth between them as before, with what else is painted in its face, a gap between its legs.
 function sideFromFront(front, itsMouth, eyes, legs) {
-  const W = front.art[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? itsMouth : null, face = mouth?.base ?? front.base;
-  const cols = pickLines(range(0, W).map(c => face.map(row => row[c])), w), art = face.map(row => cols.map(c => row[c]));
+  const W = front.art[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? itsMouth : null, whole = mouth?.base ?? front.base;
+  const boxes = eyes.front.map(eye => eye.box), last = boxes.length ? boxes.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
   // How far a row's last square is from the drawing's edge, over the rows of an eye.
   const room = (rows, wide, r0, r1) => { const last = range(Math.max(0, r0), Math.min(rows.length, r1 + 1)).map(r => rows[r].findLastIndex(ch => ch !== EMPTY)).filter(c => c >= 0); return last.length ? wide - 1 - Math.min(...last) : 0; };
-  const places = [], boxes = eyes.front.map(eye => eye.box), last = boxes.length ? boxes.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
-  if (last) {
-    const wide = last[2] - last[0] + 1, ahead = Math.max(0, W - 1 - last[2] - room(face, W, last[1], last[3]));   // squares of the face in front of it
-    const near = clamp(w - room(art, w, last[1], last[3]) - Math.max(1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
-    for (const [c0, r0, c1, r1] of [...boxes].reverse()) {
-      const own = c1 - c0 + 1, beside = places.filter(q => q[1] <= r1 && q[3] >= r0).map(q => q[0]);            // (those on its rows that are further to the front)
-      const c = clamp(Math.min(near - Math.round((last[0] - c0) * 0.7), ...beside.map(b => b - own - 1)), 0, Math.max(0, w - own));
-      places.unshift([c, r0, Math.min(w, c + own) - 1, r1]);     // (an eye across the whole face can be wider than its side)
+  const middle = list => (Math.min(...list.map(b => b[0])) + Math.max(...list.map(b => b[2])) + 1) / 2;
+  // The body made narrower without those parts of its face, and where its eyes, its mouth and the parts (by columns) go on it.
+  const turned = parts => {
+    const face = without(whole, parts), cols = pickLines(range(0, W).map(c => face.map(row => row[c])), w), art = face.map(row => cols.map(c => row[c])), places = [];
+    if (last) {
+      const wide = last[2] - last[0] + 1, ahead = Math.max(0, W - 1 - last[2] - room(face, W, last[1], last[3]));   // squares of the face in front of it
+      const near = clamp(w - room(art, w, last[1], last[3]) - Math.max(1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
+      for (const [c0, r0, c1, r1] of [...boxes].reverse()) {
+        const own = c1 - c0 + 1, beside = places.filter(q => q[1] <= r1 && q[3] >= r0).map(q => q[0]);            // (those on its rows that are further to the front)
+        const c = clamp(Math.min(near - Math.round((last[0] - c0) * 0.7), ...beside.map(b => b - own - 1)), 0, Math.max(0, w - own));
+        places.unshift([c, r0, Math.min(w, c + own) - 1, r1]);     // (an eye across the whole face can be wider than its side)
+      }
     }
-  }
+    if (!mouth?.cells.length) return { cols, art, places, by: last ? Math.round(middle(places) - middle(boxes)) : 0 };
+    const [m0, r0, m1, r1] = mouth.box, wide = m1 - m0 + 1, c = clamp(Math.round(middle(places) + (m0 + m1 + 1) / 2 - middle(boxes) - wide / 2), 0, Math.max(0, w - 1 - wide));
+    return { cols, art, places, lips: [c, r0, c + wide - 1, r1], by: c - m0 };
+  };
+  // What can't go along without covering an eye or the mouth, or leaving the body, stays with the body.
+  let parts = last ? inFace(whole, boxes, mouth?.box, front) : [], got = turned(parts);
+  const isIn = (boxes, c, r) => boxes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1), goes = part => part.every(([c, r]) => (got.art[r][c + got.by] ?? EMPTY) !== EMPTY && (isIn(faceOf(boxes, mouth?.box), c, r) || !isIn(faceOf(got.places, got.lips), c + got.by, r)));
+  for (let go = parts.filter(goes); go.length < parts.length; go = parts.filter(goes)) got = turned(parts = go);
+  const { cols, art, places, lips, by } = got;
+  for (const [c, r, ch] of parts.flat()) art[r][c + by] = ch;
   if (!eyes.own) eyes.front.forEach(({ box: [c0, r0, c1, r1], bare }, i) => {
     if (bare) return;
     const to = places[i][0] - c0;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= Math.min(c1, w - 1 - to); c++) if (front.art[r][c] !== front.base[r][c]) art[r][c + to] = front.art[r][c];
   });
-  let lips;
-  if (mouth?.cells.length) {
-    const middle = list => (Math.min(...list.map(b => b[0])) + Math.max(...list.map(b => b[2])) + 1) / 2, [m0, , m1] = mouth.box, wide = m1 - m0 + 1;
-    const c = clamp(Math.round(middle(places) + (m0 + m1 + 1) / 2 - middle(boxes) - wide / 2), 0, Math.max(0, w - 1 - wide));
-    for (const q of mouth.cells) if (art[q.r][c + q.c - m0] !== undefined) art[q.r][c + q.c - m0] = q.ch;
-    lips = [c, mouth.box[1], c + wide - 1, mouth.box[3]];
-  }
+  if (lips) for (const q of mouth.cells) if (art[q.r][q.c + by] !== undefined) art[q.r][q.c + by] = q.ch;
   const at = eyes.fields.at.map(([c, r], i) => [clamp(places[i][0] + c - boxes[i][0], 0, w - 1), r]);
   const head = front.head && { cols: [cols.findIndex(c => c >= front.head.cols[0]), cols.findLastIndex(c => c <= front.head.cols[1])], top: front.head.top };
-  const side = { ...front, art, eyes: at, boxes: places, mouth: lips, legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
+  const side = { ...front, art, eyes: at, boxes: places, mouth: lips, face: faceOf(places, lips), legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
   return { ...side, head: headIn(side, places) };
+}
+// A drawing with what is around them in place of these squares.
+function without(art, parts) {
+  const cells = art.map(row => [...row]);
+  for (const [c, r] of parts.flat()) cells[r][c] = HOLE;
+  fillHoles(cells);
+  return cells;
+}
+// What is painted in its face beside the eyes and the mouth: a nose, whiskers, freckles, each a list of [column, row, letter].
+// art: the drawing without eyes and mouth. It's joined squares (at a corner too) of another color than what is around them, all
+// from the top of the eyes to two rows under the mouth (without one: as far under the eyes as those are high), with its middle
+// between the outer edges of the eyes. Nothing of it is at the body's edge or beside an arm, a leg or something that hangs down:
+// that is the body's (a stripe on its cheek).
+function inFace(art, eyes, mouth, { arms, legs, hanging }) {
+  const limbs = new Set([...arms, ...legs, ...hanging].flatMap(({ box: [c0, r0], art }) => art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [`${c0 + c},${r0 + r}`]))))), at = (c, r) => art[r]?.[c] ?? EMPTY;
+  const spots = [], of = new Map(), key = (c, r) => r * LARGEST + c;
+  art.forEach((row, r) => row.forEach((ch, c) => {
+    if (ch === EMPTY || of.has(key(c, r))) return;
+    const spot = { ch, squares: [[c, r]], beside: [] };
+    spots.push(spot);
+    of.set(key(c, r), spot);
+    for (const [x, y] of spot.squares) for (const [dc, dr] of AROUND) {
+      const [cc, rr] = [x + dc, y + dr];
+      if (at(cc, rr) !== ch) { if (at(cc, rr) !== EMPTY) spot.beside.push([cc, rr]); } else if (!of.has(key(cc, rr))) { of.set(key(cc, rr), spot); spot.squares.push([cc, rr]); }
+    }
+  }));
+  // A spot lies on the color there is most of around it. Two side by side, neither of them on the other, are one thing.
+  for (const spot of spots) spot.on = mostOf(spot.beside.map(([c, r]) => at(c, r)));
+  const things = [], seen = new Set();
+  for (const spot of spots) {
+    if (seen.has(spot)) continue;
+    const thing = [spot];
+    seen.add(spot);
+    for (const one of thing) for (const [c, r] of one.beside) { const other = of.get(key(c, r)); if (!seen.has(other) && other.ch !== one.on && one.ch !== other.on) { seen.add(other); thing.push(other); } }
+    things.push(thing.flatMap(({ ch, squares }) => squares.map(([c, r]) => [c, r, ch])));
+  }
+  const [left, top, right, low] = around(eyes.flatMap(([c0, r0, c1, r1]) => [[c0, r0], [c1, r1]])), end = mouth ? mouth[3] + 2 : 2 * low - top + 1;
+  const isEdge = ([c, r]) => [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]].some(([x, y]) => at(x, y) === EMPTY || limbs.has(`${x},${y}`));
+  return things.filter(thing => { const [c0, r0, c1, r1] = around(thing); return r0 >= top && r1 <= end && c0 + c1 >= 2 * left && c0 + c1 <= 2 * right && !thing.some(isEdge); });
 }
 
 // Where a hat sits: where a person said, or as it looks.
@@ -737,8 +803,22 @@ function sideMarks(side, { front, drawn, near, arms, legs, walks, notes }) {
   if (arms.style !== 'block') return out;
   const wide = arms.width ?? 2, at = runs(rowsOf(side.art)[armRow]);
   if (near && (near.edge + drawn.dx < 0 || near.edge + drawn.dx >= w)) notes.add('side-far');
-  out.armCol = clamp(near ? near.edge + drawn.dx : (at.length ? Math.round((at[0][0] + at.at(-1)[1] + 1 - wide) / 2) : Math.round((w - wide) / 2)) + (own?.at ?? 0), 0, w - 1);
+  const middle = clamp(near ? near.edge + drawn.dx : (at.length ? Math.round((at[0][0] + at.at(-1)[1] + 1 - wide) / 2) : Math.round((w - wide) / 2)) + (own?.at ?? 0), 0, w - 1);
+  // A painted arm in a side that nobody painted: the near one, which is another one each way where they differ.
+  const [right, left] = [1, -1].map(face => (drawn || front.added.arms ? middle : offTheFace(side, arms, armsInView(arms, true, face).R, middle)));
+  out.armCol = right;
+  if (left !== right) out.armColR = left;
   return out;
+}
+// The column (as "armCol" says it) of an arm that would begin at `col`: it goes toward the front while something of it lies on an
+// eye or on the mouth, but no further than to the body's last column in its row (the first of its rows that has some of the body),
+// and to the drawing's.
+function offTheFace({ art, face }, arms, arm, col) {
+  const top = rowOfArm(arms, arm), rows = heldAtRest(arm), w = art[0].length, squares = rows.flatMap((text, k) => [...text].flatMap((ch, j) => (ch === EMPTY ? [] : [[j, top + k]])));
+  const at = c => nearColumn(arms, arm, { armCol: c }), covers = c => squares.some(([j, r]) => face.some(([c0, r0, c1, r1]) => c + j >= c0 && c + j <= c1 && r >= r0 && r <= r1));
+  const last = rows.map((_, k) => art[top + k]?.findLastIndex(ch => ch !== EMPTY) ?? -1).find(c => c >= 0) ?? w - 1;
+  while (col < w - 1 && at(col) < last && covers(at(col))) col++;
+  return col;
 }
 
 // ---------- colors, sizes, moves ----------
@@ -869,13 +949,13 @@ function sidePainted(source, { design: { body }, parts }, withArm) {
   let turn = null;
   if (withArm && arms?.style === 'block' && !isAdded('arms')) {
     // (Looking right it shows the left arm where the two differ. One that is held out points forward.)
-    const arm = armsInView(arms, true, 1).R, { width } = arm, row = rowOfArm(arms, arm, side.armRow), col = nearColumn(side.armCol, arms, arm);
-    const art = arm.rest === 'hold' ? range(0, width).map(k => arm.rows.map(text => text[width - 1 - k]).join('')) : arm.rows, box = paint(art, col, row);
+    const arm = armsInView(arms, true, 1).R, { width } = arm, row = rowOfArm(arms, arm, side.armRow), col = nearColumn(arms, arm, side), art = heldAtRest(arm), box = paint(art, col, row);
     if (box) marks.arms.push(box);
     // (Where it has a gap over a ready eye the drawing has one too: all that is painted in its box is the arm's, and that lies over the eye.)
     if (box) for (const [c, r] of underReady) if (c >= box[0] && c <= box[2] && r >= box[1] && r <= box[3] && art[r - row]?.[c - col] === EMPTY) cells.delete(`${c},${r}`);
-    // (It turns at the middle of a square as wide as its drawing, which can be larger than what is painted.)
-    if (box && (box[0] !== col || box[1] !== row)) turn = [2 * col + width, 2 * row + width];
+    // (It turns at the middle of a square as wide as its drawing, which can be larger than what is painted. One that is lifted
+    // has its dot in its hand, so that it's still one that goes up: over the body nothing else tells.)
+    if (box && arm.lift) turn = [box[0] + box[2] + 1, 2 * box[3] + 1]; else if (box && (box[0] !== col || box[1] !== row)) turn = [2 * col + width, 2 * row + width];
   }
 
   // The drawing it goes into: the front's size, more where something sticks out, and never too large.

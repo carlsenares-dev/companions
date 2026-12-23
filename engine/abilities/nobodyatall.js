@@ -17,11 +17,11 @@ import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import { lookFor } from '../skins.js';
+import { layOver, liesOn, takeOff } from '../look-over.js';
 import * as fx from '../particles.js';
 import { free, sameSurface, beside } from './company.js';
 import { topAt } from './ontop.js';
 import { birdVisit } from './birds.js';
-import { lastingLook } from './paintover.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 90;                 // how far it goes for one (its pixels)
@@ -29,14 +29,14 @@ const GRAY = ['#9AA0A6', '#5F6368', '#DADCE0'];
 
 // Its hat, its glasses and the gray they bring along, on and off: how it's drawn, its skin itself stays (a skin
 // chosen in the meantime too). In a skin that wears them anyway, off means without them.
-function disguise(me) {
-  let own = me.look, now = own;
-  const bare = look => (look.wear ? Object.create(look, { wear: { value: null } }) : look);
-  const gray = look => { const other = lookFor(me.design, 'incognito'); return Object.create(other, { key: { value: look.key }, label: { value: look.label } }); };
+export function disguise(me) {
+  let worn = null;
+  const bare = { make: look => (look.wear ? Object.create(look, { wear: { value: null } }) : null) };
+  const gray = { make: (look, design) => Object.create(lookFor(design, 'incognito'), { key: { value: look.key }, label: { value: look.label } }) };
   return on => {
-    if (me.look !== now) own = me.look;
-    own = lastingLook(own);
-    now = me.look = on === null ? own : on ? gray(own) : bare(own);
+    const next = on === null ? null : on ? gray : bare;
+    if (worn && liesOn(me, worn)) takeOff(me, worn, next); else if (next) layOver(me, next);
+    worn = next;
   };
 }
 

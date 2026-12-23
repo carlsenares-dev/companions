@@ -509,6 +509,14 @@ use these fields. The script has empty functions in its place (`WITHOUT_CARE` in
 with one of them brings the code along. When the website can show companions people made, it has to bring it for them too.
 Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`WITHOUT_WEATHER`).
 
+The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
+script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has
+some. None of ours has. In general the script holds the modules it uses itself, and a module that only the companions'
+files or the menu import goes with those (the plans and main colors of player skins, what lies over a skin for a while).
+Following the skins a person made (`runtime/own-skins.js`) is replaced by a few empty functions (`WITHOUT_OWN` in
+`build.mjs`), and `setOwn` says that it isn't there. `node --test tools/web-build.test.mjs tools/web-plays.test.mjs` fails
+when one of these comes back into the script.
+
 The fights (`engine/fights.js`) are a file of their own, `fights-<hash>.js`: the build replaces `runtime/fights-source.js`
 with a function that loads it, and the runtime asks for it when a duel or an evil spell is due, or for a Show me of one
 (`runtime/README.md`, Fights a host brings later). A page with one companion never loads it on its own, and where it can't be had there

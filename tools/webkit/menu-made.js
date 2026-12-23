@@ -271,16 +271,17 @@ await part('another file', async () => {
   runtime.setCompanion(nova, { outfit: { head: 'tophat', body: 'none' } });
   await frames();
   const old = { skin: source().skin, thumb: pixels(focusOn(`roster:${nova}`).querySelector('canvas')), portrait: pixels(one('.portrait canvas')) };
-  focusOn('made:other').click();
-  choose('other', await skin('courier', 'courier.png'));
+  // (Always by its button, as a person does: what is chosen is for the picture that is there then.)
+  const chooseOther = file => { focusOn('made:other').click(); choose('other', file); };
+  chooseOther(await skin('courier', 'courier.png'));
   await until(() => source().skin !== old.skin, 'the other picture');
   check('it gets the other picture and keeps its name, hat and place', `${title()}, ${runtime.getCompanion(nova).outfit.head}, arms ${source().arms}`, title() === 'Nova' && runtime.getCompanion(nova).outfit.head === 'tophat' && source().arms === 'auto' && isOn(nova) && mine().length === 1);
   check('its pictures in the menu are new', 'compared', pixels(focusOn(`roster:${nova}`).querySelector('canvas')) !== old.thumb && pixels(one('.portrait canvas')) !== old.portrait);
   const now = source().skin;
-  choose('other', await photo('holiday.png'));
+  chooseOther(await photo('holiday.png'));
   await until(() => one('.main .note'), 'the reason');
   check('one that is no skin: says why in its card, and it stays as it was', one('.main .note').textContent, one('.main .note').textContent === STRINGS['made.no.size'] && source().skin === now);
-  choose('other', await signed('drawing.png'));
+  chooseOther(await signed('drawing.png'));
   await until(() => focusOn('made:yes'), 'the question');
   await press(focusOn('made:no'), () => !focusOn('made:yes'));
   check('one that may be: it asks', 'No leaves it as it was', source().skin === now);
@@ -346,6 +347,7 @@ await part('when it can not be seen', async () => {
   const toggle = focusOn('hero:onScreen');
   check('stopped by an error: says so, what helps, and that it is not there', `${toggle.closest('label').textContent}: ${one('.hero .note p').textContent}`,
     !isOn(nova) && toggle.getAttribute('aria-checked') === 'true' && toggle.closest('label').textContent === STRINGS.stoppedNow && one('.hero .note p').textContent === `${STRINGS.stopped} ${STRINGS.stoppedHelp}`);
+  focusOn('made:other').click();
   choose('other', await skin('gardener', 'x.png'));
   await until(() => isOn(nova), 'another try');
   check('another file brings it back', one('.hero .note') ? 'still says so' : 'on screen', !one('.hero .note') && focusOn('hero:onScreen').closest('label').textContent === STRINGS.onScreen);

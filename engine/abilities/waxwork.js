@@ -106,9 +106,9 @@ export function likeness(F) {
   const b = bounds(px), w = b.c1 - b.c0 + 1, h = b.r1 - b.r0 + 1, scale = Math.max(1, w / WIDE, h / HIGH);
   const W = Math.round(w / scale), H = Math.round(h / scale), light = new Map(), eyes = new Set();
   const eyeDef = design.body.eyes || {}, dark = new Set(['E', look.eyes?.iris, eyeDef.iris, eyeDef.style === 'bead' ? eyeDef.color : null].filter(Boolean));
-  for (const [c, r, tag] of px) {
+  for (const [c, r, tag, ink] of px) {
     if (dark.has(tag)) eyes.add(c + ',' + r); else eyes.delete(c + ',' + r);
-    const color = tag[0] === '#' ? tag : look.color(tag, c, r, now);
+    const color = tag[0] === '#' ? tag : look.color(tag, c, r, now, ink);
     light.set(c + ',' + r, /^#[0-9a-f]{6}$/i.test(color) ? lightness(color) : 0.5);
   }
   const all = [...light.values()].sort((x, y) => x - y), low = all[Math.floor(all.length * 0.3)], top = all[Math.floor(all.length * 0.75)];

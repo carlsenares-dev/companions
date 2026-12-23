@@ -6,7 +6,7 @@ import './lib/wear-design.mjs';                                // (first: it set
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { colorWord, fromHsv, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
+import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
 import { gripOn } from '../maker/editor/canvas.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
@@ -139,6 +139,20 @@ test('a color goes to hue and shade and back, and is read as people type it', ()
   assert.equal(new Set(STARTER).size, 16);
   const words = color => { const { word, tone } = colorWord(color); return [tone, word].filter(Boolean).join(' '); };
   assert.deepEqual(['#000000', '#ffffff', RED, '#ffd34e', '#2f9e5b', '#8b5a2b', '#1b2a40', '#ff8fb8'].map(words), ['black', 'white', 'red', 'yellow', 'green', 'brown', 'dark blue', 'light pink']);
+});
+test('every color keeps its place: drawn with, changed, taken back, and when others come and go', () => {
+  const places = keepPlaces(), [A, B, C, D] = ['#111111', '#222222', '#333333', '#444444'];
+  assert.deepEqual(places([], []), []);
+  assert.deepEqual(places([['a', STARTER[4]]], []), [], 'one of the starter palette stays where it is');
+  assert.deepEqual(places([], [A]), [A]);
+  assert.deepEqual(places([], [B, A]), [A, B], 'the newest comes last, though it is told first');
+  assert.deepEqual(places([['a', B]], [A]), [A, B], 'drawn with');
+  assert.deepEqual(places([['a', B], ['b', C]], [A]), [A, B, C]);
+  assert.deepEqual(places([['a', D], ['b', C]], [A]), [A, D, C], 'changed');
+  assert.deepEqual(places([['a', B], ['b', C]], [A]), [A, B, C], 'and taken back');
+  assert.deepEqual(places([['b', C]], [A]), [A, C], 'painted over');
+  assert.deepEqual(places([['b', STARTER[0]]], [A]), [A], 'changed to one of the starter palette');
+  assert.deepEqual(places([['a', A], ['b', A]], []), [A], 'two letters of one color are one');
 });
 
 // ---------- by chance, against a painter that knows only colors ----------

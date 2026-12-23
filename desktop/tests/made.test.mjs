@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
-import { readMade, writeMade } from '../../engine/made-file.js';
+import { readMade, withId, writeMade } from '../../engine/made-file.js';
+import { writeAnimation, writeSkin } from '../../engine/own-file.js';
 import { applyPlan } from '../../engine/plans.js';
 import { encodePng } from '../../maker/skin/index.js';
+import { ANIMATION, SKIN } from '../../tools/lib/own-files.mjs';
 import { TEST_SKINS } from '../../tools/skin/test-skins.mjs';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
@@ -323,8 +325,8 @@ test('files that can not be used cost the others nothing, and the menu names the
 });
 
 test('a skin and an animation are kept beside the companions, and no page shows them or says a word about them', { timeout: 60000 }, async () => {
-  const files = await twoFiles(), [one] = files.keys(), { design } = JSON.parse(files.get(one));
-  const others = ['companion-skin', 'companion-animation'].map((format, i) => [`my-other000000${i}`, JSON.stringify({ format, version: 1, for: 'bit', design })]);
+  const files = await twoFiles(), [one] = files.keys();
+  const others = [writeSkin(SKIN), writeAnimation(ANIMATION)].map((text, i) => [`my-other000000${i}`, withId(text, `my-other000000${i}`)]);
   const app = await start({ files: new Map([...files, ...others]), cast: ['bit', ...files.keys(), ...others.map(([id]) => id)] });
   await same(app, 'at the start');
   assert.deepEqual((await app.where()).flat().sort(), ['bit', ...files.keys()].sort());

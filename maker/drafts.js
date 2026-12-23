@@ -23,7 +23,8 @@
 // began: use() changes the companion only if that is still how it looks.
 import { cleanName, isTooLong, markOf, newMadeId, readDraft, writeDraft } from '../engine/made-file.js';
 import { follow } from '../runtime/follow.js';
-import { STRINGS, t } from '../ui/strings.js';
+import { t } from '../ui/strings.js';
+import { refuse as refuseIn } from './companions.js';
 
 const WAIT = 800;                                              // ms: a change is sent this long after it at the latest
 const AGAIN = 5000;                                            // ms: and what was refused is tried again after this
@@ -35,12 +36,8 @@ function mark(source) {
 }
 const isEmpty = source => ![source.front, source.side].some(view => view?.art?.some(row => /[^.]/.test(row)));
 
-// What didn't work, in words for a person: those for a drawing (ui/strings.js: made.draft.no.… or made.draft.use.…),
-// or else those for any companion (made.no.…).
-function refuse(code, otherwise = 'failed', words = 'made.draft.no.') {
-  const at = one => [words + one, `made.no.${one}`].find(key => Object.hasOwn(STRINGS, key)), c = at(code) ? code : otherwise;
-  return { refused: { code: c, text: t(at(c)) } };
-}
+// What didn't work, in words for a drawing: made.draft.no.… or made.draft.use.… (else those for any companion).
+const refuse = (code, otherwise = 'failed', words = 'made.draft.no.') => refuseIn(code, otherwise, words);
 
 export function createDrafts({ host, made, wait = WAIT, again = AGAIN }) {
   // id -> { rev, text, name, was, source, locked, problem }: the newest change of each, and its file, read (readDraft).

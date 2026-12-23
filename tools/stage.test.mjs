@@ -159,6 +159,26 @@ test('a first design whose moves are not there is named once, and the next one i
   assert.ok(await shown(put(named('Next'))));
 });
 
+// (Nothing in this file may load engine/plays.js itself: in the frame nobody else does.)
+test('a companion that gets its first animation while it is shown goes on, and plays it', async t => {
+  const HOP = 'my-000000000001', STROLL = 'my-000000000002', { step, told, me, put, shown, play } = await open(t), before = design('bit');
+  const pictures = id => Object.fromEntries([0, 1].map(i => [`${id}-${i}`, { art: ['aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa'], arms: false, legs: [], hanging: false }]));
+  const body = { kind: 'art', art: pictures(HOP)[`${HOP}-0`].art, palette: { a: '#3F8F6B' }, eyes: { style: 'none', at: [] }, legs: { cols: [2, 5], color: '#E08020' }, variants: pictures(HOP) };
+  const steps = id => [[`${id}-0`, 200], [`${id}-1`, 200]], plain = { name: 'Wren', body, moves: before.moves };
+  const plays = [{ id: HOP, label: 'Hop', as: 'idle', view: 'front', times: 1, steps: steps(HOP) }, { id: STROLL, label: 'Stroll', as: 'walk', view: 'front', stride: 4, steps: steps(STROLL) }];
+  assert.ok(await shown(put({ ...plain, body: { ...body, variants: {} } })));
+  assert.ok(await shown(put({ ...plain, body: { ...body, variants: { ...pictures(HOP), ...pictures(STROLL) } }, plays })));
+  const seen = new Set();
+  for (const key of [`stage.${HOP}`, 'far']) {
+    let answer = null;
+    play(key).then(got => { answer = got; });
+    for (let i = 0; i < 4000 && !answer; i++) { await step(); if (me()?.pose.variant) seen.add(me().pose.variant); }
+    assert.equal(answer?.played, true, `${key}: ${answer?.reason}`);
+  }
+  assert.deepEqual([...seen].sort(), [HOP, STROLL].flatMap(id => [`${id}-0`, `${id}-1`]));
+  assert.deepEqual(told.filter(({ type }) => type === 'failed' || type === 'refused'), []);
+});
+
 test('too big for the frame, after one that failed: the still picture is there and said', async t => {
   const { put, last, until, shown } = await open(t, [60, 20]);
   put(badDrawing());

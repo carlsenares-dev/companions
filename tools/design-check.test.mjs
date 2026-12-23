@@ -10,8 +10,9 @@ import { MADE_MOVES, MADE_DEFAULTS } from '../engine/made-moves.js';
 import { ACTIONS } from '../engine/catalog.js';
 import { clickable } from '../engine/clickable.js';
 import { OUTFITS } from '../engine/outfits.js';
+import { LIMITS as FILE, readKept } from '../engine/made-file.js';
 import { lookFor } from '../engine/skins.js';
-import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, WALK, art, change, frozen, get, harm, largest, plain, tallest } from './lib/hostile-designs.mjs';
+import { BITE, CAREFUL, DANCE, FAR_OUT, FULL, HARMFUL, LEGS, PLAYED, WALK, art, change, frozen, get, harm, largest, manyPictures, plain, tallest } from './lib/hostile-designs.mjs';
 
 const companions = new URL('../companions/', import.meta.url);
 const ours = readdirSync(companions, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => JSON.parse(readFileSync(new URL(`${d.name}/design.json`, companions), 'utf8')));
@@ -770,3 +771,20 @@ test('a file made to be slow is read in no time', t => {
   }
 });
 const clean2 = design => cleanDesign(design, { made: true });      // (without freezing it first, which takes longer than the check)
+
+// What each letter can be drawn as is worked out once, not for every picture in every skin again (that took 15 seconds).
+for (const own of [false, true]) test(`a file with many pictures, whose letters can all be drawn as many others, is read quickly${own ? ', with lids of its own in each' : ''}`, t => {
+  const letters = [...COLOR_LETTERS].slice(0, LIMITS.letters), made = manyPictures(letters), pictures = [made.body, made.body.side].flatMap(({ variants }) => Object.values(variants));
+  if (own) pictures.forEach((look, n) => { look.lids = Object.fromEntries(letters.slice(n % 64, n % 64 + 64).map((ch, i) => [ch, letters[(i + n + 1) % letters.length]])); });
+  const text = JSON.stringify({ format: 'companion', version: 1, design: { id: 'my-000000000001', ...made } }), times = [];
+  assert.ok(new TextEncoder().encode(text).length < FILE.file);
+  // (The best of three, by its own time, on a busy computer too. Once is enough when it's quick. Lids are asked about anew for each picture that has them.)
+  const most = own ? 1000 : 300;
+  while (times.length < 3 && !(Math.min(...times) < most)) {
+    const start = process.cpuUsage(), { design } = readKept(text, { id: 'my-000000000001' }), { user, system } = process.cpuUsage(start);
+    times.push((user + system) / 1000);
+    assert.deepEqual([design.plays.length, Object.keys(design.skins).length], [4, 24]);   // (all of it was looked at)
+  }
+  t.diagnostic(`${times.map(ms => ms.toFixed(1)).join(', ')} ms`);
+  assert.ok(Math.min(...times) < most, `${Math.min(...times).toFixed(1)} ms`);
+});

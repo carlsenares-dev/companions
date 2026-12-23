@@ -5,6 +5,7 @@
 // (FARTHEST in engine/rig.js to every side). And it throws for a letter without a color, and for a part to click that
 // isn't a number or is one of more than 24.
 import '../live-runtime.mjs';            // (sets up a page without a browser)
+import '../../engine/plays.js';          // (a design can have animations of its own)
 import { clickBoxes } from '../../engine/clickable.js';
 
 export const LARGEST = 4096, MISSING = '#FF00FF';   // (MISSING: what the engine draws a letter in that has no color)

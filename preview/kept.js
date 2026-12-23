@@ -14,7 +14,8 @@
 // that it changed. What somebody wrote or cleared there in another way gets a number of its own then, also when the
 // storage has no room to write that down: so nothing goes over what this page hasn't seen.
 // The limits are the app's (LIMITS and MAX_FILE in engine/made-file.js), though a browser's storage is usually full
-// long before.
+// long before. An entry that is longer than that wasn't written here and can't be read, so nobody knows what a delete
+// would take away: it isn't deleted ("newer"), as in the app.
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
@@ -154,6 +155,7 @@ function createStore({ key: KEY, lock, storage, page, locks, limits, wrongIn = n
       buildsOnAny(id, on);
       const { text } = now(id);
       if (text === null) throw no('not-found', `There is no ${id}.`, id);
+      if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
       const gone = keep(id, null);
       deleted.set(id, { rev: gone.rev, text });
       return gone;

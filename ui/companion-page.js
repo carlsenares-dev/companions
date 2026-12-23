@@ -15,10 +15,11 @@ const SIZE_STEPS = [-2, -1, 0, 1, 2];
 
 // ctx: { runtime, switches, play, pop, setPop, columns, density, more, setMore, setCompanion(partial),
 //   setDoes(edit), setMany(from, what, edit), undo(…keys), onScreen(me), toggleOnScreen(me), underSwitch(me), changeCard(me),
-//   editButton(me), unfinishedNote(me), screenLevel, smallPortrait, extraRows(me), jump(section), rerender,
+//   editButton(me), unfinishedNote(me), copyButton(me), screenLevel, smallPortrait, extraRows(me), jump(section), rerender,
 //   looks (what recolor.js needs besides) }.
 // onScreen: { on, text }, what its switch says; underSwitch and changeCard: what stands under the switch, and the
 // card that changes one a person made, or null. editButton and unfinishedNote: for one that was colored here, or null.
+// copyButton: begins a drawing with a copy of one of ours, or null.
 export function companionPage(ctx, me) {
   const id = me.design.id, ready = ctx.runtime.isReady(id);
   const keys = ready ? showKeys(ctx.runtime, id) : [];
@@ -39,7 +40,7 @@ export function companionPage(ctx, me) {
     ctx.runtime.ready([id]).then(() => ctx.rerender(), e => console.error(e));
   } else {
     parts.push(...actionCards(ctx, me, menu));
-    parts.push(h('div', { class: 'foot' }, h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'reset', onclick: () => ctx.setMany('reset', t('reset'), null) }, t('reset')),
+    parts.push(h('div', { class: 'foot' }, ctx.copyButton(me), h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'reset', onclick: () => ctx.setMany('reset', t('reset'), null) }, t('reset')),
       ctx.undo('reset')));
   }
   return parts.filter(Boolean);

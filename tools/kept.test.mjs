@@ -179,6 +179,18 @@ test('how long one may be, and all of them together, in bytes', async () => {
   await assert.rejects(kept.restore(id(most), gone.rev), { code: 'too-much' });
 });
 
+test('one that is too long to be read isn\'t deleted, as in the app; the longest that can be is', async () => {
+  const { tab, values } = browser(), { kept, heard } = tab(), full = 'ü'.repeat(LIMITS.file / 2), entry = `7 ${full}x`;
+  values.set(`made.${id(1)}`, entry);
+  await kept.list();
+  assert.deepEqual(heard, [change(1, 7, full + 'x')]);
+  await assert.rejects(kept.remove(id(1), 6), { code: 'changed' });
+  await assert.rejects(kept.remove(id(1), 7), { code: 'newer' });
+  assert.deepEqual([values.get(`made.${id(1)}`), heard.length], [entry, 1]);
+  const { rev } = await kept.save(id(2), full, 0);
+  assert.equal((await kept.remove(id(2), rev)).text, null);
+});
+
 test('what somebody else wrote is never gone over unseen, also when the storage has no room for its number', async () => {
   for (const [what, act] of [['save', kept => kept.save(id(1), 'mine', 1)], ['delete', kept => kept.remove(id(1), 1)]]) {
     const { tab, values } = browser({ room: 60 }), { kept, heard } = tab();

@@ -32,7 +32,8 @@ import { takeDrops } from './files.js';
 //   player skin's file: a page for that, files dropped anywhere on dropOn (the menu itself, unless the host names
 //   an element around it), and on the page of each one what changes it. Without it none of that is there.
 // drawing: { menu (drawing.js: createDrawingMenu, which only the host loads), drafts (maker/drafts.js), open(root, options)
-//   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js) },
+//   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
+//   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
 //   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
 //   there is no trace of it.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
@@ -237,6 +238,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     changeCard: me => (mine?.isMade(me.design.id) ? mine.card(me) : null),
     editButton: me => maker?.editButton(me) ?? null,
     unfinishedNote: me => maker?.unfinishedNote(me) ?? null,
+    copyButton: me => maker?.copyButton(me) ?? null,
     extraRows: me => rows(me) || [],
     jump,
     rerender: () => queue(),
@@ -422,7 +424,11 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       dropHere.hidden = !on;
       dropOn?.toggleAttribute('data-dropping', on);
     },
-    take: files => { if (!container.inert) mine.takeFiles(files); },
+    // (With the editor's first question on the screen a picture is to begin with. Everything else may be a player skin.)
+    take(files) {
+      const asSkins = () => { if (!container.inert) mine.takeFiles(files); };
+      if (container.inert || !maker?.takeFiles(files, asSkins)) asSkins();
+    },
   });
 
   // On a phone one pane covers the other, and the keyboard's focus goes along: into the page when it

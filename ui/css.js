@@ -300,7 +300,8 @@ const rules = String.raw`
 & .away { display: flex; flex-wrap: wrap; gap: 5px; max-height: 164px; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 999px; color: var(--ink-2); font-size: 12px; background: var(--pop-well); }
 & .chip:hover { color: var(--ink); }
-& .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+& .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+& .foot .copy { order: -2; margin-inline-end: auto; }
 
 /* a line that says what is the matter, with the button that helps */
 & .note { display: grid; gap: 9px; justify-items: start; margin: 12px 0 0; padding: 10px 13px 11px; border-radius: 11px; background: var(--well); color: var(--ink-2); font-size: 13px; }

@@ -10,7 +10,7 @@ import { wait, tick, animate, clockNow, isCurrent, lerp, rand } from '../core.js
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
-import { blit } from '../pixels.js';
+import { blit, colorOf } from '../pixels.js';
 import { buildCompanion } from '../rig.js';
 import { lightness } from '../color.js';
 import { evilLook } from '../skins.js';
@@ -30,12 +30,12 @@ const EAR = [[0, -2], [0, -1], [1, -1], [2, -1]], NOSE = '#FF9DB0';
 
 // ---------- what comes out ----------
 // Each takes its pixels as they are ([column, row, color, ...]) and gives them as they come out.
-const lightOf = (look, tag) => lightness(tag[0] === '#' ? tag : look.color(tag, 0, 0, 0));
+const lightOf = (look, [tag, ink]) => lightness(colorOf(tag, 0, 0, 0, look, ink));
 export const PIPES = {
   // The body's colors in order, the brightest first; arms and legs stay where they are.
   SORT(px, look) {
     const body = px.filter(q => !LIMBS.has(q[2])), last = new Map(body.map(q => [`${q[0]},${q[1]}`, q]));      // (what's on top on each square)
-    const cells = [...last.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]), inks = cells.map(([, , ...ink]) => ink).sort((a, b) => lightOf(look, b[0]) - lightOf(look, a[0]));
+    const cells = [...last.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]), inks = cells.map(([, , ...ink]) => ink).sort((a, b) => lightOf(look, b) - lightOf(look, a));
     return [...px.filter(q => LIMBS.has(q[2])), ...cells.map(([c, r], i) => [c, r, ...inks[i]])];
   },
   // The bottom line first.

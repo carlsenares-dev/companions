@@ -9,6 +9,7 @@ import { pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
+import { inkAt } from '../ink.js';
 import * as fx from '../particles.js';
 
 const R = 4.7, MID = 6.5;                                     // the world's size and its middle, in the drawing's squares
@@ -25,11 +26,12 @@ function globeProp(me) {
   const { art, eyes, arms } = me.design.body, row = eyes.at[0][1], xs = eyes.at.map(([c]) => c - MID);
   const cells = art.flatMap((line, r) => [...line].flatMap((k, c) => (NIGHT[k] ? [[c, r, k]] : [])));
   const globe = { kind: 'globe', owner: me, turn: 0, open: false, drawFront(now) {
+    const { body: worn } = me.look.design || me.design;
     const ctx = env.ctx, s = me.s, o = pointOf(me, [0, 0]), X = Math.round(o.x - s / 2), Y = Math.round(o.y - s / 2), low = (me.outfit?.body ?? 'none') !== 'none' ? arms.row : Infinity;
     for (const [c, r, k] of cells) {
       if (r >= low) continue;                                                     // (what it wears is in front of that)
       const a = around(Math.asin((c - MID) / R) - globe.turn), day = Math.abs(a) < Math.PI / 2, b = day ? a : around(a - Math.PI);
-      let color = day ? me.look.color('@' + k, c, r, now) : NIGHT[k];
+      let color = day ? me.look.color('@' + k, c, r, now, inkAt(worn, 'front', c, r)) : NIGHT[k];
       if (Math.abs(Math.abs(a) - Math.PI / 2) < 0.13) color = DAWN;
       const side = xs.findIndex(x => eyeAt(b, x) >= 0), col = side < 0 ? -1 : eyeAt(b, xs[side]);
       if (day && LAND.some(([at, y]) => y === r && Math.abs(around(a - at)) < 0.12)) color = me.look.color('@V', c, r, now);

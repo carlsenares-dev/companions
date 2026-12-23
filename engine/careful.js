@@ -31,9 +31,11 @@ export function carefulFit(body, { profile, art: shown, eyes, eyeDef, frames, si
   // Its eyes count as part of the drawing: how big the ones drawn over it are, or the letters painted
   // ones are swapped by when they shut or look aside.
   const painted = style === 'none' ? [closed, ...Object.values(gaze || {})].flatMap(swap => Object.keys(swap || {})).join('') : '';
-  const [ew, eh] = eyeSize(eyeDef), like = `${ew}x${eh}${painted} ${drawings.map(d => `${numberOf(d.art)}:${ew ? d.eyes.join(' ') : ''}`).join('|')}`;
-  const squares = () => drawings.map(({ art, eyes }) => {
+  const lips = drawings.map(d => mouthIn(d.art, profile || body));
+  const [ew, eh] = eyeSize(eyeDef), like = `${ew}x${eh}${painted} ${lips.join(' ')} ${drawings.map(d => `${numberOf(d.art)}:${ew ? d.eyes.join(' ') : ''}`).join('|')}`;
+  const squares = () => drawings.map(({ art, eyes }, i) => {
     const g = art.map((row, r) => [...row].map((ch, c) => (ch === ' ' ? '.' : painted.includes(ch) ? `eye ${c} ${r}` : ch)));
+    for (const [c, r] of lips[i]) g[r][c] = `eye ${c} ${r}`;                  // (as an eye)
     if (ew) for (const [c, r] of eyes) for (let i = 0; i < eh; i++) for (let j = 0; j < ew; j++) if (g[r + i]?.[c + j]) g[r + i][c + j] = `eye ${c + j} ${r + i}`;
     return g;
   });
@@ -56,6 +58,23 @@ function once(art, key, make) {
   }
   return kept.get(key);
 }
+
+// The squares of its mouth in its main drawing, where that names the middle of one ("mouths"): all that are joined to those in
+// the middle and have their colors. None where that is the color of the face itself (it goes on to the edge).
+function mouthIn(art, { art: main, mouths }) {
+  const [x, y] = (art === main && mouths?.[0]) || [], found = [];
+  if (!(y >= 0)) return found;
+  const add = (c, r) => { if (!found.some(q => q[0] === c && q[1] === r)) found.push([c, r]); };
+  for (const r of [Math.floor(y), Math.ceil(y)]) for (const c of [Math.floor(x), Math.ceil(x)]) add(c, r);
+  const colors = new Set(found.map(([c, r]) => art[r]?.[c]));
+  for (const [c, r] of found) for (const [x, y] of [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]]) {
+    const ch = art[y]?.[x];
+    if (!ch || ch === '.' || colors.has('.') || found.length > MOUTH) return [];
+    if (colors.has(ch)) add(x, y);
+  }
+  return found;
+}
+const MOUTH = 64;                                         // (more squares than that are no mouth)
 
 // How big an eye is: [columns, rows] (drawEyes in rig.js draws them).
 const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);

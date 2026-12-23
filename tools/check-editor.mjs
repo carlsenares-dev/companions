@@ -12,6 +12,7 @@
 //   held     a real mouse, and in Chrome real fingers: what only the browser itself can do
 //   sizes    every size of the window, light and dark: nothing cut off, nothing covered
 //   speed    the work for a frame on the largest grid
+//   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
 import { execFile, spawn } from 'node:child_process';
@@ -24,7 +25,7 @@ import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }

@@ -1,0 +1,127 @@
+// A painted square through a companion's own moves, on a pretend stage: each frame is painted
+// as if that square had a letter of its own with that color, which is how a drawing colors a single square without paint.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { makeStage, loadAbilities, ability, env, props } from './lib/pretend-stage.mjs';
+import { BoundsContext } from './lib/bounds-canvas.mjs';
+import { drawingOf } from '../engine/ink.js';
+import { walkOn } from '../engine/travel.js';
+import { sleep } from '../engine/acts.js';
+import { drawDepth } from '../engine/abilities/voxelcube.js';
+import { homePx, homeOf } from '../engine/abilities/homes.js';
+import { leaveTrail } from '../engine/abilities/cursorshapes.js';
+import { canTurn, lookIn } from '../engine/abilities/seasons.js';
+
+const PAINT = '#ff5fa2', MINE = 'my-aaaaaaaaaaaa', LETTER = 'Ā';
+const load = id => JSON.parse(fs.readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
+let list = null;
+// Everything painted, in its order: which color, how strong, and where on the canvas.
+const { paint } = BoundsContext.prototype;
+BoundsContext.prototype.paint = function (box, style = this.fillStyle) { list?.push(`${style} ${this.globalAlpha} ${box}`); return paint.call(this, box, style); };
+
+// [col, row] of its plain drawing (or of the one with that key) painted, in every drawing from the front that has the
+// same letter there and the same size.
+function both(d, skin, [col, row, key = 'front']) {
+  const own = d.skins?.[skin] || { label: 'Its own colors' }, worn = { ...d.body, ...own.body, side: { ...d.body.side, ...own.body?.side } }, letter = drawingOf(worn, key)[row][col];
+  const keys = ['front', ...Object.keys(worn.variants || {}).map(name => `front.${name}`)].filter(key => { const art = drawingOf(worn, key); return art && art.length === worn.art.length && art[row][col] === letter && art[0].length === worn.art[0].length; });
+  const put = (art, ch, fill) => art.map((line, r) => [...line].map((was, c) => (r === row && c === col ? ch : fill ?? was)).join(''));
+  const ink = { colors: { a: PAINT }, plain: {}, drawings: Object.fromEntries(keys.map(key => [key, put(drawingOf(worn, key), 'a', '.')])) };
+  const variants = Object.fromEntries(Object.entries(worn.variants || {}).map(([name, v]) => [name, keys.includes(`front.${name}`) ? { ...v, art: put(v.art, LETTER) } : v]));
+  const body = { ...own.body, art: keys.includes('front') ? put(worn.art, LETTER) : worn.art, ...(worn.variants && { variants }) }, opacity = own.opacity || worn.opacity;
+  return { letter, inked: { ...own, ink }, lettered: { ...own, body, colors: { ...own.colors, [LETTER]: PAINT }, ...(opacity?.[letter] && { opacity: { ...opacity, [LETTER]: opacity[letter] } }) } };
+}
+
+// What it does: a move of its own by its key (a way to travel: up on a window, and down again), "walk" or "sleep".
+let start = 1e9;
+async function played(d, worn, move, seed) {
+  const design = { ...d, skins: { ...d.skins, [MINE]: worn } }, stage = makeStage({ seed, start, fps: 20, windows: [{ id: 'w', x1: 40, x2: 160, rise: 40 }] }), frames = [];
+  try {
+    const me = stage.add(design, 'floor', 100, { skin: MINE }), of = ability(move), to = name => ({ ledge: stage.ledge(name), dx: 60 * stage.s, rest: 'stand' });
+    const does = { walk: async g => { await walkOn(me.anchor.ledge, me.x + 60, g); await walkOn(me.anchor.ledge, me.x - 60, g); }, sleep: g => { const until = stage.now() + 4000; return sleep(g, () => stage.now() > until, { minMs: 0 }); } }[move]
+      || (of.idle ? g => of.idle(g) : async g => { await of.travel(to('w'), g); me.anchor = to('w'); await of.travel(to('floor'), g); });
+    stage.run(me, does);
+    list = [];
+    await stage.play(20000, () => { frames.push(list); list = []; return !me.busy; });
+    if (stage.errors.length) throw stage.errors[0];
+  } finally { list = null; stage.done(); }
+  return frames;
+}
+
+// Who, in which skin, with which square of its plain drawing painted (none given: the one of its main color nearest the
+// middle), in which moves: the first three in all of theirs, the others where a move draws squares itself or lays
+// another look over them. WHO=all, or their ids: all moves of those.
+const ALL = d => ['walk', ...(d.moves?.idle || []).filter(key => ability(key)?.idle && !ability(key).partners), ...(d.moves?.travel || []).filter(key => ability(key)?.travel), 'sleep'];
+const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [7, 10]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
+  ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 9, 'front.empty'], ['househunt']],
+  ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [7, 9], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
+  ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']]];
+const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
+if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
+// In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),
+// the night lies over it, or a home like its own is drawn in somebody else's colors.
+const CHANGES = new Set(['bincount', 'colormix', 'nightfall', 'househunt']);
+
+// And this one takes off what has a certain letter, so the painted square goes along and the one with its own letter doesn't.
+const TAKES = new Set(['carrotnose']);
+
+const middle = ({ art, main }) => {
+  const far = ([c, r]) => Math.hypot(c - art[0].length / 2, r - art.length / 2);
+  return art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === (main || 'B') ? [[c, r]] : []))).sort((a, b) => far(a) - far(b))[0];
+};
+for (const [id, skin, cell, some] of CASES) test(`${id} in ${skin} keeps a painted square through its moves`, async () => {
+  const d = load(id);
+  await loadAbilities({ [id]: d });
+  const { inked, lettered } = both(d, skin, cell || middle(d.body));
+  for (const move of some || ALL(d)) {
+    start += 1e7;
+    const painted = await played(d, inked, move, id), other = await played(d, lettered, move, id);
+    assert.equal(painted.length, other.length, `${move} takes another time`);
+    const is = q => q.startsWith(PAINT), differs = (f, i) => (CHANGES.has(move) ? !f.filter(is).every(q => other[i].includes(q)) : f.join() !== other[i].join());
+    if (TAKES.has(move)) { const all = painted.filter(f => f.some(is)).length; assert.ok(all > 0.9 * painted.length, `${move} shows it in ${all} of ${painted.length} frames`); continue; }
+    assert.equal(painted.findIndex(differs), -1, `${move}: the first frame that shows it differently`);
+    assert.ok(painted.some(f => f.some(is)), `${move} never shows it`);
+  }
+});
+
+// ---------- one square colors only itself ----------
+// Someone in a skin of their own, on a stage of their own.
+function wearing(id, own, then) {
+  const d = load(id), stage = makeStage({ seed: id, start: (start += 1e7) });
+  try { return then(stage.add({ ...d, skins: { ...d.skins, [MINE]: { label: 'Mine', ...own } } }, 'floor', 100, { skin: MINE }), stage, d); } finally { list = null; stage.done(); }
+}
+const inkOn = (art, painted) => ({ colors: { a: PAINT }, plain: {}, drawings: { front: art.map((row, r) => [...row].map((ch, c) => (ch !== '.' && painted(ch, c, r) ? 'a' : '.')).join('')) } });
+
+test('a painted square leaves the depth behind the cube alone; a face painted for the most part colors it', () => {
+  const { art } = load('voxel').body, depth = own => wearing('voxel', own, me => { list = []; drawDepth(me, 0); return list.map(q => q.split(' ')[0].toLowerCase()); });
+  const ours = depth({});
+  assert.ok(ours.length);
+  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 8 && r === 1) }), ours);
+  assert.deepEqual(depth({ ink: inkOn(art, (ch, c, r) => c === 13 && r === 9) }), ours);
+  assert.ok(depth({ ink: inkOn(art, (ch, c, r) => ch === 'T' && !(c === 8 && r === 1)) }).includes(PAINT));
+});
+test('a home on its own is drawn also when an outfit takes the looks away', () => {
+  const plain = wearing('hermit-crab', {}, me => homePx(me, homeOf(me)));
+  assert.ok(plain.length);
+  assert.deepEqual(wearing('hermit-crab', { body: { variants: null } }, me => homePx(me, homeOf(me))), plain);
+});
+test('her season still turns when somebody colored a square, and the square stays as it is', () => {
+  const { art } = load('persephone').body, r = art.findIndex(row => row.includes('S')), c = art[r].indexOf('S');
+  wearing('persephone', { ink: inkOn(art, (ch, x, y) => x === c && y === r) }, me => {
+    assert.equal(canTurn(me), true);
+    assert.deepEqual(['spring', 'winter'].map(season => lookIn(me, season).color('@S', c, r, 0, 'a')), [PAINT, PAINT]);
+    assert.notEqual(lookIn(me, 'spring').color('@S', c, r, 0, '.'), lookIn(me, 'winter').color('@S', c, r, 0, '.'));
+  });
+  assert.equal(wearing('persephone', { season: 'spring', ink: inkOn(art, () => false) }, canTurn), false);
+});
+test('what a pointer leaves behind keeps the paint it had', () => {
+  const { art } = load('cursor').body;
+  wearing('cursor', { ink: inkOn(art, () => true) }, (me, stage) => {
+    me.rig = { px: [[0, -1, '@' + me.design.body.main, 'a']] };
+    leaveTrail(me);
+    me.look = { ...me.look, color: () => '#00ffff' };
+    list = [];
+    for (const prop of props) if (prop.kind === 'pointerTrail') prop.draw(stage.now());
+    assert.deepEqual(list.map(q => q.split(' ')[0]), [PAINT]);
+  });
+});

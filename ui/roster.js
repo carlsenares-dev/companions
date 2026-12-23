@@ -7,7 +7,7 @@ import { keepsStill } from '../engine/activity.js';
 import { t } from './strings.js';
 import { companionName, groupName, groupOf } from './content.js';
 import { isIn, search } from './search.js';
-import { h, icon, seg, switchButton } from './dom.js';
+import { h, icon, nextIn, seg, switchButton } from './dom.js';
 import { smallPicture, LIST_BOX } from './portrait.js';
 
 // The list is one stop for the Tab key: it lands on the chosen companion, and the arrow keys
@@ -31,38 +31,20 @@ export function createRoster(ctx) {
   const el = h('aside', { class: 'side', 'aria-label': t('companions') }, everyone, searchBox, tools, app, list);
   find.addEventListener('input', () => { ctx.state.query = find.value; render(); list.scrollTop = 0; });
   list.addEventListener('keydown', e => {
-    const from = e.target.closest?.('.pick, .tile-pick'), to = from && step(from, e.key);
+    const from = e.target.closest?.('.pick, .tile-pick'), to = from && nextIn([...list.querySelectorAll('.pick, .tile-pick')], from, e.key, { grid: ctx.look.list === 'grid' });
     if (!to) return;
     e.preventDefault();
     for (const b of list.querySelectorAll('.pick, .tile-pick')) b.tabIndex = b === to ? 0 : -1;
     to.focus();
   });
 
-  // The companion an arrow key goes to from `from`: in rows the one before or after; in pictures
-  // left and right go along, up and down to the nearest one in the row above or below.
-  function step(from, key) {
-    const picks = [...list.querySelectorAll('.pick, .tile-pick')], i = picks.indexOf(from);
-    const grid = ctx.look.list === 'grid';
-    if (key === 'Home') return picks[0];
-    if (key === 'End') return picks.at(-1);
-    if (key === 'ArrowLeft' || (key === 'ArrowUp' && !grid)) return picks[i - 1];
-    if (key === 'ArrowRight' || (key === 'ArrowDown' && !grid)) return picks[i + 1];
-    if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
-    const r = from.getBoundingClientRect(), down = key === 'ArrowDown', mid = q => q.left + q.width / 2;
-    const beyond = picks.map(p => [p, p.getBoundingClientRect()]).filter(([, q]) => (down ? q.top >= r.bottom - 1 : q.bottom <= r.top + 1));
-    if (!beyond.length) return null;
-    const edge = down ? Math.min(...beyond.map(([, q]) => q.top)) : Math.max(...beyond.map(([, q]) => q.top));
-    const row = beyond.filter(([, q]) => Math.abs(q.top - edge) < 2);
-    return row.reduce((a, b) => (Math.abs(mid(a[1]) - mid(r)) <= Math.abs(mid(b[1]) - mid(r)) ? a : b))[0];
-  }
-
-  // Pictures, kept per companion and look so a redraw of the list doesn't draw them again, the newest few of each.
-  // (One a person changed is another object then.)
+  // Pictures, kept per design and look so a redraw of the list doesn't draw them again, the newest few of each. (One a
+  // person changed has another design then, and so does one that got other skins somebody made: setOwn in runtime/index.js.)
   const thumbs = new WeakMap(), KEEP = 12;
   function thumb(me, size) {
     const s = settingsOf(me), key = `${me.look.id}|${s.outfit.head}|${s.outfit.body}|${size.w}x${size.h}`;
-    if (!thumbs.has(me)) thumbs.set(me, new Map());
-    const its = thumbs.get(me);
+    if (!thumbs.has(me.design)) thumbs.set(me.design, new Map());
+    const its = thumbs.get(me.design);
     if (!its.has(key)) its.set(key, smallPicture(me, size));
     if (its.size > KEEP) its.delete(its.keys().next().value);
     return its.get(key);

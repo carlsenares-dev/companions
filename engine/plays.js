@@ -16,10 +16,12 @@
 
 import { clockNow } from './clock.js';
 import { animate, tick } from './core.js';
-import { setShape, snapShape, standHere } from './companion.js';
+import { seenBox, setShape, snapShape, standHere } from './companion.js';
 import { registerAbilities } from './abilities.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, roundMs, shapeIn, startOf } from './play-pictures.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf } from './play-pictures.js';
+import { bringPlayer } from './plays-here.js';
+import { buildCompanion } from './rig.js';
 export { playNow, playOf, roomOf } from './play-pictures.js';
 
 const PACE = 11;            // its squares per second as it walks, as the walk from the side has it (travel.js)
@@ -168,6 +170,22 @@ export async function flying(me, trip) {
   try { return await trip(); } finally { if (me.pose.fly === fly) me.pose.fly = null; }
 }
 
+// ---------- how far they reach ----------
+// What can be seen of each that plays now, in the skin it wears: [[play, { left, right, up }], ...], in squares from the
+// middle of its feet. plain: the pose it stands in (reachOf in companion.js).
+function edgesSeen(me, plain) {
+  const { look } = me, design = look.design || me.design;
+  return playsOf(me).map(play => {
+    const edges = { left: 0, right: 0, up: 0 };
+    play.steps.forEach(([variant], i) => {
+      if (play.steps.findIndex(([look]) => look === variant) < i) return;
+      const b = seenBox(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px, look, 0);
+      Object.assign(edges, { left: Math.max(edges.left, -b.c0), right: Math.max(edges.right, b.c1 + 1), up: Math.max(edges.up, -b.r0) });
+    });
+    return [play, edges];
+  });
+}
+
 // ---------- into its design ----------
 // The one place that makes them moves of the companion. What is registered for a name holds no design and no picture: it
 // looks for its play each time, so it's never an older one.
@@ -178,3 +196,6 @@ export function withPlays(design) {
   registerAbilities(Object.fromEntries(own.map(({ label }, i) => [names[i], { label, idle: g => idle(g, names[i]) }])));
   return { ...design, moves: { ...design.moves, idle: [...new Set([...(design.moves?.idle || []), ...names])] } };
 }
+
+// What the engine asks for, of a companion that has some.
+bringPlayer({ attackIn, edgesSeen, flying, playNow, playOf, roomOf, sleepIn, walkIn });

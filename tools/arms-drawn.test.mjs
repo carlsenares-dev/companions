@@ -134,7 +134,7 @@ test('legs that nobody drew from the side stand under the body there, wherever i
 });
 test('what an arm of the side cannot do has a note', () => {
   // In the largest drawing there is no room for a joint outside it.
-  const row = `.${'B'.repeat(47)}`, art = Array(12).fill(row), full = drawing(art, { colors: COLORS, arms: marked([1, 3, 2, 6]), side: { art: art.map((text, r) => (r > 2 && r < 7 ? `PP${text.slice(2)}` : text)), arms: { ...marked([0, 3, 1, 6]), turn: [[1, 12]] } } }), far = made(full);
+  const row = `.${'B'.repeat(47)}`, art = Array(12).fill(row), full = drawing(art, { colors: COLORS, arms: marked([1, 3, 2, 6]), side: { art: art.map((text, r) => (r > 2 && r < 7 ? `PP${text.slice(2)}` : text)), arms: { ...marked([0, 3, 1, 6]), turn: [[1, 8]] } } }), far = made(full);
   assert.ok(far.notes.includes('side-far'), String(far.notes));
   // One that begins under the body of one with legs goes up to its end.
   const legs = { kind: 'legs', legs: marked([8, 12, 8, 13]) }, low = armed([...block(4, 4, 2, 4, 'A'), ...block(16, 4, 2, 4, 'A'), ...block(8, 12, 1, 2, 'K')], [[4, 4, 5, 7], [16, 4, 17, 7]], { ...legs, side: { art: put(BODY, ...block(8, 12, 1, 2, 'K'), ...block(17, 12, 2, 2, 'P')), legs: marked([8, 12, 8, 13]), arms: marked([17, 12, 18, 13]) } });
