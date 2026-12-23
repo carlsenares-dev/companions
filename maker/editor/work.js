@@ -10,7 +10,7 @@
 //   kept(about)      a step was kept: { source, name }, the same object for as long as it's in the history
 //   changed(what)    something else is to be shown: 'picture' (only the grid), 'color' (that and the colors) or everything
 //   release()        the pointer that is held is to be left alone until it's pressed again; true when there was one
-//   clipboard        { piece }: what was copied last (pieceOf in ../source.js), the same object for every drawing it's to hold for
+//   clipboard        { piece }: what was copied last (pieceOf in selection.js), the same object for every drawing it's to hold for
 //   built(about)     what the build step made of { source, name }, from a host that keeps it (else it's built here)
 //   work.close()     for good: what is open is kept, as the last step there is. Whatever asked for that step goes no
 //                    further when somebody closes it while being told of the step: an Undo in the middle of a stroke
@@ -26,12 +26,13 @@
 import { cleanName } from '../../engine/made-file.js';
 import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
-import { createHistory, hasRoomFor, LARGEST, lay, move, partIn, PARTS, pieceOf, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
+import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
 import { STARTER } from './colors.js';
 import { createHand, middle } from './hand.js';
-import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthAgain, mouthFor, partOf, readyOn, tinted, unmixed, without } from './marks.js';
+import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthFor, partOf, readyOn, settled, tinted, without } from './marks.js';
 import { picked } from './moves.js';
-import { boxBetween, boxMoved, colorAt, colorsIn, emptied, filled, fitsEdges, flipped, isInside, laid, linesLost, moved, painted, pieceAt, placeFor, recolored, resized, shifted, squaresIn, within } from './tools.js';
+import { emptied, flipped, laid, moved, pieceAt, pieceOf, placeFor } from './selection.js';
+import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
 const MOST = 64;                                               // colors a drawing can have
 const isFar = by => by.some(v => v !== 0);
@@ -54,7 +55,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
 
   function keep(what, called = now().name) {
-    const next = what === now().source ? what : mouthAgain(unmixed(what));
+    const next = what === now().source ? what : settled(what);
     if (next === now().source && called === now().name) return;
     history.push({ source: next, name: called });
     kept(now());
@@ -69,7 +70,7 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
   const ENDS = {
     // A press beside a selection only gives it up; without one it selects the square it was on.
     frame({ box, corner, had }) { selection = box ?? (had ? null : boxBetween(corner, corner, size())); },
-    float({ box, by, piece }) { selection = boxMoved(box, by, size()); keep(piece ? laid(now().source, view, piece, cornerOf({ box, by })) ?? now().source : moved(now().source, view, box, by)); },
+    float(one) { selection = boxMoved(one.box, one.by, size()); keep(putDownAt(one) ?? now().source); },
     // (A click on the one that is taken hold of already picks it, too: see box.)
     mark({ id, from, next }) { if (from && aim === 'frame' && next === now().source && partOf(id) === about) aim = null; keepMarks(next); },
     // A click is one square. Inside a frame that is there it picks that one, and nothing more is asked for.
@@ -179,17 +180,25 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     if (!got) say({ at: 'marks', key: 'noMouthRoom' }); else if (!hasRoomFor(source, got.color)) say({ at: 'colors', key: 'tooMany' });
     else keepMarks(framed(painted(source, view, squaresIn(got.box), got.color), view, 'mouth', got.box), 'mouth');
   }
-  const marks = () => { const of = (trial() ?? now()).source; return [...(about ? marksOf(of, view, about) : []), ...(hat && drawn() ? marksOf(of, view, 'head') : [])]; };
+  const marks = () => { const of = shown(); return [...(about ? marksOf(of, view, about) : []), ...(hat && drawn() ? marksOf(of, view, 'head') : [])]; };
 
   // ---------- a selection ----------
-  // of: the drawing under it.
-  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, ...more }); }
+  // of: the drawing under it. made: what putting it down gives, for each place it has been to: the grid shows that, and that is kept.
+  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, made: new Map(), ...more }); }
+  // (null when its colors have no room there)
+  function putDownAt({ box, by: far, piece, pasted, of, made }, by = far) {
+    if (!pasted && !isFar(by)) return of;
+    if (!made.has(by.join())) { const next = piece ? laid(of, view, piece, cornerOf({ box, by })) : moved(of, view, box, by); made.set(by.join(), next === of ? of : next && settled(next)); }
+    return made.get(by.join());
+  }
+  // What the grid shows: the newest step, or with what is open now.
+  function shown() { const { open } = hand, { source } = trial() ?? now(); return open?.kind === 'float' ? putDownAt(open) ?? source : source; }
   const floating = () => boxMoved(hand.open.box, hand.open.by, size()), cornerOf = ({ box, by }) => [box[0] + by[0], box[1] + by[1]];
   function floatTo(by) {
     const { open } = hand, far = within(open.box, by, size());
     if (far.join() === open.by.join()) return;
     // (One that is larger than the drawing can have more colors there than there is room for: it stays where all of it fits.)
-    if (open.piece && !lay(open.of, view, open.piece, cornerOf({ box: open.box, by: far }))) { say({ at: 'top', key: 'tooManyPasted' }); changed(); return; }
+    if (!putDownAt(open, far)) { say({ at: 'top', key: 'tooManyPasted' }); changed(); return; }
     const had = hand.state().message;
     if (had) say(null);                                        // (it fits here)
     hand.goesOn(had ? undefined : 'picture', () => { open.by = far; });
@@ -377,8 +386,8 @@ export function createWork({ source, name = '' }, { kept = () => {}, changed = (
     canPaste: () => !!clipboard.piece,
     // What the grid shows: the squares of a view, with what is open in them. held: a stroke, over them.
     picture() {
-      const { open } = hand, of = (trial() ?? now()).source, shown = open?.kind !== 'float' ? of : open.piece ? lay(of, view, open.piece, cornerOf(open)) ?? of : isFar(open.by) ? move(of, view, open.box, ...open.by) : of;
-      return { source: of, colors: shown.colors, art: viewOf(shown, view)?.art ?? null, ready: readyOn(of, view)?.squares ?? [], held: hand.held() };
+      const source = shown();
+      return { source, colors: source.colors, art: viewOf(source, view)?.art ?? null, ready: readyOn(source, view)?.squares ?? [], held: hand.held() };
     },
     // The marks there are to take hold of, [] when nothing is open: see marksOf. eyed, plays: see above.
     marks, eyed: () => eyed, plays: () => plays,

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
 import { gripOn } from '../maker/editor/canvas.js';
+import * as S from '../maker/editor/selection.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
 import { createWork } from '../maker/editor/work.js';
@@ -89,15 +90,15 @@ test('a box is cut at the edges, and none is outside', () => {
 });
 test('moving, flipping and emptying touch only the box, and empty squares cover nothing', () => {
   const source = drawing(['R.....', 'RR....', '......', '..BBBB'], { colors: { R: RED, B: BLUE } });
-  assert.deepEqual(T.moved(source, 'front', [0, 0, 1, 1], [2, 2]).front.art, ['......', '......', '..R...', '..RRBB']);
-  assert.deepEqual(T.flipped(source, 'front', [0, 0, 1, 1], 'across').front.art, ['.R....', 'RR....', '......', '..BBBB']);
-  assert.deepEqual(T.flipped(source, 'front', [0, 0, 1, 1], 'down').front.art, ['RR....', 'R.....', '......', '..BBBB']);
-  assert.deepEqual(T.emptied(source, 'front', [0, 0, 1, 3]).front.art, ['......', '......', '......', '..BBBB']);
-  assert.equal(T.moved(source, 'front', [0, 0, 1, 1], [0, 0]), source);
+  assert.deepEqual(S.moved(source, 'front', [0, 0, 1, 1], [2, 2]).front.art, ['......', '......', '..R...', '..RRBB']);
+  assert.deepEqual(S.flipped(source, 'front', [0, 0, 1, 1], 'across').front.art, ['.R....', 'RR....', '......', '..BBBB']);
+  assert.deepEqual(S.flipped(source, 'front', [0, 0, 1, 1], 'down').front.art, ['RR....', 'R.....', '......', '..BBBB']);
+  assert.deepEqual(S.emptied(source, 'front', [0, 0, 1, 3]).front.art, ['......', '......', '......', '..BBBB']);
+  assert.equal(S.moved(source, 'front', [0, 0, 1, 1], [0, 0]), source);
 });
 test('eyes that are moved with their squares are still its eyes', () => {
   const source = drawing(['BBBBBB', 'BKBBKB', 'BBBBBB', 'BBBBBB', 'BBBBBB'], { eyes: marked([1, 1, 1, 1], [4, 1, 4, 1]) });
-  assert.deepEqual(T.moved(source, 'front', [0, 1, 5, 1], [0, 1]).front.eyes.boxes, [[1, 2, 1, 2], [4, 2, 4, 2]]);
+  assert.deepEqual(S.moved(source, 'front', [0, 1, 5, 1], [0, 1]).front.eyes.boxes, [[1, 2, 1, 2], [4, 2, 4, 2]]);
 });
 
 // ---------- the whole drawing ----------
@@ -216,7 +217,7 @@ test('whatever is drawn by chance is what a plain painter draws, in one step of 
       } else if (what === 'move') {
         const box = T.boxBetween(place(2), place(2), [w, h]), by = [whole(-5, 5), whole(-5, 5)];
         if (!box) continue;
-        next = T.moved(before, 'front', box, by);
+        next = S.moved(before, 'front', box, by);
         plain.move(box, by);
       } else if (what === 'shift') {
         const by = [whole(-1, 1), whole(-1, 1)];

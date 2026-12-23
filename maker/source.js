@@ -51,36 +51,48 @@ const rowsOf = cells => cells.map(row => row.join(''));
 const isTag = value => value[0] === '@' && !value.endsWith('main');
 const sameColor = (a, b) => a.toLowerCase() === b.toLowerCase();
 const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-// Every letter something is drawn in, also the parts that were added.
-function lettersUsed(source) {
-  const used = new Set();
-  const read = value => {
-    if (typeof value === 'string') { if (isTag(value)) used.add(value.at(-1)); } else if (Array.isArray(value)) value.forEach(read);
-    else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of inner.flat().join('')) used.add(ch); else read(inner);
-  };
-  for (const view of ['front', 'side']) if (viewOf(source, view)) read(source[view]);
+// Every letter a view or a part of one is drawn in or names, added to `used`.
+function lettersIn(value, used = new Set()) {
+  if (typeof value === 'string') { if (isTag(value)) used.add(value.at(-1)); } else if (Array.isArray(value)) value.forEach(inner => lettersIn(inner, used));
+  else if (value && typeof value === 'object') for (const [key, inner] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of inner.flat().join('')) used.add(ch); else lettersIn(inner, used);
   return used;
 }
 // The letter a color has here, with the colors it's in then: the one it has, a free one, or one nothing is drawn in
-// any more. Null when all are taken.
-function letterFor(source, color) {
+// any more (but for `taken`, letters that are about to be used). Null when all are taken.
+function letterFor(source, color, taken = []) {
   const { colors } = source, hex = color.toLowerCase(), has = Object.keys(colors).find(ch => sameColor(colors[ch], hex));
   if (has) return { letter: has, colors };
   let letter = [...PAINT_LETTERS].find(ch => !Object.hasOwn(colors, ch));
-  if (!letter) { const used = lettersUsed(source); letter = [...PAINT_LETTERS].find(ch => !used.has(ch)); }
+  if (!letter) { const used = new Set(taken); for (const view of ['front', 'side']) if (viewOf(source, view)) lettersIn(source[view], used); letter = [...PAINT_LETTERS].find(ch => !used.has(ch)); }
   return letter ? { letter, colors: { ...colors, [letter]: hex } } : null;
 }
 // Whether another color can still be painted (it has at most MOST.colors).
 export const hasRoomFor = (source, color) => letterFor(source, color) !== null;
 
-// A letter drawn as another, everywhere.
-function renamed(value, from, to) {
-  if (typeof value === 'string') return isTag(value) && value.at(-1) === from ? value.slice(0, -1) + to : value;
-  if (Array.isArray(value)) return value.map(inner => renamed(inner, from, to));
+// Letters drawn as others, everywhere: { from: to }, all of them at once.
+function renamed(value, letters) {
+  if (typeof value === 'string') return isTag(value) && Object.hasOwn(letters, value.at(-1)) ? value.slice(0, -1) + letters[value.at(-1)] : value;
+  if (Array.isArray(value)) return value.map(inner => renamed(inner, letters));
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, /^(art|artR|sideArt)$/.test(key) ? swapRows(inner, from, to) : renamed(inner, from, to)]));
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, /^(art|artR|sideArt)$/.test(key) ? swapRows(inner, letters) : renamed(inner, letters)]));
 }
-const swapRows = (rows, from, to) => rows.map(row => (Array.isArray(row) ? swapRows(row, from, to) : row.includes(from) ? row.replaceAll(from, to) : row));
+const swapRows = (rows, letters) => rows.map(row => (Array.isArray(row) ? swapRows(row, letters) : [...row].map(ch => letters[ch] ?? ch).join('')));
+// The colors an added part names or is drawn in, by their letters here: { letter: "#rrggbb" }. And the same part in another
+// drawing, with the letters those colors have there: { source, part }, that drawing with the colors it didn't have yet. Null when
+// there is no room for them.
+export const partColors = (source, part) => Object.fromEntries([...lettersIn(part)].filter(ch => Object.hasOwn(source.colors, ch)).map(ch => [ch, source.colors[ch].toLowerCase()]));
+export function withPartColors(source, part, colors) {
+  const letters = {}, used = lettersIn(part);
+  let next = source;
+  for (const [ch, color] of Object.entries(colors)) {
+    if (!used.has(ch)) continue;
+    const found = letterFor(next, color, Object.values(letters));
+    if (!found) return null;
+    letters[ch] = found.letter;
+    if (found.colors !== next.colors) next = { ...next, colors: found.colors };
+  }
+  return { source: next, part: renamed(part, letters) };
+}
 
 // All squares of one color get another. When the drawing has that color already, the two become one.
 export function changeColor(source, letter, color) {
@@ -93,7 +105,7 @@ export function changeColor(source, letter, color) {
 export function mergeColors(source, from, into) {
   if (from === into || ![from, into].every(ch => Object.hasOwn(source.colors, ch))) return source;
   const { [from]: gone, ...colors } = source.colors;
-  return { ...source, colors, front: renamed(source.front, from, into), ...(viewOf(source, 'side') && { side: renamed(source.side, from, into) }) };
+  return { ...source, colors, front: renamed(source.front, { [from]: into }), ...(viewOf(source, 'side') && { side: renamed(source.side, { [from]: into }) }) };
 }
 
 // ---------- painting ----------
@@ -171,14 +183,24 @@ function movedPart(part, value, box, dx, dy, w, h, before) {
   });
   return parts.length ? { ...value, parts } : NONE;
 }
-// Added legs of which only these stay, each with the drawing it had: the engine takes a list of them in turn, and
-// draws a single one mirrored for the legs on the right half (a single one for the side view for all as it is).
-function withLegs({ cols, art, sideArt, ...value }, kept) {
-  const half = cols.length / 2, turned = rows => rows.map(row => [...row].reverse().join(''));
-  const own = Array.isArray(art?.[0]) ? cols.map((_, i) => art[i % art.length]) : art && cols.map((_, i) => (i >= half ? turned(art) : art));
-  const alike = art && !Array.isArray(art[0]) && kept.every((of, i) => same(own[of], i >= kept.length / 2 ? turned(art) : art));
+// The drawing of each added leg: the engine takes a list of them in turn, and draws a single one mirrored for the legs on the
+// right half (a single one for the side view for all as it is).
+const turned = rows => rows.map(row => [...row].reverse().join('')), isList = art => Array.isArray(art?.[0]);
+const legDrawings = ({ cols, art }) => (isList(art) ? cols.map((_, i) => art[i % art.length]) : art && cols.map((_, i) => (i >= cols.length / 2 ? turned(art) : art)));
+// Added legs of which only these stay, each with the drawing it had.
+export function withLegs({ cols, art, sideArt, ...value }, kept) {
+  const own = legDrawings({ cols, art });
+  const alike = art && !isList(art) && kept.every((of, i) => same(own[of], i >= kept.length / 2 ? turned(art) : art));
   return { ...value, cols: kept.map(i => cols[i]), ...(art && { art: alike ? art : kept.map(i => own[i]) }),
-    ...(sideArt && { sideArt: Array.isArray(sideArt[0]) ? kept.map(i => sideArt[i % sideArt.length]) : sideArt }) };
+    ...(sideArt && { sideArt: isList(sideArt) ? kept.map(i => sideArt[i % sideArt.length]) : sideArt }) };
+}
+// The opposite: added legs with some more, from left to right. Of those only their columns and drawings count. Null when some are
+// drawn and some aren't.
+export function withMoreLegs(legs, more) {
+  const all = [legs, more].flatMap(one => { const own = legDrawings(one), { cols, sideArt } = one; return cols.map((c, i) => ({ c, art: own?.[i], sideArt: isList(sideArt) ? sideArt[i % sideArt.length] : sideArt })); }).sort((a, b) => a.c - b.c);
+  if (['art', 'sideArt'].some(key => all.some(one => !one[key] !== !all[0][key]))) return null;
+  const { art, sideArt } = all[0], alike = art && all.every((one, i) => same(one.art, i >= all.length / 2 ? turned(art) : art)), asideAlike = all.every(one => same(one.sideArt, sideArt));
+  return { ...legs, cols: all.map(one => one.c), ...(art && { art: alike ? art : all.map(one => one.art) }), ...(sideArt && { sideArt: asideAlike ? sideArt : all.map(one => one.sideArt) }) };
 }
 // Its squares, moved into a drawing of w by h.
 const movedArt = (art, dx, dy, w, h) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => art[r - dy]?.[c - dx] ?? EMPTY).join(''));
@@ -208,7 +230,7 @@ export function resize(source, view, { left = 0, top = 0, right = 0, bottom = 0 
 
 // ---------- a selection ----------
 // box: the squares picked, [first column, first row, last column, last row]. A mark that lies in it as a whole goes
-// along (its eyes, when the head is moved).
+// along (its eyes, when the head is moved). Ready ones, which aren't squares: editor/selection.js.
 const within = ([a, b, c, d], [c0, r0, c1, r1]) => a >= c0 && b >= r0 && c <= c1 && d <= r1;
 function withMarks(source, view, area, place, point) {
   const drawn = viewOf(source, view), marks = {}, [w, h] = [drawn.art[0].length, drawn.art.length];
@@ -245,18 +267,9 @@ export function move(source, view, area, dx, dy) {
 }
 
 // ---------- a piece of a drawing ----------
-// What is colored in a box, in its colors, so that it can be put down in another view or another drawing:
-// { at: [column, row] of its corner, size: [columns, rows], cells: [[column, row, "#rrggbb"], ...] counted from there }.
-// null where nothing is colored.
-export function pieceOf(source, view, area) {
-  const art = viewOf(source, view)?.art, box = art && boxOf(area, art[0].length, art.length);
-  if (!box) return null;
-  const [c0, r0, c1, r1] = box, cells = [];
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (art[r][c] !== EMPTY) cells.push([c - c0, r - r0, source.colors[art[r][c]].toLowerCase()]);
-  return cells.length ? { at: [c0, r0], size: [c1 - c0 + 1, r1 - r0 + 1], cells } : null;
-}
-// A piece laid over a drawing, its corner at [column, row]: over what is there, nothing over nothing, and what is outside
-// is left out. null when there is no room for its colors.
+// The squares of a piece (pieceOf in editor/selection.js; cells: [[column, row, "#rrggbb"], ...], counted from its corner) laid
+// over a drawing, the corner at [column, row]: over what is there, nothing over nothing, and what is outside is left out. null when
+// there is no room for its colors.
 export function lay(source, view, { cells }, [c0, r0]) {
   const art = viewOf(source, view)?.art, byColor = new Map();
   if (!art) return source;

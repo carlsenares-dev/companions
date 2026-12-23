@@ -119,26 +119,27 @@ const face = (more, { mouth = [7, 6, 8, 6], eyes = marked([3, 3, 4, 4], [11, 3, 
   const design = made(drawing(over(mouth ? plainFace : noMouth, more), { colors: PAINT, eyes, ...(mouth && { mouth }), ...rest })), { side } = design.body;
   return { design, eyes: side.eyes, art: side.art, by: mouth && letters(side.art, 'P')[0][0] - 7 };
 };
-test('what is painted in the face goes along with the mouth, each square of it', () => {
-  // A nose of two colors, freckles beside the mouth, and one that touches only at a corner.
-  for (const [what, more] of Object.entries({ nose: [[7, 5, 'DD']], 'nose of two colors': [[7, 4, 'DD'], [7, 5, 'WW']], freckles: [[5, 6, 'D'], [10, 6, 'D']], corner: [[7, 4, 'D'], [8, 5, 'D']], 'under the mouth': [[7, 8, 'WW']] })) {
+test('what is painted in the face turns with it: over and under the mouth it stays there, beside it it stays beside it', () => {
+  // A nose of two colors, one that touches only at a corner, a mark under the mouth, on the forehead and on the belly.
+  const marks = { nose: [[7, 5, 'DD']], 'nose of two colors': [[7, 4, 'DD'], [7, 5, 'WW']], corner: [[7, 4, 'D'], [8, 5, 'D']], 'under the mouth': [[7, 8, 'WW']], 'on its forehead': [[7, 2, 'DD']], 'on its belly': [[7, 9, 'DD']] };
+  for (const [what, more] of Object.entries(marks)) {
     const { art, by } = face(more), were = letters(over(FACE, more), 'D').concat(letters(over(FACE, more), 'W'));
     assert.ok(by > 0, 'the mouth went toward the front');
     assert.deepEqual(letters(art, 'D').concat(letters(art, 'W')), were.map(([c, r]) => [c + by, r]), what);
   }
+  // Freckles: one on either side of the mouth, and room beside one of them at least.
+  const freckled = face([[5, 6, 'D'], [10, 6, 'D']]), freckles = letters(freckled.art, 'D').map(q => q[0]), lips = letters(freckled.art, 'P').map(q => q[0]);
+  assert.ok(freckles.length === 2 && lips.length === 2 && freckles[0] < lips[0] && freckles[1] > lips[1] && freckles[1] - freckles[0] > 3, freckled.art[6]);
   // Without a mouth it goes as far as the middle between the eyes.
   const { art, eyes } = face([[7, 5, 'DD']], { mouth: null });
   assert.equal(letters(art, 'D')[0][0] + 1, (Math.min(...eyes.map(q => q[0])) + Math.max(...eyes.map(q => q[0])) + 2) / 2);
 });
-test('what belongs to the body stays with it: at its edge, too high, too low, outside the eyes, beside an arm, and without eyes', () => {
-  const stay = { 'a stripe at its edge': [[0, 5, 'DDDDDD']], 'on its forehead': [[7, 2, 'DD']], 'on its belly': [[7, 9, 'DD']], 'on its cheek': [[1, 5, 'D']] };
+test('what is behind the far eye stays behind it, and without eyes nothing turns', () => {
+  const stay = { 'a stripe from its edge': [[0, 5, 'DDDDDD']], 'on its cheek': [[1, 5, 'D']] };
   for (const [what, more] of Object.entries(stay)) {
-    // (Squeezed with the body as ever, so it's about as far across as in front. The mouth goes further than that.)
-    const { art, by } = face(more), narrow = art[0].length, cols = letters(art, 'D').map(q => q[0]), was = letters(over(FACE, more), 'D').map(q => q[0]);
-    assert.ok(by > 0 && cols.length > 0 && Math.abs(Math.min(...cols) - Math.min(...was) * narrow / 16) <= 1, `${what}: ${cols} of ${narrow}`);
+    const { art, by, eyes } = face(more), cols = letters(art, 'D').map(q => q[0]), far = Math.min(...eyes.map(q => q[0]));
+    assert.ok(by > 0 && cols.length > 0 && Math.min(...cols) <= 2 && Math.min(...cols) < far, `${what}: ${cols} of ${art[0].length}`);
   }
-  const arm = face([[7, 5, 'DD'], [9, 5, 'KK'], [9, 6, 'KK'], [9, 7, 'KK']], { arms: marked([9, 5, 10, 7]) }), without = face([[7, 5, 'DD']]);
-  assert.notDeepEqual(letters(arm.art, 'D'), letters(without.art, 'D'));
   // No eyes: nothing says where a face is.
   assert.deepEqual(letters(made(drawing(over(FACE, [[7, 5, 'DD']]), { colors: PAINT })).body.side.art, 'D').map(q => q[1]), [5, 5]);
 });

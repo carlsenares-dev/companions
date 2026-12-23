@@ -17,7 +17,8 @@
 // over the picture until it's put down { box, by, piece, pasted, held, had, of }.
 import { flip, move, paint } from '../source.js';
 import { middle } from './hand.js';
-import { boxBetween, boxMoved, isInside, pieceAt, placeFor, within } from './tools.js';
+import { pieceAt, placeFor } from './selection.js';
+import { boxBetween, boxMoved, isInside, within } from './tools.js';
 
 const isFar = by => by.some(v => v !== 0);
 

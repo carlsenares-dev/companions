@@ -18,9 +18,9 @@
 //      What a view's legs have above those stays in its body too.
 //   4. Empty edges go, and everything named in squares of the drawing moves along.
 //   5. Eyes like one of the engine's own become that one, others stay painted and get letters of their own.
-//   6. The side view, sizes, moves. In one that is made from the front, what is painted in its face (a nose, the muzzle it is on)
-//      goes along with the mouth, where nothing else in the face is covered by it. In one nobody drew, a painted arm goes toward the front until it's off the eyes and the mouth, as far as its body
-//      goes ("armCol", "armColR").
+//   6. The side view, sizes, moves. In one that is made from the front, everything painted in its face turns with the eyes, by one
+//      map of the front's columns, and a body under its head doesn't (sideFromFront). In one nobody drew, a painted arm goes toward
+//      the front until it's off the eyes and the mouth, as far as its body goes ("armCol", "armColR").
 //
 // problem: there is no design. "empty": less than 4 squares of the body are left, "flat": the body is only one row
 // high or one column wide, "too-big": more than the engine takes, `what`: "legs", "arms", "hanging" or "all". The first two
@@ -71,7 +71,7 @@ import { partsOn, pickLines } from '../../engine/careful.js';
 import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { asideOf, together } from '../arms.js';
-import { headOf, runs } from '../guess.js';
+import { AROUND, bodyUnder, headOf, runs, spotsOf } from '../guess.js';
 
 const EMPTY = '.', HOLE = '';                                  // HOLE: a square that was cut out
 const SHARE = 0.85;                                            // how wide the side made from the front is
@@ -212,8 +212,8 @@ function asAdded(view, part, turned, low, letters, mainColor) {
 // the side the one that is seen.)
 export function addedIn(source, name, got = null) {
   const view = name === 'front' ? source.front : source.side, boxes = {}, squares = [], more = {};
-  // (null as long as there is too little on it to have one)
-  const main = () => { try { return mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors }); } catch (e) { if (e instanceof Problem) return null; throw e; } };
+  // (With next to nothing colored there is no main color yet, and then it can be any.)
+  const main = () => { try { return mainOfFront({ front: source.front, side: source.side?.from === 'drawn' ? source.side : null }, source.kind, { ...source.colors }); } catch (e) { if (e instanceof Problem) return Object.values(source.colors)[0] ?? '#000000'; throw e; } };
   const body = got?.design?.body, isOn = (c, r) => (view.art[r]?.[c] ?? EMPTY) !== EMPTY;
   if (view.arms.how === 'added' && body?.arms) {
     const { arms } = body, block = arms.style === 'block', aside = name === 'side', seen = aside ? body.side : body, wide = seen.art[0].length, thick = arm => (block ? arm.width : 2);
@@ -362,7 +362,6 @@ function covered(art, r, c) {
 }
 // Gives every hole the color most squares around it have, from its edge inwards. What has nothing around it gets the
 // drawing's main color, or `main` where nothing else is left. skip: squares whose color doesn't count.
-const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 function fillHoles(art, skip = () => false, main = null) {
   let holes = art.flatMap((row, r) => row.flatMap((ch, c) => (ch === HOLE ? [[c, r]] : [])));
   while (holes.length) {
@@ -728,123 +727,195 @@ const middleOf = ([c0, r0, c1, r1]) => [(c0 + c1) / 2, (r0 + r1) / 2];
 function plainSide(front, mouth, eyes) {
   return { ...front, face: faceOf(eyes.front.map(eye => eye.box), mouth?.box), art: (mouth?.base ?? front.base).map(row => [...row]), eyes: [], boxes: [], legs: null, head: headIn(front, front.boxes) };
 }
-// A side for a body that's about the same all round: a little narrower, its eyes closer together and near the front, its
-// mouth between them as before, with what else is painted in its face, a gap between its legs.
+// A side for a body that's about the same all round: a little narrower, its eyes closer together and near the front, everything
+// painted in its face turned along with them, and a gap between its legs.
+//   Its outline is the body with the columns left out that show it least (pickLines). What isn't turned shows just these: a body under
+//   its head (bodyUnder in ../guess.js), and all of one without eyes.
+//   The head's colors come by one map for all its rows (turned): a column of the side shows one column of the front, and never one
+//   further back than the column before it shows. An eye's columns show at its new place. Of the columns in front of the last eye and
+//   between two eyes some go, behind the first eye some show twice: those that are missed least (turning), between two eyes as many
+//   from either half, so that what is in the middle between them stays there. At the ends of a row it's the outline's map where that
+//   costs less, for what is painted there (rowsOfFace).
+// So a nose stays over its mouth and on its muzzle, and a patch stays round its eye. What it costs: things wider than two squares get
+// narrower with the face, and where two squares or a thin line would, the eyes stay a little further apart, or further from the
+// front, than they would be.
 function sideFromFront(front, itsMouth, eyes, legs) {
-  const W = front.art[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? itsMouth : null, whole = mouth?.base ?? front.base;
+  const { base } = front, W = base[0].length, w = Math.max(4, Math.round(W * SHARE)), mouth = eyes.front.length ? itsMouth : null;
   const boxes = eyes.front.map(eye => eye.box), last = boxes.length ? boxes.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
-  // How far a row's last square is from the drawing's edge, over the rows of an eye.
-  const room = (rows, wide, r0, r1) => { const last = range(Math.max(0, r0), Math.min(rows.length, r1 + 1)).map(r => rows[r].findLastIndex(ch => ch !== EMPTY)).filter(c => c >= 0); return last.length ? wide - 1 - Math.min(...last) : 0; };
-  const middle = list => (Math.min(...list.map(b => b[0])) + Math.max(...list.map(b => b[2])) + 1) / 2;
-  // The body made narrower without what goes along with its mouth, and where its eyes, its mouth and that (by columns) go on it.
-  // Without `along` the mouth stays with the body, too.
-  const turned = along => {
-    // (A mouth that stays keeps its squares, like an eye: pickLines.)
-    const face = along ? without(whole, along) : front.base, lines = range(0, W).map(c => face.map(row => row[c]));
-    if (!along) for (const { c, r } of mouth.cells) lines[c][r] = `eye ${c} ${r}`;
-    const cols = pickLines(lines, w), art = face.map(row => cols.map(c => row[c])), places = [];
-    if (last) {
-      const wide = last[2] - last[0] + 1, ahead = Math.max(0, W - 1 - last[2] - room(face, W, last[1], last[3]));   // squares of the face in front of it
-      const near = clamp(w - room(art, w, last[1], last[3]) - Math.max(1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
-      for (const [c0, r0, c1, r1] of [...boxes].reverse()) {
-        const own = c1 - c0 + 1, beside = places.filter(q => q[1] <= r1 && q[3] >= r0).map(q => q[0]);            // (those on its rows that are further to the front)
-        const c = clamp(Math.min(near - Math.round((last[0] - c0) * 0.7), ...beside.map(b => b - own - 1)), 0, Math.max(0, w - own));
-        places.unshift([c, r0, Math.min(w, c + own) - 1, r1]);     // (an eye across the whole face can be wider than its side)
-      }
+  const cols = pickLines(range(0, W).map(c => (mouth?.base ?? base).map(row => row[c])), w), shape = base.map(row => cols.map(c => row[c])), places = [];
+  // The last column of its face: where the shortest row of its foremost eye ends.
+  const endOf = rows => Math.min(rows[0].length - 1, ...rows.slice(Math.max(0, last[1]), last[3] + 1).map(row => row.findLastIndex(ch => ch !== EMPTY)).filter(c => c >= 0));
+  if (last) {
+    const wide = last[2] - last[0] + 1, ahead = Math.max(0, endOf(base) - last[2]);   // squares of the face in front of it
+    const near = clamp(endOf(shape) + 1 - Math.max(1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
+    for (const [c0, r0, c1, r1] of [...boxes].reverse()) {
+      const own = c1 - c0 + 1, beside = places.filter(q => q[1] <= r1 && q[3] >= r0).map(q => q[0]);            // (those on its rows that are further to the front)
+      const c = clamp(Math.min(near - Math.round((last[0] - c0) * 0.7), ...beside.map(b => b - own - 1)), 0, Math.max(0, w - own));
+      places.unshift([c, r0, Math.min(w, c + own) - 1, r1]);     // (an eye across the whole face can be wider than its side)
     }
-    if (!mouth?.cells.length) return { face, cols, art, places, by: last ? Math.round(middle(places) - middle(boxes)) : 0 };
-    const [m0, r0, m1, r1] = mouth.box, wide = m1 - m0 + 1;
-    if (!along) { const from = cols.findIndex(c => c >= m0), to = cols.findLastIndex(c => c <= m1); return { cols, art, places, lips: from <= to ? [from, r0, to, r1] : undefined }; }
-    const c = clamp(Math.round(middle(places) + (m0 + m1 + 1) / 2 - middle(boxes) - wide / 2), 0, Math.max(0, w - 1 - wide));
-    return { face, cols, art, places, lips: [c, r0, c + wide - 1, r1], by: c - m0 };
-  };
-  // What moves never covers a colored spot of the face: a thing goes only over the colors it lies on in the same row, or from the
-  // body over what else goes on above or below the face (its shading, a belly, but no whiskers), and not onto an eye. Of one that can't go the largest spot stays with the body, and what lies on that is tried by itself. A mouth that
-  // can't go, or would be torn off something in its color, stays with all of it. Where nobody knows the mouth, what lies on
-  // something that stays goes only when the eyes lie on that too (a light face), not off a muzzle.
-  const isIn = (boxes, c, r) => boxes.some(([c0, r0, c1, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1), spots = last ? spotsIn(whole) : [], stays = bodySpots(spots, whole, boxes, mouth?.box, front);
-  const bodyOf = face => new Set((last ? spotsIn(face).filter(isBeyond(boxes, mouth?.box)) : []).flatMap(spot => spot.squares.map(([c, r]) => `${c},${r}`)));
-  const slides = ({ face, cols, art, places, by }, squares, its) => {
-    const under = new Set(squares.map(([c, r]) => `${r} ${face[r][c]}`)), onBody = squares.every(([c, r]) => its.has(`${c},${r}`));
-    return squares.every(([c, r]) => (under.has(`${r} ${art[r][c + by] ?? EMPTY}`) || (onBody && its.has(`${cols[c + by]},${r}`))) && (isIn(boxes, c, r) || !isIn(places, c + by, r)));
-  };
-  const near = ([c, r], squares) => squares.some(([x, y]) => Math.abs(x - c) < 2 && Math.abs(y - r) < 2), eyed = spot => spot.squares.some(([c, r]) => boxes.some(([c0, r0, c1, r1]) => c >= c0 - 1 && c <= c1 + 1 && r >= r0 - 1 && r <= r1 + 1));
-  const isHeld = thing => !mouth?.cells.length && [...stays].some(spot => !eyed(spot) && thing.some(one => one.squares.some(at => near(at, spot.squares))));
-  let along = [], got = null, its = null;
-  for (let tries = 0; tries <= TRIES; tries++) {
-    const things = tries < TRIES ? thingsOf(spots.filter(spot => !stays.has(spot))) : [];
-    along = things.flat().flatMap(({ ch, squares }) => squares.map(([c, r]) => [c, r, ch]));
-    got = turned(along); its = bodyOf(got.face);
-    const stuck = things.filter(thing => !isBetween(thing, boxes) || isHeld(thing) || !slides(got, thing.flatMap(spot => spot.squares), its));
-    if (!stuck.length) break;
-    for (const thing of stuck) stays.add(thing.reduce((a, b) => (b.squares.length > a.squares.length ? b : a)));
   }
-  const goes = new Set(along.map(([c, r]) => `${c},${r}`)), lipsAt = (mouth?.cells ?? []).map(q => [q.c, q.r]), torn = ({ c, r, ch }) => AROUND.some(([dc, dr]) => whole[r + dr]?.[c + dc] === ch && !goes.has(`${c + dc},${r + dr}`) && !isIn([mouth.box], c + dc, r + dr));
-  if (lipsAt.length && (!slides(got, lipsAt, its) || mouth.cells.some(torn))) { along = []; got = turned(null); }
-  const { cols, art, places, lips, by } = got;
-  for (const [c, r, ch] of along) art[r][c + by] = ch;
+  // What is under its head isn't turned by its face.
+  const low = last ? bodyUnder(base, Math.max(...faceOf(boxes, mouth?.box).map(q => q[3]))) : 0;
+  const art = last ? turned(base.slice(0, low), shape.slice(0, low), cols, boxes, places, endOf(shape)) : { rows: [], from: cols };
+  art.rows.push(...shape.slice(low));
   if (!eyes.own) eyes.front.forEach(({ box: [c0, r0, c1, r1], bare }, i) => {
     if (bare) return;
     const to = places[i][0] - c0;
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= Math.min(c1, w - 1 - to); c++) if (front.art[r][c] !== front.base[r][c]) art[r][c + to] = front.art[r][c];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= Math.min(c1, w - 1 - to); c++) if (front.art[r][c] !== base[r][c]) art.rows[r][c + to] = front.art[r][c];
   });
-  if (lips && by !== undefined) for (const q of mouth.cells) if (art[q.r][q.c + by] !== undefined) art[q.r][q.c + by] = q.ch;
+  // Its mouth is where its columns show. Where fewer than two of them do (eyes so close together that nothing has room
+  // between them), it is painted there whole.
+  let lips;
+  if (mouth?.cells.length) {
+    const [c0, r0, c1, r1] = mouth.box, isEye = (c, r) => places.some(q => c >= q[0] && c <= q[2] && r >= q[1] && r <= q[3]);
+    lips = [art.from.findIndex(c => c >= c0), r0, art.from.findLastIndex(c => c <= c1), r1];
+    if (lips[0] < 0 || lips[2] - lips[0] < Math.min(1, c1 - c0)) {
+      lips[0] = clamp(Math.round(clamp(lips[0], 0, w - 1) - (c1 - c0) / 2), 0, Math.max(0, w - 1 - c1 + c0));
+      lips[2] = lips[0] + c1 - c0;
+      for (const { c, r, ch } of mouth.cells) { const x = c - c0 + lips[0]; if ((art.rows[r][x] ?? EMPTY) !== EMPTY && !isEye(x, r)) art.rows[r][x] = ch; }
+    }
+  }
   const at = eyes.fields.at.map(([c, r], i) => [clamp(places[i][0] + c - boxes[i][0], 0, w - 1), r]);
   const head = front.head && { cols: [cols.findIndex(c => c >= front.head.cols[0]), cols.findLastIndex(c => c <= front.head.cols[1])], top: front.head.top };
-  const side = { ...front, art, eyes: at, boxes: places, mouth: lips, face: faceOf(places, lips), legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
+  const side = { ...front, art: art.rows, eyes: at, boxes: places, mouth: lips, face: faceOf(places, lips), legs: legs.cols ? legsAside(legs.cols, legs.width, W, w) : null, head: head && head.cols[0] >= 0 && head.cols[0] <= head.cols[1] ? head : null };
   return { ...side, head: headIn(side, places) };
 }
-// A drawing with what is around them in place of these squares.
-function without(art, squares) {
-  const cells = art.map(row => [...row]);
-  for (const [c, r] of squares) cells[r][c] = HOLE;
-  fillHoles(cells);
-  return cells;
-}
-// What is painted in its face beside the eyes and the mouth (a nose, a muzzle, freckles) goes along with the mouth, everything that
-// is joined as one thing: a nose on the edge of a muzzle goes with it.
-//   spotsIn     the spots of a drawing: squares of one color that are joined, at a corner too, each { ch, squares }
-//   bodySpots   those of them that stay with the body: at its edge, beside an arm, a leg or something that hangs down (a stripe on
-//               its cheek), or not all from the top of the eyes to two rows under the chin
-//   thingsOf    the others by things, lists of spots that touch each other
-//   isBetween   whether the middle of a thing is between the outer edges of the eyes
-const TRIES = 8;                                               // how often a thing that can't go is taken apart, before nothing goes along
-function spotsIn(art) {
-  const seen = new Set(), key = (c, r) => r * LARGEST + c, spots = [];
-  art.forEach((row, r) => row.forEach((ch, c) => {
-    if (ch === EMPTY || seen.has(key(c, r))) return;
-    const squares = [[c, r]];
-    seen.add(key(c, r));
-    for (const [x, y] of squares) for (const [dc, dr] of AROUND) if (art[y + dr]?.[x + dc] === ch && !seen.has(key(x + dc, y + dr))) { seen.add(key(x + dc, y + dr)); squares.push([x + dc, y + dr]); }
-    spots.push({ ch, squares });
-  }));
-  return spots;
-}
-function bodySpots(spots, art, eyes, mouth, { arms, legs, hanging }) {
-  if (!spots.length) return new Set();
-  const limbs = new Set([...arms, ...legs, ...hanging].flatMap(({ box: [c0, r0], art }) => art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [`${c0 + c},${r0 + r}`])))));
-  const isEdge = ([c, r]) => [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]].some(([x, y]) => (art[y]?.[x] ?? EMPTY) === EMPTY || limbs.has(`${x},${y}`));
-  return new Set(spots.filter(spot => isBeyond(eyes, mouth)(spot) || spot.squares.some(isEdge)));
-}
-// Whether a spot goes on above the eyes or below the chin.
-function isBeyond(eyes, mouth) {
-  const top = Math.min(...eyes.map(box => box[1])), end = chinOf(top, Math.max(...eyes.map(box => box[3])), mouth) + (mouth ? 2 : 0);
-  return ({ squares }) => squares.some(([, r]) => r < top || r > end);
-}
-function thingsOf(spots) {
-  const of = new Map(spots.flatMap(spot => spot.squares.map(([c, r]) => [`${c},${r}`, spot]))), seen = new Set(), things = [];
-  for (const spot of spots) {
-    if (seen.has(spot)) continue;
-    const thing = [spot];
-    seen.add(spot);
-    for (const { squares } of thing) for (const [c, r] of squares) for (const [dc, dr] of AROUND) { const other = of.get(`${c + dc},${r + dr}`); if (other && !seen.has(other)) { seen.add(other); thing.push(other); } }
-    things.push(thing);
+// The colors of such a side: { rows, from: the column of the front that each of its columns shows }. shape: its outline, cols: the
+// front's columns that the outline is made of, boxes and places: its eyes in front and here, last: the last column of its face. An
+// eye's place goes back a little where what is painted in front of it needs the room (places is changed): its eyes come only as close
+// together, and as near the front, as that can get narrower without harm, or nearly.
+function turned(base, shape, cols, boxes, places, last) {
+  const W = base[0].length, w = cols.length, from = Array(w).fill(null);
+  const pick = turning(base), halves = (lo, hi) => { const half = lo + 1 + ((hi - lo - 1) >> 1); return [[lo, half], [half - 1, hi]]; };
+  const order = places.map((_, i) => i).sort((a, b) => boxes[b][0] - boxes[a][0]), far = order.at(-1);
+  // How far back each goes, and those behind it with it: as far as harm needs, a column for every eight for the last room between two
+  // things, and no further than what is behind them can do without.
+  const most = Math.max(1, Math.floor(w / 8)), behind = pick.least(-1, boxes[far][0], true);
+  order.forEach((i, n) => {
+    const ahead = order[n - 1], lo = boxes[i][2], hi = n ? boxes[ahead][0] : cols[last + 1] ?? W, rest = order.slice(n).map(k => places[k]);
+    if (lo >= hi) return;
+    const needs = lost => sum((n ? halves(lo, hi) : [[lo, hi]]).map(zone => pick.least(...zone, lost))) - ((n ? places[ahead][0] : last + 1) - places[i][2] - 1);
+    const by = clamp(Math.max(needs(true), Math.min(most, needs(false))), 0, Math.max(0, Math.min(places[far][0] - behind, ...rest.map(q => q[0]))));
+    for (const q of rest) { q[0] -= by; q[2] -= by; }
+  });
+  // The eyes' columns first (of two that can't both be right the one nearer the front).
+  const fits = ([x, c]) => from.every((at, k) => at === null || (k < x ? at <= c : k > x ? at >= c : at === c));
+  for (const i of order) { const pairs = range(places[i][0], places[i][2] + 1).map(x => [x, boxes[i][0] + x - places[i][0]]); if (pairs.every(fits)) for (const [x, c] of pairs) from[x] = c; }
+  // The rest: of the columns between two that are known, the ones that are missed least. Between two eyes as many from
+  // either half, where both can do without them.
+  for (let x = 0, end; x < w; x = end + 1) {
+    for (end = x; end < w && from[end] === null; end++);
+    const lo = x ? from[x - 1] : -1, hi = end < w ? from[end] : W, n = end - x, [one, two] = halves(lo, hi);
+    const [least, more] = [one, two].map(half => pick.least(...half, true)), some = least + more > n ? (n + 1) >> 1 : clamp((n + 1) >> 1, least, n - more);
+    (x && end < w && hi - lo > 2 ? [...pick(...one, some), ...pick(...two, n - some)] : pick(lo, hi, n)).forEach((c, k) => { from[x + k] = c; });
   }
-  return things;
+  return { from, rows: rowsOfFace(base, shape, cols, from, places) };
 }
-function isBetween(thing, eyes) {
-  const cs = thing.flatMap(spot => spot.squares.map(q => q[0])), twice = Math.min(...cs) + Math.max(...cs);
-  return twice >= 2 * Math.min(...eyes.map(box => box[0])) && twice <= 2 * Math.max(...eyes.map(box => box[2]));
+// pick(lo, hi, n): which of the front's columns between lo and hi show when n columns of the side are theirs: their numbers in
+// order, some left out or some twice. One goes at a time, the one that costs least, and what went before counts. A square in the
+// color there is most of costs nothing: room between things goes first. Any other costs more the shorter its run in its row is as the
+// columns show then: one out of a long run is hardly missed. Harm is what costs as much as a whole column or more: taking the last
+// room between two things, not the body's own edges (a freckle would lie against the mouth). Something is lost by what costs twice that
+// or more: taking one of the last two squares of a run (a thin line would have a gap, a nose would be half of one; two that are part
+// of something wider, like a muzzle beside its nose, may lose one), or the last room between two spots of one color (a nose would run
+// into the patch beside it).
+// pick.least(lo, hi, lost): how few of them can show without harm, or with lost without anything lost.
+function turning(base) {
+  const high = base.length, W = base[0].length, main = mainOf(base), [spot, wide, thing] = range(0, 3).map(() => base.map(() => []));
+  // For each square its spot, how wide its run in the row is, and whether that is a thing or the body's own edge (shaded, outlined).
+  spotsOf(base).forEach((squares, s) => { for (const [c, r] of squares) spot[r][c] = s; });
+  base.forEach((row, r) => runs(row).forEach(([first, last]) => {
+    for (let c = first, b; c <= last; c = b) {
+      for (b = c + 1; row[b] === row[c]; b++);
+      for (let i = c; i < b; i++) { wide[r][i] = b - c; thing[r][i] = c > first && b <= last; }
+    }
+  }));
+  // What it costs to take each of the columns that show, from the one at `at` on, `count` of them.
+  const costs = (show, at, count) => {
+    const out = Array(count).fill(0), add = (i, v) => { if (i >= at && i < at + count) out[i - at] += v; };
+    for (let r = 0; r < high; r++) for (let a = 0, b; a < show.length; a = b + 1) {
+      const row = base[r], ch = row[show[a]];
+      for (b = a; row[show[b + 1]] === ch; b++);
+      if (b < at || a >= at + count) continue;
+      const before = row[show[a - 1]] ?? EMPTY;
+      if (a === b && before !== EMPTY && [-1, 0, 1].some(dr => base[r + dr]?.[show[a + 1]] === before && spot[r + dr][show[a + 1]] !== spot[r][show[a - 1]])) add(a, 3 * high);
+      else if (a === b && ch === main && thing[r][show[a - 1]] && thing[r][show[b + 1]]) add(a, high);
+      if (ch === EMPTY || ch === main) continue;
+      const n = b - a + 1, is = spot[r][show[a]], ofMore = n > 1 && [-1, 1].some(dr => [a - 1, a, b, b + 1].filter(i => spot[r + dr]?.[show[i]] === is).length > 2);
+      for (let i = a; i <= b; i++) add(i, n > 2 || ofMore ? wide[r][show[i]] ** 1.5 / n ** 2 : 2 * high);
+    }
+    return out;
+  };
+  // The columns between lo and hi that still show, in the order they go, each with what it costs.
+  let shown = range(0, W), known = {};
+  const zone = (lo, hi) => {
+    if (known[[lo, hi]]) return known[[lo, hi]];
+    const show = [...shown], at = show.findIndex(c => c > lo), gone = known[[lo, hi]] = [];
+    for (let count = show.filter(c => c > lo && c < hi).length; count > 0; count--) {
+      const all = costs(show, at, count), cost = Math.min(...all);
+      gone.push({ c: show.splice(at + all.indexOf(cost), 1)[0], cost });
+    }
+    return gone;
+  };
+  const pick = (lo, hi, n) => {
+    const gone = zone(lo, hi), all = gone.slice(Math.max(0, gone.length - n)).map(q => q.c);
+    if (!gone.length) return Array(n).fill(clamp(lo, 0, W - 1));
+    shown = shown.filter(c => c <= lo || c >= hi || all.includes(c));
+    known = {};                                                // (what goes next to a column that is gone already costs something else)
+    // (More than there are: some show twice.)
+    const price = ({ c, cost }) => (0.01 + cost) * all.filter(is => is === c).length;
+    while (all.length < n) all.push(gone.reduce((a, b) => (price(b) < price(a) ? b : a)).c);
+    return all.sort((a, b) => a - b);
+  };
+  pick.least = (lo, hi, lost = false) => { const gone = zone(lo, hi), first = gone.findIndex(({ cost }) => cost > (lost ? 2 : 1) * high - 1); return first < 0 ? 0 : gone.length - first; };
+  return pick;
+}
+// The rows of such a side: the face's map (from) in the middle of each, and the outline's (cols) at its ends where that costs less, as
+// far in as a spot reaches, in all its rows. There the face's map leaves out what is painted at the end of a row that is shorter than
+// the face. What a row costs: of each run of one color the share of its squares that is gone or too many, beside what the face's map
+// makes of it, and all of it when nothing is left; and how far it is from where the face shows it, as a share of the whole width. Of
+// the room between two of them only that some is left, where the face's map leaves some.
+function rowsOfFace(base, shape, cols, from, places) {
+  const W = base[0].length, w = cols.length, main = mainOf(base), eyes = places[0][1], inRow = base.map(runs);
+  // What each square shows by the face's map: a column of its row. Where that is beside the row it's the color of the next row toward the
+  // eyes that has something there, if this one has it too (one more square of cells), else the row's own end.
+  const cells = base.map(row => [...row]), own = shape.map((row, r) => row.map((ch, x) => {
+    const c = from[x], [a, b] = inRow[r].find(q => q[1] >= cols[x]) ?? [];
+    if (ch === EMPTY || (c >= a && c <= b)) return ch === EMPTY ? cols[x] : c;
+    let near = r;
+    while (base[near][c] === EMPTY && near !== eyes) near += Math.sign(eyes - near);
+    return base[near][c] !== EMPTY && base[r].includes(base[near][c]) ? cells[r].push(base[near][c]) - 1 : clamp(c, a, b);
+  }));
+  // ends: for each row, before which column of the side the outline's map holds, and from which on.
+  const ends = base.map(() => [0, w]), shown = (r, [till, since]) => own[r].map((c, x) => (x < till || x >= since ? cols[x] : c >= W ? c : clamp(c, till ? cols[till - 1] + 1 : 0, since < w ? cols[since] - 1 : c)));
+  // The runs of a row, and for each of its columns the number of the run there. room: only what is between things.
+  const runsIn = base.map((row, r) => {
+    const all = [], at = row.map((ch, c) => { if (ch === EMPTY) return -1; if (row[c - 1] !== ch) all.push({ room: ch === main, wide: 0, usual: 0 }); all.at(-1).wide++; return all.length - 1; });
+    for (const c of from) if (at[c] >= 0) all[at[c]].usual++;
+    own[r].forEach((c, x) => { if (at[c] >= 0) all[at[c]].x ??= x; });
+    return { all, at };
+  });
+  const cost = (r, [till, since]) => {
+    if (places.some(([c0, r0, c1, r1]) => r >= r0 && r <= r1 && (c0 < till || c1 >= since))) return Infinity;   // (an eye stands there)
+    const { all, at } = runsIn[r], count = all.map(() => 0), first = [];
+    shown(r, [till, since]).forEach((c, x) => { const i = at[c]; if (i >= 0) { count[i]++; first[i] ??= x; } });
+    return sum(all.map(({ room, wide, usual, x }, i) => {
+      if (room) return count[i] || !usual || !i || i === all.length - 1 ? 0 : 1;
+      return count[i] ? Math.max(0, Math.min(wide, usual || wide) - count[i], count[i] - Math.max(wide, usual)) / wide + Math.abs(first[i] - (x ?? first[i])) / w : 1;
+    }));
+  };
+  const now = ends.map((at, r) => cost(r, at));
+  for (const squares of spotsOf(base)) {
+    const reach = [...new Set(squares.map(q => q[1]))].map(r => [r, squares.filter(q => q[1] === r).map(q => cols.indexOf(q[0])).filter(x => x >= 0)]);
+    let least = sum(reach.map(([r]) => now[r])), best = [];
+    for (const end of [0, 1]) {
+      const option = reach.map(([r, xs]) => [r, end ? [ends[r][0], Math.min(ends[r][1], ...xs)] : [Math.max(ends[r][0], ...xs.map(x => x + 1)), ends[r][1]]]);
+      let all = 0;
+      if (option.every(([r, at]) => (all += cost(r, at)) < least)) [least, best] = [all, option];
+    }
+    for (const [r, at] of best) { ends[r] = at; now[r] = cost(r, at); }
+  }
+  return cells.map((row, r) => shown(r, ends[r]).map(c => row[c]));
 }
 
 // Where a hat sits: where a person said, or as it looks.

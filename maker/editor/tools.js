@@ -10,13 +10,13 @@
 //   an even width (6):  0-5  1-4  2-3      the middle is the line between two columns
 //   an odd width (5):   0-4  1-3  2        the middle column is its own mirror, and is colored once
 import { foundAgain } from '../guess.js';
-import { changeColor, flip, LARGEST, lay, move, paint, partIn, PARTS, resize, shift, SMALLEST, viewOf } from '../source.js';
+import { changeColor, LARGEST, paint, partIn, PARTS, resize, shift, SMALLEST, viewOf } from '../source.js';
 
 export const TIPS = [1, 2, 3];                                 // how many squares wide a pencil is
 export const EDGES = ['left', 'top', 'right', 'bottom'];
 
 const sizeOf = art => [art[0].length, art.length];
-const again = (before, next, view) => (next === before ? before : foundAgain(withoutEmptied(next, view, before), view, before));
+export const again = (before, next, view) => (next === before ? before : foundAgain(withoutEmptied(next, view, before), view, before));
 export const isBlank = (art, [c0, r0, c1, r1]) => art.slice(r0, r1 + 1).every(row => !/[^.]/.test(row.slice(c0, c1 + 1)));
 // Without the frames that had something in them before and have nothing now. (One that was put where nothing is yet waits
 // there for its squares.)
@@ -101,7 +101,7 @@ export function use(source, view, places, { tool, color, tip = 1, mirror = false
 }
 
 // ---------- a selection ----------
-// The box [first column, first row, last column, last row] between two places, or null when it's outside.
+// (What is done with one: selection.js.) The box [first column, first row, last column, last row] between two places, or null when it's outside.
 export function boxBetween(a, b, [width, height]) {
   const [[c0, r0], [c1, r1]] = [a, b].map(place => tipAt(place)), box = [Math.min(c0, c1), Math.min(r0, r1), Math.max(c0, c1), Math.max(r0, r1)];
   const cut = [Math.max(0, box[0]), Math.max(0, box[1]), Math.min(width - 1, box[2]), Math.min(height - 1, box[3])];
@@ -112,22 +112,6 @@ export const isInside = (place, [c0, r0, c1, r1]) => { const [c, r] = tipAt(plac
 export const within = ([c0, r0, c1, r1], [dx, dy], [width, height]) => [Math.min(width - 1 - c0, Math.max(-c1, dx)), Math.min(height - 1 - r0, Math.max(-r1, dy))];
 export const boxMoved = ([c0, r0, c1, r1], [dx, dy], size) => boxBetween([c0 + dx, r0 + dy], [c1 + dx, r1 + dy], size);
 export const squaresIn = ([c0, r0, c1, r1]) => { const out = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push([c, r]); return out; };
-
-// Put down that far from where it was picked up, over what is there; empty squares cover nothing.
-export const moved = (source, view, box, [dx, dy]) => again(source, move(source, view, box, dx, dy), view);
-export const flipped = (source, view, box, way) => again(source, flip(source, view, box, way), view);
-export const emptied = (source, view, box) => painted(source, view, squaresIn(box), null);
-
-// ---------- a piece that is copied ----------
-// (pieceOf and lay in maker/source.js) As it is with its corner at a place in a drawing of that size: cut to what is on
-// it. null when nothing is.
-export function pieceAt({ size: [w, h], cells }, [c0, r0], size) {
-  const box = boxBetween([c0, r0], [c0 + w - 1, r0 + h - 1], size), left = box ? cells.map(([c, r, color]) => [c + c0 - box[0], r + r0 - box[1], color]).filter(([c, r]) => c >= 0 && r >= 0 && c <= box[2] - box[0] && r <= box[3] - box[1]) : [];
-  return left.length ? { at: box.slice(0, 2), size: [box[2] - box[0] + 1, box[3] - box[1] + 1], cells: left } : null;
-}
-// Where it goes in a drawing of that size: where it was copied from, or in the middle when that isn't all there.
-export const placeFor = ({ at, size }, room) => (at.every((v, i) => v + size[i] <= room[i]) ? at : at.map((_, i) => Math.floor((room[i] - size[i]) / 2)));
-export const laid = (source, view, piece, place) => { const next = lay(source, view, piece, place); return next && again(source, next, view); };
 
 // ---------- the whole drawing ----------
 export const shifted = (source, view, [dx, dy]) => again(source, shift(source, view, dx, dy), view);
