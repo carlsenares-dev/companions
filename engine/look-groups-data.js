@@ -2,8 +2,6 @@
 // Which drawings of a companion its moves show quickly one after the other, by their keys (ink.js). A skin somebody
 // colored has paint on all drawings of a group or on none (own-skin.js).
 export const LOOK_GROUPS = {
-  "explorer": [
-    ["front", "front.open"]],
   "bee": [
     ["front", "front.flap", "front.pollen", "front.snug"],
     ["side", "side.flap", "side.pollen"]],
@@ -13,32 +11,9 @@ export const LOOK_GROUPS = {
   "slime": [
     ["front", "front.b1", "front.b2", "front.b3", "front.gulp", "front.happy", "front.oh", "front.puddle", "front.scope"],
     ["side", "side.b1", "side.b2", "side.b3", "side.gulp", "side.happy", "side.reach"]],
-  "recycle-bin": [
-    ["front", "front.open"]],
   "ziggy": [
     ["front", "front.bliss", "front.bristle", "front.munch"],
     ["side.bristle", "side.curl", "side.knead", "side.knead2", "side.lashdown", "side.lashup", "side.sit", "side.stretch", "side.swish", "side.swish2"]],
-  "cheshire-cat": [
-    ["front.grin", "front.grinout"]],
-  "sherlock": [
-    ["front.aha", "front.old"],
-    ["front.nap", "front.pipe"],
-    ["side.aha", "side.pipe"]],
-  "dracula": [
-    ["front.bow", "front.crawl", "front.crawl2", "front.crawl3", "front.peek"],
-    ["front.box", "front.box2"],
-    ["side", "side.trail"]],
-  "frankenstein": [
-    ["front", "front.oh", "front.oneleg", "front@14x14"],
-    ["front.nap", "front.nap2"]],
-  "scream": [
-    ["front", "front.asleep", "front.calm", "front.hi", "front.loud", "front.mute", "front.w1", "front.w2", "front.w3"],
-    ["side", "side.calm", "side.loud", "side.w1", "side.w2", "side.w3"]],
-  "snake": [
-    ["front", "front.curl", "front.flick", "front.turned"],
-    ["side", "side.flick"]],
-  "mine": [
-    ["front", "front.asleep", "front.blush", "front.grin", "front.oh"]],
   "medusa": [
     ["front.coil", "front.cover", "front.coverpeek", "front.curious", "front.dangle", "front.f0", "front.f1", "front.f10", "front.f11", "front.f12", "front.f13", "front.f14", "front.f15", "front.f2", "front.f3", "front.f4", "front.f5", "front.f6", "front.f7", "front.f8", "front.f9", "front.hiss", "front.nap1", "front.nap2", "front.nap3", "front.nap4", "front.nap5", "front.nap6", "front.nap7", "front.peek0", "front.pet", "front.petL", "front.petR", "front.squabble", "front.squabble2", "front.sulk"],
     ["side.f0", "side.f1", "side.f10", "side.f11", "side.f12", "side.f13", "side.f14", "side.f15", "side.f2", "side.f3", "side.f4", "side.f5", "side.f6", "side.f7", "side.f8", "side.f9", "side.fly", "side.hiss", "side.lashdown", "side.lashup", "side.lunge", "side.preen", "side.slither0", "side.slither1", "side.slither2", "side.slither3"]],
@@ -47,22 +22,10 @@ export const LOOK_GROUPS = {
     ["side", "side.neck", "side.w1", "side.w2", "side.w3"]],
 };
 // What was measured, and of which sources:
-//   terminal ad628089f2329fad
-//   explorer e88b23ee2e155f0e
 //   bee 2ca956ee293a9ae1
 //   ghost aa9872794a3b6b27
 //   slime 2aa14716e93c529e
-//   recycle-bin 75f9d9a17a7c9a02
-//   paint 6b15fb22fe8a2fb6
 //   ziggy 48bf4daf78608db8
 //   camelia 9675398a315bb67f
-//   cheshire-cat 306f166a6a780bb8
-//   pinocchio 6e95ad7838016781
-//   sherlock 5cf8b771e3f98a9c
-//   dracula ca0f9d0f822f313e
-//   frankenstein f9a05f47ecae3043
-//   scream 4335cb07332fdbee
-//   snake 1d42a46ac319d9c2
-//   mine 50a067ea7dca6f3e
 //   medusa 995eb129778d33a8
 //   nessie 9461ce2b4ab06047

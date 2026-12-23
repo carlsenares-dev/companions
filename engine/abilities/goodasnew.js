@@ -1,5 +1,5 @@
-// Good as new (Binny). A friend has a note that didn't work out, crumples it up and throws it in. It
-// spins, faster and faster, ping, and out comes a crown, for the friend, who keeps it on for a while.
+// Good as new (Binny). A friend has a note that didn't work out, crumples it up and throws it in. The green arrows run
+// round, faster and faster, ping, and out comes a crown, for the friend, who keeps it on for a while.
 //
 // With nobody free it makes something of what it has in it: a flower comes up over the rim, and another one, until it's
 // a vase. A butterfly likes it, and sits down on the vase's nose. That tickles.
@@ -18,7 +18,7 @@ import { sameSurface } from './company.js';
 import { friendNear, nextTo } from './gentlefive.js';
 import { seat } from './hitchhike.js';
 import { itsTurn } from './nowandthen.js';
-import { CROWN, FLOWERS, NOTE, NOTE_BITS, butterfly, inside, remakes, rim, thing, toss } from './binparts.js';
+import { CROWN, FLOWERS, NOTE, NOTE_BITS, butterfly, inside, recycles, rim, thing, toss } from './binparts.js';
 import { everyFrame } from './footing.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
@@ -51,7 +51,7 @@ export async function remade([g, gF]) {
     pulse(me, 'squash');
     await wait(420, g);
     p.eyes = 'center';
-    await remakes(g);
+    await recycles(g);
     // Ping.
     p.variant = 'open'; p.eyes = 'up';
     pulse(me, 'stretch');
@@ -103,7 +103,7 @@ async function alone(g) {
     pulse(me, 'squash');
     await wait(300, g);
     p.eyes = 'center';
-    await remakes(g);
+    await recycles(g);
     // One flower, and another one.
     p.variant = 'open'; p.eyes = 'up';
     const places = [[0, 7], [-3.5, 4.5], [3.5, 5], [-0.2, 3.2]], flowers = [];

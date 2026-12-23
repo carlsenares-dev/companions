@@ -31,14 +31,12 @@
   {"version":"0","drawings":{"front":["...111222LLLLLLL..","...111222BBBBHHBB.","...111222BBBBBHBBD","333KKK111BBBBBBBBD","333KKK111BBBBBBBBD","333kkk111BBBBBBBBD","222111333BBBBBBBBD","222111333BBBmBppBD","222111333mmmBBBBBD","...444333BBBBBBBDD","...444333BBBBBBDD.","...444333ddddddd.."],"side":["...111LLLLLLLL..","...111BBBBBHHBB.","...111BBBBBBHBBD","222111KKKBBBBBBD","222111KKKBBBBBBD","222111kkkBBBBBBD","333222BBBBBBBBBD","333222BBBBBBmppD","333222BBBBmmmBBD","...444BBBBBBBBDD","...444BBBBBBBDD.","...444dddddddd.."]}}],
 "loose-shadow": [
   {"version":"0","drawings":{"front":["...ffffffffffffff...",".ffesssssssssssseff.",".feSSSSSSSSSSSSSSef.","feSSSSSSSSSSSSSSSSef","feSSSSSSSSSSSSSSSSef","feSSSSSSSSSSSSSSSSef","feSSddddddddddddSSef",".feeeeeeeeeeeeeeeef."],"side":[".......ffffffffff...","....ffeesssssssseff.","..ffessSSSSSSSSSSef.",".feesSSSSSSSSSSSSSef",".fessSSSSSSSSSSSSSef","feessSSSSSSSSSSSSSef","fessddddddddddddSSef",".feeeeeeeeeeeeeeeef."]}}],
-"clawd": [
-  {"version":"0","drawings":{"front":["BBBBBBBBBBBB","BBBBBBBBBBBB","BBBBBBBBBBBB","BBBBBBBBBBBB"],"side":["BBBBBBBBB","BBBBBBBBB","BBBBBBBBB","BBBBBBBBB"]}}],
 "chrome": [
   {"version":"0","drawings":{"front":["....RRRR....","..RRRRRRRR..",".RRRRRRRRRY.",".RRRWWWWRYY.","RRRWBBBBWYYY","RRRWBBBBWYYY","GGGWBBBBWYYY","GGGWBBBBWYYY",".GGGWWWWYYY.",".GGGGGGGYYY.","..GGGGGGGY..","....GGGG...."]}}],
 "terminal": [
-  {"version":"0","drawings":{"front":[".LLLLLLLLLL.","LbLbLLLLLLLL","DDDDDDDDDDDD","DDDDDDDDDDDD","DDDDDDDDDDDD","DPDDDDDDDDDD","DDPDDDDDDDDD","DPDDCCCDDDDD",".DDDDDDDDDD."]}}],
+  {"version":"0","drawings":{"front":[".LLLLLLLLLL.","LLLLLLLLLLLL","DDDDDDDDDDDD","DDDDDDDDDDDD","DDDDDDDDDDDD","DPDDDDDDDDDD","DDPDDDDDDDDD","DPDDCCCDDDDD",".DDDDDDDDDD."]}}],
 "explorer": [
-  {"version":"0","drawings":{"front":[".TTTT.......","TTTTTTTTTTT.","TWWWWWWWWWWT","HHHHHHHHHHHH","FFFFFFFFFFFF","FFFFFFFFFFFF","FFFFFFFFFFFF","FFFFFFFFFFFF","KKKKKKKKKKKK"]}}],
+  {"version":"0","drawings":{"front":[".TTTT.......","TTTTTTTTTTT.","TFFFFFFFFFFF","TFFFFFFFFFFF","TFFFFFFFFFFF","TFFFFFFFFFFF","TFFFFFFFFFFF","TBBBBBBBBBBB","TBBBBBBBBBBB",".KKKKKKKKKKK"]}}],
 "dog": [
   {"version":"0","drawings":{"front":["....hhhhhhh....","..EFFFhhhFFFE..",".EEFFFFFFFFFEE.","EEeFFFFFFFFFeEE","EEeFFFFFFFFFeEE","EEeFFFWWWFFFeEE","EEeFFWNNNWFFeEE",".EeFWWWNWWWFeE.","..eFWWMTMWWFe..","...fWWWTWWWf...","...CCCCGCCCC...","...FFWWWWWFF...","...FFWWWWWFF..."],"side":[".........hhhhh....","........hFFFFFF...",".......EEFFFFFFF..",".......EEEFFFFFWN.",".......EEEFFFWWWWW",".......EEeFFFWWMMW",".......EEeFFFWWWW.",".hhhhhhFeCCCCC....","FFFFFFFFFFFGWW....","FFFFFFFFFFFWWW....","FFFFFFFFFFFWWW....",".ffffffffffff....."]}}],
 "cat": [
@@ -130,9 +128,9 @@
 "clippy": [
   {"version":"0","drawings":{"front":["..HWWWW...",".W.....D..",".W.....D..",".KK...KK..","KQQ...QQK.","qQQq.qQQq.","qQQq.qQQq.",".qq...qq..",".W.W...D..",".W.W...D.D",".W.W...D.D",".W..D.D..D",".W...D...D",".W.......D","..W.....D.","...DDDDD.."],"side":[".HWWW...","W....D..","W....D..","...KK.KK","..KQQ..Q","..qQQq.Q","..qQQq.Q","...qq..q","W.W..D..","W.W..D.D","W.W..D.D","W..DD..D","W......D","W......D",".W....D.","..DDDD.."]}}],
 "recycle-bin": [
-  {"version":"0","drawings":{"front":["..PPp.......",".RPPPpRRRRR.","RIPpPpIIIIIr","RRRRRRRRRRRr",".HBBBBBBBBb.",".HBBBBBBBBb.",".HBBBBBBBBb.",".GGBGGBGGBb.","..BGGBGGBb..","..GGBGGBGb..","..bbbbbbbb.."]}}],
+  {"version":"0","drawings":{"front":[".RRRRRRRRRR.","RIIIIIIIIIIr","RRRRRRRRRRRr",".HBBBBBBBBb.",".HBBBBBBBBb.",".HBBBBBBBBb.",".HBBBBBBBBb.",".HBBBGGGBBb.",".HGGBBBGGBb.",".HGGBBBgGBb.",".HGBBBBBBBb.","..GBBBBBBb..","..HBBGGGGb..","..BBBgGBbb..","...bbbbbb..."]}}],
 "paint": [
-  {"version":"0","drawings":{"front":["...........UT.","...pppppp..TT.",".pYYpGGpVVpSt.","pPYYPGGPVVPHhp","RRPPPPPPPPPHhP","RRPPPPPPPPPHhP","PPPPPPPPPPPHhP","PPPPPPPPPooHhq",".PPPPPPPPooHq.","..PPPPPPPPPq..","...qqqqqqq...."]}}],
+  {"version":"0","drawings":{"front":["......ppppp....","....ppYYppppPq.","...ppYYyPPPPPq.","..pGGPPPPPUUUUq",".pGGgPPPPPTTTTq",".pPPPPPPPPPTtPq",".RRPPPPPPPPSsPq","RRrPPPPPPPPHhq.","RrPPPP.PPPPHhq.",".PPPPPPPPPPHhq.",".PPq..PPPPPHh..","......PPPPPHh..","......PPqqqHh.."]}}],
 "spotify": [
   {"version":"0","drawings":{"front":["....GGGGG....","..GGGGGGGGG..",".GGGGGGGGGGG.",".GGGGGGGGGGG.","GGGGGGGGGGGGG","GGKKKKKKKGGGG","GGGGGGGGGKKKG","GGGKKKKKKGGGG","GGGGGGGGGKKGG",".GGKKKKKGGGG.",".GGGGGGGKKGG.","..GGGGGGGGG..","....GGGGG...."]}}],
 "discord": [

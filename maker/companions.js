@@ -166,11 +166,11 @@ export function createMade({ runtime, host }) {
     if (all[like]) setLike(id, like);
     return all[like] && !belongsOnScreen(like) ? { id } : { id, ...await tryOnScreen(id) };
   }
-  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have, and for which of their own
-  // animations plays when: those are for the first one only. (The runtime leaves out the clothes and the actions it doesn't have.)
+  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have. (The runtime leaves out
+  // the clothes and the actions it doesn't have.)
   function setLike(id, like) {
     try {
-      const { worn, skin, parachute, plays, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
+      const { worn, skin, parachute, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
       runtime.setCompanion(id, { ...rest, ...(has(skin) && { skin }), parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
     } catch (error) { console.error(error); }
   }
@@ -290,13 +290,13 @@ export function createMade({ runtime, host }) {
   async function withSkinsOf(now, what, own) {
     if (!now.skins && !what.source.skins && !own?.length) return what;
     const { drawnWith, joined } = await import('./plans/with-skins.js'), skins = joined(now.skins ?? [], own ?? []);
-    return skins && drawnWith(what, skins, now);
+    return skins && drawnWith(what, skins);
   }
-  // Only the skins of one that is a drawing: `make` gets its source and the body they are worn on, and gives the source with others,
-  // or an answer. (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
+  // Only the skins of one that is a drawing: `make` gets its source and gives it with others, or an answer.
+  // (Whoever changes something else of it at the same moment changes nothing about that, so it's asked often.)
   const changeSkins = (id, make) => again(id, async ({ design, source }) => {
     if (!isDrawn(design) || !source) return refuse('gone');
-    const { bodyIn, reskinned } = await import('./plans/with-skins.js'), next = await make(source, bodyIn(design));
+    const { reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned({ design, source }, next), source: next, sure: true };
   }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.

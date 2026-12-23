@@ -15,7 +15,7 @@
 //                                                    is which in an animation that began with one (engine/play-paint.js)
 //   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
-//   figure   the companion as it stands (standingFigure in standing.js), from that view. null: no beginnings
+//   figure   the companion as it stands (standingFigure in engine/standing.js), from that view. null: no beginnings
 //   design   the one the figure was made of, and `view` the one it was made for: which square lies over which is asked of
 //            the rig. From the side it faces right, and what is made from it is mirrored for the other way
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
@@ -47,16 +47,15 @@
 //
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
-import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
-import { asDrawing } from './block.js';
-import { walks } from './catalog.js';
-import { toLab } from './color.js';
-import { LARGEST } from './made-source.js';
-import { roundMs as roundOfSteps } from './play-pictures.js';
-import { withPlaces } from './play-paint.js';
-import { buildCompanion } from './rig.js';
-import { lookFor } from './skins.js';
-import { figureOf, standingFigure } from './standing.js';
+import { laidFlat, mainOf, squareOf, underLimb } from '../engine/at-rest.js';
+import { walks } from '../engine/catalog.js';
+import { toLab } from '../engine/color.js';
+import { LARGEST } from '../engine/made-source.js';
+import { roundMs as roundOfSteps } from '../engine/play-pictures.js';
+import { withPlaces } from '../engine/play-paint.js';
+import { buildCompanion } from '../engine/rig.js';
+import { lookFor } from '../engine/skins.js';
+import { figureOf, standingFigure } from '../engine/standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const MOMENTS = ['idle', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
@@ -403,7 +402,7 @@ export function retimed(play, { design, floats = false, as = play.as, set = [] }
 // The place its main drawing says, in the squares of the figure, which is wider and higher than that. Without one a hat
 // sits on the drawing's top row, as wide as that is (rig.js).
 export function headOn({ art, under }, design, view) {
-  const main = mainOf(design, view), w = main[0].length, { body } = asDrawing(design), { cols, top = 0 } = (view === 'side' ? body.side : body).head || { cols: [0, w - 1] };
+  const main = mainOf(design, view), w = main[0].length, { cols, top = 0 } = (view === 'side' ? design.body.side : design.body).head || { cols: [0, w - 1] };
   const right = Math.floor(art[0].length / 2) - Math.floor(w / 2), down = art.length - under - main.length;
   return inside({ cols: cols.map(c => c + right), top: top + down }, art);
 }

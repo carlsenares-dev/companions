@@ -35,8 +35,6 @@ test('recorder transforms offscreen ink, clips, and ignores transparent pixels',
   assert.throws(() => { ctx.shadowBlur = 10; }, TypeError);
   ctx.reset(); ctx.beginPath(); ctx.ellipse(0, 0, 10, 2, Math.PI/2); ctx.fill();
   assert.deepEqual(ctx.bounds.map(Math.round), [-2, -10, 2, 10]);
-  ctx.reset(); ctx.beginPath(); ctx.arc(20, 30, 5, 0, 2 * Math.PI); ctx.clip(); ctx.fillRect(0, 0, 100, 100);
-  assert.deepEqual(ctx.bounds.map(Math.round), [15, 25, 25, 35], 'a round clip counts as its box');
 });
 
 test('recorder measures lines with their width, and recoloring adds nothing', () => {

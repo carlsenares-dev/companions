@@ -22,7 +22,7 @@ import { hasRoom } from '../maker/room.js';
 import * as change from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { STRINGS } from '../ui/strings.js';
-import { anySource, anyWalker, drawing, marked, NONE } from './lib/drawn-sources.mjs';
+import { anySource, anyWalker, drawing, marked, NONE, unnamed } from './lib/drawn-sources.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import { pretendHost, windowOn } from './lib/kept-window.mjs';
 import { animated, anyPlays, everyMoment, flat, given, heaviest, playId } from './lib/made-plays.mjs';
@@ -458,7 +458,7 @@ test('what the editor of animations answers is taken in, in one step: opened aga
       source = next;
     }
     const { picks, ...rest } = source, { picks: other, ...expected } = withAll(bare);
-    assert.deepEqual(rest, expected, name);
+    assert.deepEqual(unnamed(rest), expected, name);
     assert.deepEqual(picks.idle, [...(bare.picks.idle ?? MADE_DEFAULTS[bare.kind].idle), ...source.plays.filter(({ as }) => as === 'idle').map(({ id }) => id)], 'the first for now and then joins what it does by itself');
     whole(source, name);
     for (const { id, as } of source.plays) {
@@ -478,11 +478,11 @@ test('what a screen opens one with: all colors, what pictures go along with, and
   const source = having(small(), plays, { sleep: playId(1), idle: ['topple', playId(3), playId(2)] }, { colors, follows: { X: 'Z', Y: 'B' }, skins: [skin] }), sorted = list => [...list].sort(), { design } = build(source);
   const first = playToOpen(source, design, playId(1));
   assert.deepEqual(first.design, withoutPlays(design), 'it is opened on the companion without animations');
-  assert.deepEqual([first.play, first.colors, first.follows, sorted(first.reserved)], [plays[0], colors, { X: 'Z', Y: 'B' }, sorted('BDKWYVT')]);
+  assert.deepEqual([first.play, first.colors, first.follows, sorted(first.reserved)], [plays[0], colors, { X: 'Z', Y: 'B' }, sorted('BDKWYT')], 'not V, which only a skin says something about');
   assert.deepEqual(first.others, { plays: [plays[2], plays[1]], colors, follows: { X: 'Z', Y: 'B' } }, 'the others that are picked, as they are laid in');
-  assert.deepEqual(sorted(playToOpen(source, design, playId(3)).reserved), sorted('BDKWXYZV'), 'not the one letter only it has');
+  assert.deepEqual(sorted(playToOpen(source, design, playId(3)).reserved), sorted('BDKWXYZ'), 'not the one letter only it has');
   const fresh = playToOpen(source, design);
-  assert.deepEqual([fresh.play, sorted(fresh.reserved), fresh.others.plays], [null, sorted('BDKWXYZVT'), [plays[0], plays[2], plays[1]]]);
+  assert.deepEqual([fresh.play, sorted(fresh.reserved), fresh.others.plays], [null, sorted('BDKWXYZT'), [plays[0], plays[2], plays[1]]]);
   assert.equal(playToOpen(source, design, playId(9)), null);
   assert.deepEqual(playToOpen(small(), build(small()).design), { design: build(small()).design, play: null, colors: small().colors, follows: {}, reserved: Object.keys(small().colors), others: { plays: [], colors: small().colors, follows: {} } });
 });
@@ -549,11 +549,12 @@ test('changed again: it stays in its place, and the colors only it had go with t
   assert.equal(history.redo(), next);
   // The same letter in another color, where only it has that.
   assert.equal(kept(next, answered(next, next.plays[0], { Z: RED })).colors.Z, RED);
-  // One that the drawing has, too, or a skin says something about, stays.
+  // One that the drawing has, too, stays. One that only a skin says something about goes, and the skin stays as it is.
   const drawn = change.paint(source, 'front', [[0, 0]], '#111111'), skin = { id: skinId(1), name: 'Red', palette: { X: '#111111' }, colors: { X: RED }, inks: {}, drawings: {} };
   assert.equal(drawn.front.art[0][0], 'X');
   assert.equal(removePlay(drawn, playId(1)).colors.X, '#111111');
-  assert.equal(removePlay(addSkin(source, skin), playId(1)).colors.X, '#111111');
+  const left = removePlay(addSkin(source, skin), playId(1));
+  assert.deepEqual([Object.hasOwn(left.colors, 'X'), left.skins], [false, addSkin(source, skin).skins]);
   assert.ok(!('X' in removePlay(source, playId(1)).colors));
 });
 

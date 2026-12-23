@@ -1,4 +1,4 @@
-// Beginnings for an animation somebody makes (engine/beginnings.js), and what goes with its pictures.
+// Beginnings for an animation somebody makes (maker/beginnings.js), and what goes with its pictures.
 //   node --test tools/beginnings.test.mjs                  all of ours and 200 made ones by chance
 //   DRAWINGS=5000 node --test tools/beginnings.test.mjs    more of them
 import test from 'node:test';
@@ -14,7 +14,7 @@ import { colorOf } from '../engine/pixels.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
-import { begin, beginnings, headIn, headOn, retimed, withHeads } from '../engine/beginnings.js';
+import { begin, beginnings, headIn, headOn, retimed, withHeads } from '../maker/beginnings.js';
 import { build } from '../maker/plans/free.js';
 import { anySource, anyWalker } from './lib/drawn-sources.mjs';
 

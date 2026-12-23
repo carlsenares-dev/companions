@@ -1,8 +1,8 @@
 // Asks for the code of the animations a person drew for a companion ("plays" in its design). Few companions have any, and
 // none of ours, so the engine never imports that code: plays.js, which plays them, and play-pictures.js, which knows their
 // pictures, say here that they are there when they load. Who makes plays part of a design loads them (withPlays in plays.js):
-// runtime/made.js and runtime/own.js in each window of the app, the editor's preview for its own page (maker/stage-show.js), and on
-// a website the file of a companion that has some (web/parts.mjs). The website's script goes without.
+// runtime/made.js in each window of the app, the editor's preview for its own page (maker/stage-show.js), and on a website the
+// file of a companion that has some (web/parts.mjs). The website's script goes without.
 //
 //   playsFor(design)    what plays.js has for the engine, or null for a design without animations of its own
 //   pictureFor(look)    what play-pictures.js has for it, or null for a look that is none of their pictures

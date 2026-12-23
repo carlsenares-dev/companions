@@ -15,6 +15,10 @@ import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 const COLORS = { B: '#3db4f5', D: '#1f78c2', K: '#1b2a40', W: '#ffffff', P: '#ff8fb0', G: '#4caf50', L: '#8b5a2b' };
+// A source without the names of its colors: those are given by chance, so two that were painted alike have others.
+export const unnamed = ({ names, ...source }) => source;
+// make(n), made once for each n and then the same one: what is painted a second time is something new, with another name.
+export const once = make => { const all = new Map(); return n => all.get(n) ?? all.set(n, make(n)).get(n); };
 export const marked = (...boxes) => ({ how: 'painted', boxes });
 export const NONE = { how: 'none' };
 
