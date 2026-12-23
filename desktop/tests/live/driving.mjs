@@ -1,6 +1,9 @@
 // The running app as a test drives it: a command goes in, and the debug log says what came of it. For the live test's
 // checks (checks.mjs) and for the measurement beside them (answering.mjs).
 
+// What a check throws when what it needs doesn't come about on this computer: that says nothing about the app.
+export class NotTested extends Error {}
+
 // clock: { now(), sleep(ms) }; running(): the app that runs now (app.mjs startApp()); answered(at): told the place in
 // the log of each answer that `ask` got.
 export function driving({ clock: { now, sleep }, running, answered = () => {} }) {
