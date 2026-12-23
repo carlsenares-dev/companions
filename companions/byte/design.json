@@ -2,24 +2,19 @@
   "id": "byte",
   "name": "Byte",
   "group": "Originals",
-  "about": "Byte, eight Bits stuck together: Bit's chunky big sibling, its body eight Bit-like cells that light on and off like a binary counter. It scoots along in squishy springs like Bit, a little heavier; for far trips it pops apart into eight little Bits that hop over one after another, bit by bit, and build it up again over there, and from high up it comes down in a cascade of bits that stack up again below. It counts up in binary until it overflows, shifts its bits left and right in a wiggle, says hi in binary, and now and then a cell pops out and hops back. Pests get a block dropped on them, a bit shifted out at them or a stream of ones and zeros. It sleeps powered down, its cells going dark one by one until one breathes softly. With Bit on screen, Bit hops on as its ninth bit and gets bumped off: overflow! Its own outfits: Chocolate bar, Ice cubes, Paint box and Waffle.",
+  "about": "Byte, eight Bits stuck together: Bit's long, low sibling, its body eight Bit-like cells that light on and off like a binary counter. It scoots along in squishy springs like Bit, a little heavier; for far trips it pops apart into eight little Bits that hop over one after another, bit by bit, and build it up again over there, and from high up it comes down in a cascade of bits that stack up again below. It counts up in binary until it overflows, shifts its bits left and right in a wiggle, says hi in binary, and now and then a cell pops out and hops back. Pests get a block dropped on them, a bit shifted out at them or a stream of ones and zeros. It sleeps powered down, its cells going dark one by one until one breathes softly. With Bit on screen, Bit hops on as its ninth bit and gets bumped off: overflow! Its own outfits: Chocolate bar, Ice cubes, Paint box and Waffle.",
   "body": {
     "kind": "art",
     "art": [
-      "..LLLLDLLLLLLDLLLLLLDLLLLL..",
-      ".H7777DLH6666DLH5555DLH4444.",
-      "L77777DL66666DL55555DL44444D",
-      "L77777DL66666DL55555DL44444D",
-      "L77777DL66666DL55555DL44444D",
-      "L77777DL66666DL55555DL44444D",
-      "DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-      "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-      "LH3333DLH2222DLH1111DLH0000D",
-      "L33333DL22222DL11111DL00000D",
-      "L33333DL22222DL11111DL00000D",
-      "L33333DL22222DL11111DL00000D",
-      ".33333DL22222DL11111DL00000.",
-      "..dddddddddddddddddddddddd.."
+      ".HLL.HLLL.HLLL.HLL.",
+      "L777DL666DL555DL444",
+      "L777DL666DL555DL444",
+      "7777D6666D5555D4444",
+      ".DDDDDDDDDDDDDDDDD.",
+      "LLLLDpLLmmmLLpDLLLL",
+      "L333DL222DL111DL000",
+      "L333DL222DL111DL000",
+      ".ddd.dddd.dddd.ddd."
     ],
     "palette": {
       "H": "#EAF9FF",
@@ -48,19 +43,19 @@
       "style": "bead",
       "at": [
         [
-          10,
-          3
+          6,
+          2
         ],
         [
-          16,
-          3
+          11,
+          2
         ]
       ],
       "color": "#1B2A40"
     },
     "arms": {
       "style": "none",
-      "row": 8
+      "row": 5
     },
     "legs": {
       "style": "none",
@@ -69,134 +64,116 @@
     "head": {
       "cols": [
         1,
-        26
+        17
       ],
       "top": 0
     },
     "variants": {
       "popped": {
         "art": [
-          "..LLLLDLLLLLLDLLLLLLD.......",
-          ".H7777DLH6666DLH5555D.......",
-          "L77777DL66666DL55555D.......",
-          "L77777DL66666DL55555D.......",
-          "L77777DL66666DL55555D.......",
-          "L77777DL66666DL55555D.......",
-          "DDDDDDDDDDDDDDDDDDDDD.......",
-          "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-          "LH3333DLH2222DLH1111DLH0000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          ".33333DL22222DL11111DL00000.",
-          "..dddddddddddddddddddddddd.."
+          ".HLL.HLLL.HLLL.....",
+          "L777DL666DL555D....",
+          "L777DL666DL555D....",
+          "7777D6666D5555D....",
+          ".DDDDDDDDDDDDDD....",
+          "LLLLDpLLmmmLLpDLLLL",
+          "L333DL222DL111DL000",
+          "L333DL222DL111DL000",
+          ".ddd.dddd.dddd.ddd."
         ]
       },
       "popleft": {
         "art": [
-          ".......LLLLLLDLLLLLLDLLLLL..",
-          ".......LH6666DLH5555DLH4444.",
-          ".......L66666DL55555DL44444D",
-          ".......L66666DL55555DL44444D",
-          ".......L66666DL55555DL44444D",
-          ".......L66666DL55555DL44444D",
-          ".......DDDDDDDDDDDDDDDDDDDDD",
-          "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-          "LH3333DLH2222DLH1111DLH0000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          ".33333DL22222DL11111DL00000.",
-          "..dddddddddddddddddddddddd.."
+          ".....HLLL.HLLL.HLL.",
+          ".....L666DL555DL444",
+          ".....L666DL555DL444",
+          ".....6666D5555D4444",
+          ".....DDDDDDDDDDDDD.",
+          "LLLLDpLLmmmLLpDLLLL",
+          "L333DL222DL111DL000",
+          "L333DL222DL111DL000",
+          ".ddd.dddd.dddd.ddd."
         ]
       }
     },
     "side": {
       "art": [
-        "..LLLLDLLLLLLDLLLLLLDLLLLL..",
-        ".H7777DLH6666DLH5555DLH4444.",
-        "L77777DL66666DL55555DL44444D",
-        "L77777DL66666DL55555DL44444D",
-        "L77777DL66666DL55555DL44444D",
-        "L77777DL66666DL55555DL44444D",
-        "DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-        "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-        "LH3333DLH2222DLH1111DLH0000D",
-        "L33333DL22222DL11111DL00000D",
-        "L33333DL22222DL11111DL00000D",
-        "L33333DL22222DL11111DL00000D",
-        ".33333DL22222DL11111DL00000.",
-        "..dddddddddddddddddddddddd.."
+        ".HLL.HLLL.HLLL.HLL.",
+        "L777DL666DL555DL444",
+        "L777DL666DL555DL444",
+        "7777D6666D5555D4444",
+        ".DDDDDDDDDDDDDDDDD.",
+        "LLLLDLLpLmmmLLLpLLL",
+        "L333DL222DL111DL000",
+        "L333DL222DL111DL000",
+        ".ddd.dddd.dddd.ddd."
       ],
       "variants": {
         "popped": {
           "art": [
-            "..LLLLDLLLLLLDLLLLLLD.......",
-            ".H7777DLH6666DLH5555D.......",
-            "L77777DL66666DL55555D.......",
-            "L77777DL66666DL55555D.......",
-            "L77777DL66666DL55555D.......",
-            "L77777DL66666DL55555D.......",
-            "DDDDDDDDDDDDDDDDDDDDD.......",
-            "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-            "LH3333DLH2222DLH1111DLH0000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            ".33333DL22222DL11111DL00000.",
-            "..dddddddddddddddddddddddd.."
+            ".HLL.HLLL.HLLL.....",
+            "L777DL666DL555D....",
+            "L777DL666DL555D....",
+            "7777D6666D5555D....",
+            ".DDDDDDDDDDDDDD....",
+            "LLLLDLLpLmmmLLLpLLL",
+            "L333DL222DL111DL000",
+            "L333DL222DL111DL000",
+            ".ddd.dddd.dddd.ddd."
           ]
         },
         "popleft": {
           "art": [
-            ".......LLLLLLDLLLLLLDLLLLL..",
-            ".......LH6666DLH5555DLH4444.",
-            ".......L66666DL55555DL44444D",
-            ".......L66666DL55555DL44444D",
-            ".......L66666DL55555DL44444D",
-            ".......L66666DL55555DL44444D",
-            ".......DDDDDDDDDDDDDDDDDDDDD",
-            "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-            "LH3333DLH2222DLH1111DLH0000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            ".33333DL22222DL11111DL00000.",
-            "..dddddddddddddddddddddddd.."
+            ".....HLLL.HLLL.HLL.",
+            ".....L666DL555DL444",
+            ".....L666DL555DL444",
+            ".....6666D5555D4444",
+            ".....DDDDDDDDDDDDD.",
+            "LLLLDLLpLmmmLLLpLLL",
+            "L333DL222DL111DL000",
+            "L333DL222DL111DL000",
+            ".ddd.dddd.dddd.ddd."
           ]
         }
       },
       "eyes": [
         [
-          13,
-          3
+          8,
+          2
         ],
         [
-          19,
-          3
+          13,
+          2
         ]
       ],
       "head": {
         "cols": [
           1,
-          26
+          17
         ],
         "top": 0
       },
       "back": {
         "col": 0,
         "rows": [
-          2,
-          12
+          1,
+          7
         ]
       },
       "mouths": [
         [
-          17,
-          7
+          10,
+          5
         ]
       ]
-    }
+    },
+    "fit": "careful",
+    "mouths": [
+      [
+        9,
+        5
+      ]
+    ]
   },
   "outfits": [
     "head"
@@ -272,111 +249,81 @@
       "label": "Chocolate bar",
       "body": {
         "art": [
-          "..GFfFFFLLLLLDLLLLLLDLLLLL..",
-          ".GFFfFGfH6666DLH5555DLH4444.",
-          "FFfGFFff66666DL55555DL44444D",
-          "GFFFfGFF66666DL55555DL44444D",
-          "FfGFFfFf66666DL55555DL44444D",
-          "FFfFGFff66666DL55555DL44444D",
-          "fFFfFFGFDDDDDDDDDDDDDDDDDDDD",
-          "FfGFfFFfLpLLLmmLLLpLDLLLLLLD",
-          "fGFFfFGfH2222DLH1111DLH0000D",
-          "FFfGFFfF22222DL11111DL00000D",
-          "GFFFfGFf22222DL11111DL00000D",
-          "FfGFFfFf22222DL11111DL00000D",
-          ".FfFGFfF22222DL11111DL00000.",
-          "..FfFFGfdddddddddddddddddd.."
+          ".GFf.HLLL.HLLL.HLL.",
+          "GFfFfL666DL555DL444",
+          "FfGFFf666DL555DL444",
+          "fFFGf6666D5555D4444",
+          ".GFfFfDDDDDDDDDDDD.",
+          "FfFGfpLLmmmLLpDLLLL",
+          "GFfFFf222DL111DL000",
+          "FGFfFL222DL111DL000",
+          ".fFG.dddd.dddd.ddd."
         ],
         "variants": {
           "popped": {
             "art": [
-              "..GFfFFFLLLLLDLLLLLLD.......",
-              ".GFFfFGfH6666DLH5555D.......",
-              "FFfGFFff66666DL55555D.......",
-              "GFFFfGFF66666DL55555D.......",
-              "FfGFFfFf66666DL55555D.......",
-              "FFfFGFff66666DL55555D.......",
-              "fFFfFFGFDDDDDDDDDDDDD.......",
-              "FfGFfFFfLpLLLmmLLLpLDLLLLLLD",
-              "fGFFfFGfH2222DLH1111DLH0000D",
-              "FFfGFFfF22222DL11111DL00000D",
-              "GFFFfGFf22222DL11111DL00000D",
-              "FfGFFfFf22222DL11111DL00000D",
-              ".FfFGFfF22222DL11111DL00000.",
-              "..FfFFGfdddddddddddddddddd.."
+              ".GFf.HLLL.HLLL.....",
+              "GFfFfL666DL555D....",
+              "FfGFFf666DL555D....",
+              "fFFGf6666D5555D....",
+              ".GFfFfDDDDDDDDD....",
+              "FfFGfpLLmmmLLpDLLLL",
+              "GFfFFf222DL111DL000",
+              "FGFfFL222DL111DL000",
+              ".fFG.dddd.dddd.ddd."
             ]
           },
           "popleft": {
             "art": [
-              ".......FLLLLLDLLLLLLDLLLLL..",
-              ".......fH6666DLH5555DLH4444.",
-              ".......f66666DL55555DL44444D",
-              ".......F66666DL55555DL44444D",
-              ".......f66666DL55555DL44444D",
-              ".......f66666DL55555DL44444D",
-              ".......FDDDDDDDDDDDDDDDDDDDD",
-              "FfGFfFFfLpLLLmmLLLpLDLLLLLLD",
-              "fGFFfFGfH2222DLH1111DLH0000D",
-              "FFfGFFfF22222DL11111DL00000D",
-              "GFFFfGFf22222DL11111DL00000D",
-              "FfGFFfFf22222DL11111DL00000D",
-              ".FfFGFfF22222DL11111DL00000.",
-              "..FfFFGfdddddddddddddddddd.."
+              ".....HLLL.HLLL.HLL.",
+              ".....L666DL555DL444",
+              ".....f666DL555DL444",
+              ".....6666D5555D4444",
+              ".....fDDDDDDDDDDDD.",
+              "FfFGfpLLmmmLLpDLLLL",
+              "GFfFFf222DL111DL000",
+              "FGFfFL222DL111DL000",
+              ".fFG.dddd.dddd.ddd."
             ]
           }
         },
         "side": {
           "art": [
-            "..GFfFFFLLLLLDLLLLLLDLLLLL..",
-            ".GFFfFGfH6666DLH5555DLH4444.",
-            "FFfGFFff66666DL55555DL44444D",
-            "GFFFfGFF66666DL55555DL44444D",
-            "FfGFFfFf66666DL55555DL44444D",
-            "FFfFGFff66666DL55555DL44444D",
-            "fFFfFFGFDDDDDDDDDDDDDDDDDDDD",
-            "FfGFfFFfLLLLpDLLmmLLDpLLLLLD",
-            "fGFFfFGfH2222DLH1111DLH0000D",
-            "FFfGFFfF22222DL11111DL00000D",
-            "GFFFfGFf22222DL11111DL00000D",
-            "FfGFFfFf22222DL11111DL00000D",
-            ".FfFGFfF22222DL11111DL00000.",
-            "..FfFFGfdddddddddddddddddd.."
+            ".GFf.HLLL.HLLL.HLL.",
+            "GFfFfL666DL555DL444",
+            "FfGFFf666DL555DL444",
+            "fFFGf6666D5555D4444",
+            ".GFfFfDDDDDDDDDDDD.",
+            "FfFGfLLpLmmmLLLpLLL",
+            "GFfFFf222DL111DL000",
+            "FGFfFL222DL111DL000",
+            ".fFG.dddd.dddd.ddd."
           ],
           "variants": {
             "popped": {
               "art": [
-                "..GFfFFFLLLLLDLLLLLLD.......",
-                ".GFFfFGfH6666DLH5555D.......",
-                "FFfGFFff66666DL55555D.......",
-                "GFFFfGFF66666DL55555D.......",
-                "FfGFFfFf66666DL55555D.......",
-                "FFfFGFff66666DL55555D.......",
-                "fFFfFFGFDDDDDDDDDDDDD.......",
-                "FfGFfFFfLLLLpDLLmmLLDpLLLLLD",
-                "fGFFfFGfH2222DLH1111DLH0000D",
-                "FFfGFFfF22222DL11111DL00000D",
-                "GFFFfGFf22222DL11111DL00000D",
-                "FfGFFfFf22222DL11111DL00000D",
-                ".FfFGFfF22222DL11111DL00000.",
-                "..FfFFGfdddddddddddddddddd.."
+                ".GFf.HLLL.HLLL.....",
+                "GFfFfL666DL555D....",
+                "FfGFFf666DL555D....",
+                "fFFGf6666D5555D....",
+                ".GFfFfDDDDDDDDD....",
+                "FfFGfLLpLmmmLLLpLLL",
+                "GFfFFf222DL111DL000",
+                "FGFfFL222DL111DL000",
+                ".fFG.dddd.dddd.ddd."
               ]
             },
             "popleft": {
               "art": [
-                ".......FLLLLLDLLLLLLDLLLLL..",
-                ".......fH6666DLH5555DLH4444.",
-                ".......f66666DL55555DL44444D",
-                ".......F66666DL55555DL44444D",
-                ".......f66666DL55555DL44444D",
-                ".......f66666DL55555DL44444D",
-                ".......FDDDDDDDDDDDDDDDDDDDD",
-                "FfGFfFFfLLLLpDLLmmLLDpLLLLLD",
-                "fGFFfFGfH2222DLH1111DLH0000D",
-                "FFfGFFfF22222DL11111DL00000D",
-                "GFFFfGFf22222DL11111DL00000D",
-                "FfGFFfFf22222DL11111DL00000D",
-                ".FfFGFfF22222DL11111DL00000.",
-                "..FfFFGfdddddddddddddddddd.."
+                ".....HLLL.HLLL.HLL.",
+                ".....L666DL555DL444",
+                ".....f666DL555DL444",
+                ".....6666D5555D4444",
+                ".....fDDDDDDDDDDDD.",
+                "FfFGfLLpLmmmLLLpLLL",
+                "GFfFFf222DL111DL000",
+                "FGFfFL222DL111DL000",
+                ".fFG.dddd.dddd.ddd."
               ]
             }
           }
@@ -462,111 +409,81 @@
       "label": "Waffle",
       "body": {
         "art": [
-          "..LLLyDLLyLuuuuuLLLyDLLyLL..",
-          ".H777yDLHy6UuuuU555yDLHy444.",
-          "L7777yDL66666DL5555yDL44444D",
-          "L77777DL66666DL5555yDL44444D",
-          "L77777DL66666DL55555DL44444D",
-          "L77777DL66666DL55555DL44444D",
-          "DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-          "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-          "LH3333DLH2222DLH1111DLH0000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          "L33333DL22222DL11111DL00000D",
-          ".33333DL22222DL11111DL00000.",
-          "..dddddddddddddddddddddddd.."
+          ".HyL.HLuuuuuLL.HyL.",
+          "L7y7DL6UuuuU55DLy44",
+          "L7y7DL6y6DL55yDL4y4",
+          "7777D66y6D5555D4444",
+          ".DDDDDDDDDDDDDDDDD.",
+          "LLLLDpLLmmmLLpDLLLL",
+          "L333DL222DL111DL000",
+          "L333DL222DL111DL000",
+          ".ddd.dddd.dddd.ddd."
         ],
         "variants": {
           "popped": {
             "art": [
-              "..LLLyDLLyLuuuuuLLLyD.......",
-              ".H777yDLHy6UuuuU555yD.......",
-              "L7777yDL66666DL5555yD.......",
-              "L77777DL66666DL5555yD.......",
-              "L77777DL66666DL55555D.......",
-              "L77777DL66666DL55555D.......",
-              "DDDDDDDDDDDDDDDDDDDDD.......",
-              "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-              "LH3333DLH2222DLH1111DLH0000D",
-              "L33333DL22222DL11111DL00000D",
-              "L33333DL22222DL11111DL00000D",
-              "L33333DL22222DL11111DL00000D",
-              ".33333DL22222DL11111DL00000.",
-              "..dddddddddddddddddddddddd.."
+              ".HyL.HLuuuuuLL.....",
+              "L7y7DL6UuuuU55D....",
+              "L7y7DL6y6DL55yD....",
+              "7777D66y6D5555D....",
+              ".DDDDDDDDDDDDDD....",
+              "LLLLDpLLmmmLLpDLLLL",
+              "L333DL222DL111DL000",
+              "L333DL222DL111DL000",
+              ".ddd.dddd.dddd.ddd."
             ]
           },
           "popleft": {
             "art": [
-              ".......LLyLuuuuuLLLyDLLyLL..",
-              ".......LHy6UuuuU555yDLHy444.",
-              ".......L66666DL5555yDL44444D",
-              ".......L66666DL5555yDL44444D",
-              ".......L66666DL55555DL44444D",
-              ".......L66666DL55555DL44444D",
-              ".......DDDDDDDDDDDDDDDDDDDDD",
-              "LLLLLLDLLpLLLmmLLLpLDLLLLLLD",
-              "LH3333DLH2222DLH1111DLH0000D",
-              "L33333DL22222DL11111DL00000D",
-              "L33333DL22222DL11111DL00000D",
-              "L33333DL22222DL11111DL00000D",
-              ".33333DL22222DL11111DL00000.",
-              "..dddddddddddddddddddddddd.."
+              ".....HLuuuuuLL.HyL.",
+              ".....L6UuuuU55DLy44",
+              ".....L6y6DL55yDL4y4",
+              ".....66y6D5555D4444",
+              ".....DDDDDDDDDDDDD.",
+              "LLLLDpLLmmmLLpDLLLL",
+              "L333DL222DL111DL000",
+              "L333DL222DL111DL000",
+              ".ddd.dddd.dddd.ddd."
             ]
           }
         },
         "side": {
           "art": [
-            "..LLLyDLLyLuuuuuLLLyDLLyLL..",
-            ".H777yDLHy6UuuuU555yDLHy444.",
-            "L7777yDL66666DL5555yDL44444D",
-            "L77777DL66666DL5555yDL44444D",
-            "L77777DL66666DL55555DL44444D",
-            "L77777DL66666DL55555DL44444D",
-            "DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-            "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-            "LH3333DLH2222DLH1111DLH0000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            "L33333DL22222DL11111DL00000D",
-            ".33333DL22222DL11111DL00000.",
-            "..dddddddddddddddddddddddd.."
+            ".HyL.HLuuuuuLL.HyL.",
+            "L7y7DL6UuuuU55DLy44",
+            "L7y7DL6y6DL55yDL4y4",
+            "7777D66y6D5555D4444",
+            ".DDDDDDDDDDDDDDDDD.",
+            "LLLLDLLpLmmmLLLpLLL",
+            "L333DL222DL111DL000",
+            "L333DL222DL111DL000",
+            ".ddd.dddd.dddd.ddd."
           ],
           "variants": {
             "popped": {
               "art": [
-                "..LLLyDLLyLuuuuuLLLyD.......",
-                ".H777yDLHy6UuuuU555yD.......",
-                "L7777yDL66666DL5555yD.......",
-                "L77777DL66666DL5555yD.......",
-                "L77777DL66666DL55555D.......",
-                "L77777DL66666DL55555D.......",
-                "DDDDDDDDDDDDDDDDDDDDD.......",
-                "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-                "LH3333DLH2222DLH1111DLH0000D",
-                "L33333DL22222DL11111DL00000D",
-                "L33333DL22222DL11111DL00000D",
-                "L33333DL22222DL11111DL00000D",
-                ".33333DL22222DL11111DL00000.",
-                "..dddddddddddddddddddddddd.."
+                ".HyL.HLuuuuuLL.....",
+                "L7y7DL6UuuuU55D....",
+                "L7y7DL6y6DL55yD....",
+                "7777D66y6D5555D....",
+                ".DDDDDDDDDDDDDD....",
+                "LLLLDLLpLmmmLLLpLLL",
+                "L333DL222DL111DL000",
+                "L333DL222DL111DL000",
+                ".ddd.dddd.dddd.ddd."
               ]
             },
             "popleft": {
               "art": [
-                ".......LLyLuuuuuLLLyDLLyLL..",
-                ".......LHy6UuuuU555yDLHy444.",
-                ".......L66666DL5555yDL44444D",
-                ".......L66666DL5555yDL44444D",
-                ".......L66666DL55555DL44444D",
-                ".......L66666DL55555DL44444D",
-                ".......DDDDDDDDDDDDDDDDDDDDD",
-                "LLLLLLDLLLLLpDLLmmLLDpLLLLLD",
-                "LH3333DLH2222DLH1111DLH0000D",
-                "L33333DL22222DL11111DL00000D",
-                "L33333DL22222DL11111DL00000D",
-                "L33333DL22222DL11111DL00000D",
-                ".33333DL22222DL11111DL00000.",
-                "..dddddddddddddddddddddddd.."
+                ".....HLuuuuuLL.HyL.",
+                ".....L6UuuuU55DLy44",
+                ".....L6y6DL55yDL4y4",
+                ".....66y6D5555D4444",
+                ".....DDDDDDDDDDDDD.",
+                "LLLLDLLpLmmmLLLpLLL",
+                "L333DL222DL111DL000",
+                "L333DL222DL111DL000",
+                ".ddd.dddd.dddd.ddd."
               ]
             }
           }

@@ -31,7 +31,7 @@ export default {
   label: 'Catches pests with a loop of tape',
   range: 'far',
   async attack(g, mite) {
-    const me = g.me, p = me.pose, s = me.s, side = Math.sign(mite.x - me.x) || 1, arm = side > 0 ? 'R' : 'L', hand = side > 0 ? 'armR' : 'armL';
+    const me = g.me, p = me.pose, s = me.s, half = me.shapes.normal.bw / 2, high = me.shapes.normal.bh + me.shapes.normal.leg, side = Math.sign(mite.x - me.x) || 1, arm = side > 0 ? 'R' : 'L', hand = side > 0 ? 'armR' : 'armL';
     const reels = runReels(g, side * 6);
     let rope = null;
     try {
@@ -41,7 +41,7 @@ export default {
       // Round and round over its head.
       await animate(mite.foe ? 620 : 950, g, t => {
         const a = t * 5 * Math.PI;
-        Object.assign(rope, { x: me.x + (side * 3 + Math.cos(a) * 5) * s, y: me.y - me.jump - (24 + Math.sin(a)) * s, rx: lerp(1, 5, Math.min(1, t * 2)), ry: 1.6 });
+        Object.assign(rope, { x: me.x + (side * 3 + Math.cos(a) * 5) * s, y: me.y - me.jump - (high + 7 + Math.sin(a)) * s, rx: lerp(1, 5, Math.min(1, t * 2)), ry: 1.6 });
         me.rot = -side * 0.05 * Math.sin(a);
       });
       me.rot = 0;
@@ -62,7 +62,7 @@ export default {
       // The reels wind it in, heels against the pull.
       p.legs = 'spread';
       reels.rate = -side * 28;
-      const from = mite.x, ground = mite.y, to = me.x + side * (13 + wide) * s, far = Math.abs(from - me.x) > Math.abs(to - me.x);
+      const from = mite.x, ground = mite.y, to = me.x + side * (half + 2 + wide) * s, far = Math.abs(from - me.x) > Math.abs(to - me.x);
       await animate(far ? clamp(Math.abs(from - to) / s * 14, 260, 700) : 160, g, t => {
         mite.x = far ? lerp(from, to, easeInOut(t)) : from;
         mite.y = ground - Math.abs(Math.sin(t * 9)) * 1.2 * s;
@@ -75,7 +75,7 @@ export default {
       reels.rate = -side * 36;
       await animate(300, g, t => {
         mite.face = Math.floor(t * 10) % 2 ? 1 : -1;
-        Object.assign(rope, { rx: wide * (1 - easeOut(t)) + 0.5, turns: t < 0.5 ? 2 : 1, x: lerp(mite.x, me.x + side * 10 * s, t) });
+        Object.assign(rope, { rx: wide * (1 - easeOut(t)) + 0.5, turns: t < 0.5 ? 2 : 1, x: lerp(mite.x, me.x + side * (half - 1) * s, t) });
       });
       props.delete(rope); rope = null;
       p.legs = 'stand';

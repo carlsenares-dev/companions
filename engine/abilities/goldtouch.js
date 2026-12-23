@@ -11,7 +11,7 @@ import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
 import { gilded, glints, ting, statueOf, GOLD } from './gilded.js';
 
-const CLOSE = 12;                // how close a pest comes up to him (his pixels)
+const CLOSE = 10;                // how close a pest comes up to him (his pixels)
 const HOLD = 1000;               // ms the other stays gold and still in a duel
 const FLAKES = [GOLD[2], GOLD[3], GOLD[4], GOLD[1]];
 
@@ -30,7 +30,7 @@ function shakeOff(x, y, h, s) {
 export async function pocket(g, statue, dir) {
   const me = g.me, s = me.s, p = me.pose;
   statue.ledge = null;                                      // (off the ground: it goes with his hand)
-  const inHand = () => { const h = handPoint(me, 'R'); return { x: h.x, y: h.y - 0.5 * s }; };
+  const inHand = () => { const h = handPoint(me, 'R'); return { x: h.x + dir * 3 * s, y: h.y - 0.5 * s }; };   // (held clear of his face)
   p.armR = 'down';
   pulse(me, 'sideSquash');
   await wait(180, g);
