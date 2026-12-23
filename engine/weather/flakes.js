@@ -14,7 +14,7 @@ export function createFlakes(kind, S, W, H) {
   const sparks = Math.round(n * sparkles), crossed = Math.round(n * crosses), away = Math.round(n * far);
   return { kind, S, W, H, n, dots: away, crosses: n - sparks - crossed, sparkles: n - sparks,
     x: new Float32Array(n), at: new Float32Array(n), y: new Float32Array(n), speed: new Float32Array(n), swing: new Float32Array(n), state: new Uint8Array(n),
-    on: false, wind: 0, alpha: 0, fadeAt: Infinity, fades: 1, falling: 0, seen: 0 };      // (falling: how many are in the air; seen: how many of them can be seen now; at: in which column of the page's pixels each is drawn)
+    on: false, wind: 0, share: 1, alpha: 0, fadeAt: Infinity, fades: 1, falling: 0, seen: 0 };      // (share: how strongly all of them are drawn, a part of 1; falling: how many are in the air; seen: how many of them can be seen now; at: in which column of the page's pixels each is drawn)
 }
 
 // It begins to snow. `whole`: all over the page at once (they appear softly), otherwise they come in from the top. Those still in the air fall on.
@@ -44,10 +44,10 @@ export function stopFlakes(flakes, now, after, fades) {
 // All gone at once.
 export function endFlakes(flakes) { flakes.on = false; flakes.alpha = flakes.falling = flakes.seen = 0; flakes.state.fill(OUT); }
 
-// `dt` ms further. `windows` is the world's windowList(), `sky` where its screen begins (ceiling()): what is above that isn't seen.
-export function stepFlakes(flakes, field, windows, dt, now, sky = 0) {
+// `dt` ms further. `windows` is the world's windowList(), `sky` where its screen begins (ceiling()): what is above that isn't seen. `blows`: what a gust adds to the wind just now.
+export function stepFlakes(flakes, field, windows, dt, now, sky = 0, blows = 0) {
   if (!flakes.on && !flakes.falling) return;
-  const { kind: { flakes: { sway, swing: rhythm, veil, comes } }, S, H, n, dots, x, at, y, speed, swing, state, wind, on } = flakes, seconds = dt / 1000;
+  const { kind: { flakes: { sway, swing: rhythm, veil, comes } }, S, H, n, dots, x, at, y, speed, swing, state, on } = flakes, wind = flakes.wind + blows, seconds = dt / 1000;
   if (now < flakes.fadeAt) flakes.alpha = Math.min(1, flakes.alpha + dt / comes);
   else if ((flakes.alpha -= Math.min(dt, now - flakes.fadeAt) / flakes.fades) <= 0) { endFlakes(flakes); return; }
   const floor = field.heaps.get('floor'), last = field.landY.length - 1;
@@ -98,7 +98,7 @@ function top({ x0, y, strip }, x, S) {
 // Far ones are half a unit and faint, near ones a whole unit, or a cross three halves wide, or a twinkling sparkle. Each has a faint bluish
 // shadow to the right and below: on a light wallpaper that is what shows it.
 export function drawFlakes(flakes, now) {
-  const { S, n, dots, crosses, sparkles, at, y, state, alpha, kind: { colors, flakes: { faint, shadow, twinkles } } } = flakes, { ctx } = env;
+  const { S, n, dots, crosses, sparkles, at, y, state, kind: { colors, flakes: { faint, shadow, twinkles } } } = flakes, { ctx } = env, alpha = flakes.alpha * flakes.share;
   const half = Math.max(1, Math.round(S / 2)), off = Math.max(1, Math.round(S / 4));
   // Those from `from` up to `to`, `by` further to the right and down.
   const each = (from, to, by, shape) => { for (let i = from; i < to; i++) if (state[i] === SEEN) shape(ctx, at[i] + by, Math.round(y[i]) + by, half, S, i); };

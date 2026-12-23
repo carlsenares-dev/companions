@@ -94,6 +94,17 @@ function put(ctx, { strip: { canvas }, x0, y, max, goneAt }, S, from, to, row) {
   if (goneAt == null) ctx.drawImage(canvas, from, max, to - from, 1, x, bottom - line, (to - from) * S, line);
 }
 
+// The snow again between two places on the page, over what stands in it there.
+export function drawOver({ S }, heap, x1, x2) {
+  if (!heap.strip || heap.strip.bare) return;
+  const from = Math.max(0, Math.floor((x1 - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((x2 - heap.x0) / S)), { ctx } = env;
+  if (to <= from) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  put(ctx, heap, S, from, to, 0);
+  ctx.restore();
+}
+
 // Now and then a grain of it catches the light. Which one, and how far it is with that, the time says: nothing is drawn for its sake.
 function glint(ctx, heap, S, now, { glints: { every, chance }, colors }) {
   const turn = Math.floor(now / every), c = Math.floor(hash(heap.seed, turn, 2) * heap.n), tall = heap.strip.tall[c];
@@ -104,19 +115,22 @@ function glint(ctx, heap, S, now, { glints: { every, chance }, colors }) {
   if (big) ctx.fillRect(x - S, y, 3 * S, S);
 }
 
-// Whoever stands in the snow has its lowest row in front of the feet. (Only there: somebody flying past isn't crossed by a white line.)
-export function drawFeetRow(field, cast) {
+// Whoever stands in the snow has its lowest row in front of the feet, and one that is in it deeper as many rows as deep(me) says, as far as so many are drawn there.
+// (Only there: somebody flying past isn't crossed by a white line.)
+export function drawFeetRow(field, cast, deep = () => 1) {
   const { ctx } = env;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   for (const heap of field.heaps.values()) if (heap.strip && !heap.strip.bare) for (const me of cast) {
-    feet(ctx, heap, field.S, me);
-    for (const baby of me.babies ?? []) feet(ctx, heap, field.S, baby.c);
+    feet(ctx, heap, field.S, me, deep(me));
+    for (const baby of me.babies ?? []) feet(ctx, heap, field.S, baby.c, 1);
   }
   ctx.restore();
 }
-function feet(ctx, heap, S, { y, bbox }) {
+function feet(ctx, heap, S, { y, rot, bbox }, rows) {
   if (!bbox || Math.abs(y - heap.y) >= 1) return;
-  const from = Math.max(0, Math.floor((bbox.l - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((bbox.r - heap.x0) / S));
-  if (to > from) put(ctx, heap, S, from, to, heap.max - 1);
+  // (Its box is that of its drawing before it is turned: head first in the snow it is as wide as it is high.)
+  const more = rows > 1 && rot ? Math.max(0, (bbox.b - bbox.t) - (bbox.r - bbox.l)) / 2 * Math.abs(Math.sin(rot)) : 0;
+  const from = Math.max(0, Math.floor((bbox.l - more - heap.x0) / S)), to = Math.min(heap.n, Math.ceil((bbox.r + more - heap.x0) / S));
+  if (to > from) put(ctx, heap, S, from, to, heap.max - Math.min(heap.max, rows));
 }

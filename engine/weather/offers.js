@@ -26,7 +26,8 @@ import { standsInIt } from './moves.js';
 const OUT = 300, DOWN = 260;                             // how long it takes to hold it out, and to put it down (ms)
 
 // `ball`: ball.js. idle(): how long nobody has touched the computer, resting(): how long the person hasn't worked. hint(): whether "Throw it!" may be said.
-export function createOffers({ kind, ball, cast, idle, resting = () => Infinity, hint }) {
+// inTheWay(heap, x1, x2): whether a snowman stands between there, or is being built.
+export function createOffers({ kind, ball, cast, idle, resting = () => Infinity, hint, inTheWay = () => false }) {
   const own = kind.offers, size = kind.ball.size, there = kind.noticing.there;
   let frame = 0, at = 0, field = null, snowfall = null;
   const asked = new WeakMap();                           // a companion -> the frame in which it last asked whether there is something: it rests
@@ -110,7 +111,8 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
         if (!heap.show[c] || heap.h[c] < own.deep) { n = sum = 0; continue; }
         n++; sum += heap.h[c];
         if (n > own.columns) { n--; sum -= heap.h[c - own.columns]; }
-        if (n === own.columns && sum > most) { most = sum; best = { heap, x: heap.x0 + (c + 1 - own.columns / 2) * field.S }; }
+        const x = heap.x0 + (c + 1 - own.columns / 2) * field.S, half = (own.columns / 2 + kind.ball.along) * field.S;
+        if (n === own.columns && sum > most && !inTheWay(heap, x - half, x + half)) { most = sum; best = { heap, x }; }
       }
     }
     return best;

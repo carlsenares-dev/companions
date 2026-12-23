@@ -88,10 +88,10 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
       }
     },
   };
-  // Throws what is in the hand at somebody: lets it go so far beside them (`from`; below 0: on their left) and so high that it comes down on their head, if it hasn't
+  // Throws what is in the hand at somebody (or at { x, bbox }: a snowman): lets it go so far beside them (`from`; below 0: on their left) and so high that it comes down on their head, if it hasn't
   // met them before (`falls`: how far on its way, pixels). The mouse stays there. `r`: makes it so large; `every`: for the frames from the swing on.
   desk.throwsAt = async (id, { from = -440, falls = 140, r = null, every = desk.every } = {}) => {
-    const { throws, gravity, size } = SNOW_WEATHER.ball, { x, bbox } = desk.me(id), { S } = env, high = bbox.t - (r ?? size) * S / 2 - falls;
+    const { throws, gravity, size } = SNOW_WEATHER.ball, { x, bbox } = typeof id === 'string' ? desk.me(id) : id, { S } = env, high = bbox.t - (r ?? size) * S / 2 - falls;
     const went = -from / Math.sqrt(2 * falls / (gravity * S)) * throws.over / 1000, start = x + from - went, up = Math.min(high, 180);
     await desk.mouse.moves([{ x: desk.mouse.at.x, y: up, ms: 160 }, { x: start, y: up, ms: 400 }, { x: start, y: high, ms: 240 }]);
     await desk.play(160);

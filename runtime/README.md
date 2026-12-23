@@ -902,7 +902,7 @@ from the engine, as an ability does. What it returns is called in this order:
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
   on. Switched off and on again between two steps, either of them, it hears of both, in this order.
 - `step(now)`: once in each frame, when the world was read and nobody has moved yet. `now` is the runtime's time. It may
-  have jumped, after a pause or while nobody was on screen.
+  have jumped, after a pause or while nobody was on screen. (Off, with nobody left on screen, it is destroyed at once.)
 - `over()`: only while it's off, after each step. True when nothing is left: the runtime then calls `destroy()`.
 - `drawBehind(now)`: over the castle and the things that hang behind everything (a negative `layer`), under all other
   things and the companions. `drawFeet(now)`: over the companions, under what is drawn in front of them. `drawFront(now)`:
@@ -913,20 +913,29 @@ from the engine, as an ability does. What it returns is called in this order:
   `'active'` or `'fast'`. A host takes one it doesn't know as `'active'`.
 - `counts()`: what there is of it now, only for a measurement (`runtime.inspect.weatherCounts()`, else null): `flakes` in
   the air, `heaps` that show, and how many pictures of heaps it has made (`strips`). It may leave this out.
+- `lies(me)`: whether snow to play in lies where that companion is. A Show me asks for it with weather on, and brings
+  some when there is none. Left out, it always does.
 - `destroy()`: gives back all it holds. It puts its functions for the companions in `hooks.weather` (`engine/hooks.js`)
   when it's made, and takes them away here.
 
-It also exports `playInSnow(g)`, what the Show me `'weather'` plays with a companion's run token: a snowball fight when it
-stands in snow with somebody free for it, else a snowball thrown up, also without any snow. For that the module is loaded
-without weather being on.
+It also exports `playInSnow(g)`, what the Show me `'weather'` plays with a companion's run token: what only this one does in
+the snow (`"weather"` in its moves), or a snowman, or a snowball fight when it stands in snow with somebody free for it, else
+a snowball thrown up. For a Show me it snows as long as that lasts, also with weather off (with weather on
+only when none lies where that companion is), and first the companion waits until it stands in some. That is not saved, and `getOptions().weather` stays what
+the person chose; with weather off `set` hears `'snow'` for it and then `'off'` again. Where none comes to lie (no room for it there) its own and the snowball play without.
 
 What companions do of their own accord comes from `hooks.weather` (`engine/acts.js` asks it, for one whose action `weather`
 is on): `notice(me)` gives a script or null while one rests, `things(me)` what it could do next, as entries of `nextThings`.
+`fights(me, friend)` begins a snowball fight between two that stand in the snow (`engine/weather/fight.js`) and says whether it
+has; one that is going on ends when `on()` says that the weather is off.
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
 Abilities touch the lying snow through that: `hooks.weather?.depthAt?.(ledge, x)` says how many units (the person's
-art pixels) of it lie at x page pixels on a surface, `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
-puts some there. Both give how much that really was, which is nothing on a surface without snow. Whoever stands or walks in it leaves
+art pixels) of it lie at x page pixels on a surface, `seenAt(ledge, x)` how many of them are drawn there (on the floor in
+front of a window that reaches down to it only a few), `take(ledge, x, units)` takes some away and `put(ledge, x, units)`
+puts some there. Both give how much that really was, which is nothing on a surface without snow. `wades(g, units)` puts so
+much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
+it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
 prints without being asked (`engine/weather/prints.js`): small dents that new snow fills up again. However much is
 trodden on, some of it always stays.
 

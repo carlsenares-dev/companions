@@ -8,9 +8,9 @@
 // companion has (where it is, jumping, its eyes and arms, where its hand is). snowballFight is the
 // game itself, with both run tokens (the snowman's first), for the gallery to show.
 //
-// Everybody else plays the same two games where snow lies (engine/weather/moves.js): `inSnow`. There both stand up for it, and
-// one without hands pushes its snowball together beside its feet and kicks it (nudge, kick); in the Snowman's own game
-// a friend throws as ever.
+// Where snow lies everybody throws one up now and then (practise): one without hands pushes its snowball together beside
+// its feet and kicks it (nudge, kick). The fight they have there is another game, with an open end (engine/weather/fight.js,
+// made of parts of this one), and so is the Snowman's when he and the friend stand in snow.
 //
 // Fights are paced for the whole page, whoever starts them: fightDue says whether one may begin, fight begins it.
 
@@ -23,9 +23,9 @@ import { gatherings } from '../activity.js';
 import { armsKind } from '../arms.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { scoop, hurl, snowballProp, lob, splat, SNOW } from './snowball.js';
+import { scoop, hurl, snowballProp, lob, splat, takesOne, SNOW } from './snowball.js';
+import { placeOn } from './footing.js';
 import { crown } from './ontop.js';
-import { EMPTY } from './weapons.js';
 
 const AGAIN = 3 * 60000;         // on their own, a fight at most once in this long on the whole page (ms), at normal activity
 const NEAR = 110;                // how far off a friend can be (its pixels)
@@ -43,19 +43,19 @@ export const fightDue = () => clockNow() - fought > AGAIN * gatherings().wait;
 // The nearest friend free for a fight with it (and that `fits`), if there is one.
 export const rival = (me, fits = () => true) => cast.filter(o => free(me, o) && fits(o)).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
 
-// Begins a fight of the two, if the host lets them: true then, and the next one waits its time.
-export function fight(me, friend, how) {
-  if (!hooks.playWith?.(me, [friend], ([gG, gF]) => snowballFight(gG, gF, how))) return false;
+// Begins a fight of the two, if the host lets them: true then, and the next one waits its time. `game`: which one, with both run tokens.
+export function fight(me, friend, { game = snowballFight } = {}) {
+  if (!hooks.playWith?.(me, [friend], ([gG, gF]) => game(gG, gF))) return false;
   fought = clockNow();
   return true;
 }
 
 // Its middle, a little above (where a snowball hits it), and the top of its head.
-const middleOf = o => ({ x: o.x, y: o.y - ((o.bbox ? o.y - o.bbox.t : (o.shape.bh + o.shape.leg) * o.s) * 0.6) });
+export const middleOf = o => ({ x: o.x, y: o.y - ((o.bbox ? o.y - o.bbox.t : (o.shape.bh + o.shape.leg) * o.s) * 0.6) });
 const topOf = o => ({ x: o.x, y: o.bbox ? o.bbox.t + o.s : o.y - (o.shape.bh + o.shape.leg) * o.s });
 
 // Where a ball comes down on its own head: on top of what it has on there, wherever on its body the head is (a snail's).
-function onHead(me) {
+export function onHead(me) {
   const q = crown(me);
   return q ? { x: Math.abs(q.x - me.x) < me.s ? me.x : q.x, y: q.y + me.s } : topOf(me);
 }
@@ -63,9 +63,9 @@ function onHead(me) {
 export const handless = me => armsKind((me.look?.design || me.design).body) === 'none';
 
 // Snow without hands: on its `side` (1 right, -1 left) it pushes some together beside its feet, a nudge at a time,
-// till it's a ball. That ball, lying there.
-export async function nudge(g, side) {
-  const me = g.me, p = me.pose, s = me.s, x = me.x + side * (me.shape.bw / 2 + 1) * s, y = me.y - 1.5 * s;
+// till it's a ball. That ball, lying there (`units`, `takes`: as scoop has them).
+export async function nudge(g, side, takes = takesOne(g.me)) {
+  const me = g.me, p = me.pose, s = me.s, at = placeOn(me.anchor && baseOf(me.anchor), me.x + side * (me.shape.bw / 2 + 1) * s, me.y - 1.5 * s);
   let ball = null;
   setShape(me, 'normal', 'front');
   p.eyes = side > 0 ? 'right' : 'left';
@@ -74,11 +74,13 @@ export async function nudge(g, side) {
     for (let size = 0; size < 3; size++) {
       await animate(230, g, t => {
         me.rot = side * 0.1 * Math.sin(Math.PI * t);
+        if (ball) Object.assign(ball, at());
         if (t < 0.5) return;
-        ball ??= snowballProp(me, { x, y });
+        ball ??= snowballProp(me, at());
         ball.size = size;
       });
-      if (!size && me.anchor) hooks.weather?.take?.(baseOf(me.anchor), x, 1);
+      const { x, y } = at();
+      if (!size) ball.units = takes(x);
       for (let k = 0; k < 2; k++) fx.emit({ kind: 'square', x, y, vx: side * rand(1, 6) * s, vy: -rand(4, 9) * s, g: 50 * s, life: rand(280, 420), size: rand(0.4, 0.6), color: SNOW[1], fade: 1 });
     }
     me.rot = 0;
@@ -97,11 +99,13 @@ function roomBeside(me) {
 
 // The two halves of a kick at a ball on that side: it leans back (by `far`, radians), and kicks it with a hop. The ball goes as the second one begins.
 const LEANS = 0.12;
-export const leanBack = (g, side, ms = 180, far = LEANS) => animate(ms, g, t => { g.me.rot = -side * far * t; });
-export async function kickHop(g, side, far = LEANS) {
+// (`tilts(me, rot)`: turns it that far, for one that does it another way.)
+const turns = (me, rot) => { me.rot = rot; };
+export const leanBack = (g, side, ms = 180, far = LEANS, tilts = turns) => animate(ms, g, t => tilts(g.me, -side * far * t));
+export async function kickHop(g, side, far = LEANS, tilts = turns) {
   const { me } = g;
   pulse(me, 'stretch');
-  await animate(260, g, t => { me.rot = -side * far * (1 - t); me.jump = 4 * 3 * me.s * t * (1 - t); });
+  await animate(260, g, t => { me.jump = 0; tilts(me, -side * far * (1 - t)); me.jump += 4 * 3 * me.s * t * (1 - t); });
   Object.assign(me, { rot: 0, jump: 0 });
 }
 // And off it goes to `aim` (a point, or a function giving it).
@@ -126,30 +130,14 @@ async function gotIt(g, from) {
 }
 
 // How long a ball is on its way to somebody, and how high it goes: farther, longer and higher.
-const flight = (me, from, to, least = 4) => { const far = Math.abs(to.x - from.x) / me.s; return [clamp(far * 16, 320, 760), clamp(far * 0.3, least, 16)]; };
-
-// One pushed together and kicked at `to`: splat.
-async function kickAt(g, side, to, s) {
-  const me = g.me;
-  let ball = null;
-  try {
-    ball = await nudge(g, side);
-    await kick(g, ball, to, side, ...flight(me, ball, to, 7));
-    splat(ball.x, ball.y, s);
-  } finally {
-    if (ball) props.delete(ball);
-    Object.assign(me, { rot: 0, jump: 0 });
-  }
-}
+export const flight = (me, from, to, least = 4) => { const far = Math.abs(to.x - from.x) / me.s; return [clamp(far * 16, 320, 760), clamp(far * 0.3, least, 16)]; };
 
 // The friend throws one back: an arm up with a snowball in its hand, and a lob at the snowman's head.
-async function throwBack(gF, G, inSnow) {
-  const F = gF.me, p = F.pose, s = F.s, dir = Math.sign(G.x - F.x) || 1;
-  if (inSnow && handless(F)) { await kickAt(gF, dir, onHead(G), G.s); return; }
+async function throwBack(gF, G) {
+  const F = gF.me, p = F.pose, dir = Math.sign(G.x - F.x) || 1;
   const arm = dir > 0 ? 'armR' : 'armL', hand = dir > 0 ? 'R' : 'L';
   p.eyes = dir > 0 ? 'right' : 'left';
   p[arm] = 'up';
-  if (inSnow) p.grip = EMPTY;                      // (whatever it carries, put away)
   const ball = snowballProp(F, { size: 2, held: () => handPoint(F, hand) });
   try {
     await wait(320, gF);
@@ -161,14 +149,12 @@ async function throwBack(gF, G, inSnow) {
   } finally {
     props.delete(ball);
     p[arm] = 'side';
-    if (inSnow) p.grip = null;
   }
 }
 
 // One of his: scooped, patted round, and thrown at the friend's middle. Splat.
-async function throwAt(gG, F, inSnow) {
+async function throwAt(gG, F) {
   const G = gG.me, dir = Math.sign(F.x - G.x) || 1;
-  if (inSnow && handless(G)) { await kickAt(gG, dir, middleOf(F), F.s); return; }
   const ball = await scoop(gG);
   try {
     await hurl(gG, ball, () => middleOf(F), dir);
@@ -179,9 +165,9 @@ async function throwAt(gG, F, inSnow) {
   }
 }
 
-// A good laugh: eyes shut, a little bounce, a heart (inSnow over the head of a tall one, too).
-async function laugh(g, inSnow) {
-  const me = g.me, s = me.s, up = inSnow && me.bbox ? Math.max(16 * s, me.y - me.bbox.t + 2 * s) : 16 * s;
+// A good laugh: eyes shut, a little bounce, a heart (`up` screen pixels over its feet).
+export async function laugh(g, up = 16 * g.me.s) {
+  const me = g.me, s = me.s;
   me.pose.eyes = 'closed';
   later(() => fx.heart(me.x, me.y - up, s), 150);
   await animate(700, g, t => { me.jump = Math.abs(Math.sin(t * 3 * Math.PI)) * 1.2 * s; });
@@ -189,22 +175,21 @@ async function laugh(g, inSnow) {
   me.pose.eyes = 'center';
 }
 
-export async function snowballFight(gG, gF, { inSnow = false } = {}) {
+export async function snowballFight(gG, gF) {
   const G = gG.me, F = gF.me;
-  if (inSnow) { standHere(G); standHere(F); setShape(F, 'normal', 'front'); }
   setShape(G, 'normal', 'front');
   F.pose.eyes = 'center';
-  await throwAt(gG, F, inSnow);
+  await throwAt(gG, F);
   await gotIt(gF, G);
-  await throwBack(gF, G, inSnow);
+  await throwBack(gF, G);
   G.pose.eyes = 'closed';
   G.rotAround = 'feet';
   await animate(420, gG, t => { G.rot = 0.08 * Math.sin(t * 5 * Math.PI) * (1 - t); });
   G.rot = 0;
   await wait(250, gG);
-  await throwAt(gG, F, inSnow);
+  await throwAt(gG, F);
   await gotIt(gF, G);
-  await Promise.all([laugh(gG, inSnow), (async () => { await wait(120, gF); await laugh(gF, inSnow); })()]);
+  await Promise.all([laugh(gG), (async () => { await wait(120, gF); await laugh(gF); })()]);
 }
 
 // Nobody to play with: one straight up, and down it comes on its own head. For every kind of body.
@@ -249,7 +234,7 @@ export default {
     const me = g.me, due = !me.idle || fightDue();
     if (!me.anchor) return;
     const friend = due && rival(me);
-    if (friend && fight(me, friend)) return;
+    if (friend && (hooks.weather?.fights?.(me, friend) || fight(me, friend))) return;     // (in the snow: the game there)
     await practise(g);
   },
 };

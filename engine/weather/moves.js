@@ -6,16 +6,19 @@
 // on top of its head or of the hat it wears, stretching up to it. Upside down without hands it gets it in the face.
 //
 // And where it stands in snow it plays with it now and then (thingsInSnow): a ball thrown up that comes down on its own head, or a snowball
-// fight with a friend that stands in it too. Both are in abilities/snowballfight.js; the Snowman plays them all year round.
+// fight with a friend that stands in it too (fight.js). The Snowman throws one up all year round, and has a fight of his own where no snow lies
+// (abilities/snowballfight.js). A few have a way with snow that is only theirs ("weather" in their moves, `snow` in the ability it names): that is what
+// they mostly do there by themselves.
 //
 // Once begun it needs nothing of the weather's, so it ends as ever when the snow is switched off meanwhile.
 
+import { ability } from '../abilities.js';
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
-import { handPoint, setShape, pulse } from '../companion.js';
+import { env, pick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
+import { handPoint, setShape, pulse, standHere } from '../companion.js';
 import { armOf, armsKind, soleArm } from '../arms.js';
 import { props } from '../stage.js';
-import { hooks, happyHop, spots } from '../acts.js';
+import { hooks, happyHop, lookAround, spots } from '../acts.js';
 import { can } from '../catalog.js';
 import { baseOf, travelTo } from '../travel.js';
 import { aloft } from '../wander.js';
@@ -26,6 +29,7 @@ import { sameSurface } from '../abilities/company.js';
 import { fight, fightDue, practise, rival } from '../abilities/snowballfight.js';
 import { speck } from '../abilities/twinkle.js';
 import { SPARKS } from '../abilities/gilded.js';
+import { snowFight } from './fight.js';
 import { SNOW_WEATHER } from './snow.js';
 
 const HIGH = 16, FALL = 1150;          // how far above where it lands the flake begins (its pixels), and how long it takes down (ms)
@@ -154,30 +158,63 @@ function drawFlake(to, s, k, sway, twinkle) {
 const UPRIGHT = new Set(['stand', 'sit', 'lounge']), ROOM = 6;           // how it is on a surface to play there; what is left between two that fight (its pixels)
 export const standsInIt = me => UPRIGHT.has(me.anchor?.rest) && hooks.weather?.depthAt?.(baseOf(me.anchor), me.x) >= SNOW_WEATHER.playing.deep;
 
-// Who would have a snowball fight with it: the nearest one free that stands in the snow on the same surface, not right beside it.
-const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && sameSurface(me, o) && standsInIt(o)
-  && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s);
+// Whether the two could have a snowball fight where they are: both in the snow on the same surface, not right beside each other.
+const inIt = (me, o) => sameSurface(me, o) && standsInIt(o) && Math.abs(o.x - me.x) > ((me.shape.bw + o.shape.bw) / 2 + ROOM) * me.s;
+// Who would have one with it: the nearest one free there.
+export const friendFor = me => rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o));
+// Begins it, for somebody who has a friend already (the Snowman), if both play in the snow and stand in it like that. Whether it did.
+export const fights = (me, friend) => can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && fight(me, friend, { game: snowFight });
 
 // When each may do something in the snow by itself again: now and then, not all the time while it lies there.
 const again = new WeakMap();
 const enough = me => again.set(me, clockNow() + rand(...SNOW_WEATHER.playing.again));
 
-// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`. `fights`: whether
-// there may be one now; began() hears of it when there is.
-export function thingsInSnow(me, share, fights, began) {
+// What only this one does in the snow: whether it has done it. (It says false where there is no room for it.)
+const OFTEN = 2 / 3;                                                     // how often, of the times it plays there by itself
+const ownWay = ({ design }) => { const names = (design.moves?.weather ?? []).filter(name => ability(name)?.snow); return names.length ? ability(pick(names)) : null; };
+async function itsOwn(g, way) {
+  try { return await way.snow(g) !== false; } finally { hooks.weather?.wades?.(g, 0); }
+}
+// By itself: that, or a ball thrown up. For some never the ball (`always`: true, or whether it is so for this one now): it would spoil the joke.
+async function alone(g) {
+  const way = ownWay(g.me), always = typeof way?.always === 'function' ? way.always(g.me) : way?.always;
+  if (way && (always || chance(OFTEN)) && await itsOwn(g, way)) return;
+  await (always ? lookAround(g) : practise(g));
+}
+
+// What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`, and one as likely as the other. `fights`: whether
+// there may be one now; began() hears of it when there is. builds(me, friend): how it would build a snowman (building.js), or null.
+export function thingsInSnow(me, share, fights, began, builds = () => null) {
   if (!standsInIt(me) || clockNow() < again.get(me)) return [];
-  const friend = fights && fightDue() && friendFor(me), part = friend ? share / 2 : share;
-  const up = g => { enough(me); return practise(g); };
-  return [['weather', part, up, 1.3], ...(friend ? [['weather', part, g => {
-    if (!fight(me, friend, { inSnow: true })) return up(g);
-    enough(me); enough(friend); began();
+  const friend = friendFor(me), rival = fights && fightDue() && friend, snowman = builds(me, friend), part = share / (1 + !!rival + !!snowman);
+  const byItself = g => { enough(me); return alone(g); };
+  return [['weather', part, byItself, 1.3], ...(rival ? [['weather', part, g => {
+    if (!fight(me, rival, { game: snowFight })) return byItself(g);
+    enough(me); enough(rival); began();
+  }, 2]] : []), ...(snowman ? [['weather', part, async g => {
+    if (!await snowman(g)) return byItself(g);
+    enough(me); if (friend) enough(friend);
   }, 2]] : [])];
 }
 
-// Asked to (Show me): a fight if there is snow and somebody for it, else a ball in the air, also without any snow.
+// It has only just begun to snow, for a Show me: the companion sees that, and waits until it stands in some, if any comes to lie there.
+async function firstSnow(g) {
+  const { me } = g, { settles } = SNOW_WEATHER.playing;
+  if (me.anchor?.rest === 'lean') standHere(me);             // (one that leans plays on its feet anyway: it gets up to wait)
+  await wait(settles[0], g);
+  const since = clockNow(), comes = () => hooks.weather?.snows?.() && UPRIGHT.has(me.anchor?.rest) && hooks.weather.depthAt(baseOf(me.anchor), me.x) > 0;
+  while (comes() && !standsInIt(me) && clockNow() - since < settles[1]) await (hooks.weather.notice(me) ?? lookAround)(g);
+}
+
+// Asked to (Show me): what only it does, if there is something and room for it; else now and then a snowman, where one can be built, or a fight if there is snow and somebody for it,
+// or a ball in the air. Its own and the ball also without any snow.
 export async function playInSnow(g) {
   const { me } = g;
   if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // (from up in the air down onto something first)
-  const friend = standsInIt(me) && friendFor(me);
-  if (!friend || !fight(me, friend, { inSnow: true })) await practise(g);
+  await firstSnow(g);
+  const way = ownWay(me);
+  if (way && await itsOwn(g, way)) return;
+  const friend = standsInIt(me) && friendFor(me), snowman = standsInIt(me) && chance(0.5) && hooks.weather.builds?.(me, friend, true);
+  if (snowman && await snowman(g)) return;
+  if (!friend || !fight(me, friend, { game: snowFight })) await alone(g);
 }

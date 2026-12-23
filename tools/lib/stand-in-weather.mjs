@@ -5,6 +5,7 @@ export const calls = [];                                       // [name, what it
 export const plan = {};
 const asked = (name, given) => { calls.push([name, given]); return plan[name]?.(given); };
 
+export const playInSnow = g => asked('playInSnow', g);
 export function createWeather(host) {
   asked('createWeather', host);
   return {
@@ -14,6 +15,8 @@ export function createWeather(host) {
     drawFeet: now => asked('drawFeet', now),
     drawFront: now => asked('drawFront', now),
     level: () => asked('level') ?? 'active',
+    counts: () => plan.counts?.() ?? null,
+    lies: me => plan.lies?.(me) ?? false,
     over: () => asked('over') ?? true,
     destroy: () => asked('destroy'),
   };

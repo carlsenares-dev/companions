@@ -8,7 +8,7 @@ import { fallDown } from '../travel.js';
 import { props } from '../stage.js';
 import { shake, snowBurst, wriggleOut } from '../abilities/snowdive.js';
 import { stands } from './hits.js';
-import { eyeLine, settles } from './reactions.js';
+import { eyeLine, eyesTall, settles } from './reactions.js';
 
 export function createBury({ kind, cast, hits }) {
   const { buried: { units: enough, within, bursts } } = kind;
@@ -61,7 +61,8 @@ export function createBury({ kind, cast, hits }) {
 // ---------- in the heap ----------
 const PEERS = [['closed', 0.1], ['wide', 0.16], ['left', 0.2], ['right', 0.22], ['up', 0.18], ['closed', 0.05], ['center', 0.09]];   // [its eyes, for what share of the time]
 
-async function underSnow(g, { kind, contact }) {
+// `lid`: so high at most (units) is the snow that lies on its head, too, down to its eyes. (None on eyes that are all there is up there, a snail's.)
+export async function underSnow(g, { kind, contact, lid = 0 }) {
   const { me } = g, { heaps, waits, digs, hop, falls } = kind.buried, p = me.pose;
   if (!me.anchor) await fallDown(g);                       // (its bed is gone)
   const place = contact.anchor && me.anchor;
@@ -69,16 +70,21 @@ async function underSnow(g, { kind, contact }) {
   Object.assign(p, { eyes: 'closed', pace: 0 });
   me.steady = true;
   await tick(g);                                           // (drawn like that once, it's known where its eyes are)
-  const heap = heapOver(me, Math.floor(eyeLine(me) * me.s / env.S), kind);
-  await animate(heaps, g, t => { heap.up = easeOut(t); });
+  const own = me.s / env.S, eyes = eyeLine(me), top = -me.rig.top, heap = heapOver(me, Math.floor(eyes * own), kind);
+  // (Above its eyes, a pixel of it shows if there is that much.)
+  const over = top - eyes - eyesTall(me), brow = Math.ceil((top - over + (over > 1 ? 1 : 0)) * own);
+  const lies = lid && over > 0 && heapOver(me, Math.min(lid, Math.round(top * own) + 3 - brow), kind, { from: brow, wider: 1 });
+  await animate(heaps, g, t => { heap.up = easeOut(t); if (lies) lies.up = Math.min(1, 2 * t); });
   for (const [eyes, share] of PEERS) { p.eyes = eyes; await wait(waits * share, g); }
   // It digs: the heap heaves, and snow flies off its top.
   p.eyes = 'closed';
   let next = 0;
   await animate(digs, g, t => {
     heap.aside = Math.sin(t * Math.PI * 8) * 0.8;
+    if (lies) lies.aside = 1.5 * heap.aside;
     if (t >= next) { next += 0.2; snowBurst(me.x + rand(-4, 4) * me.s, me.y - heap.high * env.S, env.S, 3, 0.7); }
   });
+  if (props.delete(lies)) snowBurst(me.x, me.y - (brow + lies.high / 2) * env.S, env.S, 14, 1);
   heap.aside = 0; p.pace = 1; me.steady = false;
   animate(falls, g, t => { heap.up = 1 - t; }).catch(() => {});
   p.armL = p.armR = 'up';
@@ -90,8 +96,9 @@ async function underSnow(g, { kind, contact }) {
   settles(me, place);
 }
 
-// The heap in front of it, `high` units up at its middle. up: how much of it there is, aside: how far its top is to one side (units).
-function heapOver(me, high, { buried: { wider }, colors }) {
+// The heap in front of it, `high` units up at its middle, `wider` than it at either end. up: how much of it there is, aside: how far its top is to one side (units).
+// `from`: how far up from its feet it begins.
+function heapOver(me, high, { buried, colors }, { from: base = 0, wider = buried.wider } = {}) {
   const own = me.s / env.S, [left, right] = spanOf(me);
   const heap = { kind: 'snowHeap', owner: me, high, up: 0, aside: 0, drawFront() {
     const { ctx, S } = env, q = me.anchor && baseOf(me.anchor).geom(), flat = 1 + 0.4 * (1 - heap.up);
@@ -105,7 +112,7 @@ function heapOver(me, high, { buried: { wider }, colors }) {
     for (let c = l; c < r; c++) {
       const h = tall(c), step = h - tall(c + 1);
       if (h <= 0) continue;
-      const paint = (color, from, n) => { ctx.fillStyle = color; ctx.fillRect(X + c * S, Y - (from + n) * S, S, n * S); };
+      const paint = (color, from, n) => { ctx.fillStyle = color; ctx.fillRect(X + c * S, Y - (base + from + n) * S, S, n * S); };
       paint(colors.body, 0, h);
       if (step > 0) paint(colors.shade, Math.max(0, h - 1 - step), Math.min(h, step + 1));
       paint(colors.top, h - 1, 1);

@@ -20,7 +20,7 @@ const FALL = 6;                  // how fast a flake drifts down, its pixels per
 export const snowBits = me => ['@L', '@W', '@w'].map(t => me.look.color(t, 0, 0, clockNow()));
 
 // A snowflake with its middle at (x, y): a dot, or a little cross with a bluish middle (big).
-function flake(ctx, x, y, s, big, color) {
+export function flake(ctx, x, y, s, big, color) {
   const u = Math.max(1, Math.round(s * (big ? 0.4 : 0.5))), X = Math.round(x - u / 2), Y = Math.round(y - u / 2);
   ctx.fillStyle = color;
   if (!big) { ctx.fillRect(X, Y, u, u); return; }

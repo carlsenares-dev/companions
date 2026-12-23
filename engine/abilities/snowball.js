@@ -79,9 +79,13 @@ function drawBigBall(b, s) {
   ctx.globalAlpha = 1;
 }
 
+// A unit of the snow that lies where it stands now, if any does.
+export const takesOne = (me, ledge = me.anchor && baseOf(me.anchor)) => x => (ledge && hooks.weather?.take?.(ledge, x, 1)) || 0;
+
 // The throw's first half: he bends down and scoops up snow, and pats it round between his hands. Where
-// snow lies (the weather's: engine/weather/) it's a little less then. The snowball, held there.
-export async function scoop(g) {
+// snow lies (the weather's: engine/weather/) it's a little less then. The snowball, held there (`units`: how much of
+// that snow is in it; `takes(x)`: takes it there and says how much it got).
+export async function scoop(g, takes = takesOne(g.me)) {
   const me = g.me, p = me.pose, s = me.s;
   let ball = null;
   try {
@@ -91,14 +95,14 @@ export async function scoop(g) {
     me.target = { ...me.shapes.squash, view: 'front', face: me.face };
     Object.assign(p, { armL: 0.5, armR: 0.5, grip: EMPTY });   // (whatever he carries, put away)
     await wait(260, g);
-    if (me.anchor) hooks.weather?.take?.(baseOf(me.anchor), me.x, 1);
+    const units = takes(me.x);
     for (let k = 0; k < 6; k++) fx.emit({ kind: 'square', x: me.x + rand(-6, 6) * s, y: me.y - s, vx: rand(-4, 4) * s, vy: -rand(4, 9) * s, g: 50 * s,
       life: rand(300, 500), size: rand(0.4, 0.7), color: pick(SNOW), fade: 1 });
     setShape(me, 'normal', 'front');
     // ...and pats it round between his hands.
     const between = () => { const a = handPoint(me, 'L'), b = handPoint(me, 'R'); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - s }; };
     Object.assign(p, { armsFront: true, armL: -0.7, armR: -0.7, eyes: 'down' });
-    ball = snowballProp(me, { size: 0, held: between });
+    ball = Object.assign(snowballProp(me, { size: 0, held: between }), { units });
     for (let k = 0; k < 3; k++) {
       await animate(140, g, t => { p.armL = p.armR = -0.7 + 0.25 * Math.sin(Math.PI * t); });
       ball.size = k === 0 ? 1 : 2;

@@ -2,6 +2,7 @@
 // with its head on one side, and on the other, creeps up, springs, and in it goes, nose first, up to
 // its middle, hind legs kicking in the air and tail whirling. What it comes up with is never a mouse:
 // a mitten somebody lost, a striped sock, now and then a gold star. It's as proud as if it were.
+// Where snow really lies that is its heap (snow), and all it comes up with is snow: on its head, and on its nose.
 
 import { wait, animate, chance, clamp, pick, easeOut } from '../core.js';
 import { setShape } from '../companion.js';
@@ -14,6 +15,7 @@ import * as fx from '../particles.js';
 import { cellPoint } from './heads.js';
 import { onFeet } from './catposes.js';
 import { tilt } from './headtilt.js';
+import { snowOn, snowUnder, onHead } from './insnow.js';
 import { drift, dive, kick, wriggleOut, shake, settleDown, snowBurst } from './snowdive.js';
 
 const AHEAD = 24;                // how far off the snow is, its pixels
@@ -39,8 +41,72 @@ function rustle(x, y, s) {
   for (const k of [-1, 0, 1]) fx.emit({ kind: 'square', x: x + k * 3 * s, y: y - 5 * s, vx: k * 4 * s, vy: -6 * s, life: 380, size: 0.5, color: '#9DB7D6', fade: 1 });
 }
 
+// Its head on one side, and on the other: what is that in there, over on that side of it (at())?
+async function listen(g, dir, at, [first, one, other]) {
+  const { me } = g, heard = () => { const { x, y } = at(); rustle(x, y, me.s); };
+  setShape(me, 'normal', 'front');
+  me.pose.eyes = dir > 0 ? 'right' : 'left';
+  heard();
+  await wait(first, g);
+  await tilt(g, dir);
+  heard();
+  await wait(one, g);
+  await tilt(g, -dir, 320);
+  heard();
+  await wait(other, g);
+  await tilt(g, 0, 180);
+  me.pose.eyes = 'center';
+}
+const NOSE = art(['.W.', 'WWw'], { W: '#FFFFFF', w: '#E6EFFA' });       // snow on its nose
+
 export default {
   label: 'Hunts under the snow',
+  async snow(g) {
+    const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, to = d => snow.room(d, AHEAD * s);
+    const dir = snow && [face, -face].find(d => to(d) >= 10 * s && (!snow.lies || snow.deep(me.x + d * to(d)) >= 1));
+    if (!dir) return false;
+    const far = dir * to(dir), there = snow.at(me.x + far), heap = snow.heap(me.x + far);
+    let on = null, kept = 0;
+    try {
+      if (heap) await animate(380, g, t => { heap.w = 17 * easeOut(t); });
+      await listen(g, dir, there, [250, 400, 350]);
+      onFeet(me, dir);
+      await animate(380, g, t => { p.tail = 0.15 * Math.sin(t * 10); });
+      await dive(g, me.x + far, { deep: 0.55, foot: snow.foot, onIn() {
+        const { x, y } = there();
+        snow.wades(3);
+        snowBurst(x, y, s, 18);
+        snow.fling(snow.dig(x - 5 * s, x + 5 * s, { most: 0.7 }), x, { far: [6, 13] });
+      } });
+      await kick(g, 1250);
+      // And up it comes, with all of that on it.
+      kept = snow.dig(me.x - 6 * s, me.x + 6 * s, { to: 1.2 });
+      snow.wades(1);
+      on = snowOn(me, () => { const nose = cellPoint(me, (me.view === 'side' ? me.design.body.side : me.design.body).nose); return [onHead(me, 9), [NOSE, nose.x, nose.y - 2 * s]]; });
+      const out = wriggleOut(g);
+      out.catch(() => {});
+      if (heap) await animate(300, g, t => { heap.w = 17 * (1 - t); });
+      await out;
+      setShape(me, 'normal', 'front');
+      p.eyes = 'center';
+      await wait(750, g);
+      p.eyes = 'closed';
+      await wait(130, g);
+      p.eyes = 'up';
+      await wait(520, g);
+      props.delete(on);
+      snow.fling(kept, me.x, { y: me.y - 11 * s, n: 14, high: [2, 7] });
+      await shake(g, 520);
+    } finally {
+      p.nod = p.stride = 0;
+      settleDown(me);
+      if (heap) props.delete(heap);
+      if (on) props.delete(on);
+    }
+    p.eyes = 'closed';
+    await wait(450, g);
+    p.eyes = 'center';
+  },
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -54,18 +120,7 @@ export default {
     try {
       await animate(420, g, t => { heap.w = 17 * easeOut(t); });
       // It listens.
-      setShape(me, 'normal', 'front');
-      p.eyes = dir > 0 ? 'right' : 'left';
-      rustle(x, me.y, s);
-      await wait(400, g);
-      await tilt(g, dir);
-      rustle(x, me.y, s);
-      await wait(700, g);
-      await tilt(g, -dir, 320);
-      rustle(x, me.y, s);
-      await wait(650, g);
-      await tilt(g, 0, 180);
-      p.eyes = 'center';
+      await listen(g, dir, () => ({ x, y: me.y }), [400, 700, 650]);
       // Quite still, and up.
       onFeet(me, dir);
       await animate(500, g, t => { p.tail = 0.15 * Math.sin(t * 12); });

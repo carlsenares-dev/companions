@@ -59,7 +59,7 @@ const LONGEST = 5 * 60000;                // ms after which a Show me counts as 
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
 // order), known(id), barred(id) (failed too often: it stays off), ready(ids), fights (fights.js), weather (null for a
-// host without: brings the module's code, or null), companion(id), started(),
+// host without: brings the module's code, or null), letItSnow(me) (until what it gives back is called), companion(id), started(),
 // destroyed(), run, runPair, startParty, turnEvil, visit(me), visiting(me), dismiss(me, { puff }),
 // free(me), joins(me, asker), emit.
 export function createShowMe(rt) {
@@ -380,8 +380,8 @@ export function createShowMe(rt) {
     }
     for (const m of session.members) if (!rt.cast.includes(m)) rt.visit(m);
     rt.emit('showMe', { id, key, playing: true });
-    start(me, key, partner, step);
-    await frameUntil(over(session), LONGEST);
+    const dries = key === 'weather' ? rt.letItSnow(me) : null;
+    try { start(me, key, partner, step); await frameUntil(over(session), LONGEST); } finally { dries?.(); }
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.
     const alone = broken(session);

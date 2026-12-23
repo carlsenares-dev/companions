@@ -8,7 +8,7 @@
 
 import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
-import { env, startRun, tick, wait, animate, Cancelled } from '../../engine/core.js';
+import { clamp, env, startRun, tick, wait, animate, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
 import { choose } from '../../engine/paint.js';
@@ -22,8 +22,9 @@ import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { travelTo, arrive, fallDown, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
-import { catchFlake } from '../../engine/weather/moves.js';
+import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
+import { snowFight } from '../../engine/weather/fight.js';
 import { createHits } from '../../engine/weather/hits.js';
 import { createBury } from '../../engine/weather/bury.js';
 import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather/clumps.js';
@@ -585,6 +586,22 @@ function weatherSheet(designs) {
     drawText(sheet.ctx, label, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
   }), Promise.resolve()).then(() => sheet);
 }
+// An ordinary shower beside a big snowfall, in the middle of each: on a light wallpaper and on a dark one, with a window without room for snow that somebody reads, light and dark.
+async function snowfallsSheet(designs) {
+  const S = 4, w = 240, h = 136, SECOND = 1000, windows = { page: [0, 0, 104, 129], b: [124, 62, 176, 100] };
+  const looks = [['A light\nwallpaper', { sky: '#C9D6E2', desk: '#AEBCCB', window: ['#FFFFFF', '#E4E6EA'], ink: '#33363D' }], ['A dark\none', { sky: '#232B40', desk: '#171B28', window: ['#1E1F24', '#2C2D33'], ink: '#C8CAD0' }]];
+  const falls = [['An ordinary shower', 0], ['A big snowfall', 100]];                        // (asked for so many ms after noon: it goes by the moment)
+  const sheet = makeSheet({ file: 'weather-snowfalls.png', group: 'Weather', title: 'A big snowfall', rows: looks.length, cols: falls.length, cellW: w * S, cellH: h * S, rowLabels: looks.map(([label]) => label),
+    about: 'One shower in six is a big snowfall: more flakes come down, faster, and gusts of wind blow through them, one after the other. Few fall in front of a window that somebody reads. What lies there afterwards is as much as ever.' });
+  for (const [r, [, look]] of looks.entries()) for (const [c, [label, started]] of falls.entries()) await snowScene(designs, `snowfalls:${r}:${label}`, windows, [['fox', 'b', 26], ['clawd', 'floor', 204]], async o => {
+    // (In steps after each of which the flakes are all over the page anew: what swells slowly is there then.)
+    await o.play(150 * SECOND, 2500); await o.play(3 * SECOND);
+    const cell = sheet.open(r, c);
+    inCell(sheet.ctx, cell, o.show);
+    drawText(sheet.ctx, label, cell.x + 5, cell.y + 8, SMALL, look.ink);
+  }, { ...SNOWY, ...look, dark: look.window, S, w, h, floor: 129, started });
+  return sheet;
+}
 // The trails that walkers leave in it: on a window and on the floor, a small one, a huge one, one that has no feet and one that floats.
 async function footprintsSheet(designs) {
   const desk = { ...SNOWY, S: 4, w: 118, h: 42, floor: 36 }, onWindow = { ...desk, floor: 60 }, from = 17, to = 101, frames = 4;
@@ -597,6 +614,22 @@ async function footprintsSheet(designs) {
       const walk = o.walk(id, to);
       for (let k = 0; k < frames; k++) { while (!walk.over && walk.done() < k / (frames - 1)) await o.play(33); if (k === frames - 1) await o.play(500); inCell(sheet.ctx, sheet.open(r, k), o.show); }
     }, on === 'a' ? onWindow : desk);
+  }
+  return sheet;
+}
+// How the snow comes to lie on whoever keeps still, and what becomes of it when that one sets off.
+async function snowCapsSheet(designs) {
+  const desk = { ...SNOWY, S: 4, w: 62, h: 46, floor: 40, effects: true, still: true }, comes = [21, 25, 34, 110], goes = [60, 200, 330, 530];
+  const rows = [['Bit', 'bit'], ['Zeus', 'zeus'], ['Slonik', 'slonik'], ['Fox', 'fox'], ['A snail', 'snail'], ['Moby Dock', 'docker']];
+  const sheet = makeSheet({ file: 'weather-snow-caps.png', group: 'Weather', title: 'Snow on those that keep still', rows: rows.length, cols: comes.length + goes.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
+    about: 'On whoever stands, sits or sleeps in one place while it snows, the snow comes to lie before half a minute is over, column by column, and a second row after a minute more. As soon as that one sets off it falls and stays behind.' });
+  for (const [r, [label, id]] of rows.entries()) {
+    await snowScene(designs, `snow-caps:${label}`, {}, [[id, 'floor', 26]], async o => {
+      o.stands(id);
+      for (const [k, s] of comes.entries()) { await o.pass((s - (comes[k - 1] ?? 0)) * 1000); inCell(sheet.ctx, sheet.open(r, k), o.show); }
+      o.walk(id, 60);
+      for (const [k, ms] of goes.entries()) { await o.play(ms - (goes[k - 1] ?? 0), 16); inCell(sheet.ctx, sheet.open(r, comes.length + k), o.show); }
+    }, desk);
   }
   return sheet;
 }
@@ -662,9 +695,189 @@ async function snowballBackSheet(designs) {
   }
   return sheet;
 }
-// (`desk.ball`: with the snowball, for a hand of its own: o.point, grab, moves and drop, in units from the upper left corner; props and effects show, too.)
+// Rolled up big it takes somebody along inside it, for every kind of body: [label, id, size, how large the ball is made]. And a row of five it goes over.
+const RIDERS = [['Clawd', 'clawd', 0, 12], ['Bit', 'bit', 0, 12], ['Zeus, huge', 'zeus', 2, 20], ['Tux, tiny', 'tux', -2, 11], ['Mallow\nfloats', 'ghost', 0, 14], ['Slonik', 'slonik', 0, 15], ['A snail', 'snail', 0, 14], ['Moby Dock', 'docker', 0, 15], ['Clippy', 'clippy', 0, 14], ['Snowman', 'snowman', 0, 17]];
+const PINS = ['fox', 'tux', 'clawd', 'bit', 'snail'];
+async function snowballRideSheet(designs) {
+  const S = 3, desk = { ...SNOWY, S, w: 300, h: 104, floor: 98, ball: true }, w = 74, h = 66, pins = 5, turns = [0.8, 1.9, Math.PI, 4.3, 5.7], cols = turns.length + 5;
+  const sheet = makeSheet({ file: 'weather-snowball-big.png', group: 'Weather', title: 'Rolled up big', rows: RIDERS.length + 1, cols, cellW: w * S, cellH: h * S, rowLabels: [...RIDERS.map(([label]) => label), 'Five in\na row'],
+    about: 'Rolled along a whole edge the ball gets so large that it takes along whom it meets: round and round, with a bump over the head at every turn, until it bursts and somebody sits there quite dizzy. Everybody else in its way is bowled over.' });
+  const ball = () => hooks.weather.ball();
+  // So much of the desk around x, over `n` cells.
+  const shows = (o, r, c, x, n = 1) => { const cell = sheet.open(r, c), wide = n * w * S + (n - 1) * GAP, left = Math.round(clamp(x - wide / 2, 0, desk.w * S - wide)); inCell(sheet.ctx, { ...cell, w: wide }, ctx => { ctx.translate(-left, -(desk.h - h) * S); o.show(ctx); }); };
+  const until = async (o, there, what) => { for (const end = o.now() + 20000; !there();) { if (o.now() > end) throw new Error(`Rolled up big: ${what} never comes`); await o.play(16, 16); } };
+  // In the hand, as large as that, and let go so that it rolls on, so many units a second; `sees()` before that.
+  async function rolled(o, r, speed, sees = () => {}) {
+    await o.pass(100 * 1000);
+    await o.lies();
+    o.grab();
+    await o.moves(10, 40, 400);
+    ball().r = 0.7 * r;
+    await o.moves(12, desk.floor - ball().r, 200); await o.moves(34, desk.floor - ball().r, 500);
+    sees();
+    ball().r = r;
+    await o.moves(36, desk.floor - r, 100); await o.moves(36 + 0.08 * speed, desk.floor - r + 2, 80);
+    o.drop();
+  }
+  for (const [r, [label, id, size, large]] of RIDERS.entries()) {
+    await snowScene(designs, `snowball-big:${label}`, {}, [[id, 'floor', 112, size]], async o => {
+      const me = o.stands(id);
+      await rolled(o, large, 250, () => shows(o, r, 0, ball().x + 12 * S));
+      await until(o, () => me.x - ball().x < (large + 16) * S, 'just before'); shows(o, r, 1, (ball().x + me.x) / 2);
+      await until(o, () => ball().since !== null, 'the hit'); await o.play(48, 16); shows(o, r, 2, ball().x);
+      const from = ball().angle;
+      for (const [k, turn] of turns.entries()) { await until(o, () => ball().angle - from >= turn, `turn ${k}`); shows(o, r, 3 + k, ball().x); }
+      let x = 0;
+      await until(o, () => { x = ball()?.x ?? x; return !ball(); }, 'the end'); await o.play(80, 16); shows(o, r, cols - 2, x);
+      await until(o, () => me.anchor && !me.dest && ['left', 'up', 'right', 'down'].includes(me.pose.eyes), 'dizzy'); await o.play(500, 16); shows(o, r, cols - 1, me.x);
+    }, desk);
+  }
+  await snowScene(designs, 'snowball-big:pins', {}, PINS.map((id, i) => [id, 'floor', 100 + 25 * i]), async o => {
+    for (const id of PINS) o.stands(id, false);
+    await rolled(o, 16, 440);
+    for (let k = 0; k < pins; k++) { await until(o, () => ball().x > (84 + 30 * k) * S, `pin ${k}`); shows(o, RIDERS.length, 2 * k, ball().x + 10 * S, 2); }
+  }, desk);
+  return sheet;
+}
+// The snowman they build in the snow, by every kind of body: [label, id, size, the other's id, size]. Then how it melts, what the three sizes of ball do to it, and its window closed.
+const BUILDERS = [['Clawd\nand Bit', 'clawd', 0, 'bit', 0], ['Zeus, huge\nTux, tiny', 'zeus', 2, 'tux', -2], ['Mallow and\na snail', 'ghost', 0, 'snail', 0], ['Slonik and\nClippy', 'slonik', 0, 'clippy', 0], ['Moby Dock\nand a fox', 'docker', 0, 'fox', 0], ['Clawd\nalone', 'clawd', 0]];
+const THROWN = [['A small ball', 4, 9], ['A middle one', 8, 0], ['A large one', 13, 0]];     // [label, how large, how many units lower than its head it is aimed]
+async function snowmanSheet(designs) {
+  const S = 3, MINUTE = 60 * 1000, { building, snowman } = SNOW_WEATHER, w = 84, h = 62, cols = 10, desk = { ...SNOWY, S, w: 260, h: 104, floor: 98, ball: true, balls: false, sparks: true }, mid = desk.w / 2;
+  const sheet = makeSheet({ file: 'weather-snowman.png', group: 'Weather', title: 'A snowman', rows: BUILDERS.length + THROWN.length + 2, cols, cellW: w * S, cellH: h * S, rowLabels: [...BUILDERS.map(([label]) => label), 'It melts', ...THROWN.map(([label]) => label), 'Its window\nis closed'],
+    about: 'Two of them roll a ball each, put a head on top and dress it: a scarf in the color of one, a hat in the other\'s. One alone builds a smaller one. It stands there until it melts, winks when nobody is near, and a snowball leaves snow on it, takes its head off or knocks it down.' });
+  const man = () => hooks.weather.snowmen().men[0], rolling = (i, fits) => !!man().site?.rolling.some(one => one.i === i && fits(one)), brings = part => !!man().site?.things.some(one => one.part === part);
+  const until = async (o, there, what) => { for (const end = o.now() + 40000; !there();) { if (o.now() > end) throw new Error(`A snowman: ${what} never comes`); await o.play(16, 16); } };
+  const shows = (o, r, c, x = mid * S) => { const left = Math.round(clamp(x - w * S / 2, 0, (desk.w - w) * S)); inCell(sheet.ctx, sheet.open(r, c), ctx => { ctx.translate(-left, -(desk.h - h) * S); o.show(ctx); }); };
+  // Snow lies there, and these begin.
+  async function begins(o, ids) {
+    await o.pass(building.first + 20 * 1000);
+    const [me, friend] = ids.map((id, i) => o.stands(id, !i)), script = hooks.weather.builds(me, friend ?? null, true);
+    if (!script) throw new Error(`No room for a snowman of ${ids.join(' and ')}`);
+    o.plays(me, async g => script(g));
+    await o.play(32, 16);
+  }
+  const stood = async (o, ids) => { await begins(o, ids); await until(o, () => hooks.weather.snowmen().finished && !man().site, 'the end'); await o.play(600); };
+  for (const [r, [label, id, size, other, small]] of BUILDERS.entries()) {
+    const ids = other ? [id, other] : [id], head = other ? 2 : 1;
+    await snowScene(designs, `snowman:${label}`, {}, other ? [[id, 'floor', mid - 28, size], [other, 'floor', mid + 28, small]] : [[id, 'floor', mid - 28, size]], async o => {
+      await begins(o, ids);
+      const x = man().x, moments = [
+        [() => true, 250], [() => rolling(0, one => one.across > 5), 0], [() => rolling(0, one => one.across > 10), 0], [() => (other ? rolling(1, one => one.flies) : man().n === 1), other ? 200 : 0],
+        [() => rolling(head, one => one.across > 6 && !one.flies), 0], [() => rolling(head, one => one.flies), 200], [() => brings('face'), 200], [() => brings(other ? 'scarf' : 'arms'), 200], [() => brings('hat'), 260],
+        [() => ids.every(who => !cast.find(me => me.design.id === who).moving) && [...ids].some(who => cast.find(me => me.design.id === who).pose.eyes === 'closed'), 160]];
+      for (const [k, [there, more]] of moments.entries()) { await until(o, there, `moment ${k} of ${label}`); if (more) await o.play(more, 16); shows(o, r, k, x); }
+    }, desk);
+  }
+  // Nobody is there any more: it winks, and the thaw begins.
+  await snowScene(designs, 'snowman:melts', {}, [['fox', 'floor', mid - 28], ['frog', 'floor', mid + 28]], async o => {
+    await stood(o, ['fox', 'frog']);
+    o.leave();
+    for (let ms = 0; man().winks === null; ms += 33) { if (ms > 2 * snowman.stood) throw new Error('A snowman that never winks'); await o.play(33); }
+    shows(o, BUILDERS.length, 0, man().x);
+    await o.pass(2 * MINUTE);
+    const { x } = man();
+    for (let stage = 0; stage < 8; stage++) { while (man().stage < stage) await o.pass(20 * 1000); await o.play(64); shows(o, BUILDERS.length, 1 + stage, x); }
+    while (man()) await o.pass(20 * 1000);
+    shows(o, BUILDERS.length, 9, x);
+  }, desk);
+  for (const [k, [label, size, lower]] of THROWN.entries()) {
+    await snowScene(designs, `snowman:${label}`, {}, [['clawd', 'floor', mid - 28], ['bit', 'floor', mid + 28]], async o => {
+      await stood(o, ['clawd', 'bit']);
+      const { x, y } = man(), high = y / S - 14 + lower, ball = () => hooks.weather.ball();
+      o.withBall();
+      await o.lies();
+      o.grab();
+      await o.moves(x / S - 75, 20, 500); await o.moves(x / S - 75, high - 14, 300); await o.play(100, 16);
+      ball().r = size;
+      await o.moves(x / S - 50, high - 17, 80);
+      o.drop();
+      await until(o, () => !ball() || ball().x > x - (size + 12) * S, 'the ball');
+      for (let c = 0; c < cols; c++) { shows(o, BUILDERS.length + 1 + k, c, x); await o.play(c < 5 ? 64 : c < 8 ? 160 : 480, 16); }
+    }, desk);
+  }
+  const a = [mid - 64, 74, mid + 64, 96], b = [4, 40, 30, 60];
+  await snowScene(designs, 'snowman:window', { a, b }, [['kitsune', 'a', 36], ['cactus', 'a', 92]], async o => {
+    await stood(o, ['kitsune', 'cactus']);
+    o.leave();
+    const { x } = man(), r = BUILDERS.length + THROWN.length + 1;
+    shows(o, r, 0, x);
+    o.windows = { b };
+    for (let c = 1; c < cols; c++) { await o.play(c < 2 ? 300 : c < 3 ? 260 : c < 7 ? 80 : 420, 16); shows(o, r, c, x); }
+  }, desk);
+  return sheet;
+}
+// What some do in it that only they do ("weather" in their moves): where it lies as after a shower, and without any, as a Show me plays it there. [about, width of a picture, from where]
+const OWN_WAYS = {
+  fox: ['It hears something in the snow, springs and dives in up to its middle. What it comes up with is snow.', 58, 17],
+  cat: ['A paw on it: cold! The next one: wet! In the end it sits on as little of it as it can, and that is your fault.', 58, 24],
+  dog: ['Nose down and through it like a plough. It comes up with a white beard, until that tickles.', 70, 15],
+  coffee: ['The snow sinks around the hot mug. A flake comes down right into the coffee: where is it now?', 46, 23],
+  'baby-dragon': ['It makes a snowball and is so proud of it that it has a closer look. Its breath does the rest, twice.', 50, 20],
+  phoenix: ['It would so like to catch a flake, but none gets as far as its beak. In the end the steam does it a favor.', 46, 23],
+  'jack-o-lantern': ['A flake falls right into its candle: psst, dark. But it takes more than that.', 46, 23],
+  frog: ['Asked in the snow it is right for once. And there comes the proof, right onto its nose.', 44, 22, 58],
+  snowman: ['Pats fresh snow onto himself until he is nice and round, and very pleased with that. If only it stayed on.', 50, 25],
+  goldfish: ['A few flakes fall right into her bowl, and that gives her an idea: a good shake, and she is a snow globe.', 46, 23],
+  dino: ['It would so like to pick up that snowball. But its snout gets there first, every time.', 74, 17],
+  tux: ['On its belly, farther than ever, with a bow wave that gets bigger and bigger. In the end it is in it.', 78, 11],
+  capybara: ['Nothing like a hot spring in the snow. It piles up on its head, and it does not bat an eye.', 46, 23],
+};
+async function ownWaySheet(designs, id) {
+  const [about, w, x, h = 40] = OWN_WAYS[id], cols = 8, lines = 2, desk = { ...SNOWY, S: 4, w, h, floor: h - 5, effects: true, sparks: true }, frames = cols * lines;
+  const sheet = makeSheet({ file: `weather-own-${id}.png`, group: 'Weather', title: `${designs[id].name} in the snow`, rows: 2 * lines, cols, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: ['In lying\nsnow', '', 'Without\nany', ''], about });
+  for (const [k, dry] of [false, true].entries()) {
+    // Once to see how long it takes, and again for the pictures.
+    let whole = null;
+    for (const shown of [false, true]) await snowScene(designs, `own:${id}:${dry}`, {}, [[id, 'floor', x]], async o => {
+      if (!dry) { await o.pass(5.1 * 60 * 1000); await o.play(20 * 1000); }
+      const me = o.stands(id), from = o.now();
+      let over = false;
+      o.plays(me, async g => { await playInSnow(g); over = true; });
+      if (!shown) { while (!over) { if (o.now() - from > LONGEST) throw new Error(`${id} never ends`); await o.play(16, 16); } whole = o.now() - from; return; }
+      for (let i = 0; i < frames; i++) {
+        while (o.now() - from < whole * i / (frames - 1)) await o.play(16, 16);
+        const cell = sheet.open(2 * k + Math.floor(i / cols), i % cols);
+        inCell(sheet.ctx, cell, o.show);
+        drawText(sheet.ctx, `${((o.now() - from) / 1000).toFixed(1)}s`, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
+      }
+    }, { ...desk, dry });
+  }
+  return sheet;
+}
+// Their snowball fight in the snow (engine/weather/fight.js), by two pairs that couldn't be less alike: what can become of a throw, and both ends. A row is a stretch of one:
+// [label, its throws, whether the loser wants the last word, from when to when (ms; below 0: from its end)].
+const FIGHTERS = [['Clawd and\nNibbles', ['clawd', 0], ['bat', 0]], ['A snail and\nKrampus, big', ['snail', 0], ['krampus', 1]]];
+const THROWS = [['A hit', ['hit', 'hit', 'hit'], false, 900, 3300], ['Too high', ['high', 'hit', 'hit', 'hit'], false, 900, 3300], ['Too short', ['short', 'hit', 'hit', 'hit'], false, 900, 3300],
+  ['The loser\nsits down', ['hit', 'hit', 'hit'], false, -3900, -100], ['Or wants the\nlast word', ['hit', 'high', 'hit'], true, -9300, -300]];
+async function snowballFightsSheet(designs) {
+  const S = 3, w = 100, h = 60, cols = 9, desk = { ...SNOWY, S, w, h, floor: h - 6, effects: true, balls: false, sparks: true };
+  const rows = FIGHTERS.flatMap(([who, ...two]) => THROWS.map(([label, goes, lastWord, from, to]) => ({ who, two, label, goes, lastWord, from, to })));
+  const sheet = makeSheet({ file: 'weather-snowball-fights.png', group: 'Weather', title: 'A snowball fight in the snow', rows: rows.length, cols, cellW: w * S, cellH: h * S, rowLabels: rows.map(({ who, label }) => `${who}:\n${label}`),
+    about: 'While snow lies, two that stand in it have a snowball fight now and then, whoever they are, and either can win. They throw in turns: a ball hits and leaves its snow on them, flies over one that ducks, or plops into the snow between them. Whoever was hit twice sits down in the snow, and both laugh, or wants the last word, with a ball much too big.' });
+  for (const [r, { who, two, label, goes, lastWord, from, to }] of rows.entries()) {
+    // (The left one begins, but where the row shows the end: there it loses.)
+    const begins = from < 0 ? 1 : 0, game = { begins, throws: goes.map((what, i) => ({ by: (begins + i) % 2, goes: what, cross: r % 2 === 0 })), loser: 1 - begins, lastWord };
+    // Once to see how long it takes, where a row counts from the end.
+    let long = from < 0 ? null : 0;
+    for (const looks of from < 0 ? [false, true] : [true]) await snowScene(designs, `snowball fight:${who}:${label}`, {}, two.map(([id, size], i) => [id, 'floor', w / 2 + (i ? 27 : -27), size]), async o => {
+      await o.pass(70 * 1000);
+      const [me, friend] = two.map(([id], i) => o.stands(id, !i));
+      let over = false;
+      hooks.playWith(me, [friend], async gs => { await snowFight(...gs, game); over = true; });
+      let at = 0;
+      const on = async ms => { while (at < ms && !(over && ms === Infinity)) { if (at > 30000) throw new Error('A snowball fight that never ends'); await o.play(16, 16); at += 16; } };
+      if (!looks) { await on(Infinity); long = at; return; }
+      for (let c = 0; c < cols; c++) { await on((from < 0 ? long : 0) + from + (to - from) * c / (cols - 1)); inCell(sheet.ctx, sheet.open(r, c), o.show); }
+    }, desk);
+  }
+  return sheet;
+}
+// (`desk.ball`: with the snowball, for a hand of its own: o.point, grab, moves and drop, in units from the upper left corner. `effects`: props and effects show, as they
+// do with the ball. `still`: the snow comes to lie on those that keep still, too; elsewhere they are only put there for the moment that is shown.
+// `balls`: false, and there is none until o.withBall(). `sparks`: effects are drawn between two pictures, too, so that no old one is left for the next.)
 async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) {
-  const { S, w, h, floor } = desk, noon = Date.UTC(2026, 11, 22, 12);
+  const { S, w, h, floor, sky, started = 0 } = desk, effects = desk.ball || desk.effects, noon = Date.UTC(2026, 11, 22, 12);
   clock.reset(START, seedOf(seed));
   Object.assign(env, { S, W: w * S, H: h * S });
   let wall = noon;
@@ -672,7 +885,8 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
     // On, frame by frame; `pass` goes through a longer time in few frames.
     async play(ms, wallMs = 33) { for (let t = 0; t < ms; t += wallMs) { await clock.step(Math.min(wallMs, 33)); wall += Math.min(wallMs, ms - t); refreshWorld(); weather.step(clock.now()); env.ctx = scratch; weather.drawBehind(clock.now());
       for (const me of here()) { morph(me, clock.now()); drawCompanion(me, clock.now()); }
-      if (desk.ball) weather.drawFront(clock.now()); } },
+      if (desk.still) weather.drawFeet(clock.now()); if (desk.ball) weather.drawFront(clock.now());
+      if (desk.sparks) fx.draw(clock.now()); } },
     pass: ms => o.play(ms, 1900),
     // Somebody sets out along what it stands on, to x units from the left: { over, done(): what share of the way is behind it }.
     walk(id, x) {
@@ -683,25 +897,29 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
     },
     show(ctx) {
       const now = clock.now(), all = here();
-      ctx.fillStyle = SNOWY.sky; ctx.fillRect(0, 0, env.W, env.H);
-      ctx.fillStyle = SNOWY.desk; ctx.fillRect(0, floor * S, env.W, env.H - floor * S);
-      for (const { id, l, t, r, b } of boxes()) { const [page, bar] = id === 'c' ? SNOWY.dark : SNOWY.window; ctx.fillStyle = page; ctx.fillRect(l, t, r - l, b - t); ctx.fillStyle = bar; ctx.fillRect(l, t, r - l, 7 * S); }
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, env.W, env.H);
+      ctx.fillStyle = desk.desk; ctx.fillRect(0, floor * S, env.W, env.H - floor * S);
+      for (const { id, l, t, r, b } of boxes()) { const [page, bar] = id === 'c' ? desk.dark : desk.window; ctx.fillStyle = page; ctx.fillRect(l, t, r - l, b - t); ctx.fillStyle = bar; ctx.fillRect(l, t, r - l, 7 * S); if (id === 'page') drawPage(ctx, l, t + 7 * S, r - l, b - t - 7 * S, desk.ink); }
       env.ctx = ctx; weather.drawBehind(now);
-      if (desk.ball) drawStage(now);
+      if (effects) drawStage(now);
       for (const me of all) drawCompanion(me, walking.has(me) ? now : STILL_AT);
       weather.drawFeet(now);
-      if (desk.ball) { drawStageFront(now); fx.draw(now); }
+      if (effects) { drawStageFront(now); fx.draw(now); }
       weather.drawFront(now);
       if (hand.x !== null) drawPointer(ctx, hand.x, hand.y);
     },
     now: () => clock.now(),
-    // It is there for what comes: at rest on the floor.
-    stands(id) {
-      const { me, dx } = who.find(o => o.me.design.id === id);
-      cast.splice(0, cast.length, me);
-      arrive(me, { ledge: FLOOR, dx: dx * S, rest: 'stand' }); snapShape(me);
+    // It is there for what comes: at rest on the floor. `alone`: and nobody else is.
+    stands(id, alone = true) {
+      const { me, on, dx } = who.find(o => o.me.design.id === id), ledge = on === 'floor' ? FLOOR : discoverLedges().find(edge => edge.ownerId === on);
+      cast.splice(0, alone ? cast.length : 0, me);
+      arrive(me, { ledge, dx: on === 'floor' ? dx * S : (o.windows[on][0] + dx) * S - ledge.geom().x1, rest: 'stand' }); snapShape(me);
       return me;
     },
+    // All of them are gone.
+    leave() { for (const { me } of who) me.gen++; who.length = cast.length = 0; },
+    plays: (me, script) => plays(me, script),
+    withBall() { weather.set({ kind: 'snow', often: 'only when asked for', started: noon }); },
     // It rests there until a snowball is wanted, and makes it: when it began to.
     async asks(id) {
       const me = o.stands(id);
@@ -729,11 +947,22 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
   const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; },
     ...(desk.ball && { things: { add: thing => { hand.thing = thing; }, remove: () => { hand.thing = null; }, open: () => false }, hittable: () => 'yes', hintDue: () => true, resting: () => Infinity,
       strike(me, { start }) { plays(me, g => start(g, { anchor: me.anchor, inAir: !me.anchor })); return true; } }) });
-  if (desk.ball) { resetPointer(); fx.clear(); props.clear(); }
+  if (effects) { resetPointer(); fx.clear(); props.clear(); }
+  // (Two that do something together have a run each, as the runtime gives them.)
+  const { playWith } = hooks;
+  hooks.playWith = (me, others, script) => { const all = [me, ...others]; for (const one of all) walking.add(one); script(all.map(startRun)).catch(e => { if (!(e instanceof Cancelled)) throw e; }); return true; };
   try {
-    weather.set({ kind: 'snow', often: 'only when asked for', started: noon });
+    if (!desk.dry) weather.set({ kind: 'snow', often: 'only when asked for', started: noon + started, ...(desk.balls === false && { balls: false }) });
     await scene(o);
-  } finally { weather.destroy(); initWorld(emptyDesk); if (desk.ball) { for (const { me } of who) me.gen++; await clock.step(33); resetPointer(); fx.clear(); props.clear(); cast.length = 0; } }
+  } finally {
+    hooks.playWith = playWith;
+    weather.destroy(); initWorld(emptyDesk); if (effects) { for (const { me } of who) me.gen++; await clock.step(33); resetPointer(); fx.clear(); props.clear(); cast.length = 0; } }
+}
+// A page full of text, as somebody reads it.
+const WORDS = 'The snow began a little after noon. At first there were only a few flakes, and nobody looked up from what they were doing. Then the roofs turned white, and after them the fences, the parked bicycles and the bench under the lime tree. By three the street had gone quiet. A dog stood at the corner and barked at the sky, and a child in a red coat caught a flake on a glove and carried it inside to show it to someone, who said that it was very fine indeed.';
+function drawPage(ctx, x, y, w, h, ink) {
+  const lines = wrap(`${WORDS} ${WORDS} ${WORDS}`, SMALL, w - 48), high = SMALL * 9;
+  for (let k = 0; k < lines.length && y + 20 + (k + 1) * high < y + h - 16; k++) drawText(ctx, lines[k], x + 24, y + 20 + k * high, SMALL, ink);
 }
 // A pointer as most screens have it, its tip at (x, y).
 const POINTER = ['#', '##', '#o#', '#oo#', '#ooo#', '#oooo#', '#ooooo#', '#oooo###', '#o#oo#', '##.#oo#', '#...#oo#', '....###'];
@@ -1263,13 +1492,6 @@ const STRIPS = [
     about: 'Now and then the Snowman picks a friend standing about nearby, scoops up a snowball, pats it round and lets fly. Splat! The friend hops in surprise and shakes it off, then throws one back that lands right on his hat. He shakes it off too, gets the friend once more, and they both have a good laugh.',
     rows: ds => [{ design: ds.snowman, label: 'With Clawd', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
     run: (g, w, [other]) => snowballFight(g, other) },
-  // The same game of any two that stand in the snow (engine/weather/moves.js).
-  { ...DUEL, id: 'snowball-fights', title: 'A snowball fight in the snow', S: 3, w: 100, h: 46, start: ['floor', 24], frames: 24,
-    cast: ['clawd', 'cat', 'tux', 'duck', 'docker', 'snail', 'bat', 'zeus', 'ghost', 'slonik', 'capybara', 'chrome', 'almost', 'krampus', 'clippy', 'ares'],
-    about: 'While snow lies, two that stand in it have a snowball fight now and then, whoever they are: splat, a hop, one back on the head, another one, and a good laugh. Those without hands kick theirs.',
-    rows: ds => [['clawd', 'cat'], ['duck', 'tux'], ['docker', 'snail'], ['zeus', 'bat'], ['slonik', 'ghost'], ['capybara', 'chrome'], ['krampus', 'almost'], ['clippy', 'ares']]
-      .map(([one, other]) => ({ design: ds[one], label: ds[one].name + '\nand ' + ds[other].name, with: [{ design: ds[other], start: ['floor', 76] }] })),
-    run: (g, w, [other]) => snowballFight(g, other, { inSnow: true }) },
   // The Jack-o'-lantern's spook-off with Mallow (abilities/spookoff.js).
   { ...DUEL, id: 'spookoff', title: 'The Jack-o\'-lantern\'s spook-off with Mallow', S: 2, w: 120, h: 50, start: ['floor', 26], cast: ['jack-o-lantern', 'ghost'],
     about: 'When the Jack-o\'-lantern finds Mallow on screen, it hops over and pulls its spookiest face, its candle flaring: "BOO!" Mallow, being a ghost, only giggles. Then Mallow says BOO, and the pumpkin jumps so hard its candle blows out, a puff of smoke in the dark. A spark, the candle catches again, and they both have a good laugh.',
@@ -2594,7 +2816,7 @@ function sizeSheet(design, refs) {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
   const strips = [...STRIPS, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, footprints: footprintsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snowball-big': snowballRideSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); onProgress(s); };
@@ -2635,10 +2857,16 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => armsSheet());
   await add(() => pestsSheet());
   await add(() => weatherSheet(designs));
+  await add(() => snowfallsSheet(designs));
   await add(() => footprintsSheet(designs));
+  await add(() => snowCapsSheet(designs));
   await add(() => snowballOfferSheet(designs));
   await add(() => snowballThrowSheet(designs));
   await add(() => snowballBackSheet(designs));
+  await add(() => snowballRideSheet(designs));
+  await add(() => snowmanSheet(designs));
+  for (const id of Object.keys(OWN_WAYS)) await add(() => ownWaySheet(designs, id));
+  await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
   for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));

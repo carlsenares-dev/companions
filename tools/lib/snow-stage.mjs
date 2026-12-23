@@ -45,7 +45,7 @@ export const ASKED = 'only when asked for';                  // (no word for how
 let page = null;
 export function close() { page?.weather.destroy(); page = null; cast.length = 0; props.clear(); fx.clear?.(); useClock(null); }
 
-// more: { surfaces, undersides, castle }, whatever else the host reports; make: another canvas for the page.
+// more: { surfaces, undersides, home }, whatever else the host reports; make: another canvas for the page.
 export async function open(windows = {}, more = {}) {
   close();
   let at = 1000, frames = [], timers = [];
@@ -53,7 +53,7 @@ export async function open(windows = {}, more = {}) {
   Math.random = randomFrom(seedOf('snow'));
   useClock({ now: () => at, frame: cb => frames.push(cb), later: (cb, ms) => timers.push({ at: at + ms, cb }) });
   const boxes = () => Object.entries(windows).map(([id, [l, t, r, b]], i) => ({ id, z: i + 1, l, t, r, b }));
-  world.initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, ceiling: 0, floor: { x1: 0, x2: W, y: FLOOR_Y, z: 99 }, occluders: boxes(), undersides: more.undersides ?? [],
+  world.initWorld({ snapshot: () => ({ viewport: { width: W, height: H }, ceiling: 0, floor: { x1: 0, x2: W, y: FLOOR_Y, z: 99 }, occluders: boxes(), undersides: more.undersides ?? [], home: more.home,
     surfaces: [...boxes().map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t })), ...(more.surfaces ?? [])] }) });
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;

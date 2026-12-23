@@ -68,7 +68,7 @@ export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 const LEFT_OUT = {
   // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for.
   'runtime/weather': `export const createWeatherSlot = () => ({ on: () => false, options: () => ({ kind: 'off', often: 'sometimes', started: 0, balls: true }),
-  set() {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
+  set() {}, show: () => () => {}, step() {}, draw() {}, level: () => 'still', counts: () => null, code: async () => null, destroy() {} });
 export const WEATHER_GONE = {};`,
   'runtime/things': 'export const createThings = () => ({ group: () => null, regions: () => [], press: () => null, pointerAt() {}, any: () => false });',
   'runtime/strike': 'export const createStrikes = () => ({ strike: () => false, putBack() {} });',
