@@ -1142,11 +1142,13 @@ try {
   {
     const page = await openPage('/web/test/bundle.html', { reducedMotion: true });
     await page.waitFor('return Companions.regions().length === 2;');
+    await sleep(1500);                                    // (one that starts over a control of the page's is put somewhere else once that is known)
     const first = JSON.stringify(await regions(page));
     await sleep(2500);
     const options = await page.eval('return Companions.getOptions();');
     check(options.motion === 'still' && !options.alive, 'reduced motion: starts still', `motion ${options.motion}, alive ${options.alive}`);
-    check(JSON.stringify(await regions(page)) === first, 'reduced motion: no hop, no moves of their own');
+    const later = JSON.stringify(await regions(page));
+    check(later === first, 'reduced motion: no hop, no moves of their own', later === first ? '' : `${first} > ${later}`);
     reportLogs(page, 'reduced motion');
     await page.close();
   }

@@ -296,11 +296,15 @@ test('a frame due earlier comes earlier; a boost to active lifts a resting overl
 
 // ---------- drawings that change in steps ----------
 
-// The engine's own drawing on a canvas that notes what is painted: the same words are the same picture.
-let painted = [];
-const note = (known, name) => (...a) => { painted.push(name, name === 'fillRect' ? known.fillStyle : '', known.globalAlpha, a.filter(v => typeof v === 'number')); };
-const paint = new Proxy({ globalAlpha: 1 }, { get: (known, name) => known[name] ?? note(known, name), set: (known, name, value) => { known[name] = value; return true; } });
-globalThis.document = { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => paint }), addEventListener() {} };
+// The engine's own drawing on canvases that note what is painted: the same words are the same picture. One placed on
+// another counts with what is on it, whenever that was painted (a limb's picture is kept: engine/companion.js).
+function noting() {
+  let painted = [];
+  const note = (known, name) => (...a) => { painted.push(name, name === 'fillRect' ? known.fillStyle : '', known.globalAlpha, a.map(v => (typeof v === 'number' ? v : v?.words?.() ?? ''))); };
+  const paint = new Proxy({ globalAlpha: 1 }, { get: (known, name) => known[name] ?? note(known, name), set: (known, name, value) => { known[name] = value; return true; } });
+  return { style: {}, height: 0, get width() { return 0; }, set width(w) { painted = []; }, getContext: () => paint, words: () => painted.join(' ') };   // (a new width empties it)
+}
+globalThis.document = { createElement: noting, addEventListener() {} };
 globalThis.window = globalThis;
 const { drawCompanion, makeCompanion } = await import('../../engine/companion.js');
 const { env: stage } = await import('../../engine/core.js');
@@ -309,7 +313,7 @@ const read = file => JSON.parse(readFileSync(new URL(`../../companions/${file}`,
 const byItself = read('index.json').map(id => read(`${id}/design.json`)).filter(({ body }) => body.cycle || body.flicker || body.blink || body.bob);
 
 const AT = { x: 400, y: 500, nextBlink: -1e9 };       // (none of them blinks)
-function picture(me, now) { painted = []; stage.ctx = paint; drawCompanion(me, now); return painted.join(' '); }
+function picture(me, now) { const canvas = noting(); stage.ctx = canvas.getContext(); drawCompanion(me, now); return canvas.words(); }
 // Everyone of `cast` resting for `ms`, with the frames the pacer asks for; the runtime's clock runs `BEHIND` the page's.
 const BEHIND = 417;
 function resting(cast, ms) {
