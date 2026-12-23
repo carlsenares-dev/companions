@@ -42,7 +42,9 @@
 // stays in the table all the same: without it the drawing would be another one for work that is open on it.) What is painted anew where a
 // skin knew something that went in the same save counts as that. What got another color while the file has it under another letter than a
 // skin does is nothing that skin knows any more: its color waits. And when a color gets another letter, what the build step decides by the
-// letter can turn out otherwise: of two colors with just as many squares around a hole or an eye, which one that gets (plans/free.js).
+// letter can turn out otherwise: of two colors with just as many squares around a hole or an eye, which one that gets (plans/free.js). The halves of
+// eyes in two colors have their letters from the build step, in the order they are read in: when they change places, what a skin
+// says about one of them is said about the other.
 //
 // The pictures of its animations stay as they were painted, too, wherever the drawing goes (plans/plays.js says what is seen of
 // them then). But they are painted in the same colors, so what is done to a color is done to it in them as well: changeColor and

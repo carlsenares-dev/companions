@@ -150,7 +150,6 @@ export const STRINGS = {
   'made.openPage': 'Open its page',
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
-  'made.myAnimation': 'My animation',   // the same for an animation
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.change': 'Change it',
@@ -274,16 +273,6 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
-  // An animation somebody makes for a companion that is there already (maker/own-animations.js).
-  'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
-  'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
-  'made.play.apart': 'There are other unfinished changes to the same animation, so what you made is an animation of its own now.',
-  'made.play.no.not-picked': 'It’s kept, but it couldn’t be set to play. Try again.',
-  'made.play.no.moment': '{name} plays at another moment. Open it to change when it plays.',   // name: of the animation, as in the next ones
-  'made.play.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',
-  'made.play.no.not-replaced': 'The new one is here, but it couldn’t be set to play, so {name} is still here, too.',   // name: of the old animation, as in the next ones
-  'made.play.no.otherMoment': 'The new one is here, but it plays at another moment, so {name} is still here, too.',
-  'made.play.no.cannot': 'The new one is here, but it can’t play right now, so {name} is still here, too.',
 
   // its actions
   'group.travel': 'Getting around',
@@ -836,8 +825,6 @@ export const STRINGS = {
   'editor.skin.part': 'A part',
   'editor.skin.eraser': 'Its own color again',
   'editor.skin.partHow': 'Click a part to color it. The pencil colors single pixels.',
-  'editor.skin.wholeHow': 'Click a part to color it.',
-  'editor.skin.eraserHow': 'Click a part to give it its own color again.',
   'editor.skin.onlyPart': 'Only “A part” can color that.',
   'editor.skin.tipOf': { one: '{n} pixel', other: '{n} pixels' },
   'editor.skin.changeHow': 'All its pixels change.',

@@ -45,7 +45,7 @@ async function inRun(g, play, ask) {
   try { await ask(); return true; } catch (error) { if (!play || !goesOn(g, play, error)) throw error; return false; }
 }
 // The first of its animations for which that is true.
-const first = (me, is) => me.design.plays.find(is);
+const first = (me, is) => me.design.plays?.find(is);          // (its file can be gone by the time it is asked for)
 
 bringPlayer({
   ...player,
@@ -56,9 +56,10 @@ bringPlayer({
 
   async walkIn(play, ledge, toX, g, options) {
     let there;
+    const along = toX - (ledge.geom()?.x1 ?? 0);               // (the surface may move meanwhile, and takes that place along)
     if (await inRun(g, play, async () => { there = await player.walkIn(play, ledge, toX, whileIn(g, play), options); })) return there;
     turnBack(g.me);
-    return walkOn(ledge, toX, g, options);
+    return walkOn(ledge, along + (ledge.geom()?.x1 ?? 0), g, options);
   },
 
   attackIn: play => async (g, mite) => {

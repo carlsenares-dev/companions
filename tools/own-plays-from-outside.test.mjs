@@ -10,6 +10,7 @@ import { design as ours } from './live-runtime.mjs';
 import { ability } from '../engine/abilities.js';
 import { limbColors } from '../engine/arms.js';
 import { mainOf, standsAtRest, underLimb } from '../engine/at-rest.js';
+import { asDrawing } from '../engine/block.js';
 import { likeness } from '../engine/carry.js';
 import { airborne } from '../engine/catalog.js';
 import { LIMITS, PAINT_LETTERS } from '../engine/design-check.js';
@@ -54,9 +55,10 @@ function picture(design, play, i, key = 'original', extra = true) {
   return squares(buildCompanion(worn, { view: play.view, face: 1, eyes: 'center', eyeColors: look.eyes, armL: 'side', armR: 'side', legs: 'stand', pace: 0, extra: extra ? look.extra : undefined,
     outfit: { head: 'none', body: 'none' }, ...shapeIn(worn, play, i), variant: play.steps[i][0] }, 0), look);
 }
+// (A block, Clawd's body, stands there as the block it is, not as the drawing there is of one.)
 function rigAtRest(design, view, key = 'original', extra = true) {
-  const look = lookFor(design, key), { design: still, pose } = standsAtRest(look.design || design, view);
-  return [buildCompanion(still, { ...pose, eyeColors: look.eyes, extra: extra ? look.extra : undefined }, 0), look];
+  const look = lookFor(design, key), worn = look.design || design, { design: still, pose } = standsAtRest(worn, view);
+  return [buildCompanion(worn.body.kind === 'block' ? worn : still, { ...pose, eyeColors: look.eyes, extra: extra ? look.extra : undefined }, 0), look];
 }
 const standing = (design, view, key) => squares(...rigAtRest(design, view, key));
 // Its lowest row at rest, where every picture ends. (Kept with the design, since each picture asks.)
@@ -69,7 +71,7 @@ function lowestRow(design, view, key) {
 }
 // What the file shows in that picture: each square in today's color of the letter or limb it follows, else in the file's own.
 function told({ colors, follows, play }, i, design, key = 'original') {
-  const look = lookFor(design, key), { body } = look.design || design, has = { ...body.palette, ...limbColors(body) }, { art } = play.pictures[i];
+  const look = lookFor(design, key), { body } = asDrawing(look.design || design), has = { ...body.palette, ...limbColors(body) }, { art } = play.pictures[i];
   const left = -Math.floor(art[0].length / 2), top = lowestRow(design, play.view, key) - art.length + 1, out = new Map();
   art.forEach((row, r) => [...row].forEach((ch, c) => {
     if (ch === '.') return;
@@ -257,7 +259,7 @@ test('limbs go along with the color those have today, and without such limbs wit
 // Of a picture in a skin: the squares that follow a letter or limb of ours and haven't the color that has there. (Not those of an eye
 // or in its color, since the engine draws its eyes itself, and without what the skin adds on top.)
 function strayed(design, file, play, i, key) {
-  const look = lookFor(design, key), { body } = look.design || design, has = { ...body.palette, ...limbColors(body) }, eye = new Set(Object.keys(body.eyes?.closed || {})), inEye = Object.values(design.body.eyes || {}).filter(one => typeof one === 'string').map(solid);
+  const look = lookFor(design, key), { body } = asDrawing(look.design || design), has = { ...body.palette, ...limbColors(body) }, eye = new Set(Object.keys(body.eyes?.closed || {})), inEye = Object.values(design.body.eyes || {}).filter(one => typeof one === 'string').map(solid);
   const seen = picture(design, play, i, key, false), all = told(file, i, design, key), { colors } = file, { art } = file.play.pictures[i], left = -Math.floor(art[0].length / 2), off = [];
   const top = lowestRow(design, play.view, key) - art.length + 1;
   art.forEach((row, r) => [...row].forEach((ch, c) => {
@@ -425,7 +427,7 @@ test('in all other skins it plays, and shows the companion as it stands there', 
       const rest = standing(laid, play.view, key), off = differences(picture(laid, play, 0, key), rest), { body, items, extra } = design.skins?.[key] ?? {};
       all++;
       if (!off.length) same++;
-      if (off.length > (body || items || extra ? rest.size / 10 : Object.keys(design.body.palette).length > 32 ? rest.size / 4 : 1)) bad.push(`${id} ${play.view} in ${key}: ${off.length} of ${rest.size} squares, ${off[0]}`);
+      if (off.length > (body || items || extra ? rest.size / 10 : Object.keys(asDrawing(design).body.palette).length > 32 ? rest.size / 4 : 1)) bad.push(`${id} ${play.view} in ${key}: ${off.length} of ${rest.size} squares, ${off[0]}`);
     }
   }
   none(bad, 'as it stands');
@@ -645,7 +647,7 @@ test('every companion of ours without animations and skins is the very design it
     const { design } = effective(base, { animations, plays: picked(animations) }), { body, moves, skins, plays, ...others } = design;
     for (const [part, value] of Object.entries(others)) assert.equal(value, base[part], `${id}: ${part}`);
     assert.deepEqual([moves.idle.filter(name => !name.startsWith(`${id}.my-`)), { ...moves, idle: 0 }], [base.moves?.idle ?? [], { ...base.moves, idle: 0 }], id);
-    for (const [letter, color] of Object.entries(base.body.palette)) assert.equal(body.palette[letter], color, `${id}: ${letter}`);
+    for (const [letter, color] of Object.entries(base.body.palette ?? {})) assert.equal(body.palette[letter], color, `${id}: ${letter}`);
     for (const [part, value] of Object.entries(base.body)) if (!['palette', 'variants', 'side'].includes(part)) assert.deepEqual(body[part], value, `${id}: ${part}`);
     for (const [name, look] of Object.entries(base.body.variants ?? {})) assert.deepEqual(body.variants[name], look, `${id}: ${name}`);
     assert.equal(JSON.stringify(base), before, `${id} is as it was`);
@@ -800,15 +802,13 @@ test('a picture of fewer than four columns or two rows keeps its size', { todo: 
   none(bad, 'small ones');
 });
 
-test('a companion without a drawing, or without one of that view, has none, and nothing throws', () => {
-  const flat = paper(), side = paper(undefined, { side: { art: sheet(10, 6) } }), block = ours('clawd');
-  const [front, turned] = [fileOf(side, [sheet(10, 6, 'B')], { n: 1 }), fileOf(side, [sheet(10, 6, 'B')], { n: 2, view: 'side' })];
-  for (const [design, files, left] of [[flat, [front, turned], [{ id: madeId(2), why: 'size' }]], [block, [front, turned], [{ id: madeId(1), why: 'size' }, { id: madeId(2), why: 'size' }]]]) {
-    assert.deepEqual([fitPlay(turned, design).why, restsIn(design, 'side')], [null, []]);
-    assert.deepEqual(layOwn(design, files).left, left);
-    assert.deepEqual(effective(design, { animations: files }).rests, left);
-    assert.deepEqual(pushedOut(design, { animations: [front] }, turned), { why: 'size', out: [] });
-  }
+test('a companion without a drawing of that view has none from there, and nothing throws', () => {
+  const flat = paper(), side = paper(undefined, { side: { art: sheet(10, 6) } }), left = [{ id: madeId(2), why: 'size' }];
+  const [front, turned] = [fileOf(side, [sheet(10, 6, 'B')], { n: 1 }), fileOf(side, [sheet(10, 6, 'B')], { n: 2, view: 'side' })], files = [front, turned];
+  assert.deepEqual([fitPlay(turned, flat).why, restsIn(flat, 'side')], [null, []]);
+  assert.deepEqual(layOwn(flat, files).left, left);
+  assert.deepEqual(effective(flat, { animations: files }).rests, left);
+  assert.deepEqual(pushedOut(flat, { animations: [front] }, turned), { why: 'size', out: [] });
 });
 
 test('an animation of another companion plays on one that looks like it, and else counts as drawn anew', () => {

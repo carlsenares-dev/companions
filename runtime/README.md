@@ -263,15 +263,13 @@ into the design as it was loaded or replaced last; the skins come after ours. Ea
 takes them all away, and a kind that is left out stays as it was.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files:
-`setOwn` throws there. A choice of a skin or an animation that isn't here is kept there too.
+`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
+`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
+begins anew. A choice of a skin or an animation that isn't here is kept there too.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
 has the person's own things in it.
-
-`getOwn(id)` is `{ again, gone, rests }` as the last `change` of type `own` had them (below), for a page that opens later: copies, all
-empty for one nobody has made anything for (on the website always). It throws for one that isn't here, as `getCompanion` does.
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
@@ -302,6 +300,16 @@ empty for one nobody has made anything for (on the website always). It throws fo
   the ids of the skins that couldn't be fitted at all, `rests` the animations that can't play now, `[{ id, why }]`, `why` as in
   `runtime/own.js` or `"wrong"`. The same set again changes nothing and tells nothing, nor does a setting that is nothing to them.
 - Settings aren't saved by it.
+
+Known limits:
+
+- An animation counts for how much room the companion needs as soon as it is laid in, also one that is switched off. One that is much
+  taller than the companion wakes a sleeper just under the top of the screen, which drops to the floor.
+- With more than 100 switches of missing files, an older switch can be dropped before the file it belongs to has come.
+- Each change lays all of them in anew: up to 50 ms for a drawing with many looks, twelve animations and twelve skins.
+- Drawings a file was compared with stay in memory as long as the companion's design does.
+- A setting is saved with all others of that companion: of two pages that change one at the same moment, the last one counts.
+- An error of a surface or of a pest in the middle of an animation is taken for the animation's.
 
 `node --test tools/own-runtime.test.mjs tools/own-plays-kept.test.mjs tools/own-plays-running.test.mjs` checks this section in Node.
 

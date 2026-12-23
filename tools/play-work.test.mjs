@@ -412,8 +412,24 @@ test('what is offered, and from where: walking from the side, flying as its firs
   const { work } = open('bit', { as: 'walk' });
   work.look('front'); assert.equal(work.state().view, 'front'); assert.ok(work.ways().every(({ play }) => play.view === 'front'));
   work.moment('idle'); work.look('side'); work.begin('hop'); assert.equal(work.now().view, 'side');
-  const clawd = open({ design: load('clawd') }).work; assert.deepEqual([clawd.ways(), clawd.views(), clawd.moments().map(({ why }) => why)], [[], [], Array(4).fill('kind')]);
-  clawd.moment('walk'); clawd.begin('still'); clawd.anew(); assert.deepEqual([clawd.result().problem, clawd.picture(), clawd.can()], ['none', null, { undo: false, redo: false }]);
+});
+
+test('Clawd, whose body is a block, has the same beginnings, and what comes out is the block with the pictures laid in', () => {
+  const design = load('clawd');
+  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(4).fill(null)]);
+  for (const view of ['front', 'side']) {
+    const { work } = open({ design });
+    work.look(view);
+    assert.ok(work.ways().length > 2, view);
+    for (const { id } of work.ways()) {
+      work.begin(id);
+      const { problem, out, design: laid } = work.result(), { variants, sideVariants } = laid.body;
+      assert.deepEqual([problem, laid.body.kind, laid.plays[0].id, out.play.view], [null, 'block', ID, view], id);
+      // (A block has no "side": block.js.)
+      assert.deepEqual([variants, sideVariants].map(looks => Object.keys(looks ?? {}).length > 0), [view === 'front', view === 'side'], id);
+      assert.deepEqual({ ...laid.body, palette: undefined, variants: undefined, sideVariants: undefined }, { ...design.body, palette: undefined, variants: undefined, sideVariants: undefined }, id);
+    }
+  }
 });
 
 test('as it stands, to be moved by hand: with room around it, four rows on top and two columns at each side', () => {

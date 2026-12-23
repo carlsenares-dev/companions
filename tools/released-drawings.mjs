@@ -11,6 +11,7 @@
 // The file: { id: [{ "version", "drawings": { key: rows } }, ...] }, the oldest first; keys as in engine/ink.js.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { asDrawing } from '../engine/block.js';
 import { drawingOf } from '../engine/drawings.js';
 
 const root = new URL('../', import.meta.url), file = new URL('tools/released-drawings.json', root);
@@ -18,9 +19,9 @@ const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 export const companions = () => new Map(read('companions/index.json').map(id => [id, read(`companions/${id}/design.json`)]));
 export const released = () => read('tools/released-drawings.json');
 
-// The main drawings of a design, by their keys.
-export function mainDrawings({ body }) {
-  const keys = ['front', 'side', 'left'].flatMap(view => [view, ...(body.cycle?.variants ?? []).filter(Boolean).map(look => `${view}.${look}`)]);
+// The main drawings of a design, by their keys. (Clawd's body is a block: of that it's the drawing people color, block.js.)
+export function mainDrawings(design) {
+  const { body } = asDrawing(design), keys = ['front', 'side', 'left'].flatMap(view => [view, ...(body.cycle?.variants ?? []).filter(Boolean).map(look => `${view}.${look}`)]);
   return Object.fromEntries(keys.map(key => [key, body.kind === 'art' && drawingOf(body, key)?.map(row => row.replaceAll(' ', '.'))]).filter(([, rows]) => rows));
 }
 
