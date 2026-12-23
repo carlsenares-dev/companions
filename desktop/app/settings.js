@@ -274,7 +274,6 @@ const sections = [
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  openSource: () => { invoke('open_source').catch(report); },
   made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).

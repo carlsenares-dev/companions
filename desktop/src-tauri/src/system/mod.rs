@@ -22,8 +22,6 @@
 //!   icon. Cheap; called when an app first shows up.
 //! - `app_icon(file, size) -> Option<Vec<u8>>`: that program's icon, `size` pixels square, as
 //!   RGBA bytes row by row from the top (not premultiplied). Only a local program file.
-//! - `open_page(address) -> Result<(), String>`: that web page in the person's browser. It can take a moment
-//!   (the browser starts), so not on the main thread.
 //! - macOS only, `trusted() -> bool`: whether the app has the Accessibility permission, which
 //!   spots inside apps need (asked at most once a second; never prompts).
 //! - `idle_ms() -> u64`: time since the last keyboard or mouse input anywhere. No key logging.
@@ -123,7 +121,7 @@ mod windows_apps;
 #[cfg(windows)]
 mod windows_session;
 #[cfg(windows)]
-pub use self::windows::{idle_ms, open_page, power, snapshot, watch, Watcher};
+pub use self::windows::{idle_ms, power, snapshot, watch, Watcher};
 #[cfg(windows)]
 pub use self::windows_apps::{app_icon, program_file, take_stats as take_apps_stats};
 #[cfg(windows)]
@@ -133,8 +131,7 @@ pub use self::windows_session::{watch_session, SessionWatcher};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, open_page, power, program_file, snapshot, take_apps_stats, watch, watch_session, SessionWatcher,
-    Watcher,
+    app_icon, idle_ms, power, program_file, snapshot, take_apps_stats, watch, watch_session, SessionWatcher, Watcher,
 };
 /// The Accessibility permission, for the settings window's request (and the spot finder).
 #[cfg(target_os = "macos")]

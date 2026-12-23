@@ -24,7 +24,6 @@ import { tick } from '../engine/core.js';
 import { loadApart } from '../engine/load-apart.js';
 import { wave as waveAct, restBox, boxesAhead } from '../engine/acts.js';
 import { drawPortrait as paintPortrait } from '../ui/draw-portrait.js';
-import { shows } from '../engine/lost.js';
 import { GROUP_ORDER } from '../ui/groups.js';
 import { swatchBackground } from '../ui/swatches.js';
 import { catalog, load } from './designs.js';
@@ -372,7 +371,6 @@ function install() {
     };
     let size = runtime.getOptions().size, hits = [];
     undo.push(
-      shows(paintOpener),
       runtime.on('click', detail => emit('click', detail)),
       runtime.on('change', change => {
         // The runtime keeps the levels and who's on screen; the size is kept here.
@@ -545,8 +543,7 @@ function install() {
       const { runtime } = need(), on = new Set(runtime.inspect.cast.map(me => me.design.id));
       return runtime.catalog().map(c => ({ ...c, onScreen: on.has(c.id) }));
     },
-    // (A few come in files of their own, as when they go on screen. More take less in the one with every design.)
-    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: ids?.length < 9 }),
+    load: (ids = null) => need().runtime.ready(ids ?? need().runtime.getCompanions(), { moves: false }),
     groups() {
       const groups = [...new Set(api.designs().map(d => d.group))];
       return groups.sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));

@@ -2,7 +2,7 @@
 name = "companions"
 version = "0.1.0"
 description = "Pixel desktop companions"
-license = "AGPL-3.0-only"
+license = "MIT"
 edition = "2021"
 rust-version = "1.92"
 publish = false

@@ -8,7 +8,7 @@ import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
 import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
 import { h, icon } from './dom.js';
-import { sprites, picture, pixelsOf } from './portrait.js';
+import { sprites, picture } from './portrait.js';
 
 const known = new WeakMap();                              // (a companion a person changes gets a new design)
 function figureOf(design) {
@@ -24,11 +24,8 @@ function figureOf(design) {
 // Three groups to a drawing, as its red, its green and its blue, everything else black, and one with all of it black.
 const seen = new WeakMap(), TELLING = ['#FF0000', '#00FF00', '#0000FF'];
 export function seenOn(design) {
-  if (seen.has(design)) return seen.get(design);
-  let its = readPictures(design);
-  if (!its.isRead) its = readPictures(design);               // (what was drawn is lost: portrait.js. Drawn anew it's there)
-  if (its.isRead) seen.set(design, its.shown);
-  return its.shown;
+  if (!seen.has(design)) seen.set(design, readPictures(design));
+  return seen.get(design);
 }
 function readPictures(design) {
   const { groups, views } = figureOf(design), { main } = choicesOf(design), usual = lookFor(design), groupOf = new Map();
@@ -39,8 +36,10 @@ function readPictures(design) {
   } });
   const looks = [groups.length, ...groups.keys()].filter((from, i) => !i || from % 3 === 0).map(telling);
   const drawn = sprites(views.flatMap(view => looks.map(its => [design, its, undefined, undefined, view])));
-  const width = Math.max(...drawn.map(({ w }) => w)), tops = drawn.map((_, i) => drawn.slice(0, i).reduce((sum, { h }) => sum + h, 0)), height = tops.at(-1) + drawn.at(-1).h;
-  const read = drawn.some(({ missed }) => missed) ? null : pixelsOf(width, height, ctx => drawn.forEach(({ canvas }, i) => ctx.drawImage(canvas, 0, tops[i])), { willReadFrequently: true }), px = read ?? new Uint8ClampedArray(width * height * 4);
+  const sheet = document.createElement('canvas'), ctx = sheet.getContext('2d', { willReadFrequently: true });
+  sheet.width = Math.max(...drawn.map(({ w }) => w)); sheet.height = drawn.reduce((sum, { h }) => sum + h, 0);
+  let top = 0;
+  const tops = drawn.map(({ canvas, h }) => { ctx.drawImage(canvas, 0, top); top += h; return top - h; }), px = ctx.getImageData(0, 0, sheet.width, sheet.height).data;
   const most = groups.map(() => ({ share: 0 }));            // (where there is most of each)
   const shown = views.map((view, v) => {
     // (WebKit can leave out the faintest edge of a turned weapon in one drawing and not in another: each has a box of its own.)
@@ -48,7 +47,7 @@ function readPictures(design) {
     const w = Math.max(...its.map(one => one.x + one.w)) - x, h = Math.max(...its.map(one => one.y + one.h)) - y, at = Array(w * h).fill(null), squares = groups.map(() => []);
     // How much of a square is in a color, 0 to 255; channel 3: how much of it is there at all.
     const part = (n, k, channel) => {
-      const c = k % w + x - its[n].x, r = Math.floor(k / w) + y - its[n].y, p = ((tops[first + n] + r) * width + c) * 4;
+      const c = k % w + x - its[n].x, r = Math.floor(k / w) + y - its[n].y, p = ((tops[first + n] + r) * sheet.width + c) * 4;
       return c < 0 || r < 0 || c >= its[n].w || r >= its[n].h ? 0 : channel === 3 ? px[p + 3] : px[p + channel] * px[p + 3] / 255;
     };
     for (let k = 0; k < at.length; k++) {
@@ -69,7 +68,7 @@ function readPictures(design) {
     at[k] = i;
     squares[i].push(square);
   });
-  return { shown, isRead: !!read };
+  return shown;
 }
 
 // ctx: { recolor: { open, at } (what the page remembers of it; at: the group that was last clicked or stepped to),

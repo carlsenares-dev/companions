@@ -48,8 +48,8 @@ const said = () => one('.said').textContent;
 async function comes(act, count = 1) {
   const before = mine();
   await act();
-  await until(() => mine().length === before.length + count, `${count} new ones`, 60000);
-  await until(() => !all('.make[aria-busy]').length, 'an end to opening', 60000);
+  await until(() => mine().length === before.length + count, `${count} new ones`);
+  await until(() => !all('.make[aria-busy]').length, 'an end to opening');
   await wait(50);
   return mine().filter(id => !before.includes(id));
 }
@@ -412,17 +412,12 @@ await part('recently deleted', async () => {
   await until(() => focusOn(`back:${nova}`), 'its row');
   focusOn('made:bin').click();
   await until(() => bin().open, 'the list');
-  const row = bin().querySelector('.draft'), isPainted = () => /[1-9]/.test(pixels(row.querySelector('canvas')));
-  await until(isPainted, 'its picture').catch(() => {});       // (painted when it comes into view)
-  check('the newest is first, with its picture', `${row.textContent}, ${isPainted() ? 'with' : 'without'} its picture, ${words(focusOn('made:bin'))}, ${many} before`, row.contains(focusOn(`back:${nova}`)) && row.textContent.startsWith('Nova') && row.textContent.includes('today') && isPainted() && words(focusOn('made:bin')) === `Recently deleted (${many + 1})`);
+  const row = bin().querySelector('.draft');
+  check('the newest is first, with its picture', row.textContent, row.contains(focusOn(`back:${nova}`)) && row.textContent.startsWith('Nova') && row.textContent.includes('today') && /[1-9]/.test(pixels(row.querySelector('canvas'))) && words(focusOn('made:bin')) === `Recently deleted (${many + 1})`);
   focusOn(`back:${nova}`).focus();
   focusOn(`back:${nova}`).click();
   await until(() => title() === 'Nova', 'its page');
-  // (What is said and where the keyboard is come with the page or right after it.)
-  const isBack = () => isOn(nova) && !undoOf(nova) && said() === 'Nova is back' && document.activeElement === focusOn('hero:onScreen');
-  await until(isBack, 'all of it').catch(() => {});
-  const same = (await made.saveFile(nova)).text === text;
-  check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}, its file ${same ? 'the same' : 'another'}, ${undoOf(nova) ? 'with' : 'without'} an Undo, the keyboard at ${document.activeElement?.dataset?.focus}`, isBack() && same);
+  check('“Bring back”: it is there as it was, and its Undo in the list goes', `on screen ${isOn(nova)}, ${said()}`, isOn(nova) && (await made.saveFile(nova)).text === text && !undoOf(nova) && said() === 'Nova is back' && document.activeElement === focusOn('hero:onScreen'));
 });
 
 await part('when it can not be seen', async () => {
