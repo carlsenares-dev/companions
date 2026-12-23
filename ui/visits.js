@@ -82,7 +82,7 @@ export function createVisits(ctx) {
 
   const isIt = (v, kind, one) => v?.kind === kind && kind.isAbout(v, one);
   const unsentOf = v => v.kind.unsent().filter(one => v.kind.isAbout(v, one));
-  const isNo = answer => !!answer.refused || answer.became === 'refused';
+  const isNo = answer => answer.became === 'refused';
   // How the bar says what became of a step (maker/editor/editor.js: onChange). Why it isn't kept stands above the menu.
   const inBar = answer => (isNo(answer) ? false : answer.became === 'empty' || answer.became === 'discarded' ? null : true);
   const isLast = (v, about) => v.last[v.kind.what] === about[v.kind.what] && v.last.name === about.name;
@@ -111,7 +111,6 @@ export function createVisits(ctx) {
     const isWanted = next();
     await ctx.settled();
     const found = await ask();
-    if (!isWanted()) return null;
     if (!found.refused) return found;
     tell(`${kind.nameOf(one)}: ${found.refused.text}`);
     return null;
@@ -152,7 +151,7 @@ export function createVisits(ctx) {
   // v.no: why the newest one isn't kept, { why, refused } as for `lost`, or null: it is, or it isn't answered yet.
   function step(v, colored, name, why = null) {
     const { kind } = v, about = v.last = { [kind.what]: colored, name };
-    v.no = !colored && why ? { why } : null;
+    v.no = null;
     const asked = kind.keep(v, colored, name, why);
     if (kind.lost) during(asked);
     return asked.then(answer => {
@@ -190,7 +189,6 @@ export function createVisits(ctx) {
     if (!v) return false;
     const hadFocus = v.el.contains(v.el.getRootNode().activeElement);
     takeOver(v);
-    if (visit !== v) return true;            // (whoever was told of the last step has left already)
     visit = null;
     v.editor.destroy();
     v.off();
@@ -292,7 +290,6 @@ export function createVisits(ctx) {
       if (visit) takeOver(visit);
       const sent = drafts.flush();
       if (isBusy()) {
-        while (isBusy()) await Promise.allSettled([...underWay, visit?.editor.using()]);
         await drafts.flush({ refused: false });
       }
       await sent;
