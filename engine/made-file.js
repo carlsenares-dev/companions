@@ -19,7 +19,7 @@
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { cleanSource, same } from './made-source.js';
-import { cleanAnimation, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
+import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 
 export { cleanName, inOrder, isMadeId, newMadeId } from './made-name.js';
@@ -451,9 +451,13 @@ function checkBody(body, plan) {
 //
 //   { "format": "companion-draft", "version": 1, "name": text or null, "was": text or null, "source": { ... } }
 //
-// A drawing somebody still works on (made-source.js), kept apart from its companion: it has no design, and it can be
-// anything between an empty grid and a finished one. name null: it's called what its companion is called. was: the
-// mark (markOf) of the companion's source when the work on it began, null for a companion that is still to come.
+// Something somebody still works on. Its source says what:
+//   a drawing (made-source.js), kept apart from its companion: it has no design, and it can be anything between an empty
+//     grid and a finished one. The draft has its companion's id
+//   a skin, { "plan": "skin", "by": 1, "for": id of the companion, "id": of the skin, "skin": SKIN } (own-file.js), in
+//     which the skin has that id too. The draft has an id of its own, which no companion and no skin has
+// name null: it's called what the kept one is called. was: the mark of the kept one when the work on it began (markOf: of
+// the companion's source, or of the skin without its id and name), null for one that is still to come.
 const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
 
 // How long a draft's text may be, in bytes as in the app (src-tauri/src/kept.rs), not in letters. (How many there may
@@ -467,9 +471,9 @@ export function writeDraft({ name = null, was = null, source }) {
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
-// { name, was, source }. With locked: true it says more than this version knows (a newer version wrote it, or
-// something in it would be lost by writing it again): source is then what can still be shown of it, or null, and
-// nothing may write over the file or take it away.
+// { name, was, source }, for a skin with kind: 'skin'. With locked: true it says more than this version knows (a newer
+// version wrote it, or something in it would be lost by writing it again): source is then what can still be shown of it,
+// or null, and nothing may write over the file or take it away.
 export function readDraft(text) {
   if (typeof text !== 'string') return { problem: 'damaged' };
   const closed = { name: null, was: null, source: null, locked: true };
@@ -479,11 +483,22 @@ export function readDraft(text) {
   if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
   if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
   if (!isObject(file.source)) return { problem: 'damaged' };
-  const { name = null, was = null } = file, source = cleanSource(file.source);
+  const isSkin = file.source.plan === 'skin', kind = isSkin && { kind: 'skin' };
+  const { name = null, was = null } = file, source = isSkin ? skinSource(file.source) : cleanSource(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { name, was, source } : { ...closed, name: cleanName(name) || null, source };
+  return whole ? { ...kind, name, was, source } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
+// The source of a skin's draft with everything known here that is right, or null when it can't be used.
+const SKIN_WORK_BY = 1;
+function skinSource({ by, for: whose, id, skin }) {
+  if (by !== SKIN_WORK_BY || !isMadeId(id)) return null;
+  // (Only one of ours has skins it can be started from: the others' lie in their own source.)
+  const got = isMadeId(whose) ? cleanOwnSkin(skin, { inFile: false }) : skinParts({ for: whose, skin });
+  return got?.skin.id === id ? skinWork({ for: whose, skin: got.skin }) : null;
+}
+// What a draft of this skin has for a source.
+export const skinWork = ({ for: whose, skin }) => ({ plan: 'skin', by: SKIN_WORK_BY, for: whose, id: skin.id, skin });
 
 // A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
 // restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)

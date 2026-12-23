@@ -246,7 +246,7 @@ test('the script holds none of it, nor what only the menu uses, and the menu and
   const reaches = (file, to) => file === to || [...text[file].matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)].some(([, name]) => reaches('companions/' + name, to));
   const [its, ...more] = holding('engine/paint.js');
   assert.deepEqual([its === 'c.js', more], [false, []]);
-  assert.deepEqual(files.filter(file => !file.includes('/shared-') && reaches(file, its)).map(file => file.replace(/-[A-Z0-9]{8}\.js$/, '')).sort(), ['companions/menu', 'companions/paint']);
+  assert.deepEqual(files.filter(file => !file.includes('/shared-') && reaches(file, its)).map(file => file.replace(/-[A-Z0-9]{8}\.js$/, '')).sort(), ['companions/colors', 'companions/menu']);
   // (What a page needs for companions it brings itself is built apart from all the rest: web/build.mjs.)
   for (const module of ['engine/plans.js', 'engine/maincolors.js', 'ui/portrait.js', 'ui/content.js']) {
     const [where, ...others] = holding(module).filter(file => !file.startsWith('companions/made-'));

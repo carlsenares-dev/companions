@@ -16,7 +16,7 @@
 //   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 // and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
-//   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
+//   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]      SLOW=6: Chrome runs that many times slower
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -26,7 +26,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
-const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
+const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
+const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
 const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
@@ -73,7 +74,7 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
-const page = `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams(positionals.map(part => ['part', part]))}`;
+const page = `http://127.0.0.1:${server.address().port}${PAGE}?${new URLSearchParams([...positionals.map(part => ['part', part]), ...(process.env.CI ? [['slow', '']] : [])])}`;   // slow: a computer that is shared
 
 const ENGINES = {
   WebKit: process.platform === 'darwin' && (async work => {
@@ -95,6 +96,8 @@ const ENGINES = {
       use = (method, params) => ask(method, params, sessionId);
       await use('Emulation.setFocusEmulationEnabled', { enabled: true });   // (else it hears of no focus; in WebKit too the window counts as the one in use)
       await use('Emulation.setDeviceMetricsOverride', { width: 1040, height: 840, deviceScaleFactor: 0, mobile: false });   // (some take their own bars off the window's size)
+      await use('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });   // (Windows on a server asks for less)
+      if (process.env.SLOW) await use('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
       await use('Page.navigate', { url: `${page}&run` });
       return fromChrome;
     };

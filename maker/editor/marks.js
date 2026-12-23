@@ -37,7 +37,7 @@
 //
 // Ready ones can have another size or color in each view (those of a copied companion have). What is done to them in one view is
 // done in the other one, too, but nothing else changes there: see handedOn.
-import { armsIn, foundAgain, hangingIn, legsIn, mouthIn, runs } from '../guess.js';
+import { armsIn, foundAgain, hangingIn, isUnderHead, legsIn, mouthIn, runs, trunkOf } from '../guess.js';
 import { eachArm } from '../../engine/arms.js';
 import { same } from '../../engine/made-source.js';
 import { apart as unlike, fromLab, toLab } from '../../engine/color.js';
@@ -361,29 +361,18 @@ function bodyIn(view) {
   return { art, top, last: last < 0 ? art.length - 1 : last };
 }
 // The first and the last column that has something.
-export const endsOf = art => { const all = art.flatMap(row => { const some = runs(row); return some.length ? [some[0][0], some.at(-1)[1]] : []; }); return [Math.min(...all), Math.max(...all)]; };
-// Where ready arms hang in front: { row, run: the body's stretch there }. A row can have several stretches (a tail beside it): the
-// body's is the one in the middle of all that is colored, else the widest one, or of two as wide the one nearer the middle.
-// They hang on the shoulders, the first row that is two columns narrower than its head and not wider again in the next one, thin
-// ones a row further down. usual: their row on a body without shoulders. A round body gets narrower too, but goes on with it to
-// the bottom. So under a head it either
-//   isNotch     gets narrower at once (the row over it has at most two columns less than the head: a bowl and a balloon get
-//               narrower bit by bit) and by more than any round body: by two columns less than a straight line from the head to
-//               a row further down, or
-//   isStraight  stays as wide from there on: at least four rows, no fewer than it took from the head to there, and at most a
-//               quarter of all from there on are narrower again.
+export const endsOf = art => { const all = art.flatMap(runs).flat(); return [Math.min(...all), Math.max(...all)]; };
+// Where ready arms hang in front: { row, run: the body's stretch there }. They hang on the shoulders, the first row that is under its
+// head (isUnderHead in ../guess.js) and not wider again in the next one, thin ones a row further down. usual: their row on a body
+// without shoulders.
 // Where a body splits (legs nobody framed, a tooth's roots: two pieces or more, one at least half as wide as another, and nothing in
 // the middle; a thin tail beside a body is no split) both would hang on one of the pieces, so they begin over that; and where it's split from higher up than arms begin (a thin ring), one on each side of it all.
 function hangsOn({ art, top, last }, middle, block, usual) {
-  const wide = ([a, b]) => b - a + 1, off = ([a, b]) => Math.abs((a + b) / 2 - middle), isMiddle = ([a, b]) => a - 0.5 <= middle && middle <= b + 0.5;
-  const body = art.map(row => { const all = runs(row); return all.find(isMiddle) ?? all.sort((p, q) => wide(q) - wide(p) || off(p) - off(q))[0]; });
-  const high = last - top + 1, width = r => (body[r] ? wide(body[r]) : 0), headOf = r => range(top, r - 1).reduce((a, b) => (width(b) >= width(a) ? b : a), top);   // (the last row of the widest above r)
-  const first = top + Math.ceil(high * 0.3), isSplit = r => { const all = runs(art[r]), [most, next] = all.map(wide).sort((p, q) => q - p); return all.length > 1 && 2 * next >= most && !all.some(isMiddle); };
+  const wide = ([a, b]) => b - a + 1, isMiddle = ([a, b]) => a - 0.5 <= middle && middle <= b + 0.5;
+  const body = trunkOf(art, middle), widths = body.map(run => (run ? wide(run) : 0)), high = last - top + 1, first = top + Math.ceil(high * 0.3);
+  const isSplit = r => { const all = runs(art[r]), [most, next] = all.map(wide).sort((p, q) => q - p); return all.length > 1 && 2 * next >= most && !all.some(isMiddle); };
   const lowest = (range(first, last).find(r => isSplit(r) && runs(art[r - 1] ?? '').some(isMiddle)) ?? last + 1) - 1;
-  const isNotch = (r, head) => width(r - 1) >= width(head) - 2 && range(r + 1, last).some(b => (width(head) * (b - r) + width(b) * (r - head)) / (b - head) - width(r) >= 2);
-  const isStraight = (r, head) => { const under = range(r, last).map(width), less = under.filter(n => n < width(r)).length; return under.length - less >= Math.max(4, r - head, 3 * less); };
-  const isShoulder = r => { const head = headOf(r); return width(r) > 0 && width(r) <= width(head) - 2 && width(r + 1) <= width(r) && (isNotch(r, head) || isStraight(r, head)); };
-  const found = range(first, Math.min(top + Math.floor(high * 0.75), lowest)).find(isShoulder), row = Math.min(found === undefined ? usual : !block && width(found + 1) ? found + 1 : found, lowest);
+  const found = range(first, Math.min(top + Math.floor(high * 0.75), lowest)).find(r => isUnderHead(widths, r) && !(widths[r + 1] > widths[r])), row = Math.min(found === undefined ? usual : !block && widths[found + 1] ? found + 1 : found, lowest);
   const near = range(0, art.length - 1).filter(r => body[r]).sort((p, q) => Math.abs(p - row) - Math.abs(q - row))[0], all = near === undefined ? [[0, art[0].length - 1]] : runs(art[near]);
   return { row, run: near === undefined || isSplit(near) ? [all[0][0], all.at(-1)[1]] : body[near] };
 }

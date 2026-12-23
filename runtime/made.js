@@ -21,8 +21,10 @@
 //
 // A file is read (readKept in engine/made-file.js). A companion's design gets what its plan adds, and the runtime gets
 // it: added, in the place of the one before, or taken away; one after the other for each companion. A file whose design
-// it already shows changes nothing. Skins and animations are only kept at hand, by the companion they are for: the
-// runtime isn't asked for anything. One that can't be read or shown is left out, and problems() names it; the others go on.
+// it already shows changes nothing. Skins and animations are kept at hand by the companion they are for. Its skins go to
+// the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears the chosen one in
+// place and goes on with what it does. A runtime isn't asked for that before there is a skin, and never for an animation.
+// One that can't be read or shown is left out, and problems() names it; the others go on.
 //
 // What the host has now, and what is used of it, are two things. When a change can't be read, the file before it goes on
 // being shown, but it isn't what is kept any more: it keeps its own rev, so nothing that builds on it can be saved, and
@@ -56,6 +58,7 @@ export function bindMade(runtime, host) {
   const listeners = new Set();
   const unshown = new Map();                                   // id -> why the runtime doesn't show what is known (an error, or undefined)
   const turns = new Map();                                     // id -> the last thing asked of the runtime for it
+  const giving = new Map();                                    // a companion's id -> the promise that its skins, as they are by then, reach the runtime
   let noList = null, stopped = false;
   function inTurn(id, job) {
     const turn = (turns.get(id) ?? Promise.resolve()).then(job), quiet = turn.catch(() => {});
@@ -94,6 +97,16 @@ export function bindMade(runtime, host) {
     if (set.skins.length || set.animations.length) sets.set(id, set); else sets.delete(id);
   }
 
+  // Gives the runtime that companion's skins as they are by its turn. (Many changes one after the other, like the list at
+  // the start, are given once.)
+  function giveSkins(id) {
+    if (!giving.has(id)) giving.set(id, inTurn(id, () => {
+      giving.delete(id);
+      if (!stopped) runtime.setOwn(id, { skins: (sets.get(id) ?? NOTHING).skins.map(({ skin }) => skin) });
+    }).catch(error => console.error(error)));
+    return giving.get(id);
+  }
+
   // Whatever goes wrong with one file stays with that one: the files after it are read. (Under an id that isn't one of
   // these there can't be a file of theirs.)
   const readOne = (id, text) => (isMadeId(id) ? readKept(text, { id, source: true }) : { problem: 'refused' });
@@ -110,10 +123,12 @@ export function bindMade(runtime, host) {
     }
     if (is) files.set(id, is); else files.delete(id);
     if (is === was && was) return;
-    // (Nobody else's design is touched. Of a skin or an animation the runtime never had anything.)
+    // (Nobody else's design is touched. No skin and no animation was ever one of the runtime's designs.)
     if (isMadeId(id) && !(is && problem) && !(LISTS[was?.kind] && !kept(id))) inTurn(id, () => show(id));
     const changed = new Set();
     for (const file of [was, is]) if (file && LISTS[file.kind]) { listAnew(file.kind, file.for); changed.add(file.for); }
+    // (Whoever waits for this file waits until its companion has its skins.)
+    for (const file of [was, is]) if (file?.kind === 'companion-skin') { const given = giveSkins(file.for); inTurn(id, () => given); }
     for (const whose of changed) for (const fn of [...listeners]) try { fn(whose); } catch (error) { console.error(error); }
   });
   const settled = id => turns.get(id) ?? Promise.resolve();

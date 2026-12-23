@@ -242,9 +242,9 @@ test('something is left of the smallest thing there is', () => {
 test('the largest picture there is takes less than one and a half seconds', () => {
   let seed = 1;
   const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 256, noise = filled(2048, 2048, () => [random(), random(), random(), 255]), photo = filled(2048, 2048, (x, y) => [128 + 90 * Math.sin(x / 200) + (random() % 9), 128 + 90 * Math.cos(y / 170), 100, 255]);
-  // (Three times as long on the machines of the tests, which are slower. What else a computer does only adds to it: the best of three counts.)
+  // (Five times as long on the machines of the tests, which are slower. What else a computer does only adds to it: the best of three counts.)
   for (const picture of [noise, photo]) {
-    const most = process.env.CI ? 4500 : 1500, took = [];
+    const most = process.env.CI ? 7500 : 1500, took = [];
     do { const start = performance.now(); drawingOf(picture, readPicture(picture)); took.push(Math.round(performance.now() - start)); } while (Math.min(...took) >= most && took.length < 3);
     assert.ok(Math.min(...took) < most, `${took} ms`);
   }

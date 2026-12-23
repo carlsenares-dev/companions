@@ -218,8 +218,9 @@ await part('every way out', async () => {
   await me.click(me.one('.ed-color.on')); hide(); await pause(60);
   const untouched = !!me.one('.ed-chooser'), code = me.one('.ed-code');
   if (code) { code.value = '#e5484d'; code.dispatchEvent(new me.w.Event('input', { bubbles: true })); }
-  hide(); await pause(60);
-  check('a chooser in which nothing is changed stays open meanwhile, and one in which something is ends as a step', { untouched, then: !!me.one('.ed-chooser') }, untouched && !me.one('.ed-chooser') && Object.values(sourceOf(id).colors).includes('#e5484d'));
+  hide();
+  const isKept = await until(() => !me.one('.ed-chooser') && Object.values(sourceOf(id).colors).includes('#e5484d'), 'the color').then(() => true, () => false);
+  check('a chooser in which nothing is changed stays open meanwhile, and one in which something is ends as a step', { untouched, then: !!me.one('.ed-chooser'), isKept }, untouched && isKept);
   me.key('z', { metaKey: true }, me.one('.ed-paper')); await pause(40);
   me.send('pointerdown', [8, 1]);
   const done = me.panel.finish();

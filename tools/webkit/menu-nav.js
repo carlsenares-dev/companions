@@ -211,14 +211,19 @@ await part('empty list', async () => {
   await onScreen(['bit', 'clawd']);
 });
 await part('More', async () => {
-  const wrong = [], cut = { yes: 0, no: 0 };
+  const wrong = [], cut = { yes: 0, no: 0 }, { design } = runtime.inspect.all.bit, { about } = design;
   for (const id of Object.keys(runtime.inspect.all)) {
     await openPage(id);
     const text = one('.about'), more = text.nextElementSibling, isCut = text.scrollHeight > text.clientHeight + 1;
     cut[isCut ? 'yes' : 'no']++;
     if (shown(more) !== isCut) wrong.push(id);
   }
-  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without`, !wrong.length && cut.yes && cut.no);
+  // (Beside scroll bars that take room every one of them can be cut off. This one never is.)
+  design.about = 'A block.';
+  await openPage('bit');
+  const isWhole = one('.about').textContent === 'A block.' && !shown(one('.about').nextElementSibling);
+  design.about = about;
+  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without, a short one ${isWhole ? 'without' : 'with it'}`, !wrong.length && cut.yes && isWhole);
 });
 await part('partners', async () => {
   const opener = 'show:fight.duel:fight.duel', open = () => press(focusOn(opener), () => one('.pop') !== null);

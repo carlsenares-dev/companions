@@ -1,11 +1,12 @@
-// The file of a draft (engine/made-file.js): a drawing somebody still works on.
+// The file of a draft (engine/made-file.js): a drawing or a skin somebody still works on.
 //   node --test tools/draft-file.test.mjs
 import './lib/wear-design.mjs';                                // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { anySource } from './lib/drawn-sources.mjs';
-import { isTooLong, markOf, MAX_FILE, readDraft, writeDraft } from '../engine/made-file.js';
+import { SKIN } from './lib/own-files.mjs';
+import { isTooLong, markOf, MAX_FILE, readDraft, skinWork, writeDraft } from '../engine/made-file.js';
 import { emptySource, paint } from '../maker/source.js';
 
 const bit = JSON.parse(readFileSync(new URL('./maker/bit.json', import.meta.url), 'utf8')), MARK = markOf(bit);
@@ -46,6 +47,34 @@ test('what a newer version wrote is locked: whatever would be lost by writing it
   for (const was of ['', 5, 'A long and quite different way to say it', {}]) assert.equal(readDraft(changed({ was })).locked, true, JSON.stringify(was));
   // Nothing is lost of one without a name or a mark.
   assert.deepEqual(readDraft(changed({ name: undefined, was: undefined })), { name: null, was: null, source: bit });
+});
+
+// ---------- a skin's ----------
+const { skin } = SKIN, MADE = 'my-000000000001', { from, ...inSource } = { ...skin, from: 'gold' }, work = skinWork({ for: 'ghost', skin });
+const skinDraft = more => JSON.stringify({ ...JSON.parse(writeDraft({ name: 'Dusk', was: MARK, source: work })), ...more });
+
+test('a draft of a skin says so, and is read again as it was written', () => {
+  assert.deepEqual(work, { plan: 'skin', by: 1, for: 'ghost', id: skin.id, skin });
+  for (const one of [work, skinWork({ for: 'bit', skin: { ...skin, from } }), skinWork({ for: MADE, skin: inSource })]) for (const [name, was] of [[null, null], ['Dusk', MARK]]) {
+    const text = writeDraft({ name, was, source: one });
+    assert.deepEqual(readDraft(text), { kind: 'skin', name, was, source: one });
+    assert.equal(writeDraft(readDraft(text)), text);
+  }
+});
+
+test('a draft of a skin with something this version doesn\'t know is locked, and still says that it is a skin\'s', () => {
+  const locked = (more, source, name = 'Dusk') => assert.deepEqual(readDraft(skinDraft(more)), { kind: 'skin', name, was: null, source, locked: true }, JSON.stringify(more).slice(0, 200));
+  locked({ mood: 'happy' }, work);
+  locked({ source: { ...work, tail: 'long' } }, work);
+  locked({ source: { ...work, skin: { ...skin, glow: 1 } } }, work);
+  locked({ source: { ...work, by: 2 } }, null);
+  locked({ source: { ...work, for: 'Not one of ours' } }, null);
+  locked({ source: { ...work, id: MADE } }, null);
+  locked({ source: { ...work, skin: null } }, null);
+  locked({ source: { plan: 'skin' } }, null);
+  locked({ name: 5 }, work, null);
+  // (Only one of ours has skins to start from.)
+  locked({ source: { ...work, for: MADE, skin: { ...skin, from } } }, skinWork({ for: MADE, skin }));
 });
 
 test('what is no draft is damaged', () => {
