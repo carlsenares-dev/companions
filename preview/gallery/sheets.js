@@ -8,21 +8,25 @@
 
 import { clock, seedOf } from './clock.js';
 import { drawText, textWidth, wrap } from '../../engine/pixelfont.js';
-import { env, startRun, tick, wait, Cancelled } from '../../engine/core.js';
+import { env, startRun, tick, wait, animate, Cancelled } from '../../engine/core.js';
 import { blit } from '../../engine/pixels.js';
 import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine/skins.js';
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, morph, scaleOf, spotPoint, setShape, snapShape, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
-import { travelTo, arrive, generalWay } from '../../engine/travel.js';
+import { travelTo, arrive, fallDown, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake } from '../../engine/weather/moves.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
+import { createHits } from '../../engine/weather/hits.js';
+import { createBury } from '../../engine/weather/bury.js';
+import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather/clumps.js';
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { dance, movesFor, BPM } from '../../engine/together.js';
@@ -52,6 +56,7 @@ import { giveRide } from '../../engine/abilities/bitride.js';
 import { ninthBit } from '../../engine/abilities/ninthbit.js';
 import { clickOn } from '../../engine/abilities/clickfriend.js';
 import { eggHunt } from '../../engine/abilities/egghunt.js';
+import { bigSnowball, splat } from '../../engine/abilities/snowball.js';
 import { snowballFight, practise } from '../../engine/abilities/snowballfight.js';
 import { fillSack } from '../../engine/abilities/helpsanta.js';
 import { rounds, answerList } from '../../engine/abilities/rounds.js';
@@ -654,7 +659,7 @@ function makeWorld(strip, design = null) {
     x1: x1 * S, x2: x2 * S, rise: rise * S,
     ledge: { id: `block${i}`, ownerId: null, kind: 'edge', weight: 1, geom: () => ({ x1: x1 * S, x2: x2 * S, y: floorY() - rise * S }) },
   }));
-  return { S, k, w: strip.w * S, h: strip.h * S, blocks, floor: FLOOR, shelf };
+  return { S, k, w: strip.w * S, h: strip.h * S, sky: strip.sky, blocks, floor: FLOOR, shelf };
 }
 
 // A strip's world made k times bigger (in companion pixels) for a big companion, drawn with
@@ -667,6 +672,7 @@ function zoomed(strip, k) {
 const zoomFor = design => { const { w, h } = sizeOf(design); return Math.max(1, Math.ceil(Math.max(w, h) / 20)); };
 
 function drawWorld(ctx, world) {
+  if (world.sky) { ctx.fillStyle = world.sky; ctx.fillRect(0, 0, world.w, world.h); }      // (what is white shows on it)
   for (const b of world.blocks) {
     const top = floorY() - b.rise;
     ctx.fillStyle = BLOCK; ctx.fillRect(b.x1, top, b.x2 - b.x1, b.rise);
@@ -775,6 +781,43 @@ function restAs(me, how, world) {
   if (how === 'side') setShape(me, 'side', 'side', -1);
   snapShape(me);
 }
+
+// What hits it, and what it does about that (engine/weather/hits.js): a snowball `r` units thick that comes from its left, or (none) the snow off a
+// window above it. The reaction runs as the runtime's strike has it: whoever slept is awake, and one that hangs lets go when it's over.
+async function hitBy(g, r) {
+  const { me } = g, S = env.S, contact = { asleep: me.sleeping, hanging: me.anchor?.rest === 'hang', anchor: me.anchor, inAir: !me.anchor };
+  let reaction = null;
+  const hits = createHits({ kind: SNOW_WEATHER, host: { cast: () => cast, hittable: () => 'yes', strike: (_, it) => { reaction = it; return true; } } });
+  if (r) {
+    const mid = (me.bbox.t + me.bbox.b) / 2, to = me.bbox.l - r * S / 2, ball = bigSnowball(me, { r: r * S / me.s });
+    await animate(260, g, t => { Object.assign(ball, { x: to - (1 - t) * 24 * S, y: mid + r * S - 14 * S * t * (1 - t), angle: 5 * t }); });
+    props.delete(ball);
+    splat(to, mid, S);
+    hits.hit(me, { x: to, y: mid, r, vx: 90 * S, vy: 10 * S });
+  } else {
+    const clumps = createClumps(SNOW_WEATHER), bury = createBury({ kind: SNOW_WEATHER, cast: () => cast, hits }), top = me.bbox.t - 16 * S;
+    drop(clumps, [-5, -1, 3, 6].map((x, i) => ({ x: me.x + x * S, y: top - (i % 2) * 3 * S, units: 4, got: 0, to: null, toY: me.y })), S);
+    let last = clock.now();
+    props.add({ kind: 'falling', drawFront(now) { bury.step(clumps, stepClumps(clumps, S, env.H, now - last)); last = now; drawClumps(clumps, S); } });
+    for (const until = clock.now() + 1500; !reaction && clock.now() < until;) await tick(g);
+  }
+  if (!reaction) { await wait(2400, g); return; }
+  if (contact.asleep) { me.sleeping = false; applyRest(me, me.anchor); }
+  await reaction.start(g, contact);
+  if (me.anchor?.rest === 'hang') { me.anchor = null; me.rot = 0; }
+  if (!me.anchor) await fallDown(g);
+}
+// Where it is when it's hit: standing, close to the end of a narrow window, asleep, on its way through the air, or as restAs has it.
+function hitAs(me, how, world) {
+  if (how === 'edge') arrive(me, blockSpot(0, 17, world));
+  else if (how === 'asleep') { me.sleeping = true; me.pose.eyes = 'sleep'; }
+  else if (how === 'air') { me.anchor = null; me.moving = true; me.y -= 18 * me.s; }
+  else restAs(me, how, world);
+}
+const HIT_CAST = ['clawd', 'bit', 'zeus', 'snowman', 'docker', 'ghost', 'snail', 'almost', 'clippy', 'medusa', 'spider', 'goldfish', 'duck', 'byte', 'yoyo', 'origami', 'loose-shadow', 'chrome', 'cat', 'bat', 'fox', 'terminal'];
+const HIT = { S: 3, w: 72, h: 46, sky: SNOWY.sky, start: ['floor', 42], blocks: [[2, 26, 16], [70, 72, 40]], hangs: design => design.id === 'bat' };
+const hitRows = rows => ds => rows.map(([id, how, size = 0]) => ({ design: ds[id], label: [ds[id].name, { edge: 'at the edge', asleep: 'asleep', air: 'in the air', hang: 'hanging', sit: 'sitting', lean: 'leaning' }[how],
+  { '-1': 'tiny', 2: 'huge' }[size]].filter(Boolean).join('\n'), setup: me => { me.stripRest = how; me.size = size; } }));
 
 // A stand-in party for the dance strips: the music plays from the moment the strip starts.
 function music() {
@@ -885,6 +928,19 @@ const STRIPS = [
     about: 'Where snow lies: it scoops some up, pats it round and throws it straight up, and it comes down on its own head. One without hands pushes the ball together beside its feet and kicks it up with a hop.',
     rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
     run: g => practise(g) },
+  // What hits them in the snow (engine/weather/hits.js, bury.js).
+  { ...HIT, id: 'snowball-hit', title: 'Hit by a small snowball', frames: 12,
+    cast: HIT_CAST, rows: hitRows([...HIT_CAST.map(id => [id]), ['clawd', 'stand', 2], ['cat', 'stand', -1], ['terminal', 'sit'], ['fox', 'lean'], ['bat', 'hang'], ['snowman', 'asleep']]),
+    about: 'A small snowball hits it: it jolts away from it with its eyes shut, looks who that was, and shakes itself, and the snow that stuck to it flies off. It stays as it sat or leaned. Hanging by its feet it swings; asleep it mostly sleeps on.',
+    run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g, 2); } },
+  { ...HIT, id: 'snowball-bowls-over', title: 'Bowled over by a snowball', frames: 16,
+    cast: HIT_CAST, rows: hitRows([...HIT_CAST.map(id => [id]), ['clawd', 'stand', 2], ['cat', 'stand', -1], ['terminal', 'edge'], ['fox', 'edge'], ['bat', 'hang'], ['snowman', 'asleep'], ['cat', 'air']]),
+    about: 'A bigger one bowls it over: it lies there kicking, gets up and is dizzy for a moment. One that floats turns over in the air, a round one rolls. Close to the end of a window it goes over the edge, hangs in the air until it notices, and falls.',
+    run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g, 7 * g.me.s / env.S); } },
+  { ...HIT, id: 'snow-buried', title: 'Buried by snow', frames: 14,
+    cast: ['clawd', 'cat', 'zeus', 'ghost', 'docker', 'snail', 'snowman', 'spider', 'almost', 'bit'], rows: ds => hitRows(Object.keys(ds).map(id => [id]))(ds),
+    about: 'What falls off a window comes down on it: a heap up to its eyes. It waits in there, only its eyes moving, then it digs itself out with a jump, the heap falls apart, and it shakes itself.',
+    run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g); } },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },

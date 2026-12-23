@@ -1,5 +1,5 @@
 // Snow: every number and color of it, for the files beside this one (showers.js: when it falls, field.js: how it lies, heaps.js,
-// flakes.js and clumps.js: how it looks, index.js: what makes one weather of them).
+// flakes.js and clumps.js: how it looks, hits.js and bury.js: what it does to somebody, index.js: what makes one weather of them).
 // Another kind of weather is another file like this. Lengths are in units (a unit is one art pixel at the person's size, a
 // column is one unit wide), times in ms, unless something else is said.
 const SECOND = 1000, MINUTE = 60 * SECOND;
@@ -52,6 +52,35 @@ export const SNOW_WEATHER = {
   // too. Whoever slides along on its body leaves a groove; one that rolls stands on `ball` of its width. In one step nobody walks further than
   // `leap` of its own pixels (further, it was put there).
   prints: { deep: 1, most: 0.35, again: 0.02, packs: [0.2, 0.45, 3], keeps: 1, fills: 0.03, stride: 7, apart: 3, wide: 2, ball: 0.3, leap: 40 },
+
+  // A ball that hits somebody (hits.js). From `middle` on, its radius in pixels of the one it hits, it's a middle one: that bowls it over, a small one
+  // makes it flinch. For `again` after a hit every other one flies through it. With its `many`th hit `within` that time it ducks for `ducks` afterwards.
+  // A sleeper wakes from a small one with this chance (`wakes`). Within `edge` units of the end of a window it falls off there. A ball that comes from
+  // above, with less than `aslant` of its speed sideways, knocks it over to the side it didn't hit.
+  hits: { middle: 6, again: 4 * SECOND, many: 3, within: 60 * SECOND, ducks: 20 * SECOND, wakes: 1 / 3, edge: 10, aslant: 0.35 },
+
+  // Snow that sticks to it: `per` specks for each pixel of the ball's radius, from `least` to `most` of them, for `sticks`. They come off one after the other
+  // within `off`.
+  specks: { per: 1.4, least: 4, most: 14, sticks: 2 * SECOND, off: 320 },
+
+  // How it takes it, lengths in its own pixels. A flinch: it's pushed over by `tilt` (radians) and up by `hop` in `jolt`, looks where that came from for
+  // `looks`, then shakes itself for `shakes`. Bowled over: down in `tips` while it slides `slides` pixels, lies there for `lies`, gets up in `rises` and is
+  // dizzy for `dizzy`; one that floats turns over in the air and drifts `drifts` pixels. Off an edge or in the air: a somersault of `tumbles`, `high`
+  // pixels up and `far` aside; past the edge it hangs in the air for `hangs` before it falls. One that hangs by its feet swings `swings` times, so far
+  // (`swing`), in `swinging`, and hangs there for `stays` before it lets go; bowled off it lets go in `lets`. Now and then (`laughs`) it laughs about it.
+  reacting: {
+    tilt: 0.24, hop: 2.5, jolt: 280, looks: 520, shakes: 520, tips: 260, slides: 4, lies: 1200, rises: 480, dizzy: 1100, drifts: 7,
+    tumbles: 560, high: 5, far: 9, hangs: 620, swing: 0.5, swings: 3, swinging: 2200, stays: [4 * SECOND, 8 * SECOND], lets: 260, laughs: 0.4,
+  },
+
+  // Ducking it's down behind the edge it stands on, in `down`, so far that its eyes are just above that and the snow there, but at least by `least` of its
+  // height. Every `peeks` it comes up a little (`peek` of the way) and looks around. A ball that flies over makes it hide altogether for `hides`.
+  ducking: { down: 160, least: 0.35, most: 0.85, peeks: 4200, peek: 0.45, hides: 700 },
+
+  // Snow off a window that comes down on somebody (bury.js): `units` of it on one body `within` that time bury it. The heap is there in `heaps`, up to its
+  // eyes and `wider` units wider than it is at either side. It waits for `waits`, digs for `digs` and gets out with a jump of `hop` of its pixels, while the
+  // heap falls apart in `falls`. What doesn't bury anybody bursts on it into `bursts` flakes.
+  buried: { units: 10, within: 500, heaps: 240, wider: 4, waits: 1500, digs: 420, hop: 6, falls: 520, bursts: 5 },
 
   // How a heap is drawn: each column evened out over `even` more on either side, with lumps of its own up to `lumps` units high or deep and
   // about `wide` columns across, and at most `more` units above what really lies there. A heap that was touched is drawn again after `pause` at the

@@ -18,7 +18,7 @@ class PaintedContext {
   createLinearGradient() { return { addColorStop() {} }; }
   createRadialGradient() { return { addColorStop() {} }; }
 }
-for (const name of ['setTransform', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'rect', 'clip', 'moveTo',
+for (const name of ['setTransform', 'transform', 'translate', 'rotate', 'scale', 'beginPath', 'closePath', 'rect', 'clip', 'moveTo',
   'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'ellipse', 'fill', 'stroke', 'strokeRect', 'putImageData']) PaintedContext.prototype[name] = () => {};
 export class PaintedCanvas {
   constructor() { this.ctx = new PaintedContext(this); this.w = 300; this.h = 150; this.style = {}; }
