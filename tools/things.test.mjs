@@ -430,6 +430,19 @@ test('the host puts one in the hand while another is dragged: that one is let go
   assert.deepEqual([live.all.bit.held, live.all.duck.held], [false, true]);
 });
 
+test("a host that doesn't say which pointer it is: its moves count with nothing in the hand, and end nothing that is", async () => {
+  await screen();
+  for (const e of [{ type: 'move', ...NOWHERE }, { type: 'move', ...NOWHERE, pressed: false }, { type: 'up', ...NOWHERE }, { type: 'cancel' }, { type: 'out' }]) {
+    assert.doesNotThrow(() => live.input(e), JSON.stringify(e));
+  }
+  const at = onBit(), clicks = [];
+  live.runtime.on('click', ({ id }) => clicks.push(id));
+  assert.equal(press(at), 'bit');
+  live.input({ type: 'move', ...at, pressed: false });
+  release(at);
+  assert.deepEqual(clicks, ['bit']);
+});
+
 test('a companion whose pointer moves on without a button down is let go, and the next press gets through', async () => {
   await screen();
   const at = onBit(), up = { x: at.x + 40, y: at.y - 200 };
