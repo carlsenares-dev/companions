@@ -3,7 +3,8 @@
 // pixels, as in the app; a window's frame is the visible one, without its invisible resize
 // borders. Its windows are plain ones filled with one color, so a screenshot can tell them. It also moves
 // the real pointer and presses its button, counts the presses its windows get, and notes how late one of them comes to
-// its turn. One can have a text that is scrolled.
+// its turn. One can have a text that is scrolled. And it reads the system's own window for saving a file above the app's,
+// writes into it and presses its buttons.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
 using System.Collections;
@@ -11,6 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
@@ -213,6 +215,128 @@ public static class LiveWindows {
         Application.DoEvents();
     }
 
+    // ---------- the system's window for saving ----------
+    // It is a dialog in the app's own process, with a field and buttons of the usual kinds in it, whatever is drawn around
+    // them. So it is read, filled in and pressed with the messages they all know, wherever the keyboard is. (None of these
+    // waits for a program that hangs.)
+    delegate bool Each(IntPtr h, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr h, int id);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder name, int most);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint message, IntPtr w, StringBuilder text, uint how, uint ms, out IntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint message, IntPtr w, string text, uint how, uint ms, out IntPtr result);
+    const uint SMTO_ABORTIFHUNG = 0x0002;
+    const int IDOK = 1, IDCANCEL = 2, IDYES = 6, IDNO = 7;
+
+    static string ClassOf(IntPtr h) {
+        var name = new StringBuilder(256);
+        GetClassName(h, name, name.Capacity);
+        return name.ToString();
+    }
+    static string TextOf(IntPtr h) {
+        const uint WM_GETTEXT = 0x000D;
+        var text = new StringBuilder(2048);
+        IntPtr length;
+        return SendMessageTimeout(h, WM_GETTEXT, new IntPtr(text.Capacity), text, SMTO_ABORTIFHUNG, 1000, out length) == IntPtr.Zero ? "" : text.ToString();
+    }
+    // What can be seen in a window, down to the last control.
+    static List<IntPtr> Inside(IntPtr window) {
+        var found = new List<IntPtr>();
+        EnumChildWindows(window, (h, more) => { if (IsWindowVisible(h)) found.Add(h); return true; }, IntPtr.Zero);
+        return found;
+    }
+    // The dialogs of a process that are on the screen, the one in front first.
+    static List<IntPtr> Dialogs(uint process) {
+        var found = new List<IntPtr>();
+        EnumWindows((h, more) => {
+            uint whose;
+            GetWindowThreadProcessId(h, out whose);
+            if (whose == process && IsWindowVisible(h) && ClassOf(h) == "#32770") found.Add(h);
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    // The field for the file's name, by the numbers it has in the windows for saving and for opening. Zero in any other dialog.
+    static IntPtr NameField(IntPtr dialog) {
+        return Inside(dialog).Find(h => ClassOf(h) == "Edit" && (GetDlgCtrlID(h) == 1001 || GetDlgCtrlID(h) == 1148));
+    }
+    static List<string> Buttons(IntPtr dialog) {
+        return Inside(dialog).FindAll(h => ClassOf(h) == "Button").ConvertAll(h => TextOf(h).Replace("&", "")).FindAll(text => text != "");
+    }
+    // In words, what there was to see.
+    static string Saw(uint process) {
+        return string.Join("; ", Dialogs(process).ConvertAll(d => "\"" + TextOf(d) + "\" with " + string.Join(", ", Inside(d).ConvertAll(h => ClassOf(h) + " " + GetDlgCtrlID(h)))));
+    }
+
+    // Null when that dialog belongs to the window `own` and is in front of it, else what is wrong.
+    static string WhyNotAbove(IntPtr dialog, IntPtr own) {
+        const uint GW_HWNDNEXT = 2, GW_OWNER = 4;
+        if (GetWindow(dialog, GW_OWNER) != own) return "it does not belong to the settings window";
+        for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, GW_HWNDNEXT)) {
+            if (h == dialog) return null;
+            if (h == own) return "the settings window is in front of it";
+        }
+        return "it is not on the screen";
+    }
+
+    // The windows for saving of a process, and what Windows asks in front of them. (A question whether a file may be replaced
+    // has a title of its own. Whatever Windows says no to has the title of the window for saving.)
+    static Dictionary<string, object> Savers(uint process, IntPtr own) {
+        var all = Dialogs(process);
+        var savers = all.FindAll(d => NameField(d) != IntPtr.Zero);
+        IntPtr question = all.Find(d => !savers.Contains(d));
+        var open = savers.ConvertAll(d => {
+            string behind = WhyNotAbove(d, own);
+            var told = new Dictionary<string, object> { { "name", TextOf(NameField(d)) }, { "above", behind == null }, { "how", behind ?? "it belongs to the settings window, in front of it" } };
+            if (question != IntPtr.Zero) {
+                string title = TextOf(question);
+                var buttons = Buttons(question);
+                var words = Inside(question).FindAll(h => ClassOf(h) == "Static").ConvertAll(h => TextOf(h)).FindAll(text => text != "");
+                told["asks"] = new Dictionary<string, object> { { "text", (title + " " + string.Join(" ", words)).Trim() }, { "buttons", buttons }, { "replaces", buttons.Count != 1 && title != TextOf(d) } };
+            }
+            return told;
+        });
+        return new Dictionary<string, object> { { "open", open }, { "saw", Saw(process) } };
+    }
+
+    static Dictionary<string, object> Why(string why) {
+        var answer = new Dictionary<string, object>();
+        if (why != null) answer["why"] = why;
+        return answer;
+    }
+
+    // Writes the whole path into the field for the name, in place of what is there. Null, or why not.
+    static string Fill(uint process, string place) {
+        const uint WM_SETTEXT = 0x000C;
+        IntPtr dialog = Dialogs(process).Find(d => NameField(d) != IntPtr.Zero), result;
+        if (dialog == IntPtr.Zero) return "there is no window with a field for the name: " + Saw(process);
+        IntPtr field = NameField(dialog);
+        if (SendMessageTimeout(field, WM_SETTEXT, IntPtr.Zero, place, SMTO_ABORTIFHUNG, 2000, out result) == IntPtr.Zero) return "its field for the name does not answer";
+        Thread.Sleep(300);   // (whether it stays: a window that is still busy with its own start may write there, too)
+        string has = TextOf(field);
+        return has == place ? null : "its field for the name has \"" + has + "\" in it, not \"" + place + "\"";
+    }
+
+    // Presses one of its buttons, or answers what Windows asks. Null, or why not.
+    static string Press(uint process, string what) {
+        const uint WM_COMMAND = 0x0111, TDM_CLICK_BUTTON = 0x0466;
+        var all = Dialogs(process);
+        bool answers = what == "yes" || what == "no";
+        IntPtr dialog = all.Find(d => (NameField(d) == IntPtr.Zero) == answers);
+        if (dialog == IntPtr.Zero) return (answers ? "Windows asks nothing: " : "there is no window for saving: ") + Saw(process);
+        int id = what == "save" ? IDOK : what == "cancel" ? IDCANCEL : what == "yes" ? IDYES : Buttons(dialog).Count == 1 ? IDOK : IDNO;
+        IntPtr button = GetDlgItem(dialog, id);
+        if (button == IntPtr.Zero && !answers) return "it has no button for \"" + what + "\": " + Saw(process);
+        if (button != IntPtr.Zero && !IsWindowEnabled(button)) return "\"" + TextOf(button).Replace("&", "") + "\" is switched off there";
+        // (Newer questions have no such buttons, but take the number of one.)
+        bool sent = button != IntPtr.Zero ? PostMessage(dialog, WM_COMMAND, new IntPtr(id), button) : PostMessage(dialog, TDM_CLICK_BUTTON, new IntPtr(id), IntPtr.Zero);
+        return sent ? null : "\"" + what + "\" could not be pressed (error " + Marshal.GetLastWin32Error() + ")";
+    }
+
     static Dictionary<string, object> Handle(Dictionary<string, object> c) {
         PlainWindow f = null;
         if (c.ContainsKey("id")) open.TryGetValue(Convert.ToInt64(c["id"]), out f);
@@ -337,6 +461,12 @@ public static class LiveWindows {
                 }
                 Front(f);
                 return ToldFull(f);
+            case "savers":
+                return Savers((uint)Int(c, "app"), new IntPtr(Convert.ToInt64(c["own"])));
+            case "fill":
+                return Why(Fill((uint)Int(c, "app"), (string)c["folder"] + "\\" + (string)c["name"]));
+            case "press":
+                return Why(Press((uint)Int(c, "app"), (string)c["button"]));
             case "quit":
                 Application.Exit();
                 return new Dictionary<string, object>();

@@ -53,8 +53,9 @@ test('without the code for them a companion with animations of its own is an err
 test('a companion with animations of its own brings what plays them, the script and the others go without, and they play', async t => {
   const { parts, files, fileOf, sources } = build(t, [WREN], ['bit', 'wren']);
   assert.deepEqual(sources('c.js').filter(source => PLAYING.includes(source)), [], 'not in the script');
-  // Who gets it: the files that hold it, and those that import one of them.
-  const holding = files.filter(file => sources(file).some(source => PLAYING.includes(source)));
+  // Who gets it: the files that hold it, and those that import one of them. (What a page needs for companions it brings itself
+  // is built apart from all the rest: web/build.mjs.)
+  const holding = files.filter(file => !file.startsWith('made-') && sources(file).some(source => PLAYING.includes(source)));
   assert.equal(holding.length, 1, 'one copy of it');
   const text = file => readFileSync(path.join(parts, file), 'utf8'), bringing = files.filter(file => holding.includes(file) || holding.some(one => text(file).includes(one)));
   assert.deepEqual(bringing.filter(file => !file.startsWith('shared-')).sort(), [fileOf('designs'), fileOf('wren')].sort());

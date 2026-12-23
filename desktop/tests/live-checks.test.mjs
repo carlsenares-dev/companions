@@ -9,9 +9,9 @@ import { desktop } from './live-desktop.mjs';
 import { CORNERS, RIBBONS } from './live/cast.mjs';
 
 async function run(wrong = [], { system, only } = {}) {
-  const pictures = [], { results, notes } = await liveTest({ ...desktop({ wrong, system }), ...(only ? { only } : {}), picture: (part, name) => pictures.push(name) });
+  const pictures = [], there = desktop({ wrong, system }), { results, notes } = await liveTest({ ...there, ...(only ? { only } : {}), picture: (part, name) => pictures.push(name) });
   const of = status => results.filter(r => r.status === status);
-  return { results, notes, pictures, failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
+  return { results, notes, pictures, left: there.saving(), failed: of('FAIL'), open: of('not tested'), one: name => results.find(r => r.name.includes(name)) };
 }
 const names = list => list.map(r => r.name);
 const only = (list, ...parts) => { assert.equal(list.length, parts.length, names(list).join(' | ') || 'none'); parts.forEach((part, i) => assert.ok(list[i].name.includes(part), `${list[i].name}: not ${part}`)); };
@@ -217,6 +217,103 @@ test('a change that Quit loses fails, and so does an app that ends badly', async
   assert.match(lost.failed[0].detail, /the file has the size undefined, not 1/);
   const crash = await making('crashes on quit');
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
+});
+
+// ---------- "Save as a file" ----------
+const filing = (wrong, system) => run([].concat(wrong), { only: ['files'], system });
+const OPENS = 'opens one window of the system', EMPTY = 'confirmed into an empty folder', CANCELLED = 'cancelled, there is no file', TAKEN = 'over a file that is there',
+  TWICE = 'pressed twice quickly', MEANWHILE = 'while it is open the companions go on', LOCKED = 'where nothing can be written', CLOSES = 'when the settings window closes with',
+  QUITS = "Quit with the system's window open", BIN = 'among the deleted ones', ALL = [OPENS, EMPTY, CANCELLED, TAKEN, TWICE, MEANWHILE, LOCKED, CLOSES, QUITS];
+const NOTHING = { open: 0, question: null, documents: [], locked: [] };
+test('saving as a file: three starts, each check says what it saw, and nothing of it stays', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await filing([], system), said = name => r.one(name).detail;
+    only(r.failed); only(r.open);
+    assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 3);
+    assert.equal(new Set(names(r.results)).size, r.results.length, 'no two have the same name');
+    assert.equal(said(OPENS), 'Nova.companion.json, in front of it');
+    assert.match(said(EMPTY), /^\d+ bytes$/);
+    assert.match(said(TAKEN), /Replace it\?$/);
+    assert.match(said(MEANWHILE), /^Bit went \d+ px/);
+    assert.match(said(CLOSES), /went with it$/);
+    assert.match(said(QUITS), /^\d+ ms$/);
+    assert.match(said(BIN), /^Ada \(my-/);
+    assert.deepEqual(r.notes, system === 'macOS' ? ['into the Documents folder: macOS asks nothing, and the app says "saved"'] : []);
+    assert.deepEqual(r.left, NOTHING);
+  }
+});
+
+test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {
+  for (const [wrong, why, ...failed] of [
+    ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
+    ['it proposes another name', /the app proposes companion\.companion\.json, not Nova\.companion\.json/, OPENS],
+    ['it writes other bytes', /has another text, (\d+) bytes and not \1, and differs from byte 9 on/, EMPTY, TAKEN],
+    ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, Nova\.companion\.json, not just Nova\.companion\.json/, EMPTY, TAKEN, CLOSES],
+    ['the page does not say that it is saved', /the page does not say "Saved as a file"/, EMPTY],
+    ['cancelled, it writes all the same', /the folder has Nova\.companion\.json, not none/, CANCELLED],
+    ['cancelled, the page says something', /the page says .*oops/, CANCELLED],
+    ['the system never asks first', /nobody was asked first, and the app says "saved"/, TAKEN],
+    ['it writes before the answer', /^before the answer Nova\.companion\.json has another text, 3 bytes and not 22/, TAKEN],
+    ['it leaves the old text there', /Nova\.companion\.json has another text, 22 bytes/, TAKEN],
+    ['a second press opens a second window', /another one comes when the first is closed/, TWICE],
+    ['the window for saving stops everyone', /^Bit was sent somewhere: after 60 s/, MEANWHILE],
+    ['a name typed meanwhile is lost', /^the new name: after 5 s in its file/, MEANWHILE],
+    ['the page does not say why it is not saved', /the page does not say "Nothing can be saved in that folder/, LOCKED],
+    ['it writes where it may not', /Nova\.companion\.json has another text, \d+ bytes and not 22/, LOCKED],
+    ['the settings window hangs while it is open', /the settings window closes: after 10 s it is still open/, CLOSES],
+    ['nothing can be saved after that', /no window comes, and the app says "closed"/, CLOSES, QUITS],
+    ['Quit waits for the window for saving', /^it took 6\d\d\d ms, and should take 4000 at most$/, QUITS],
+    ['the system notes a hang', /the system noted companions\.hang/, QUITS],
+    ['a deleted one is not in the list', /there is no made:bin/, BIN],
+    ['its file comes back different', /its file is another one/, BIN],
+  ]) {
+    const r = await filing(wrong);
+    only(r.failed, ...failed);
+    assert.match(r.failed[0].detail, why, wrong);
+    only(r.open);
+    assert.deepEqual(r.left, NOTHING, wrong);
+  }
+  // (Windows shows both at once.)
+  const both = await filing('a second press opens a second window', 'Windows');
+  only(both.failed, TWICE);
+  assert.match(both.failed[0].detail, /there are 2 windows/);
+});
+
+test('a window for saving that never comes fails once, and nothing more is asked of it', async () => {
+  const r = await filing('the window for saving never comes');
+  only(r.failed, OPENS);
+  assert.match(r.failed[0].detail, /after 20 s it is not there$/);
+  only(r.open, ...ALL.slice(1));
+  assert.match(r.notes[0], /not tried: /);
+});
+
+test("what the system does not let the test do, or refuses itself, is not tested: no failure, and no pass", async () => {
+  for (const system of ['macOS', 'Windows']) {
+    for (const [wrong, why, ...open] of [
+      ['other programs can not be looked at', /^made up$/, ...ALL],
+      ['the window for saving looks unknown', /it is not there, only a sheet with 3 parts$/, ...ALL],
+      ['nothing can be typed there', /^made up$/, EMPTY, CANCELLED, TAKEN, LOCKED, CLOSES],
+      ['the system refuses the folder itself', /^the system says: You may not save there\.$/, LOCKED],
+      ['every folder can be written to', /^here everything can be written to$/, LOCKED],
+    ]) {
+      const r = await filing(wrong, system);
+      only(r.failed);
+      only(r.open, ...open);
+      assert.match(r.open[0].detail, why, wrong);
+      assert.deepEqual(r.left, NOTHING, wrong);
+    }
+  }
+});
+
+test("a window for saving may outlive the settings window, and macOS may ask about the documents: both are only said", async () => {
+  const stays = await filing('the window for saving stays');
+  only(stays.failed); only(stays.open);
+  assert.match(stays.one(CLOSES).detail, /stayed, until it was cancelled$/);
+  const asks = await filing('macOS asks about the documents');
+  only(asks.failed); only(asks.open);
+  assert.deepEqual(asks.notes, ['into the Documents folder: macOS asks "It would like to access your Documents folder.", answered with no, and the app says no-rights (made up)']);
+  assert.deepEqual(asks.left.question, null);
+  assert.deepEqual(asks.left.documents, []);
 });
 
 // ---------- where clicks go ----------

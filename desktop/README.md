@@ -1087,7 +1087,8 @@ Environment variables, all off by default:
   `{"do":"press","on":"made:delete"}` clicks a control (by its `data-focus`),
   `{"do":"type","into":"made:name","text":"Ada"}` types into a field and stays in it
   (with `"busy":1500` its page is busy for that many milliseconds afterwards, as on a slow computer), and
-  `{"do":"look"}` tells its title, its notices and whether the system tells the page that nobody can see
+  `{"do":"look"}` tells its title, its notices, what the cards on the open page say (`notes`), what a screen
+  reader was told last (`said`) and whether the system tells the page that nobody can see
   it (`hidden`); with `"drawn":true` not at once, but when the page draws its next picture, which for a
   window the system doesn't draw is as soon as it can be seen again. Its page does these (`app/by-hand.js`) with the
   events the browser sends for a person's mouse and keyboard, only to what is there, not covered and
@@ -1166,6 +1167,29 @@ saved then has to be named there, in front, but without taking the keyboard or p
 screen. Each check says whether the system had stopped drawing the window, and is not tested when the window
 never got out of sight.
 
+The part `files` is about "Save as a file" (`src-tauri/src/save_as.rs`) with the system's own window for saving, which no other
+test sees. The test opens it from the page of a companion somebody made, types a place into it and presses its buttons:
+
+- one window opens, above the settings window, with the proposed name, also when the button is pressed twice quickly;
+- confirmed into an empty folder, the file is there, equal to the byte to the one the app keeps, and no `.companions-*.tmp`
+  beside it; cancelled, there is none, and the page is as before;
+- over a file that is there the system asks first, and after yes the new text is in it;
+- where nothing can be written the page says so, and what was there is unchanged;
+- while the window is open the companions go on, and a new name typed in the settings is saved;
+- the settings window closes with the system's window open, and opened again it saves (the check says whether the
+  system's window went with it);
+- Quit with the window open ends the app within the 4 seconds above, and one more for the test to hear of it, and the system
+  has written no report about a crash or a hang;
+- the companion, deleted, is in the list of deleted ones after a restart, and comes back with the same file.
+
+On macOS the helper reads the window through accessibility and types with the real keyboard (Cmd+Shift+G for the folder);
+on Windows it writes the whole path into the field for the name and presses the buttons with window messages. It never
+presses "Save" before it has seen that the place is the one it means. What the system doesn't let it do, or refuses itself in
+its own window, is not tested, never a failure. macOS needs the permission for Accessibility here as for the pointer below. All files go into a
+folder of the test's own. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
+moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
+screen for each check that could not be tested.
+
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
 somebody made, `tests/live/corners.json` and `ribbons.json`, are in the app's `made` folder at the start and rest in
 front of one of the test's windows, which counts the clicks it gets. Corners is four small squares far apart: once it
@@ -1198,11 +1222,13 @@ it needs didn't come about on this computer (the window never went full screen, 
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
 runners manage every check.
 
-The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs`, how they read
+The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
+saving in `tests/live/saving.mjs`, how they read
 the log in `tests/live/log.mjs`, who takes
-part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, and the windows are
+part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, the folders that files are saved in
+in `tests/live/places.mjs`, the system's reports about crashes and hangs in `tests/live/reports.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
-`tests/live-log.test.mjs` on made-up lines, and
+`tests/live-log.test.mjs` on made-up lines, `tests/live-places.test.mjs` on folders, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
 with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
 engine what is at the places that are clicked.

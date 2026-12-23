@@ -3,7 +3,8 @@
 // screen's top-left corner, y down, as in the app. Its windows are plain titled ones filled with
 // one color, so a screenshot can tell them. It also moves the real pointer and presses its button, and
 // counts the presses its windows get, and notes how late one of them comes to its turn. One can have a text
-// that is scrolled.
+// that is scrolled. And it reads the system's own window for saving a file above the app's, types into it and presses its
+// buttons.
 import AppKit
 
 // The system's own clock, as the app's log has it with each line (`qpc`).
@@ -222,6 +223,12 @@ final class Windows: NSObject, NSWindowDelegate {
                 answer(["id": w.windowNumber, "frame": self.frame(w), "full": w.styleMask.contains(.fullScreen)].merging(why.map { ["why": $0] } ?? [:]) { a, _ in a })
             }
             w.toggleFullScreen(nil)
+        // (It asks other programs, which may take their time. Meanwhile the test's windows go on.)
+        case "savers", "fill", "press", "question":
+            DispatchQueue.global(qos: .userInitiated).async {
+                let told = Savers.handle(c)
+                DispatchQueue.main.async { answer(told) }
+            }
         case "quit":
             answer([:])
             exit(0)
@@ -235,6 +242,216 @@ final class Windows: NSObject, NSWindowDelegate {
     func windowDidExitFullScreen(_ notification: Notification) { done(nil) }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { done("macOS did not let it in") }
     func windowDidFailToExitFullScreen(_ window: NSWindow) { done("macOS did not let it out") }
+}
+
+// ---------- the system's window for saving ----------
+// It hangs on a window of the app's, but what is in it belongs to a program of macOS's own. So it is read and pressed
+// through accessibility, as a screen reader does it, and typed in with the real keyboard. macOS lets only programs do that
+// which somebody has allowed it (Accessibility, as for the pointer).
+
+// One thing in another program's window.
+struct Part {
+    // (What has the files in it: it can be long, and nothing in there is of use.)
+    static let long: Set<String> = [kAXScrollAreaRole, kAXOutlineRole, kAXTableRole, kAXBrowserRole, kAXListRole]
+    let element: AXUIElement
+
+    func get(_ attribute: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+    }
+    func set(_ attribute: String, _ value: CFTypeRef) { AXUIElementSetAttributeValue(element, attribute as CFString, value) }
+    func text(_ attribute: String) -> String { get(attribute) as? String ?? "" }
+    func part(_ attribute: String) -> Part? {
+        guard let value = get(attribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return Part(element: value as! AXUIElement)
+    }
+    func parts(_ attribute: String) -> [Part] { (get(attribute) as? [AXUIElement] ?? []).map { Part(element: $0) } }
+    var role: String { text(kAXRoleAttribute) }
+    var name: String { text(kAXIdentifierAttribute) }   // what macOS calls it, in every language
+    var words: String { [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute].lazy.map { text($0) }.first { !$0.isEmpty } ?? "" }
+    var frame: CGRect? {
+        guard let place = get(kAXPositionAttribute), let measure = get(kAXSizeAttribute) else { return nil }
+        var at = CGPoint.zero, size = CGSize.zero
+        guard AXValueGetValue(place as! AXValue, .cgPoint, &at), AXValueGetValue(measure as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: at, size: size)
+    }
+
+    // It and all that is in it, the outer ones first. Of what is long, and of a sheet that hangs on it, only that itself.
+    func all() -> [Part] {
+        var found = [self], next = 0
+        while next < found.count && found.count < 1000 {
+            let one = found[next], role = one.role
+            if next == 0 || !(Part.long.contains(role) || role == kAXSheetRole) { found += one.parts(kAXChildrenAttribute) }
+            next += 1
+        }
+        return found
+    }
+}
+
+enum Savers {
+    static let nameField = "saveAsNameTextField", pathField = "PathTextField"   // (the second one is behind Cmd+Shift+G)
+    static let notAllowed = "macOS does not let this program read other programs' windows and press in them"
+
+    struct Panel {
+        let sheet: Part, window: Part?, parts: [Part]
+        func named(_ name: String) -> Part? { parts.first { $0.name == name } }
+    }
+
+    static func handle(_ c: [String: Any]) -> [String: Any] {
+        guard AXIsProcessTrusted() else { return ["why": notAllowed] }
+        // (For everything that is asked from here on: a program that hangs doesn't answer.)
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
+        let app = Part(element: AXUIElementCreateApplication((c["app"] as? NSNumber)?.int32Value ?? 0))
+        let why: String?
+        switch c["do"] as? String {
+        case "savers": return open(app, above: (c["own"] as? NSNumber)?.uint32Value ?? 0)
+        case "fill": why = fill(app, folder: c["folder"] as? String ?? "", name: c["name"] as? String ?? "")
+        case "press": why = press(app, c["button"] as? String ?? "")
+        default: return question(refuse: (c["refuse"] as? NSNumber)?.boolValue ?? false)
+        }
+        return why.map { ["why": $0] } ?? [:]
+    }
+
+    // The app's windows for saving, what macOS asks about them (the last one is in front), and in words what there was to see.
+    static func look(_ app: Part) -> (panels: [Panel], questions: [Part], saw: String) {
+        var panels: [Panel] = [], questions: [Part] = [], saw: [String] = []
+        func sort(_ sheet: Part, _ window: Part?) {
+            let parts = sheet.all(), buttons = parts.filter { $0.role == kAXButtonRole }
+            if parts.contains(where: { $0.name == nameField }) { panels.append(Panel(sheet: sheet, window: window, parts: parts)) }
+            else if !buttons.isEmpty && !parts.contains(where: { $0.name == pathField }) { questions.append(sheet) }
+            saw.append("\(sheet.role) \(sheet.name) with \(parts.count) parts, the buttons \(buttons.map { $0.words })")
+            for more in parts.dropFirst() where more.role == kAXSheetRole { sort(more, window) }
+        }
+        for window in app.parts(kAXWindowsAttribute) {
+            let sheets = window.parts(kAXChildrenAttribute).filter { $0.role == kAXSheetRole }
+            for sheet in sheets { sort(sheet, window) }
+            // (One that hangs on no window is a window of its own.)
+            if window.name == "save-panel" || (sheets.isEmpty && window.text(kAXSubroleAttribute) == kAXDialogSubrole) { sort(window, nil) }
+        }
+        return (panels, questions, saw.joined(separator: "; "))
+    }
+
+    static func open(_ app: Part, above own: CGWindowID) -> [String: Any] {
+        let (panels, questions, saw) = look(app)
+        return ["saw": saw, "open": panels.map { panel -> [String: Any] in
+            let name = panel.named(nameField)?.text(kAXValueAttribute) ?? "", behind = whyNotAbove(panel, own)
+            var told: [String: Any] = ["name": name, "above": behind == nil, "how": behind ?? "it hangs on the settings window, in front of it"]
+            if let question = questions.last {
+                let buttons = titles(question), text = said(question)
+                told["asks"] = ["text": text, "buttons": buttons, "replaces": buttons.contains("Replace") || (buttons.count == 2 && text.contains(name))]
+            }
+            return told
+        }]
+    }
+
+    static func titles(_ window: Part) -> [String] { window.all().filter { $0.role == kAXButtonRole }.map { $0.words } }
+    static func said(_ window: Part) -> String { window.all().filter { $0.role == kAXStaticTextRole }.map { $0.words }.joined(separator: " ") }
+
+    static func bounds(_ told: [String: Any]) -> CGRect? { (told[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
+
+    // Nil when it hangs on the window `own` and is on the screen in front of that, else what is wrong.
+    static func whyNotAbove(_ panel: Panel, _ own: CGWindowID) -> String? {
+        guard let window = panel.window else { return "it hangs on no window" }
+        guard let settings = (CGWindowListCopyWindowInfo(.optionIncludingWindow, own) as? [[String: Any]])?.first.flatMap(bounds) else { return "the settings window is not there" }
+        guard let its = window.frame, abs(its.minX - settings.minX) < 3, abs(its.minY - settings.minY) < 3 else { return "it hangs on another window" }
+        guard let at = panel.sheet.frame, !at.isEmpty else { return "macOS does not say where it is" }
+        // (By their size: accessibility and the list of windows have no number in common, and the companions' window over
+        // the whole screen is in front too.)
+        let area = { (r: CGRect) in r.isNull ? 0 : r.width * r.height }
+        let front = (CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], own) as? [[String: Any]] ?? []).compactMap(bounds)
+        if front.contains(where: { area($0.intersection(at)) > 0.75 * area(at) && area($0) < 1.5 * area(at) }) { return nil }
+        return "it hangs on the settings window at \(at), but no window of that size is in front there"
+    }
+
+    static func press(_ app: Part, _ what: String) -> String? {
+        let (panels, questions, saw) = look(app)
+        let button: Part?
+        if what == "yes" || what == "no" {
+            guard let question = questions.last else { return "macOS asks nothing: \(saw)" }
+            let all = question.all().filter { $0.role == kAXButtonRole }, cancel = question.part(kAXCancelButtonAttribute)
+            let no = all.first { one in one.words == "Cancel" || cancel.map { CFEqual($0.element, one.element) } ?? false } ?? (all.count == 1 ? all.first : nil)
+            button = what == "no" ? no : all.first { $0.words == "Replace" } ?? all.first { one in no.map { !CFEqual($0.element, one.element) } ?? false }
+        } else {
+            button = panels.first?.named(what == "save" ? "OKButton" : "CancelButton")
+        }
+        guard let button else { return "there is no button for \"\(what)\": \(saw)" }
+        return press(button)
+    }
+
+    static func press(_ button: Part) -> String? {
+        if button.get(kAXEnabledAttribute) as? Bool == false { return "\"\(button.words)\" is switched off there" }
+        let said = AXUIElementPerformAction(button.element, kAXPressAction as CFString)
+        // (Where the press opens a question, the answer can come too late.)
+        return said == .success || said == .cannotComplete ? nil : "\"\(button.words)\" could not be pressed (error \(said.rawValue))"
+    }
+
+    // ---------- typing ----------
+    // As the keyboard does it: whoever has the focus gets it.
+    static func key(_ code: CGKeyCode, _ flags: CGEventFlags = [], _ text: String? = nil) {
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: down) else { continue }
+            event.flags = flags
+            if let units = text.map({ Array($0.utf16) }) { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units) }
+            event.post(tap: .cghidEventTap)
+            usleep(4000)
+        }
+    }
+
+    // Goes to the folder and writes the name, as a person at the keyboard does. Nil, or why not. (Nothing is pressed that
+    // saves. The folder is looked at once more: a file must not go anywhere else.)
+    static func fill(_ app: Part, folder: String, name: String) -> String? {
+        guard CGPreflightPostEventAccess() else { return "macOS does not let this program type" }
+        guard let field = look(app).panels.first?.named(nameField) else { return "there is no field for the name" }
+        let end = Date() + 14
+        func comes(_ seconds: Double, _ ok: () -> Bool) -> Bool {
+            let last = min(end, Date() + seconds)
+            repeat { if ok() { return true }; usleep(50_000) } while Date() < last
+            return false
+        }
+        let focus = { Part(element: AXUIElementCreateSystemWide()).part(kAXFocusedUIElementAttribute) }
+        // Every letter is a key, in place of what is there.
+        func write(_ text: String, _ into: Part) -> Bool {
+            var everything = CFRange(location: 0, length: into.text(kAXValueAttribute).utf16.count)
+            if let range = AXValueCreate(.cfRange, &everything) { into.set(kAXSelectedTextRangeAttribute, range) }
+            for letter in text { key(0, [], String(letter)) }
+            return comes(2) { into.text(kAXValueAttribute) == text }
+        }
+        func toTheName() -> Bool {
+            app.set(kAXFrontmostAttribute, kCFBooleanTrue)
+            field.set(kAXFocusedAttribute, kCFBooleanTrue)
+            return comes(3) { focus()?.name == nameField }
+        }
+        guard toTheName() else { return "the keyboard does not come to its field, but is at \(focus().map { "\($0.role) \($0.name)" } ?? "nothing")" }
+        key(5, [.maskCommand, .maskShift])   // G
+        var path: Part?
+        guard comes(4, { path = focus(); return path?.name == pathField }), let path else { return "Cmd+Shift+G opens no field for the folder, the keyboard is at \(focus().map { "\($0.role) \($0.name)" } ?? "nothing")" }
+        let typed = write(folder, path), has = path.text(kAXValueAttribute)
+        key(typed ? 36 : 53)   // Return, or Escape: that field is over
+        let went = comes(4) { focus()?.name != pathField }
+        guard typed else { return "the field for the folder has \"\(has)\" in it, not \"\(folder)\"" }
+        guard went else {
+            key(53)
+            return "it does not go to \(folder)"
+        }
+        let last = (folder as NSString).lastPathComponent
+        var shows: [String] = []
+        guard comes(3, { shows = look(app).panels.first?.parts.filter { $0.role == kAXPopUpButtonRole }.map { $0.words } ?? []; return shows.contains { $0.hasPrefix(last) } }) else { return "it does not say that it is in \(last), but \(shows)" }
+        guard toTheName() else { return "the keyboard does not come back to its field for the name" }
+        guard write(name, field) else { return "its field for the name has \"\(field.text(kAXValueAttribute))\" in it, not \"\(name)\"" }
+        return nil
+    }
+
+    // ---------- a question of macOS's own ----------
+    // One in front of everything, as whether an app may into somebody's documents: its `text`. `refuse`: it is answered with no.
+    static func question(refuse: Bool) -> [String: Any] {
+        let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        guard let asker = shown.first(where: { $0[kCGWindowOwnerName as String] as? String == "UserNotificationCenter" }), let pid = asker[kCGWindowOwnerPID as String] as? NSNumber else { return [:] }
+        guard let window = Part(element: AXUIElementCreateApplication(pid.int32Value)).parts(kAXWindowsAttribute).first else { return ["text": "a question that can't be read"] }
+        let answer: [String: Any] = ["text": "\(said(window)) \(titles(window))"]
+        guard refuse else { return answer }
+        guard let no = window.all().first(where: { $0.role == kAXButtonRole && $0.words.hasPrefix("Don") }) else { return answer.merging(["why": "there is no button that says no"]) { a, _ in a } }
+        return answer.merging(press(no).map { ["why": $0] } ?? [:]) { a, _ in a }
+    }
 }
 
 func say(_ answer: [String: Any]) {
