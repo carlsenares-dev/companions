@@ -765,12 +765,16 @@ function sideFromFront(front, itsMouth, eyes, legs, letters) {
   const endOf = rows => Math.min(rows[0].length - 1, ...rows.slice(Math.max(0, last[1]), last[3] + 1).map(row => row.findLastIndex(ch => ch !== EMPTY)).filter(c => c >= 0));
   if (last) {
     const wide = last[2] - last[0] + 1, ahead = Math.max(0, endOf(base) - last[2]);   // squares of the face in front of it
-    // (Beside an outline that looks like it, it would be a part of that: a square stays between them where there is one in front.)
-    const merges = eyeEdge(eyes, boxes.indexOf(last), letters).some((color, i) => {
-      const row = base[last[1] + i] ?? [], isLikeIt = ch => !!color && !!letters[ch] && seemsOne(color, letters[ch]);
-      return !isLikeIt(row[last[2] + 1]) && isLikeIt(row.findLast(ch => ch !== EMPTY));
-    });
-    const near = clamp(endOf(shape) + 1 - Math.max(merges && ahead > 1 ? 2 : 1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
+    // (Beside an outline or hair that looks like it, up to two squares thick, it would be a part of that: a square stays between them
+    // where there is one in front.)
+    const rim = Math.max(0, ...eyeEdge(eyes, boxes.indexOf(last), letters).map((color, i) => {
+      const isLikeIt = ch => !!color && !!letters[ch] && seemsOne(color, letters[ch]), [inFront, here] = [base, shape].map(rows => {
+        const row = rows[last[1] + i] ?? [], end = row.findLastIndex(ch => ch !== EMPTY);
+        return end - row.findLastIndex((ch, c) => c <= end && !isLikeIt(ch));
+      });
+      return inFront <= 2 && !isLikeIt(base[last[1] + i]?.[last[2] + 1]) ? here : 0;
+    }));
+    const near = clamp(endOf(shape) + 1 - Math.max(rim && ahead > rim ? rim + 1 : 1, Math.round(ahead * 0.4)) - wide, 0, w - Math.max(2, wide));
     for (const [c0, r0, c1, r1] of [...boxes].reverse()) {
       // How far back it goes for each one on its rows that is further to the front: a column stays between them, or two where there are
       // two in front (for a nose and a mouth) and it doesn't stand further back for it than in front.
@@ -785,7 +789,7 @@ function sideFromFront(front, itsMouth, eyes, legs, letters) {
   // What is under its head isn't turned by its face.
   const low = last ? bodyUnder(base, mouth ? Math.max(...faceOf(boxes, mouth.box).map(q => q[3])) : lowestMouth(boxes)) : 0;
   const pick = last && turning(base.slice(0, low));
-  if (last) places = withRoom(pick, boxes, places);
+  if (last) places = withRoom(pick, boxes, places, asideBy(shape, places) - LEAST_ASIDE);
   const from = last ? turned(pick, W, w, boxes, places) : cols;
   // Its mouth is where its columns show. Where fewer than two of them do (eyes so close together that nothing has room between
   // them, a hat whose pattern needs the others) or a part of it would be gone (an end of a smile, a tooth), the face is turned
@@ -814,15 +818,24 @@ function sideFromFront(front, itsMouth, eyes, legs, letters) {
 // What stands between two columns of the front, from either half of it: each half as pick (turning) takes it.
 const halves = (lo, hi) => { const half = lo + 1 + ((hi - lo - 1) >> 1); return [[lo, half], [half - 1, hi]]; };
 const frontFirst = boxes => boxes.map((_, i) => i).sort((a, b) => boxes[b][0] - boxes[a][0]);
+// How far the middle between its eyes is in front of the middle of the body on their rows, in columns, and how far it stays: any
+// less, and it looks straight at somebody or the other way. (More, and a muzzle on a small head has no room.)
+const LEAST_ASIDE = 0.5;
+function asideBy(shape, places) {
+  const [c0, r0, c1, r1] = around(places.flatMap(([a, b, c, d]) => [[a, b], [c, d]])), cols = shape.slice(Math.max(0, r0), r1 + 1).flatMap(row => row.flatMap((ch, c) => (ch === EMPTY ? [] : [c])));
+  return cols.length ? (c0 + c1 - Math.min(...cols) - Math.max(...cols)) / 2 : 0;
+}
 // The places of its eyes with room for what is painted between them. The foremost keeps its own: that it looks to the side is what
 // somebody sees first. Those behind it go back together, until nothing between two of them has to be lost, but no further than what
-// is behind them all can do without.
-function withRoom(pick, boxes, places) {
+// is behind them all can do without, nor so far that the middle between them all goes back by more than `most`.
+function withRoom(pick, boxes, places, most) {
   const order = frontFirst(boxes), back = order.at(-1), behind = pick.least(-1, boxes[back][0]), moved = places.map(place => [...place]);
+  let left = Math.max(0, Math.floor(2 * most + 1e-9));         // (the middle goes half as far as the last of them)
   for (let n = 1; n < order.length; n++) {
     const ahead = order[n - 1], i = order[n], rest = order.slice(n);
     if (boxes[i][2] >= boxes[ahead][0]) continue;              // (one over the other)
-    const needs = sum(halves(boxes[i][2], boxes[ahead][0]).map(half => pick.least(...half))), by = clamp(needs - (moved[ahead][0] - moved[i][2] - 1), 0, Math.max(0, Math.min(moved[back][0] - behind, ...rest.map(k => moved[k][0]))));
+    const needs = sum(halves(boxes[i][2], boxes[ahead][0]).map(half => pick.least(...half))), by = clamp(needs - (moved[ahead][0] - moved[i][2] - 1), 0, Math.max(0, Math.min(left, moved[back][0] - behind, ...rest.map(k => moved[k][0]))));
+    left -= by;
     for (const k of rest) { moved[k][0] -= by; moved[k][2] -= by; }
   }
   return moved;

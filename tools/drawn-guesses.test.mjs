@@ -283,7 +283,7 @@ test('a snout keeps both nostrils and a belly its spots, whatever is painted ove
     assert.deepEqual([got.at('D').length, pieces(got.art, 'D')], [count, count], got.art.join('\n'));
   }
 });
-test('only the eyes behind the foremost give way: it stands where it does without anything between them, and all go closer together than in front', () => {
+test('only the eyes behind the foremost give way: it stands where it does without anything between them, and none is further from it than in front', () => {
   const plain = near14(aside(over(HEAD14, looking14), { eyes: EYES14, mouth: null })), full = [...box(3, 9, 10, 12, 'P'), [5, 10, 'D'], [8, 10, 'D'], [6, 0, 'SS'], ...box(5, 5, 8, 7, 'W')];
   for (const more of [full, box(5, 8, 8, 11, 'W'), [[5, 9, 'DSRO']]]) {
     const got = aside(over(over(HEAD14, more), looking14), { eyes: EYES14, mouth: null }), [a, b] = got.side.eyes.map(q => q[0]).sort((p, q) => p - q);
@@ -299,6 +299,23 @@ test('beside an outline in its color, or as dark, the front eye stays an eye: a 
   };
   // (In another color nothing changes: it stands right beside it, as far to the side as without an outline.)
   assert.deepEqual(['painted', 'ready'].flatMap(how => ['K', 'E', 'R'].map(ink => Math.min(1, room(ink, how)))), [1, 1, 0, 1, 1, 0]);
+});
+test('dark hair and an outline two squares thick have a square between them and the front eye too, and what is thicker changes nothing', () => {
+  const colors = { ...COLORS, E: '#111111' }, room = thick => {
+    const { side } = made(drawing(over(HEAD14, [...looking14, ...box(0, 0, 13, 2, 'E'), ...box(0, 3, thick - 1, 13, 'E'), ...box(14 - thick, 3, 13, 13, 'E')]), { colors, eyes: EYES14 })).body, row = side.art[5];
+    return row.indexOf('E', Math.max(...side.eyes.map(q => q[0]))) - Math.max(...side.eyes.map(q => q[0])) - 2;
+  };
+  assert.deepEqual([1, 2].map(room), [1, 1]);
+  // (A wide dark area is no rim: the front eye stands in front of it as in front of any other color.)
+  const wide = ch => made(drawing(over(HEAD14, [...looking14, ...box(11, 0, 13, 13, ch)]), { colors, eyes: EYES14 })).body.side.eyes;
+  assert.deepEqual(wide('E'), wide('R'));
+});
+test('however much is between the eyes, they never look the other way: the middle between them stays in front of the middle of the head', () => {
+  const full = [...box(5, 7, 8, 11, 'W'), [5, 8, 'D'], [8, 8, 'D'], [6, 10, 'RR'], [5, 3, 'SRSR'], [5, 5, 'WDPW']], thick = [...box(3, 7, 10, 12, 'P'), [3, 9, 'DWDWDWDW'], [4, 3, 'SRSRSR'], [5, 5, 'WDPW']];
+  for (const rows of [HEAD14, HEAD14.map((row, r) => (r === 0 || r === 13 ? row.replaceAll('B', 'K') : `K${row.slice(1, -1)}K`))]) for (const more of [full, thick]) {
+    const got = aside(over(over(rows, more), looking14), { eyes: EYES14, mouth: null }), cols = squares(got.art.map(row => row.replaceAll(/[^.]/g, 'B')), 'B');
+    assert.ok(got.eyes >= middleOf(cols) + 0.5, `${got.eyes} of ${middleOf(cols)}\n${got.art.join('\n')}`);
+  }
 });
 test('a mouth stays whole and under the eyes whatever lies at the end of its row', () => {
   for (const more of [[[13, 12, 'W']], [[14, 12, 'W']], [[13, 12, 'WW'], [1, 12, 'PP']], [[2, 12, 'P'], [13, 12, 'W']]]) {
