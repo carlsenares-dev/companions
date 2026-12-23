@@ -809,6 +809,12 @@ try {
       await Companions.start(${JSON.stringify(startOptions)}); return Companions.getCompanion('ares');`);
     check(partial.skin === 'golden' && partial.outfit.head === 'none' && partial.size === 1
       && partial.parachute.color === 'gold' && partial.parachute.pattern === 'checkers', 'looks: partial saved outfits and parachutes merge with page looks');
+    const notHere = await page.eval(`await Companions.destroy();
+      localStorage.setItem('looks-check.companion.ares', JSON.stringify({ skin: 'my-000000000001' }));
+      await Companions.start(${JSON.stringify(startOptions)}); const now = Companions.getCompanion('ares');
+      Companions.setCompanion('ares', { size: 2 }); return { now, saved: JSON.parse(localStorage.getItem('looks-check.companion.ares')) };`);
+    check(notHere.now.skin === 'my-000000000001' && notHere.now.worn.skin === 'original' && notHere.saved.skin === 'my-000000000001' && notHere.saved.size === 2,
+      'looks: a saved skin that somebody made and that is not here stays the choice, and is saved again', JSON.stringify(notHere));
     const legacy = await page.eval(`await Companions.destroy(); localStorage.removeItem('looks-check.companion.ares');
       localStorage.setItem('looks-check.ares.color', 'red'); await Companions.start(${JSON.stringify(startOptions)});
       return Companions.getCompanion('ares');`);

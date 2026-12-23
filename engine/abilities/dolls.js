@@ -14,6 +14,7 @@ import { evilLook } from '../skins.js';
 import { blit } from '../pixels.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { inkAt } from '../ink.js';
 import { designOf, drawTurned } from './weapons.js';
 
 // Of each doll: how wide it is, the rows of its lid and of its lower half, and where its eyes are (a cell each,
@@ -47,7 +48,7 @@ export async function score(g, parts) {
 // A small doll's pixels, from its feet: its lid, the rest, and its eyes looking that way.
 function kidArt(design, i, eyes) {
   const { w, up, eyes: at, row, tall, look, turns } = DOLLS[i], art = design.body.variants[look].art, c0 = -Math.floor(w / 2), H = art.length;
-  const px = art.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c + c0, r - H, '@' + ch]])));
+  const px = art.flatMap((line, r) => [...line].flatMap((ch, c) => (ch === '.' ? [] : [[c + c0, r - H, '@' + ch, inkAt(design.body, `front.${look}`, c, r)]])));
   const [a, b] = eyes === 'left' ? [at[0] - (turns ? 1 : 0), at[1] - 1] : eyes === 'right' ? [at[0] + 1, at[1] + (turns ? 1 : 0)] : at, shut = eyes === 'closed';
   const dy = eyes === 'up' ? -1 : 0, rows = shut ? [tall - 1] : [...Array(tall).keys()];
   const on = rows.flatMap(k => [a, b].map(c => [c + c0, row + k + dy - H, shut && tall === 1 ? '@h' : '@K']));
@@ -99,7 +100,7 @@ export function dollsOf(me) {
     for (const i of [0, 1, 2, 3]) if (!list[i].home && list[i].behind === null) draw(i);
     // The big one's lid off on its own (lidtrap): where its lower edge is, turning round its middle.
     if (set.apart) {
-      const q = set.apart, { low, up } = DOLLS[0], px = bigArt(me, look, design, list[0].eyes).up.map(([c, r, tag]) => [c, r + low + up / 2, tag]);
+      const q = set.apart, { low, up } = DOLLS[0], px = bigArt(me, look, design, list[0].eyes).up.map(([c, r, tag, ink]) => [c, r + low + up / 2, tag, ink]);
       drawTurned(px, base.x + (q.x + 0.5) * s, base.y + (q.y - up / 2 + 0.5) * s, s, q.rot, look, now);
     }
   } };

@@ -1,7 +1,12 @@
 // Runs inside editor.html (tools/check-editor.mjs): the editor as somebody uses it, with a mouse, a finger and the
 // keyboard. Gives a JSON list of { what, ok, ...what was seen }. ?part=colors&part=sizes: only those parts.
+import { createSquares, GREEN, HIGH, WIDE } from '/tools/lib/squares.js';
 import { createGrid } from '/maker/editor/canvas.js';
+import { STARTER } from '/maker/editor/colors.js';
+import { textsWith } from '/maker/editor/kit.js';
+import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
+import { skinParts } from './skin-editor.js';
 
 const results = [], place = document.getElementById('place');
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -10,12 +15,12 @@ const until = async (done, ms = 8000) => { const end = performance.now() + ms; w
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
 
-// An editor in the page, and hands for it. host: what onChange gives back.
-function open({ size = [1040, 782], host = async () => {}, ...options } = {}) {
+// An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
+function open({ size = [1040, 782], host = async () => {}, create = createEditor, ...options } = {}) {
   Object.assign(place.style, { width: `${size[0]}px`, height: `${size[1]}px` });
   const told = [], done = [];
   let outs = 0;
-  const editor = createEditor(place, { check: checkDesign, onChange: (source, name) => { told.push({ source, name }); return host(source, name); }, onDone: got => done.push(got), onBack: () => { outs++; }, ...options });
+  const editor = create(place, { check: checkDesign, onChange: (source, name) => { told.push({ source, name }); return host(source, name); }, onDone: got => done.push(got), onBack: () => { outs++; }, ...options });
   const one = selector => place.querySelector(selector), all = selector => [...place.querySelectorAll(selector)], paper = () => one('.ed-paper');
   const at = ([c, r]) => { const b = paper().getBoundingClientRect(), sq = parseFloat(paper().style.getPropertyValue('--sq')); return { clientX: b.left + (c + 0.5) * sq, clientY: b.top + (r + 0.5) * sq }; };
   const send = (type, square, { id = 1, pointer = 'mouse', button = type === 'pointermove' ? -1 : 0, buttons = type === 'pointerup' ? 0 : 1, primary = true, alt = false, spot = at(square) } = {}) =>
@@ -64,6 +69,24 @@ const ready = me => until(() => me.one('.ed-cover').hidden && !me.one('[data-foc
 const seen = (me, [c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), [red, green, blue, a] = canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data; return a ? `${red},${green},${blue}` : ''; };
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
 const drawingOf = me => me.one('.ed-squares').toDataURL();
+
+// The smallest editor on the screen they all have: a list of squares and colors, and no companion (tools/lib/squares.js).
+function createOther(root, { onChange, onDone, onBack }) {
+  const t = textsWith(), screen = createScreen(root, {
+    t: (key, vars) => ({ part: 'A part', none: 'Nothing is colored.' })[key] ?? t(key, vars), check: async design => ({ design }), others: () => [], onBack, tools: { part: 'A', pencil: 'B', eraser: 'E', fill: 'G', picker: 'I' },
+    now: () => work.now(), typing: text => work.typing(text), undo: () => work.undo(), can: () => work.can(), onStep: about => onChange(about, about.name), onUse: (design, about) => onDone({ design, about }),
+    design: about => ({ colors: about.colors }), reason: about => (about.colors.some(Boolean) ? null : 'Nothing is colored.'), knows: () => true, show(about) { parts.preview.hold(`shown: ${about.colors.filter(Boolean).length}`); },
+    draw() {
+      const colors = (work.trial() ?? work.now()).colors, all = [...new Set(colors)].filter(Boolean), art = Array.from({ length: HIGH }, (_, r) => colors.slice(r * WIDE, (r + 1) * WIDE).map(color => (color ? 'ABCDEFGH'[all.indexOf(color)] : '.')).join(''));
+      parts.grid.show({ key: 'squares', art, colors: Object.fromEntries(all.map((color, i) => ['ABCDEFGH'[i], color])), label: 'squares' });
+      const held = hand.held();
+      if (held) parts.grid.hold(held.squares, held.color);
+    },
+    line() { parts.top.replaceChildren(...screen.choices() ?? ['a part']); }, beside() {}, describe: String, locked: () => null, hat() {}, escape: () => false, keys: () => false,
+  }), { work, hand } = createSquares({ kept: screen.tell, changed: screen.changed, release: screen.release }), parts = screen.begin(work);
+  screen.changed(); screen.focus();
+  return { now() { work.settle(); return work.now(); }, destroy: screen.destroy };
+}
 
 const PARTS = {
   // From the first question to a companion that moves.
@@ -123,6 +146,14 @@ const PARTS = {
     await me.key('z', { metaKey: true }); await me.key('z', { metaKey: true });
     check('once something was colored, undoing ends at the shape, so that it can be done again', me.now().source === source && me.one('[data-focus="undo"]').disabled && !me.one('[data-focus="redo"]').disabled);
     me.close();
+    // A copy of one of ours brings a name, for a field in which there is none.
+    const two = open(), called = () => [two.one('.ed-name').value, two.now().name].join(), names = [], copy = async () => { await until(() => two.one('[data-focus="ours:start"]:not([aria-disabled])')); await two.click('[data-focus="ours:start"]'); await until(() => two.paper()); names.push(called()); await two.click('[data-focus="undo"]'); names.push(called()); };
+    await two.click('[data-focus="start:from:companion"]'); await until(() => two.one('[data-focus="ours:bit"]')); await two.click('[data-focus="ours:bit"]');
+    await copy();
+    const own = two.one('.ed-name'); own.value = 'Zed'; own.dispatchEvent(new Event('input', { bubbles: true }));
+    await copy();
+    check('a copy brings its name, but not over one that somebody typed, and one step back the field is as it was', names.join(' ') === 'My Bit,My Bit , Zed,Zed Zed,Zed', { names });
+    two.close();
   },
 
   // Its eyes: asked for, clicked, and then it blinks.
@@ -200,6 +231,9 @@ const PARTS = {
     check('a frame around one arm is one around both', String(part('arms').boxes) === '4,7,4,9,11,7,11,9' && me.all('.ed-mark.turn').length === 2, { arms: part('arms') });
     await me.stroke([[4, 7], [4, 8]]);
     check('an arm’s dot can be dragged, and the other one’s with it', part('arms').turn?.length === 2 && part('arms').turn[0][0] + part('arms').turn[1][0] === 2 * art[0].length && part('arms').turn[0][1] === part('arms').turn[1][1], { arms: part('arms') });
+    const over = (el, down) => { const b = el.getBoundingClientRect(); me.send('pointermove', null, { buttons: 0, spot: { clientX: b.left + b.width / 2, clientY: b.top + b.height * down } }); return me.paper().title; };
+    const hints = [me.one('.ed-known.open').textContent.includes('Drag the dot to where it turns.'), over(me.one('.ed-mark.turn'), 0.5), over(me.one('.ed-mark:not(.turn)'), 1)];
+    check('the row says what the dot is for, and so does the pointer over it, over nothing else', String(hints) === 'true,Where it turns,', { hints });
     // A finger.
     await me.click('[data-focus="known:arms:frame"]');
     const finger = { pointer: 'touch' }, held = String(part('arms').boxes);
@@ -253,6 +287,10 @@ const PARTS = {
     await me.key('z', { metaKey: true });
     check('and Undo brings it back', mouth() === '[7,8,8,8]', { mouth: mouth() });
     check('no square has changed in all of this', same(letters(me), withMouth));
+    // Two ready ones: they're colored on it.
+    const kinds = me.all('.ed-known.open .ed-kindof').map(el => el.getAttribute('aria-label')), steps = me.told.length;
+    await me.click('[data-focus="ready:mouth:open"]');
+    check('a click on a ready one colors it on the body, in one step', kinds.join() === 'A mouth like a line,An open mouth' && mouth() === '[7,7,8,8]' && letters(me)[7] === '....BBBKKBBB....' && me.told.length === steps + 1 && says().endsWith('1 framed'), { kinds, mouth: mouth(), says: says() });
     me.close();
   },
 
@@ -536,6 +574,12 @@ const PARTS = {
     await me.key('s'); await me.stroke([[8, 0], [10, 2]]); await me.stroke([[9, 1], [9, 3]]);
     await me.click('[data-focus="kind:floats"]');
     check('a choice in the panel first puts down what floats', me.now().source.kind === 'floats' && letters(me)[2].includes('BBB') && !letters(me)[1].includes('B'), { kind: me.now().source.kind, art: letters(me).join('/') });
+    // The eraser's fourth choice.
+    const tips = () => me.all('.ed-tips button').map(b => b.dataset.focus.slice(4) + (b.classList.contains('on') ? '!' : '')).join(), choices = [];
+    await me.key('e'); await me.click('[data-focus="tip:area"]'); choices.push(tips());
+    await me.key('b'); choices.push(tips()); await me.key('e'); choices.push(tips());
+    await me.stroke([letters(me).map((row, r) => [row.indexOf('B'), r]).find(([c]) => c >= 0)]);
+    check('the eraser can empty a whole area with one click, and that is not for the pencil', choices.join(' ') === '1,2,3,area! 1!,2,3 1,2,3,area!' && !painted(me) && me.one('[data-focus="tip:area"]').title === 'The whole area', { choices, painted: painted(me) });
     me.close();
   },
 
@@ -623,19 +667,20 @@ const PARTS = {
     // The colors at hand: this drawing's and those of others, one click for one of them.
     const others = [{ name: 'Clay', colors: ['#d77757', '#211a16'] }, { name: 'Nobody', colors: [] }, { name: 'Bit', colors: [BLUE, '#8fdcff'] }], it = open({ source: lettersSource(FIGURE), others: () => others }), hand = () => it.all('.ed-hand-of').map(of => [of.querySelector('b').textContent, ...[...of.querySelectorAll('button')].map(b => b.dataset.color)].join(' '));
     const order = JSON.stringify(it.now().source.colors), inPalette = () => it.all('.ed-colors [data-color]').map(b => b.dataset.color);
+    const before = inPalette();
     await it.color(BLUE); await it.click('.ed-plus');
     check('at hand are the colors of this drawing and of the others, by whose they are', hand().join('; ') === `This drawing ${DARK}; Clay #d77757 #211a16; Bit ${BLUE} #8fdcff`, { hand: hand() });
     await it.click('.ed-hand [data-color="#d77757"]');
-    check('one click takes one: the chooser is over, and it is the color to draw with', !it.one('.ed-chooser') && it.one('.ed-color.on').dataset.color === '#d77757' && !it.told.length && it.on() === it.paper(), { on: it.one('.ed-color.on')?.dataset.color });
+    check('one click takes one, and the chooser stays, to make it lighter or darker', !!it.one('.ed-chooser') && it.one('.ed-code').value === '#d77757' && !it.told.length, { code: it.one('.ed-code')?.value });
     await it.stroke([[0, 0]]);
-    check('drawn with, it comes after the drawing’s own, whose order stays', JSON.stringify(it.now().source.colors).startsWith(order.slice(0, -1)) && inPalette().slice(0, 3).join() === [BLUE, DARK, '#d77757'].join(), { palette: inPalette().slice(0, 3) });
+    check('coloring goes on with it, and the chooser is over; it comes after the others, which stay where they were', !it.one('.ed-chooser') && it.one('.ed-color.on').dataset.color === '#d77757' && JSON.stringify(it.now().source.colors).startsWith(order.slice(0, -1)) && inPalette().join() === [...before.filter(color => !STARTER.includes(color)), '#d77757', ...STARTER].join(), { before, palette: inPalette() });
     await it.click('.ed-plus');
     const buttons = it.all('.ed-hand button'), stops = buttons.filter(b => b.tabIndex === 0);
     buttons[0].focus(); await it.key('ArrowRight');
     check('with the keyboard they are one stop, and the arrows go along them', stops.length === 1 && it.on() === buttons[1], { stops: stops.length });
     await it.key('Escape');
-    await it.color(BLUE); await it.click('.ed-color.on'); await it.click('.ed-hand [data-color="#8fdcff"]');
-    check('while a color is changed, a click changes every square with it, as one step', it.told.length === 2 && inPalette()[0] === '#8fdcff' && !Object.values(it.now().source.colors).includes(BLUE) && !it.one('.ed-chooser'), { told: it.told.length, palette: inPalette().slice(0, 3) });
+    await it.color(BLUE); await it.click('.ed-color.on'); await it.click('.ed-hand [data-color="#8fdcff"]'); await it.click('[data-focus="chooser:done"]');
+    check('while a color is changed, a click changes every square with it, as one step', it.told.length === 2 && inPalette().includes('#8fdcff') && !Object.values(it.now().source.colors).includes(BLUE) && !it.one('.ed-chooser'), { told: it.told.length, palette: inPalette().slice(0, 3) });
     await it.key('z', { metaKey: true });
     check('and one Undo brings the old one back', Object.values(it.now().source.colors).includes(BLUE));
     it.close();
@@ -678,6 +723,173 @@ const PARTS = {
     await me.key('z', { metaKey: true });
     check('undone, both are there', me.now().source.side.from === 'drawn' && me.one('[data-focus="view:side"]'));
     me.close();
+    // One that begins with nothing on it, and one of which nothing would be left.
+    const two = open({ source: lettersSource(FIGURE, { mouth: [4, 3, 11, 12] }) }), says = () => two.one('.ed-about').textContent, gone = 'Nothing would be left without the face.';
+    await ready(two); await two.click('[data-focus="view:side"]');
+    const told = says();
+    await two.click('[data-focus="side:new"]');
+    check('it says when the side is seen, and one can begin with nothing on it', told.includes('When it climbs or flies.') && letters(two, 'side').every(row => /^\.+$/.test(row)) && !two.one('[data-focus="side:new"]') && await until(() => two.one('.ed-preview .ed-words').textContent.startsWith('There’s too little on the side.')), { said: two.one('.ed-preview .ed-words').textContent });
+    await two.key('z', { metaKey: true });
+    check('one step back it is made from the front', two.now().source.side.from === 'front' && two.one('[data-focus="side:new"]') && !says().includes(gone));
+    await two.click('[data-focus="side:plain"]');
+    check('where nothing is left without the face it says so, and there is none on the grid', await until(() => says().includes(gone)) && !seen(two, [7, 7]) && two.one('.ed-top').textContent.includes('This is made from the front.') && await ready(two), { says: says(), top: two.one('.ed-top').textContent });
+    two.close();
+  },
+
+  // The tab "Animations": a row for each moment, a tile with a small picture for each move, and a click on one.
+  async moves() {
+    const attack = '[data-focus="moment:attack"]', sleep = '[data-focus="moment:sleep"]', tab = name => `[data-focus="tab:${name}"]`, tile = (as, id) => `[data-focus="move:${as}:${id}"]`, drawn = me => me.all('.ed-tile canvas').filter(one => one.matches('.ed-drawn')).length;
+    const picture = one => { const { data } = one.getContext('2d').getImageData(0, 0, one.width, one.height); let sum = 0; for (let i = 0; i < data.length; i++) sum = Math.imul(sum ^ data[i], 16777619); return sum; };
+    const bare = lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }), me = open({ source: bare }), asked = [], picks = () => me.now().source.picks, on = () => me.all('.ed-tile.on').map(one => one.dataset.focus), words = as => me.one(`.ed-known[data-part="${as}"] > .ed-words`).textContent;
+    await ready(me);
+    me.one('iframe').contentWindow.addEventListener('message', ({ data }) => { if (data.type === 'play') asked.push(data.key); });
+
+    // The tabs.
+    const card = () => ({ body: me.one('.ed-about[aria-labelledby$="body"]').hidden, moves: me.one('.ed-moves').hidden, chosen: me.all('[role="tab"]').filter(one => one.getAttribute('aria-selected') === 'true' && one.tabIndex === 0).map(one => one.dataset.focus).join() });
+    me.one(tab('body')).focus(); await me.key('ArrowRight');
+    const right = card(); await me.key('Home'); const home = card(); await me.key('End');
+    check('two tabs, and the arrow keys, Home and End open them', right.chosen === 'tab:moves' && right.body && !right.moves && home.chosen === 'tab:body' && !home.body && card().chosen === 'tab:moves' && me.on() === me.one(tab('moves')), { right, home });
+    await until(() => me.one(`${sleep} small`).textContent);
+    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down to sleep; When a bug turns up: Stomps; Now and then: Plays peekaboo and 2 more; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
+    check('and no worker is there before a row is open', running.workers.size === 0 && !me.told.length);
+
+    // The pictures.
+    const from = performance.now(); let first = 0;
+    await me.click(sleep);
+    await until(() => { first ||= drawn(me) && performance.now() - from; return drawn(me) === 6; });
+    const all = performance.now() - from, kinds = new Set(me.all('.ed-tile canvas').map(picture)).size;
+    check('an open row has a picture on every tile, soon', drawn(me) === 6 && kinds === 6 && first < 3000 && all < 6000, { ms: Math.round(first), all: Math.round(all), kinds, dots: `${me.one('.ed-tile canvas').width}x${me.one('.ed-tile canvas').height}` });
+
+    // A click: one step, the mark, and it plays once.
+    await me.click(tile('sleep', 'dig'));
+    check('a click picks a move, in one step', me.told.length === 1 && picks().sleep === 'dig' && on().join() === 'move:sleep:dig' && me.one(tile('sleep', 'dig')).getAttribute('aria-checked') === 'true' && me.one(`${sleep} small`).textContent === 'Digs into the ground', { told: me.told.length, picks: picks(), on: on() });
+    check('and the preview plays it', await until(() => asked.includes('nap')), { asked });
+    await until(() => me.now().source.picks.sleep); asked.length = 0;
+    await me.click(tile('sleep', 'dig'));
+    check('once more on the same: no step, and it plays again', await until(() => asked.length) && asked.join() === 'nap' && me.told.length === 1, { asked, told: me.told.length });
+    asked.length = 0; await me.key('z', { metaKey: true }); await pause(600);
+    check('Undo takes it back and plays nothing', !asked.length && !picks().sleep && on().join() === 'move:sleep:liedown', { asked, on: on() });
+
+    // With the keys.
+    me.one(sleep).focus();
+    const stops = me.all('.ed-tile').filter(one => one.tabIndex === 0);
+    stops[0].focus(); await me.key('ArrowLeft'); const left = me.on().dataset.focus; await me.key('End'); const end = me.on().dataset.focus; await me.key('ArrowUp'); const up = me.on().dataset.focus;
+    me.on().click(); await frame();
+    check('with the keys: one stop among the tiles, arrows between them, and picking keeps the place', stops.length === 1 && left === 'move:sleep:sit' && end === 'move:sleep:dreamcloud' && up === 'move:sleep:liedown' && me.on().dataset.focus === up, { stops: stops.length, left, end, up, on: me.on().dataset.focus });
+    await me.key('Escape');
+    check('Escape closes the row and stays on its head', me.one(sleep).getAttribute('aria-expanded') === 'false' && !me.one('.ed-tile') && me.on() === me.one(sleep));
+
+    // Several at once.
+    await me.click('[data-focus="moment:idle"]'); asked.length = 0;
+    await me.click(tile('idle', 'popup')); await until(() => asked.length);
+    const four = [picks().idle.join(), asked.join(), me.one(tile('idle', 'popup')).getAttribute('aria-pressed')]; asked.length = 0;
+    await me.click(tile('idle', 'popup')); await pause(400);
+    check('of several each click puts one in, or takes it out and plays nothing', four.join(' ') === 'peekaboo,topple,colorcycle,popup popup true' && picks().idle.join() === 'peekaboo,topple,colorcycle' && !asked.length, { four, idle: picks().idle, asked });
+
+    // It moves while it's pointed at.
+    const one = me.one(`${tile('idle', 'topple')} canvas`), over = type => me.one(tile('idle', 'topple')).dispatchEvent(new PointerEvent(type, { bubbles: type === 'pointerover', pointerType: 'mouse' }));
+    await until(() => drawn(me) === 6);
+    const still = picture(one), looks = new Set();
+    over('pointerover'); const began = performance.now(); let moved = 0;
+    await until(() => { looks.add(picture(one)); if (looks.size > 1) moved ||= performance.now() - began; return looks.size > 8; }, 5000);
+    me.one('.ed-tiles').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); await pause(200);
+    const after = picture(one); await pause(300);
+    check('a tile moves while the pointer is on it, and then stands as before', looks.size > 8 && after === still && picture(one) === still, { ms: Math.round(moved), looks: looks.size });
+
+    // Something it lacks.
+    await me.click(attack); const steps = me.told.length;
+    check('a move it has no arms for is gray, with its name and what it needs', me.one(tile('attack', 'sword')).matches('.ed-gray') && me.one(tile('attack', 'sword')).textContent === 'Swings a swordNeeds arms', { said: me.one(tile('attack', 'sword')).textContent });
+    await me.click(tile('attack', 'sword'));
+    check('a click on it leads to where arms are added, and adds none', card().chosen === 'tab:body' && me.one('[data-focus="known:arms"]').getAttribute('aria-expanded') === 'true' && me.on() === me.one('[data-focus="known:arms"]') && me.told.length === steps, { on: me.on()?.dataset.focus });
+    await me.click('[data-focus="ready:arms:block"]'); await me.click(tab('moves'));
+    await until(() => me.one(tile('attack', 'sword')) && !me.one('.ed-gray')); await me.click(tile('attack', 'sword'));
+    check('with arms it can be picked', picks().attack === 'sword' && !me.one('.ed-gray'));
+    await me.click(tab('body')); if (me.one('[data-focus="known:arms"]').getAttribute('aria-expanded') !== 'true') await me.click('[data-focus="known:arms"]');
+    await me.click('[data-focus="known:arms:none"]'); await me.click(tab('moves')); await until(() => words('attack'));
+    check('without them again the pick waits, and the row says so', picks().attack === 'sword' && words('attack') === 'Swings a sword: needs arms. Until then: Stomps.' && on().join() === 'move:attack:stomp' && me.one(tile('attack', 'sword')).matches('.ed-gray.ed-waits'), { words: words('attack'), on: on() });
+
+    // With the pointer: what everyone does, or one of three. There is one in each picture, and the preview shows one of its own
+    // until the person's is over it.
+    const has = (one, hex) => { const { data } = one.getContext('2d').getImageData(0, 0, one.width, one.height), [r, g, b] = rgb(hex).split(',').map(Number); let n = 0; for (let i = 0; i < data.length; i += 4) n += data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255; return n; };
+    const pointer = '[data-focus="moment:pointer"]', arrow = () => me.one('iframe').contentDocument.getElementById('pointer'), told = me.told.length;
+    await me.click(pointer); await until(() => drawn(me) === 4);
+    const arrows = me.all('.ed-tile canvas').map(one => has(one, '#1b1d22'));
+    check('with the pointer: four tiles, each with one in its picture, none behind "More", and no word about a switch nobody told it of', me.all('.ed-tile b').map(one => one.textContent).join() === 'Jumps up at it,Chases the pointer,Tags the pointer,Plays fetch' && arrows.every(n => n > 20) && !me.one('.ed-more') && on().join() === 'move:pointer:plain' && !words('pointer'), { names: me.all('.ed-tile b').map(one => one.textContent), arrows, on: on(), words: words('pointer') });
+    asked.length = 0; await me.click(tile('pointer', 'nekochase'));
+    const there = await until(() => !arrow().hidden), stage = me.one('.ed-stage'), b = stage.getBoundingClientRect(), inFrame = arrow().getBoundingClientRect(), over2 = (type, x, y) => stage.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse' }));
+    check('a click picks one, in one step, and the preview plays it with a pointer that is all in it', there && asked.join() === 'pointer' && picks().pointer === 'nekochase' && me.told.length === told + 1 && me.one(`${pointer} small`).textContent === 'Chases the pointer' && inFrame.left >= 0 && inFrame.right <= b.width && inFrame.top >= 0 && inFrame.bottom <= b.height, { there, asked, picks: picks(), place: [inFrame.left, inFrame.top].map(Math.round) });
+    over2('pointermove', b.left + 30, b.top + 40); const own = await until(() => arrow().hidden, 2000);
+    over2('pointerleave', b.left - 5, b.top + 40); const back = await until(() => !arrow().hidden, 2000);
+    check('the person’s own takes its place while it is over the preview', own && back, { own, back });
+    await me.click(tile('pointer', 'plain'));
+    check('and what everyone does is no pick', !('pointer' in picks()) && on().join() === 'move:pointer:plain' && me.told.length === told + 2, { picks: picks(), on: on() });
+    await me.key('z', { metaKey: true }); await me.key('z', { metaKey: true }); await me.click(attack);
+
+    // Coloring with a row open: the pictures are made again, and none of it holds the page up.
+    await until(() => drawn(me) === 6 && me.all('.ed-tile canvas').every(picture)); await pause(200);
+    const before = me.all('.ed-tile canvas').map(picture), changed = () => me.all('.ed-tile canvas').every((one, i) => picture(one) !== before[i]); running.heard.length = 0;
+    await me.color(RED); for (let c = 5; c < 11; c++) { await me.stroke([[c, 7], [c, 8]]); await pause(60); }
+    const during = running.heard.length, renewed = await until(changed); await pause(400);
+    const holds = running.heard.toSorted((a, b) => b - a);
+    check('after coloring the open row has new pictures, and what comes holds the page for a few ms at most', renewed && holds.length >= 5 && holds[Math.floor(holds.length / 20)] <= 8, { ms: Math.round(holds[0] * 10) / 10, during, came: holds.length });
+
+    // The end of it.
+    await me.click(attack); await until(() => !running.workers.size, 5000);
+    check('the worker ends soon after the row is closed', !running.workers.size);
+    await me.click(sleep); await pause(50); me.close();
+    check('and at once with the editor', !running.workers.size && !place.childElementCount);
+
+    // The same move on the same drawing gives the same picture, whatever was made in between.
+    const { source } = me.told.at(-1), design = (await import('/maker/plans/free.js')).build(source, { name: '' }).design, worker = new Worker('/maker/film-worker.js', { type: 'module' });
+    let film = 0, hear = null; const said = () => new Promise(done => { hear = done; });
+    worker.onmessage = ({ data }) => { if (!data.alive) hear(data); };
+    const able = await said(), take = async (as, id) => { const answer = said(); worker.postMessage({ film: ++film, drawing: 1, design: JSON.stringify(design), move: { as, id }, width: 256, height: 128, within: 176, live: false }); const got = await answer; return got.image && new Uint8Array(got.image).join(); };
+    const other = [], list = [['sleep', 'dreamcloud'], ['attack', 'stomp'], ['idle', 'colorcycle'], ['travel', 'general'], ['walk', 'roll']];
+    for (const [as, id] of list) { const a = await take(as, id); await take('attack', 'burrow'); if (!a || await take(as, id) !== a) other.push(id); }
+    // Two arms that differ, a mouth and a ready shape: all of it is in the pictures.
+    const lacks = [], { block } = await (await fetch('/maker/shapes.json')).json(), { build } = await import('/maker/plans/free.js'), { cleanSource } = await import('/maker/source.js'), LEFT = '#c01a55', RIGHT = '#1ac055', MOUTH = '#5511c0';
+    const shaped = build(cleanSource({ ...block, picks: {}, colors: { ...block.colors, X: MOUTH }, front: { ...block.front, art: block.front.art.map((row, r) => (r === 12 ? `${row.slice(0, 9)}XX${row.slice(11)}` : row)), mouth: [9, 12, 10, 12],
+      arms: { how: 'added', style: 'block', row: 10, width: 2, length: 3, color: LEFT, hand: LEFT, right: { length: 5, color: RIGHT, hand: RIGHT } } } }), { name: '' }).design;
+    for (const [as, id] of [['stand', null], ['hop', null], ['idle', 'topple'], ['pointer', 'pointertag']]) {
+      const answer = said(); worker.postMessage({ film: ++film, drawing: 2, design: JSON.stringify(shaped), move: { as, id }, width: 256, height: 128, within: 176, live: false });
+      const { image } = await answer, canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
+      if (image) canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image), 256, 128), 0, 0);
+      const counts = [LEFT, RIGHT, MOUTH].map(hex => has(canvas, hex));
+      if (!image || counts.some(n => n < 8) || counts[1] <= counts[0] * 1.2) lacks.push(`${as} ${id}: ${counts}`);
+    }
+    check('two arms that differ, a mouth and a ready shape are in the pictures', !lacks.length, { lacks });
+    worker.terminate();
+    check('a move filmed twice gives the same picture, dot for dot, whatever was filmed between', able.ready && !other.length, { other });
+
+    // With less motion in the system nothing moves by itself, but a click still plays the move.
+    const media = window.matchMedia; window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: true, addEventListener() {}, removeEventListener() {} } : media.call(window, query));
+    try {
+      const calm = open({ source: bare }); await ready(calm); await calm.click(tab('moves')); await calm.click('[data-focus="moment:idle"]'); await until(() => drawn(calm) === 6);
+      const canvas = calm.one(`${tile('idle', 'topple')} canvas`), stands = picture(canvas); calm.one(tile('idle', 'topple')).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); await pause(900);
+      check('with less motion set a tile stands still under the pointer', drawn(calm) === 6 && picture(canvas) === stands);
+      calm.close();
+    } finally { window.matchMedia = media; }
+
+    // Whether it plays with the pointer by itself is a switch on its page: where the host says that is off, the open row does too.
+    for (const [isOn, text] of [[() => false, '“Plays with the pointer” is off. You can switch it on under “Pastimes” on its page.'], [() => true, '']]) {
+      const hosted = open({ source: bare, isOn }); await hosted.click(tab('moves')); await until(() => hosted.one(`${sleep} small`).textContent);
+      const closed = hosted.one('.ed-known[data-part="pointer"] > .ed-words').textContent; await hosted.click(pointer); await until(() => hosted.one(tile('pointer', 'fetchball'))); await hosted.click(tile('pointer', 'fetchball'));
+      const says = hosted.one('.ed-known[data-part="pointer"] > .ed-words');
+      check(`its switch is ${text ? 'off: that is said, and where it is' : 'on: nothing is said'}`, !closed && says.textContent === text && says.hidden === !text && hosted.now().source.picks.pointer === 'fetchball', { closed, says: says.textContent });
+      hosted.close();
+    }
+
+    // Without a worker there are names, and everything else works.
+    const real = window.Worker; let tries = 0;
+    for (const [how, broken] of Object.entries({ 'there is none': class { constructor() { tries++; throw new Error('none'); } }, 'it can’t load': class extends real { constructor(url, options) { tries++; super(new URL('/maker/nowhere.js', location.href), options); } } })) {
+      window.Worker = broken; tries = 0;
+      try {
+        const plain = open({ source: bare }); await ready(plain); await plain.click(tab('moves')); await plain.click(sleep); await until(() => plain.one('.ed-names')); await until(() => plain.one('.ed-tile b').textContent);
+        await plain.click(tile('sleep', 'dig')); await plain.click('[data-focus="moment:idle"]'); await pause(100);
+        check(`no pictures because ${how}: names, and picking works`, plain.one('.ed-names') && plain.all('.ed-tile').length === 6 && !drawn(plain) && plain.now().source.picks.sleep === 'dig' && tries === 1, { tries, tiles: plain.all('.ed-tile').length });
+        plain.close();
+      } finally { window.Worker = real; }
+    }
   },
 
   // The switch Squishy: a press lets it hop once on the spot, and its body gets flatter and taller only while that is on.
@@ -707,6 +919,8 @@ const PARTS = {
       // is as high as it stands: a body that is one square wider has its middle elsewhere).
       // It ends when it has been up and has stood still for half a second, or after `most` ms.
       const watched = async (does, most = 2500) => {
+        // (On a slow machine what it did before can still be going on.)
+        for (let calm = performance.now(), most = calm + 5000; performance.now() < most && performance.now() - calm < 400;) { await new Promise(done => requestAnimationFrame(done)); const now = stripe(); if (now?.high !== still.high || now.bottom !== still.bottom) calm = performance.now(); }
         const heights = new Set(), from = plays.length;
         let up = 0, aside = 0, ups = 0, inAir = false;
         await does();
@@ -1080,16 +1294,20 @@ const PARTS = {
   // Every size, light and dark: nothing cut off, nothing over another thing, no scrollbar where there is to be none.
   async sizes() {
     const bad = [], least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
-    for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]]) {
+    // (The letters of Windows and Linux are wider than a Mac's: the small windows with the widest of them, too.)
+    const wide = new CSSStyleSheet(), SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]], SMALL = SIZES.slice(2, 5);
+    wide.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }');
+    for (const [theme, dir, sizes, letters] of [['light', 'ltr', SIZES], ['dark', 'rtl', SIZES], ['light', 'ltr', SMALL, 'wide letters']]) for (const size of sizes) {
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wide), ...(letters ? [wide] : [])];
       applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
-      const others = () => ['Clay', 'A name of twenty-four le', 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
-      let me = open({ size, others }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
+      const others = () => ['Clay', 'W'.repeat(24), 'Bit', 'Tux', 'Nova'].map((name, i) => ({ name, colors: Array.from({ length: 2 + 3 * i }, (_, n) => `#${(0x102030 + (9 * i + n) * 0x0a0b0c).toString(16)}`) }));   // (more than fit)
+      let me = open({ size, others, isOn: () => false }); const stacked = size[0] < 700, scrolls = stacked || size[1] < 456;
       try {
         const look = when => {
-          const name = `${size.join('x')} ${theme} ${when}`, box = place.getBoundingClientRect(), body = me.one('.ed-body');
+          const name = `${size.join('x')} ${letters ?? theme} ${when}`, box = place.getBoundingClientRect(), body = me.one('.ed-body');
           for (const el of [place.firstElementChild, ...me.all('*')]) {
             const { overflowY, overflowX } = getComputedStyle(el);
-            if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-hand-of b')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
+            if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-film, .ed-hand-of b, .ed-known-head small')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
             if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work, .ed-about'))) && !el.matches('.ed-colors, .ed-about, .ed-hand')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
           }
           for (const el of me.all('button, input, [role="slider"]')) {
@@ -1127,6 +1345,9 @@ const PARTS = {
         for (const part of ['eyes', 'arms', 'legs']) { await me.click(`[data-focus="known:${part}"]`); look(`its ${part}`); }
         await me.click('[data-focus="known:arms"]'); await me.click('[data-focus="ready:arms:block"]'); look('arms that are added'); await me.click('[data-focus="both:arms"]'); look('one side alone'); await me.click('[data-focus="both:arms"]'); await me.key('z', { metaKey: true }); await me.key('b');
         await me.click('[data-focus="tool:select"]'); await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:copy"]'); look('a selection'); await me.key('Escape'); look('something to paste');
+        await me.click('[data-focus="tab:moves"]'); await until(() => me.one('[data-focus="moment:walk"] small').textContent); look('its animations');
+        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'pointer']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
+        me.one('.ed-body').scrollTop = 0; await me.click('[data-focus="tab:body"]');
         await me.click('[data-focus="tool:size"]'); look('its size');
         for (let i = 0; i < 5; i++) await me.click('[data-edge="top"][data-way="less"]');
         look('asking'); await me.click('[data-focus="answer:no"]');
@@ -1138,6 +1359,7 @@ const PARTS = {
       me.close();
     }
     applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wide);
     check('in every size nothing is cut off or covered, and only narrow pages scroll', !bad.length, { bad: [...new Set(bad)].slice(0, 20) });
   },
 
@@ -1167,6 +1389,39 @@ const PARTS = {
     changes.sort((a, b) => a - b);
     check('so does changing a color on it', changes[37] <= 8, { ms: `${(changes.reduce((a, b) => a + b, 0) / 40).toFixed(2)} on average, ${changes[37].toFixed(1)} the slowest 5 %, ${changes[39].toFixed(1)} the longest` });
     me.close();
+  },
+
+  // Another editor on the same screen: nothing in it needs a companion.
+  async other() {
+    const me = open({ create: createOther }), rows = () => me.now().colors.map(color => ({ [RED]: 'R', [BLUE]: 'B', [GREEN]: 'G' })[color] ?? (color ? '?' : '.')).join(''), on = () => me.one('.ed-tool[aria-pressed="true"]')?.dataset.focus, undo = () => me.key('z', { metaKey: true });
+    check('it has its tools, its colors and its name', me.all('.ed-rail button').map(el => el.dataset.name).join() === 'part,pencil,eraser,fill,picker,mirror' && on() === 'tool:part' && me.one('.ed-name').value === 'Bo' && [RED, BLUE, GREEN].every(color => me.all('.ed-colors [data-color]').filter(el => el.dataset.color === color).length === 1) && me.one('.ed-color.on').dataset.color === GREEN,
+      { rail: me.all('.ed-rail button').map(el => el.dataset.name).join(), on: on(), name: me.one('.ed-name').value, colors: me.all('.ed-colors [data-color]').map(el => el.dataset.color).slice(0, 4).join(), color: me.one('.ed-color.on')?.dataset.color });
+    await me.stroke([[0, 0]]);
+    check('its own tool is a step, shown at once, and what is shown beside it follows', rows() === 'G..GBB..' && seen(me, [3, 0]) === rgb(GREEN) && me.told.length === 1 && await until(() => me.one('.ed-cover').textContent === 'shown: 4'), { rows: rows(), told: me.told.length, cover: me.one('.ed-cover').textContent });
+    await me.key('b'); await me.color(BLUE);
+    me.send('pointerdown', [1, 0]); me.send('pointermove', [2, 0]);
+    const during = [seen(me, [2, 0]), me.told.length];
+    me.send('pointerup', [2, 0]); await frame();
+    check('a key takes the pencil, and a stroke is one step', on() === 'tool:pencil' && during.join() === `${rgb(BLUE)},1` && rows() === 'GBBGBB..' && me.told.length === 2 && me.one('.ed-tips'), { on: on(), during, rows: rows() });
+    me.send('pointerdown', [2, 1]); me.send('pointermove', [3, 1]); await me.key('Escape'); me.send('pointerup', [3, 1]); await frame();
+    check('Escape takes a stroke back', rows() === 'GBBGBB..' && me.told.length === 2, { rows: rows() });
+    await me.click('.ed-color.on');
+    const code = me.one('.ed-code'), type = hex => { code.value = hex; code.dispatchEvent(new Event('input', { bubbles: true })); };
+    type(RED); await frame();
+    const mixing = [seen(me, [1, 0]), me.told.length];
+    type(DARK); await me.click('[data-focus="chooser:done"]');
+    check('a color is mixed in one step, and seen meanwhile', mixing.join() === `${rgb(RED)},2` && rows() === 'G??G??..' && me.told.length === 3 && !me.one('.ed-chooser'), { mixing, rows: rows(), told: me.told.length });
+    await undo(); await undo();
+    const undone = rows(); await me.click('[data-focus="redo"]');
+    check('Undo and Redo, with the keys and the buttons', undone === 'G..GBB..' && rows() === 'GBBGBB..', { undone, rows: rows() });
+    const field = me.one('.ed-name'); field.focus(); field.value = 'Bea'; field.dispatchEvent(new Event('input', { bubbles: true })); await me.key('Enter');
+    check('a name is a step, and the draft is kept', me.now().name === 'Bea' && me.on() === me.paper() && await until(() => me.one('.ed-state').textContent === 'Draft kept'), { name: me.now().name, said: me.one('.ed-state').textContent });
+    await me.click('[data-focus="use"]');
+    check('“Use it” hands over what was there', await until(() => me.done.length) && me.done[0].about === me.now(), { done: me.done.length });
+    await me.key('e'); for (const r of [0, 1]) await me.stroke([[0, r], [3, r]]);
+    check('and says why when it can’t', rows() === '........' && me.one('[data-focus="use"]').title === 'Nothing is colored.', { rows: rows(), title: me.one('[data-focus="use"]').title });
+    me.close();
+    check('closed, nothing is left', !place.childElementCount);
   },
 
   // The grid by itself: any drawing, frames on its parts, and which square was tapped.
@@ -1200,16 +1455,23 @@ const PARTS = {
     grid.marks([{ id: 'eyes:0', how: 'painted', box: [10, 20, 12, 22], sizes: [true, true] }], 'eyes:0');
     at(9.5, 21.5); at(11.5, 23.5); at(11.5, 21.5);
     check('squares beside the hat’s line and beside a frame are colored, however small they are', small <= 7 && grips.join() === 'colors,colors,head,colors,colors,eyes:0', { small, grips: grips.join() });
+    // Which square the pointer is over: told once for each, and once more when it's gone.
+    const over = [], passes = (type, c, r, more) => paper.dispatchEvent(new PointerEvent(type, { clientX: box48.left + c * small, clientY: box48.top + r * small, pointerId: 1, pointerType: 'mouse', bubbles: type !== 'pointerleave', ...more }));
+    grid.marks([]); on.over = square => over.push(String(square));
+    for (const c of [3.2, 3.8, 4.1, 4.2]) passes('pointermove', c, 5.5);
+    grid.show({ key: 'large', art: Array(48).fill('A'.repeat(48)), colors: { A: '#0000ff' }, fixed: true, tools: true }); grid.pen({ tip: 2 });
+    passes('pointermove', 4.4, 6.5); passes('pointerleave', 4.4, 60); passes('pointerleave', 4.4, 60); passes('pointermove', 9.5, 9.5, { pointerType: 'touch' });
+    check('the square the pointer is over is told once, however often it moves or the grid is drawn, and once that it left', over.join(' ') === '3,5 4,5 4,6 null', { over: over.join(' ') });
     grid.destroy(); box.remove();
   },
 
   // In a ShadowRoot, and nothing left of it.
   async close() {
     const me = open(); me.close(); await pause(500);
-    const count = () => ({ timers: running.timers.size, listeners: running.listeners, sizes: running.sizes, elements: document.querySelectorAll('*').length, sheets: document.adoptedStyleSheets.length }), before = count();
+    const count = () => ({ timers: running.timers.size, listeners: running.listeners, sizes: running.sizes, workers: running.workers.size, elements: document.querySelectorAll('*').length, sheets: document.adoptedStyleSheets.length }), before = count();
     for (let i = 0; i < 10; i++) {
       const again = open({ source: i % 2 ? emptySource('legs', 16, 16) : null });
-      if (i % 2) { await again.stroke([[2, 2], [9, 9]]); again.send('pointerdown', [3, 3], { pointer: i % 4 === 1 ? 'touch' : 'mouse' }); if (i % 3) await pause(120); }
+      if (i % 2) { await again.stroke([[2, 2], [9, 9]]); again.send('pointerdown', [3, 3], { pointer: i % 4 === 1 ? 'touch' : 'mouse' }); if (i % 3) await pause(120); if (i % 4 === 3) { await again.click('[data-focus="tab:moves"]'); await again.click('[data-focus="moment:sleep"]'); await pause(150); } }
       again.close();
     }
     // Closed by whoever is told something, and opened again there and then with what was told.
@@ -1229,6 +1491,30 @@ const PARTS = {
     const both = '............/.BBB......../............/.BBBB.......', acts = { undo: one => one.key('z', { metaKey: true }), 'the eraser': one => one.key('e'), Back: one => one.one('[data-focus="back"]').click(), 'Use it': one => one.one('[data-focus="use"]').click(), 'the end itself': one => one.close() }, wrong = [];
     for (const [called, act] of Object.entries(acts)) { const got = await inside(act); if (got.told !== 2 || got.last !== both || !got.now || got.next !== both || got.outs || got.done || got.editors !== 1) wrong.push({ called, ...got }); }
     check('closed while the host is told of a stroke, that stroke is the last it hears of', !wrong.length, { wrong });
+    // ... whatever it was that made the step, and nothing in the page fails for it.
+    const failed = [], hears = e => { failed.push(String(e.error?.stack ?? e.message).slice(0, 160)); e.preventDefault(); }, ends = [];
+    addEventListener('error', hears);
+    const types = one => { const field = one.one('.ed-name'); field.focus(); field.value = 'Bo'; field.dispatchEvent(new Event('input', { bubbles: true })); return field; };
+    const mixes = async one => { await one.click('.ed-colors .ed-color.on'); const code = one.one('.ed-code'); code.value = RED; code.dispatchEvent(new Event('input', { bubbles: true })); };
+    for (const [called, act] of Object.entries({
+      'Done in the chooser': async one => { await mixes(one); await one.click('[data-focus="chooser:done"]'); },
+      'another color in the chooser': async one => { await mixes(one); await one.click('.ed-chooser [data-color]'); await one.click('[data-focus="chooser:done"]'); },
+      'a press on the grid while a name is typed'(one) { types(one); one.send('pointerdown', [5, 5]); },
+      'a finger on the grid while a name is typed': async one => { types(one); one.send('pointerdown', [5, 5], { pointer: 'touch' }); await pause(600); },
+      'Enter in the name': one => types(one).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })),
+      'an animation': async one => { await one.click('[data-focus="tab:moves"]'); await one.click('[data-focus="moment:sleep"]'); await until(() => one.all('.ed-tile').length > 1); await one.click(one.all('.ed-tile').find(tile => tile.getAttribute('aria-pressed') !== 'true')); },
+    })) {
+      let closes = false;
+      const one = open({ source: lettersSource(FIGURE), host() { if (closes) one.close(); } });
+      closes = true;
+      const had = failed.length;
+      try { await act(one); } catch (error) { failed.push(String(error)); }
+      await frame(); await pause(60);
+      if (failed.length > had || one.told.length !== 1 || place.childElementCount) ends.push({ called, told: one.told.length, failed: failed.slice(had), left: place.childElementCount });
+      one.close();
+    }
+    removeEventListener('error', hears);
+    check('closed while it’s told of any other step, nothing fails in the page and nothing is left', !ends.length, { ends });
     let used = 0;
     const user = open({ source: paint(emptySource('noLegs', 12, 12), 'front', [4, 5, 6, 7].flatMap(r => [4, 5, 6, 7].map(c => [c, r])), BLUE), onDone() { used++; user.close(); user.close(); } });
     await ready(user); await user.click('[data-focus="use"]'); await until(() => used, 2000); await pause(100);
@@ -1250,7 +1536,7 @@ const PARTS = {
 
 export default async function all() {
   const parts = new URLSearchParams(location.search).getAll('part');
-  for (const [name, part] of Object.entries(PARTS)) {
+  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts({ open, check, until, frame, pause, place, seen, rgb }) })) {
     if (parts.length && !parts.includes(name)) continue;
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }
   }

@@ -16,7 +16,7 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
-import { attackIn, playNow, sleepIn } from './plays.js';
+import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
@@ -294,8 +294,8 @@ export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
   // What it keeps at hand for the night (me.napGear) goes with the nap, however that ends.
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
-  const style = sleepStyle(g.me.design), play = how?.bed === true ? null : playNow(g.me, 'sleep');
-  const own = play ? sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
+  const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
+  const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
   try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = null; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
@@ -404,8 +404,8 @@ export async function pestFight(g, spot, type) {
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
 // The one it has now: one that somebody drew for it (plays.js), or its style's.
 export function attackOf(me) {
-  const play = playNow(me, 'attack');
-  return play ? attackIn(play) : attackWith(attackStyle(me.design));
+  const plays = playsFor(me.design), play = plays?.playNow(me, 'attack');
+  return play ? plays.attackIn(play) : attackWith(attackStyle(me.design));
 }
 
 // The sword: it draws it, the pest comes at it, two swings and it's gone.

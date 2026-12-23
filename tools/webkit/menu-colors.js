@@ -91,13 +91,13 @@ await part('the pictures', async () => {
           const alpha = px[k * 4 + 3], c = k % w + x, r = Math.floor(k / w) + y, isIn = c >= its.x && c < its.x + its.w && r >= its.y && r < its.y + its.h;
           const at = isIn ? its.at[(r - its.y) * its.w + c - its.x] : null;
           if (!alpha) continue;
-          if (at === null && alpha < 13) { faint++; continue; }   // (not a twentieth of it is there: WebKit leaves such an edge out of one drawing and not of another)
+          if (alpha < 13) { faint++; continue; }   // (not a twentieth of it is there: too little to read its color from, and WebKit leaves such an edge out of one drawing and not of another)
           if (at === null) { nothing.push(`${design.id} ${key} ${view} ${c},${r}: ${alpha}`); continue; }
           squares++;
           const hex = '#' + [...px.subarray(k * 4, k * 4 + 3)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
           const has = g => [...g.letters, ...g.hidden].some(ch => [...ROLES.map(role => role + ch), ...ch === main ? ROLES.map(role => role + 'main') : []].some(tag => look.color('@' + tag, c, r, 0).slice(0, 7).toUpperCase() === hex));
           const those = groups.map((g, n) => (has(g) ? n : -1)).filter(n => n >= 0);
-          if (!those.length) mixed += at >= 0; else if (at >= 0 && !those.includes(at)) wrong.push(`${design.id} ${key} ${view} ${c},${r}: ${hex} switches ${groups[at].letters.join('')}`);
+          if (!those.length) mixed += at >= 0; else if (at >= 0 && !those.includes(at)) wrong.push(`${design.id} ${key} ${view} ${c},${r}: ${hex}, ${alpha} of 255 there, switches ${groups[at].letters.join('')}`);
         }
       });
     }

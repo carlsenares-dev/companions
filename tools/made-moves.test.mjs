@@ -91,7 +91,7 @@ const run = { lacks: new Set(), asked: new Set(), drawing: false, film: null }; 
 const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing) run.lacks.add(what); };
 const BODY = { neck: 'marks', tail: 'marks', horn: 'marks', stem: 'marks', hat: 'marks' };
 // What any drawing may have or not and every move copes with: not one move's business.
-const PLAIN = new Set(['art', 'fit', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'faces', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);
+const PLAIN = new Set(['art', 'fit', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'faces', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'ink', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);
 
 // The design, telling what is asked of it: its looks, its points and parts, its letters and items.
 // Any other field of a drawing a move reads and it doesn't have is one its entry can't even name.
@@ -462,6 +462,18 @@ test('its words fit any companion, and differ within a list', async () => {
       assert.ok(!about && !/\b(he|she|his|her|him)\b/i.test(label), `"${label}" is about one companion`);
     }
   }
+});
+
+// Some of our own say where their mouth is, and so does a painted one as soon as its mouth is known. That is no sign of whose move it is.
+test('where a mouth is known, every move goes on just as long as without', async () => {
+  const wrong = [], known = ({ body, ...design }) => ({ ...design, body: { ...body, mouths: [[5, 6]], ...(body.side && { side: { ...body.side, mouths: [[9, 6]] } }) } });
+  // (One kind of body is enough: which one it is has nothing to do with the mouth. Seed 0 is by itself, with a pointer that is really there.)
+  for (const [id, entry] of PLAYED) for (const list of entry.as) {
+    const kind = Object.keys(KINDS).find(k => fitsKind(entry, k)), design = designOf(id, entry, list, kind, 'normal', { ...entry.needs, ...entry.uses, side: true });
+    const [without, withIt] = [await play(design, list, id, { seed: 0 }), await play(known(design), list, id, { seed: 0 })];
+    if (withIt.wrong.length || withIt.ms !== without.ms) wrong.push(`${id} (${list}, ${kind}): ${withIt.ms} ms, not ${without.ms}. ${withIt.wrong}`);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test('every kind of body can do something in each part, and has at most six choices at first', () => {

@@ -51,6 +51,8 @@ function readEyes(art) {
 export const eyeAt = (art, [c, r]) => (SOLID(art[r]?.[c]) ? eyeIn(readEyes(art), c, r) : null);
 // Whether a square could be one at all: its color covers little enough of the drawing. One of the body couldn't.
 export const couldBeEye = (art, [c, r]) => SOLID(art[r]?.[c]) && readEyes(art).small.has(art[r][c]);
+// Whether any square could.
+export const couldHaveEyes = art => readEyes(art).small.size > 0;
 function eyeIn({ W, H, squares, small }, c, r) {
   const start = r * W + c, alone = { box: [c, r, c, r], twin: null, sure: false };
   if (!small.has(squares[start])) return alone;

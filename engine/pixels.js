@@ -2,14 +2,18 @@
 //
 // A pixel is [col, row, tag]. A tag is a body tag that the companion's skin colors ('@...' for the
 // body, 'E' an eye, 'C' a closed eye), or a literal color (props, outfits): any CSS color, best a
-// '#rrggbb', which can be mixed (color.js).
+// '#rrggbb', which can be mixed (color.js). A square of a drawing a person painted has a fourth value, its ink
+// (ink.js); what copies squares takes it along.
 
 import { env } from './core.js';
 
 // The color of one pixel: a literal color, or a body tag that the companion's look resolves
 // (see skins.js).
 const isBodyTag = tag => tag[0] === '@' || tag === 'E' || tag === 'C';
-export const colorOf = (tag, c, r, now, look) => (isBodyTag(tag) ? look.color(tag, c, r, now) : tag);
+export const colorOf = (tag, c, r, now, look, ink) => (isBodyTag(tag) ? look.color(tag, c, r, now, ink) : tag);
+
+// One square, with its ink if it has one.
+export const square = (c, r, tag, ink) => (ink === undefined ? [c, r, tag] : [c, r, tag, ink]);
 
 // Parse ASCII art into pixels. '.' and ' ' are empty; legend maps characters to tags.
 // (ox, oy) is the art's top-left cell in body coordinates.
@@ -33,8 +37,8 @@ export function fitArt(rows, w, h, { col = rows[0].length >> 1, row = rows.lengt
   return from(rows.length, h, row).map(r => cols.map(c => rows[r][c]).join(''));
 }
 
-export const mirror = px => px.map(([c, r, t]) => [-1 - c, r, t]);
-export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
+export const mirror = px => px.map(([c, r, t, ink]) => square(-1 - c, r, t, ink));
+export const shift = (px, dc, dr) => px.map(([c, r, t, ink]) => square(c + dc, r + dr, t, ink));
 
 // Draw pixels with their (0, 0) at screen point (x, y). look colors the body tags (null when
 // there are only literal colors); tint(color) can recolor (for effects), but a see-through pixel
@@ -43,15 +47,15 @@ export const shift = (px, dc, dr) => px.map(([c, r, t]) => [c + dc, r + dr, t]);
 // rectangle costs the same, however wide it is.
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
   const X = Math.round(x), Y = Math.round(y);
-  const colored = (tag, c, r) => { const own = colorOf(tag, c, r, now, look); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
+  const colored = ([c, r, tag, ink]) => { const own = colorOf(tag, c, r, now, look, ink); return tint && !(own.length === 9 && own.endsWith('00')) ? tint(own) : own; };
   if (!seamless(ctx, X, Y, s)) {
-    for (const [c, r, tag] of px) { ctx.fillStyle = colored(tag, c, r); ctx.fillRect(X + c * s, Y + r * s, s, s); }
+    for (const one of px) { ctx.fillStyle = colored(one); ctx.fillRect(X + one[0] * s, Y + one[1] * s, s, s); }
     return;
   }
   let from = 0, to = 0, row = 0, color = null;                     // the rectangle so far: its columns (up to `to`: none yet), row and color
   const paint = () => { if (to > from) { ctx.fillStyle = color; ctx.fillRect(X + from * s, Y + row * s, (to - from) * s, s); } };
-  for (const [c, r, tag] of px) {
-    const col = colored(tag, c, r);
+  for (const one of px) {
+    const [c, r] = one, col = colored(one);
     if (col === color && r === row && (c === to || c === from - 1) && Number.isInteger(c) && Number.isInteger(r)) {
       if (c === to) to++; else from--;
       continue;

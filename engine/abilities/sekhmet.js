@@ -11,7 +11,7 @@
 import { env, wait, animate, clamp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
-import { lookFor, ownLook } from '../skins.js';
+import { inSkin, layOver, takeOff } from '../look-over.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
@@ -73,7 +73,7 @@ export default {
   label: 'Becomes Sekhmet, the lioness',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1, sun = sunOf(me);
-    const own = me.look, lion = own.key === 'sekhmet' ? own : lookFor(me.design, 'sekhmet');
+    const lion = me.look.key === 'sekhmet' ? null : inSkin('sekhmet');
     let flare = null, blast = null;
     try {
       onFeet(me, dir);
@@ -85,7 +85,7 @@ export default {
       // ...and in a burst of sunfire she is Sekhmet.
       fx.burst(me.x, me.y - 7 * s, s, [...sun.slice(0, 3), ...fireOf(me).slice(0, 3)], 22, 16, 0, 520);
       sparkle(me, me.x, me.y - 12 * s, 10, 10);
-      me.look = lion;
+      if (lion) layOver(me, lion);
       pulse(me, 'stretch');
       await animate(300, g, t => { me.tint = glowing(sun[1], 0.55 * (1 - t)); flare.k = 1 - t; flare.alpha = 1 - t; });
       me.tint = null;
@@ -123,18 +123,18 @@ export default {
       killMite(mite);
       await wait(450, g);
       // She shakes herself, and in a puff of gold she is the cat again.
-      if (own !== lion) {
+      if (lion) {
         await animate(360, g, t => { me.rot = 0.08 * Math.sin(t * Math.PI * 6); });
         me.rot = 0;
         fx.puff(me.x, me.y - 7 * s, s, sun[1]);
         sparkle(me, me.x, me.y - 10 * s, 8, 9);
-        me.look = ownLook(me);
+        takeOff(me, lion);
       }
       await wait(250, g);
     } finally {
       if (flare) props.delete(flare);
       if (blast) props.delete(blast);
-      if (me.look === lion && own !== lion) me.look = ownLook(me);
+      if (lion) takeOff(me, lion);
       me.tint = null; me.rot = 0;
       Object.assign(p, { variant: null, legs: 'stand' });
     }

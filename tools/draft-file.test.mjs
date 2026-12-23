@@ -40,7 +40,7 @@ test('what a newer version wrote is locked: whatever would be lost by writing it
   locked(changed({ source: { ...bit, by: 2 } }), null, 'Pebble');
   locked(changed({ source: { ...bit, plan: 'player' } }), null, 'Pebble');
   locked(changed({ source: { ...bit, tail: 'long' } }), bit, 'Pebble');
-  locked(changed({ source: { ...bit, picks: { walk: 'moonwalk' } } }), { ...bit, picks: {} }, 'Pebble');
+  for (const picks of [{ walk: 'moonwalk' }, { pointer: 'laserdot' }]) locked(changed({ source: { ...bit, picks } }), { ...bit, picks: {} }, 'Pebble');
   locked(changed({ source: { ...bit, front: { ...bit.front, art: ['A'] } } }), null, 'Pebble');
   for (const name of ['', ' Pebble', 'Peb\u202eble', 5, ['Pebble']]) assert.equal(readDraft(changed({ name })).locked, true, JSON.stringify(name));
   for (const was of ['', 5, 'A long and quite different way to say it', {}]) assert.equal(readDraft(changed({ was })).locked, true, JSON.stringify(was));

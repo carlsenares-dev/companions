@@ -55,10 +55,12 @@ export async function importMoves(designs) {
 // The other designs the loaded abilities asked for (designFor), unless they're here already.
 export async function loadWanted() {
   await Promise.all([...wanted].filter(id => !known.has(id)).map(async id => {
+    let design = null;
     try {
       const res = await fetch(new URL(`../companions/${id}/design.json`, import.meta.url));
-      known.set(id, res.ok ? await res.json() : null);
-    } catch { known.set(id, null); }
+      if (res.ok) design = await res.json();
+    } catch { /* (it stays null) */ }
+    if (!known.has(id)) known.set(id, design);               // (the runtime brought it meanwhile: its own counts)
   }));
 }
 

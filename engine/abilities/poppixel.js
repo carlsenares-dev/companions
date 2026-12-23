@@ -8,16 +8,17 @@ import { env, wait, animate, lerp, clamp } from '../core.js';
 import { pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
+import { squareColor } from '../drawings.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 
 // The piece that pops off: the cells of its drawing that its "popped" look leaves out, as
-// [col, row, letter], and the middle of them (in cells, as pointOf takes it).
+// [col, row], and the middle of them (in cells, as pointOf takes it).
 function pieceOf(design) {
   const art = design.body.art, gone = design.body.variants?.popped?.art;
   if (!gone) return null;
   const cells = [];
-  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.' && gone[r][c] === '.') cells.push([c, r, ch]); }));
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.' && gone[r][c] === '.') cells.push([c, r]); }));
   if (!cells.length) return null;
   const mid = [cells.reduce((a, q) => a + q[0], 0) / cells.length, cells.reduce((a, q) => a + q[1], 0) / cells.length];
   return { cells, mid };
@@ -27,8 +28,8 @@ function pieceOf(design) {
 function pieceProp(me, piece) {
   const prop = { kind: 'poppedPixel', owner: me, x: 0, y: 0, drawFront(now) {
     const ctx = env.ctx, s = me.s;
-    for (const [c, r, ch] of piece.cells) {
-      ctx.fillStyle = me.look.color('@' + ch, c, r, now);
+    for (const [c, r] of piece.cells) {
+      ctx.fillStyle = squareColor(me, 'front', c, r, now);
       ctx.fillRect(Math.round(prop.x + (c - piece.mid[0]) * s - s / 2), Math.round(prop.y + (r - piece.mid[1]) * s - s / 2), s, s);
     }
   } };

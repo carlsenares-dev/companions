@@ -6,6 +6,7 @@
 
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
+import { inkAt, inked } from '../ink.js';
 
 export const ALL = 255;
 const N = 7;                     // a cell's size, its pixels
@@ -37,12 +38,13 @@ export function cellOrigin(me, bit, x = me.x, y = me.y, s = me.s) {
 // Cell `bit` on its own, as a little Bit: its pixels from the drawing it wears now (its face's
 // letters filled in with the cell's own), with two dot eyes; eyes: 'open', 'shut' or 'wide'.
 export function cellPixels(me, bit, eyes = 'open') {
-  const art = (me.look.design || me.design).body.art, at = cellAt(bit), px = [];
+  const { body } = me.look.design || me.design, { art } = body, at = cellAt(bit), px = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     let ch = art[at.row + r][at.col + c];
     if (ch === '.') continue;
+    const ink = inked(inkAt(body, 'front', at.col + c, at.row + r), !FACE[ch]);
     if (FACE[ch]) ch = String(bit);
-    px.push([c, r, '@' + ch]);
+    px.push([c, r, '@' + ch, ink]);
   }
   if (eyes === 'shut') px.push([2, 4, 'E'], [4, 4, 'E']);
   else for (const c of [2, 4]) { px.push([c, 3, 'E'], [c, 4, 'E']); if (eyes === 'wide') px.push([c, 2, 'E']); }

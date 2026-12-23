@@ -94,6 +94,14 @@ export function randomDesign(seed) {
     random = before;
   };
   apart(body.arms, 0.5);
+  // Arms that are lifted, and a place of its own for the right one from the side: from chances of their own too.
+  {
+    const before = random, { arms, side } = body;
+    random = randomFrom(Math.imul(seed + 1, 69069) >>> 0);
+    for (const arm of [arms, arms?.right, arms?.side]) if (arm && yes(0.3)) arm.lift = yes(0.7);
+    if (side && yes(arms?.right ? 0.5 : 0.1)) side.armColR = col(SW);
+    random = before;
+  }
 
   // Its sizes, and skins with colors, additions and bodies of their own.
   const leg = () => int(0, (body.legs?.length ?? 1) + 2), near = (w, h) => [int(Math.ceil(w / 2), Math.floor(w * 1.5)), int(Math.ceil(Math.max(h / 2, Math.min(3, h))), Math.floor(h * 1.5)), leg()], turned = side ? [SW, SH] : [W, H];

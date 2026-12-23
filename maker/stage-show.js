@@ -15,12 +15,15 @@ import { ability } from '../engine/abilities.js';
 import { loadDesigns } from '../engine/designs.js';
 import { STILL } from '../engine/activity.js';
 import { later } from '../engine/clock.js';
-import { Cancelled, rand, wait } from '../engine/core.js';
-import { applyRest, drawCompanion, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
+import { Cancelled, clamp, rand, wait } from '../engine/core.js';
+import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
 import { OUTFITS } from '../engine/outfits.js';
+import { withPlays } from '../engine/plays.js';
+import { clearOf } from '../engine/pointer.js';
 import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
-import { arrive, fallDown, hopTo } from '../engine/travel.js';
+import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
+import { FLOOR } from '../engine/world.js';
 import { createStageWorld, fitStage, measure, roomFor, sizesFor } from './stage-world.js';
 
 const ID = 'stage';                                            // the companion's id in here, whatever its design says
@@ -31,6 +34,9 @@ const PAUSE = [1600, 3400];                                    // ms between two
 const AGAIN = 350;                                             // ms after a new design until the tour goes on
 const SHUT = 260;                                              // ms its eyes are shut when it's asked to blink
 const HOP = 'hop', RISES = 160;                                // besides the Show me keys: once on the spot; ms from sitting to that
+const ACROSS = new Set(['leap']), ASIDE = 16;                  // hops that on the spot are only the plain one: they go this many of its pixels aside
+const NEAR = 'near';                                           // the key that shows how it walks. (Show me's own is a short trip to anywhere, often only a step or two)
+const POINTER = 'pointer', ACROSS_AT = 0.7, OVER = 5;          // the key for playing with the pointer. One of ours is this far across, from its side, and so many of its pixels over its head
 const NOTHING = 4000;                                          // ms until it looks again, when none of them can be played
 const TRIES = 2;                                               // other places on the floor where a move is tried that came to nothing
 // Who comes for a game or a fight that needs another: someone who can take the other part. (Its own things name
@@ -38,9 +44,10 @@ const TRIES = 2;                                               // other places o
 const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch': 'bit', 'basketball.throw': 'recycle-bin' };
 
 // canvas; view(): the frame now, { width, height, dpr, unit } in canvas pixels; scenery(fit): draws the floor and
-// the shelves; tell(type, data): a message to the editor; check(design): { design, notes } or an error with a
-// `code`. bring(ids): our own companions' designs; clock: the runtime's (tests).
-export function createShow({ canvas, view, scenery, tell, check, bring = ids => loadDesigns(ids), clock }) {
+// the shelves; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the
+// editor; check(design): { design, notes } or an error with a `code`. bring(ids): our own companions' designs; clock: the
+// runtime's (tests).
+export function createShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
   const world = createStageWorld(), worn = { skin: 'original', head: 'none' };
   let runtime = null, sizes = null, fit = null;
   let current = null, good = null;                             // { n, design, notes, shown, off, broken }: on the stage, and the last good one
@@ -53,6 +60,9 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
   const onStage = () => !!runtime && runtime.inspect.cast.includes(me());
 
   // ---------- designs ----------
+  // As it runs in here: under its id here, with the animations somebody drew for it among its moves. (The frame is a page
+  // of its own, so nobody else loads what plays them: engine/plays-here.js.)
+  const running = design => withPlays({ ...design, id: ID });
   // The latest one counts: what came before it and hasn't been looked at yet is left out.
   function show(n, text) { next = { n, text }; take(); }
   function take() {
@@ -79,7 +89,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
     entry.shown = entry.off = false;
     arriving = entry;
     try {
-      if (runtime) await runtime.replaceDesign(ID, entry.design); else await begin(entry);
+      if (runtime) await runtime.replaceDesign(ID, running(entry.design)); else await begin(entry);
     } catch (e) {                                              // (its moves can't be had: whoever was there still is)
       tell('failed', { design: entry.n, key: null, text: String(e?.message ?? e), empty: !onStage() && !back });
       return;
@@ -96,7 +106,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
   async function begin(entry) {
     sizes = sizesFor(view().unit);
     world.set(view(), { floor: { x1: 0, x2: view().width, y: view().height }, shelves: [] });
-    runtime = await createRuntime({ canvas, world, clock, designs: { [ID]: { ...entry.design, id: ID } },
+    runtime = await createRuntime({ canvas, world, input, clock, designs: { [ID]: running(entry.design) },
       options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
     current = entry;
@@ -110,7 +120,7 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       if (on) { turns++; playing = key; } else if (--turns === 0) playing = null;
       if (on || !turns) tell('playing', { key: playing });
     });
-    runtime.on('frame', now => { drawn(); shut(now); });
+    runtime.on('frame', now => { drawn(); shut(now); if (leading) lead(); });
   }
   // Asked to blink: for a while its next blink is always about to begin, so it's long enough to be seen.
   let shutting = null;                                         // since when
@@ -214,39 +224,79 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
     if (!roomFor(fit, me(), key)) return answer(false, 'room');
     const mine = ++ticket;
     asked = true; hold();
+    letGo();
     let result;
     try {
       const partner = PARTNERS[key], friend = partner ?? ability(key)?.partners?.[0];
       if (friend) await invite(friend).catch(e => { if (partner) throw e; console.error(e); });   // (its own thing it does alone then)
       if (mine !== ticket) { if (!gone) answer(false, 'replaced'); return; }   // (something else was asked for while the friend came)
       for (let tries = 0; ; tries++) {
-        world.offer();
-        result = key === HOP ? await hop() : await runtime.showMe.play(ID, key, partner ? { with: partner } : {});
+        world.offer(key === NEAR ? [] : null);                  // (how it walks is seen on the floor, so that is all there is then)
+        if (key === POINTER) { leading = mine; led = null; lead(); }
+        result = key === HOP ? await perform(key, hop) : key === NEAR ? await perform(key, stroll, { low: true }) : await runtime.showMe.play(ID, key, partner ? { with: partner } : {});
         if (result.reason !== 'nothing' || tries === TRIES || mine !== ticket) break;
         keepLow();
         await runtime.showMe.play(ID, 'far');
         if (mine !== ticket) break;
       }
     } catch (e) { result = { played: false, reason: 'partner' }; console.error(e); }
+    if (leading === mine) letGo();
     if (gone) return;
     if (result.played && mine !== ticket) answer(false, 'replaced'); else answer(result.played, result.reason);
     if (mine !== ticket) return;
     asked = false; hold();
     soon(rand(...PAUSE));
   }
-  // Once up and down on the spot. One that is on its way somewhere (or was, when its new design came) comes down first,
-  // and one that sits gets up and sits down again. (Show me has none: there it first walks or flies somewhere.)
-  function hop() {
+  // ---------- the pointer it plays with ----------
+  // Only while it was asked to: the person's own where that is in here, and until it comes, or when it's gone again, one of
+  // ours on the other side, which stays where it is.
+  let hear = null, theirs = null, ours = null, led = null, leading = 0;   // the runtime's ear for input; where each of them is; the one it was told of last; the turn it's for
+  const input = { subscribe(listener) { hear = listener; return () => { hear = null; }; } };
+  function lead() {
+    const at = theirs ?? (ours ??= besideIt());
+    if (at === led) return;
+    if (!led || (led === ours) !== (at === ours)) { if (at === ours) keepLow(); else world.offer(); }   // (ours is over the floor, theirs can be over a shelf)
+    led = at;
+    hear?.({ type: 'move', pointerType: 'mouse', ...at });
+    pretend(theirs ? null : ours);
+  }
+  function letGo() {
+    if (!leading) return;
+    leading = 0; ours = led = null;
+    hear?.({ type: 'out' });
+    pretend(null);
+  }
+  function besideIt() {
+    const { width, unit } = view(), c = me();
+    return { x: Math.round(width * (c.x < width / 2 ? ACROSS_AT : 1 - ACROSS_AT)), y: Math.round(Math.max(2 * unit, fit.floor.y - heightOf(c) - clearOf(c) - OVER * c.s)) };
+  }
+
+  // Once up and down on the spot. One that sits gets up and sits down again. (Show me has none: there it first walks or
+  // flies somewhere.)
+  async function hop(c, g) {
+    const spot = c.anchor;
+    if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
+    const to = ACROSS.has(c.design.moves?.hop) ? aside(c, spot) : spot;
+    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
+    arrive(c, to);
+  }
+  // Along the floor, to the end that is farther away.
+  const stroll = (c, g) => travelTo({ ...aside(c, c.anchor, Infinity), rest: 'stand' }, g);
+  // A place beside it on what it stands on, on the side with more room, `by` of its pixels away or as far as there is.
+  function aside(c, spot, by = ASIDE) {
+    const { x1, x2 } = spot.ledge.geom(), edge = Math.min(c.shapes.normal.bw * c.s / 2, (x2 - x1) / 2), left = spot.dx > (x2 - x1) / 2;
+    return { ...spot, dx: clamp(spot.dx + (left ? -1 : 1) * by * c.s, edge, x2 - x1 - edge) };
+  }
+  // Something it does in here that isn't in Show me. One that is on its way somewhere (or was, when its new design came)
+  // comes down first. low: so does one that isn't on the floor.
+  function perform(key, does, { low = false } = {}) {
     return new Promise(answer => {
-      const c = me(), over = reason => { if (playing === HOP) playing = null; answer({ played: !reason, reason }); };
+      const c = me(), over = reason => { if (playing === key) playing = null; answer({ played: !reason, reason }); };
       runtime.commands.run(c, async g => {
-        playing = HOP;
+        playing = key;
         try {
-          if (!c.anchor) await fallDown(g);
-          const spot = c.anchor;
-          if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
-          await hopTo(() => spotPoint(c, spot), g, spotScale(c, spot));
-          arrive(c, spot);
+          if (!c.anchor || (low && c.anchor.ledge !== FLOOR)) await fallDown(g);
+          await does(c, g);
           over(null);
         } catch (e) {
           if (e instanceof Cancelled) over('replaced'); else answer({ played: false, reason: 'failed' });   // (failed() is to see what it was)
@@ -277,8 +327,10 @@ export function createShow({ canvas, view, scenery, tell, check, bring = ids => 
       refit();
     },
     blink() { shutting = 0; },
+    pointer(at) { theirs = at; },                              // where the person's own is in here, null when it isn't
     tour(on) { tourWanted = !!on; hold(); if (on) soon(0); },
-    rest(on) { resting = !!on; run(); take(); },
+    // (Over a rest the runtime forgets where the pointer is.)
+    rest(on) { resting = !!on; led = null; run(); take(); },
     reducedMotion(on) { calm = !!on; hold(); if (!calm) soon(AGAIN); },
     current: () => current?.n ?? 0,
     runtime: () => runtime,                                    // (for tests)

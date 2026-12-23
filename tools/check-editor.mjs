@@ -8,11 +8,14 @@
 //   shapes   starting from one of them (maker/shapes.json)
 //   strokes, undo, tools, copying, colors, side, words   what somebody does with it, and what it says
 //   squishy  the switch: the companion beside it hops, flatter and taller only while it's on, for each kind of body
+//   moves    the tab "Animations": its rows and their small pictures, picking a move, and what happens without them
 //   meanwhile   everything that can happen in the middle of a stroke     late   checks that answer late
 //   held     a real mouse, and in Chrome real fingers: what only the browser itself can do
 //   sizes    every size of the window, light and dark: nothing cut off, nothing covered
 //   speed    the work for a frame on the largest grid
+//   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
+// and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]
 import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -24,12 +27,12 @@ import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), LIMIT = 180000, run = promisify(execFile);
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'grid', 'close'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const unknown = positionals.filter(part => !PARTS.includes(part));
 if (unknown.length) { console.error(`No part called ${unknown.join(', ')}: ${PARTS.join(', ')}.`); process.exit(2); }
 const CHROME = browserHere();
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 // A browser whose page is asked over a pipe (Chrome's DevTools protocol, messages end with a zero).
 function talkTo(child) {

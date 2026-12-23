@@ -355,7 +355,8 @@ The companions find their places on their own. A few attributes help where the p
 
 - `data-companions-surface` on an element: its top edge is a good place to stand, even without a
   visible box.
-- `data-companions-ignore` on an element: leave it and everything inside it alone.
+- `data-companions-ignore` on an element: leave it and everything inside it alone. (A control in it still gets its
+  clicks when a companion is over it.)
 - `data-companions-settings` on any element, also one added later: a click on it opens the
   settings.
 
@@ -639,6 +640,14 @@ The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) s
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
 Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`WITHOUT_WEATHER`).
+
+The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
+script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has
+some. None of ours has. In general the script holds the modules it uses itself, and a module that only the companions'
+files or the menu import goes with those (the plans and main colors of player skins, what lies over a skin for a while).
+Following the skins a person made (`runtime/own-skins.js`) is replaced by a few empty functions (`WITHOUT_OWN` in
+`build.mjs`), and `setOwn` says that it isn't there. `node --test tools/web-build.test.mjs tools/web-plays.test.mjs` fails
+when one of these comes back into the script.
 
 The fights (`engine/fights.js`) are a file of their own, `fights-<hash>.js`: the build replaces `runtime/fights-source.js`
 with a function that loads it, and the runtime asks for it when a duel or an evil spell is due, or for a Show me of one

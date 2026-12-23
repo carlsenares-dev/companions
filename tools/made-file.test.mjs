@@ -12,6 +12,7 @@ import { applyPlan, PLANS } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { encodePng, normalize, openSkin, readSkin, SKIN_BY } from '../maker/skin/index.js';
 import { randomFrom } from '../preview/gallery/random.js';
+import { ANIMATION } from './lib/own-files.mjs';
 import { randomSkin } from './skin/random-skins.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
@@ -317,7 +318,7 @@ test(`${CHANGED} designs changed by chance that still pass run without an error`
 
 test('the check answers at once, for a good file and for the worst of 256 KiB', async () => {
   const { design, source } = await opened('courier'), good = writeMade({ design, source }), LIMIT = 256 * 1024, bytes = Buffer.byteLength;
-  const full = make => { let n = 1024; while (bytes(make(n * 2)) <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (bytes(make(n + step)) <= LIMIT) n += step; return make(n); };
+  const full = make => { let n = 1; while (bytes(make(n * 2)) <= LIMIT) n *= 2; for (let step = n / 2; step >= 1; step /= 2) if (bytes(make(n + step)) <= LIMIT) n += step; return make(n); };
   const fileWith = change => { const d = copy(design); change(d); return JSON.stringify({ format: 'companion', version: 1, design: d }); };
   const many = (n, of) => Array.from({ length: n }, (_, i) => of(i));
   const texts = {
@@ -331,6 +332,12 @@ test('the check answers at once, for a good file and for the worst of 256 KiB', 
     'many fields': full(n => fileWith(d => { Object.assign(d, Object.fromEntries(many(n, i => [`k${i}`, 0]))); })),
     'lists in lists': full(n => fileWith(d => { d.body.art = 0; }).replace('"art":0', `"art":${'['.repeat(n)}${']'.repeat(n)}`)),
     'a long source': full(n => writeMade({ design, source: { ...source, skin: source.skin + 'A'.repeat(4 * n) } })),
+    // What a person added to it, and the paint in its body.
+    'many colors to paint with': full(n => writeMade({ design, source: { ...source, colors: Object.fromEntries(many(n, i => [`k${i}`, '#000000'])) } })), 'many colors that go along': full(n => writeMade({ design, source: { ...source, colors: { a: '#000000' }, follows: Object.fromEntries(many(n, i => [`k${i}`, { part: 'arm', color: '#000000' }])) } })),
+    'many painted parts': full(n => writeMade({ design, source: { ...source, painted: { front: Object.fromEntries(many(n, i => [`k${i}`, ['..']])) } } })), 'a long painted row': full(n => writeMade({ design, source: { ...source, painted: { front: { head: ['.'.repeat(n), ...Array(7).fill('........')] } } } })),
+    'a list of no animations': full(n => writeMade({ design, source: { ...source, plays: many(n, () => null) } })), 'one animation again and again': full(n => writeMade({ design, source: { ...source, colors: ANIMATION.colors, plays: many(n, () => ANIMATION.play) } })),
+    'many animations with a wrong end': full(n => writeMade({ design, source: { ...source, colors: ANIMATION.colors, plays: many(n, i => ({ ...ANIMATION.play, id: `my-${String(i).padStart(12, '0')}`, pictures: [...ANIMATION.play.pictures, null] })) } })), 'many picks': full(n => writeMade({ design, source: { ...source, picks: { idle: many(n, i => `my-${String(i).padStart(12, '0')}`) } } })),
+    'many colors in the body': full(n => fileWith(d => { d.body.ink = { colors: Object.fromEntries(many(n, i => [`k${i}`, '#000000'])), drawings: {}, follows: {} }; })), 'many grids in it': full(n => fileWith(d => { d.body.ink = { colors: { a: '#000000' }, drawings: { front: d.body.art.map(row => 'a'.repeat(row.length)), ...Object.fromEntries(many(n, i => [`leg.${i}`, d.body.legs.art[0].map(() => '....')])) }, follows: {} }; })),
     'a source of many fields': full(n => writeMade({ design, source: Object.fromEntries(many(n, i => [`k${i}`, 0])) })),
   };
   for (const [what, text] of Object.entries(texts)) {
@@ -473,7 +480,7 @@ test('without the browser\'s own way to count characters the names come out the 
   const { Segmenter } = Intl;
   delete Intl.Segmenter;
   try {
-    const { cleanName: without } = await import('../engine/made-file.js?without');
+    const { cleanName: without } = await import('../engine/made-name.js?without');
     for (const [given, name] of NAMES) assert.equal(without(given), name, JSON.stringify(given));
   } finally { Object.defineProperty(Intl, 'Segmenter', { value: Segmenter, configurable: true, writable: true }); }
 });

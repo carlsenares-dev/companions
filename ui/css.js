@@ -300,11 +300,13 @@ const rules = String.raw`
 & .away { display: flex; flex-wrap: wrap; gap: 5px; max-height: 164px; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 999px; color: var(--ink-2); font-size: 12px; background: var(--pop-well); }
 & .chip:hover { color: var(--ink); }
-& .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+& .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+& .foot .copy { order: -2; margin-inline-end: auto; }
 
 /* a line that says what is the matter, with the button that helps */
 & .note { display: grid; gap: 9px; justify-items: start; margin: 12px 0 0; padding: 10px 13px 11px; border-radius: 11px; background: var(--well); color: var(--ink-2); font-size: 13px; }
 & .note p { margin: 0; }
+& .note:not(.one-line) p { overflow-wrap: anywhere; }
 & .note b { color: var(--ink); font-weight: 650; }
 & .note-does { display: flex; flex-wrap: wrap; gap: 8px; }
 & .card-head + .note { margin: 0 0 12px; }
@@ -335,9 +337,10 @@ const rules = String.raw`
 & .drop-ic svg { width: 30px; height: 30px; }
 & .drop-title { font-size: 16px; font-weight: 650; }
 & .answer { display: grid; gap: 4px; justify-items: start; margin: 0 0 12px; padding: 11px 14px 13px; border-radius: 11px; background: var(--acc-soft); box-shadow: 0 0 0 1px var(--acc-line); }
-& .answer p { margin: 0; }
+& .answer p { margin: 0; overflow-wrap: anywhere; }
 & .answer b { font-weight: 650; }
-& .answer .note-does { margin-top: 7px; }
+& .answer .note-does { margin-top: 7px; max-width: 100%; }
+& .answer .btn { max-width: 100%; height: auto; min-height: 32px; padding-block: 5px; white-space: normal; overflow-wrap: anywhere; text-align: start; }   /* (some have a name in them) */
 & .answer-file { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 & .make .hint + .hint { margin-top: 3px; }
 & .where summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; list-style: none; border-radius: 6px; }
@@ -345,6 +348,8 @@ const rules = String.raw`
 & .where summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 & .where .ic, & .eyes-open .ic { color: var(--acc-text); transition: transform .15s; }
 & .where:not([open]) .ic, & .eyes-open[aria-expanded="false"] .ic { transform: rotate(-90deg); }
+& .where .draft p { margin: 0; }
+& .bin { margin-top: 9px; }
 & .where p { margin: 9px 0 0; color: var(--ink-2); font-size: 13px; max-width: 68ch; }
 /* files held over the menu: where they will go */
 & .drop-here { position: absolute; inset: 10px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--acc); border-radius: 16px; text-align: center; pointer-events: none;
@@ -370,6 +375,9 @@ const rules = String.raw`
 & .eyes-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 & .btn[aria-pressed="true"] { color: var(--acc-text); background: var(--acc-soft); border-color: var(--acc-line); }
 & .made-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 13px; border-top: 1px solid var(--line); }
+& .made-does { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+& .hint.of-file { margin-top: 8px; text-align: right; }
+& .hint.of-file + .hint.of-file { margin-top: 2px; }
 
 /* App settings */
 & .langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }

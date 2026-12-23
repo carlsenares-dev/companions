@@ -5,8 +5,8 @@
 // pixel by pixel, back to the friend's own skin. With nobody around, it gives itself a new coat.
 //
 // The coat (coat()) is only how the friend is drawn: its own skin and its saved settings stay
-// exactly as they are (the coat keeps its skin's key and label), and changing its skin in the
-// meantime simply washes the paint off. The held brush (brushProp()) is shared with Paint's other
+// exactly as they are (the coat keeps its skin's key and label), and choosing another skin in the
+// meantime simply washes the paint off (look-over.js: it's a layer over the skin). The held brush (brushProp()) is shared with Paint's other
 // moves; while it's in its hand, its drawing's own brush is hidden (its "nobrush" look).
 
 import { clockNow, later } from '../clock.js';
@@ -15,6 +15,7 @@ import { cast } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { SKINS, lookFor, skinsFor } from '../skins.js';
+import { layOver, takeOff } from '../look-over.js';
 import * as fx from '../particles.js';
 
 // ---------- the coat ----------
@@ -26,11 +27,20 @@ const FADE = 2600;                // ms the paint takes to fade away
 // Returns the coat's state: set its `progress` (0..1) to paint it on from the top down.
 // An optional paintLook supplies a move's own paint without modifying a cached shared look.
 export function coat(me, key, holdMs, paintLook = null) {
-  const own = me.look.coat?.own || me.look;             // a fresh coat replaces an old one, it doesn't stack
-  const paint = paintLook || lookFor(me.design, key);
+  if (me.look.coat) takeOff(me, me.look.coat);          // a fresh coat replaces an old one, it doesn't stack
   const top = Math.min(-2, me.rig ? me.rig.top : -(me.shape.bh + me.shape.leg)), height = -top;
-  const state = { own, paint, progress: 0, fadeFrom: clockNow() + holdMs, until: clockNow() + holdMs + FADE };
+  // (own and paint: the look it's painted over, and the one it's painted in, as they are now.)
+  const state = { own: null, paint: null, progress: 0, fadeFrom: clockNow() + holdMs, until: clockNow() + holdMs + FADE,
+    make: (own, design) => coated(state, own, paintLook || lookFor(design, key), top, height) };
+  layOver(me, state);
+  // Once it has faded off completely, it's its own look again.
+  later(() => takeOff(me, state), holdMs + FADE + 100);
+  return state;
+}
+// `own` with the coat on.
+function coated(state, own, paint, top, height) {
   const look = Object.create(own);                      // its own skin's key, label, eyes and gear
+  Object.assign(state, { own, paint });
   look.coat = state;
   // Painted where the wet edge has reached (each column a little different, some running ahead in
   // drips), unless it has faded off there already. Rows count from its top (0) to the ground (1);
@@ -43,20 +53,14 @@ export function coat(me, key, holdMs, paintLook = null) {
     return fade <= 0 || 0.75 * hash(c + 50, r + 50, 11) + 0.25 * clamp(f, 0, 1) > fade;
   };
   // (What only its own skin has, a hat it draws on, keeps its color where the paint has none for it.)
-  look.color = (tag, c, r, now) => (painted(c, r, now) && (paint.has?.(tag) ?? true) ? paint : own).color(tag, c, r, now);
+  look.color = (tag, c, r, now, ink) => (painted(c, r, now) && (paint.has?.(tag) ?? true) ? paint : own).color(tag, c, r, now, ink);
   // Its skin's sparkles and shines come with the paint, while most of it is on.
   Object.defineProperty(look, 'fx', { get: () => {
     const fade = (clockNow() - state.fadeFrom) / FADE;
     return state.progress > 0.6 && fade < 0.5 ? paint.fx : own.fx;
   } });
-  me.look = look;
-  // Once it has faded off completely, it's its own look again.
-  later(() => { if (me.look === look) me.look = own; }, holdMs + FADE + 100);
-  return state;
+  return look;
 }
-
-// A look kept to be put back later: without its coat, once that has faded off.
-export const lastingLook = look => (look.coat && look.coat.until <= clockNow() ? look.coat.own : look);
 
 // A shared skin to paint it in: not the one it wears, nor one its design leaves out. Rainbow, sparkle and gold most of all.
 function pickSkin(me) {

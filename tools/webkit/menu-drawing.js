@@ -18,7 +18,7 @@ async function openWindow([width, height] = [1040, 782]) {
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
   frame.src = '/preview/index.html?lang=en';
   document.body.append(frame);
-  await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 20000);
+  await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
   d.head.append(style);
@@ -469,8 +469,9 @@ await part('Bit and Clawd', async () => {
   const color = async code => {
     await me.click('color:+');
     const swatch = me.one(`.ed-hand [aria-label="Bit"] [data-color="${code.toLowerCase()}"]`), field = me.on('code');
-    if (swatch) { fromHand++; await me.click(swatch); if (me.one('.ed-chooser')) throw new Error('one click takes a color'); return; }
-    field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); await me.click('chooser:done');
+    if (swatch) { fromHand++; await me.click(swatch); if (field.value.toLowerCase() !== code.toLowerCase()) throw new Error('one click takes a color'); }
+    else { field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); }
+    await me.click('chooser:done');
   };
   const start = async kind => { await me.click('makeentry'); await me.click('made:color'); await me.click(`start:${kind}`); await me.click('start:empty'); };
   const name = async text => { const field = me.one('.ed-name'); field.value = text; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await pause(40); };
@@ -526,6 +527,35 @@ await part('Bit and Clawd', async () => {
   }
   check('closed and opened again, Edit and “Use it” without a change leave the same drawing and the same companion', wrong, !wrong.length && files.every(file => file.length > 100));
   for (const one of ids) await me.made.remove(one);
+  me.close();
+});
+
+await part('its animations, in the smallest window', async () => {
+  me = await openWindow([760, 520]);
+  const had = new Set(me.drafts.all().map(one => one.id));
+  await me.click('makeentry'); await me.click('made:color'); await me.click('start:legs'); await me.click('start:empty');
+  for (let r = 4; r < 12; r++) await me.stroke([4, r], [7, r]);
+  await me.kept();
+  const mine = me.drafts.all().find(one => !had.has(one.id)).id, now = as => me.on(`moment:${as}`)?.querySelector('small').textContent;
+  await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
+  await me.click('moment:idle'); await until(() => me.one('.ed-tile') && !me.one('.ed-tile canvas:not(.ed-drawn)'), 'the pictures');
+  const card = me.one('.ed-moves').getBoundingClientRect(), head = me.on('moment:idle').getBoundingClientRect(), whole = me.all('.ed-tile').filter(tile => { const b = tile.getBoundingClientRect(); return b.top >= card.top - 1 && b.bottom <= card.bottom + 1; }).length;
+  check('an open row shows its head and at least a line of whole tiles', { head: Math.round(head.top - card.top), room: Math.round(card.height), whole }, head.top >= card.top - 1 && whole >= 3);
+  await me.click('moment:sleep'); await until(() => me.on('move:sleep:dig'), 'its tiles');
+  await me.click('move:sleep:dig'); await until(() => sourceOf(mine)?.picks.sleep === 'dig', 'the pick is in the draft');
+  const said = now('sleep');
+  me.key('Escape', {}, me.on('move:sleep:dig')); await pause(40);
+  check('a click picks one, and Escape closes the row before the editor', `${said}; ${me.focus()}`, said === 'Digs into the ground' && me.focus() === 'moment:sleep' && !me.one('.ed-tile') && !!me.editor());
+  await me.click('moment:pointer'); await until(() => me.on('move:pointer:nekochase'), 'its tiles');
+  await me.click('move:pointer:nekochase'); await until(() => sourceOf(mine)?.picks.pointer === 'nekochase', 'the pick is in the draft');
+  const off = me.one('.ed-known[data-part="pointer"] > .ed-words'), words = off.textContent, line = off.getBoundingClientRect();
+  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === '“Plays with the pointer” is off. You can switch it on under “Pastimes” on its page.' && line.height > 0);
+  me.key('Escape', {}, me.on('move:pointer:nekochase')); await pause(40);
+  me.key('Escape'); await me.gone();
+  await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
+  await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
+  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases the pointer');
+  await me.click('back'); await me.drafts.discard(mine);
   me.close();
 });
 

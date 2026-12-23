@@ -14,7 +14,7 @@ import { cleanDesign } from '../engine/design-check.js';
 import { readMade, writeMade } from '../engine/made-file.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../engine/made-moves.js';
 import { armsIn, eyeAt, foundAgain, hangingIn, legsIn, mouthIn } from '../maker/guess.js';
-import { build, sideToPaint } from '../maker/plans/free.js';
+import { addedIn, build, sideToPaint } from '../maker/plans/free.js';
 import * as S from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 const auto = (boxes = []) => ({ how: 'auto', boxes });
@@ -277,6 +277,14 @@ const RULES = {
     assert.deepEqual(design.body.art, put(BLOB, [6, 3, 'DD']));
     assert.deepEqual([notes, design.body.arms.row, design.body.arms.at], [['arms-out'], 2, undefined]);
   },
+  'that an arm lies over the body is said only where that changes what is seen': () => {
+    // Its hips go out under its arms, and the frames go down over them.
+    const hips = ch => ['....BBBB....', '....BBBB....', '..AABBBBAA..', '..AABBBBAA..', `.B${ch}${ch}BBBB${ch}${ch}B.`, '.BBBBBBBBBB.'], said = ch => made(drawing(hips(ch), { arms: marked([2, 2, 3, 4], [8, 2, 9, 4]) }));
+    const same = said('B'), other = said('A');
+    assert.deepEqual([same.notes, other.notes], [[], ['arms-out']]);
+    assert.deepEqual([same, other].map(({ design }) => [design.body.art.at(-2), design.body.arms.row]), [['BBBBBBBBBB', 2], ['BBBBBBBBBB', 2]], 'only what is said is different');
+    sameLook(same.design, hips('B'), COLORS);
+  },
   'legs hang under the lowest row, all as wide and long, as they were painted': () => {
     const legs = [...BLOB, '.LL....GG.', '.LL.....G.', '.L........'], b = body(legs, { kind: 'legs', legs: marked([1, 6, 2, 9], [7, 7, 8, 8]) });
     assert.deepEqual([b.art, b.legs], [BLOB, { style: 'block', cols: [1, 7], width: 2, length: 3, art: [['LL', 'LL', 'L.'], ['GG', '.G', '..']] }]);
@@ -382,6 +390,10 @@ const RULES = {
     for (const known of [undefined, NONE]) { const { body } = made(of(known)).design; assert.deepEqual([body.mouths, body.side.mouths, body.art], [undefined, undefined, own.art], 'the front stays the same'); }
     const plain = made(S.setSide(of(mouth), { from: 'plain' })).design.body;
     assert.deepEqual([plain.mouths, plain.side.mouths], [[[4.5, 4]], undefined]);
+    // One that is all of the body leaves nothing without the face: that is said, its front is seen then, and there is no such side to go on with.
+    const all = drawing(BLOB, { mouth: [0, 0, 9, 6], side: { from: 'plain' } }), gone = build(all);
+    assert.deepEqual([gone.notes, cleanDesign(gone.design).design.body.side, sideToPaint(all)], [['side-gone'], undefined, null]);
+    assert.ok(!made(S.setSide(all, { from: 'front' })).notes.includes('side-gone'));
     // On a side that is colored by hand it's where it was, and stays there by itself.
     const drawn = S.setSide(of(mouth), { from: 'drawn', ...sideToPaint(of(mouth)) }), [c0, r0, c1, r1] = drawn.side.mouth;
     assert.deepEqual([drawn.side.art[r0].slice(c0, c1 + 1).replace(/./g, ch => (drawn.colors[ch] === drawn.colors.P ? 'P' : ch)), r1 - r0, made(drawn).design.body.side.mouths], ['PP', 0, own.side.mouths]);
@@ -771,6 +783,15 @@ test('a drawn companion whose file says anything another way than it is read is 
     const got = open(asFile({ ...design, ...more }, source));
     assert.deepEqual([what, got.problem, got.locked], [what, undefined, true]);
   }
+});
+test('too little on it is said of the view that has too little, and what was added can be shown there all the same', () => {
+  const nothing = BLOB.map(row => '.'.repeat(row.length)), line = nothing.map((row, r) => (r === 3 ? '.BBBBBB...' : row));
+  for (const [art, problem] of [[nothing, 'empty'], [line, 'flat']]) {
+    assert.deepEqual(build(drawing(art)), { problem });
+    assert.deepEqual(build(drawing(BLOB, { side: { art } })), { problem, what: 'side' });
+  }
+  const eyes = { how: 'added', style: 'pupil', at: [[2, 2], [6, 2]], color: '@main' };
+  for (const [name, source] of [['front', drawing(nothing, { eyes })], ['side', drawing(BLOB, { eyes, side: { art: nothing, eyes } })]]) assert.equal(addedIn(source, name).boxes.eyes.length, 2, name);
 });
 // (But that its moves know where its mouth is since then.)
 test('the file of the first version still opens and builds the same companion', () => {

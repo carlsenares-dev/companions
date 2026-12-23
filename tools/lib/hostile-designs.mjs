@@ -161,6 +161,24 @@ export function tallest({ stretched = false } = {}) {
 }
 export const harm = (changes, design = FULL) => Object.entries(changes).reduce((all, [path, value]) => change(all, path, value), design);
 
+// Pictures that take long to look at: as many as there may be, 96, each with every letter, in 24 skins. Almost every letter
+// can be drawn as many others: eyes that shut and look aside, rows that keep their order, and as many flickers as may be.
+export function manyPictures(letters) {
+  const at = i => letters[i % letters.length], some = (n, to) => Object.fromEntries(Array.from({ length: 64 }, (_, i) => [at(n + i), at(to(i))]));
+  const rows = n => Array.from({ length: 16 }, (_, r) => Array.from({ length: 16 }, (_, c) => at(r * 16 + c + n)).join(''));
+  const ids = ['1', '2', '3', '4'].map(n => `my-00000000000${n}`), pictures = (ids, more) => Object.fromEntries(ids.flatMap(id => Array.from({ length: 24 }, (_, i) => [`${id}-${i}`, picture(16, 16, { art: rows(i), ...more })])));
+  return {
+    name: 'Slow', plays: ids.map((id, n) => ({ id, label: 'Slow', as: 'idle', view: n < 2 ? 'front' : 'side', times: 1, steps: Array.from({ length: 24 }, (_, i) => [`${id}-${i}`, 80]) })),
+    body: {
+      kind: 'art', art: rows(0), palette: Object.fromEntries(letters.map((ch, i) => [ch, `#${(0x202020 + i * 50021).toString(16)}`])),
+      eyes: { style: 'none', at: [], closed: some(0, i => 64 + i), gaze: { left: some(0, i => 64 + (i + 21) % 64), right: some(0, i => 64 + (i + 42) % 64) } },
+      reads: Array.from({ length: 16 }, (_, r) => letters.slice(r * 16, r * 16 + 16).join('')), flicker: { every: 60, frames: Array.from({ length: 32 }, (_, f) => some(64, i => i + f * 8 + 1)) },
+      variants: pictures(ids.slice(0, 2)), side: { art: rows(0), variants: pictures(ids.slice(2), { tail: false }) },
+    },
+    skins: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [`skin${i}`, { label: `Skin ${i}`, fx: 'aurora', opacity: Object.fromEntries(letters.map(ch => [ch, 1])) }])),
+  };
+}
+
 // As much of everything as the check allows together: 48 x 48, sixteen looks in every letter, every limb, 24 skins.
 export function largest({ letters, steps = 3, skins = 24, side = 48 }) {
   const noisy = (w, h, seed) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => letters[(r * 7 + c * 13 + r * c + seed * 31) % letters.length]).join(''));

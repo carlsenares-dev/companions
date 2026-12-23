@@ -275,6 +275,52 @@ test('what a newer version wrote is listed and left alone; what is damaged is na
   drafts.stop();
 });
 
+test('the moves somebody picked go wherever their drawing goes: its draft, Undo, another window, "Use it" and Edit', async () => {
+  const { start, files } = world(), { drafts, made } = await start(), id = newMadeId(), picks = { sleep: 'dig', idle: ['peekaboo', 'topple', 'colorcycle', 'constellation'] };
+  const work = createWork({ source: { ...colored(1), picks: {} }, name: 'Moss' }, { kept: ({ source, name }) => drafts.keep(id, source, name) }), inFile = () => readDraft(files.drafts.get(id)).source.picks;
+  work.animate('sleep', 'dig');
+  await pass(800);
+  assert.deepEqual(inFile(), { sleep: 'dig' }, 'without a square that is different');
+  work.animate('idle', 'constellation');
+  await pass(800);
+  work.undo();
+  await pass(800);
+  assert.deepEqual(inFile(), { sleep: 'dig' });
+  work.redo();
+  await pass(800);
+  assert.deepEqual((await (await start()).drafts.open(id)).source.picks, picks);
+  const { source, name } = work.now();
+  await drafts.use(id, { ...build(source, { name }), source, name });
+  const { design: mine } = JSON.parse(files.made.get(id));
+  assert.deepEqual([files.drafts.size, made.drawing(id).source.picks, mine.moves.sleep, mine.moves.idle], [0, picks, 'dig', picks.idle]);
+  // Another pick is a draft of it, and the same one again says nothing new.
+  const { source: opened } = await drafts.open(id), again = createWork({ source: opened, name }, { kept: about => drafts.keep(id, about.source, about.name) });
+  again.animate('sleep', 'bed');
+  await pass(800);
+  assert.equal(inFile().sleep, 'bed');
+  again.animate('sleep', 'dig');
+  await drafts.flush();
+  assert.equal((await (await start()).drafts.open(id)).from, 'companion');
+});
+
+test('how it plays with the pointer goes along too: its draft, "Use it", Edit again, and back to what everyone does', async () => {
+  const { start, files } = world(), { drafts, made } = await start(), id = newMadeId(), inFile = () => readDraft(files.drafts.get(id)).source.picks, inDesign = () => JSON.parse(files.made.get(id)).design.moves.pointer;
+  const edit = (source, name) => createWork({ source, name }, { kept: about => drafts.keep(id, about.source, about.name) }), use = ({ source, name }) => drafts.use(id, { ...build(source, { name }), source, name });
+  const work = edit({ ...colored(1), picks: {} }, 'Moss');
+  work.animate('pointer', 'nekochase');
+  await pass(800);
+  assert.deepEqual(inFile(), { pointer: 'nekochase' });
+  await use(work.now());
+  assert.deepEqual([files.drafts.size, inDesign(), made.drawing(id).source.picks], [0, 'nekochase', { pointer: 'nekochase' }]);
+  const { source, name } = await (await start()).drafts.open(id), again = edit(source, name);
+  assert.deepEqual(source.picks, { pointer: 'nekochase' }, 'opened again it is still picked');
+  again.animate('pointer', null);
+  await pass(800);
+  assert.deepEqual([inFile(), inDesign()], [{}, 'nekochase'], 'the companion changes only with "Use it"');
+  await use(again.now());
+  assert.deepEqual([files.drafts.size, inDesign(), made.drawing(id).source.picks], [0, undefined, {}]);
+});
+
 test('a list that can not draw one of them still gets the others', async () => {
   const { open, disk } = world(), ids = [newMadeId(), newMadeId(), newMadeId()], heard = [];
   for (const [n, id] of ids.entries()) await disk.drafts.save(id, writeDraft({ source: colored(n) }), 0);

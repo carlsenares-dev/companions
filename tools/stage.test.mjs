@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { PaintedCanvas, design, pretendClock } from './live-runtime.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
+import { pointerAt } from '../engine/pointer.js';
 import { build } from '../maker/plans/free.js';
 import { createShow } from '../maker/stage-show.js';
 import { fitStage, sizesFor } from '../maker/stage-world.js';
@@ -21,8 +22,8 @@ async function open(t, [width, height] = SIZES[0], { unit = 1, check = async d =
   Math.random = randomFrom(seedOf(`${t.name}${width}`));
   console.error = () => {};
   const space = { width, height, dpr: 1, unit }, last = type => told.findLast(m => m.type === type);
-  let fit = null, calls = 0, count = 0;
-  const show = createShow({ canvas: new PaintedCanvas(), clock, check, view: () => space, scenery: now => { fit = now; },
+  let fit = null, arrow = null, calls = 0, count = 0;
+  const show = createShow({ canvas: new PaintedCanvas(), clock, check, view: () => space, scenery: now => { fit = now; }, pretend: at => { arrow = at; },
     tell: (type, data) => told.push({ type, ...data }), bring: async ids => { await slow; if (ids.some(id => away.includes(id))) throw new Error('away'); return Object.fromEntries(ids.map(id => [id, design(id)])); } });
   t.after(async () => {
     const gone = show.destroy();
@@ -30,7 +31,7 @@ async function open(t, [width, height] = SIZES[0], { unit = 1, check = async d =
     Object.assign(console, { error: consoleError }); Math.random = random;
   });
   const me = () => show.runtime()?.inspect.cast.find(c => c.design.id === 'stage');
-  return { show, step, until, told, last, me, space, fit: () => fit,
+  return { show, step, until, told, last, me, space, fit: () => fit, arrow: () => arrow,
     put: d => { show.show(++count, JSON.stringify(d)); return count; },
     shown: n => until(() => last('shown')?.design === n),
     async play(key) { const call = ++calls; show.play(key, call); await until(() => told.some(m => m.call === call), 3000); return told.find(m => m.call === call); } };
@@ -159,6 +160,26 @@ test('a first design whose moves are not there is named once, and the next one i
   assert.ok(await shown(put(named('Next'))));
 });
 
+// (Nothing in this file may load engine/plays.js itself: in the frame nobody else does.)
+test('a companion that gets its first animation while it is shown goes on, and plays it', async t => {
+  const HOP = 'my-000000000001', STROLL = 'my-000000000002', { step, told, me, put, shown, play } = await open(t), before = design('bit');
+  const pictures = id => Object.fromEntries([0, 1].map(i => [`${id}-${i}`, { art: ['aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa', 'aaaaaaaa'], arms: false, legs: [], hanging: false }]));
+  const body = { kind: 'art', art: pictures(HOP)[`${HOP}-0`].art, palette: { a: '#3F8F6B' }, eyes: { style: 'none', at: [] }, legs: { cols: [2, 5], color: '#E08020' }, variants: pictures(HOP) };
+  const steps = id => [[`${id}-0`, 200], [`${id}-1`, 200]], plain = { name: 'Wren', body, moves: before.moves };
+  const plays = [{ id: HOP, label: 'Hop', as: 'idle', view: 'front', times: 1, steps: steps(HOP) }, { id: STROLL, label: 'Stroll', as: 'walk', view: 'front', stride: 4, steps: steps(STROLL) }];
+  assert.ok(await shown(put({ ...plain, body: { ...body, variants: {} } })));
+  assert.ok(await shown(put({ ...plain, body: { ...body, variants: { ...pictures(HOP), ...pictures(STROLL) } }, plays })));
+  const seen = new Set();
+  for (const key of [`stage.${HOP}`, 'far']) {
+    let answer = null;
+    play(key).then(got => { answer = got; });
+    for (let i = 0; i < 4000 && !answer; i++) { await step(); if (me()?.pose.variant) seen.add(me().pose.variant); }
+    assert.equal(answer?.played, true, `${key}: ${answer?.reason}`);
+  }
+  assert.deepEqual([...seen].sort(), [HOP, STROLL].flatMap(id => [`${id}-0`, `${id}-1`]));
+  assert.deepEqual(told.filter(({ type }) => type === 'failed' || type === 'refused'), []);
+});
+
 test('too big for the frame, after one that failed: the still picture is there and said', async t => {
   const { put, last, until, shown } = await open(t, [60, 20]);
   put(badDrawing());
@@ -233,6 +254,68 @@ test('a friend who comes late does not interrupt what was asked for since', asyn
   come();
   assert.ok(await until(() => answer(98) && answer(99), 3000));
   assert.deepEqual([answer(98).played, answer(98).reason, answer(99).played], [false, 'replaced', true]);
+});
+
+// Where the companion hears that the pointer is, without what kind it is.
+const heard = () => { const at = pointerAt(); return at && [at.x, at.y]; };
+test('it plays with a pointer of ours while the person has none in here: it goes there, and then that is gone', async t => {
+  for (const pointer of [undefined, 'nekochase', 'pointertag', 'fetchball']) await t.test(pointer ?? 'as everyone does', async t => {
+    const { show, put, shown, me, until, told, arrow, space } = await open(t);
+    assert.ok(await shown(put({ ...named('Plays'), moves: { ...design('bit').moves, pointer } })));
+    show.tour(false);
+    show.play('pointer', 'asked');
+    assert.ok(await until(arrow), 'one is there');
+    const at = { ...arrow() }, s = me().s;
+    assert.ok(at.x > 0 && at.x < space.width - 16 && at.y >= 0 && at.y < space.height - 22, `all of it is in the frame: ${at.x}, ${at.y}`);
+    assert.deepEqual(heard(), [at.x, at.y]);
+    assert.ok(Math.abs(me().x - at.x) > 8 * s, 'it has a way to go');
+    let near = Infinity;
+    assert.ok(await until(() => { near = Math.min(near, Math.abs(me().x - at.x)); return told.some(m => m.call === 'asked'); }, 1500));
+    assert.deepEqual([told.find(m => m.call === 'asked').played, near < 12 * s, arrow(), heard()], [true, true, null, null], `${near / s} of its pixels away at the nearest`);
+  });
+});
+
+test('the person\'s own pointer takes its place while it is in here, and something else that is asked for ends it', async t => {
+  const { show, put, shown, until, step, told, arrow, last } = await open(t);
+  assert.ok(await shown(put({ ...named('Plays'), moves: { ...design('bit').moves, pointer: 'pointertag' } })));
+  show.tour(false);
+  show.pointer({ x: 40, y: 60 });
+  await step(5);
+  assert.deepEqual([arrow(), heard()], [null, null], 'it hears nothing of it by itself');
+  show.pointer(null);
+  show.play('pointer', 'first');
+  assert.ok(await until(arrow));
+  const ours = arrow();
+  show.pointer({ x: 40, y: 60 }); await step(2);
+  assert.deepEqual([arrow(), heard()], [null, [40, 60]]);
+  show.pointer(null); await step(2);
+  assert.deepEqual([arrow(), heard()], [ours, [ours.x, ours.y]]);
+  show.play('near', 'second'); await step(2);
+  assert.deepEqual([arrow(), heard()], [null, null]);
+  assert.ok(await until(() => ['first', 'second'].every(call => told.some(m => m.call === call))));
+  assert.deepEqual(['first', 'second'].map(call => { const { played, reason } = told.find(m => m.call === call); return [played, reason]; }), [[false, 'replaced'], [true, null]]);
+  // A new drawing in the middle of it.
+  show.play('pointer', 'third');
+  assert.ok(await until(arrow));
+  assert.ok(await shown(put(named('Next'))));
+  assert.ok(await until(() => told.some(m => m.call === 'third')));
+  assert.deepEqual([arrow(), heard(), last('failed')], [null, null, undefined]);
+});
+
+test('after a rest in the middle it still knows where the pointer is, ours or the person\'s own', async t => {
+  for (const own of [false, true]) await t.test(own ? 'their own' : 'ours', async t => {
+    const { show, put, shown, until, arrow, step } = await open(t);
+    assert.ok(await shown(put({ ...named('Plays'), moves: { ...design('bit').moves, pointer: 'nekochase' } })));
+    show.tour(false); await step(30);
+    if (own) show.pointer({ x: 40, y: 60 });
+    show.play('pointer', 'asked');
+    assert.ok(await until(() => (own ? heard() : arrow()), 200));
+    await step(25);
+    const at = heard();
+    assert.ok(at);
+    show.rest(true); await step(20); show.rest(false); await step(5);
+    assert.deepEqual(heard(), at);
+  });
 });
 
 test('a move that throws: named, the design is back without it, and the second time it is not', async t => {
@@ -342,6 +425,39 @@ test('one that sits gets up, hops and sits down again', async t => {
   assert.ok(await until(() => { sits ||= me().pose.sit && me().jump > 0; return me().jump > 0; }));
   assert.ok(await until(() => { sits ||= me().pose.sit && me().jump > 0; return me().idle; }));
   assert.deepEqual([sits, me().pose.sit], [false, true]);
+});
+
+test('its own hop is the one that is played, and a leap goes a little to the side', async t => {
+  const box = await open(t), { put, shown, me, fit, until } = box, one = hop => ({ ...drawn('legs'), moves: { ...drawn('legs').moves, ...(hop && { hop }) } }), seen = {};
+  for (const hop of [null, 'bounce', 'leap']) {
+    await shown(put(one(hop)));
+    assert.ok(await until(() => me().idle && me().anchor));
+    seen[hop] = await hopped(box);
+    assert.deepEqual([seen[hop].over, seen[hop].hops], [true, 1], hop);
+    const { x, y, shape, s } = me();
+    assert.ok(x - shape.bw * s / 2 >= 0 && x + shape.bw * s / 2 <= 340 && [fit().floor, ...fit().shelves].some(on => on.y === y), `${hop}: it stands in the picture`);
+  }
+  assert.deepEqual([seen.null.moved, seen.bounce.moved, seen.leap.moved], [false, false, true]);
+  assert.notDeepEqual([...seen.bounce.heights], [...seen.null.heights]);
+});
+
+for (const kind of ['legs', 'noLegs']) test(`asked how it walks, ${kind}: along the floor from beginning to end, from a shelf it comes down first`, async t => {
+  const { show, put, shown, step, until, told, me, fit } = await open(t);
+  show.tour(false);
+  await shown(put(drawn(kind)));
+  await step(60);
+  let call = 200;
+  const asked = async (key, each = () => {}) => { show.play(key, ++call); for (let i = 0; i < 1500 && !told.some(m => m.call === call); i++) { await step(); each(); } return told.find(m => m.call === call); };
+  for (let round = 0; round < 3; round++) {
+    if (round) for (let i = 0; i < 6 && me().anchor.ledge.id === 'floor'; i++) await asked('far');
+    if (round) assert.match(me().anchor.ledge.id, /^shelf/);
+    const xs = [];
+    let down = false, left = false;
+    const { played } = await asked('near', () => { const on = me().y === fit().floor.y; if (on) { down = true; xs.push(me().x); } else if (down) left = true; });
+    assert.deepEqual([played, down, left, me().anchor.ledge.id], [true, true, false, 'floor'], `round ${round}`);
+    assert.ok(Math.max(...xs) - Math.min(...xs) > 20 * me().s, `it walked ${(Math.max(...xs) - Math.min(...xs)) / me().s} of its pixels`);
+  }
+  assert.ok(await until(() => me().idle));
 });
 
 test('an older hop is over with the next one, a newer design, a move that is asked for or the end', async t => {

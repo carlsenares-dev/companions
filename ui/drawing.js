@@ -6,22 +6,27 @@
 // once and nobody else touches them. Every way out goes through leave(), which ends what is open and has it kept. What is
 // answered after that only changes the lists, and says what failed or went on as another one: it opens no page and moves
 // no focus.
+import { can } from '../engine/catalog.js';
 import { newMadeId } from '../engine/made-file.js';
 import { makeCompanion } from '../engine/companion.js';
 import { lookFor } from '../engine/skins.js';
 import { t } from './strings.js';
-import { h, icon, note } from './dom.js';
+import { afterPaint, h, icon, note } from './dom.js';
 import { lazyPicture } from './portrait.js';
 import { companionName } from './content.js';
 import { colorsOf } from './swatches.js';
 
+const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
+
 // ctx: { drafts (maker/drafts.js), open(root, options) (createEditor), check (maker/stage-check.js), build (maker/plans/free.js),
+//   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
 //   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
 //   opened(el) and closed(el, hadFocus): the panel puts the editor's place over the menu and takes it away again,
-//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) (made.js) }.
+//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js) }.
 export function createDrawingMenu(ctx) {
   const { drafts, made, runtime, undo, redraw } = ctx;
-  let visit = null;                          // { id, el, editor, isNew, last: { source, name } the last step it told, isOut (it's a companion by now), refused, note, off() }
+  let visit = null;                          // { id, el, editor, canChoose, last: { source, name } the last step it told, isOut (it's a companion by now), refused, note, off() }
+  let copying = null;                        // { id, stop() }: one of ours that a copy is being made of
   let turn = 0;                              // counts what is opened and left: an opening that was overtaken doesn't come any more
   const clipboard = { piece: null };         // what was copied in the editor: for the next drawing too
   const uses = new Set();                    // the visits whose "Use it" is under way, also one that was left meanwhile
@@ -74,15 +79,48 @@ export function createDrawingMenu(ctx) {
     begin(id ?? newMadeId(), found, from, !id);
   }
   const draw = () => open(null, 'made:color');
-  function begin(id, { source, name }, from, isNew) {
-    const v = { id, from, isNew, isOut: false, refused: isRefused(id), moved: null, note: null, last: null };
+  // A new one that begins as a copy of one of ours. Making that takes up to a tenth of a second, in which the button says so.
+  function openCopy(id, from) {
+    const { design } = runtime.inspect.all[id], name = companionName(design), now = ++turn;
+    if (copying) copying.stop();
+    const stop = afterPaint(() => {
+      copying = null;
+      if (now !== turn) { redraw(); return; }                  // (something else was opened meanwhile)
+      let copy = null;
+      try { copy = ctx.copy.of(design); } catch (error) { console.error(error); }
+      if (!copy) { tell(t('made.noCopy', { name })); return; }
+      leave();
+      begin(newMadeId(), { source: copy.source, name: t('editor.myCopy', { name }) }, from, false);
+    });
+    copying = { id, stop };
+    undo.say(t('made.copying', { name }));
+    redraw();
+  }
+  // A new one from a picture somebody has (a File): the editor opens on the page for that, with the picture on it. That page
+  // hears of it by an event (OPEN_PICTURE in maker/editor/start.js), as createEditor has no option for it.
+  function openPicture(file, from) {
+    turn++;
+    leave();
+    begin(newMadeId(), { source: null, name: '' }, from, true);
+    if (visit) tellStart(visit, 'picture', file);
+  }
+  // Tells the first question something, when that or one of its pages is on the screen. Gives whether it did it.
+  function tellStart(v, what, detail = null) {
+    const start = v.el.querySelector('.ed-start');
+    return !!start && !start.dispatchEvent(new start.ownerDocument.defaultView.CustomEvent(`companions:${what}`, { detail, cancelable: true }));
+  }
+  // canChoose: nothing is there yet, so somebody may take a ready shape in it (takeOver). way: which page of the first question
+  // it began from then, if any.
+  function begin(id, { source, name }, from, canChoose) {
+    const v = { id, from, canChoose, way: null, isOut: false, refused: isRefused(id), moved: null, note: null, last: null };
     v.el = h('section', { class: 'companion-maker', 'aria-label': source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
     visit = v;
     ctx.opened(v.el);
     try { v.editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, others: () => onScreen(v.id), clipboard,
+      isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action),
       onChange: (now, called) => { v.last = { source: now, name: called }; return drafts.keep(v.id, now, called).then(inBar); },
       onDone: about => during(use(v, about)),
-      onBack: () => { if (visit === v) back(); } }); } catch (error) {
+      onBack: () => { if (visit === v) goBack(v); } }); } catch (error) {
       console.error(error);
       visit = null;
       ctx.closed(v.el);
@@ -90,22 +128,35 @@ export function createDrawingMenu(ctx) {
       return;
     }
     v.editor.focus();
+    // Something was chosen at the first question (BEGUN in maker/editor/start.js), and it's on the grid. A picture's drawing is kept
+    // from here on, like a step: somebody chose its part, its size and its colors. (Also after an Undo that leads back to the question.
+    // What is chosen there next takes its place as soon as it's kept.)
+    v.el.addEventListener('companions:begun', ({ detail: { way } }) => {
+      Object.assign(v, { way, last: null });
+      if (way !== 'picture') return;
+      v.last = v.editor.now();
+      drafts.keep(v.id, v.last.source, v.last.name);
+      drafts.flush();                                          // (no other step comes right after it that would be worth waiting for)
+    });
     // The page can be gone soon when it's hidden. Undo belongs to the editor, also from the top bar or where nothing has
     // the keyboard's focus.
     const page = v.el.ownerDocument, view = page.defaultView;
     const send = () => { takeOver(v); drafts.flush(); }, hidden = () => { if (page.hidden) send(); };
+    const isEscape = e => e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !e.repeat;
     const keys = e => {
       const target = e.composedPath()[0], isUndo = (e.metaKey || e.ctrlKey) && !e.altKey && ['z', 'y'].includes(e.key.toLowerCase());
-      if (!isUndo || e.defaultPrevented || v.el.contains(target) || target.matches?.('input, textarea, [contenteditable]') || !ctx.isOurs(target)) return;
+      if (v.el.contains(target) || !ctx.isOurs(target)) return;
+      if (isEscape(e) && tellStart(v, 'back')) { e.preventDefault(); return; }
+      if (!isUndo || e.defaultPrevented || target.matches?.('input, textarea, [contenteditable]')) return;
       e.preventDefault();
       v.el.querySelector('.companion-editor')?.dispatchEvent(new view.KeyboardEvent('keydown', { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
     };
     // Escape goes back when the editor had nothing to take back with it.
     const escape = e => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.repeat) return;
+      if (!isEscape(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      back();
+      goBack(v);
     };
     page.addEventListener('visibilitychange', hidden);
     view.addEventListener('pagehide', send);
@@ -117,10 +168,11 @@ export function createDrawingMenu(ctx) {
   // another for a moment, trying on colors), but for the one that is being colored.
   const onScreen = id => runtime.getOptions().companions.filter(one => one !== id).map(one => runtime.inspect.all[one]).filter(Boolean)
     .map(({ design, skin }) => ({ name: companionName(design), colors: colorsOf(design, lookFor(design, skin)) }));
-  // What is open is kept (it's told as a step), and so is a ready shape that has a name: choosing it was no step.
+  // What is open is kept (it's told as a step), and so is a ready shape that has a name: choosing it was no step. A copy of one of
+  // ours that was only looked at isn't, whatever its name: it's there again with one click.
   function takeOver(v) {
     const { source, name } = v.editor.now();
-    if (v.isNew && !v.last && source && name) drafts.keep(v.id, source, name);
+    if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name);
   }
   // Ends it, whichever way somebody goes: what is open is kept, and sent right away. Says whether there was one.
   function leave() {
@@ -136,6 +188,8 @@ export function createDrawingMenu(ctx) {
     ctx.closed(v.el, hadFocus);
     return true;
   }
+  // One back, with Escape and with the editor's Back: from a page of the first question to the question, and only from there out.
+  function goBack(v) { if (!tellStart(v, 'back')) back(); }
   // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
   function back() {
     const { id, from, isOut } = visit;
@@ -227,6 +281,7 @@ export function createDrawingMenu(ctx) {
       return;
     }
     failed.delete(id);
+    ctx.deletedChanged?.();
     offerBack({ ...one, name, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
     if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
   }
@@ -242,6 +297,7 @@ export function createDrawingMenu(ctx) {
       }
       gone.delete(id);
       failed.delete(id);
+      ctx.deletedChanged?.();
       redraw();
       ctx.focus(`continue:${answer.id}`);
       return true;
@@ -259,6 +315,13 @@ export function createDrawingMenu(ctx) {
     const { id } = me.design, its = made.isMade(id) ? made.drawing(id) : null;
     if (!its?.source || its.locked || find(id)) return null;
     return h('button', { type: 'button', class: 'btn edit', 'data-focus': 'made:edit', title: t('made.editTitle'), onclick: () => open(id, 'made:edit') }, icon('change'), t('made.edit'));
+  }
+  // At the end of the page of one of ours: a copy of it to begin with.
+  function copyButton(me) {
+    const { id } = me.design;
+    if (!ctx.copy || made.isMade(id) || !ctx.copy.offered(id)) return null;
+    const isBusy = copying?.id === id;
+    return h('button', { type: 'button', class: 'btn copy', 'data-focus': 'made:copy', 'aria-busy': isBusy ? 'true' : null, onclick: () => { if (copying?.id !== id) openCopy(id, 'made:copy'); } }, icon('change'), isBusy ? t('made.copying', { name: companionName(me.design) }) : t('made.copyThis'));
   }
   function unfinishedNote(me) {
     const { id } = me.design, one = made.isMade(id) ? find(id) : null, back = goneOne(id);
@@ -304,7 +367,7 @@ export function createDrawingMenu(ctx) {
 
   return {
     get isOpen() { return visit !== null; },
-    leave, card, editButton, unfinishedNote, notices, pictureOf,
+    leave, card, editButton, copyButton, unfinishedNote, notices, pictureOf,
     // For the list: the new ones, and the ids of the companions with something unfinished.
     list() {
       const every = all();
@@ -312,6 +375,10 @@ export function createDrawingMenu(ctx) {
     },
     draw,                                    // a new one, as from its button on "Make your own"
     openDraft: id => open(id, `roster:${id}`),
+    openCopy, openPicture,
+    // Files that were dropped on the menu. True when the first question is there and takes them, for a picture to begin with (DROPPED in
+    // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().
+    takeFiles: (files, otherwise) => !!visit && tellStart(visit, 'dropped', { files, otherwise }),
     problems: () => drafts.problems().map(one => ({ ...one, isDraft: true })),
     // Before the host closes the menu: what is open is taken over before this returns, and sent. While something is under
     // way, once more after it. The editor stays, in case the window does.
@@ -326,7 +393,7 @@ export function createDrawingMenu(ctx) {
     },
     unsaved: isBusy,
     focus() { visit?.editor.focus(); },
-    destroy() { leave(); offDrafts(); },
+    destroy() { copying?.stop(); leave(); offDrafts(); },
   };
 }
 

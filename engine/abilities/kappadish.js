@@ -8,7 +8,7 @@ import { pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
-import { redyed, pose, onFours } from './bluedye.js';
+import { redyed, undyed, pose, onFours } from './bluedye.js';
 import { stream, splash, drops, ripple } from './water.js';
 import { drawTurned } from './weapons.js';
 
@@ -26,7 +26,7 @@ export function dish(me, full = 1) {
 }
 // His water's colors, lightest first, as water.js has them.
 export function waterOf(me) {
-  const now = clockNow(), own = me.look.dyeOver?.own || me.look, c = k => own.color('@' + k, 0, 0, now);
+  const now = clockNow(), own = undyed(me), c = k => own.color('@' + k, 0, 0, now);
   return ['#F4FCFF', c('1'), c('1'), c('w'), c('w')];
 }
 

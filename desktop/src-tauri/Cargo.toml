@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Pixel desktop companions"
 license = "MIT"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 publish = false
 
 [lib]
@@ -26,6 +26,11 @@ tauri-plugin-single-instance = "2.5"
 # Signed updates from the GitHub releases (updater.rs). Default features: the macOS update
 # (.app.tar.gz) needs the archive support too.
 tauri-plugin-updater = "2.14"
+# The system's own window for saving a file (save_as.rs). Tauri's dialog plugin uses it too, but would let the pages
+# open such windows. The default features are for Linux.
+rfd = { version = "0.18", default-features = false }
+# Where the name of a file can be cut (save_as.rs).
+unicode-segmentation = "1.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

@@ -26,12 +26,12 @@ const ROOM = 4;               // pixels on the screen
 const HOLD = 12000;           // ms: what one of ours does in its place shows a cell again after 10.5 seconds at the latest
 const NEAR = 4;               // a cell that took clicks before takes them no further than so many cells from what is seen now
 
-// Whether a square ([column, row, tag]) can be seen in this look.
-export const canSee = (look, now) => ([c, r, tag]) => opaque(colorOf(tag, c, r, now, look)) >= SEEN;
+// Whether a square ([column, row, tag, ink]) can be seen in this look.
+export const canSee = (look, now) => ([c, r, tag, ink]) => opaque(colorOf(tag, c, r, now, look, ink)) >= SEEN;
 
 const grid = new Uint8Array(N * N);   // 1: seen now, 2: in a gap, or it took clicks before. Empty between two companions
 
-// What takes clicks of a companion drawn with these squares ([column, row, tag]) at `place`:
+// What takes clicks of a companion drawn with these squares ([column, row, tag, ink]) at `place`:
 //   x, y    where its own (0, 0) was put on the screen, and `lift` how many squares further down it was drawn than that (its bob)
 //   s, rot, pivot   how large its squares are, how far it was turned, and how far down the screen the point is it was turned around (at x)
 //   floor   below this nothing of it was painted (dug into the ground)

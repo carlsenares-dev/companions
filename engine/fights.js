@@ -60,7 +60,7 @@ import * as fx from './particles.js';
 import { can, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability } from './abilities.js';
 import { inTurn } from './arms.js';
-import { playNow } from './plays.js';
+import { playsFor } from './plays-here.js';
 import { attackOf, chooseSpot, standHere, happyHop, lookAround, wave } from './acts.js';
 
 // ---------- the look of it ----------
@@ -112,7 +112,7 @@ const LONGEST = 20000;         // ms of fighting before it's decided on hits lef
 // From how far it fights: "far" for an attack that flies or reaches across ("range": "far" in the
 // ability: arrows, fireballs, beams, skulls, a tongue...), else up close, as with an attack somebody drew
 // for it (plays.js). One whose own attack is made of several moves keeps those in a duel.
-export const rangeOf = me => ((movesOf(me) || !playNow(me, 'attack')) && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
+export const rangeOf = me => ((movesOf(me) || !playsFor(me.design)?.playNow(me, 'attack')) && ability(attackStyle(me.design))?.range === 'far' ? 'far' : 'near');
 
 const half = me => (me.shape.bw / 2) * me.s;
 const height = me => (me.shape.bh + me.shape.leg) * me.s;
@@ -948,7 +948,7 @@ export async function goDown(g) {
 // Pop: a ring as big as its body, of the colors it's drawn in, that spreads and drops, and two stars.
 function popped(me) {
   const s = me.s, rx = half(me), ry = (me.shape.bh / 2) * s, y = me.y - me.jump - ry, now = clockNow();
-  const own = (me.rig?.px || []).map(([c, r, tag]) => colorOf(tag, c, r, now, me.look)).filter(c => !(c.length === 9 && c.endsWith('00')));
+  const own = (me.rig?.px || []).map(([c, r, tag, ink]) => colorOf(tag, c, r, now, me.look, ink)).filter(c => !(c.length === 9 && c.endsWith('00')));
   const n = clamp(Math.round((rx + ry) / s * 1.6), 18, 36), size = s / env.S;
   for (let i = 0; i < n; i++) {
     const a = ((i + rand(-0.2, 0.2)) / n) * Math.PI * 2, far = i % 2 ? 1 : 0.65, v = rand(8, 11) * far * s;

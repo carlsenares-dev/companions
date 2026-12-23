@@ -7,8 +7,8 @@
 // saved, and it's asked for again with the next one that comes or gets a choice.
 import { HERE } from '../engine/paint.js';
 import { hooks } from '../engine/hooks.js';
-import { applySettings, checkPaint, wear } from '../engine/settings.js';
-import { ownLook } from '../engine/skins.js';
+import { applySettings, checkPaint, wear, wornOf } from '../engine/settings.js';
+import { lookFor } from '../engine/skins.js';
 import { bringer } from './later.js';
 
 const chose = ({ paint }) => Object.keys(checkPaint(paint)).length > 0;
@@ -16,7 +16,7 @@ const chose = ({ paint }) => Object.keys(checkPaint(paint)).length > 0;
 // source: brings it (paint-source.js). everybody(): the companions there are. changed(me): hears of one that looks different now.
 export function createPaint(source, everybody, changed) {
   const bring = bringer(async () => { await source(); return HERE; }, 'no colors a person chose');
-  const own = me => { wear(me, ownLook(me)); changed(me); };
+  const own = me => { wear(me, lookFor(me.design, wornOf(me).skin, me.paint)); changed(me); };
   hooks.paintCame = () => everybody().filter(chose).forEach(own);
   return {
     // Before companions with these settings (a list) are made: a promise while the code for them has to come.

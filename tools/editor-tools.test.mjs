@@ -6,10 +6,12 @@ import './lib/wear-design.mjs';                                // (first: it set
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { colorWord, fromHsv, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
+import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
 import { gripOn } from '../maker/editor/canvas.js';
+import * as S from '../maker/editor/selection.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
+import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, createHistory, emptySource, hasRoomFor, PAINT_LETTERS } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
@@ -88,15 +90,15 @@ test('a box is cut at the edges, and none is outside', () => {
 });
 test('moving, flipping and emptying touch only the box, and empty squares cover nothing', () => {
   const source = drawing(['R.....', 'RR....', '......', '..BBBB'], { colors: { R: RED, B: BLUE } });
-  assert.deepEqual(T.moved(source, 'front', [0, 0, 1, 1], [2, 2]).front.art, ['......', '......', '..R...', '..RRBB']);
-  assert.deepEqual(T.flipped(source, 'front', [0, 0, 1, 1], 'across').front.art, ['.R....', 'RR....', '......', '..BBBB']);
-  assert.deepEqual(T.flipped(source, 'front', [0, 0, 1, 1], 'down').front.art, ['RR....', 'R.....', '......', '..BBBB']);
-  assert.deepEqual(T.emptied(source, 'front', [0, 0, 1, 3]).front.art, ['......', '......', '......', '..BBBB']);
-  assert.equal(T.moved(source, 'front', [0, 0, 1, 1], [0, 0]), source);
+  assert.deepEqual(S.moved(source, 'front', [0, 0, 1, 1], [2, 2]).front.art, ['......', '......', '..R...', '..RRBB']);
+  assert.deepEqual(S.flipped(source, 'front', [0, 0, 1, 1], 'across').front.art, ['.R....', 'RR....', '......', '..BBBB']);
+  assert.deepEqual(S.flipped(source, 'front', [0, 0, 1, 1], 'down').front.art, ['RR....', 'R.....', '......', '..BBBB']);
+  assert.deepEqual(S.emptied(source, 'front', [0, 0, 1, 3]).front.art, ['......', '......', '......', '..BBBB']);
+  assert.equal(S.moved(source, 'front', [0, 0, 1, 1], [0, 0]), source);
 });
 test('eyes that are moved with their squares are still its eyes', () => {
   const source = drawing(['BBBBBB', 'BKBBKB', 'BBBBBB', 'BBBBBB', 'BBBBBB'], { eyes: marked([1, 1, 1, 1], [4, 1, 4, 1]) });
-  assert.deepEqual(T.moved(source, 'front', [0, 1, 5, 1], [0, 1]).front.eyes.boxes, [[1, 2, 1, 2], [4, 2, 4, 2]]);
+  assert.deepEqual(S.moved(source, 'front', [0, 1, 5, 1], [0, 1]).front.eyes.boxes, [[1, 2, 1, 2], [4, 2, 4, 2]]);
 });
 
 // ---------- the whole drawing ----------
@@ -139,6 +141,20 @@ test('a color goes to hue and shade and back, and is read as people type it', ()
   assert.equal(new Set(STARTER).size, 16);
   const words = color => { const { word, tone } = colorWord(color); return [tone, word].filter(Boolean).join(' '); };
   assert.deepEqual(['#000000', '#ffffff', RED, '#ffd34e', '#2f9e5b', '#8b5a2b', '#1b2a40', '#ff8fb8'].map(words), ['black', 'white', 'red', 'yellow', 'green', 'brown', 'dark blue', 'light pink']);
+});
+test('every color keeps its place: drawn with, changed, taken back, and when others come and go', () => {
+  const places = keepPlaces(), [A, B, C, D] = ['#111111', '#222222', '#333333', '#444444'];
+  assert.deepEqual(places([], []), []);
+  assert.deepEqual(places([['a', STARTER[4]]], []), [], 'one of the starter palette stays where it is');
+  assert.deepEqual(places([], [A]), [A]);
+  assert.deepEqual(places([], [B, A]), [A, B], 'the newest comes last, though it is told first');
+  assert.deepEqual(places([['a', B]], [A]), [A, B], 'drawn with');
+  assert.deepEqual(places([['a', B], ['b', C]], [A]), [A, B, C]);
+  assert.deepEqual(places([['a', D], ['b', C]], [A]), [A, D, C], 'changed');
+  assert.deepEqual(places([['a', B], ['b', C]], [A]), [A, B, C], 'and taken back');
+  assert.deepEqual(places([['b', C]], [A]), [A, C], 'painted over');
+  assert.deepEqual(places([['b', STARTER[0]]], [A]), [A], 'changed to one of the starter palette');
+  assert.deepEqual(places([['a', A], ['b', A]], []), [A], 'two letters of one color are one');
 });
 
 // ---------- by chance, against a painter that knows only colors ----------
@@ -201,7 +217,7 @@ test('whatever is drawn by chance is what a plain painter draws, in one step of 
       } else if (what === 'move') {
         const box = T.boxBetween(place(2), place(2), [w, h]), by = [whole(-5, 5), whole(-5, 5)];
         if (!box) continue;
-        next = T.moved(before, 'front', box, by);
+        next = S.moved(before, 'front', box, by);
         plain.move(box, by);
       } else if (what === 'shift') {
         const by = [whole(-1, 1), whole(-1, 1)];
@@ -225,10 +241,33 @@ test('whatever is drawn by chance is what a plain painter draws, in one step of 
   assert.ok(Object.values(done).every(n => n > MANY / 5), JSON.stringify(done));
 });
 
+// ---------- the eraser ----------
+test('the eraser can empty the whole area of one color, both halves at once with Mirror, and the pencil never does', () => {
+  // A background with something in the middle that the same color stands in, too.
+  const photo = ['GGGGGG', 'GBBBBG', 'GBGGBG', 'GBBBBG', 'B....B'], rest = ['......', '.BBBB.', '.BGGB.', '.BBBB.', 'B....B'], steps = [], work = createWork({ source: drawing(photo) }, { kept: about => steps.push(about) }), art = () => work.now().source.front.art, click = place => { work.down(place); work.up(); };
+  work.mirror(); work.tool('eraser'); work.tip('area'); click([0.5, 0.5]);
+  assert.deepEqual([art(), steps.length, work.colors().last], [rest, 1, []], 'one click, one step, and no color was used');
+  click([0.5, 0.5]);
+  assert.equal(steps.length, 1, 'where nothing is there is nothing to do');
+  click([0.5, 4.5]);
+  assert.equal(art()[4], '.....B');
+  work.undo(); work.mirror(); click([0.5, 4.5]);
+  assert.equal(art()[4], '......', 'with Mirror the other half, too');
+  // It stays the eraser's while somebody changes tools; the pencil colors one square with it.
+  work.undo(); work.tool('pencil');
+  assert.deepEqual([work.state().tip, work.state().area], [1, false]);
+  work.mirror(); work.choose('#e5484d'); work.press([1, 1]);
+  assert.equal(art()[1].slice(2), 'BBB.', 'the pencil');
+  work.tool('eraser');
+  assert.equal(work.state().area, true);
+  work.tip(2);
+  assert.deepEqual([work.state().tip, work.state().area], [2, false]);
+});
+
 // ---------- what it says ----------
 test('there are words for everything the build step says about a drawing, one sentence at a time', () => {
   const said = key => { assert.ok(STRINGS[`editor.${key}`], key); return key; }, eyes = marked([1, 1, 1, 1]);
-  for (const result of [{ problem: 'empty' }, { problem: 'flat' }, ...['all', 'legs', 'arms', 'hanging'].map(what => ({ problem: 'too-big', what }))]) said(problem(result));
+  for (const result of [{ problem: 'empty' }, { problem: 'flat' }, { problem: 'empty', what: 'side' }, ...['all', 'legs', 'arms', 'hanging'].map(what => ({ problem: 'too-big', what }))]) said(problem(result));
   const body = ['BBBB', 'BKBB', 'BBBB', 'B..B'], both = drawing(body, { kind: 'legs', eyes, legs: { how: 'auto', boxes: [] }, side: { art: body, eyes } });
   const AT = { eyes: ['eyes-cut', 'eyes-open', 'eyes-bare', 'eyes-still'], arms: ['arms-far', 'arms-out', 'arms-height'], legs: ['no-legs', 'legs-cut', 'legs-short', 'legs-part'], hanging: ['hanging-in'] };
   for (const [part, codes] of Object.entries(AT)) for (const code of codes) assert.equal(said(noteAt({ notes: [code] }, both, 'front', part)), `note.${code}`);
@@ -238,6 +277,7 @@ test('there are words for everything the build step says about a drawing, one se
   assert.deepEqual(['front', 'side'].map(view => noteAt({ notes: ['eyes-bare', 'eyes-still'] }, both, view, 'eyes')), ['note.eyes-bare', 'note.eyes-still']);
   assert.equal(noteAt({ notes: ['arms-out', 'arms-far'] }, both, 'front', 'arms'), 'note.arms-far', 'the most useful one');
   assert.equal(noteAt({ notes: [], problem: 'empty' }, both, 'front', 'eyes'), null);
+  assert.deepEqual([{ problem: 'empty' }, { problem: 'flat', what: 'side' }].map(problem), ['no.empty', 'no.side'], 'too little on the side is said of the side');
   // What was said of its legs in front is no thing to tell somebody again.
   assert.equal(noteAt({ notes: ['no-legs'] }, drawing(body, { kind: 'legs' }), 'front', 'legs'), null);
   assert.equal(said(noteAt({ notes: [] }, drawing(body, { side: { art: body, arms: eyes } }), 'side', 'arms')), 'needs.arms');

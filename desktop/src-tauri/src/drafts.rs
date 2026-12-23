@@ -8,25 +8,79 @@
 //! - Its id is that of the companion it's for, or is going to be for. The two are kept apart: a draft never changes
 //!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other.
 //! - Only the settings window hears of drafts. Nothing here has to do with who is on screen or what they look like.
-//! - One with a field this version doesn't know, or a source by a newer one, counts as a newer version's: it stays
+//! - One with a higher `version`, whatever else it says, with a field this version doesn't know, or with a source by a newer
+//!   one counts as a newer version's: it stays
 //!   as it is. What is in a source beyond that is the page's to judge (`engine/made-file.js`): it doesn't write over a
 //!   draft it can't read whole.
 
+#[cfg(test)]
+pub(crate) mod outside {
+    use super::*;
+
+    pub(crate) fn save(
+        drafts: &Drafts,
+        panel: &Panel,
+        id: &str,
+        text: &str,
+        on: u64,
+    ) -> Result<Saved, Refused> {
+        super::save(drafts, panel, id, text, on)
+    }
+
+    pub(crate) fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: u64) -> Result<Gone, Refused> {
+        super::delete(drafts, panel, id, Some(on), false)
+    }
+
+    pub(crate) fn delete_used(
+        drafts: &Drafts,
+        panel: &Panel,
+        id: &str,
+        on: Option<u64>,
+    ) -> Result<Gone, Refused> {
+        super::delete(drafts, panel, id, on, true)
+    }
+
+    pub(crate) fn restore(
+        drafts: &Drafts,
+        panel: &Panel,
+        id: &str,
+        on: Option<u64>,
+    ) -> Result<Kept, Refused> {
+        super::restore(drafts, panel, id, on, None)
+    }
+
+    pub(crate) fn restore_that(
+        drafts: &Drafts,
+        panel: &Panel,
+        id: &str,
+        on: Option<u64>,
+        which: &str,
+    ) -> Result<Kept, Refused> {
+        super::restore(drafts, panel, id, on, Some(which))
+    }
+
+    pub(crate) fn deleted(drafts: &Drafts) -> Result<Deleted, Refused> {
+        drafts.0.deleted()
+    }
+}
+
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::MutexGuard;
+use std::sync::{Arc, MutexGuard};
+use std::time::SystemTime;
 
 use serde_json::value::RawValue;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::kept::{by_version, Change, Content, Kind, Store};
-use crate::made::{self, asked_by_settings, off_thread, Code, Kept, Listing, Problem, Refused, Saved};
+use crate::kept::{self, Change, Clock, Code, Deleted, File, Gone, Kept, Listing, Problem, Refused, Saved, Store};
+use crate::made::{self, asked_by_settings, off_thread, whole_from_one};
 use crate::panel::Panel;
 use crate::settings::Log;
 
 /// The folder in that of the companions.
-const FOLDER: &str = "drafts";
+pub(crate) const FOLDER: &str = "drafts";
 
 /// The file format this app writes and reads, and the newest kind of source it knows (`FREE_BY` in
 /// `engine/made-source.js`): `tests/drafts.test.mjs` compares them with the page's.
@@ -34,7 +88,15 @@ const FORMAT: &str = "companion-draft";
 const VERSION: u64 = 1;
 const BY: u64 = 1;
 const FIELDS: [&str; 5] = ["format", "version", "name", "was", "source"];
-const DRAFTS: Kind = Kind { name: "draft", examine, wrong: Code::NotADraft };
+
+/// What a text is.
+#[derive(Debug, PartialEq, Eq)]
+enum Content {
+    /// A draft, of this version.
+    Good,
+    Newer,
+    Damaged(String),
+}
 
 /// An object's fields, each exactly as it is written.
 type Fields<'a> = BTreeMap<String, &'a RawValue>;
@@ -44,18 +106,41 @@ fn value(fields: &Fields<'_>, name: &str) -> Value {
     fields.get(name).and_then(|raw| serde_json::from_str(raw.get()).ok()).unwrap_or_default()
 }
 
+/// What a file's `version` says about it. Its number counts, however it is written: `1.0` is 1.
+fn by_version(version: Option<&&RawValue>) -> Content {
+    match version.and_then(|raw| whole_from_one(raw.get())) {
+        Some(version) if version == VERSION as f64 => Content::Good,
+        Some(_) => Content::Newer,
+        None => Content::Damaged("no version, or one that never was".into()),
+    }
+}
+
+/// A draft's text with its version as this app writes it: an older one takes `1.0` for damaged.
+fn as_written(text: &str) -> Cow<'_, str> {
+    let version = serde_json::from_str::<Fields>(text).ok().and_then(|fields| fields.get("version").copied());
+    let Some(version) = version.map(RawValue::get).filter(|raw| whole_from_one(raw) == Some(VERSION as f64)) else { return text.into() };
+    let written = VERSION.to_string();
+    if version == written {
+        return text.into();
+    }
+    // (It is a part of this text.)
+    let from = version.as_ptr() as usize - text.as_ptr() as usize;
+    [&text[..from], &written, &text[from + version.len()..]].concat().into()
+}
+
 /// The one test for every text, from the page or from a file.
 fn examine(text: &str) -> Content {
     let fields: Fields = match serde_json::from_str(text) {
         Ok(fields) => fields,
         Err(e) => return Content::Damaged(format!("not a JSON object this app can read: {e}")),
     };
-    if value(&fields, "format").as_str() != Some(FORMAT) {
-        return Content::Damaged(format!("its format is not {FORMAT:?}"));
-    }
-    match by_version(&value(&fields, "version"), VERSION) {
+    // The version first: what a later one may look like otherwise, its format too, is not known here.
+    match by_version(fields.get("version")) {
         Content::Good => {}
         other => return other,
+    }
+    if value(&fields, "format").as_str() != Some(FORMAT) {
+        return Content::Damaged(format!("its format is not {FORMAT:?}"));
     }
     let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) else {
         return Content::Damaged("its source is not an object".into());
@@ -70,13 +155,39 @@ fn examine(text: &str) -> Content {
     }
 }
 
+/// A draft's whole text, as it is kept in memory.
+#[derive(Clone)]
+struct Draft(String);
+
+impl File for Draft {
+    const LOG: &'static str = "draft";
+    const WRONG: Code = Code::NotADraft;
+
+    fn examine(text: &str) -> kept::Content<Draft> {
+        match examine(text) {
+            Content::Good => kept::Content::Good(Draft(text.to_string())),
+            Content::Newer => kept::Content::Newer,
+            Content::Damaged(why) => kept::Content::Damaged(why),
+        }
+    }
+
+    fn text(&self) -> &str {
+        &self.0
+    }
+}
+
 /// The drafts (`app.state::<Drafts>()`).
-pub struct Drafts(Store);
+pub struct Drafts(Store<Draft>);
 
 impl Drafts {
     /// Reads the folder `made/drafts` in `config`, the app's config folder. It is made with the first save.
     pub fn open(config: &Path, log: Log) -> Drafts {
-        Drafts(Store::open(config.join(made::FOLDER).join(FOLDER), DRAFTS, log))
+        Drafts::open_by(config, log, Arc::new(SystemTime::now))
+    }
+
+    /// The same with a clock of its own, for the tests.
+    pub(crate) fn open_by(config: &Path, log: Log, clock: Clock) -> Drafts {
+        Drafts(Store::open(config.join(made::FOLDER).join(FOLDER), log, clock).0)
     }
 
     /// While this is held no draft comes, changes or goes (`Store::hold`).
@@ -91,7 +202,7 @@ impl Drafts {
 
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
-        self.0.whole()
+        self.0.listing(Draft::text)
     }
 
     /// The files at start that are not among the drafts.
@@ -102,23 +213,23 @@ impl Drafts {
 
 // ---------- the settings window's commands ----------
 
-fn announce(panel: &Panel, change: Change<'_>) {
+fn announce(panel: &Panel, change: Change<'_, Draft>) {
     match change {
-        Change::Saved { id, rev, text } => panel.draft_saved(id, rev, text),
+        Change::Saved { id, rev, file, .. } => panel.draft_saved(id, rev, file.text()),
         Change::Removed { id, rev } => panel.draft_removed(id, rev),
     }
 }
 
 fn save(drafts: &Drafts, panel: &Panel, id: &str, text: &str, on: u64) -> Result<Saved, Refused> {
-    drafts.0.save(id, text, on, |change| announce(panel, change))
+    drafts.0.save(id, &as_written(text), on, |change| announce(panel, change))
 }
 
-fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>) -> Result<Kept, Refused> {
-    drafts.0.delete(id, on, |change| announce(panel, change))
+fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, used: bool) -> Result<Gone, Refused> {
+    drafts.0.delete(id, on, used, |change| announce(panel, change))
 }
 
-fn restore(drafts: &Drafts, panel: &Panel, id: &str) -> Result<Kept, Refused> {
-    drafts.0.restore(id, |change| announce(panel, change))
+fn restore(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>, which: Option<&str>) -> Result<Kept, Refused> {
+    drafts.0.restore(id, on, which, |change| announce(panel, change))
 }
 
 async fn on_disk<T: Send + 'static>(
@@ -134,16 +245,24 @@ pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64
     on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
 }
 
-/// Deletes a draft (`Store::delete`): with `on`, only if nobody has changed it since that number.
+/// Deletes a draft (`Store::delete`): with `on`, only if nobody has changed it since that number. `used`: its drawing has
+/// just been saved in its companion, so with that number it goes for good and isn't among the deleted.
 #[tauri::command]
-pub async fn draft_delete(window: WebviewWindow, id: String, on: Option<u64>) -> Result<Kept, Refused> {
-    on_disk(asked_by_settings(&window)?, move |drafts, panel| delete(drafts, panel, &id, on)).await
+pub async fn draft_delete(window: WebviewWindow, id: String, on: Option<u64>, used: Option<bool>) -> Result<Gone, Refused> {
+    on_disk(asked_by_settings(&window)?, move |drafts, panel| delete(drafts, panel, &id, on, used == Some(true))).await
 }
 
-/// Brings back a deleted one (`Store::restore`).
+/// Brings back a deleted one (`Store::restore`): the one that `which` names, with `on` only if that is its number. Without
+/// `which` the one that was deleted last, with `on` only if nothing has become of it since that number.
 #[tauri::command]
-pub async fn draft_restore(window: WebviewWindow, id: String) -> Result<Kept, Refused> {
-    on_disk(asked_by_settings(&window)?, move |drafts, panel| restore(drafts, panel, &id)).await
+pub async fn draft_restore(window: WebviewWindow, id: String, on: Option<u64>, which: Option<String>) -> Result<Kept, Refused> {
+    on_disk(asked_by_settings(&window)?, move |drafts, panel| restore(drafts, panel, &id, on, which.as_deref())).await
+}
+
+/// Those that were deleted and can be brought back, the newest first (`Store::deleted`).
+#[tauri::command]
+pub async fn draft_deleted(window: WebviewWindow) -> Result<Deleted, Refused> {
+    on_disk(asked_by_settings(&window)?, |drafts, _| drafts.0.deleted()).await
 }
 
 #[cfg(test)]
@@ -213,6 +332,23 @@ mod tests {
         format!("{id}.json")
     }
 
+    /// Brings back whatever was deleted last.
+    fn restore(drafts: &Drafts, panel: &Panel, id: &str) -> Result<Kept, Refused> {
+        super::restore(drafts, panel, id, None, None)
+    }
+
+    fn delete(drafts: &Drafts, panel: &Panel, id: &str, on: Option<u64>) -> Result<Gone, Refused> {
+        super::delete(drafts, panel, id, on, false)
+    }
+
+    /// The only one of an id among the deleted that has a number.
+    fn gone(config: &Config, id: &str) -> String {
+        let names = fs::read_dir(config.at(DELETED)).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        let names: Vec<_> = names.filter(|name| name.starts_with(&format!("{id}.")) && *name != file(id)).collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        format!("{DELETED}/{}", names[0])
+    }
+
     fn code<T>(answer: Result<T, Refused>) -> Result<(), Code> {
         answer.map(|_| ()).map_err(|e| e.code)
     }
@@ -223,12 +359,19 @@ mod tests {
             text(""),
             r#" { "source": { }, "version": 1, "format": "companion-draft" } "#.into(),
             r#"{"format":"companion-draft","version":1,"name":"Ü","was":"a1","source":{"by":1,"later":{"on":[1]}}}"#.into(),
+            r#"{"format":"companion-draft","version":1.0,"source":{}}"#.into(),
+            r#"{"format":"companion-draft","version":10e-1,"source":{}}"#.into(),
         ];
         for text in good {
             assert_eq!(examine(&text), Content::Good, "{text}");
         }
         let newer = [
             r#"{"format":"companion-draft","version":2}"#,
+            r#"{"format":"companion-draft","version":2.0,"source":{}}"#,
+            r#"{"format":"companion-draft","version":1e400,"source":{}}"#,
+            r#"{"format":"companion-sketch","version":2,"source":{}}"#,
+            r#"{"format":{"name":"companion-draft"},"version":2,"drawing":[]}"#,
+            r#"{"version":3}"#,
             r#"{"format":"companion-draft","version":1,"source":{},"mood":"happy"}"#,
             r#"{"format":"companion-draft","version":1,"source":{"by":2}}"#,
             r#"{"format":"companion-draft","version":1,"source":{},"name":["Pebble"]}"#,
@@ -241,6 +384,8 @@ mod tests {
             "", "{", "[]", "null", "7", r#""text""#, "{}", COMPANION,
             r#"{"format":"companion-draft","source":{}}"#,
             r#"{"format":"companion-draft","version":0,"source":{}}"#,
+            r#"{"format":"companion-draft","version":1.5,"source":{}}"#,
+            r#"{"format":"companion-sketch","version":1,"source":{}}"#,
             r#"{"format":"companion-draft","version":"1","source":{}}"#,
             r#"{"format":"companion-draft","version":1}"#,
             r#"{"format":"companion-draft","version":1,"source":null}"#,
@@ -267,7 +412,7 @@ mod tests {
         made.delete(A, 1, |_| {}).unwrap();
         assert_eq!(drafts.whole(), Listing { rev: 2, files: vec![Entry { id: A.into(), rev: 2, text: text("2") }] });
         assert_eq!(delete(&drafts, &panel, A, None).unwrap().rev, 3);
-        assert_eq!((config.read(&file(A)), config.read(&format!("{DELETED}/{}", file(A)))), (None, Some(text("2"))));
+        assert_eq!((config.read(&file(A)), config.read(&gone(&config, A))), (None, Some(text("2"))));
         assert_eq!(made.restore(A, 2, |_| {}).unwrap().text.as_deref(), Some(COMPANION));
         assert_eq!(restore(&drafts, &panel, A).unwrap(), Kept { id: A.into(), rev: 4, text: Some(text("2")) });
 
@@ -355,7 +500,7 @@ mod tests {
         config.write(&file(A), &text("newest"));
         assert_eq!(save(&drafts, &panel, A, &text("3"), 1).unwrap_err().now, now(6, "newest"));
         assert_eq!(delete(&drafts, &panel, A, Some(6)).unwrap().rev, 7);
-        assert_eq!(config.read(&format!("{DELETED}/{}", file(A))), Some(text("newest")));
+        assert_eq!(config.read(&gone(&config, A)), Some(text("newest")));
     }
 
     #[test]
@@ -375,7 +520,7 @@ mod tests {
             assert_eq!(code(restore(&drafts, &panel, A)), Err(Code::NotFound), "it is there");
             assert_eq!(drafts.0.now(A).text.as_ref(), Some(&whole));
             assert_eq!(code(delete(&drafts, &panel, A, None)), Ok(()));
-            assert_eq!((config.read(&file(A)), config.read(&deleted)), (None, Some(whole.clone())));
+            assert_eq!((config.read(&file(A)), config.read(&gone(&config, A)), config.read(&deleted)), (None, Some(whole.clone()), Some(text("older"))));
             assert_eq!(restore(&drafts, &panel, A).unwrap().text, Some(whole));
         }
     }
@@ -408,6 +553,46 @@ mod tests {
         assert_eq!(code(save(&drafts, &panel, B, COMPANION, 0)), Err(Code::NotADraft));
         assert_eq!(json!(Code::NotADraft), json!("not-a-draft"));
         assert_eq!(code(save(&drafts, &panel, "../made", &text(""), 0)), Err(Code::BadId));
+    }
+
+    #[test]
+    fn a_draft_of_a_newer_format_waits_for_the_app_that_knows_it() {
+        let config = Config::new("newer-format");
+        let panel = Panel::default();
+        // Another format altogether: only its version says that it is a later one's.
+        let newer = r#"{ "format": "companion-sketch", "version": 2, "layers": [] }"#;
+        let deleted = format!("{DELETED}/{}", file(B));
+        for name in [&file(A), &deleted] {
+            config.write(name, newer);
+            config.set_age(name, 60 * DAY);
+        }
+        for _ in 0..2 {
+            let drafts = config.open();
+            assert_eq!(drafts.problems(), [Problem { id: A.into(), problem: Trouble::Newer, file: file(A) }]);
+            assert_eq!(code(save(&drafts, &panel, A, &text(""), 0)), Err(Code::Newer));
+            assert_eq!(code(delete(&drafts, &panel, A, None)), Err(Code::Newer));
+            assert_eq!(code(restore(&drafts, &panel, B)), Err(Code::Newer));
+            for name in [&file(A), &deleted] {
+                assert_eq!(config.read(name).as_deref(), Some(newer), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_version_is_read_however_it_is_written_and_written_as_a_whole_number() {
+        let config = Config::new("version-1.0");
+        let panel = Panel::default();
+        let of = |version: &str| format!(r#"{{ "format": "companion-draft", "version": {version}, "name": "1.0", "source": {{ "version": 1.0 }} }}"#);
+        config.write(&file(A), &of("1.0"));
+        let drafts = config.open();
+        assert!(drafts.problems().is_empty());
+        assert_eq!(drafts.whole().files[0].text, of("1.0"), "to the letter");
+        for version in ["1.0", "1e0", "1"] {
+            let heard = panel.listen();
+            save(&drafts, &panel, A, &of(version), drafts.0.now(A).rev).unwrap();
+            assert_eq!(config.read(&file(A)), Some(of("1")), "{version}");
+            assert_eq!(heard.lock().unwrap()[0]["text"], of("1"), "the window hears what is there");
+        }
     }
 
     #[test]
@@ -446,14 +631,71 @@ mod tests {
     fn deleted_drafts_go_for_good_after_thirty_days() {
         let config = Config::new("clear");
         let (old, recent) = (format!("{DELETED}/{}", file(A)), format!("{DELETED}/{}", file(B)));
-        for (name, days) in [(&old, 31), (&recent, 29)] {
+        for (name, days) in [(&old, 31), (&recent, 22)] {
             config.write(name, &text(""));
             config.set_age(name, days * DAY);
         }
-        let (drafts, panel) = (config.open(), Panel::default());
+        // The first start notes what is too old, and one a week later removes it.
+        config.open();
+        assert!(config.at(&old).exists());
+        let in_a_week = Drafts::open_by(&config.0, Arc::new(|_| {}), Arc::new(|| SystemTime::now() + 7 * DAY));
+        let (drafts, panel) = (in_a_week, Panel::default());
         assert!(!config.at(&old).exists() && config.at(&recent).exists());
         assert_eq!(code(restore(&drafts, &panel, B)), Ok(()));
         assert_eq!(code(restore(&drafts, &panel, A)), Err(Code::NotFound));
+    }
+
+    #[test]
+    fn deleted_drafts_are_listed_and_come_back_on_their_number() {
+        let config = Config::new("deleted-list");
+        let (old, other) = (format!("{DELETED}/{}", file(B)), format!("{DELETED}/my-cccccccccccc.json"));
+        config.write(&old, &text("old"));
+        config.set_age(&old, 2 * DAY);
+        config.write(&other, r#"{"format":"companion-draft","version":2,"source":{}}"#);
+        let (drafts, panel) = (config.open(), Panel::default());
+        save(&drafts, &panel, A, &text("1"), 0).unwrap();
+        let gone = delete(&drafts, &panel, A, None).unwrap().rev;
+        let heard = panel.listen();
+        let list = drafts.0.deleted().unwrap();
+        let listed: Vec<_> = list.all.iter().map(|one| (one.id.as_str(), one.rev, one.text.clone())).collect();
+        assert_eq!((listed, list.more), (vec![(A, gone, text("1")), (B, 0, text("old"))], false), "the newest first, and no newer version's");
+        assert!(list.all[0].at > list.all[1].at);
+        assert!(heard.lock().unwrap().is_empty(), "looking is no change");
+
+        // With the number it had in the list only that very one comes back. Without one, whatever was deleted last.
+        save(&drafts, &panel, A, &text("2"), gone).unwrap();
+        delete(&drafts, &panel, A, None).unwrap();
+        let refused = super::restore(&drafts, &panel, A, Some(gone), None).unwrap_err();
+        assert_eq!((refused.code, refused.now), (Code::Changed, Some(Now::Companion(Kept { id: A.into(), rev: 4, text: None }))));
+        assert_eq!(super::restore(&drafts, &panel, A, Some(4), None).unwrap(), Kept { id: A.into(), rev: 5, text: Some(text("2")) });
+        assert_eq!(super::restore(&drafts, &panel, B, Some(0), None).unwrap().text, Some(text("old")));
+        let left: Vec<_> = drafts.0.deleted().unwrap().all.into_iter().map(|one| one.text).collect();
+        assert!(left.is_empty(), "both ids are taken: {left:?}");
+        delete(&drafts, &panel, A, None).unwrap();
+        assert_eq!(restore(&drafts, &panel, A).unwrap().text, Some(text("2")));
+    }
+
+    #[test]
+    fn a_deleted_draft_this_version_cannot_read_stays_whatever_is_deleted_and_however_long() {
+        let newer = r#"{"format":"companion-draft","version":2,"source":{}}"#;
+        for (n, theirs) in [newer.to_string(), text(&"x".repeat(MAX_FILE))].into_iter().enumerate() {
+            let config = Config::new(&format!("deleted-newer-{n}"));
+            let deleted = format!("{DELETED}/{}", file(A));
+            config.write(&deleted, &theirs);
+            config.set_age(&deleted, 31 * DAY);
+            let (drafts, panel) = (config.open(), Panel::default());
+            assert_eq!(config.read(&deleted).as_ref(), Some(&theirs), "its days don't count here");
+            save(&drafts, &panel, A, &text("1"), 0).unwrap();
+            for damage in [None, Some("{ half of it")] {
+                if let Some(damage) = damage {
+                    config.write(&file(A), damage);
+                }
+                delete(&drafts, &panel, A, None).unwrap();
+                assert_eq!(config.read(&deleted).as_ref(), Some(&theirs), "nothing takes its place");
+                assert_eq!(config.read(&gone(&config, A)), Some(text("1")), "it lies beside it");
+                assert_eq!(restore(&drafts, &panel, A).unwrap().text, Some(text("1")));
+            }
+        }
     }
 
     #[test]

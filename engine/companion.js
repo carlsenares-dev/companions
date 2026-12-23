@@ -10,7 +10,7 @@ import { lookFor, evilLook } from './skins.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, clothesOf, hatOn, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR, busyIn } from './world.js';
-import { playsOf, shapeIn } from './play-pictures.js';
+import { playsFor } from './plays-here.js';
 
 export const cast = [];
 
@@ -24,10 +24,10 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
 
 export function makeCompanion(design, s) {
+  playsFor(design);                                         // (without the code for its animations it says so now, not when it first walks)
   const shapes = shapesOf(design);
   return {
     design, shapes, gen: 0,
-    skin: 'original',                                       // the one that was chosen for it (settings.js)
     look: lookFor(design),                                  // its colors now: the design in a skin, for a moment also in another
     outfit: { body: 'none', head: 'none' },
     x: 0, y: 0, s, jump: 0, bob: 0, alpha: 1, tint: null,
@@ -42,6 +42,9 @@ export function makeCompanion(design, s) {
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
+    // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
+    // skin somebody made can be chosen and not be there.
+    chosen: { skin: 'original', chute: 'match' },
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
   };
@@ -228,13 +231,7 @@ function measureReach(me, design, reach) {
     if (sit) { reach.down = Math.max(reach.down, b.r1 + 1); reach.seated = Math.max(reach.seated, -b.r0); }
     if (!sit) { reach.span = reach.span ? [Math.min(reach.span[0], b.c0), Math.max(reach.span[1], b.c1 + 1)] : [b.c0, b.c1 + 1]; reach.tall = Math.max(reach.tall, -b.r0); }
   }
-  for (const play of playsOf(me)) {
-    const edges = { left: 0, right: 0, up: 0 };
-    play.steps.forEach(([variant], i) => {
-      if (play.steps.findIndex(([look]) => look === variant) < i) return;
-      const b = seenBox(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px, look, 0);
-      Object.assign(edges, { left: Math.max(edges.left, -b.c0), right: Math.max(edges.right, b.c1 + 1), up: Math.max(edges.up, -b.r0) });
-    });
+  for (const [play, edges] of playsFor(me.design)?.edgesSeen(me, plain) ?? []) {
     const side = Math.max(edges.left, edges.right);
     if (side > reach.side) reach.wide = reach.side = side;
     reach.up = Math.max(reach.up, edges.up);
@@ -493,7 +490,7 @@ function limbPicture(limb, s, now, look, tint) {
   let key = '', canvas = spareLimb;
   if (!moves) {
     key = `${s} ${dpr} ${limb.w} ${limb.n}`;
-    for (const [c, r, tag] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look)}`;
+    for (const [c, r, tag, ink] of limb.px) key += ` ${c} ${r} ${colorOf(tag, c, r, now, look, ink)}`;
     canvas = limbs.get(key);
     if (canvas) { limbs.delete(key); limbs.set(key, canvas); return canvas; }     // (the last one used is the last to go)
     if (limbs.size < LIMBS_KEPT) canvas = document.createElement('canvas');

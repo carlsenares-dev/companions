@@ -10,6 +10,10 @@ mod drafts;
 mod geometry;
 mod identity;
 mod kept;
+#[cfg(test)]
+mod deleted_tests;
+#[cfg(test)]
+mod kept_outside_tests;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -21,6 +25,7 @@ mod mistakes;
 mod overlay;
 mod panel;
 mod places;
+mod save_as;
 mod settings;
 mod starts;
 mod system;
@@ -44,6 +49,7 @@ use crate::drafts::Drafts;
 use crate::identity::Identity;
 use crate::made::Made;
 use crate::overlay::Overlays;
+use crate::save_as::SaveAs;
 use crate::settings::Settings;
 
 /// The id of every companion that comes with the app (`companions/index.json`, served with the
@@ -147,6 +153,7 @@ pub fn run() {
         .manage(Overlays::new(overlay::Config::from_env()))
         .manage(panel::Panel::default())
         .manage(places::Places::default())
+        .manage(SaveAs::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
             overlay::set_hit_regions,
@@ -159,9 +166,12 @@ pub fn run() {
             made::made_save,
             made::made_delete,
             made::made_restore,
+            made::made_deleted,
             drafts::draft_save,
             drafts::draft_delete,
             drafts::draft_restore,
+            drafts::draft_deleted,
+            save_as::save_as_file,
             panel::settings_attach,
             panel::settings_sent,
             panel::set_on_screen,
@@ -288,6 +298,8 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
         if let Some(drafts) = saving.try_state::<Drafts>() {
             drafts.finish();
         }
+        // And what a person just said where to save: the thing itself is kept here all the same.
+        saving.state::<SaveAs>().finish();
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
         Ok(true) => {}

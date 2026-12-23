@@ -9,7 +9,7 @@
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
 import { driving } from './driving.mjs';
-import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
 
 export const PARTS = ['start', 'made', 'unseen', 'windows', 'screen', 'travel', 'clicks', 'life', 'rest'];
 export class NotTested extends Error {}
@@ -18,6 +18,9 @@ export class NotTested extends Error {}
 // has nowhere to go up to has to say so.
 const RISES = new Set(['jetpack', 'parachute']);
 const ROOM = 60;   // free above a window for anyone at the size they start with, in page pixels
+// The animation that is picked in the editor: one for "Now and then", which has a Show me of its own by the name of the move, so
+// the log says which one played. It is done on the spot, wherever there is a floor, and takes 5.4 s, always the same.
+export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -176,10 +179,16 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
     if (problem) throw new Error(`${what}: ${problem}`);
     return `${as.name} (${mine}) on ${here(mine).on}`;
   };
-  const isGone = () => (absent(app.log.entries, [mine]).length ? null : 'it is still on the screen');
-  const gone = async what => {
-    await until(what, isGone, 10000);
-    if (files().length) throw new Error(`${what}: the folder still has ${files().map(f => f.id).join(', ')}`);
+  // Neither on the screen nor in the folder, where another one than `mine` may leave that.
+  const gone = async (what, id = mine) => {
+    await until(what, () => (absent(app.log.entries, [id]).length ? null : 'it is still on the screen'), 10000);
+    const left = files().filter(f => f.id === id || f.id !== mine);
+    if (left.length) throw new Error(`${what}: the folder still has ${left.map(f => f.id).join(', ')}`);
+  };
+  const remove = async (id = mine) => {
+    await byHand({ do: 'press', on: `roster:${id}` });
+    await byHand({ do: 'press', on: 'made:delete' });
+    await gone('it was deleted', id);
   };
   const saysPaused = async () => (await byHand({ do: 'look' })).notices.includes(PAUSED);
   // Drops the skin on the open settings window: its companion is `mine` from then on, and kept as it should be.
@@ -208,6 +217,42 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
       return `${skin.name} (${mine})`;
     })) return;
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
+    // (Only a worker makes them, and only here is it seen whether one starts in the app. Nothing is colored, so nothing is kept.)
+    await check('in the editor the animations to pick have their pictures', async () => {
+      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
+      let seen;
+      for (const end = now() + 20000; ; await sleep(250)) {
+        const { tiles = 0, pictures = 0 } = seen = await byHand({ do: 'look' });
+        if ((tiles && pictures === tiles) || now() > end) break;
+      }
+      await byHand({ do: 'press', on: 'back' });   // (either way: the next check opens the editor anew)
+      const { tiles = 0, pictures = 0 } = seen;
+      if (!tiles || pictures !== tiles) throw new Error(tiles ? `${pictures} of ${tiles} have one` : 'there are no animations');
+      return `${pictures} pictures`;
+    });
+    // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
+    let second = null;
+    await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
+      for (const on of ['makeentry', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
+      const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
+      await byHand({ do: 'press', on: 'use' });
+      await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);
+      second = saved().entry.id;
+      const file = files().find(f => f.id === second), has = list => (list?.[PICK.as] ?? []).includes(PICK.move);
+      if (!file || file.problem) throw new Error(`its file ${file ? `can't be read (${file.problem})` : 'is not there'}`);
+      if (!has(file.moves)) throw new Error(`in its file it does ${file.moves?.[PICK.as]?.join(', ') || 'nothing'}, without ${PICK.move}`);
+      if (!has(file.picks)) throw new Error(`its file does not say that ${PICK.move} was picked`);
+      // (What a companion does is part of its looks in the log, so this is the design with the pick.)
+      await until('it is on the screen', () => notResting(here(second), where()) || notAsMade(here(second), file), 60000);
+      await go(second, 'floor');
+      const asked = app.log.read();
+      await show(second, PICK.move);
+      await until('its page says what it played', () => (app.log.find(e => e.kind === 'shown' && e.id === second, asked) ? null : 'it says nothing'), 5000);
+      const r = showMeResult(app.log.since(asked), second, PICK.move), problem = notPlayed(r, PICK.move, PICK.least);
+      if (problem) throw new Error(problem);
+      return `${PICK.move}, ${r.ms} ms`;
+    });
+    if (second) try { await remove(second); } catch (e) { note(`the companion with the picked animation is still there: ${e.message}`); }
     return kept ? ['bit', mine] : ['bit'];
   });
 
@@ -281,18 +326,13 @@ export async function liveTest({ system, cast, skin, clicked, windows, screen, s
       if (await saysPaused()) throw new Error('the settings window still says that everyone is paused');
       return `${far} px further, on ${on}`;
     });
-    const remove = async () => {
-      await byHand({ do: 'press', on: `roster:${mine}` });
-      await byHand({ do: 'press', on: 'made:delete' });
-      await gone('it was deleted');
-    };
-    deleted = await check('deleted in the settings window, it is gone from the screen and from the folder', remove);
+    deleted = await check('deleted in the settings window, it is gone from the screen and from the folder', () => remove());
     if (!deleted) return ['bit'];
     const back = await check('Undo brings it back as it was', async () => {
       await byHand({ do: 'press', on: `undo:${mine}` });
       return isThere('it was brought back', as);
     });
-    if (back) deleted = await check('deleted again, it is gone again', remove);
+    if (back) deleted = await check('deleted again, it is gone again', () => remove());
     else deleted = !files().length;
     return ['bit'];
   });

@@ -96,10 +96,10 @@ export const MADE_MOVES = {
   bananapeel: { as: ['attack'], more: true, uses: { side: true } },
   blownkiss: { as: ['attack'], more: true, uses: { arms: 'block', side: true } },
 
-  // With the person's pointer, while it's calm.
-  nekochase: { as: ['pointer'], more: true, uses: { arms: true } },
-  pointertag: { as: ['pointer'], more: true, uses: { arms: true } },
-  fetchball: { as: ['pointer'], more: true, uses: { side: true, marks: ['tail'] } },
+  // With the person's pointer, while it's calm: one of them, instead of the play everyone has (pointer.js).
+  nekochase: { as: ['pointer'], uses: { arms: true } },
+  pointertag: { as: ['pointer'], uses: { arms: true } },
+  fetchball: { as: ['pointer'], uses: { side: true, marks: ['tail'] } },
 
   // Now and then, while it rests.
   peekaboo: { as: ['idle'], mood: 'funny' },

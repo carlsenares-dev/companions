@@ -41,6 +41,7 @@ const UP = START.front.art.length;                             // (the drawing's
 const OPEN = {
   'a stroke': { pointer: true, begin(work) { press(work, at(6, 0), at(7, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.RR...BB' },
   'an eraser’s stroke': { pointer: true, begin(work) { work.tool('eraser'); press(work, at(0, 0), at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '..R.....' },
+  'an area the eraser empties': { pointer: true, first(work) { work.tool('eraser'); work.tip('area'); }, begin(work) { press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '........' && rows[1] === '........' && rows[3] === '..BBBB..' },
   'a fill': { pointer: true, begin(work) { work.tool('fill'); press(work, at(1, 0)); }, letGo: work => work.up(), leaves: rows => rows[0] === '.BB.....' && rows[1] === '.BB.....' },
   'a color that is picked': { pointer: true, begin(work) { work.tool('picker'); press(work, at(5, 0), at(1, 0)); }, letGo: work => work.up(), steps: 0, after: work => work.colors().chosen === RED && work.state().tool === 'pencil' },
   'a rectangle': { pointer: true, begin(work) { work.tool('select'); press(work, at(1, 0), at(2, 1)); }, letGo: work => work.up(), steps: 0, after: work => String(work.selected()) === '1,0,2,1' },
@@ -70,6 +71,7 @@ const DO = {
   yes: work => work.yes(), no: work => work.no(),
   known: work => work.known('eyes'), aim: work => work.aim('frame', 'eyes'), tap: work => work.tap([1, 0]), hold: work => work.hold(null), ready: work => { work.known('eyes'); work.ready('dot'); }, tint: work => work.tint(),
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
+  tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),
@@ -78,7 +80,7 @@ const OUTSIDE = {
 // All there is to see of it, but for the thing that is open now.
 const seen = ({ work, steps }) => {
   const { question, ...state } = work.state();
-  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm,
+  return { art: rows(work.now().source), side: work.now().source.side?.art && rows(work.now().source, 'side'), name: work.now().name, kind: work.now().source.kind, firm: work.now().source.firm, picks: work.now().source.picks, plays: work.plays()?.key,
     ...state, question: question && { ...question, does: undefined }, selected: work.selected(), colors: work.colors(), steps: steps.map(({ source, name }) => [rows(source), name]) };
 };
 
@@ -267,6 +269,31 @@ test('before colored rows or a side go it asks, and anything else is a no', () =
   assert.equal(work.state().view, 'front', 'there is only one view again');
 });
 
+test('a side of its own can begin with nothing on it, as large as the one that was shown, and goes again without a question', () => {
+  const plain = drawing(START.front.art, { colors: START.colors, eyes: START.front.eyes }), steps = [], work = createWork({ source: plain }, { kept: about => steps.push(about) });
+  work.look('side');
+  const { art } = work.madeSide(), isBare = () => work.now().source.side.art.every(row => /^\.+$/.test(row));
+  work.side('drawn', true);
+  assert.deepEqual([steps.length, work.now().source.side.from, isBare(), work.size()], [1, 'drawn', true, [art[0].length, art.length]]);
+  work.side('front');
+  assert.deepEqual([work.state().question, work.now().source.side], [null, { from: 'front' }]);
+  work.undo(); work.press([2, 2]);
+  assert.equal(isBare(), false, 'it can be colored');
+  work.side('front');
+  assert.equal(work.state().question.about, 'side');
+  work.no(); work.undo(); work.undo();
+  assert.deepEqual([work.now().source, work.state().view], [plain, 'side']);
+  work.side('drawn');
+  assert.deepEqual(work.now().source.side.art, art, 'without that it begins with what is made from the front');
+});
+test('where nothing is left without the face a side of its own begins with nothing on it', () => {
+  const work = createWork({ source: drawing(Array(6).fill('BBBBBB'), { mouth: [0, 0, 5, 5], side: { from: 'plain' } }) });
+  work.look('side');
+  assert.equal(work.madeSide(), null);
+  work.side('drawn');
+  assert.deepEqual([work.now().source.side.from, new Set(work.now().source.side.art.join('')).size], ['drawn', 1]);
+});
+
 test('Mirror is as it was again after Undo and Redo of a step that turned it, and stays as somebody switched it', () => {
   const work = createWork({ source: START }), mirror = () => work.state().mirror, both = () => { press(work, at(0, 0)); work.up(); const row = rows(work.now().source)[0]; work.undo(); return row === 'B......B'; };
   work.side('front'); work.yes(); work.choose(BLUE);
@@ -347,6 +374,21 @@ test('a click on an eye takes it, but not when the press ends beside it', () => 
   }
   work.aim('eye', 'eyes'); work.tap([2, 2], [2, 2]);
   assert.equal(String(work.now().source.front.eyes.boxes), '2,2,2,2,5,2,5,2');
+});
+
+test('the line its hat sits on is let go of as soon as something is colored, with the pointer or with the keys', () => {
+  for (const [called, begin] of Object.entries({ 'a stroke': work => work.down(at(6, 6)), 'a fill': work => { work.tool('fill'); work.down(at(6, 6)); }, 'the space bar': work => { if (!work.confirm([6, 6])) work.press([6, 6]); } })) {
+    let shown = null;
+    const work = createWork({ source: WALKER }, { changed: () => { shown = work.state().mark; } });
+    work.hat(true); work.down(at(3, 0), { id: 'head', way: null }); work.move([at(3, 1)]); work.up();
+    assert.equal(shown, 'head', `${called}: it was moved, and the arrows go on with it`);
+    begin(work);
+    assert.deepEqual([shown, work.state().mark], [null, null], `${called}: it doesn't look taken any more, and isn't`);
+    const { head } = work.now().source.front;
+    work.up();
+    assert.equal(work.nudge([0, 1]), false, called);
+    assert.deepEqual(work.now().source.front.head, head, called);
+  }
 });
 
 test('without the column its hat\'s line stands on, the line goes on beside it, and nothing is asked', () => {

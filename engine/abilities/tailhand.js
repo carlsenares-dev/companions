@@ -4,7 +4,7 @@
 
 import { env, animate, lerp, easeInOut } from '../core.js';
 import { props } from '../stage.js';
-import { redyed } from './bluedye.js';
+import { redyed, undyed } from './bluedye.js';
 import { drawTurned } from './weapons.js';
 
 // Upright, the back of the hand toward you; the wrist is the middle of the last row's lower edge.
@@ -32,10 +32,10 @@ export const homeOf = me => (me.view === 'side' ? at(me, -me.face * 12.5, 11) : 
 // which nothing of it shows (it's under water). side: which way the tail sets off (1 right, -1 left), or null
 // for the way it grows. end() makes it his tail again.
 export function tailHand(me, { front = false } = {}) {
-  const show = redyed(me, letter => ('TtHq'.includes(letter) ? null : letter)), own = me.look.dyeOver.own;
+  const show = redyed(me, letter => ('TtHq'.includes(letter) ? null : letter));
   const hand = { kind: 'tailhand', owner: me, ...homeOf(me), rot: 0, look: 'open', front, held: null, under: null, side: null, slack: 1 };
   const paint = now => {
-    const ctx = env.ctx, s = me.s, a = rootOf(me), b = hand, down = { x: -Math.sin(b.rot), y: Math.cos(b.rot) };
+    const ctx = env.ctx, s = me.s, own = undyed(me), a = rootOf(me), b = hand, down = { x: -Math.sin(b.rot), y: Math.cos(b.rot) };
     if (me.alpha <= 0) return;
     const len = Math.hypot(b.x - a.x, b.y - a.y), out = hand.side ?? (me.view === 'side' ? -me.face : 1), pull = Math.max(3 * s, len * 0.42) * hand.slack;
     const c1 = { x: a.x + out * pull, y: a.y }, c2 = { x: b.x + down.x * pull, y: b.y + down.y * pull };

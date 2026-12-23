@@ -12,7 +12,7 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, walkStyle, ownTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
-import { flying, playNow, walkIn } from './plays.js';
+import { playsFor } from './plays-here.js';
 import { skyWindowsTo, skyBusy } from './skywindows.js';
 
 export { arrive, baseOf } from './companion.js';
@@ -83,7 +83,10 @@ export async function travelTo(spot, g, how) {
 export const wayBack = spot => spot && { ...spot, back: true };
 
 // One of its own ways to travel, with the pictures somebody drew for it in the air, if there are any (plays.js).
-export const ownTrip = (way, spot, g, from) => flying(g.me, () => ability(way).travel(spot, g, from));
+export function ownTrip(way, spot, g, from) {
+  const trip = () => ability(way).travel(spot, g, from), plays = playsFor(g.me.design);
+  return plays ? plays.flying(g.me, trip) : trip();
+}
 
 // For a way on which it's out of sight (alpha 0) for longer than a moment, every frame of that: the point it is going
 // to, or null when that's gone. Then it shows again where it is, and so it falls, which nobody does while they can't be
@@ -150,8 +153,8 @@ async function movingOn(me, ledge, move) {
 // stayTurned: it doesn't turn back to face you.
 export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, () => walk(ledge, toX, g, options));
 async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
-  const me = g.me, play = style ? null : playNow(me, 'walk');
-  if (play) return walkIn(play, ledge, toX, g, { stayTurned });
+  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.playNow(me, 'walk');
+  if (play) return plays.walkIn(play, ledge, toX, g, { stayTurned });
   style ??= walkStyle(me.design);
   let geo = ledge.geom();
   if (!geo) return false;

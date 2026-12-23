@@ -138,6 +138,31 @@ export function oneStop(row, selector = 'button') {
   return row;
 }
 
+// The entry of a list an arrow key goes to from `from`, or none. In rows the one before or after; in pictures (grid) left and
+// right go along, up and down to the nearest one in the row above or below.
+export function nextIn(picks, from, key, { grid = false } = {}) {
+  const i = picks.indexOf(from);
+  if (key === 'Home') return picks[0];
+  if (key === 'End') return picks.at(-1);
+  if (key === 'ArrowLeft' || (key === 'ArrowUp' && !grid)) return picks[i - 1];
+  if (key === 'ArrowRight' || (key === 'ArrowDown' && !grid)) return picks[i + 1];
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const r = from.getBoundingClientRect(), down = key === 'ArrowDown', mid = q => q.left + q.width / 2;
+  const beyond = picks.map(p => [p, p.getBoundingClientRect()]).filter(([, q]) => (down ? q.top >= r.bottom - 1 : q.bottom <= r.top + 1));
+  if (!beyond.length) return null;
+  const edge = down ? Math.min(...beyond.map(([, q]) => q.top)) : Math.max(...beyond.map(([, q]) => q.top));
+  const row = beyond.filter(([, q]) => Math.abs(q.top - edge) < 2);
+  return row.reduce((a, b) => (Math.abs(mid(a[1]) - mid(r)) <= Math.abs(mid(b[1]) - mid(r)) ? a : b))[0];
+}
+
+// Does something once what is there now has been painted: a page says that it's at something before it stands still for it.
+// Returns a function that calls it off.
+export function afterPaint(does) {
+  let timer = 0;
+  const frame = requestAnimationFrame(() => { timer = setTimeout(does); });
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+}
+
 // A card on a page: its head (an icon, the title, more on the right) and its body.
 export function card({ section, icon: iconName, title, extra = [] }, ...body) {
   return h('section', { class: 'card', 'data-section': section, 'aria-label': title },

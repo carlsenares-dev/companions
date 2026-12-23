@@ -162,7 +162,7 @@ test('a late save answer, a stale refusal, and a missing answer leave newer even
   assert.equal(made.kept(id(0)).text, second.text);
 });
 
-test('other kinds are silent and an unusable companion can be deleted by its reported revision', async t => {
+test('files that can\'t be used are named, whatever their kind, and an unusable companion can be deleted by its reported revision', async t => {
   const { made, initial, all, calls, event } = binding(t);
   const broken = change(4, 5, '{"format":"companion","version":1,"design":[]}');
   initial.reply({ rev: 5, files: [
@@ -172,18 +172,20 @@ test('other kinds are silent and an unusable companion can be deleted by its rep
   await made.ready;
   assert.deepEqual(made.all(), []);
   assert.deepEqual(Object.keys(all), []);
-  const problems = () => made.problems().map(({ id, rev, problem }) => ({ id, rev, problem }));
-  assert.deepEqual(problems(), [
-    { id: id(3), rev: 4, problem: 'newer' },
-    { id: broken.id, rev: broken.rev, problem: 'damaged' },
-  ]);
-  const remove = made.remove(broken.id, problems()[1].rev);
+  const others = [
+    { id: id(0), rev: 1, problem: 'refused', kind: 'companion-skin' },
+    { id: id(1), rev: 2, problem: 'refused', kind: 'companion-animation' },
+    { id: id(2), rev: 3, problem: 'newer', kind: 'companion-story' },
+    { id: id(3), rev: 4, problem: 'newer', kind: 'companion' },
+  ];
+  assert.deepEqual(made.problems(), [...others, { id: broken.id, rev: broken.rev, problem: 'refused', kind: 'companion' }]);
+  const remove = made.remove(broken.id, made.problems()[4].rev);
   assert.deepEqual(calls[0].args, [broken.id, broken.rev]);
   const gone = change(4, 6, null);
   calls[0].reply(gone);
   assert.equal(await remove, gone.rev);
   event(broken);
-  assert.deepEqual(problems(), [{ id: id(3), rev: 4, problem: 'newer' }]);
+  assert.deepEqual(made.problems(), others);
 
   const saved = change(5, 7, companion(5));
   event(saved);
@@ -194,7 +196,7 @@ test('other kinds are silent and an unusable companion can be deleted by its rep
   await made.settled(saved.id);
   assert.equal(all[saved.id], undefined);
   assert.deepEqual(made.all(), []);
-  assert.deepEqual(problems(), [{ id: id(3), rev: 4, problem: 'newer' }]);
+  assert.deepEqual(made.problems(), [...others, { id: saved.id, rev: 8, problem: 'refused', kind: 'companion-skin' }]);
 });
 
 function browser({ locked = true } = {}) {
@@ -235,6 +237,8 @@ function browser({ locked = true } = {}) {
   return { tab, values, fill: on => { full = on; } };
 }
 
+// [number, text] of a deleted one, as the storage has it.
+const deletedAs = (store, slot) => store.values.get(key(slot)).match(/^-(\d+) \d+ ([\s\S]*)$/)?.slice(1);
 async function refusedWithoutWriting(store, run, code) {
   const before = new Map(store.values);
   let reason;
@@ -281,8 +285,7 @@ for (const locked of [true, false]) {
     const gone = await first.kept.remove(id(0), live.rev);
     assert.ok(gone.rev > live.rev);
     assert.equal(gone.text, null);
-    assert.equal(store.values.get(key(0)), String(gone.rev));
-    await refusedWithoutWriting(store, () => second.kept.restore(id(0), gone.rev), 'not-found');
+    assert.deepEqual(deletedAs(store, 0), [String(gone.rev), outside]);
     await refusedWithoutWriting(store, () => first.kept.restore(id(0), live.rev), 'changed');
     store.fill(true);
     await refusedWithoutWriting(store, () => first.kept.restore(id(0), gone.rev), 'write-failed');
@@ -306,7 +309,7 @@ test('a second deletion retires the first Undo across two tabs', async () => {
   assert.deepEqual([original, firstGone, back, edit, secondGone].map(x => x.rev),
     [...new Set([original, firstGone, back, edit, secondGone].map(x => x.rev))].sort((a, b) => a - b));
   await refusedWithoutWriting(store, () => second.kept.restore(edit.id, firstGone.rev), 'changed');
-  assert.equal(store.values.get(key(0)), String(secondGone.rev));
+  assert.deepEqual(deletedAs(store, 0), [String(secondGone.rev), edit.text]);
   const latest = await second.kept.restore(edit.id, secondGone.rev);
   assert.equal(latest.text, edit.text);
   await agree([first, second, store.tab()], [latest]);
@@ -333,7 +336,7 @@ for (const [limit, code] of [[COUNT, 'too-many'], [TOTAL / FILE, 'too-much']]) {
     const gone = await first.kept.remove(edge.id, edge.rev);
     const other = await second.kept.save(id(spare), filling, 0);
     await refusedWithoutWriting(store, () => first.kept.restore(edge.id, gone.rev), code);
-    assert.equal(store.values.get(key(slot)), String(gone.rev));
+    assert.deepEqual(deletedAs(store, slot), [String(gone.rev), filling]);
     await second.kept.remove(other.id, other.rev);
     const back = await first.kept.restore(edge.id, gone.rev);
     assert.equal(back.text, filling);

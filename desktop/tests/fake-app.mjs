@@ -41,6 +41,9 @@ const BRIDGE = `
 const shown = text => { const { source, ...rest } = JSON.parse(text); return JSON.stringify(rest); };
 const refused = (code, now) => ({ code, message: code, ...(now && { now }) });
 
+// What was deleted and isn't there again, the newest first.
+const deletedIn = (deleted, files, now) => ({ all: [...deleted].filter(([id]) => !files.has(id)).reverse().map(([id, text]) => ({ id, rev: now(id).rev, text, at: Date.now() })), more: false });
+
 // The drafts, with numbers of their own.
 function keepDrafts(files) {
   const revs = new Map(), deleted = new Map();
@@ -58,12 +61,14 @@ function keepDrafts(files) {
   for (const id of [...files.keys()].sort()) revs.set(id, ++rev);
   return {
     now, there, change,
-    restore(id, tell) {
+    restore(id, on, tell) {
+      if (on != null && now(id).rev !== on) throw refused('changed', now(id));
       if (files.has(id) || !deleted.has(id)) throw refused('not-found', now(id));
       const text = deleted.get(id);
       deleted.delete(id);
       return { ...change(id, text, null, tell), text };
     },
+    deleted: () => deletedIn(deleted, files, now),
     listing: () => ({ rev, files: [...files.keys()].map(now) }),
   };
 }
@@ -80,10 +85,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     fail: {},                                // command -> a number of times to fail, or true; `code`: with which code
     code: 'write-failed',
     gates: {},                               // command -> a promise its answer waits for, before anything happens
+    savedAs: [],                             // the texts that went into files of their own
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
-    stayed: false, closing: null, tickets: 0,
+    stayed: false, closing: null, tickets: 0, shows: 0,
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -174,7 +180,15 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
     draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
-    draft_restore: ({ id }, tell) => drafts.restore(id, tell),
+    draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
+    draft_deleted: () => drafts.deleted(),
+    made_deleted: () => deletedIn(deleted, kept.files, now),
+    // (What is kept when it's asked for. The system's window is open for as long as app.gates.save_as_file waits.)
+    save_as_file({ id }) {
+      if (!kept.files.has(id)) throw refused('not-found', now(id));
+      app.savedAs.push(kept.files.get(id));
+      return 'saved';
+    },
     made_save({ id, text, on }, tell) {
       buildsOn(id, on);
       saved(id, text, tell);
@@ -269,6 +283,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
           made: listing(shown), clickOpensByDefault: ['bit'],
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
+      if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);
       if (command === 'failed' && m?.monitor === i) {
         app.failures.set(args.id, { text: args.text, last: args.last });
@@ -282,6 +297,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     });
     await win.until('!!window.__companions && __companions.runtime.inspect.cast.every(c => c.bbox)', 'the overlay runs');
     return win;
+  };
+  // One that is on screen plays a Show me now. The app's own lines about it are in the log too.
+  app.showMe = (id, key) => {
+    const overlay = `overlay-${member(id).monitor}`, ticket = ++app.shows;
+    app.logged.push({ overlay, kind: 'show_me', t: performance.now(), id, key, with: null, ticket });
+    app.windows[overlay].send({ type: 'showMe', ticket, id, key, with: null, elsewhere: ids().filter(one => member(one).monitor !== member(id).monitor) });
   };
   // Asks one to go over to the other monitor.
   app.wander = id => {

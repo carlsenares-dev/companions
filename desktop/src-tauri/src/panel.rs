@@ -22,6 +22,7 @@ use crate::autostart::Autostart;
 use crate::identity::Identity;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
+use crate::save_as::SaveAs;
 use crate::settings::Settings;
 use crate::Parts;
 
@@ -519,6 +520,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         }
         if let WindowEvent::Destroyed = event {
             let again = closing.state::<Panel>().closed();
+            closing.state::<SaveAs>().settings_closed();
             closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
             if again {
                 // From another thread, so it is built after this event and not in the middle of it.

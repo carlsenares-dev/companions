@@ -1,0 +1,407 @@
+// Lays the animations a person drew into a companion's design, so the engine can play them (plays.js): each picture
+// becomes a look, with the engine's eyes back in it where they can be found, and with its colors as letters of the design.
+//
+//   layPlays(design, plays, { colors, follows })  → { design, left }
+//
+//   plays    clean ones (cleanPlay in own-file.js), only those that are to play, those that matter most first
+//   colors   letter -> "#rrggbb", of all letters in their pictures
+//   follows  letter -> the letter of the design it was drawn as, or the name of the limb (standing.js), for those that have
+//            one. Without that letter or limb in the design it counts for nothing
+//   design   a new one, with "plays" and their looks as play-pictures.js tells it. The one given isn't changed. If that one
+//            has plays, those, their looks and the colors only they have go first, so laying the same in again gives the
+//            same. Without anything to lay in or to take out it is the one given
+//   left     [{ id, why }], those that can't play with this body. Nothing of them is in the design. why:
+//              kind   a walk for one that floats, flying for one that doesn't
+//              size   its pictures are wide in odd and the main drawing of that view in even, or the other way round;
+//                     flying they aren't as large as it; or it has no drawing for that view, or none at all (Clawd)
+//              empty  too little to see in a picture, also with its eyes shut and in each skin of its own
+//              room   too many of them, too many looks, letters or drawings, or too many squares in one frame; or there is
+//                     one with that id. Each is asked for beside those before it in the list that are in, so a smaller one
+//                     after it can still fit
+//
+// What fits is asked of the check (design-check.js). For a companion that somebody made it has to take the whole design
+// without a word. One of ours, or a player's, isn't put through it, since it has fields the check doesn't let anybody
+// have: there the same questions are asked of the pictures alone, and its own drawings count for nothing. But its looks
+// count, since there is one limit for all of a view: Medusa has 38 from the front, which leaves room for 10 pictures.
+//
+// Pure: nothing from the browser. (Skins with drawings of their own don't get the pictures: there these don't play.)
+
+import { limbColors } from './arms.js';
+import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
+import { airborne } from './catalog.js';
+import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
+import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, kindOf, spend, staysSeen, takePictures } from './design-check.js';
+import { SEEN } from './clickable.js';
+import { clamp } from './core.js';
+import { colorOf as colorOfTag } from './pixels.js';
+import { LIMB_LETTERS, PICTURE_LETTERS } from './play-pictures.js';
+import { buildCompanion, headOf } from './rig.js';
+import { lookFor } from './skins.js';
+import { eyePlaces, figureOf, withEyes } from './standing.js';
+
+export function layPlays(design, plays, { colors = {}, follows = {} } = {}) {
+  if (design.body.kind !== 'art') return { design, left: plays.map(({ id }) => ({ id, why: 'size' })) };
+  const base = withoutPlays(design), left = [];
+  if (!plays.length) return { design: base, left };
+  const own = known(base, colors, follows);
+  let now = base;
+  for (const play of plays) {
+    const { next, why } = layIn(now, play, own);
+    if (why) left.push({ id: play.id, why }); else now = next;
+  }
+  return { design: now, left };
+}
+
+// The design without its plays: their looks go, and the letters that only those have.
+function withoutPlays(design) {
+  const [body, pictures] = takePictures(design.body);
+  if (!design.plays?.length && !Object.keys({ ...pictures.front, ...pictures.side }).length) return design;
+  const { plays, ...rest } = design, { palette, ...others } = body, used = lettersIn({ ...rest, body: others });
+  return { ...rest, body: { ...body, palette: Object.fromEntries(Object.entries(palette).filter(([ch]) => !PICTURE_LETTERS.includes(ch) || used.has(ch))) } };
+}
+// (All characters of all it says. A letter found in a text only is one too many, which does no harm.)
+const lettersIn = design => new Set(JSON.stringify(design));
+
+// ---------- what is asked of the design again and again ----------
+function known(base, colors, follows) {
+  const { body } = base, made = passes(base), used = lettersIn(base), views = new Map(), seen = new Map();
+  // Its letters and limbs with their colors. (A limb whose letter for pictures the drawing has itself has only its color.)
+  const limbs = Object.fromEntries(Object.entries(limbColors(body)).filter(([name]) => !used.has(LIMB_LETTERS[name]))), named = { ...body.palette, ...limbs }, forLimbs = new Set(Object.keys(limbs).map(name => LIMB_LETTERS[name]));
+  const followed = ch => (Object.hasOwn(follows, ch) && Object.hasOwn(named, follows[ch]) ? follows[ch] : null);
+  const numbers = new Map(), numberOf = color => { if (!numbers.has(color)) numbers.set(color, numbers.size + 1); return numbers.get(color); };
+  return {
+    base, body, colors, made, followed, named, forLimbs, numberOf,
+    floats: made ? kindOf(body) === 'floats' : airborne(base),
+    // The letters of the design by their colors, and those nothing in it uses.
+    letters: byColor(base), free: [...PICTURE_LETTERS].filter(ch => !used.has(ch) && !forLimbs.has(ch)),
+    // What a letter of the pictures looks like in this design.
+    colorOf(ch) { if (!seen.has(ch)) seen.set(ch, solid(named[followed(ch)] ?? colors[ch])); return seen.get(ch); },
+    // It at rest from there: the squares of its eyes, what is behind those the engine draws, by their squares, and what
+    // the painted ones turn into and what the engine shuts its own with.
+    standing(view) {
+      if (!views.has(view)) {
+        const figure = figureOf(base, view), eyes = figure?.parts.eyes.flat() || [];
+        views.set(view, { figure, eyes, looked: new Map(), trunk: figure && trunkOf(figure, numberOf, view === 'side' ? body.side : body), behind: eyes.some(q => q.engine) ? atRest(withEyes(base, view, []), view)?.squares ?? new Map() : null, lids: eyes.length ? lidsOf(body, figure, eyes) : [], eyelids: eyes.length ? eyelidsOf(base, view, figure, eyes) : [] });
+      }
+      return views.get(view);
+    },
+  };
+}
+// The letters its painted eyes are drawn as while they shut or look aside: { ch, from: the squares of the eyes that turn into
+// it, back: a square at rest with that letter, none for an eyelid in a color of its own, skin: whether it goes with the face
+// (isSkin) }. Where one of them lies against an eye at rest, only those that do: the line that stays of a shut eye isn't what
+// is behind it.
+function lidsOf({ palette, eyes: { closed, gaze } }, figure, eyes) {
+  const its = eyes.filter(q => !q.engine && /^@.$/u.test(q.tag)), painted = new Set(its.map(q => q.tag[1])), others = [...figure.squares.values()].filter(q => !eyes.includes(q)), out = new Map();
+  const against = q => eyes.some(eye => Math.abs(eye.c - q.c) <= 1 && Math.abs(eye.r - q.r) <= 1), face = most(around(eyes, eyes), q => figure.squares.get(squareOf(q.c, q.r)))?.color;
+  for (const swap of [closed, gaze?.left, gaze?.right]) {
+    const all = [...new Set(its.map(q => swap?.[q.tag[1]]))].filter(ch => ch && !painted.has(ch)).map(ch => {
+      const same = others.filter(q => q.tag === `@${ch}`), near = same.find(against);
+      const from = its.filter(q => swap[q.tag[1]] === ch);
+      return { ch, from, back: near ?? same[0], near: !!near, skin: !!face && !!palette[ch] && isSkin(solid(palette[ch]), face, from.map(q => q.color)) };
+    });
+    for (const one of all) if (one.near || !all.some(({ near }) => near)) out.set(one.ch, one);
+  }
+  return [...out.values()];
+}
+// Whether a lid is the skin of the face around an eye: that color, or a shade of it. If not it is another one on purpose:
+// nothing like the face (a mask, eye shadow), or more like the eye (the dark line that stays of it).
+const isSkin = (lid, face, eye) => farApart(toLab(lid), toLab(face)) < ALIKE && eye.every(color => apart(lid, face) <= apart(lid, color));
+// The lids of the eyes the engine draws, one after the other: { near: the squares around that eye (around the painted one
+// too, where it lies in the middle of its white), face: the color most of them have, as: "@" for a lid in that color, "@~"
+// for a shade of it, as the rig names those }. null for one that doesn't go with the face. (One without a lid shuts to a
+// line in its own color. Where that is the very color of the face, nothing is seen of it: a dark eye in dark feathers.)
+function eyelidsOf(base, view, { squares, lies, parts }, eyes) {
+  const def = { ...base.body.eyes, ...(view === 'side' && base.body.side.eye) }, { style = 'pupil', iris, white = '#FFFFFF' } = def, look = lookFor(base);
+  const tag = style === 'notch' ? 'C' : def.lid ?? (style === 'block' ? 'C' : iris ?? 'E'), hex = one => solid(colorOfTag(one, 0, 0, 0, look));
+  if (style === 'pupil') return [];
+  const lid = hex(tag), colors = [iris ?? (style === 'block' ? '#1A1A1A' : 'E'), ...(style === 'notch' ? [] : [white])].map(hex), shade = tag === 'C' || tag[1] === '~';
+  return lies.map(own => {
+    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes), face = most(near, q => squares.get(squareOf(q.c, q.r)))?.color;
+    return face && (shade || isSkin(lid, face, colors)) ? { near, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
+  });
+}
+// The squares around these, also at a corner, without those of any eye: { c, r }.
+function around(squares, eyes) {
+  const its = new Set(eyes.map(q => squareOf(q.c, q.r))), beside = squares.flatMap(({ c, r }) => [-1, 0, 1].flatMap(dr => [-1, 0, 1].map(dc => [squareOf(c + dc, r + dr), { c: c + dc, r: r + dr }])));
+  return [...new Map(beside).entries()].filter(([at]) => !its.has(at)).map(([, q]) => q);
+}
+// What `of` gives for the first of those squares that have the color most of them have. of: a square -> { color, … } or
+// undefined.
+function most(squares, of) {
+  const count = new Map();
+  for (const q of squares) { const one = of(q); if (one) count.set(one.color, { one, n: (count.get(one.color)?.n ?? 0) + 1 }); }
+  return [...count.values()].reduce((best, all) => (all.n > best.n ? all : best), { n: 0 }).one;
+}
+// Whether the check has nothing to say about it: that's one a person made, as it is saved.
+const passes = design => fits(() => !cleanDesign(design).notes.length);
+// What `ask` gives, or false when the check won't go on because it is too much.
+function fits(ask) {
+  try { return ask(); } catch (e) { if (e instanceof DesignError) return false; throw e; }
+}
+
+// Color -> the letter a square of that color gets. None that something else is drawn for now and then (eyes that shut, a
+// light that flickers, a hat that comes off, what moves change), and none that can hardly be seen. Of several one that
+// isn't see-through, and of those the one that most of its main drawings is made of.
+function byColor(design) {
+  const { body } = design, changes = drawnAs(body), look = lookFor(design), all = [body.art, body.side?.art].flatMap(art => art || []).join(''), out = new Map();
+  const letters = Object.keys(body.palette).filter(ch => changes(ch).length === 1 && !MOVE_LETTERS.has(ch) && look.faintest(`@${ch}`) >= SEEN);
+  const ranked = letters.map(ch => ({ ch, color: solid(body.palette[ch]), clear: opaque(body.palette[ch]) < 255, count: all.split(ch).length })).sort((a, b) => a.clear - b.clear || b.count - a.count);
+  for (const { ch, color } of ranked) if (!out.has(color)) out.set(color, ch);
+  return out;
+}
+const solid = color => color.slice(0, 7).toLowerCase();
+
+// ---------- one of them ----------
+// { next: the design with it } or { why }.
+function layIn(now, { name, pictures, ...rest }, own) {
+  const { id, as, view } = rest, main = mainOf(own.base, view), h = pictures[0].art.length, w = pictures[0].art[0].length;
+  if (now.plays?.some(one => one.id === id)) return { why: 'room' };
+  if ((as === 'walk' && own.floats) || (as === 'fly' && !own.floats)) return { why: 'kind' };
+  if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
+  // Its looks by their names, each picture once, with the letters they came with for now.
+  const looks = new Map(), names = new Map(), nothing = { arms: false, legs: [], hanging: false, ...(view === 'side' && { tail: false }) }, steps = [];
+  for (const { art, ms, head } of pictures) {
+    const same = JSON.stringify([art, head]);
+    if (!names.has(same)) { names.set(same, `${id}-${names.size}`); looks.set(names.get(same), { art, ...nothing, ...(head && { head }) }); }
+    steps.push([names.get(same), ms]);
+  }
+  const play = { id, label: name, ...rest, steps }, why = tooMuch(withLooks(now, play, looks), own);
+  if (why) return { why };
+  // As it was painted it already shows whether it can be seen and drawn. Only then is looked where its body is in each
+  // picture, which takes longer.
+  const painted = laidIn(now, play, looks, own), not = painted && unseen(painted, play, own);
+  if (not) return { why: not };
+  const lies = new Map([...looks].map(([name, { art }]) => [name, movedIn(art, rest, own)]));
+  for (const [name, look] of looks) Object.assign(look, saysOf(look, rest, own, lies.get(name)));
+  // With its own eyes when they are in all pictures and the engine draws them there as they were painted, else without.
+  const moved = eyesIn(looks, play, own, lies), alive = moved && laidIn(now, play, looks, own, moved);
+  const next = alive && isDrawn(alive, play, looks, own) ? alive : laidIn(now, play, looks, own), gone = next ? unseen(next, play, own) : 'room';
+  return gone ? { why: gone } : own.made && !passes(next) ? { why: 'room' } : { next };
+}
+function withLooks({ body, ...now }, play, looks, palette = body.palette) {
+  const side = play.view === 'side', variants = { ...(side ? body.side : body).variants, ...Object.fromEntries(looks) };
+  return { ...now, plays: [...(now.plays || []), play], body: { ...body, palette, ...(side ? { side: { ...body.side, variants } } : { variants }) } };
+}
+
+// Where a square of a picture lies when that stands as the companion does: its lowest row where the lowest square of it is.
+// (Flying it is drawn in place of the main drawing: there it lies as that does.)
+const cornerOf = (art, { as }, { lowest, rig }) => [-Math.floor(art[0].length / 2), (as === 'fly' ? rig.bottom : lowest) - art.length + 1];
+
+// ---------- where its body is in a picture ----------
+// The squares of its body at rest, without its limbs and what hangs from it: those go their own way in a picture. In parts:
+// { all, head: what lies above the row its clothes begin on, body: the rest of it, crown: the row of its head a hat sits on },
+// each { n: how many, at: where they are (spotOf), colors: the numbers of their colors, box: their first and last column and
+// row }. Its eyes go their own way too, but stay on it: they have no color (0), and a color only they have (eyes: the numbers
+// of those) says nothing where they went.
+function trunkOf({ squares, parts: { eyes, ...limbs }, rig }, numberOf, main) {
+  const its = new Set(Object.values(limbs).flat(2)), seen = new Set(eyes.flat()), all = [...squares.values()].filter(q => !its.has(q)), others = new Set(all.filter(q => !seen.has(q)).map(q => q.color));
+  const part = list => ({ n: list.length, at: Int32Array.from(list, q => spotOf(q.c, q.r)), colors: Uint16Array.from(list, q => (seen.has(q) ? 0 : numberOf(q.color))), box: [list.map(q => q.c), list.map(q => q.r)].flatMap(all => [Math.min(...all), Math.max(...all)]) });
+  const { cols: [first, last], top = 0 } = headOf(main), brim = q => q.r === rig.top + top && q.c >= rig.L0 + first && q.c <= rig.L0 + last;
+  return { all: part(all), head: part(all.filter(q => q.r < rig.ar)), body: part(all.filter(q => q.r >= rig.ar)), crown: part(all.filter(brim)), eyes: new Set([...seen].filter(q => !others.has(q.color)).map(q => numberOf(q.color))) };
+}
+// Squares by one number each, on a grid so large that a body moved as far as can be is still on it. (Moved by so many
+// columns and rows, a square's number changes by spotOf(c, r) - spotOf(0, 0).)
+const GRID = 256, spotOf = (c, r) => (r + 160) * GRID + c + GRID / 2, ZERO = spotOf(0, 0);
+
+// How far its body and its head lie in a picture from where they are at rest: { body, head }, each [columns, rows]. In a hop
+// or a lean to one side both went the same way; where it nods, or holds its head to one side, each has a way of its own.
+// null where it isn't as it stands (it lies curled up, or is another shape altogether): nobody can say. A picture that is
+// there twice, also in another animation, is looked at once.
+function movedIn(art, { as, view }, own) {
+  const { figure, trunk, looked } = own.standing(view), its = [as === 'fly', ...art].join();
+  if (!looked.has(its)) looked.set(its, trunk?.all.n ? partsIn(inNumbers(art, cornerOf(art, { as }, figure), own, trunk.eyes), trunk) : null);
+  return looked.get(its);
+}
+function partsIn(picture, { all, head, body, crown }) {
+  const whole = placeOf(all, picture);
+  if (whole.fit < all.n * ENOUGH) return null;
+  // (Its head is never far from what is under it. It takes more than an arm in front of its body, or a few squares in another
+  // color, to say that they went apart.)
+  const alone = part => { const { by, fit, here } = placeOf(part, picture, whole.by, NECK); return fit - here > part.n * APART ? by : whole.by; }, went = { body: alone(body), head: alone(head) };
+  // (In a low heap half of it can be found, with its head above that, where there is nothing a hat could sit on.)
+  return drawnAt(crown, picture, went.head) < crown.n / 2 ? null : went;
+}
+// (For ENOUGH and APART, all of it in other colors is 1, as it is 2.)
+const ENOUGH = 0.75, NECK = 4, APART = 0.15;
+
+// A picture on that grid, with the numbers of its colors, ANY for one of its eyes and 0 for nothing (ink), and which ones there
+// are (has).
+const ANY = 65535;
+function inNumbers(art, [left, top], { colorOf, numberOf }, eyes) {
+  const ink = new Uint16Array(GRID * GRID), numbers = new Map([...new Set(art.join(''))].filter(ch => ch !== '.').map(ch => { const n = numberOf(colorOf(ch)); return [ch, eyes.has(n) ? ANY : n]; }));
+  art.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') ink[spotOf(c + left, r + top)] = numbers.get(ch); }));
+  return { ink, has: new Set(numbers.values()), box: [left, left + art[0].length - 1, top, top + art.length - 1] };
+}
+const drawnAt = ({ at }, { ink }, [c, r]) => at.reduce((sum, spot) => sum + (ink[spot + spotOf(c, r) - ZERO] ? 1 : 0), 0);
+// Where some squares of it lie in a picture, at most `far` columns and rows from a place: { by, fit, here: the fit at that
+// place }. That is where the most of them have their own color again, or have any, so it is found in other colors too; of
+// several the nearest. A square of its own color counts twice, and one of its eyes on any color.
+function placeOf({ n, at, colors, box }, { ink, has, box: frame }, [c0, r0] = [0, 0], far = LIMITS.side) {
+  // What each can count here at most: its color can be one the picture doesn't have.
+  const most = Uint8Array.from(colors, color => (!color || has.has(color) ? 2 : 1)), all = most.reduce((sum, one) => sum + one, 0);
+  // What a place counts, or `least` as soon as it can't be more.
+  const fitAt = (step, least) => {
+    let spare = all - least;
+    for (let i = 0; i < n && spare > 0; i++) {
+      const color = ink[at[i] + step];
+      if (!color) spare -= most[i]; else if (most[i] === 2 && colors[i] && color !== colors[i] && color !== ANY) spare--;
+    }
+    return least + Math.max(0, spare);
+  };
+  // (No further than until half of it is outside.)
+  const [cs, rs] = [0, 2].map(i => { const half = (box[i + 1] - box[i] + 1) >> 1; return [frame[i] - box[i] - half, frame[i + 1] - box[i + 1] + half]; });
+  const here = fitAt(spotOf(c0, r0) - ZERO, 0);
+  let by = [c0, r0], fit = here;
+  for (const [c, r] of WAYS) {
+    if (fit === all || c * c + r * r > 2 * far * far) break;
+    const dc = c0 + c, dr = r0 + r;
+    if (Math.abs(c) > far || Math.abs(r) > far || dc < cs[0] || dc > cs[1] || dr < rs[0] || dr > rs[1]) continue;
+    const now = fitAt(spotOf(dc, dr) - ZERO, fit);
+    if (now > fit) { by = [dc, dr]; fit = now; }
+  }
+  return { by, fit, here };
+}
+// All the ways from a place, the nearest first.
+const ACROSS = 2 * LIMITS.side + 1, WAYS = Array.from({ length: ACROSS ** 2 }, (_, i) => [i % ACROSS - LIMITS.side, Math.floor(i / ACROSS) - LIMITS.side]).sort(([a, b], [c, d]) => a * a + b * b - c * c - d * d);
+
+// What a picture says of that for the engine (placeIn in play-pictures.js): { moved: how far its body went, head: where its
+// head is }, each only where it isn't as at rest, or doesn't go with the body. Where nobody can say, its head is where a hat
+// has to sit: on top of all that is drawn. A head that somebody marked stays.
+function saysOf({ art, head: marked }, { as, view }, own, lies) {
+  const { figure } = own.standing(view), says = lies?.body.some(Boolean) ? { moved: lies.body } : {};
+  if (!figure || marked || (lies && String(lies.head) === String(lies.body))) return says;
+  const { cols: [first, last], top = 0 } = headOf(view === 'side' ? own.body.side : own.body), wide = last - first, [left, high] = cornerOf(art, { as }, figure), at = ([c, r]) => ({ cols: [c, c + wide].map(col => clamp(col, 0, art[0].length - 1)), top: Math.max(0, r) });
+  if (lies) return { ...says, head: at([first + figure.rig.L0 + lies.head[0] - left, top + figure.rig.top + lies.head[1] - high]) };
+  const row = art.findIndex(line => /[^.]/.test(line)), rows = art.slice(row, row + 2), from = Math.min(...rows.map(line => line.search(/[^.]|$/))), to = Math.max(...rows.map(line => line.search(/\.*$/))) - 1;
+  return { ...says, head: at([Math.round((from + to - wide) / 2), row]) };
+}
+
+// How far its eyes were moved in each look, by its name: [columns, rows]. Or null: it has none, or they aren't in all of
+// them. They are there when each square of them, all moved alike, has the color it has at rest. The place counts that is the
+// nearest to where they are on its head as it lies in that picture, so in a hop they aren't taken for a white hair.
+const FAR = 3, AWAY = Array.from({ length: 2 * FAR + 1 }, (_, i) => i - FAR), STEPS = AWAY.flatMap(r => AWAY.map(c => [c, r])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+function eyesIn(looks, play, own, lies) {
+  const { figure, eyes } = own.standing(play.view), out = new Map();
+  if (!eyes.length) return null;
+  for (const [name, { art }] of looks) {
+    const [bc, br] = lies.get(name)?.head ?? [0, 0];
+    const [left, top] = cornerOf(art, play, figure).map((at, i) => at - [bc, br][i]);
+    const step = STEPS.find(([dc, dr]) => eyes.every(q => { const ch = art[q.r + dr - top]?.[q.c + dc - left] ?? '.'; return ch !== '.' && own.colorOf(ch) === q.color; }));
+    if (!step) return null;
+    out.set(name, [step[0] + bc, step[1] + br]);
+  }
+  return out;
+}
+
+// The design with these looks in letters of its own, or null when there are none left for their colors. moved: how far the
+// eyes are moved in each; they are cut out and drawn by the engine, or, painted ones, get the letters that shut. Without
+// it what is painted stays as it is.
+function laidIn(now, play, looks, own, moved) {
+  const palette = { ...now.body.palette }, letterFor = newLetters(palette, own), given = new Map(), out = new Map(), engine = own.body.eyes.style !== 'none';
+  // (A square that shows a letter of the drawing gets that one, whatever else has its color, and one of a limb that limb's.)
+  const letterAs = name => { if (name.length === 1) return name; palette[LIMB_LETTERS[name]] = own.named[name]; return LIMB_LETTERS[name]; };
+  const letterOf = ({ tag, color }) => (tag[0] === '@' && Object.hasOwn(own.named, tag.slice(1)) ? letterAs(tag.slice(1)) : letterFor(color));
+  const letterOn = ch => { if (!given.has(ch)) given.set(ch, ch === '.' ? ch : own.followed(ch) ? letterAs(own.followed(ch)) : letterFor(own.colors[ch])); return given.get(ch); };
+  for (const [name, look] of looks) {
+    const { eyes, squares, lids = [], eyelids = [] } = moved ? cutOut(look.art, play, own, moved.get(name)) : { eyes: [] };
+    const rows = look.art.map((row, r) => [...row].map((ch, c) => { const other = squares?.get(squareOf(c, r)) ?? ch; return typeof other === 'string' ? letterOn(other) : letterOf(other); }));
+    const shut = Object.fromEntries(lids.map(([ch, other]) => [ch, letterOn(other)]));
+    if ([...rows.flat(), ...Object.values(shut)].includes(undefined)) return null;
+    out.set(name, { ...look, art: rows.map(row => row.join('')), ...(engine && { eyes }), ...(lids.length && { lids: shut }), ...(eyelids.some(Boolean) && { eyelids: eyelids.map(one => (one ? one.as + letterOn(one.ch) : '')) }) });
+  }
+  return withLooks(now, play, out, palette);
+}
+
+// What lies where its eyes were found in a picture: { eyes: where the engine draws them, squares, lids, eyelids }. squares:
+// a Map from a square of the picture (squareOf) to what comes there: a square of the drawing, or a letter of the picture
+// ("." for nothing). For a painted eye that is its own square, and for one of the engine's what shows there while it shuts
+// (underEye). lids: [the letter a painted eye turns into for a while, the picture's letter for it], where that is another
+// color: the one that letter has in the picture, or if it goes with the face and has none, that of the face.
+// eyelids: what each of the engine's eyes shuts with, { as, ch: the picture's letter of the face around it }, null where the
+// face is as it is at rest or its lid doesn't go with it.
+function cutOut(art, play, own, [dc, dr]) {
+  const { figure, eyes, behind, lids, eyelids } = own.standing(play.view), [left, top] = cornerOf(art, play, figure), main = mainOf(own.base, play.view);
+  const inPicture = ({ c, r }) => art[r + dr - top]?.[c + dc - left] ?? '.', { behind: under, face, inInk } = underEye(own, play.view, inPicture);
+  return {
+    eyes: eyePlaces(own.body, play.view).map(([c, r]) => [c - Math.floor(main[0].length / 2) + dc - left, r + figure.rig.bottom - main.length + 1 + dr - top]),
+    squares: new Map(eyes.map(q => [squareOf(q.c + dc - left, q.r + dr - top), q.engine ? under([q], behind.get(squareOf(q.c, q.r))) : q])),
+    lids: lids.flatMap(({ ch, from, back, skin }) => { const its = back ? under(from, back) : '.', now = typeof its === 'string' && its !== '.' ? its : !back || skin ? face() : '.'; return now !== '.' ? [[ch, now]] : []; }),
+    eyelids: eyelids.map(lid => { const now = lid && most(lid.near, inInk); return now && now.color !== lid.face ? { as: lid.as, ch: now.ch } : null; }),
+  };
+}
+// What is under an eye in a picture, whose colors can be others than those at rest: the color it has where the companion at
+// rest shows the same letter as behind that eye, nearest to it first, so a pattern goes along with the eyes; where it has
+// none, the one most squares around the eyes have. inPicture: a square at rest -> the letter the picture has there.
+//   behind(from, back)  from: squares of the eye, back: what is there at rest without it. Gives back, where it has the same
+//                       color as in the picture (its own letter goes along with every skin) or is a part of the eye (a
+//                       painted white around the engine's; one that lies under it only while the face is as at rest), a
+//                       letter of the picture, or "."
+//   face()              the letter most squares around the eyes have, where they have another color than at rest
+//   inInk(q)            { ch, color } of a square, or undefined where the picture has nothing
+function underEye({ standing, colorOf }, view, inPicture) {
+  const { figure, eyes } = standing(view), its = new Set(eyes.map(q => squareOf(q.c, q.r))), painted = new Set(eyes.filter(q => !q.engine).map(q => q.tag)), rest = [...figure.squares.values()].filter(q => !its.has(squareOf(q.c, q.r)));
+  const near = around(eyes, eyes), inInk = q => { const ch = inPicture(q); return ch === '.' ? undefined : { ch, color: colorOf(ch) }; };
+  // The color most squares around the eyes have at rest, and the letter most have in the picture.
+  const face = most(near, q => figure.squares.get(squareOf(q.c, q.r)))?.color, ink = most(near, inInk), changed = !!ink && ink.color !== face;
+  const others = new Set(rest.map(q => q.tag)), stays = ({ tag }) => painted.has(tag) || (!changed && !others.has(tag));
+  return {
+    behind(from, back) {
+      if (!back) return '.';
+      if (stays(back)) return back;
+      const far = q => Math.min(...from.map(eye => Math.hypot(q.c - eye.c, q.r - eye.r))), same = rest.filter(q => q.tag === back.tag && inPicture(q) !== '.');
+      const now = same.length ? inInk(same.reduce((best, q) => (far(q) < far(best) ? q : best))) : ink;
+      return now?.color === back.color ? back : now?.ch ?? '.';
+    },
+    face: () => (changed ? ink.ch : '.'),
+    inInk,
+  };
+}
+
+// Gives colors their letters: the design's, else one that is in this palette already for another picture, else a free one,
+// which goes into the palette. undefined: there is none left.
+function newLetters(palette, { body, letters, free, forLimbs }) {
+  const added = new Map(Object.entries(palette).filter(([ch]) => !Object.hasOwn(body.palette, ch) && !forLimbs.has(ch)).map(([ch, color]) => [solid(color), ch])), left = free.slice(added.size);
+  return color => {
+    const known = letters.get(solid(color)) || added.get(solid(color));
+    if (known || !left.length) return known;
+    const ch = left.shift();
+    palette[ch] = color;
+    added.set(solid(color), ch);
+    return ch;
+  };
+}
+
+// Whether the engine draws each look as the picture was given, with the eyes looking straight ahead.
+function isDrawn(design, { view }, looks, own) {
+  if (!own.standing(view).eyes.some(q => q.engine)) return true;
+  const { design: still, pose } = standsAtRest(design, view), look = lookFor(design);
+  return [...looks].every(([variant, { art }]) => {
+    const rig = buildCompanion(still, { ...pose, variant, bw: art[0].length, bh: art.length }, 0), squares = laidFlat(rig, look), left = -Math.floor(art[0].length / 2), top = rig.bottom - art.length + 1;
+    return art.every((row, r) => [...row].every((ch, c) => squares.get(squareOf(c + left, r + top))?.color === (ch === '.' ? undefined : own.colorOf(ch))));
+  });
+}
+
+// ---------- whether it fits ----------
+// Why the last play of a design is too much beside the others, as far as its pictures say, or null.
+function tooMuch(design, { made, floats, colors }) {
+  const [body, pictures] = takePictures(design.body), c = begin(made), all = begin(true);
+  c.colors = new Map([...Object.entries(colors), ...colorsOf(body)]);
+  // (One of ours without legs that doesn't float walks: for the check it has legs of no length.)
+  const plays = cleanPlays(design.plays, pictures, floats || made ? body : { ...body, legs: { ...body.legs, length: 0 } }, c), arts = plays.flatMap(({ looks }) => Object.values(looks).map(look => look.art));
+  if (c.notes.length) return c.notes[0].code === 'limit' ? 'room' : 'empty';
+  return fits(() => { for (const art of arts) spend(art.length * art[0].length, all); return true; }) ? null : 'room';
+}
+// Why that play can't be seen in it, in itself or in a skin of its own, or is too much to draw, or null.
+function unseen(design, play, { made }) {
+  const [body, pictures] = takePictures(design.body), c = begin(made), side = play.view === 'side', one = { play, looks: Object.fromEntries(play.steps.map(([look]) => [look, pictures[play.view][look]])) };
+  c.colors = colorsOf(body);
+  c.free = true;                       // (how much there is to read of it all is asked once, at the end)
+  const everywhere = squaresIn => [null, ...Object.keys(design.skins || {})].every(key => {
+    // (A skin with looks of its own doesn't have the pictures: there it doesn't play.)
+    const skin = key ? design.skins[key] : {}, look = key ? lookFor(design, key) : lookFor(design), worn = look.design || design;
+    return !!(side ? skin.body?.side : skin.body)?.variants || drawn(squaresIn(worn, skin), staysSeen(worn.body, look), worn.body, c)(one);
+  });
+  if (!everywhere(() => () => 0)) return 'empty';
+  return everywhere(({ body: figure, items }, { extra }) => countSquares(figure, { base: body, shapes: design.shapes, extra, items }, c).picture) ? null : 'room';
+}

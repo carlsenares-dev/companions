@@ -16,13 +16,13 @@ function open(t, check = async design => { if (design.refuse) throw Object.assig
   put('performance', { now: () => now });
   put('location', { origin: 'https://app.test' });
   put('document', { hidden: false, addEventListener() {}, removeEventListener() {}, createElement() {
-    const got = [], frame = { got, style: {}, remove() { frame.gone = true; }, contentWindow: { postMessage(data) { got.push(data); } } };
+    const got = [], frame = { got, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50, width: 340, height: 220 }), remove() { frame.gone = true; }, contentWindow: { postMessage(data) { got.push(data); } } };
     return frame;
   } });
   put('IntersectionObserver', class { constructor(listener) { look = listener; } observe() {} unobserve() {} disconnect() {} });
   put('addEventListener', (_, listener) => { hear = listener; });
   put('removeEventListener', () => {});
-  const stage = createStage({ append: frame => frames.push(frame) }, {
+  const over = new EventTarget(), stage = createStage(Object.assign(over, { append: frame => frames.push(frame) }), {
     check(design) { checked.push(design.name); return check(design); },
     onState: ({ state, design }) => said.push(design ? `${state} ${design}` : state),
     onRefused: ({ design }) => said.push(`refused ${design}`), onFailed: ({ design, code }) => { said.push(`${code} ${design}`); box.failed?.(); } });
@@ -32,6 +32,9 @@ function open(t, check = async design => { if (design.refuse) throw Object.assig
   });
   const frame = () => frames.at(-1);
   const box = { stage, frames, said, checked,
+    // A pointer over what is around the frame, and where the newest frame was told it is.
+    points(clientX, clientY, pointerType = 'mouse') { over.dispatchEvent(Object.assign(new Event('pointermove'), { clientX, clientY, pointerType })); }, leaves: () => over.dispatchEvent(new Event('pointerleave')),
+    pointed: () => frame().got.filter(m => m.type === 'pointer').map(m => m.at?.join() ?? null),
     designs: () => frame().got.filter(m => m.type === 'design').map(m => JSON.parse(m.text).name),
     async say(type, data = {}) {
       hear({ source: frame().contentWindow, origin: location.origin, data: { stage: Number(new URL(frame().src).hash.slice(1)), type, ...data } });
@@ -245,4 +248,22 @@ test('closed, it does nothing any more', async t => {
   assert.deepEqual(await Promise.race([stage.play('far'), pass(500)]), { played: false, reason: 'paused' });
   await pass(500);
   assert.deepEqual([got.length, said], [before, []]);
+});
+
+test('the frame is told where a pointer is over it, a finger is none, and one that is loaded again hears of it too', async t => {
+  const { stage, points, leaves, pointed, first, lost, say } = open(t);
+  points(110, 60);
+  assert.deepEqual(pointed(), [], 'not before it listens');
+  await first();
+  assert.deepEqual(pointed(), ['10,10']);
+  points(439, 269); points(440, 100); points(450, 100); points(99, 60); leaves();
+  assert.deepEqual(pointed(), ['10,10', '339,219', null], 'beside it is not in it, and that is said once');
+  points(200, 100, 'touch');
+  assert.equal(pointed().length, 3);
+  points(200, 100);
+  await lost(); await say('ready');
+  assert.deepEqual(pointed(), ['100,50']);
+  const before = pointed().length;
+  stage.destroy(); points(300, 100);
+  assert.equal(pointed().length, before);
 });
