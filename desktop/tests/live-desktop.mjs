@@ -58,7 +58,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   const inside = (f, { x, y }) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
   // Another program's window over the right half of Corners.
   const covered = ({ x, y }) => is('another window is in front there') && inside({ x: 310, y: 600, width: 90, height: 170 }, { x, y });
-  let watched = null, touched = 0;                                // (when somebody last touched the mouse)
+  // Whether the system shows animations, what the test switched of that, and when somebody last touched the mouse: hours ago.
+  const switched = [];
+  let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   const windows = {
     async open(frame) { const id = ++next, w = { id, key: `win:${id.toString(16)}`, frame }; open.set(w.key, frame); held.add(w); if (is('a new window opens behind')) stack.unshift(w.key); else front(w.key); if (!is("the test's window never gets the keyboard")) keyboard = w.key; changed(); return w; },
     async hasKeyboard(w) { return keyboard === w.key; },
@@ -84,7 +86,19 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     async drag(w, { x, y }) { w.frame = { ...w.frame, x, y }; open.set(w.key, w.frame); changed(); return ticks(); },
     // (Put there by the system itself, which nobody is refused.)
     async warp({ x, y }) { Object.assign(pointer, { x, y }); app?.pointed(); return ticks(); },
-    async nudge() { if (is('the pointer can not be moved')) return 'made up'; touched = time; return null; },
+    async nudge() {
+      const before = time - touched, refused = is('the pointer can not be moved');
+      if (!refused && !is('a touch of the mouse does not count')) touched = time;
+      await clock.sleep(100);
+      return { idle: [before, time - touched], animations, why: refused ? 'made up' : null };
+    },
+    async animate(on) {
+      if (system === 'macOS') return 'on a Mac the test only reads it';
+      if (is('the animations can not be switched')) return 'made up';
+      switched.push([on, app?.exit === null ? 'while the app ran' : app ? 'after it' : 'before it']);
+      animations = on;
+      return null;
+    },
     // (The registry's number is a quarter too high, as it may be.)
     async rate() { return system === 'macOS' ? null : { ...(is("the processor's rate can not be told") ? { why: 'made up' } : { hz: HZ }), registry: 2500 }; },
     async watch(w) { if (!held.has(w)) throw new Error('no such window'); watched = { from: ticks(), begun: time }; },
@@ -141,18 +155,17 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       .filter(id => !id.startsWith('my-') || disk.made.has(id) || made.some(m => m.id === id));
     const startsAt = (id, i) => (is('they start close together') ? 200 + i * 60 : SHAPES[id]?.x ?? 200 + i * 60);
     const placed = (id, i) => ({ id, on: 'floor', dx: startsAt(id, i), x: startsAt(id, i), y: 780, trip: 0, ...disk.made.get(id) }), cast = ids.map(placed);
-    // Its weather. Flakes fall for 17 s longer than a shower lasts, and none after ten minutes without input. What lies is
-    // gone ten seconds after it was switched off. `spent`: how long it fell and lay so far, in seconds.
+    // Its weather. Flakes fall for 17 s longer than a shower lasts, only some where the system showed no animations when it was
+    // started, and none after ten minutes without input: the snow that lies grows all the same. It is gone ten seconds after
+    // it was switched off. `spent`: how long it fell and lay so far, in seconds.
+    const FLAKES = animations ? 100 : 37;
     const HEAPS = 3, sky = { on: false, started: 0, offAt: null, lies: false, failed: false, strips: 0, falls: 0, spent: { falling: 0, lying: 0 } };
-    function flakes() {
-      if (!sky.on || sky.failed || is('it never snows') || (!awake && time - Math.max(touched, t0) > 600000)) return 0;
-      const on = t => showerAt(t, settings['weather.often'] ?? 'sometimes', sky.started);
-      return on(clock.now()) || on(clock.now() - 17000) ? 100 : 0;
-    }
+    const snowing = t => sky.on && !sky.failed && !is('it never snows') && Boolean(showerAt(t, settings['weather.often'] ?? 'sometimes', sky.started));
+    const flakes = () => (!is('it makes no flakes') && (awake || time - touched <= 600000) && (snowing(clock.now()) || snowing(clock.now() - 17000)) ? FLAKES : 0);
     function weatherNow() {
       if (sky.failed) return null;
       const falling = flakes();
-      if (falling) sky.lies = !is('no snow stays');
+      if (falling || snowing(clock.now())) sky.lies = !is('no snow stays');
       if (!sky.on && (sky.offAt === null || (time - sky.offAt > 10000 && !is('snow stays when it is switched off')))) return null;
       return { flakes: falling, heaps: sky.lies ? HEAPS : 0, strips: sky.strips };
     }
@@ -577,6 +590,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }

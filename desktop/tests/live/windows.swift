@@ -131,10 +131,17 @@ final class Windows: NSObject, NSWindowDelegate {
             // its button, and ignores others: without a word, so that is asked here.)
             let at = CGEvent(source: nil)?.location ?? .zero
             answer(["x": at.x, "y": at.y].merging(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it or press its button"]) { a, _ in a })
+        // Answers how many ms ago the last input was right before and right after it, asked as the app does it
+        // (src-tauri/src/system/macos/session.rs, idle_ms), and whether macOS shows animations: where it doesn't, a web page
+        // is told that less motion is wanted.
         case "nudge":
+            let idle = { (CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) * 1000).rounded() }, before = idle()
             pointer = CGEvent(source: nil)?.location ?? pointer
             post(.mouseMoved)
-            answer(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it or press its button"])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {   // (until it has come through)
+                answer(["idle": [before, idle()], "animations": !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion]
+                    .merging(CGPreflightPostEventAccess() ? [:] : ["why": "macOS does not let this program move it or press its button"]) { a, _ in a })
+            }
         case "clicks":
             guard let w = window else { return answer(["error": "no such window"]) }
             answer(["down": downs[w.windowNumber] ?? 0, "up": ups[w.windowNumber] ?? 0])

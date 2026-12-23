@@ -11,9 +11,9 @@ import { median } from './answering.mjs';
 import { at, loadBetween, mb, memoryOf, one, row, sum } from './growth.mjs';
 import { aboutCompositor, aboutStall, readStep, rowsOf, stallsIn, unread, wrongIn } from './lag.mjs';
 import { aboutRates } from './processes.mjs';
-import { AS } from './snow.mjs';
+import { AS, RUNS } from './snow.mjs';
 
-const MB = 1e6, { without } = SNOW_WEATHER;
+const MB = 1e6, MINUTE = 60000, { without, flakes: { per }, calmer } = SNOW_WEATHER;
 export const LIMITS = {
   falling: 1 / 4,     // of what the turn without weather before it took, so much more of a core
   memory: 10 * MB,    // more than in that turn
@@ -30,7 +30,8 @@ function minutes(samples, only) {
 }
 
 // Each turn of one start of the app (snow.mjs): { kind, t: when it began to count, ...lag.mjs readStep()'s part, with the
-// load of the middle one of its minutes, weather }. `weather` is what the log says of it:
+// load of the middle one of its minutes, touch: snow.mjs's, idle: how long ago the last input was at its end, in ms,
+// weather }. `weather` is what the log says of it:
 //   looks, other   how often the page said what there is of it, and how often that wasn't this kind of turn
 //   flakes, heaps  how many there were, in the middle
 //   asked          for how many of the frames it asked for each pace (LEVELS)
@@ -41,14 +42,15 @@ function minutes(samples, only) {
 export function turnNumbers(step) {
   const log = readStep(step), all = step.turns.flatMap(t => t.samples).map(s => new Set(s.processes.map(p => p.key)));
   const steady = p => all.every(keys => keys.has(p.key));
-  return step.turns.filter(t => t.samples.length > 1).map(({ kind, life, samples }) => {
+  return step.turns.filter(t => t.samples.length > 1).map(({ kind, touch, life, samples }) => {
     const from = log.system(life[0].from), to = log.system(life.at(-1).to), during = e => e.t >= from && e.t <= to;
     const looks = log.of('timing', during), counted = log.of('frames', e => during(e) && e.t - e.ms >= from), where = log.of('where', during);
     const asked = looks.map(e => e.weather).join(''), ofEach = count => (looks.length ? median(looks.map(e => count(e.snow))) : 0);
     // (They are counted from when the page made its weather, so again from 0 when it made another.)
     const made = looks.map(e => e.snow?.strips ?? 0), drawn = sum(made.slice(1).map((n, i) => Math.max(0, n - made[i])), n => n);
     const heaps = ofEach(snow => snow?.heaps ?? 0), seconds = looks.length ? (looks.at(-1).t - looks[0].t) / 1000 : 0;
-    return { kind, t: from, ...log.part(life, samples.map(s => ({ ...s, processes: s.processes.filter(steady) })), minutes),
+    // (How long ago the last input was at the turn's end, for the system: nobody is there after the test's touch.)
+    return { kind, t: from, touch, idle: touch.idle[1] + samples.at(-1).t - touch.t, ...log.part(life, samples.map(s => ({ ...s, processes: s.processes.filter(steady) })), minutes),
       weather: {
         looks: looks.length, other: looks.filter(e => !AS[kind](e.snow)).length, flakes: ofEach(snow => snow?.flakes ?? 0), heaps,
         asked: Object.fromEntries(LEVELS.map(l => [l, asked.split(l[0]).length - 1])),
@@ -66,15 +68,35 @@ const beside = (turns, nth) => ({ before: turns.slice(0, nth).findLast(t => t.ki
 const DOES = { falling: 'while it falls', lying: 'while it lies' };
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
+// (With `awake` the app is told at all times that somebody is there, whatever the system says.)
+const told = run => RUNS[run].flags.split(',').includes('awake');
 // Whether the weather was what the turn is about, by the log: null, or what it was instead.
-function otherwise({ kind, weather: { looks, other, flakes, heaps }, pace }) {
+function otherwise({ kind, weather: { looks, other, flakes, heaps }, pace }, run) {
   const often = `${other} of the ${looks} times the log says so`;
   if (!looks) return 'the log says nothing of the weather';
   if (!other) return null;
   if (kind === 'off') return `it was switched off, but there was still weather, ${often}`;
   if (kind === 'lying') return flakes ? `the snow should only lie, but flakes were falling, ${often}` : `the snow should lie, but ${heaps ? 'it was gone or flakes were falling' : 'there was none'}, ${often}`;
   const work = pace.work ? `; here it worked ${one(pace.work.median)} ms` : '';
-  return `it was switched on, but no flake was in the air, ${often} (the app has none after ${without.idle / 60000} minutes without input, on battery saver, and when its page works over ${without.slow} ms for a frame${work})`;
+  return `it was switched on, but no flake was in the air, ${often} (the app has none ${told(run) ? '' : `after ${without.idle / MINUTE} minutes without input, `}on battery saver${told(run) ? '' : ','} and when its page works over ${without.slow} ms for a frame${work})`;
+}
+// Whether it's no wonder that no flake fell: for the system the last input was too long ago, though the test had just touched the mouse.
+const nobody = ({ kind, idle }, run) => kind === 'falling' && !told(run) && idle > without.idle;
+
+// What the app could know of the person who isn't there, as the system says it. Returns { facts, unmeasured }: lines for the
+// report, and what the run can't say because of it.
+const ago = ms => (ms < MINUTE ? `${one(ms / 1000)} s` : `${one(ms / MINUTE)} min`);
+function aboutMotion(motion, system) {
+  if (!motion) return { facts: [], unmeasured: [] };
+  const few = `the page is told that less motion is wanted and makes only ${Math.round(100 * per / calmer.per)} of 100 flakes`;
+  if (motion.found) return { facts: [`${system} shows animations here, so the page makes all the flakes.`], unmeasured: [] };
+  if (motion.on) return { facts: [`${system} showed no animations here, and then ${few}. They were switched on before the app started, so it made all of them, and off again at the end.`], unmeasured: [] };
+  return { facts: [], unmeasured: [`what all the flakes cost. ${system} shows no animations here, so ${few}, and they weren't switched on: ${motion.why}`] };
+}
+function aboutTouch(turns, system) {
+  if (!turns.length) return [];
+  const longest = i => Math.max(...turns.map(t => t.touch.idle[i])), why = turns.find(t => t.touch.why)?.touch.why;
+  return [`The test touched the mouse before each turn. For ${system} the last input was up to ${ago(longest(0))} ago right before that, and up to ${ago(longest(1))} right after it${longest(1) < 1000 ? ': the touch counts' : `: the touch does not count${why ? ` (${why})` : ''}`}.`];
 }
 // What it did that it must not do, however fast the computer is: a list of texts.
 function counts({ kind, weather: { asked, frames, pictures, each, seconds } }) {
@@ -100,10 +122,10 @@ const COSTS = [
 ];
 
 // snow.mjs liveSnow()'s result and `system` ('macOS' or 'Windows'). Returns { runs: [{ run, count, turns: turnNumbers() }],
-// rate: processes.mjs aboutRates(), findings: [{ run, t, what }], notes }.
-export function judge({ steps, untouched, rates, system }) {
-  const findings = [], notes = [], runs = [];
-  if (untouched) notes.push(`Nobody could touch the mouse here (${untouched}), so for the app nobody was at the computer all the time.`);
+// rate: processes.mjs aboutRates(), findings: [{ run, t, what }], notes, facts, unmeasured }. The last one is what the run
+// can't say, through no fault of the app's; a turn it is so of has `unmeasured`, too.
+export function judge({ steps, motion, picture, rates, system }) {
+  const findings = [], notes = [], runs = [], { facts, unmeasured } = aboutMotion(motion, system);
   for (const step of steps) {
     const { run } = step, turns = turnNumbers(step), find = (t, what) => findings.push({ run, t, what });
     const wrong = wrongIn(step, step.turns.flatMap(t => t.samples), system, { sleeps: run === 'resting' });
@@ -114,11 +136,12 @@ export function judge({ steps, untouched, rates, system }) {
     runs.push({ run, count: step.ids.length, turns });
     const good = new Set();
     for (const turn of turns) {
-      const other = otherwise(turn);
-      if (other) find(turn.t, other); else { good.add(turn); for (const what of counts(turn)) find(turn.t, what); }
+      const other = otherwise(turn, run);
+      if (other && nobody(turn, run)) turn.unmeasured = true; else if (other) find(turn.t, other); else { good.add(turn); for (const what of counts(turn)) find(turn.t, what); }
       const { active } = turn.weather.asked;
       if (turn.kind === 'falling' && active) notes.push(`${NAMES[run]}, ${at(turn.t)}: the weather asked for ${RATES.mains.active} frames a second ${count(active, 'time')}: some of it fell off a window.`);
     }
+    if (turns.some(t => t.unmeasured)) unmeasured.push(`what falling snow costs ${NAMES[run].toLowerCase()}, in ${count(turns.filter(t => t.unmeasured).length, 'turn')}. For ${system} the last input was over ${without.idle / MINUTE} minutes ago there, and then the app makes no flakes`);
     for (const { what, kinds, runs: only, of, show, over, why } of COSTS) for (const kind of only && !only.includes(run) ? [] : kinds) {
       const both = turns.flatMap((turn, i) => {
         const { before, after } = beside(turns, i);
@@ -134,7 +157,9 @@ export function judge({ steps, untouched, rates, system }) {
     if (last && last.used.memory - first.used.memory > LIMITS.memory) find(null, `the app's memory: ${mb(first.used.memory)} without weather after the first snowfall, ${mb(last.used.memory)} after the second: over ${mb(LIMITS.memory)} stayed behind`);
   }
   notes.push(...aboutCompositor(runs.flatMap(r => r.turns.map(t => t.compositor))));
-  return { runs, rate: aboutRates(rates), findings, notes };
+  facts.push(...aboutTouch(steps.flatMap(s => s.turns), system));
+  if (picture) facts.push(`The whole screen in the first turn with falling snow, right before that counts: ${picture}`);
+  return { runs, rate: aboutRates(rates), findings, notes, facts, unmeasured };
 }
 
 // ---------- the report ----------
@@ -153,7 +178,7 @@ const weatherRows = many => [
 ];
 
 // In Markdown. `about`: lines on what ran, and where; the rest from judge().
-export function report({ title, about, runs, rate, findings, notes, broke, system }) {
+export function report({ title, about, runs, rate, findings, notes, facts, unmeasured, broke, system }) {
   const table = ({ run, count: many, turns }) => {
     const cell = ({ of, show, rise }) => (turn, i) => {
       const v = of(turn);
@@ -162,12 +187,12 @@ export function report({ title, about, runs, rate, findings, notes, broke, syste
       const { before, after } = beside(turns, i), says = off => { const was = off && of(off); return was == null || was.why ? '–' : signed(show === mb ? (v - was) / MB : v - was); };
       return rise && turn.kind !== 'off' ? `${show(v)} (${says(before)}, ${says(after)})` : show(v);
     };
-    return [row([`**${NAMES[run]}**`, ...turns.map(t => HEADS[t.kind])]), `|---|${turns.map(() => '--:|').join('')}`, row(['Counted from minute', ...turns.map(t => Math.round(t.t / 60000))]),
+    return [row([`**${NAMES[run]}**`, ...turns.map(t => HEADS[t.kind] + (t.unmeasured ? ', not measured' : ''))]), `|---|${turns.map(() => '--:|').join('')}`, row(['Counted from minute', ...turns.map(t => Math.round(t.t / 60000))]),
       ...[...weatherRows(many), ...rowsOf('life', turns.map(t => ({ life: t })), system)].map(r => row([r.name, ...turns.map(cell(r))])), ''];
   };
-  return [`### ${title}: ${broke ? 'not run to the end' : findings.length === 1 ? 'one finding' : findings.length ? `${findings.length} findings` : 'nothing found'}`, '',
+  return [`### ${title}: ${broke ? 'not run to the end' : findings.length === 1 ? 'one finding' : findings.length ? `${findings.length} findings` : 'nothing found'}${unmeasured.length && !broke ? `, ${unmeasured.length === 1 ? 'one thing' : `${unmeasured.length} things`} not measured` : ''}`, '',
     ...(broke ? [`**Not run to the end:** ${broke}`, ''] : []),
-    ...findings.map(f => `- ❌ ${NAMES[f.run]}${f.t == null ? '' : `, ${at(f.t)}`}: ${f.what}`), ...notes.map(n => `- ${n}`), ...about.map(a => `- ${a}`), ...(rate ? [`- ${rate}`] : []),
+    ...findings.map(f => `- ❌ ${NAMES[f.run]}${f.t == null ? '' : `, ${at(f.t)}`}: ${f.what}`), ...unmeasured.map(what => `- ⚠️ Not measured: ${what}.`), ...[...notes, ...facts].map(n => `- ${n}`), ...about.map(a => `- ${a}`), ...(rate ? [`- ${rate}`] : []),
     '- In brackets: the difference to the turn without weather before it, and to the one after it. Three numbers: the median, what 95 of 100 stay below, and the worst.',
     '- The load is that of the middle one of three minutes. With everybody at rest it is the snow that keeps the frames up, so what falling costs there is told and not judged.',
     ...(system === 'macOS' ? ["- A page's clock counts in whole milliseconds on macOS, so for the work on a frame go by the averages."] : []), '',

@@ -29,18 +29,33 @@ export const AS = { off: snow => snow === null, falling: snow => snow?.flakes > 
 const OFTEN = 'rarely', { asked } = SNOW_WEATHER.showers;
 const BOTH = ({ rest, life }) => asked + rest + life * MINUTE + 3 * MINUTE;
 
-// `ids`, `tell` and the rest as in steps.mjs liveSteps(). Returns { steps, untouched, rates, broke }:
-//   steps       { run, turns, ... measuring().live()'s } for each of RUNS. A turn is { kind, life, samples }, both as there.
-//   untouched   why the system took no notice of the test's hand at the mouse, or null
+// `ids`, `tell` and the rest as in steps.mjs liveSteps(). `lent`: whether the computer is only there for this run
+// (unattended.mjs lentOut()); `picture()`: takes one of the whole screen and answers its name, or why there is none, or
+// null for a run without. Returns { steps, motion, picture, rates, broke }:
+//   steps       { run, turns, ... measuring().live()'s } for each of RUNS. A turn is { kind, touch, life, samples }: `touch` is
+//               { t: when the test touched the mouse, ms since the app was started, ... windows.mjs nudge() }, the rest as there.
+//   motion      { found: whether the system showed animations, on: whether it did from then on, why: why not, or null }, or
+//               null when it never came to that
+//   picture     what picture() answered, or null
 //   rates       measuring()'s
 //   broke       why it ended early through no fault of the app's, or null
-export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES, ...given }) {
+export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES, lent = false, picture = null, ...given }) {
   const { windows, clock: { now, sleep } } = given, { steps, open, quiet, live, drive, rate, rates, ended } = measuring({ ...given, times }), ids = mix(everybody, MANY);
-  let untouched = null, broke = null;
+  let motion = null, pictured = null, broke = null;
+
+  // Where the system shows no animations the page makes only some of the flakes (snow.js, `calmer`), and what all of them
+  // cost is the question here. So they are switched on, before the app starts, as its page may look only then.
+  async function showMotion() {
+    const { animations: found } = await windows.nudge();
+    motion = { found, on: found, why: null };
+    if (found) return;
+    motion.why = lent ? await windows.animate(true).catch(e => e.message) : "this may be somebody's own computer, where the test changes no setting";
+    motion.on = !motion.why;
+  }
 
   async function play(run) {
     const { flags, settings } = RUNS[run];
-    const { problems } = await live({ run, turns: [] }, { step: run, ids, flags, settings: { ...SETTINGS, ...settings, 'weather.often': OFTEN } }, async ({ turns }, { sample, log }) => {
+    const { problems } = await live({ run, turns: [] }, { step: run, ids, flags, settings: { ...SETTINGS, ...settings, 'weather.often': OFTEN } }, async ({ turns }, { sample, time, log }) => {
       const snow = () => { log.read(); return log.last('timing').snow; };
       if (snow() === undefined) throw new Error('its log says nothing of the weather. Is it from before runtime.inspect.weatherCounts()?');
       // (Whether it came to that is judged by the log.)
@@ -50,7 +65,7 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
         if (kind === 'falling') for (let t = now(); nextSnow(t, t + BOTH(times), OFTEN, 0) < t + BOTH(times); t = now()) await sleep(10 * SECOND);
         if (kind === 'lying') await waitFor(is => !is?.flakes, asked + MINUTE);
         // Each turn begins the same way: somebody touches the mouse and has the settings window open for a moment.
-        untouched ??= await windows.nudge();
+        const touch = { t: time(), ...await windows.nudge() };
         await drive.openSettings();
         if (on !== (kind !== 'off')) {
           await drive.byHand({ do: 'press', on: 'appentry' });
@@ -60,8 +75,14 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
         await drive.closeSettings();
         await waitFor(AS[kind], 30 * SECOND);
         await rate();
-        await sleep(times.rest);
-        const turn = { kind, life: [], samples: [sample()] };
+        // (The picture comes before the turn counts, as taking it is work for the computer.)
+        const counts = now() + times.rest;
+        if (kind === 'falling' && lent && picture && !pictured) {
+          await sleep(times.rest * 0.6);
+          pictured = await picture();
+        }
+        await sleep(Math.max(0, counts - now()));
+        const turn = { kind, touch, life: [], samples: [sample()] };
         turns.push(turn);
         for (let i = 0; i < times.life; i++) { turn.life.push(await quiet()); turn.samples.push(sample()); }
         tell(`${run}, ${kind}: done`);
@@ -71,8 +92,13 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
   }
 
   try {
+    await showMotion();
     await open();
     for (const run of Object.keys(RUNS)) await play(run);
-  } catch (e) { broke = steps.length ? `${steps.at(-1).run}: ${e.message}` : e.message; } finally { await windows.closeAll(); ended(); }
-  return { steps, untouched, rates, broke };
+  } catch (e) { broke = steps.length ? `${steps.at(-1).run}: ${e.message}` : e.message; } finally {
+    if (motion?.on && !motion.found) await windows.animate(false).catch(e => tell(`the animations stayed on: ${e.message}`));
+    await windows.closeAll();
+    ended();
+  }
+  return { steps, motion, picture: pictured, rates, broke };
 }

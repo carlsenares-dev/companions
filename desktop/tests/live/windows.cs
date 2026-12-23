@@ -95,6 +95,10 @@ public static class LiveWindows {
     [DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out RECT r, int size);
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint what, uint more, out int value, uint keep);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfo(uint what, uint more, IntPtr value, uint keep);
 
     static readonly Dictionary<long, PlainWindow> open = new Dictionary<long, PlainWindow>();
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -171,6 +175,19 @@ public static class LiveWindows {
         } finally { Thread.CurrentThread.Priority = usual; }
         object registry = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0", "~MHz", null);
         return new Dictionary<string, object> { { "pieces", pieces.ToArray() }, { "registry", registry } };
+    }
+
+    // How many ms ago the last input was, asked as the app does it (src-tauri/src/system/windows.rs, idle_ms).
+    static double Idle() {
+        var last = new LASTINPUTINFO { Size = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+        return GetLastInputInfo(ref last) ? unchecked((uint)Environment.TickCount - last.Time) : 0;
+    }
+
+    // Whether Windows shows animations. Where it doesn't, a web page is told that less motion is wanted.
+    static bool Animations() {
+        const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+        int on;
+        return !SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out on, 0) || on != 0;
     }
 
     static int Int(Dictionary<string, object> c, string key) { return Convert.ToInt32(c[key]); }
@@ -262,11 +279,22 @@ public static class LiveWindows {
             case "warp":
                 SetCursorPos(Int(c, "x"), Int(c, "y"));
                 return Now();
-            // One step to the side and one back.
-            case "nudge":
+            // One step to the side and one back. Answers how long ago the last input was right before and right after it, and
+            // whether Windows shows animations.
+            case "nudge": {
+                double before = Idle();
                 mouse_event(0x0001, 1, 0, 0, UIntPtr.Zero);
                 mouse_event(0x0001, -1, 0, 0, UIntPtr.Zero);
-                return new Dictionary<string, object>();
+                Thread.Sleep(100);   // (until it has come through)
+                return new Dictionary<string, object> { { "idle", new[] { before, Idle() } }, { "animations", Animations() } };
+            }
+            // Has Windows show animations, or none, until somebody logs off: with the 0 at the end it isn't kept for later.
+            case "animate": {
+                const uint SPI_SETCLIENTAREAANIMATION = 0x1043;
+                bool on = (bool)c["on"];
+                if (!SystemParametersInfo(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(on ? 1 : 0), 0)) return new Dictionary<string, object> { { "why", "Windows refused it (error " + Marshal.GetLastWin32Error() + ")" } };
+                return Animations() == on ? new Dictionary<string, object>() : new Dictionary<string, object> { { "why", "Windows took it and changed nothing" } };
+            }
             case "clock":
                 return Now();
             case "rate":

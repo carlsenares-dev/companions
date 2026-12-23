@@ -13,6 +13,10 @@ import { readOptions, refuse } from '../../../tools/soak/options.mjs';
 import { programOf } from './app.mjs';
 
 export const system = process.platform === 'darwin' ? 'macOS' : 'Windows';
+// Whether this is a machine GitHub lends out for the one job and throws away: only there a run changes a setting of the
+// system or takes a picture of the whole screen. (CI alone says too little: somebody's own computer can have it set, and
+// be a runner.)
+export const lentOut = (env = process.env) => env.RUNNER_ENVIRONMENT === 'github-hosted';
 
 // `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
 // what it does to the screen, for whoever has to allow it; `name`: of its folders. Ends the process when it can't start.

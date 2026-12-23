@@ -88,8 +88,16 @@ export async function openHelper(tmp) {
     // Puts the pointer there without a hand's movement, which macOS lets every program do, and answers when, as `drag`.
     async warp({ x, y }) { return (await ask({ do: 'warp', x, y })).clock; },
     // Touches the mouse, as a hand does that lies on it: for the system somebody is at the computer, and the pointer stays
-    // where it is. Answers null, or why the system takes no notice.
-    async nudge() { return (await ask({ do: 'nudge' })).why ?? null; },
+    // where it is. Answers what the app can know of whoever is there: `idle`, how many ms ago the last input was, [right
+    // before, right after]; `animations`, whether the system shows them (if not, its page is told that less motion is
+    // wanted); and `why` the system takes no notice of the touch, or null.
+    async nudge() { const { idle, animations, why = null } = await ask({ do: 'nudge' }); return { idle, animations, why }; },
+    // Has Windows show animations, or none, until somebody logs off. It holds for all of the computer, so only for one that is
+    // lent out (unattended.mjs lentOut()). Answers null, or why nothing changed.
+    async animate(on) {
+      if (process.platform !== 'win32') return 'on a Mac the test only reads it';
+      return (await ask({ do: 'animate', on })).why ?? null;
+    },
     // Which other program's window is in front of that one at a place, so that a click there never gets to it: its name, or
     // null. Those of the process `apart` (the app's) don't count, and none that lets clicks through there.
     async over(window, { x, y }, apart) { return (await ask({ do: 'over', id: window.id, x, y, apart })).over ?? null; },

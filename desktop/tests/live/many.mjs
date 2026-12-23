@@ -7,7 +7,8 @@
 //   node desktop/tests/live/many.mjs --app <the later one> --against <the earlier one> [--from <their checkouts>] [--steps 5,20,50,all] [--note <text>] [--out <folder>] --take-the-screen
 //
 // With --steps weather: five of them all the time, and what it needs while it snows and while the snow lies, in turns with
-// no weather (snow.mjs, snowcost.mjs). That takes an hour and a quarter.
+// no weather (snow.mjs, snowcost.mjs). That takes an hour and a quarter. On a machine of GitHub's, and only there, it
+// switches Windows' animations on meanwhile and saves a picture of the screen in the first turn with falling snow.
 //
 // With --against, another build of the app: both live with each number of companions in turns, earlier, later, later,
 // earlier, and the report says what differs by more than what two turns of the same one differ by (pairs.mjs). About a
@@ -31,11 +32,12 @@ import { allDesigns, knownIn, mix } from './cast.mjs';
 import { cut } from './growth.mjs';
 import * as lag from './lag.mjs';
 import * as pairs from './pairs.mjs';
+import { take } from './picture.mjs';
 import { compositorNow } from './processes.mjs';
 import { liveSnow, MANY } from './snow.mjs';
 import * as snowcost from './snowcost.mjs';
 import { countsOf, inWords, liveSteps, stepName, TURNS } from './steps.mjs';
-import { begin, computer, end, system } from './unattended.mjs';
+import { begin, computer, end, lentOut, system } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
 
 const usage = 'node desktop/tests/live/many.mjs --app <the built app> [--against <an earlier one>] [--from <checkouts>] [--steps 1,5,20,50,all | weather] [--note <text>] [--out <folder>] --take-the-screen';
@@ -58,14 +60,15 @@ const { live, judge, report, nameOf, says, title } = snows
     ? { live: given => liveSteps({ ...given, turns: TURNS }), ...pairs, nameOf: stepName, says: inWords, title: `Two versions of the app in turns, with ${listed} companions on ${system}` }
     : { live: liveSteps, ...lag, nameOf: stepName, says: inWords, title: `The app with ${listed} companions on ${system}` };
 
-const folder = step => path.join(tmp, `with-${step}`);
-let windows, ran = { desk: null, zero: null, steps: [], untouched: null, rates: [], broke: 'it never started' };
+const folder = step => path.join(tmp, `with-${step}`), PICTURE = 'falling-snow.png';
+let windows, ran = { desk: null, zero: null, steps: [], motion: null, picture: null, rates: [], broke: 'it never started' };
 try {
   windows = await openHelper(tmp);
   const { width, height, scale, work } = await windows.screen();
   about.push(`A screen of ${width} x ${height} (scale ${scale})`, ...counts.filter(n => n <= 20).map(n => `The ${n}: ${mix(ids, n).join(', ')}`));
   for (const line of about) console.log(line);
   ran = await live({ ids, counts, windows, work, clock: { now: Date.now, sleep }, computer, compositor: compositorNow, tell: text => console.log(text),
+    ...(snows && { lent: lentOut(), picture: system === 'Windows' ? () => take(path.join(run.out, PICTURE)) ?? PICTURE : null }),
     startApp: ({ step, version, ...how }) => startApp({ program: version === 'before' ? earlier : program, folder: folder(step), ...how }) });
 } catch (e) { ran.broke = e.stack || String(e); } finally { await windows?.quit(); }
 

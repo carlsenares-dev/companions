@@ -6,6 +6,7 @@ import { nextSnow } from '../../engine/weather/showers.js';
 import { allDesigns, mix } from './live/cast.mjs';
 import { liveSnow, RUNS, TURNS } from './live/snow.mjs';
 import { judge, LIMITS, report } from './live/snowcost.mjs';
+import { lentOut } from './live/unattended.mjs';
 import { desktop } from './live-desktop.mjs';
 
 const about = (value, expected, by, what) => assert.ok(Math.abs(value - expected) <= by, `${what}: ${value}, not about ${expected}`);
@@ -15,12 +16,13 @@ const dryFrom = t => { while (nextSnow(t, t + 120 * MINUTE, OFTEN, 0) < t + 120 
 const DRY = dryFrom(NOON), SOON = nextSnow(NOON, NOON + 9999 * MINUTE, OFTEN, 0) - 8 * MINUTE;
 
 const EVERYBODY = ['bit', 'robot', 'byte', 'qubit', 'corner', 'slime', 'extra'];
-async function run({ wrong = [], system = 'macOS', begins = DRY } = {}) {
-  const made = desktop({ wrong: [].concat(wrong), system, begins }), said = [];
-  const ran = await liveSnow({ ids: EVERYBODY, windows: made.windows, work: made.screen.work, clock: made.clock, computer: () => 25, compositor: made.compositor, tell: text => said.push(text),
+async function run({ wrong = [], system = 'macOS', begins = DRY, lent = false } = {}) {
+  const made = desktop({ wrong: [].concat(wrong), system, begins }), said = [], pictures = [];
+  const picture = () => { pictures.push({ at: made.clock.now() - begins, flakes: made.flakes() }); return 'made-up.png'; };
+  const ran = await liveSnow({ ids: EVERYBODY, lent, picture, windows: made.windows, work: made.screen.work, clock: made.clock, computer: () => 25, compositor: made.compositor, tell: text => said.push(text),
     startApp: ({ step, ...how }) => made.startApp(step, how) });
   const judged = judge({ ...ran, system });
-  return { ran, judged, said, took: made.clock.now() - begins, text: report({ title: 'Made up', about: ['a made-up computer'], ...judged, broke: ran.broke, system }) };
+  return { ran, judged, said, pictures, switched: made.switched, took: made.clock.now() - begins, text: report({ title: 'Made up', about: ['a made-up computer'], ...judged, broke: ran.broke, system }) };
 }
 const whats = ({ judged }) => judged.findings.map(f => `${f.run}: ${f.what}`);
 
@@ -28,7 +30,10 @@ test('a good app: nothing found, every turn is what it should be, and all number
   for (const system of ['macOS', 'Windows']) {
     const ran = await run({ system }), { judged, text, took } = ran;
     assert.equal(ran.ran.broke, null);
-    assert.deepEqual([whats(ran), judged.notes], [[], []]);
+    assert.deepEqual([whats(ran), judged.notes, judged.unmeasured, ran.switched], [[], [], [], []]);
+    assert.equal(judged.facts.length, 2, judged.facts.join('\n'));
+    assert.equal(judged.facts[0], `${system} shows animations here, so the page makes all the flakes.`);
+    assert.match(judged.facts[1], new RegExp(`^The test touched the mouse before each turn\\. For ${system} the last input was up to \\d+\\.\\d min ago right before that, and up to 0\\.1 s right after it: the touch counts\\.$`));
     assert.ok(took > 60 * MINUTE && took < 80 * MINUTE, `${took / MINUTE} min`);
     assert.deepEqual(judged.runs.map(r => [r.run, r.count, r.turns.map(t => t.kind)]), Object.keys(RUNS).map(name => [name, 5, TURNS]));
     const [awake, resting] = judged.runs.map(r => r.turns);
@@ -69,7 +74,7 @@ test('what the weather must not do is found by counting, in both runs', { timeou
     ['snow wants the fast pace', /^the weather asked for 60 frames a second \d+ times$/, 4],
     ['snow stays when it is switched off', /^it was switched off, but there was still weather, (\d+) of the \1 times the log says so$/, 4],
     ['no snow stays', /^the snow should lie, but there was none, (\d+) of the \1 times the log says so$/, 4],
-    ['it never snows', /^it was switched on, but no flake was in the air, .* \(the app has none after 10 minutes without input, .* over 12 ms for a frame; here it worked 2\.3 ms\)$/, 4],
+    ['it never snows', /^it was switched on, but no flake was in the air, .* \(the app has none (after 10 minutes without input, on battery saver,|on battery saver) and when its page works over 12 ms for a frame; here it worked 2\.3 ms\)$/, 4],
   ]) {
     const ran = await run({ wrong }), found = ran.judged.findings.filter(f => what.test(f.what));
     assert.equal(ran.ran.broke, null, wrong);
@@ -116,15 +121,74 @@ test('what is so only once is told, and is no finding', async () => {
   // The second time it falls it takes what it takes without weather.
   const [, , , calm, falls] = turns, less = JSON.parse(JSON.stringify(falls));
   less.samples = calm.samples.map((s, i) => ({ ...s, compositor: less.samples[i].compositor }));
-  const judged = judge({ steps: [{ ...step, entries, turns: turns.with(4, less) }], untouched: null, rates: [], system: 'macOS' });
+  const judged = judge({ steps: [{ ...step, entries, turns: turns.with(4, less) }], motion: null, picture: null, rates: [], system: 'macOS' });
   assert.deepEqual(judged.findings, []);
   assert.equal(judged.notes.length, 1); assert.match(judged.notes[0], /^Awake, after \d min: the app's share of a core was 14\.0 % without weather and 24\.\d % while it falls, over a quarter more, but only this once\.$/);
 });
 
-test('without a hand at the mouse no flake falls on those at rest, and the report says why', { timeout: 120000 }, async () => {
-  const ran = await run({ wrong: 'the pointer can not be moved' });
-  assert.deepEqual(ran.judged.notes, ['Nobody could touch the mouse here (made up), so for the app nobody was at the computer all the time.']);
-  assert.ok(whats(ran).length && whats(ran).every(w => /^resting: (it was switched on, but no flake was in the air|the snow should lie, but )/.test(w)), whats(ran).join('\n'));
+const falling = ({ judged }) => judged.runs.flatMap(r => r.turns.filter(t => t.kind === 'falling').map(t => t.weather.flakes));
+
+test('where Windows shows no animations they are on while the app runs, on a machine that is lent out, and the report says so', { timeout: 120000 }, async () => {
+  const ran = await run({ wrong: 'the system shows no animations', system: 'Windows', lent: true });
+  assert.deepEqual(ran.switched, [[true, 'before it'], [false, 'after it']]);
+  assert.deepEqual([ran.ran.broke, whats(ran), ran.judged.unmeasured, falling(ran)], [null, [], [], [100, 100, 100, 100]]);
+  assert.match(ran.text, /^### Made up: nothing found$/m);
+  assert.match(ran.text, /^- Windows showed no animations here, and then the page is told that less motion is wanted and makes only 37 of 100 flakes\. They were switched on before the app started, so it made all of them, and off again at the end\.$/m);
+});
+
+test('they are never switched on a computer of somebody, on a Mac, or where Windows refuses it: then all the flakes are not measured', { timeout: 120000 }, async () => {
+  const off = 'the system shows no animations';
+  for (const [how, why] of [
+    [{ wrong: off, system: 'Windows', lent: false }, "this may be somebody's own computer, where the test changes no setting"],
+    [{ wrong: off, system: 'macOS', lent: true }, 'on a Mac the test only reads it'],
+    [{ wrong: [off, 'the animations can not be switched'], system: 'Windows', lent: true }, 'made up'],
+  ]) {
+    const ran = await run(how);
+    assert.deepEqual([ran.ran.broke, ran.switched, whats(ran), falling(ran)], [null, [], [], [37, 37, 37, 37]], why);
+    assert.match(ran.text, /^### Made up: nothing found, one thing not measured$/m);
+    assert.ok(ran.text.includes(`\n- ⚠️ Not measured: what all the flakes cost. ${how.system} shows no animations here, so the page is told that less motion is wanted and makes only 37 of 100 flakes, and they weren't switched on: ${why}.\n`), ran.text.slice(0, 900));
+  }
+});
+
+test('a machine is lent out only where GitHub says it is its own', () => {
+  assert.equal(lentOut({ CI: 'true', GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted' }), true);
+  assert.equal(lentOut({ CI: 'true', GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'self-hosted' }), false);
+  assert.equal(lentOut({ CI: 'true' }), false);
+  assert.equal(lentOut({}), false);
+});
+
+test('a touch of the mouse that does not count leaves falling snow not measured at rest, and is no finding; all the rest is measured', { timeout: 120000 }, async () => {
+  for (const [wrong, says] of [['the pointer can not be moved', 'the touch does not count (made up)'], ['a touch of the mouse does not count', 'the touch does not count']]) {
+    const ran = await run({ wrong, system: 'Windows' }), [awake, resting] = ran.judged.runs.map(r => r.turns);
+    assert.deepEqual([ran.ran.broke, whats(ran), falling(ran)], [null, [], [100, 100, 0, 0]]);
+    assert.deepEqual([awake, resting].map(turns => turns.map(t => Boolean(t.unmeasured))), [TURNS.map(() => false), TURNS.map(kind => kind === 'falling')]);
+    assert.match(ran.text, /^### Made up: nothing found, one thing not measured$/m);
+    assert.match(ran.text, /^- ⚠️ Not measured: what falling snow costs at rest, in 2 turns\. For Windows the last input was over 10 minutes ago there, and then the app makes no flakes\.$/m);
+    assert.match(ran.text, /^- The test touched the mouse before each turn\. For Windows the last input was up to 2\d\d\.\d min ago right before that, and up to 2\d\d\.\d min right after it: /m);
+    assert.ok(ran.text.includes(`right after it: ${says}.\n`), ran.text.slice(0, 900));
+    assert.match(ran.text, /^\| \*\*At rest\*\* \| No weather \| It falls, not measured \| It lies \| No weather \| It falls, not measured \| It lies \| No weather \|$/m);
+  }
+});
+
+test('an app that makes no flakes though the system has nothing against them is found, and awake the time without input is no reason', { timeout: 120000 }, async () => {
+  const none = await run({ wrong: 'it makes no flakes', system: 'Windows' });
+  assert.deepEqual([none.judged.findings.map(f => f.run), none.judged.unmeasured], [['awake', 'awake', 'resting', 'resting'], []]);
+  for (const { run: name, what } of none.judged.findings) assert.equal(/minutes without input/.test(what), name === 'resting', `${name}: ${what}`);
+  // Where the touch doesn't count either, that explains the turns at rest, and no others.
+  const both = await run({ wrong: ['it makes no flakes', 'a touch of the mouse does not count'], system: 'Windows' });
+  assert.deepEqual([both.judged.findings.map(f => f.run), both.judged.unmeasured.length], [['awake', 'awake'], 1]);
+  assert.match(both.text, /^### Made up: 2 findings, one thing not measured$/m);
+});
+
+test('one picture of the screen is taken while snow falls for the first time and before that counts, and none on a computer of somebody', { timeout: 120000 }, async () => {
+  const ran = await run({ system: 'Windows', lent: true }), [{ began, turns: [, first] }] = ran.ran.steps, started = began / 1e4 - 5000;
+  assert.deepEqual(ran.pictures.map(p => p.flakes), [100]);
+  const at = ran.pictures[0].at - started;
+  assert.ok(first.kind === 'falling' && at > first.touch.t + 30000 && at < first.samples[0].t - 20000, `at ${at}, the turn: ${first.touch.t} to ${first.samples[0].t}`);
+  assert.match(ran.text, /^- The whole screen in the first turn with falling snow, right before that counts: made-up\.png$/m);
+  const own = await run({ system: 'Windows' });
+  assert.deepEqual(own.pictures, []);
+  assert.doesNotMatch(own.text, /The whole screen/);
 });
 
 test('a shower that would come by itself is waited for, and is in no turn', { timeout: 120000 }, async () => {
@@ -151,6 +215,6 @@ test('an app that says nothing of its weather ends the run at once, and one that
   assert.deepEqual(whats(gone).map(w => w.replace(/^.*?: /, '')), ['the app is gone (signal SIGSEGV)', 'the app is gone (signal SIGSEGV)']);
 });
 
-test('the limits are those of the plan', () => {
+test('what snow may cost at most', () => {
   assert.deepEqual([LIMITS.falling, LIMITS.memory, LIMITS.pictures], [0.25, 1e7, 4]);
 });

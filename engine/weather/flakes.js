@@ -21,7 +21,7 @@ export function createFlakes(kind, S, W, H) {
 export function startFlakes(flakes, wind, whole) {
   const { n, H, state, y } = flakes;
   for (let i = 0; i < n; i++) if (state[i] === OUT) { begin(flakes, i); y[i] = Math.random() * H - (whole ? 0 : H); }
-  Object.assign(flakes, { on: n > 0, wind, fadeAt: Infinity });
+  Object.assign(flakes, { on: n > 0, wind: wind * flakes.kind.flakes.blown, fadeAt: Infinity });
 }
 function begin(flakes, i) {
   const { kind: { flakes: { speed } }, S, W, speed: speeds, swing, state, dots } = flakes, [least, most] = speed.pace;

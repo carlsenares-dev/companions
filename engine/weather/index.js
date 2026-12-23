@@ -21,7 +21,7 @@ const numberOf = ({ design: { id } }) => { let n = 0; for (let i = 0; i < id.len
 
 export function createWeather({ cast, idle, saving, wallNow, report }) {
   const kind = SNOW_WEATHER, { steps, clearing, without, noticing: notices, flakes: { after, fades } } = kind;
-  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), calmer = { ...kind, flakes: { ...kind.flakes, ...kind.calmer } };
   const clumps = createClumps(kind);
   let chosen = { kind: 'off', often: 'sometimes', started: 0 }, changed = false;
   let field = null, flakes = null, left = false;           // left: switched off, whether any snow still lies
@@ -58,9 +58,11 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
       if (!on()) { field = flakes = null; left = false; endClumps(clumps); return; }   // (nothing there to clear away)
       field = createField(kind, env.S, env.W, env.H, wall);
-      flakes = createFlakes(kind, env.S, env.W, env.H);
+      flakes = null;
       endClumps(clumps);
     }
+    const flaky = calm?.matches ? calmer : kind;
+    if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
     if (gap) { endFlakes(flakes); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     look();
     // The lying snow, now and then: what it does in a frame nobody could see.
@@ -68,7 +70,7 @@ export function createWeather({ cast, idle, saving, wallNow, report }) {
     if (gap || late < 0 || late >= (shower || !on() ? steps.falling : steps.lying)) {
       if (on()) advance(field, wall, chosen.often, chosen.started); else left = clear(field, wall);
     }
-    const still = idleIsHeld() || calm?.matches, lumps = sync(field, world, now, gap);
+    const still = idleIsHeld(), lumps = sync(field, world, now, gap);
     if (still || !on()) endClumps(clumps);
     else {
       if (anyClumps(clumps)) for (const lump of stepClumps(clumps, field.S, field.H, dt)) land(field, lump);

@@ -1346,6 +1346,19 @@ Each turn begins with a touch of the mouse and the settings window open for a mo
 counts from 75 s later on, for three minutes; "it lies" begins when the last flake is gone. How often is set to Rarely, and
 the snow is switched on when no shower would come by itself before it has fallen and lain.
 
+Two settings of the system decide how many flakes there are, so the report says what they were:
+- whether the system shows animations. Where it doesn't, the page is told that less motion is wanted and makes about a third
+  of the flakes. As all of them are to be measured, the run switches the animations on before the app starts and off
+  again at the end, without writing it to the profile: only on Windows, and only on a machine GitHub lends out
+  (`lentOut()` in `tests/live/unattended.mjs`), never on somebody's own computer. Where they stay off, the report and its
+  title say that what all the flakes cost is **not measured**;
+- how long ago the last input was, right before and right after the test touches the mouse. If the touch doesn't count,
+  it is over ten minutes at rest, and the app makes no flakes: then the falling turns there are **not measured**, which is
+  no finding. Awake it doesn't matter, as `awake` reports no idle time.
+
+On such a Windows machine there is also one picture of the whole screen in the artifact (`falling-snow.png`), from the first
+turn with falling snow. It is taken before that counts, as taking it is work for the computer.
+
 The table is the one above with a column for each turn. Falling and lying have the difference to the turn without weather
 before them and to the one after them in brackets. The load is that of the middle one of the three minutes, and only
 processes that are there in every turn count. More rows say what the weather did, from the log (`measure`): how many frames came
