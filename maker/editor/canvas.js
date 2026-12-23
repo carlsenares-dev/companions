@@ -2,9 +2,10 @@
 // doesn't know what a tool does or what a drawing belongs to, so the same grid can show any of a companion's drawings.
 //
 //   const grid = createGrid(parent, { describe, on })
-//   grid.show({ key, art, colors, fixed, tools, label, ready })   the drawing. key: another one is another drawing, fixed: its
-//                                   size can't change, tools: false when nothing can be drawn on it, label: its name,
-//                                   ready: [[column, row, color]] that lie on it, whatever is colored under them
+//   grid.show({ key, art, colors, fixed, tools, label, ready, before })   the drawing. key: another one is another drawing, fixed:
+//                                   its size can't change, tools: false when nothing can be drawn on it, label: its name,
+//                                   ready: [[column, row, color]] that lie on it, whatever is colored under them,
+//                                   before: the rows of another one as large, seen faintly wherever this one has nothing
 //   grid.hold(squares, color)       these are shown over it until show() is called: a stroke that isn't kept yet
 //   grid.pen({ color, tip, mirror })  what a press would do, shown under the pointer (color null: it empties; tip 0: nothing)
 //   grid.select(box)                a frame around a box, or none (null)
@@ -52,6 +53,7 @@ const LEAST = 6, MOST = 64;                                    // CSS pixels a s
 const LINES = 8;                                               // ... from which on there are lines between them
 const LONG_PRESS = 450, STILL = 8;                             // ms a finger rests on a square, and how far it may move
 const LINE = 'rgba(122, 136, 152, .32)';                       // seen on every color, light or dark
+const FAINT = 0.3;                                             // how much is seen of what is there only to go by
 const REACH = { mouse: 6, touch: 14 }, HAT = { mouse: 5, touch: 12 }, DOT = 8;   // CSS pixels around an edge, the hat's line and a dot that belong to them
 const BESIDE = 0.3, POINT = 0.5;                               // ... but never more of a square than that, around the ends of a line and the corners of a frame a little more
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -128,11 +130,12 @@ export function createGrid(parent, { describe = () => '', on = {} } = {}) {
 
   // ---------- the squares ----------
   function square(c, r, color) {
-    const i = r * width + c, lies = ready.get(i), key = lies ? `${color} ${lies}` : color, x = c * k, y = r * k, thin = sq >= LINES ? Math.max(1, Math.round((devicePixelRatio || 1) / 2)) : 0;
+    const i = r * width + c, lies = ready.get(i), faint = color ? null : drawing.colors[drawing.before?.[r]?.[c]] ?? null, key = lies || faint ? `${color} ${lies} ${faint}` : color, x = c * k, y = r * k, thin = sq >= LINES ? Math.max(1, Math.round((devicePixelRatio || 1) / 2)) : 0;
     if (shown[i] === key) return;
     shown[i] = key;
     pen.clearRect(x, y, k, k);
     if (color) { pen.fillStyle = color; pen.fillRect(x, y, k, k); }
+    if (faint) { pen.globalAlpha = FAINT; pen.fillStyle = faint; pen.fillRect(x, y, k, k); pen.globalAlpha = 1; }
     if (thin) {
       pen.fillStyle = LINE;
       if (c) pen.fillRect(x, y, thin, k);

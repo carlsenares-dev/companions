@@ -752,7 +752,8 @@ test('opening one whose animations would look or play otherwise says which, and 
   const other = changed(text, (s, file) => {
     const { plays, body } = file.design, of = id => plays.find(play => play.id === id), look = id => (of(id).view === 'side' ? body.side : body).variants[of(id).steps[0][0]];
     of(walk.id).stride += 1;                                   // plays otherwise
-    look(sleep.id).art[0] = look(attack.id).art[0].replace(/./, '.');
+    const [mine, its] = [look(sleep.id).art, look(attack.id).art], row = mine.findIndex((one, i) => one !== its[i]);
+    mine[row] = its[row];                                      // looks otherwise (the first rows can be empty in both)
     of(attack.id).label = 'Another name';                      // that is nothing anybody sees
     plays.push({ ...of(idle.id), id: only, label: 'Only here', steps: of(idle.id).steps.map(([name, ms]) => [name.replace(idle.id, only), ms]) });
     for (const [name] of of(idle.id).steps) body.variants[name.replace(idle.id, only)] = body.variants[name];

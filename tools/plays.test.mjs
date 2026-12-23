@@ -110,6 +110,34 @@ test('each moment shows its pictures in their order, at their own size, and ends
   }
 });
 
+test('one that is to begin at another picture does that once, for as long as that shows; an attack doesn\'t', async () => {
+  for (const c of CASES) {
+    const { stage, me } = scene(birdOf(c)), { steps, times } = me.design.plays[0], looks = steps.map(([look]) => look), round = c.back ? [...looks, looks[1]] : looks;
+    const first = c.as === 'attack' ? 0 : 2, count = [];
+    me.playFrom = 2;
+    await whole(stage, me, c.as, () => { if (me.pose.variant) { if (me.seen.at(-2) !== undefined && count.length === me.seen.filter(Boolean).length) count[count.length - 1]++; else count.push(1); } });
+    const seen = me.seen.filter(Boolean);
+    seen.forEach((look, i) => assert.equal(look, round[(first + i) % round.length], `${nameOf(c)}: picture ${i}`));
+    if (c.as === 'idle') assert.equal(seen.length, times * round.length - first, `${nameOf(c)}: the rest of its rounds`);
+    if (c.as !== 'attack') assert.ok(seen.length > 2 && Math.abs(count[0] - count[1]) <= 2, `${nameOf(c)}: as long as the next, ${count}`);
+    // The next one begins with the first again.
+    me.seen.length = 0;
+    await stage.play(400);
+    stage.run(me, c.as === 'walk' ? g => travelTo({ ledge: stage.ledge('w'), dx: 30 * stage.s, rest: 'stand' }, g, 'walk') : MOMENTS[c.as](me, stage));
+    await stage.play(30000, () => { watch(me)(); return !me.busy; });
+    assert.equal(me.seen.find(Boolean), looks[0], `${nameOf(c)}: the next time`);
+    assert.deepEqual([crooked(me), stage.errors], [[], []], nameOf(c));
+    stage.done();
+  }
+  // In the air it goes by the clock.
+  const { stage, me } = scene(bird('floats', [{ as: 'fly', view: 'side', size: [8, 7], ms: [100, 300, 100] }])), looks = me.design.plays[0].steps.map(([look]) => look), trips = [];
+  const trip = async () => { const seen = []; for (const end = stage.now() + 450; stage.now() < end;) { seen.push(looks.indexOf(me.pose.fly(0, 'side'))); await stage.play(1000 / 60); } trips.push(seen.filter((look, i) => look !== seen[i - 1])); };
+  me.playFrom = 1;
+  for (let i = 0; i < 2; i++) await flying(me, trip);
+  assert.deepEqual(trips, [[1, 2, 0], [0, 1, 2]]);
+  stage.done();
+});
+
 test('cut off at any frame, its look is off and it has its own size at once', async () => {
   for (const c of CASES) {
     const fps = c.as === 'sleep' ? 15 : 30, design = birdOf(c), first = scene(design, { fps }), frames = await whole(first.stage, first.me, c.as);

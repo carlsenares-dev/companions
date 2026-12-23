@@ -111,8 +111,9 @@ const ENGINES = {
   WebKit: process.platform === 'darwin' && (async (script, page, timeout) => {
     viewer ??= run('swiftc', [join(here, 'tools/webkit/page.swift'), '-o', join(work, 'page')], { timeout: LIMIT });
     await viewer;
-    return (await run(join(work, 'page'), [page, join(here, script)], { timeout })
-      .catch(error => { throw error.killed ? new Error('no result from the page in time') : error; })).stdout;
+    const { stdout: result, stderr } = await run(join(work, 'page'), [page, join(here, script)], { timeout })
+      .catch(error => { throw error.killed ? new Error(`no result from the page in time\n${error.stderr ?? ''}`.trim()) : error; });
+    return { result, told: stderr.split('\n').filter(Boolean) };
   }),
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
@@ -123,8 +124,8 @@ const ENGINES = {
     const closed = new Promise(done => child.on('close', done));
     let timer;
     try {
-      return await Promise.race([result,
-        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]);
+      return { told: [], result: await Promise.race([result,
+        new Promise((_, fail) => { child.on('error', fail); timer = setTimeout(() => fail(new Error('no result from the page in time')), timeout); })]) };
     } finally { clearTimeout(timer); child.kill(); await closed; }
   }),
 };
@@ -133,9 +134,9 @@ if (!engines.length) { console.error(`No engine called ${values.engine}: ${Objec
 async function check(engine, name) {
   const title = `${engine}: ${name}`;
   try {
-    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], results = JSON.parse(await ENGINES[engine](file, origin + page, long));
+    const { file, checks, page = PAGE, long = LIMIT } = SCRIPTS[name], { result, told } = await ENGINES[engine](file, origin + page, long), results = JSON.parse(result);
     if (results.length !== checks) results.push({ what: 'all of its checks ran', saw: `${results.length} of ${checks} (check-menu.mjs has the number)`, ok: false });
-    return { title, ran: true, ok: results.every(r => r.ok), lines: results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`) };
+    return { title, ran: true, ok: results.every(r => r.ok), lines: [...results.map(({ what, saw, ok }) => `${ok ? 'ok  ' : 'FAIL'} ${what}: ${saw}`), ...told.map(line => `     ${line}`)] };
   } catch (error) {
     return { title, ran: true, ok: false, lines: [`FAIL ${error.stderr || error.message}`] };
   }

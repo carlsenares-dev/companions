@@ -118,6 +118,60 @@ const PARTS = {
     view.close();
   },
 
+  // One animation that somebody made, over and over: three previews at once, each through the check that ships.
+  async loop() {
+    const [{ checkDesign }, { layPlays }, { standingFigure }, { begin }] = await Promise.all(['/maker/stage-check.shipped.js', '/engine/lay-plays.js', '/engine/standing.js', '/maker/beginnings.js'].map(path => import(path)));
+    const MY = 'my-000000000001', having = (design, as, view, way, change = play => play) => {
+      const figure = standingFigure(design, view), { design: laid, left } = layPlays(design, [change({ ...begin(way, figure, { design, view, as }), id: MY, name: 'Mine' })], { colors: figure.colors, follows: figure.follows });
+      if (left.length) throw new Error(`not laid in: ${left[0].why}`);
+      return laid;
+    };
+    // The same with another first picture: every change is a square of it that is gone.
+    const without = n => play => { let at = -1; return { ...play, pictures: play.pictures.map((picture, i) => (i ? picture : { ...picture, art: picture.art.map(row => row.replace(/[^.]/g, ch => (++at === n ? '.' : ch))) })) }; };
+    const { bit, krampus } = designs, asked = { hop: [bit, 'idle', 'front', 'hop'], walk: [krampus, 'walk', 'side', 'step'], bug: [bit, 'attack', 'side', 'still'] };
+    const all = await Promise.all(Object.entries(asked).map(async ([what, how]) => {
+      const view = open(SIZES[0], checkDesign);
+      view.stage.tour(false);
+      return { what, how, view, answer: await view.stage.loop(MY, { design: view.stage.show(having(...how)) }) };
+    }));
+    for (const one of all) Object.assign(one, { looks: new Set(), xs: [], bugs: new Set(), out: 0 });
+    for (const end = performance.now() + 9000; performance.now() < end; await pause(20)) for (const one of all) {
+      const me = one.view.me(), b = me?.bbox;
+      if (!b) continue;
+      one.looks.add(me.pose.variant ?? 'none'); one.xs.push(me.x); one.out = Math.max(one.out, -b.l, -b.t, b.r - SIZES[0][0], b.b - SIZES[0][1]);
+      for (const thing of one.view.win().things ?? []) if (thing.kind === 'pest') one.bugs.add(thing);
+    }
+    for (const { what, answer, looks, xs, bugs, out, view, how } of all) {
+      const wide = Math.round(Math.max(...xs) - Math.min(...xs)), pictures = [...looks].filter(look => look.startsWith(MY)).length, seen = { ...answer, pictures, wide, bugs: bugs.size, out: Math.round(out), said: brief(view.said.slice(0, 6)) };
+      check(`a ${what} over and over`, answer.played && pictures === new Set(having(...how).plays[0].steps.map(([look]) => look)).size && out <= 0 && (what === 'walk' ? wide > 100 : wide === 0) && (what === 'bug' ? bugs.size > 1 : !bugs.size), seen);
+    }
+    // A change after another: it goes on, and nobody asks again.
+    const { view, how } = all[0], { stage, said } = view;
+    said.length = 0;
+    const times = [];
+    for (let i = 0; i < 5; i++) {
+      await pause(300);
+      const t0 = performance.now(), old = view.me(), there = await view.shown(stage.show(having(...how, without(i)))), drawn = performance.now() - t0;
+      const goes = await until(() => view.me() !== old && view.me()?.pose.variant?.startsWith(MY), 3000);
+      times.push(`${there ? Math.round(drawn) : 'never'}/${goes ? Math.round(performance.now() - t0) : 'never'}`);
+    }
+    check('it goes on with each of five changes', !times.join().includes('never') && !said.some(s => s.type === 'looping'), { ms: times.join(' '), said: brief(said) });
+    // One that changes its last picture, and says so: that one is there in the first frame of the new design, and nothing else before.
+    const picture = having(...how).plays[0].steps.length - 1, less = n => play => { let at = -1; return { ...play, pictures: play.pictures.map((one, i) => (i === picture ? { ...one, art: one.art.map(row => row.replace(/[^.]/g, ch => (++at < 8 * n ? '.' : ch))) } : one)) }; };
+    const firsts = [], wants = [];
+    for (let i = 1; i <= 5; i++) {
+      await pause(230);
+      const old = view.me(), looks = [], next = having(...how, less(i));
+      stage.loop(MY, { design: stage.show(next), picture });
+      for (const end = performance.now() + 3000; looks.length < 3 && performance.now() < end; await new Promise(done => view.win().requestAnimationFrame(done))) if (view.me() && view.me() !== old) looks.push(view.me().pose.variant ?? 'none');
+      firsts.push(...new Set(looks)); wants.push(next.plays[0].steps[picture][0]);
+    }
+    check('each of five changes of its last picture is seen at once', firsts.join() === wants.join(), { firsts: firsts.join(' '), wants: wants.join(' ') });
+    stage.show(bit);
+    check('a design without it ends it', await until(() => view.last('looping')) && view.last('looping').key === null && view.last('looping').reason === 'gone', { said: brief(said) });
+    for (const one of all) one.view.close();
+  },
+
   async fail() {
     const view = open(SIZES[0], async design => { if (design?.refuse === 'here') throw Object.assign(new Error('no'), { code: 'here' }); return { design, notes: [] }; });
     const { stage, said } = view, name = () => view.me()?.design.name;
