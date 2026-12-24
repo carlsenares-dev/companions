@@ -39,7 +39,9 @@ export async function checkDesign(design) {
   const own = Object.keys(design.skins ?? {}).filter(isMadeId), bare = { ...design };
   if (own.length) bare.skins = Object.fromEntries(Object.entries(design.skins).filter(([key]) => !own.includes(key)));
   if (own.length && !ours.skins && !Object.keys(bare.skins).length) delete bare.skins;
-  if (plain(ours) !== plain(without(bare))) refuse('changed', `This is not ${id} as it comes with the app.`);
+  // (The drawing there is of a block is made from its sizes and its colors, so those have to be right before it's asked for.)
+  const isSame = ours.body.kind !== 'block' || ['shapes', 'colors'].every(part => plain(ours[part]) === plain(design[part]));
+  if (!isSame || plain(ours) !== plain(without(bare))) refuse('changed', `This is not ${id} as it comes with the app.`);
   return withOwn(ours, design, own.map(key => [key, design.skins[key]]));
 }
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);

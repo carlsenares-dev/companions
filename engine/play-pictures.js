@@ -19,7 +19,7 @@ import { headOf } from './rig.js';
 export { LIMB_LETTERS, PICTURE_LETTERS, isPicture } from './plays-here.js';
 
 // ---------- which ones play ----------
-const looksOf = ({ body }, { view }) => (view === 'side' ? body.side?.variants : body.variants) || {};
+const looksOf = (design, { view }) => { const { body } = asDrawing(design); return (view === 'side' ? body.side?.variants : body.variants) || {}; };
 // A skin that a person made of another one counts as that one too ("from").
 const rests = ({ look, design }, { notIn }) => !!notIn && [look.key, design.skins?.[look.key]?.from].some(key => notIn.includes(key));
 
