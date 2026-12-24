@@ -9,10 +9,6 @@
 // Answers come late, or never. What the list asks for counts until the page is left; what is asked for one app counts until
 // another one is picked, or none (`one` below). A "Use it" that was pressed goes on whatever happens to the page (addMade in made.js).
 // The names, ids and icons of the apps are nowhere but in this page, and gone with it.
-//
-// Known limits, all seen at once and over with the next click: a window that is closed while a dropped app is still looked up (over
-// 0.7 s) stays open once and speaks of changes that aren't saved; "make a skin" pressed meanwhile is forgotten when the app's page
-// comes; an icon that couldn't be read once says "No icon" until the page is opened again.
 import { language } from '../engine/i18n.js';
 import { t } from './strings.js';
 import { h } from './dom.js';

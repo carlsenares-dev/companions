@@ -34,8 +34,7 @@
 //               "unsure"   it would follow, but too little of the paint finds its place: plain colors
 //               "plain"    plain colors, because the person wants them there. For all steps of an idle animation when it's
 //                          wanted for one, and for a painted one that the engine shows plain because of such a one
-//                          (Opened again, one that would be unsure anyway is unsure, unless one of its group is painted: the
-//                          file has the same for both.)
+//                          (Opened again, one that would be unsure anyway is unsure: the file has the same for both.)
 //   group       the keys shown quickly one after the other with it, and its own. They are judged together
 // Plain colors: each letter has the color chosen for it, else the paint most of its squares in front have.
 //
@@ -501,11 +500,9 @@ export function openColoring(design, { skin, from, id, name } = {}) {
     const bareLimbs = firsts.filter(key => key !== 'front' && !has(key)), looks = plainLooks(new Map(VIEWS.map(view => [view, { ink: isPlain(view) ? null : state.grids.get(view) ?? followers.get(view) }])), state);
     for (const key of bareLimbs) state.grids.set(key, looks(key));
     if (bareLimbs.some(key => isPainted(state.grids.get(key)))) followers = settle();
-    // One kept plain that would have paint now was wanted so, and so was one with a grid beside it that is seen only together
-    // with it: an unsure one would have a grid there, too (workOut). Of the others nobody knows, and they show the same. For a
+    // One kept plain that would have paint now was wanted so. Of the others nobody knows, and they show the same. For a
     // step of an idle animation it's all of them.
-    const isBeside = key => it.about.get(key).mates.some(one => one !== key && has(one) && inkOf(one));
-    for (const key of it.today.keys()) if (isPlain(key) && (firsts.includes(key) || followers.get(key) || isBeside(key))) for (const one of it.about.get(key).together) state.plain.add(one);
+    for (const key of it.today.keys()) if (isPlain(key) && (firsts.includes(key) || followers.get(key))) for (const one of it.about.get(key).together) state.plain.add(one);
     const isRenamed = key => mine.some(one => !Object.hasOwn(skin.drawings, one) && same(drawings[key], { on: it.today.get(one), ink: inkOf(one) }));
     return { state, lost: fit.stayed?.lost ?? hadPaint.filter(key => (it.today.has(key) ? !inkOf(key) : !isRenamed(key))), another: false };
   }
