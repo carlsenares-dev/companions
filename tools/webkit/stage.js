@@ -223,9 +223,9 @@ const PARTS = {
       await pause(500);
       before = view.frame(); hang();
     }
-    check('lost a third time, it says so', await until(() => said.some(s => s.type === 'failed'), 9000) && view.last('failed').code === 'stuck' && view.last('failed').design === n && view.last('failed').empty, { said: brief(said) });
     const next = stage.show(mine('Second'));
-    check('... and the next design is shown', await view.shown(next, 9000) && view.me().design.name === 'Second', { said: brief(said) });
+    check('a third time, with a new design on its way: that one comes, and none is called wrong', await until(() => view.frame() !== before, 16000) && await view.shown(next, 9000) && view.me().design.name === 'Second'
+      && !said.some(s => s.type === 'failed'), { after: Math.round(performance.now() - t0), said: brief(said) });
     view.close();
   },
 

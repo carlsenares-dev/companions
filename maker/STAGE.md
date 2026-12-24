@@ -26,7 +26,7 @@ The element's size is the frame's (340 x 220, 340 x 200 and 320 x 130 are tested
 | Answer | When |
 |---|---|
 | `onRefused({ design, code, text, notes })` | the check didn't let the design through |
-| `onFailed({ design, code, key, text, empty })` | `error`: it threw, in the move `key` when it was in one. `stuck`: the frame stopped answering. The last good design is back, or the stage is `empty` |
+| `onFailed({ design, code, key, text, empty })` | `error`: it threw, in the move `key` when it was in one. The last good design is back, or the stage is `empty` |
 | `onState({ state, ... })` | `loading`; `shown` with `design`, `notes`, `still` (a picture, because it's too big for the frame), `size` (CSS pixels to one of its own), `keys` and `noRoom` (the moves that need more height); `playing` with `key`; `looping` with `key`, the id of the animation that goes on over and over now, or `null` and the `reason` it's over; `picture` with `look`, the look of the picture of it that is on now (`my-...-2`), or `null` while none is; `empty` |
 
 `design` is the number `show()` returned. Answers about an older design than the newest are left out, but for one: a frame that had to be loaded again begins with the last good design, and its first `shown` names that.
@@ -73,7 +73,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 | `skin` | it rests in the skin that is worn. Put on while it plays, that skin only holds it: it stands there, and goes on in another |
 | `room` | the frame is too small for it |
 | `unseen` | a flight whose own way hardly ever, or never, shows the view the pictures are for (a bee is seen from the side) |
-| `failed` | it threw or hung. It's named once by `onFailed`, with its id as the `key`, the last good design is back, and this design's isn't played again, whoever asks |
+| `failed` | it threw. It's named once by `onFailed`, with its id as the `key`, the last good design is back, and this design's isn't played again, whoever asks |
 | `paused`, `empty` | closed, or its frame was loaded again; there is no design |
 
 - Which picture is on is said with `picture`, each time it's another one and only then, so at most once a frame: between two rounds, in a turn and once it's over that is `null`. A newer design says nothing when it goes on with the picture that was on. Two pictures that are the same have one look.
@@ -119,7 +119,7 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 
 The frame runs only our own code and takes only checked data: a design is JSON text, checked on both ends. Its page has a policy of its own that lets it load from its own address and nowhere else, so it can't reach the app's either. `stage-lock.js` is a second lock. Tauri defines some of its functions so that no script can take them away; those stay, and calling them fails.
 
-A design that throws is named and the last good one comes back once. A frame that says nothing for three seconds is loaded again, at most twice for the same design. A design that never ends its loop also stops the page around the frame, because both share a thread. Only the check can keep such a design out.
+A design that throws is named and the last good one comes back once. A design that never ends its loop also stops the page around the frame, because both share a thread. Only the check can keep such a design out. So a frame that says nothing while the page around it goes on says nothing about the design either: the computer is busy, or was asleep. After three seconds (ten while it loads) it is loaded again and goes on with its design and animation, each time with twice as long to answer, up to eight times.
 
 A known limit: a load of one of the app's own files that never ends (a move, or the design of a companion that comes with the app) holds up the designs after it. What somebody draws is only data and waits for nothing. While it is covered, a change of what it wears is still worked out and drawn once, unseen, and a design whose check was already running is refused at once.
 

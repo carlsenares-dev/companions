@@ -44,7 +44,7 @@ function open(t, check = async design => { if (design.refuse) throw Object.assig
     seen(on) { look([{ isIntersecting: on }]); },
     // A preview that has drawn a first design, and one whose frame then stopped answering.
     async first() { await box.say('ready'); const n = stage.show({ name: 'First' }); await box.pass(200); await box.say('shown', { design: n }); return n; },
-    async lost() { const before = frame(); for (let i = 0; i < 100 && frame() === before; i++) await box.pass(100); assert.notEqual(frame(), before, 'loaded again'); } };
+    async lost() { const before = frame(); for (let i = 0; i < 300 && frame() === before; i++) await box.pass(100); assert.notEqual(frame(), before, 'loaded again'); } };
   return box;
 }
 
@@ -62,6 +62,43 @@ test('loaded again while a newer design waits: the last good one is there first'
   stage.show({ name: 'Third' });
   await say('ready'); await say('shown', { design: 1 }); await pass(200);
   assert.deepEqual(designs(), ['First', 'Third']);
+});
+
+// A computer that is busy, or was asleep: no drawing can be what keeps a frame silent, since both share a thread with this page.
+test('a frame that says nothing right after a new design: both are there again, and nobody calls it wrong', async t => {
+  const { stage, said, designs, first, lost, say, pass } = open(t);
+  await first();
+  stage.show({ name: 'Second' }); await pass(200);
+  said.length = 0;
+  for (let time = 1; time <= 5; time++) {
+    await lost();
+    await say('ready'); await say('shown', { design: 1 }); await pass(200);
+    assert.deepEqual(designs(), ['First', 'Second'], `time ${time}`);
+  }
+  await say('shown', { design: 2 });
+  assert.deepEqual(said.filter(one => !/^(loading|shown)/.test(one)), []);
+  assert.equal(said.at(-1), 'shown 2');
+});
+
+test('... one that takes minutes to load gets them, and the drawing waits for it', async t => {
+  const { stage, frames, said, designs, say, pass } = open(t);
+  stage.show({ name: 'First' });
+  await pass(200_000);
+  assert.ok(frames.length > 2 && frames.length < 8, `${frames.length} frames`);
+  assert.deepEqual(said.filter(one => one !== 'loading'), []);
+  await say('ready'); await pass(200);
+  assert.deepEqual(designs(), ['First']);
+});
+
+test('... each has more time than the one before, up to a bound, and one that lived for a while begins anew', async t => {
+  const { frames, first, say, pass } = open(t);
+  await first();
+  const silent = async () => { const before = frames.length; let ms = 0; while (frames.length === before && ms < 100_000) { await pass(500); ms += 500; } await say('ready'); await say('shown', { design: 1 }); return ms; };
+  const times = [];
+  for (let i = 0; i < 6; i++) times.push(await silent());
+  assert.ok(times[0] <= 4500 && times.every((ms, i) => !i || ms >= times[i - 1] - 1000) && times.at(-1) > 20_000 && times.at(-1) < 30_000, times.join());
+  for (let i = 0; i < 70; i++) { await pass(1000); await say('beat'); }
+  assert.ok(await silent() <= 4500);
 });
 
 test('... also when the frame asks to be loaded again before a new design has its answer', async t => {
@@ -431,22 +468,19 @@ test('... a frame that is loaded again on another screen goes on with it, before
   assert.deepEqual(loops(), []);
 });
 
-test('... one that hangs is named once with its id, and isn\'t tried again by itself', async t => {
-  const { stage, said, first, say, pass, ask, loops, goes, lost, how, having } = looping(t);
+test('... in a frame that says nothing any more it isn\'t to blame: the next one goes on with it', async t => {
+  const { stage, said, first, say, pass, ask, loops, goes, lost, having } = looping(t);
   await first();
   stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
   ask(MY, 2); await pass(50); await goes(MY);
   said.length = 0;
   await lost();
-  assert.deepEqual(said.filter(one => !one.startsWith('loading')), ['looping 2', 'stuck 2']);
   await say('ready'); await say('shown', { design: 2 }); await pass(400);
-  assert.deepEqual([loops(), said.filter(one => one.startsWith('stuck'))], [[], ['stuck 2']], 'the design is back, without it');
-  // The same while its first picture is still awaited: whoever waits hears that it failed.
-  how.length = 0;
+  assert.deepEqual([loops(), said.filter(one => !one.startsWith('loading'))], [['1 2'], ['shown 2']]);
+  // The same while its first picture is still awaited.
   ask(MY, 2); await pass(50); await lost();
-  assert.deepEqual(how, ['failed']);
   await say('ready'); await say('shown', { design: 2 }); await pass(200);
-  assert.deepEqual(loops(), []);
+  assert.deepEqual(loops(), ['1 2']);
 });
 
 test('... what a frame says of it that can\'t be is taken for nothing, and closed there is no more of it', async t => {
