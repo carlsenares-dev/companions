@@ -44,7 +44,7 @@ const CLINK = ['#FFF4BF', '#FFFFFF'];
 
 // The pile on `ledge` at x: it heaps up from the ground (p.grown, 0 to 1), glinting now and then.
 function pileProp(me, ledge, x) {
-  const q = ledge.geom(), p = { kind: 'hoard', owner: me, ledge, dx: x - q.x1, x, y: q.y, s: me.s, grown: 0, nextGlint: 0 };
+  const q = ledge.geom(), p = { kind: 'hoard', redraw: 'still', owner: me, ledge, dx: x - q.x1, x, y: q.y, s: me.s, grown: 0, nextGlint: 0 };
   p.draw = now => {
     const rows = Math.round(HEAP * p.grown);
     if (rows <= 0) return;

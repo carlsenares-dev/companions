@@ -90,7 +90,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     eventsLate: false,                       // the events of a change come after its answer
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
-    stayed: false, closing: null, tickets: 0, shows: 0,
+    stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -234,10 +234,15 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     },
     async settings_sent({ ticket, stay }) {
       if (app.closing === null && !stay && ticket === app.tickets) app.stayed = false;
-      if (app.closing !== ticket) return;
+      if (app.closing !== ticket) return null;
       app.closing = null;
-      if (stay && !app.stayed) { app.stayed = true; return; }
+      if (stay && !app.stayed) {
+        const held = app.quits ? 'quit' : 'closing';
+        Object.assign(app, { stayed: true, quits: false });
+        return held;
+      }
       await gone();
+      return null;
     },
   };
   // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
@@ -268,12 +273,13 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     if (wait) await win.until('!!window.__companions', 'the menu is there');
     return win;
   };
-  // The window is asked to close. Resolves to whether it went: true, or false when its page kept it. (limit: how long its page has for an answer, in ms.
-  // The app gives it three seconds.)
-  app.closeSettings = async () => {
+  // The window is asked to close, or with `quits` the app to quit. Resolves to whether it went: true, or false when its page kept it.
+  // (limit: how long its page has for an answer, in ms. The app gives it three seconds.)
+  app.closeSettings = async ({ quits = false } = {}) => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
-    app.windows.settings.send({ type: 'closing', ticket });
-    const limit = sleep(app.limit ?? 1000).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
+    app.quits = quits;
+    app.windows.settings.send({ type: 'closing', ticket, wait: quits ? 1500 : 700 });
+    const limit = sleep(app.limit ?? (quits ? 2000 : 1000)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);
     limit.catch(() => {});

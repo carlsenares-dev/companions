@@ -3,6 +3,8 @@
 
 // What a check throws when what it needs doesn't come about on this computer: that says nothing about the app.
 export class NotTested extends Error {}
+// How long after the app held Quit another one counts as a second, and not as the same (a second in panel.rs, and until the log has it).
+export const QUIT_AGAIN_AFTER = 1300;
 
 // clock: { now(), sleep(ms) }; running(): the app that runs now (app.mjs startApp()); answered(at): told the place in
 // the log of each answer that `ask` got.
@@ -65,16 +67,29 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
       if (now() > end) throw new Error(`the settings window shows ${title}, not ${skin.name}`);
     }
   }
-  // Quits, and waits until the app has ended as it should.
+  // Whether the app held a Quit, in the log after `from`: something isn't saved, and the settings window says what (panel.rs).
+  const isHeld = from => Boolean(running().log.find(e => e.kind === 'panel' && e.says_first && e.held === 'quit', from));
+  // Quits, and waits until the app has ended as it should. One that is held is asked for once more. Returns what there is to say
+  // about that, or nothing.
   async function quit() {
     const app = running();
     if (app.exit) throw new Error(`it was gone already (${app.exit.why})`);
+    const from = app.log.read();
+    let again = false;
     app.command({ do: 'quit' });
-    for (const end = now() + 15000; !app.exit && now() < end;) await sleep(50);
+    for (const end = now() + 15000; !app.exit && now() < end;) {
+      await sleep(50);
+      app.log.read();
+      if (again || app.exit || !isHeld(from)) continue;
+      again = true;
+      await sleep(QUIT_AGAIN_AFTER);
+      app.command({ do: 'quit' });
+    }
     app.log.read();
     if (!app.exit) throw new Error('it still ran 15 s after Quit');
     if (app.exit.code !== 0) throw new Error(`it ended with ${app.exit.why}`);
     if (!app.log.last('quit')) throw new Error('its log has no "quit" line');
+    return again ? "Quit was held, since something wasn't saved, and asked for a second time" : '';
   }
-  return { until, ask, openSettings, closeSettings, byHand, dropSkin, quit };
+  return { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit };
 }

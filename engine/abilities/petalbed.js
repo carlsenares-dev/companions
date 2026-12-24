@@ -65,7 +65,7 @@ function bedProp(me, ledge, colors) {
   const q = ledge.geom(), s = me.s, [light, dark] = colors, { wide, deep } = sizeOf(me);
   const k = deep / FRONT.length, back2 = Math.round(BACK.length * k), lift = Math.round(4 * k);
   const front = { P: light, L: blendHex(light, '#FFFFFF', 0.5), D: blendHex(light, dark, 0.75) }, back = { B: mixHex(dark, 0.88), b: dark };
-  const bed = { kind: 'petalbed', owner: me, ledge, dx: me.x - q.x1, x: me.x, y: q.y, grown: 0 };
+  const bed = { kind: 'petalbed', redraw: 'still', owner: me, ledge, dx: me.x - q.x1, x: me.x, y: q.y, grown: 0 };
   const up = () => Math.round(STALK * Math.min(1, bed.grown * 3)), open = () => clamp(bed.grown * 1.4 - 0.4, 0, 1);
   const draw = (cells, now) => blit(cells.map(([c, r, t]) => [c, r - up(), t]), Math.round(bed.x - s / 2), Math.round(bed.y), s, now, null);
   bed.draw = now => {

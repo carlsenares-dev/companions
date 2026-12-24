@@ -16,7 +16,7 @@ const eggs = new WeakMap();
 // The egg around its middle, resting on the ground: the jelly behind it, the rim and a glint in front,
 // squashed a little by its own weight.
 function eggProp(me) {
-  const egg = { kind: 'egg', owner: me, r: 0, flat: 0 };
+  const egg = { kind: 'egg', redraw: 'still', owner: me, r: 0, flat: 0 };
   const paint = front => {
     if (egg.r < 1 || me.alpha <= 0) return;
     const ctx = env.ctx, s = me.s, rx = egg.r * (1 + egg.flat), ry = egg.r * (1 - egg.flat), n = Math.ceil(rx) + 1, a0 = ctx.globalAlpha;

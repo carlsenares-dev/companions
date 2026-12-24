@@ -8,7 +8,8 @@
 //   world                     what that overlay's page was told is on its screen
 //   where                     where each companion is (app/whereabouts.js), in page pixels; the name and the
 //                             looks of one somebody made
-//   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`
+//   panel                     the settings window: which one it is (`window`), its page (`cast`), `closed`, or that it stays open
+//                             to say what isn't saved (`says_first`), and what that `held`: "closing" or "quit"
 //   made                      a made companion's file was `saved` or `deleted`, or how many were `loaded`
 //   save_as                   "Save as a file": the system's window is asked for (`proposed`: the name for the file), and what
 //                             came of it (`done`, or `code` and `error`)
@@ -19,6 +20,7 @@
 //   accept                    that overlay's window begins to take clicks, or lets them through again (`accepting`)
 //   pointer, capture, click   a press came to that overlay's page (`type: "down"`, `hit`: on somebody), who was taken
 //                             hold of (`companion`, `active`), and who was clicked
+//   stall                     the app keeps what somebody makes again (`over`), after a command that stopped it
 //   command                   a test's command was done (src-tauri/src/test_commands.rs), and what came of it:
 //   go, show_me, shown, settings_did. What came of a Show me is there twice: from the app, with its number (`ticket`),
 //   and from the page that played it, with the companion and the `key`

@@ -121,7 +121,8 @@ export function measuring({ startApp, windows, work, clock, computer = () => nul
       await sleep(times.settle);
       await doing(step, { sample, time, log });
       await sleep(2.5 * SECOND);   // (what the page noted last is in the log then)
-      await quit().catch(e => step.problems.push({ t: time(), what: `quitting: ${e.message}` }));
+      const held = await quit().catch(e => e.message);
+      if (held) step.problems.push({ t: time(), what: `quitting: ${held}` });
     } catch (e) {
       log.read();
       if (!app.exit) throw e;

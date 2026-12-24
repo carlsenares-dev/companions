@@ -31,7 +31,7 @@ const EYES = { front: [[1, 3], [3, 3]], side: [[3, 2]] };   // an eye open (awak
 // one, 2 the near or right one). Drawn in front of everyone while it's there; done() takes it away.
 export function headsOf(me) {
   const st = [0, 1, 2].map(() => ({ open: 0, tongue: false, shut: false, awake: false, sniff: false }));
-  const prop = { kind: 'heads', owner: me, alpha: 1, st, drawFront(now) {
+  const prop = { kind: 'heads', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, st, drawFront(now) {
     const where = layout(me);
     if (!where || me.alpha < 0.5 || me.sink > 0) return;
     const view = me.view === 'side' ? 'side' : 'front', ctx = env.ctx, s = me.s;

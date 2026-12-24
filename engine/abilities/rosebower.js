@@ -31,7 +31,7 @@ function along(side, t) {
 // its roses `bloom` 0..1 open, faded by `fade` (browning, and alpha).
 function bowerProp(me) {
   const roses = petalsOf(me);
-  const prop = { kind: 'bower', owner: me, alpha: 1, grow: 0, bloom: 0, fade: 0 };
+  const prop = { kind: 'bower', redraw: 'still', owner: me, alpha: 1, grow: 0, bloom: 0, fade: 0 };
   prop.draw = () => {
     const ctx = env.ctx, s = me.s;
     const dot = (p, col) => { ctx.fillStyle = prop.fade ? blendHex(col, '#9A7A50', prop.fade) : col; ctx.fillRect(Math.round(me.x + (p.x - 0.5) * s), Math.round(me.y + (p.y - 1) * s), s, s); };

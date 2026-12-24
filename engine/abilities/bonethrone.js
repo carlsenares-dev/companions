@@ -80,7 +80,7 @@ function throneProp(me, x, y) {
     if (t.up >= 1 && Math.random() < 0.3 * t.flames) {
       const bx = pick(BRAZIERS);
       fx.emit({ kind: 'square', x: t.x + bx * s, y: t.y + (BOWL - 4 * t.flames) * s, vx: rand(-2, 2) * s, vy: -rand(5, 10) * s, life: rand(250, 450), size: rand(0.3, 0.5),
-        color: pick(fire.slice(0, 3)), shrink: true, fade: 1 });
+        color: pick(fire.slice(0, 3)), shrink: true, fade: 1, redraw: 'drift' });
     }
   } };
   props.add(t);

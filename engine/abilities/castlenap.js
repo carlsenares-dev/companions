@@ -15,7 +15,7 @@ const RING = [[1, 0], [0, 1], [2, 1], [1, 2]];
 // A bubble up from the tower, out at the top and on.
 function bubble(me) {
   const color = me.look.color('@s', 0, 0, clockNow()), s = me.s;
-  fx.emit({ kind: 'sprite', art: RING.map(([c, r]) => [c, r, color]), x: me.x - 5 * s, y: me.y - 9 * s, vx: 2.2 * s, vy: -7 * s, life: rand(1600, 2100), scale: Math.max(1, Math.round(s * 0.8)), wobble: true });
+  fx.emit({ kind: 'sprite', art: RING.map(([c, r]) => [c, r, color]), x: me.x - 5 * s, y: me.y - 9 * s, vx: 2.2 * s, vy: -7 * s, life: rand(1600, 2100), scale: Math.max(1, Math.round(s * 0.8)), wobble: true, redraw: 'drift' });
 }
 
 export default {

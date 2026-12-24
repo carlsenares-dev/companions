@@ -80,7 +80,7 @@ function lidPx(paper) {
 const LEAN = 1.45;               // how upright the lid stands (radians up from the ground)
 function boxProp(me, dir) {
   const paper = Math.floor(rand(0, PAPERS.length)), front = boxPx(paper), lid = lidPx(paper);
-  const box = { kind: 'giftBox', owner: me, x: me.x, y: me.y, alpha: 1 };
+  const box = { kind: 'giftBox', redraw: 'still', owner: me, x: me.x, y: me.y, alpha: 1 };
   box.drawFront = now => {
     const s = me.s;
     blit(front, box.x - s / 2, box.y, s, now, null);

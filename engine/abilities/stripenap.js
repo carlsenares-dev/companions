@@ -53,7 +53,7 @@ export default {
       }
       // Three stripes, cuddled up, and they dim.
       me.pose.variant = 'nap';
-      const nap = { kind: 'stripeNap', owner: me, level: 0 };
+      const nap = { kind: 'stripeNap', redraw: () => me.sleeping && 'calm', owner: me, level: 0 };
       naps.set(me, nap);
       props.add(nap);
       me.tint = c => (props.has(nap) ? dim(c, nap.level) : c);

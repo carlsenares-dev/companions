@@ -22,7 +22,7 @@ import { animate, tick } from './core.js';
 import { seenBox, setShape, snapShape, standHere } from './companion.js';
 import { registerAbilities } from './abilities.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf } from './play-pictures.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
 import { bringPlayer } from './plays-here.js';
 import { buildCompanion } from './rig.js';
 export { playNow, playOf, roomOf } from './play-pictures.js';
@@ -33,12 +33,14 @@ const COMES = 650;          // how long a bug takes to come up to it, ms
 
 // ---------- a picture on, and off again ----------
 const shown = new WeakMap();                                   // companion -> { look, shape } as the last picture set them
-function show(me, play, i) {
+// next: when the one after it comes, on the runtime's clock, where that's known (runtime/steps.js asks).
+function show(me, play, i, next = Infinity) {
   const [look] = play.steps[i], shape = shapeIn(me.look.design || me.design, play, i);
   me.pose.variant = look;
   me.shape = shape;
   me.target = { ...shape, view: play.view, face: me.target.face };
   shown.set(me, { look, shape });
+  me.nextPicture = next;
 }
 // How far into its first round it begins, ms.
 function beginsAt(me, play) {
@@ -52,6 +54,7 @@ function takeOff(me) {
   const on = shown.get(me);
   if (!on) return;
   shown.delete(me);
+  me.nextPicture = Infinity;
   if (me.pose.variant === on.look) me.pose.variant = null;
   if (me.shape !== on.shape) return;
   setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
@@ -79,7 +82,7 @@ async function run(g, play, ms, each, from = 0) {
   const me = g.me, start = clockNow();
   try {
     for (let t = 0; t < ms && plays(me, play); t = (clockNow() - start) / (g.tempo ?? 1)) {
-      show(me, play, pictureAt(play, from + t));
+      show(me, play, pictureAt(play, from + t), start + (t + untilNext(play, from + t)) * (g.tempo ?? 1));
       each?.(t);
       await tick(g);
     }
@@ -141,7 +144,7 @@ export function sleepIn(play) {
     },
     sleeping(me, now) {
       if (!plays(me, play)) { takeOff(me); return; }
-      show(me, play, pictureAt(play, from + (now - start)));
+      show(me, play, pictureAt(play, from + (now - start)), now + untilNext(play, from + (now - start)));
       me.pose.breath = false;                                  // (it would take the corners off the picture)
     },
     // Above the top of what is drawn.

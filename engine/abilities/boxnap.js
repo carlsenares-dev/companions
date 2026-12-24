@@ -44,7 +44,7 @@ function sizedFor(me) {
 
 function boxProp(me, ledge, x) {
   const { h, lift, front, back } = sizedFor(me);
-  const q = ledge.geom(), box = { kind: 'box', owner: me, ledge, dx: x - q.x1, x, y: q.y, s: me.s, open: 0, tail: false, lift };
+  const q = ledge.geom(), box = { kind: 'box', redraw: 'still', owner: me, ledge, dx: x - q.x1, x, y: q.y, s: me.s, open: 0, tail: false, lift };
   const shown = px => px.filter(([, r]) => r >= -h + Math.round((1 - box.open) * h));
   box.draw = now => blit(shown(back), box.x, box.y, box.s, now, null);
   box.drawFront = now => {

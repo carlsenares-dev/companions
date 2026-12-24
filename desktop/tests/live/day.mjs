@@ -270,7 +270,8 @@ export async function liveDay({ day, startApp, windows, clock, computer = () => 
       const { processes } = samples.at(-1);
       tell(`after ${minutes()} min: ${processes.length} processes with ${Math.round(processes.reduce((sum, p) => sum + p.memory, 0) / 1e6)} MB`);
     }
-    try { await quit(); } catch (e) { problems.push({ t: time(), what: `quitting: ${e.message}` }); }
+    const held = await quit().catch(e => e.message);
+    if (held) problems.push({ t: time(), what: `quitting: ${held}` });
   } catch (e) {
     log.read();
     if (app.exit || e instanceof Gone) problems.push({ t: time(), what: e.message });

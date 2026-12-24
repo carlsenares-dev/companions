@@ -314,7 +314,7 @@ function isSettingUnderWay() {
   for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
   return keys.length > 0 || startBusy;
 }
-// The window is about to close (closing.js): everything changed here reaches the app first. Drawings are sent right
+// The window is about to close, or the app to quit (closing.js): everything changed here reaches the app first. Drawings are sent right
 // away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
@@ -357,7 +357,7 @@ onEvent = event => {
     } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') say('paused', pausedNotice(event.on));
-    else if (event.type === 'closing') closing.close(event.ticket).catch(report);
+    else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
     else if (event.type === 'show') showOne(event.id);
     else if (event.type === 'reveal') reveal(event.part);

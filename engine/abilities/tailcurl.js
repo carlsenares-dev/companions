@@ -42,7 +42,7 @@ export default {
       me.nextEmber = now + rand(700, 1500);
       const tip = curl.tip || [curl.art[0].length / 2, curl.art.length / 2], at = curledPoint(me, tip), s = me.s;
       fx.emit({ kind: 'square', x: at.x + rand(-1, 1) * s, y: at.y, vx: rand(-2, 2) * s, vy: -rand(4, 7) * s,
-        life: rand(700, 1100), size: rand(0.7, 1), color: pick(FIRE.slice(0, 3)), shrink: true, fade: 1 });
+        life: rand(700, 1100), size: rand(0.7, 1), color: pick(FIRE.slice(0, 3)), shrink: true, fade: 1, redraw: 'drift' });
     },
     zeds: me => ({ x: me.x + 2 * me.s, y: (me.bbox ? me.bbox.t : me.y - 12 * me.s) + 2 * me.s }),
     async wakeUp(g) {

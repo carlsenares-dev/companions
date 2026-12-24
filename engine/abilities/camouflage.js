@@ -83,6 +83,7 @@ function blending(me, state, own) {
   };
   // Its skin's own sparkles and shines would give it away.
   Object.defineProperty(look, 'fx', { get: () => (k(clockNow()) > 0.5 ? null : own.fx) });
+  Object.defineProperty(look, 'moves', { get: () => { const done = k(clockNow()); return done > 0 && (done < 1 || !color); } });
   return look;
 }
 
