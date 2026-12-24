@@ -2,7 +2,7 @@
 // beside the grid at once, and whatever they change in one of its pictures, it hops that way. It stands in an element or a
 // ShadowRoot, is made once and keeps itself up to date.
 //
-//   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, on, others, as, name, id, floats,
+//   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, later, on, others, as, name, id, floats,
 //                                           check, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
 //   editor.now()              { out, name }, with everything that is on the grid. out: null as long as there is none to keep
 //   editor.using(), editor.kept(value), editor.focus(), editor.destroy()      as in editor.js. While a step wasn't told yet,

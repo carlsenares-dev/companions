@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cleanDesign } from '../engine/design-check.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
+import { colorOf } from '../engine/pixels.js';
+import { buildCompanion } from '../engine/rig.js';
+import { lookFor } from '../engine/skins.js';
 import { createSkinWork } from '../maker/editor/skin-work.js';
 
 const load = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
@@ -290,14 +293,61 @@ test('with more than 64 colors there is no skin, and one step back there is', ()
   assert.equal(one.work.workedOut().problem, null);
 });
 
-test('Clawd: “A part” colors him or his eyes, and there is nothing else', () => {
-  const one = open('clawd'), eye = one.find({ part: 'eye' }), body = one.find({ part: 'body' });
-  assert.deepEqual([one.work.isDrawn, one.work.views, one.work.poses, one.work.picture().axis], [false, ['front'], [], false]);
-  one.work.choose(BLUE); one.press(body); one.work.choose(LIME); one.press(eye);
-  assert.deepEqual([one.colorAt(body), one.colorAt(eye), one.result().colors], [BLUE, LIME, { body: BLUE, eye: LIME }]);
-  one.work.tool('eraser'); one.work.workedOut(); one.press(body);
-  assert.deepEqual(one.result().colors, { eye: LIME });
+// ---------- Clawd, whose body is a block (engine/block.js) ----------
+// The colors on the grid, and what the companion itself shows as it stands with that skin on: rows of colors, null where nothing is.
+const grid = one => one.work.picture().colors.map(row => [...row].map(color => color?.toLowerCase() ?? null));
+function shown(one, view) {
+  const its = one.work.dressed(one.work.workedOut()), look = lookFor(its, ID), design = look.design ?? its, [bw, bh, leg] = design.shapes[view === 'side' ? 'side' : 'normal'], top = new Map();
+  assert.equal(design.body.kind, 'block');
+  for (const { px } of buildCompanion(design, { view, bw, bh, leg, face: 1, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', pace: 0 }, 0).layers) for (const [c, r, tag, ink] of px) top.set(`${c},${r}`, [c, r, colorOf(tag, c, r, 0, look, ink).toLowerCase()]);
+  const all = [...top.values()], left = Math.min(...all.map(([c]) => c)), high = Math.min(...all.map(([, r]) => r)), rows = Array.from({ length: 5 }, () => Array(Math.max(...all.map(([c]) => c)) - left + 1).fill(null));
+  for (const [c, r, color] of all) rows[r - high][c - left] = color;
+  return rows;
+}
+
+test('Clawd: “A part” colors him with his arms and legs in one step, or his eyes, and gives them their own color again', () => {
+  const one = open('clawd'), eye = one.find({ part: 'eye' }), body = one.find({ key: 'front' }), arm = one.find({ part: 'arms' }), leg = one.find({ part: 'legs' }), was = one.all();
+  assert.deepEqual([one.work.views, one.work.poses, one.work.state().mirror], [['front', 'side'], [], true]);
+  assert.deepEqual([body, arm, leg, eye].map(square => one.work.aim(square).length), [54, 4, 4, 2]);
+  one.work.choose(BLUE); one.press(body);
+  assert.deepEqual([one.kept.length, grid(one).flat().filter(color => color === BLUE).length, one.result().colors], [1, 54, { arms: BLUE, legs: BLUE, body: BLUE }]);
+  one.work.choose(LIME); one.press(eye);
+  assert.deepEqual([one.colorAt(eye), one.result().colors], [LIME, { arms: BLUE, legs: BLUE, eye: LIME, body: BLUE }]);
+  // (On an arm the eraser means the arms, as the pencil does.)
+  one.work.tool('eraser'); one.press(arm);
+  assert.deepEqual(one.result().colors, { legs: BLUE, eye: LIME, body: BLUE });
+  assert.equal(one.work.aim(body).length, 54);
+  one.press(body);
+  assert.deepEqual([one.result().colors, one.colorAt(leg), one.work.aim(body)], [{ eye: LIME }, '#d77757', null], 'and then nothing is left to take away there');
+  one.press(eye);
+  assert.deepEqual([one.all(), one.work.workedOut().problem], [was, 'unchanged']);
+});
+
+test('Clawd: the pencil colors single squares, both halves at once, and an arm all of it', () => {
+  const one = open('clawd');
+  one.work.tool('pencil'); one.work.choose(RED); one.press([4, 2]);
+  assert.deepEqual(grid(one).flatMap((row, r) => row.flatMap((color, c) => (color === RED ? [[c, r]] : []))), [[4, 2], [11, 2]]);
+  assert.deepEqual(one.result().drawings.front.ink, ['............', '............', '..A......A..', '............']);
+  one.work.mirror(); one.work.choose(LIME); one.press([2, 0]);
+  assert.deepEqual(one.result().drawings.front.ink[0], 'B...........');
+  one.work.choose(BLUE); one.press(one.find({ part: 'arms' }));
+  assert.deepEqual([one.result().colors, one.colorAt([3, 1])], [{ arms: BLUE }, '#d77757']);
   keeps(load('clawd'), one.result());
+});
+
+test('Clawd: the grid shows what he shows, from both sides, also begun from Gold, and what is kept shows the same', () => {
+  for (const from of [undefined, 'gold', 'rainbow']) {
+    const one = open('clawd', { from }), colorAll = work => { work.tool('pencil'); work.choose(RED); };
+    colorAll(one.work); one.press([4, 0], [5, 0], [5, 1]); one.work.choose(BLUE); one.press([6, 3]); one.press(one.find({ part: 'legs' }));
+    one.work.look('side'); one.work.choose(LIME); one.press([4, 3]);
+    const again = open('clawd', { skin: keeps(load('clawd'), one.result()) });
+    for (const view of ['front', 'side']) {
+      one.work.look(view); again.work.look(view); one.work.workedOut();
+      assert.deepEqual(grid(one), shown(one, view), `${from} ${view}`);
+      assert.ok(new Set(grid(one).flat()).size > 4, `${from} ${view}: it's painted`);
+      assert.deepEqual([grid(again), again.result()], [grid(one), one.result()], `${from} ${view}, opened again`);
+    }
+  }
 });
 
 test('for the preview it has this skin and its own ones, and the check of designs lets it through', () => {

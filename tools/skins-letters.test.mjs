@@ -159,13 +159,20 @@ test('a hat that is cut or copied and pasted somewhere else is that hat: it has 
 
 test('a hat in two colors is cut, something else gets a new color, and the hat is pasted: it is in the skin’s colors, but for one that something else has the letter of', () => {
   const GREEN = '#2e8b57', LILAC = '#b388ff', NEW = '#102030', box = [0, 0, 2, 1];
-  const napping = now => { const work = createPlayWork({ ...playToOpen(now, designOf(now)), name: 'Nap', id: playId(1), as: 'sleep' }); work.begin('still'); work.choose(NEW); work.press([4, 4]); return keepPlay(now, work.result().out).source; };
+  // (tries: so many other colors are tried in that animation first, and undone.)
+  const napping = (now, tries = 0) => {
+    const work = createPlayWork({ ...playToOpen(now, designOf(now)), name: 'Nap', id: playId(1), as: 'sleep' });
+    work.begin('still');
+    for (let i = 0; i < tries; i++) { work.choose(`#4050${(16 + i).toString(16)}`); work.press([4, 4]); work.undo(); }
+    work.choose(NEW); work.press([4, 4]);
+    return keepPlay(now, work.result().out).source;
+  };
   // (With ready legs an animation begins with a color that had no letter in the drawing.)
   const added = frozen(begun(small(ROWS.slice(0, 6), { legs: { how: 'added', style: 'block', cols: [1, 5], width: 2, length: 2, color: '#a14b2f' } })));
   for (const source of [old, named, added]) for (const button of [[], [[5, 5]]]) {
     const drawn = paint(paint(source, 'front', [...TOP, ...button], PINK), 'front', TOP.map(([c]) => [c, 1]), GREEN), skin = colored(drawn, it => { it.choose(drawn.front.art[0][0], GOLD); it.choose(drawn.front.art[1][0], LILAC); });
     const hat = frozen(addSkin(drawn, skin)), piece = frozen(pieceOf(hat, 'front', box)), gone = frozen(emptied(hat, 'front', box));
-    const between = { nothing: gone, painted: paint(gone, 'front', [[7, 5]], NEW), 'an animation': napping(gone), ...(button.length && { 'the button in another color': changeColor(gone, hat.front.art[0][0], NEW) }) };
+    const between = { nothing: gone, painted: paint(gone, 'front', [[7, 5]], NEW), 'an animation': napping(gone), 'an animation, after many other colors': napping(gone, PAINT_LETTERS.length), ...(button.length && { 'the button in another color': changeColor(gone, hat.front.art[0][0], NEW) }) };
     for (const [what, bare] of Object.entries(between)) {
       assert.ok(what === 'nothing' || Object.values(bare.colors).includes(NEW), what);
       const its = seen(laid(bare, 'front', piece, piece.at), skin.id), lost = what === 'the button in another color';

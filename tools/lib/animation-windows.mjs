@@ -68,7 +68,8 @@ export function moduleTest(file, name, options, run) {
 }
 
 // ---------- moments ----------
-export const BIT = 'bit', JELLY = 'jellyfish';                 // one that walks, and one that flies
+// One that walks, and one that flies. (ANIMATION_OF=clawd, or the third argument of a script: another one that walks. He is a block the engine draws by itself.)
+export const BIT = process.env.ANIMATION_OF || process.argv[4] || 'bit', JELLY = 'jellyfish';
 export const PICKED = ['walk', 'fly', 'sleep', 'attack'];      // the moments with one animation each
 export const MOMENTS = [...PICKED, 'idle'];
 // A companion that has that moment.

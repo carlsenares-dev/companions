@@ -29,8 +29,8 @@
 //   - What is gone and then painted again is something new, also in the same color and place: a hat that is erased and painted anew, or filled
 //     red and then pink again, eyes that are drawn one square further. A skin's color for it waits, and has to be chosen again. (Not with Undo,
 //     nor when it was cut or copied and is pasted: thingsIn. Unless something else has its very color by then, or its letter: the rest of that
-//     same color, changed meanwhile, or something new when no letter was left that no skin speaks of, or when the skin came later, from another
-//     window or from the deleted ones.)
+//     same color, changed meanwhile, or something new, also another color of the same piece, when no letter was left that no skin speaks of, or
+//     when the skin came later, from another window or from the deleted ones.)
 //   - So is a color that was changed in the editor of an animation (keepPlay): what a skin says of the one it was waits.
 //   - A file written by hand can have two colors that are the very same (no step here leaves two such in the drawing). What a skin says of one
 //     of them can be on the other then, where the build step has only the color to go by (letterOf and body.main in plans/free.js).

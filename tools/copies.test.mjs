@@ -56,7 +56,7 @@ const blinks = (design, view) => unalike(shown(design, view), shown(design, view
 
 // ---------- all of ours ----------
 const copies = ours.map(design => { const before = JSON.stringify(design), got = copyOf(design); assert.equal(JSON.stringify(design), before, `${design.id} was changed`); return { id: design.id, was: design, got, ...(got && build(got.source, { name: design.name })) }; });
-const offered = copies.filter(({ got }) => got), drawn = offered.filter(({ was }) => mainOf(was, 'front'));
+const offered = copies.filter(({ got }) => got), drawn = offered.filter(({ was }) => was.body.kind === 'art');
 
 test('most of ours can be copied, and most copies are exact', t => {
   const exact = drawn.filter(({ was, design }) => Object.values(compared(was, design)).every(([wrong]) => !wrong));

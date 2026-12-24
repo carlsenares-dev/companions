@@ -224,7 +224,7 @@ const PARTS = {
       before = view.frame(); hang();
     }
     const next = stage.show(mine('Second'));
-    check('a third time, with a new design on its way: that one comes, and none is called wrong', await until(() => view.frame() !== before, 16000) && await view.shown(next, 9000) && view.me().design.name === 'Second'
+    check('a third time, with a new design on its way: that one comes, and none is called wrong', await until(() => view.frame() !== before && view.me()?.design.name === 'Second', 25000) && await view.shown(next)
       && !said.some(s => s.type === 'failed'), { after: Math.round(performance.now() - t0), said: brief(said) });
     view.close();
   },

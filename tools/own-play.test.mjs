@@ -124,8 +124,11 @@ test('why each rests, in one list and in the order they were given, and nothing 
   const { design: laid, left } = layOwn(design, [...files, few, odd]);
   assert.deepEqual(left, [{ id: TWO, why: 'kind' }, { id: THREE, why: 'redrawn' }, { id: madeId(5), why: 'room' }, { id: madeId(6), why: 'empty' }, { id: madeId(7), why: 'size' }]);
   assert.deepEqual(laid, layOwn(design, [files[0], files[3]]).design);
-  const clawd = read('clawd');
-  assert.deepEqual(layOwn(clawd, [files[0]]), { design: clawd, left: [{ id: ONE, why: 'size' }] });
+  // Clawd, whose body is a block, has them as everybody has. One that was made on another companion is none of his.
+  const clawd = frozen(read('clawd')), his = still(clawd, 1);
+  assert.deepEqual(layOwn(clawd, [files[0]]), { design: clawd, left: [{ id: ONE, why: 'redrawn' }] });
+  const got = layOwn(clawd, [his, renamed(still(clawd, 2), { as: 'fly', times: undefined })]);
+  assert.deepEqual([got.left, got.design.plays.map(({ id }) => id), got.design.body.kind], [[{ id: TWO, why: 'kind' }], [ONE], 'block']);
 });
 
 // ---------- which of them, and in which order ----------
