@@ -20,7 +20,7 @@ globalThis.document = Object.assign(new EventTarget(), { activeElement: null, hi
   createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) });
 globalThis.CSS = { escape: String };
 const { createDrawingMenu } = await import('../ui/drawing.js'), { createUndo } = await import('../ui/undo.js'), { STRINGS } = await import('../ui/strings.js');
-const { designs } = await import('./lib/live.mjs'), { lookFor } = await import('../engine/skins.js'), { colorsOf } = await import('../ui/swatches.js');
+const { copyOf } = await import('../maker/copy.js'), { designs } = await import('./lib/live.mjs'), { lookFor } = await import('../engine/skins.js'), { colorsOf } = await import('../ui/swatches.js');
 const tick = () => new Promise(done => setImmediate(done));
 Object.assign(globalThis, { requestAnimationFrame: does => setTimeout(does), cancelAnimationFrame: clearTimeout });
 const painted = () => new Promise(done => setTimeout(done, 30));   // (what the page says is seen before it's at it)
@@ -350,6 +350,15 @@ test('a copy of one of ours opens with its name; left without a change nothing i
   const [kept, ...others] = m.did().filter(what => what.startsWith('keep'));
   assert.match(kept, /^keep my-[a-z0-9]{12} B$/);
   assert.deepEqual(others, []);
+});
+
+test('a copy begins with a name for each of its colors, as every drawing does, and the next one with others', async t => {
+  const m = start(t, { ...OURS, copy: { ...COPY, of: copyOf } }), opens = async () => { m.menu.openCopy('clawd', 'made:copy'); await painted(); return m.given().source; };
+  Object.assign(m.worn.clawd.design, { id: 'clawd' });         // (its copy was drawn by hand, and is known by that)
+  const one = await opens(), other = await opens();
+  assert.ok(Object.keys(one.colors).length);
+  assert.deepEqual([one, other].map(({ names = {} }) => Object.keys(names).toSorted()), [one, other].map(({ colors }) => Object.keys(colors).toSorted()));
+  assert.ok(Object.keys(one.names).every(ch => one.names[ch] !== other.names[ch]));
 });
 
 test('no button for one that can’t be copied, one somebody made, or without a host that copies', t => {

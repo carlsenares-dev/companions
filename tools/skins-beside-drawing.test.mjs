@@ -8,17 +8,19 @@ import assert from 'node:assert/strict';
 import { isTooLong, markOf, MAX_FILE, readDraft, readKept, writeDraft } from '../engine/made-file.js';
 import { openColoring } from '../maker/coloring.js';
 import { build } from '../maker/plans/free.js';
-import { addSkin, changeColor, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { addSkin, changeColor, keepPlay, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS } from '../ui/strings.js';
-import { drawing, marked } from './lib/drawn-sources.mjs';
-import { A, C, COLORS, D, designOf, ID, inLetters, listed, NAME, put, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { drawing, marked, once } from './lib/drawn-sources.mjs';
+import { A, B, C, COLORS, D, designOf, ID, inLetters, listed, NAME, put, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { filler, skinId } from './lib/made-skins.mjs';
 import { quietly, refusal, world } from './lib/skin-hosts.mjs';
+import { seenIn } from './lib/skins-outside.mjs';
 
 mock.timers.enable({ apis: ['setTimeout'] });                  // (nothing is tried again by itself)
 const [ONE, TWO, THREE, FOUR] = [1, 2, 3, 4].map(skinId), PLAIN = small(), START = withTinted(PLAIN, [ONE, 11], [TWO, 22]), PINK = '#ff5fa2', GOLD = '#ffe08a', TEAL = '#1fa3a0';
-const drawn = n => paint(START, 'front', Array.from({ length: n }, (_, i) => [i, 0]), PINK);   // (as an editor has it: with the skins from when it was opened)
+// (As an editor has it: with the skins from when it was opened.)
+const drawn = once(n => paint(START, 'front', Array.from({ length: n }, (_, i) => [i, 0]), PINK));
 const same = (window, source) => window.drafts.use(ID, { source, design: designOf(source), name: NAME });
 const picture = ({ skins, ...rest }) => rest;
 const uses = async (window, id, n, more) => { if (!window.skins.list(ID).skins.some(one => one.id === id)) throw new Error('it isn’t there'); await window.skins.open(ID, { skin: id }); return window.skins.use(ID, id, { skin: tinted(PLAIN, n, id, more), name: `Skin ${n}` }); };
@@ -287,19 +289,19 @@ each('it stops between the companion and its draft, and nothing was changed: the
 // ---------- a letter that has gone to something else ----------
 // The belly got the color of the body, and what came then has the belly's letter; a skin has a color for the belly.
 const TOP = [[0, 0], [1, 0], [2, 0]], without = mergeColors(PLAIN, C, A), PLAY = flat('sleep', [without.front.art.map((row, r) => (r ? row : C.repeat(3) + row.slice(3)))]);
-const TAKEN = { 'a new color': paint(without, 'front', TOP, PINK), 'an animation': { ...without, colors: { ...without.colors, [C]: PINK }, plays: [PLAY], follows: { [C]: C, [A]: A }, picks: { sleep: PLAY.id } } };
+const TAKEN = { 'a new color': paint(without, 'front', TOP, PINK), 'an animation': keepPlay(without, { play: PLAY, colors: { ...without.colors, [C]: PINK }, follows: { [A]: A } }).source };
 const golden = id => tinted(PLAIN, 44, id, { name: 'Belly', does: it => it.choose(C, GOLD) });
-const inColors = ({ colors, front, plays = [] }) => [front.art, ...plays.flatMap(({ pictures }) => pictures.map(({ art }) => art))].map(art => art.map(row => [...row].map(ch => colors[ch] ?? '.')));
+// (All that is seen of a companion in that skin, in its pictures too.)
+const colorsIn = (source, id) => new Set(Object.values(seenIn(designOf(source), id)).flatMap(rows => (Array.isArray(rows) ? rows.join(' ').split(' ') : [])));
 for (const [what, source] of Object.entries(TAKEN)) {
-  each(`a skin is made while ${what} takes one of its letters in the open drawing: the drawing looks as it was drawn, and the skin is as it was colored`, async (w, window) => {
+  each(`a skin is made while ${what} takes one of its letters in the open drawing: the drawing is as it was drawn, the skin is as it was colored, and its color waits`, async (w, window) => {
     await window.drafts.open(ID);
     const { id } = await window.skins.open(ID);
     assert.equal((await window.skins.use(ID, id, { skin: golden(id), name: 'Belly' })).became, 'kept');
     assert.equal((await same(window, source)).became, 'kept');
-    const { source: kept, design } = readKept(w.made().get(ID), { source: true }), [skin] = kept.skins;
-    assert.deepEqual(inColors(kept), inColors(source));
-    assert.deepEqual([kept.picks, Object.keys(kept.follows ?? {}).length, design.plays?.length], [source.picks, Object.keys(source.follows ?? {}).length, source.plays?.length]);
-    assert.deepEqual([skin.colors[C], Object.hasOwn(kept.colors, C)], [GOLD, false], 'the letter is the belly’s, which isn’t there');
+    const { source: kept, design } = readKept(w.made().get(ID), { source: true }), its = colorsIn(kept, id);
+    assert.deepEqual([picture(kept), kept.skins, design], [source, [golden(id)], { ...designOf(kept), id: ID, group: design.group }]);
+    assert.deepEqual([its.has(GOLD), its.has(PINK)], [false, true]);
   }, { source: PLAIN });
   each(`the other way round: ${what} is used first, and the skin that was open meanwhile comes after`, async (w, window, { isNew }) => {
     const { id } = await window.skins.open(ID);
@@ -308,7 +310,7 @@ for (const [what, source] of Object.entries(TAKEN)) {
     assert.equal((await window.skins.use(ID, id, { skin: golden(id), name: 'Belly' })).became, 'kept');
     const { skins: [skin], ...rest } = sourceIn(w);
     assert.deepEqual(rest, source, 'nothing in the drawing has changed');
-    assert.deepEqual([Object.values(skin.colors).sort(), Object.hasOwn(skin.colors, C)], [['#00002c', GOLD], false]);
+    assert.deepEqual([skin, colorsIn(sourceIn(w), id).has(GOLD)], [golden(id), false]);
     // Colored on in the same editor, it's the same skin, and nothing of it comes twice.
     const answer = await window.skins.use(ID, id, { skin: { ...golden(id), colors: { ...golden(id).colors, [A]: '#00002d' } }, name: 'Belly' });
     assert.deepEqual([answer.became, answer.id, sourceIn(w).skins.map(({ colors }) => Object.values(colors).sort())], ['kept', id, [['#00002d', GOLD]]]);
@@ -316,25 +318,129 @@ for (const [what, source] of Object.entries(TAKEN)) {
   }, { source: PLAIN });
 }
 
-// The editor goes on with the letters it has. What a skin was colored on in the file is still that, whatever is done to it in the editor.
-each('a skin is colored on something new that has another letter in the file, and then that gets another color in the editor: the skin keeps its color for it', async (w, window, { isNew }) => {
+each('a skin is colored on something new that has the letter of the belly, and then that gets another color in the editor: the skin keeps its color for it, and the one for the belly waits', async (w, window, { isNew }) => {
   const letterIn = source => source.front.art[0][0], other = await w.open(), { id: belly } = await other.skins.open(ID);
   await window.drafts.open(ID);
   assert.equal((await other.skins.use(ID, belly, { skin: golden(belly), name: 'Belly' })).became, 'kept');
   const patch = paint(without, 'front', [[0, 0], [1, 0]], PINK), blue = changeColor(patch, C, TEAL), wider = paint(blue, 'front', [[2, 0]], TEAL);
-  assert.equal(letterIn(patch), C, 'the new color has the letter of the belly in the editor');
+  assert.equal(letterIn(patch), C);
   for (const [i, source] of [patch, blue, wider].entries()) {
     if (isNew) { window.drafts.keep(ID, source, NAME); await window.drafts.flush(); } else assert.equal((await same(window, source)).became, 'kept');
-    const file = sourceIn(w), letter = letterIn(file);
-    assert.deepEqual([letter !== C, file.colors[letter]], [true, source.colors[C]]);
+    assert.deepEqual(picture(sourceIn(w)), source);
     if (!i) {
       const { id, editor } = await other.skins.open(ID), it = openColoring(editor.design, { id, name: 'Patch' });
-      it.choose(letter, '#123456');
+      it.choose(C, '#123456');
       assert.equal((await other.skins.use(ID, id, { skin: it.result(), name: 'Patch' })).became, 'kept');
     }
-    const { colors } = sourceIn(w).skins.find(({ name }) => name === 'Patch');
-    assert.deepEqual(colors, { [letter]: '#123456' }, `save ${i + 1}`);
+    const { skins } = sourceIn(w), { id, colors } = skins.find(({ name }) => name === 'Patch');
+    assert.deepEqual(colors, { [C]: '#123456' }, `save ${i + 1}`);
+    assert.deepEqual([colorsIn(sourceIn(w), id).has('#123456'), colorsIn(sourceIn(w), belly).has(GOLD)], [true, false], `save ${i + 1}`);
   }
+}, { source: PLAIN });
+
+// A skin is colored in another window: `does` gets the coloring, how is what becomes of it ('use' or 'keep').
+async function colors(window, how, does, { skin, name = 'Belly' } = {}) {
+  const { id, editor, refused } = await window.skins.open(ID, skin ? { skin } : {});
+  assert.equal(refused, undefined);
+  const it = openColoring(editor.design, editor.skin ? { skin: editor.skin } : { id, name }), worn = it.worn().colors;
+  does(it);
+  const answer = how === 'use' ? window.skins.use(ID, id, { skin: it.result(), name }) : window.skins.keep(ID, id, it.result(), name);
+  await window.skins.flush();
+  assert.equal((await answer).became, 'kept');
+  return { id, it, worn };
+}
+const isOnce = (window, w, id) => { assert.deepEqual(sourceIn(w).skins.map(one => one.id), [id], 'it’s there once'); assert.deepEqual(window.skins.unfinished().filter(({ kind }) => kind === 'companion-skin'), [], 'and nothing unfinished is left'); };
+const saves = async (window, source, isNew) => { if (isNew) { window.drafts.keep(ID, source, NAME); await window.drafts.flush(); } else assert.equal((await same(window, source)).became, 'kept'); };
+const HAT = TAKEN['a new color'], gold = it => it.choose(C, GOLD);
+each('an unfinished coloring is opened again after its drawing was saved with something new under one of its letters: that has its own color, in the list’s picture too', async (w, window, { isNew }) => {
+  const { id } = await colors(window, 'keep', gold);
+  await saves(window, HAT, isNew);
+  const [{ skin }] = window.skins.list(ID).drafts;
+  assert.equal(Object.values(skin.palette).includes(PINK) || Object.hasOwn(skin.colors, C), false);
+  const { worn } = await colors(window, 'use', it => it.choose(A, TEAL), { skin: id });
+  assert.equal(worn[C], undefined);
+  assert.deepEqual([sourceIn(w).skins[0].colors, colorsIn(sourceIn(w), id).has(GOLD)], [{ [A]: TEAL }, false]);
+  isOnce(window, w, id);
+}, { source: PLAIN });
+each('unfinished changes of a skin, and the drawing is saved meanwhile: used after that it is still that skin', async (w, window, { isNew }) => {
+  const { id } = await colors(window, 'use', gold);
+  await colors(window, 'keep', it => it.choose(A, TEAL), { skin: id });
+  await saves(window, HAT, isNew);
+  await colors(window, 'use', it => it.choose(B, '#0000ff'), { skin: id });
+  assert.deepEqual(sourceIn(w).skins[0].colors, { [A]: TEAL, [B]: '#0000ff' });
+  isOnce(window, w, id);
+}, { source: PLAIN });
+each('a coloring that was open while the drawing was saved is used: its color waits, and it’s the same skin the next time', async (w, window, { isNew }) => {
+  const { id, editor } = await window.skins.open(ID), it = openColoring(editor.design, { id, name: 'Belly' });
+  it.choose(C, GOLD);
+  await saves(window, HAT, isNew);
+  for (const _ of [1, 2]) {
+    const { became } = await window.skins.use(ID, id, { skin: it.result(), name: 'Belly' });
+    assert.deepEqual([became, sourceIn(w).skins[0].colors, colorsIn(sourceIn(w), id).has(GOLD)], ['kept', { [C]: GOLD }, false]);
+    isOnce(window, w, id);
+  }
+  await saves(window, PLAIN, isNew);
+  assert.ok(colorsIn(sourceIn(w), id).has(GOLD));
+}, { source: PLAIN });
+each('while a color waits the skin gets another name, and is opened and used as it is: the color is there when the belly is back', async (w, window, { isNew }) => {
+  const { id } = await colors(window, 'use', gold), [was] = sourceIn(w).skins;
+  await saves(window, HAT, isNew);
+  assert.deepEqual(await window.skins.rename(ID, id, 'Dawn'), { id });
+  assert.deepEqual(sourceIn(w).skins, [{ ...was, name: 'Dawn' }]);
+  isOnce(window, w, id);
+  await colors(window, 'use', () => {}, { skin: id, name: 'Dawn' });
+  await colors(window, 'keep', () => {}, { skin: id, name: 'Dusk' });
+  await window.skins.use(ID, id, { skin: (await window.skins.open(ID, { skin: id })).editor.skin, name: 'Dusk' });
+  assert.deepEqual(sourceIn(w).skins, [{ ...was, name: 'Dusk' }]);
+  isOnce(window, w, id);
+  await saves(window, PLAIN, isNew);
+  assert.ok(colorsIn(sourceIn(w), id).has(GOLD));
+}, { source: PLAIN });
+each('while a color waits the skin gets another name in its own editor, and nothing else: used right away or left unfinished first, the color is there when the belly is back', async (w, window, { isNew }) => {
+  const { id } = await colors(window, 'use', gold), [was] = sourceIn(w).skins, named = name => it => assert.ok(it.rename(name));
+  await saves(window, HAT, isNew);
+  await colors(window, 'use', named('Dawn'), { skin: id, name: 'Dawn' });
+  assert.deepEqual(sourceIn(w).skins, [{ ...was, name: 'Dawn' }]);
+  isOnce(window, w, id);
+  await colors(window, 'keep', named('Dusk'), { skin: id, name: 'Dusk' });
+  await colors(window, 'use', named('Night'), { skin: id, name: 'Night' });
+  assert.deepEqual(sourceIn(w).skins, [{ ...was, name: 'Night' }]);
+  isOnce(window, w, id);
+  await saves(window, PLAIN, isNew);
+  assert.ok(colorsIn(sourceIn(w), id).has(GOLD));
+}, { source: PLAIN });
+
+each('the drawing is saved in another window while a skin is being opened: what is colored then is the drawing as it is by then, and each color is on its own thing', async (w, window, { isNew }) => {
+  const other = await w.open(), { id } = await colors(other, 'use', gold);
+  await saves(window, HAT, isNew);
+  // The host takes its time to throw away what was unfinished of it, and it's opened behind that. Meanwhile the belly is back.
+  await colors(other, 'keep', it => it.choose(A, TEAL), { skin: id });
+  const { promise: held, resolve: goOn } = Promise.withResolvers();
+  other.hook = async (go, name) => { if (name === 'drafts.remove') await held; return go(); };
+  const discarded = other.skins.discard(ID, id), opening = other.skins.open(ID, { skin: id });
+  await settle();
+  await saves(window, PLAIN, isNew);
+  await settle();
+  goOn();
+  assert.deepEqual([(await discarded).refused, (await opening).refused], [undefined, undefined]);
+  const { editor } = await opening, it = openColoring(editor.design, { skin: editor.skin });
+  assert.deepEqual([editor.design.body.art, editor.design.names, it.worn().colors[C]], [PLAIN.front.art, PLAIN.names, GOLD]);
+  // Colored on and used, and the hat comes back with Redo: it has its own color.
+  it.choose(B, '#0000ff');
+  assert.equal((await other.skins.use(ID, id, { skin: it.result(), name: 'Belly' })).became, 'kept');
+  assert.ok(colorsIn(sourceIn(w), id).has(GOLD));
+  await saves(window, HAT, isNew);
+  assert.deepEqual([colorsIn(sourceIn(w), id).has(GOLD), colorsIn(sourceIn(w), id).has(PINK)], [false, true]);
+}, { source: PLAIN });
+
+each('something new is in the very place of the belly: the list says that the skin should be looked at, and nothing when the belly is back', async (w, window, { isNew }) => {
+  await colors(window, 'use', gold);
+  const looks = () => window.skins.list(ID).skins.map(({ look }) => look), again = paint(without, 'front', [[3, 3], [4, 3], [3, 4], [4, 4]], PINK);
+  assert.deepEqual([looks(), again.front.art], [[null], PLAIN.front.art]);
+  await saves(window, again, isNew);
+  assert.deepEqual([looks()[0].what, looks()[0].keys.includes('front')], ['again', true]);
+  await saves(window, PLAIN, isNew);
+  assert.deepEqual(looks(), [null]);
 }, { source: PLAIN });
 
 // ---------- it goes on as another one, and that one is opened from the list right away ----------
