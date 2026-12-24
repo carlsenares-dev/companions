@@ -150,6 +150,7 @@ export const STRINGS = {
   'made.openPage': 'Open its page',
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
+  'made.myAnimation': 'My animation',   // the same for an animation
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.change': 'Change it',
@@ -273,6 +274,16 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
+  // An animation somebody makes for a companion that is there already (maker/own-animations.js).
+  'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
+  'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
+  'made.play.apart': 'There are other unfinished changes to the same animation, so what you made is an animation of its own now.',
+  'made.play.no.not-picked': 'It’s kept, but it couldn’t be set to play. Try again.',
+  'made.play.no.moment': '{name} plays at another moment. Open it to change when it plays.',   // name: of the animation, as in the next ones
+  'made.play.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',
+  'made.play.no.not-replaced': 'The new one is here, but it couldn’t be set to play, so {name} is still here, too.',   // name: of the old animation, as in the next ones
+  'made.play.no.otherMoment': 'The new one is here, but it plays at another moment, so {name} is still here, too.',
+  'made.play.no.cannot': 'The new one is here, but it can’t play right now, so {name} is still here, too.',
 
   // its actions
   'group.travel': 'Getting around',
@@ -681,6 +692,7 @@ export const STRINGS = {
   'editor.when.pointer': 'With the mouse pointer',
   'editor.general': 'Jetpack, hook and more',
   'editor.jumpsAtIt': 'Jumps up at it',
+  'editor.fliesItself': 'As it does by itself',
   'editor.noMoves': 'Nothing',
   'editor.andMore': { one: '{move} and {n} more', other: '{move} and {n} more' },
   'editor.moreMoves': 'More',
@@ -700,6 +712,26 @@ export const STRINGS = {
   'editor.untilThen': 'Until then: {move}.',
   'editor.twelve': 'Twelve is the most. Take one off first.',
   'editor.pointerOff': '“{action}” is off. You can switch it on under “{group}” on its page.',
+  // the animations somebody drew for it: the ways to a new one, and what can be done with each
+  'editor.own.make': 'Make your own animation',
+  'editor.own.makeHere': 'Make your own',
+  'editor.own.name': 'My animation {n}',
+  'editor.own.list': 'Your animations: {when}',
+  'editor.own.gone': 'Animations it doesn’t play any more',
+  'editor.own.change': 'Change',
+  'editor.own.changeOne': 'Change “{name}”',
+  'editor.own.delete': 'Delete',
+  'editor.own.deleteOne': 'Delete “{name}”',
+  'editor.own.most': 'You have {n} animations, and that’s the most. Delete one to make another.',
+  // why it doesn't play one that is on, or can't
+  'editor.own.no.walk': 'It floats now, so it doesn’t walk.',
+  'editor.own.no.fly': 'It doesn’t float now, so it doesn’t fly.',
+  'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
+  'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
+  'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
+  // while one is drawn: why the companion can't have it as it is
+  'editor.own.colors': 'That’s more colors than fit. Use fewer.',
+  'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',
 
   // what is the matter with it, one at a time
   'editor.no.none': 'Color a few squares first.',
@@ -780,7 +812,7 @@ export const STRINGS = {
   'editor.went.side': 'The ones you added are gone from the side too.',
   'editor.went.front': 'The ones you added are gone in front too.',
   'editor.readyHolds': 'What you added wouldn’t fit any more.',
-  'editor.fileFull': 'There’s no room left for that. Take out one of its skins first.',
+  'editor.fileFull': 'There’s no room left for that. Take out a skin or an animation first.',
   'editor.cuts.eyes': 'This cuts off an eye.',
   'editor.cuts.mouth': 'This cuts off its mouth.',
   'editor.cuts.arms': 'This cuts off an arm.',
@@ -825,6 +857,8 @@ export const STRINGS = {
   'editor.skin.part': 'A part',
   'editor.skin.eraser': 'Its own color again',
   'editor.skin.partHow': 'Click a part to color it. The pencil colors single pixels.',
+  'editor.skin.wholeHow': 'Click a part to color it.',
+  'editor.skin.eraserHow': 'Click a part to give it its own color again.',
   'editor.skin.onlyPart': 'Only “A part” can color that.',
   'editor.skin.tipOf': { one: '{n} pixel', other: '{n} pixels' },
   'editor.skin.changeHow': 'All its pixels change.',
@@ -936,8 +970,8 @@ export const STRINGS = {
   'editor.play.no.none': 'Choose what it does first.',
   'editor.play.no.empty': { one: 'There’s hardly anything to see in picture {at}. Color it, or delete it.', other: 'There’s hardly anything to see in pictures {at}. Color them, or delete them.' },
   'editor.play.no.room': 'That’s more pictures or colors than fit. Delete a picture, or undo.',
-  'editor.play.no.size': '{name} looks different now, so these pictures don’t fit it. Begin again.',
-  'editor.play.no.kind': '{name} is another character now, so this doesn’t fit it. Begin again.',
+  'editor.play.no.size': '{name} looks different now, so this can’t play. What you color is kept.',
+  'editor.play.no.kind': '{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.',
   'editor.play.fault': 'Something about this animation doesn’t work. Undo the last change.',
   // what its other poses are called
   'editor.pose.n': 'Pose {n}',

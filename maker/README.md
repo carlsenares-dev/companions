@@ -27,6 +27,9 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `companions.js` | `createMade`: what a menu does with a person's companions, from a file to one on screen |
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
 | `own-skins.js` | `createSkins`: somebody's own skins for a companion that is there already: colored, kept, put on, changed and deleted |
+| `own-animations.js` | `createAnimations`: the same for somebody's own animations: made, kept, picked for a moment or switched on, changed and deleted |
+| `kept-things.js` | what is the same for all that somebody makes for such a companion: files, unfinished changes, names and every Undo |
+| `choices.js` | what is chosen of it: put on, picked or switched on, saved, and taken back when it couldn't be saved |
 | `file-name.js` | `fileNameFor(kind, name)`: what the file is called that somebody saves of what they made |
 
 ## Opening a skin
@@ -142,7 +145,7 @@ if (next !== source && hasRoom(next, name, source)) history.push(next);         
 ```js
 import { createPlayWork } from './maker/editor/play-work.js';
 import { hasRoom } from './maker/room.js';
-import { keepPlay, pickMove, playToOpen, removePlay, renamePlay } from './maker/source.js';
+import { keepPlay, pickMove, pickPlay, playToOpen, removePlay, renamePlay } from './maker/source.js';
 
 const { design, plays } = build(source, { name });                 // plays: what is to be said of them; missing when it has none
 const work = createPlayWork(playToOpen(source, design));           // a new one; playToOpen(source, design, id) for one of source.plays
@@ -152,7 +155,7 @@ else if (next !== source && hasRoom(next, name, source)) history.push(next);    
 ```
 
 - They are in the source, in `plays` (at most `MOST.plays`), each as it was painted, in the letters of `colors`. `follows` says what a letter in their pictures was on the companion (a letter of `colors`, or a limb), one map for all of them: in a skin a picture has the color of that. What somebody painted there square by square goes along ([`engine/play-paint.js`](../engine/play-paint.js)): a square of a picture that is one of the companion as it stands, only moved, looks in each skin as that one does. In an animation that began with a ready one it's known which square that is (`readyPictures` in `beginnings.js`), also once somebody colored a few squares anew; in any other it's guessed from the colors. `build` lays those that are picked into the design (walk, fly, sleep, attack, now and then, in this order). One that has no place in it stays in the source, and what the companion does by itself plays there. `plays` in what `build` gives has one `{ id, why }` for each of these; what `why` means, and what somebody sees after each change of the drawing, is at the top of `plans/plays.js`.
-- `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself.
+- `picks` says which is played: the animation's id in the place of a move's name, in `walk`, `fly`, `sleep` and `attack`, and in the list of `idle`. `pickMove(source, 'idle', id)` lets one join what the companion does now and then, `pickMove(source, as, null)` goes back to what it does by itself. `pickPlay(source, id, on)` does both for the moment an animation is for: put on it plays, taken off the companion does what it did before, and nothing at all only where somebody took everything else off too.
 - `keepPlay` takes in all that `createPlayWork(…).result().out` says in one step: a new animation, or the one with that id changed. Only the colors in its pictures come in, and a letter that is taken here gets another one. `removePlay(source, id)` takes it out with its picks and with the colors only it had, `renamePlay(source, id, name)` changes its name.
 - Nothing somebody paints on the companion later changes the pictures. Only a color does, as it is the same one: `changeColor` and `mergeColors`.
 - Skins and animations share the room in the file, and none makes way for another: `hasRoom` refuses whatever comes last.
@@ -211,6 +214,10 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 | `animations.js` | a row for each moment, with a tile for each move |
 | `moves.js` | which moves a drawing can have for each moment, which are on, need something or wait, and what a click on one does; pure, for tests in Node |
 | `films.js` | the small pictures on the tiles: asks the worker below for them, one at a time |
+| `own-moves.js` | which animations somebody drew stand in which row, which are on, and why one that is on isn't played; pure, for tests in Node |
+| `own-rows.js` | how those look: the button for a new one over the rows, a line for each with its picture, its name, Change and Delete, and the ones for a moment the companion doesn't have any more |
+| `play-visit.js` | drawing one: its editor in the place of the companion's until somebody is through with it |
+| `play-draft.js` | what the host has meanwhile, and what is kept at the end; pure, for tests in Node |
 | `kit.js`, `icons.js`, `styles.js` | what they share |
 | `telling.js` | tells the host of steps whose outcome is worked out only after them: the newest of several, and never none |
 
@@ -251,6 +258,15 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - The worker is there only while a row is open. After a change of the drawing only the pictures somebody sees are made anew, the others when they come into sight. A tile that is pointed at, or that the keyboard is on, plays at its own speed, not with less motion set in the system. Where a browser can't draw in a worker (Safari before 16.4) or the worker doesn't load, the tiles have names only and everything else works.
 - **It's a file of its own.** `films.js` starts it by its address beside itself, `new Worker(new URL('../film-worker.js', import.meta.url), { type: 'module' })`, never from a `blob:` or `data:` address, which the app's rules refuse. The app has it because `desktop/scripts/stage.mjs` copies `maker/` whole. Whether it starts there is seen in the live test (`desktop/tests/live/checks.mjs`, part `made`). The website leaves `maker/` out: an editor there needs `film-worker.js`, with all it imports, as a file of its own in that build, and `films.js` has to find it.
 - A click plays the move once in the preview (`preview.play`, see [`STAGE.md`](STAGE.md)), as soon as the design with it is there. When it can't, the line under the preview says why, and the pick stays.
+- Over the rows is the button for an animation of one's own. In a row whose moment can have one (walk, fly, sleep, attack, now and then) those that are there stand before the ready ones, then "Make your own" for just that moment. A click picks one like any other move. One for a moment this kind of body doesn't have stands under the rows, with the reason, Change and Delete. A body that floats has a row "When it flies" for that; its only ready tile is how it flies by itself. The small picture of one shows the colors it plays in now (`shownColors`): ready arms and legs can have another one since, and no letter of the source is that.
+- Drawing one has the whole place (`play-visit.js`). The companion's editor stays on the page behind it, hidden and at rest, as the frame of its preview would be empty once it was taken off. The host notices nothing of it: `now()`, `using()`, `kept()`, `focus()` and `destroy()` are those of the screen that is seen, and the first `.companion-editor` on the page is that one, for keys the menu passes on. Escape and Back go to the companion, not out.
+- Each step there is a draft of the companion with that animation in it, so it's there however somebody leaves. It's no step of the companion's: once somebody is back all of it is one, or none when nothing is different, and then the host is told of the companion once more. "Use it" there also picks it. Back keeps it and leaves the pick as it was. One that was on and is for now and then since, where twelve are on already, is off afterwards: its row says so, whichever way somebody went back.
+- Whether one can be kept is asked of it by itself, with the letters and colors of the companion. The other animations only decide whether it's played. So a thirteenth for now and then, or one for which the pictures of the others leave no room, is kept as it was painted; the screen it's drawn on shows it by itself, and after "Use it" its row says why it isn't on, or what it waits for.
+- Every answer of that editor goes into the companion as it was at the beginning, never into what came of the answer before: it goes on with the letters it was opened with.
+- When there's no room for it the bar says so, and Back and "Use it" wait until it's smaller. The host is told all the same, so whoever closes everything then loses nothing the host can hold. With no letter left for one more color the last state that could go in is what stays. As long as one of these keeps somebody there the bar says which, also once a picture can't be shown on top of it. And "Draft kept" is only said of what is on the screen: not of an older state the host managed to keep later (`isNewest` in `play-draft.js`, `waits` in `telling.js`).
+- One the companion can't play now, because it looks different or is another character, is colored and kept like any other. It waits: the words say so, "Use it" is off, and once it has another moment, or the companion is as before, it plays.
+- Known limits: a companion with two ways to travel that are seen from different sides mostly takes the first one when its animation is picked, so the one trip after the click may show little of it. The animation's own screen shows all of it. And while an animation still fits beside the others, "Add picture" goes by the room there is beside them: with nearly as many pictures in the others as there may be, it can say that there's no room although this one alone could have more. Taking one of the others off gives it. And with all 64 colors taken, one that would do with colors the others have can still be said to be too many; Undo leads out.
+- `node --test --test-concurrency=1 tools/editor-moves.test.mjs tools/editor-own-moves.test.mjs tools/editor-own-rows.test.mjs tools/editor-visit.test.mjs tools/plays-way-outside.test.mjs` (the last one also does steps by chance: `WAY_RUNS=200 WAY_SEED=0` for more of them), and on the page `node tools/check-editor.mjs moves ownMoves ownDrafts ownKeys ownSizes ownClose`.
 
 ## The editor of a skin
 
@@ -274,15 +290,8 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
 | `glow.js`, `pose-strip.js` | what lights up under the pointer; the row of poses under the grid |
 
 - A click with "A part" means a thing in all its shades (`ui/colorgroups.js`), with everything of it on a limb or in another pose. Where somebody has painted, it means that paint, as far as it lies together.
-- A limb in one color and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
-- Clawd's body is a block, no drawing: `engine/block.js` has him as one, with one letter, and the editors and the skins work on that (`asDrawing`). "A part" on his body means his arms and legs with it; on an arm it's the two arms, on a leg his legs. What an editor gives back is the block, with the paint laid in (`asBlock`), so his eyes, arms and legs stay where the block puts them in every size. He has no other poses to look through: the block shows its paint in all of them.
-  Known limits, as he is four rows high and drawn in few squares:
-  - Squashed and lying he has three rows, and the third one of the paint (a mouth) isn't seen for that moment. As a long noodle he has two: the top two rows.
-  - Between his eyes there are six columns in front as he stands and four as he stretches, and from the side one instead of three as he leans. What is painted there gets narrower, and columns go.
-  - His arms have one color, both alike, and so have his legs: no single squares on them.
-  - The square under each eye can't be painted. Whoever paints all around an eye sees one of his body's color there when he looks up or aside. Shut eyes are a darker shade of his body's color, also on paint.
-  - A skin begun from a moving one (Rainbow, Galaxy) stands still, as for everybody.
-  - The side has nine columns for the front's twelve, so what is a single column in front (the 4th, 6th, 8th and 11th) can be missing there until somebody paints the side.
+- A limb in one color, a body that is no drawing and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
+- A companion without any drawing (Clawd) has "A part", "Its own color again" and picking a color up, and nothing about pixels or poses.
 - During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
 - "Plain colors" isn't offered for a pose that is shown in turn with how it stands (a bee's wings): it would take the front's paint away, too.
 - Undo leads to the side or the pose where the step was made.
@@ -301,7 +310,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
   onChange(out, name, why) {}, onDone({ play, colors, follows, on, name }) {}, onBack() {}, tr, nonce });
 ```
 
-`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above; `now()` gives `{ out, name }`. `out` is `{ play, colors, follows, on }`, what `cleanPlay` gives back unchanged and `layPlays` takes, or null while there is nothing to keep; `why` says which (`problem` in `play-work.js`: "none" is one nobody has begun). Keeping it, and what else plays at that moment, is the host's.
+`now()`, `using()`, `kept()`, `focus()` and `destroy()` as above; `now()` gives `{ out, name }`. `out` is `{ play, colors, follows, on }`, what `cleanPlay` gives back unchanged and `layPlays` takes, or null while there is nothing to keep; `why` says which (`problem` in `play-work.js`: "none" is one nobody has begun). Keeping it, and what else plays at that moment, is the host's; for a companion that somebody makes that is `play-visit.js` (above).
 
 | File in `editor/` | What it does |
 |---|---|
@@ -315,11 +324,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 - "Do this in all pictures" is offered after a stroke, a fill or an eraser's stroke, for as long as somebody goes on coloring that picture. Strokes one after the other are one thing. Where a square is in another picture goes by the letters around it, close and further away, and a little by the whole picture; only the same letter counts, both have to find each other, and a picture with room for less than half of it stays as it is.
 - Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
 - The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system both it and the beginnings stand still until they're asked.
-- Clawd's body is a block, no drawing, and a picture is one: the pictures are made of the drawing there is of him (`asDrawing` in `engine/block.js`), which looks the same as he stands. He can have one for each moment but flying (hop, breathe, wave, and step from the side). While a picture shows he is that drawing, and however it ends he is the block again in the next frame, with his eyes, arms and legs where a block of that size has them. In the design that comes out he is still the block, with the pictures from the side in `body.sideVariants`. Known limits:
-  - As he stands his body, arms and legs have one color, so in a picture they're one, too: a skin that gives his arms or legs another color gives it to them in the pictures as far as the engine can tell which squares they are. The hand he raises in "Wave" stays in his body's color.
-  - In Gold and Diamond the lowest row of a picture is dark, as the block's is, and so are his arms where they're in that row (as he crouches for a hop).
-  - From the side, the arm behind him is a shade darker as he stands, and as light as the one in front in a picture.
-- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
+- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it
 
@@ -373,7 +378,7 @@ const answer = await drafts.use(id, { design, source, name });   // "Use it"
 Nothing that was confirmed as kept is lost, and a companion changes only by `use`.
 
 - **The file**: `{ "format": "companion-draft", "version": 1, "name", "was", "source" }`, one JSON text (`writeDraft`, `readDraft`). `name` is null while it's called what its companion is called, and for a new one without a name; a name that is taken away (`keep(id, source, '')`) is null too. `was` is null for a new one, else the mark (`markOf`) of the companion's drawing when the work on it began. A draft can be unfinished or empty, and needs no design. One with anything in it that this version doesn't know is `locked`: listed, never opened, written over or deleted. A later version that adds something to a drawing raises its `by`: that is all the desktop app's own check looks at inside `source`, so without it an older app would take the drawing for one of its own.
-- **Skins** have drafts in the same place and by the same rules, with `"plan": "skin"` in the source and an id of their own. `readDraft` says `kind: 'skin'`, and everything here is about the drawings only: a skin's draft is never in `all()`, and is never opened, used or discarded as a companion. `forSkins` is for [`own-skins.js`](own-skins.js), and with it `unsent()`, `flush()`, `stop()` and `deleted()` are about both. The 50 drafts are for both together. What begins without a draft that is there gets a new id, so what was discarded under an earlier one can still be brought back. When it comes back and another draft of its skin is there by then, that one stays with the skin, and this one is a skin of its own. A skin can have several drafts, since each window can have begun one. They all go with it, and all come back with it: the one that was open where it was deleted stays with the skin, the others are skins of their own then. A host doesn't keep a used one, so the list of the deleted ones never has it, also when the skin has changed since.
+- **Skins** and **animations** have drafts in the same place and by the same rules, with `"plan": "skin"` or `"plan": "animation"` in the source and an id of their own. `readDraft` says `kind: 'skin'` or `'animation'`, and everything here is about the drawings only (what follows says it of skins, and holds for both): a skin's draft is never in `all()`, and is never opened, used or discarded as a companion. `forKind` is for [`kept-things.js`](kept-things.js), and with it `unsent()`, `flush()`, `stop()` and `deleted()` are about all of them. The 50 drafts are for all together, and `unfinished()` names every one, whatever its kind. What begins without a draft that is there gets a new id, so what was discarded under an earlier one can still be brought back. When it comes back and another draft of its skin is there by then, that one stays with the skin, and this one is a skin of its own. A skin can have several drafts, since each window can have begun one. They all go with it, and all come back with it: the one that was open where it was deleted stays with the skin, the others are skins of their own then. A host doesn't keep a used one, so the list of the deleted ones never has it, also when the skin has changed since.
 - **`keep`** sends the newest state 0.8 seconds after a change at the latest, one save at a time. A new drawing (its id is from `newMadeId()`) is first kept when a square is colored. `became` in the answer: `'kept'`; `'as-new'` with the new `id` (somebody else has changed, used or deleted the same draft since: this one goes on beside it, and `text` says so); `'refused'` with `refused: { code, text }` (the last kept state stays, this page holds the newer one and tries again every 5 seconds); `'empty'`; `'discarded'`.
 - **`use`** keeps the drawing as it is now (that goes before anything that is colored after the call), saves the companion and looks whether that is what is kept, puts a new one on screen (one that is off stays off), and only then takes the draft away. Whatever fails, the draft stays. When the companion doesn't look any more as it did when the work began, or is gone, it becomes one of its own (`'as-new'`). So it does when the companion's file has a skin or an animation that isn't in its drawing: that companion stays as it is, and `text` names them. The skins somebody made for it are none of this: they are those in the file at the moment it's written, whatever `source` has, and one whose skins alone are others counts as unchanged. A draft that says what its companion says goes away at the next start.
 - `discard(id)` and `undoDiscard(id)`; `remove(id)` and `restore(id)` for a companion with its draft, the draft first each time. They answer `{ id }` or `{ refused }`, the last two like `createMade`'s. `discard` takes the draft that was opened or kept here: when another window has changed it since, the answer is `changed` and nothing is taken; asked again, it takes the one in the list. When a draft can't be deleted, its companion isn't either, and `remove` answers `not-deleted`. `restore` has `draft: { code, text }` when only the draft couldn't come back, and so has `remove` when the companion couldn't be deleted and its draft couldn't be put back: `restore(id)` tries that again, and so does whatever else brings the companion back. It has `beside: { id, from, text }` when the draft goes on as a new one, since another one has its place.
@@ -400,7 +405,7 @@ has to be clicked again; and when what the other program wrote is word for word 
 
 ## Somebody's own skins for a companion
 
-[`own-skins.js`](own-skins.js) is what a menu asks when somebody makes a skin for Bit. No page in it either. The editor is `editor/skin-editor.js`, the runtime gets the skins through `runtime/made.js` by itself.
+[`own-skins.js`](own-skins.js) is what a menu asks when somebody makes a skin for Bit. No page in it either. What it would share with any other thing somebody makes for Bit is in [`kept-things.js`](kept-things.js), and what is chosen of all that in [`choices.js`](choices.js). The editor is `editor/skin-editor.js`, the runtime gets the skins through `runtime/made.js` by itself.
 
 ```js
 const skins = createSkins({ runtime, made, drafts, host });      // made: createMade's, drafts: createDrafts's
@@ -426,6 +431,29 @@ Where the skins are: for one of ours each is a file. For a companion somebody dr
 
 Known limits: two windows that begin to change the same skin have a draft each, and the one that is used second becomes a skin of its own. When the app can't save a choice in one window at the moment another one chooses, that one is put back too. When a skin has more than 64 colors, its draft stays as it last was.
 
+## Somebody's own animations for a companion
+
+[`own-animations.js`](own-animations.js) is the same for animations: what a menu asks when somebody makes a hop for Bit. The editor is `editor/play-editor.js`, the runtime gets the animations through `runtime/made.js` by itself. One of ours can have some if it has a drawing (Clawd has none). A companion somebody made has its animations in its drawing.
+
+```js
+const animations = createAnimations({ runtime, made, drafts, host });      // as for createSkins
+const { id, editor } = await animations.open('bit', { as: 'idle' });       // a new one; { animation } goes on with one, { from } begins a new one with a copy of that one
+createPlayEditor(root, { ...editor, check,
+  onChange: (out, name, why) => animations.keep('bit', id, out, name, why),
+  onDone: ({ name, ...out }) => animations.use('bit', id, { ...out, name }) });
+```
+
+`open`, `keep`, `rename`, `remove`, `removeForGood`, `restore`, `discard`, `undoDiscard`, `unfinished`, `unsent`, `flush`, `on` and `ready` are as for skins (the editor's word for "nothing" is `'none'`). What is different:
+
+- **When it plays.** Walking, flying, sleeping and a bug have one animation each, which is picked: `pick(id, moment, animation)`, with null for what the companion does by itself. Those for now and then have a switch each: `turn(id, animation, on)`. `use` picks it for its moment, or switches it on. When its moment was changed in the editor, that and taking it out of the one before are one choice. Each moment is by itself: what was chosen there last counts, and only a choice that couldn't be saved is taken back.
+- **Whether it plays.** One that is chosen can rest all the same: we have drawn the companion anew, or there is no room beside the others. It's never refused for that. `use`, `pick`, `turn`, `restore` and `replace` answer `on` (picked, or switched on), `why` (why it can't play even so, null when it can: the reasons are in `runtime/own.js`) and `pushed`, `[{ id, name }]`: the others that have no room beside it any more. `beforeUse(id, { ...out, name })` says `why` and `pushed` without doing anything. The editor isn't given the others: with them it would refuse to go on where there is no room. When the companion is of another kind or size now, the editor gives the animation and says why it waits: it's kept like any other.
+- `list(id)`: `animations`, in the order of their ids, each `{ id, name, as, on, rests, notIn, draft, locked }`; `drafts`, the ones that were never used; `missing`, those that are picked and can't be played: gone (`why: 'gone'`), or for another moment by now (`'moment'`). `rests` is why it doesn't play now, or, of one that isn't on, why it couldn't. `notIn` has the names of our skins it rests in. As long as the companion's design isn't loaded, `on`, `rests` and `notIn` are null, and `on(fn)` tells when it is. Choosing something loads it.
+- **Drawn anew.** One that rests with `'redrawn'` can be opened, looked at and changed. "Use it" makes it one for the companion as it is drawn today, and it plays again (`onToday` in `engine/own-play.js`). A draft or another name does nothing about that.
+- One that is deleted stays picked, and one that was off stays off, so both are as they were when they come back.
+- `replace(id, old, taken)` is only for the same moment, and refuses one that can't play. The new one is picked, or off, as the old one was.
+
+Known limits: `pushed` goes by what was there when it was asked. The editor's preview plays an animation also when the companion lets it rest because it was drawn anew or there is no room.
+
 ## Its own PNG reader, and the tests
 
 Reading and writing the PNG is done here, not by the browser: a canvas changes the color of see-through pixels, and with a color profile or a gamma in the file it changes most of the others too, a little differently in each engine. The kept picture is written as the simplest PNG there is, 8-bit RGBA with every row as it is, packed by the platform's own `CompressionStream`: no dependency, a few KB, and every pixel comes back.
@@ -442,6 +470,7 @@ node --test --test-concurrency=2 tools/made-kinds.test.mjs tools/own-file.test.m
 node --test --test-concurrency=2 tools/file-name.test.mjs tools/made-files.test.mjs tools/made-deleted.test.mjs   # files in and out in the menu, and what was deleted
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
 node --test --test-concurrency=2 tools/own-skins.test.mjs tools/own-skins-live.test.mjs tools/own-skins-chance.test.mjs    # somebody's own skins; SKIN_RUNS=500 plays so many by chance
+node --test --test-concurrency=2 tools/choices.test.mjs tools/own-animations.test.mjs tools/own-animations-live.test.mjs tools/own-animations-chance.test.mjs    # somebody's own animations, and what is chosen; PLAY_RUNS=500 plays so many by chance
 node --test tools/own-skins-taken.test.mjs    # what comes back of their unfinished changes, and for which Undo
 node --test tools/drafts-taken.test.mjs    # what comes back of those that were taken away, and for which Undo; TAKEN_RUNS=2000 plays so many by chance
 node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance, and more changes (long)

@@ -6,6 +6,7 @@ const rules = String.raw`
 & { --ctl: 32px; --beside: 340px; container: editor / size; position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: 0;
   background: var(--frame); color: var(--ink); text-align: start; }
 @media (pointer: coarse) { & { --ctl: 40px; } }
+&[hidden] { display: none; }
 & h1, & h2, & p { margin: 0; }
 & .btn { height: var(--ctl); }
 & .btn[aria-disabled], & .ed-small:disabled { cursor: default; }
@@ -195,7 +196,7 @@ const rules = String.raw`
 & .ed-tab[aria-selected="true"] { color: var(--acc-text); box-shadow: inset 0 -2px 0 var(--acc); }
 & .ed-tab:focus-visible { outline-offset: -3px; }
 & .ed-tab .ic svg { width: 15px; height: 15px; }
-& .ed-about { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 14px 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+& .ed-about { --apart: 12px; flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--apart); padding: 14px 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .ed-about h2, & .ed-chooser h2 { font-size: 13.5px; font-weight: 650; }
 & .ed-about .seg button { flex: 1 1 auto; padding-inline: 6px; }
 /* what is known of its eyes, arms, legs and what dangles: a line each, one of them open */
@@ -252,6 +253,23 @@ const rules = String.raw`
 & .ed-names .ed-called { min-height: 44px; padding-inline: 8px; }
 & .ed-names .ed-tile:not(.ed-stays, .ed-gray):has(i) .ed-called { padding-inline-end: 25px; }
 & .ed-more { grid-column: 1 / -1; justify-self: start; }
+/* those somebody drew for it: a line each, its picture beside what can be done with it. The way to one more is over all rows, and in the open one under them */
+& .ed-make { display: grid; gap: 5px; justify-items: start; }
+& .ed-moves > .ed-make { justify-items: stretch; padding: 2px 2px 7px; text-align: center; }
+& .ed-moves > .ed-make .btn { justify-content: center; }
+& .ed-moves > .ed-make .btn:not([aria-disabled]) .ic { color: var(--acc-text); }
+& .ed-owns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 6px; padding: 4px 8px 0; }
+& .ed-owns[hidden] { display: none; }
+& .ed-owns + .ed-tiles { padding-top: 8px; }
+& .ed-owns > .ed-make { grid-column: 1 / -1; }
+& .ed-own { display: grid; grid-template: minmax(0, 1fr) auto / 72px minmax(0, 1fr); }
+& .ed-own > .ed-tile { grid-area: 1 / 1 / -1 / -1; flex-direction: row; text-align: start; }
+& .ed-own .ed-film { width: 72px; height: auto; min-height: 66px; display: flex; align-items: center; border-radius: 0; border-start-start-radius: 10px; border-end-start-radius: 10px; }
+& .ed-own .ed-film canvas { opacity: 1; }
+& .ed-own .ed-called { min-width: 0; align-content: start; padding: 7px 9px calc(var(--ctl) + 10px); }
+& .ed-own > .ed-tile:has(i) .ed-called { padding-inline-end: 26px; }
+& .ed-own .ed-does { grid-area: 2 / 2; z-index: 1; padding: 0 6px 6px; pointer-events: none; }
+& .ed-own .ed-does .btn { pointer-events: auto; }
 & .ed-mood { grid-column: 1 / -1; padding-top: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 & .ed-switch .labeled { display: flex; min-height: var(--ctl); color: var(--ink); }
 & .ed-switch .labeled-text { line-height: 1.3; }
@@ -363,14 +381,18 @@ const rules = String.raw`
 & .ed-top > .ed-larger { flex: 0 1 auto; min-width: 0; }
 & .ed-larger > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* what is one for all of its pictures */
-& .ed-when, & .ed-play-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+/* (not a grid: where a scroll bar takes room, WebKit leaves a grid's rows as high as they were without it, though now something in
+   them needs a second line) */
+& .ed-play-card .ed-about { display: block; }
+& .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
+& .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
 & .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
 & .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
 & .ed-fast .seg { flex: none; }
 & .ed-fast { flex-wrap: wrap; }   /* (the speeds go under it where they don't fit beside it) */
 & .ed-times > span { flex: 1; }
-& .ed-play-more > .btn { justify-self: start; }
+& .ed-play-more > .btn { display: flex; width: fit-content; }
 /* (where there is little room: a button whose picture says enough, a shorter offer, and the row alone says which one is open) */
 @container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 9px; } }
 @container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
@@ -399,7 +421,7 @@ const rules = String.raw`
   & .ed-palette { padding: 2px 0 0; }
   & .ed-plays { padding: 1px 6px; } & .ed-plays .btn { gap: 5px; padding: 0 7px 0 5px; }
   & .ed-tabs { padding: 0 6px; } & .ed-tab { height: var(--ctl); }
-  & .ed-about { gap: 6px; padding: 8px 12px; }
+  & .ed-about { --apart: 6px; padding: 8px 12px; }
   & .ed-moves { gap: 0; padding: 6px; }
   & .ed-knows { gap: 0; }
   & .ed-choices { gap: 2px; } & .ed-choice { min-height: var(--ctl); }
@@ -420,7 +442,7 @@ const rules = String.raw`
 @container editor (max-width: 759px) and (min-width: 700px) { & .ed-arrows ~ .ed-count { display: none; } }
 /* too low for the smallest squares of a large grid: its column scrolls */
 @container editor (min-width: 700px) and (max-height: 455px) { & .ed-body { --stage-high: 100px; } & .ed-work { margin: -4px; padding: 4px; overflow: auto; } }
-/* what is under the preview keeps enough room to be used, also in wide letters: before that, the preview gets lower. The animations show a whole line */
+/* what is under the preview keeps enough room to be used, also in wide letters: before that, the preview gets lower. The animations show the way to one's own and a whole line */
 @container editor (min-width: 700px) {
   & .ed-beside > * { flex-shrink: 9999; }
   & .ed-beside > .ed-preview { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -428,7 +450,7 @@ const rules = String.raw`
   & .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
   & .ed-tabbed { min-height: 131px; }
 }
-@container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 186px; } }
+@container editor (min-width: 700px) and (min-height: 456px) { &.ed-animated .ed-tabbed { min-height: 220px; } }
 /* narrow: one under the other */
 @container editor (max-width: 699px) {
   & .ed-bar { gap: 4px; padding: 0 8px 0 4px; }
@@ -495,10 +517,9 @@ const rules = String.raw`
 }
 /* the preview, and under it the line with the views, stay on top when the whole grid fits below them */
 @container editor (max-width: 699px) and (min-height: 640px) {
-  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + var(--ctl) + 24px); }
+  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
   & .ed-preview { position: sticky; top: -10px; z-index: 3; }
   & .ed-top { position: sticky; top: calc(var(--over) - 10px); z-index: 2; margin: -10px -12px; padding: 10px 12px; background: var(--page); }
-  &.ed-skin .ed-body { scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
 }
 `;
 export const EDITOR_CSS = rules.replace(/&/g, '.companion-editor');

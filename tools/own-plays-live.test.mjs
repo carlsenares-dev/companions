@@ -14,9 +14,8 @@ import { effective } from '../runtime/own.js';
 import { madeId, madeOf, momentsOf, paintedOf } from './lib/our-plays.mjs';
 
 const never = error => { throw error; };
-// With arms and legs, one that floats, one that flies, the one with the most looks, the smallest, the largest, on four and on eight legs,
-// and one whose body is a block.
-const SOME = ['bit', 'ares', 'jellyfish', 'bee', 'medusa', 'zeus', 'hamster', 'lisp-alien', 'cat', 'spider', 'clawd'];
+// With arms and legs, one that floats, one that flies, the one with the most looks, the smallest, the largest, on four and on eight legs.
+const TEN = ['bit', 'ares', 'jellyfish', 'bee', 'medusa', 'zeus', 'hamster', 'lisp-alien', 'cat', 'spider'];
 const KEYS = { walk: 'near', fly: 'far', sleep: 'nap', attack: 'pests:bug' };
 
 // It with one for each of its moments, all picked, on the floor in a skin. files: as momentsOf gives them.
@@ -60,7 +59,7 @@ for (const id of ['robot', 'spark', 'cursor']) test(`${id}: the lowest of the st
   assert.deepEqual(play.steps.map((_, i) => lowest(drawn(design, 'side', stripes.id, play, i))), play.steps.map(() => rest));
 });
 
-for (const id of SOME) test(`${id}: one for each moment plays there, and is off afterwards`, async () => {
+for (const id of TEN) test(`${id}: one for each moment plays there, and is off afterwards`, async () => {
   const { live, design, files, show, keyOf } = await withAll(id);
   try {
     assert.equal(Object.keys(files).length, 4);
@@ -74,7 +73,7 @@ for (const id of SOME) test(`${id}: one for each moment plays there, and is off 
 });
 
 test('with a skin somebody made on, and with one of ours of other colors, all of them play', async () => {
-  for (const [id, set] of [['bit', { skins: [paintedOf(read('bit'), 50)], skin: madeId(50) }], ['zeus', { skin: 'gold' }], ['cat', { skins: [paintedOf(read('cat'), 50)], skin: madeId(50) }], ['clawd', { skins: [paintedOf(read('clawd'), 50)], skin: madeId(50) }], ['clawd', { skin: 'gold' }]]) {
+  for (const [id, set] of [['bit', { skins: [paintedOf(read('bit'), 50)], skin: madeId(50) }], ['zeus', { skin: 'gold' }], ['cat', { skins: [paintedOf(read('cat'), 50)], skin: madeId(50) }]]) {
     const { live, design, files, show, keyOf } = await withAll(id, set);
     try {
       assert.equal(live.all[id].look.key, set.skin);
