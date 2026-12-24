@@ -96,6 +96,16 @@ test('one that was never used stands apart, with the name it has', async () => {
   assert.deepEqual(skins.list('bit'), { skins: [], drafts: [{ id, name: null, locked: false, skin: colored(1, id, 'My skin') }], missing: null });
 });
 
+// (He is a block the engine draws by itself, so a skin of his is colored on a drawing of him.)
+test('one for Clawd is colored, used, worn, renamed and deleted like any other', async () => {
+  const world = skinWindows({ designs: { clawd: design('clawd') } }), window = await world.start(), { skins } = window;
+  const { id, editor } = await skins.open('clawd'), coloring = openColoring(editor.design, { id, name: 'Moss' });
+  coloring.choose('B', '#2a9a5a');
+  assert.deepEqual(await skins.use('clawd', id, { skin: coloring.result(), name: 'Moss' }), { id, became: 'kept', worn: true });
+  assert.deepEqual(skins.list('clawd').skins, [{ id, name: 'Moss', worn: true, look: null, draft: false, locked: false }]);
+  assert.deepEqual([(await skins.rename('clawd', id, 'Fern')).refused, (await skins.remove('clawd', id)).refused, skins.list('clawd').skins], [undefined, undefined, []]);
+});
+
 test('what the fitting says of each: look at it again, plain in a pose, or another character', async () => {
   const coloring = openColoring(BIT, { id: A, name: 'Dots' });
   coloring.paint('front', [[4, 4], [5, 4], [6, 4], [4, 5], [5, 5]], '#ff0000');

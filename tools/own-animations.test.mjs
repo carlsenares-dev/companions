@@ -54,11 +54,11 @@ async function step({ animations }, id, n, as = 'idle', name = 'Dance') {
 }
 
 // ---------- which companions, and what is asked for ----------
-test('ours can have some; one that somebody made can\'t, one without a drawing can\'t, and neither can one nobody knows', async () => {
+test('ours can have some, Clawd too, whose body is a block; one that somebody made can\'t, and neither can one nobody knows', async () => {
   const { window: { runtime }, animations } = await begun([], { designs: { bit: BIT, ghost: design('ghost'), clawd: design('clawd') } });
   runtime.inspect.all[A] = { design: { ...BIT, id: A } };
-  assert.deepEqual(['bit', 'ghost', 'clawd', A, B, 'nobody'].map(animations.canHave), [true, true, false, false, false, false]);
-  for (const id of ['clawd', A, 'nobody']) {
+  assert.deepEqual(['bit', 'ghost', 'clawd', A, B, 'nobody'].map(animations.canHave), [true, true, true, false, false, false]);
+  for (const id of [A, 'nobody']) {
     const its = moved(1, C), calls = { open: [], keep: [C, its], use: [C, its], beforeUse: [its], pick: ['walk', C], turn: [C, true], rename: [C, 'Hop'], remove: [C], removeForGood: [C], restore: [C], replace: [C, D], discard: [C], undoDiscard: [C] };
     for (const [call, args] of Object.entries(calls)) assert.equal(codeOf(await animations[call](id, ...args)), 'gone', `${call} ${id}`);
     assert.deepEqual(animations.list(id), NONE);
@@ -102,16 +102,18 @@ test('begun, left in the middle, gone on with after another start, and used: the
   assert.deepEqual(next.window.runtime.moves.get('bit'), [moved(2, id, 'sleep', 'Nap')], 'and the runtime has it');
 });
 
-test('what the editor makes of it and gives is what is kept and used', async () => {
-  const { world, animations } = await begun(), { id, editor } = await animations.open('bit', { as: 'idle' });
+// (Clawd is a block the engine draws by itself: what he is given is laid into a drawing of him.)
+for (const one of ['bit', 'clawd']) test(`what the editor makes of it and gives is what is kept and used (${one})`, async () => {
+  const { world, animations } = await begun([], { designs: { bit: BIT, clawd: design('clawd') } }), { id, editor } = await animations.open(one, { as: 'idle' });
   const work = createPlayWork(editor, { kept() {}, changed() {}, release() {}, clipboard: { piece: null } });
   work.begin('hop');
   const { out } = work.result(work.now());
-  const kept = animations.keep('bit', id, out, '');
+  const kept = animations.keep(one, id, out, '');
   await pass(800);
   assert.equal((await kept).became, 'kept');
-  assert.deepEqual(await animations.use('bit', id, { ...out, name: '' }), { id, became: 'kept', on: true, why: null, pushed: [] });
-  const again = await animations.open('bit', { animation: id }), next = createPlayWork(again.editor, { kept() {}, changed() {}, release() {}, clipboard: { piece: null } });
+  assert.deepEqual(await animations.use(one, id, { ...out, name: '' }), { id, became: 'kept', on: true, why: null, pushed: [] });
+  assert.deepEqual(animations.list(one).animations.map(its => [its.id, its.on, its.rests]), [[id, true, null]]);
+  const again = await animations.open(one, { animation: id }), next = createPlayWork(again.editor, { kept() {}, changed() {}, release() {}, clipboard: { piece: null } });
   assert.deepEqual(next.result(next.now()).out, { ...out, play: { ...out.play, name: 'My animation' } });
   assert.equal(readKept(world.files.made.get(id)).play.name, 'My animation');
 });

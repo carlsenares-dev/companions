@@ -41,6 +41,7 @@
 //   - A draft that was begun and renamed since it was opened stays when its editor says there is nothing any more ("none").
 //   - An app from before there were animations lists the draft of one among its unfinished drawings, locked. It changes and deletes nothing of it.
 import { mainOf } from '../engine/at-rest.js';
+import { asDrawing } from '../engine/block.js';
 import { animationWork, cleanName, isMadeId } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { writeAnimation } from '../engine/own-file.js';
@@ -88,17 +89,20 @@ export function createAnimations({ runtime, made, drafts, host }) {
   if (before?.host === host) return before.animations;
   const { all } = runtime.inspect, place = ourPlace(runtime, bindMade(runtime, host), FILES);
 
-  // Whether that one can have any: not one that somebody made, and none without a drawing (Clawd). Null: its design isn't loaded, so nobody can say yet.
+  // Its design as a drawing, which every animation is laid into, without what somebody made for it. Null as `bare`: it isn't loaded.
+  const drawingOf = id => { const design = place.bare(id); return design && asDrawing(design); };
+
+  // Whether that one can have any: not one that somebody made, and none of which there is no drawing. (Of Clawd, a block, there is one: engine/block.js.) Null: its design isn't loaded, so nobody can say yet.
   function canHave(id) {
     if (isMadeId(id)) return false;
     if (!all[id]) return runtime.getCompanions().includes(id) ? null : false;
-    return ['front', 'side'].some(view => mainOf(place.bare(id), view));
+    return ['front', 'side'].some(view => mainOf(drawingOf(id), view));
   }
 
   // One as "Use it" keeps it (onToday), worked out once for each.
   const used = new WeakMap();                                  // an animation -> { base, its }
   function today(id, its) {
-    const base = all[id] ? place.bare(id) : null;
+    const base = all[id] ? drawingOf(id) : null;
     if (!base) return its;
     if (used.get(its)?.base !== base) used.set(its, { base, its: onToday(its, base) });
     return used.get(its).its;
@@ -142,7 +146,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     const { id: one, as } = its.play, was = them.find(({ play }) => play.id === one), others = them.filter(({ play }) => play.id !== one && !wrong.includes(play.id));
     const { [switchOf(id, one).slice('does:'.length)]: off, ...on } = does, picked = Object.fromEntries(Object.entries(plays).filter(([, other]) => other !== one)), set = { animations: others, plays: picked, does: on };
     if (was && wrong.includes(one) && same(was, its)) return { why: 'wrong', pushed: [] };   // (changed or renamed it gets another try)
-    const { why, out } = pushedOut(place.bare(id), set, its);
+    const { why, out } = pushedOut(drawingOf(id), set, its);
     return { why, pushed: others.filter(({ play }) => out.includes(play.id) && !roomless.includes(play.id)).map(({ play }) => ({ id: play.id, name: play.name })) };
   }
   // The same for one that is kept, after something was chosen. before: the state from before that, since by now those it pushed out rest already.
@@ -246,7 +250,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // Why one that isn't on couldn't play if it were, by itself. (Of one that is on the runtime says it, with all that is on besides.)
   const alone = new WeakMap();                                 // an animation -> { base, why }
   function whyAlone(id, its) {
-    const base = place.bare(id);
+    const base = drawingOf(id);
     if (alone.get(its)?.base !== base) alone.set(its, { base, why: pushedOut(base, {}, its).why });
     return alone.get(its).why;
   }
@@ -260,7 +264,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // As long as the design isn't loaded, on, rests and notIn are null: nobody can say yet. It's told when that is there.
   function list(id) {
     if (canHave(id) === false) return { animations: [], drafts: [], missing: [] };
-    const isHere = !!all[id], its = kept.unfinishedOf(id), rests = new Map(isHere ? runtime.getOwn(id).rests.map(one => [one.id, one.why]) : []), design = isHere ? place.bare(id) : null;
+    const isHere = !!all[id], its = kept.unfinishedOf(id), rests = new Map(isHere ? runtime.getOwn(id).rests.map(one => [one.id, one.why]) : []), design = isHere ? drawingOf(id) : null;
     const animations = place.all(id).map(({ thing, locked }) => {
       const { id: one, name, as, view } = thing.play, draft = its.get(one), on = isHere ? isOn(id, thing) : null;
       its.delete(one);

@@ -59,10 +59,10 @@ moduleTest(FILE, 'It has every call, and for the same runtime it’s the same on
   } finally { for (const window of world.windows) window.close(); }
 });
 
-scene('Bit and a jellyfish can have animations, and Clawd, a companion somebody made and one that isn’t there can’t.', async ({ finish, world }) => {
+scene('Bit, a jellyfish and Clawd can have animations, and a companion somebody made and one that isn’t there can’t.', async ({ finish, world }) => {
   const window = await world({ here: [BIT, JELLY, 'clawd'] }).start(), { id } = await window.made.addDrawn(idFor(70), await drawing(1));
-  assert.deepEqual([BIT, JELLY, 'clawd', id, 'nobody'].map(one => window.animations.canHave(one)), [true, true, false, false, false]);
-  for (const one of ['clawd', id, 'nobody']) {
+  assert.deepEqual([BIT, JELLY, 'clawd', id, 'nobody'].map(one => window.animations.canHave(one)), [true, true, true, false, false]);
+  for (const one of [id, 'nobody']) {
     const { animations, drafts } = listOf(window, one);
     assert.deepEqual([animations, drafts], [[], []]);
     refused(await finish(window.animations.open(one)));

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { limbColors } from '../engine/arms.js';
+import { asDrawing } from '../engine/block.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
 import { PAINT_LETTERS } from '../engine/design-check.js';
 import { build } from '../maker/plans/free.js';
@@ -42,7 +43,7 @@ test('its whole figure, square by square, with what each part of it shows', () =
 });
 
 test('the drawing\'s middle is its middle, and it is no larger than it has to be', () => {
-  for (const { design } of [...ours.map(design => ({ design })), ...made]) for (const view of VIEWS) {
+  for (const { design } of [...ours.map(design => ({ design: asDrawing(design) })), ...made]) for (const view of VIEWS) {
     const figure = standingFigure(design, view), main = view === 'side' ? design.body.side?.art : design.body.art;
     if (!figure) continue;
     const { art } = figure, w = art[0].length, full = c => art.some(row => row[c] !== '.');
@@ -77,14 +78,15 @@ test('ours: every letter has its color, every part its squares, and none is in t
     assert.deepEqual([...letters], Object.keys(colors), name);
     assert.deepEqual([...letters], [...PAINT_LETTERS].slice(0, letters.size), name);
     assert.ok(letters.size <= 32 && Object.values(colors).every(color => /^#[0-9a-f]{6}$/.test(color)), name);
-    for (const [ch, letter] of Object.entries(follows)) assert.equal({ ...design.body.palette, ...limbColors(design.body) }[letter].slice(0, 7).toLowerCase(), colors[ch], `${name} ${ch}`);
+    const { body } = asDrawing(design);
+    for (const [ch, letter] of Object.entries(follows)) assert.equal({ ...body.palette, ...limbColors(body) }[letter].slice(0, 7).toLowerCase(), colors[ch], `${name} ${ch}`);
     const all = Object.values(parts).flat(2).map(String);
     assert.equal(new Set(all).size, all.length, name);
     assert.ok(Object.values(parts).flat(2).every(([c, r]) => art[r][c] !== '.') && Object.values(parts).flat().every(part => part.length), name);
     if (design.body.legs?.style !== 'none') assert.ok(under >= 0 && under <= 5, name);
     if (design.body.eyes.style !== 'none') assert.ok(parts.eyes.length, name);
   }
-  assert.deepEqual(without, [...['glyph'].map(id => `${id} side`), 'clawd front', 'clawd side', ...['chrome', 'terminal', 'explorer', 'recycle-bin', 'paint', 'spotify', 'discord', 'clock', 'firefox', 'dino'].map(id => `${id} side`)]);
+  assert.deepEqual(without, [...['glyph'].map(id => `${id} side`), ...['chrome', 'terminal', 'explorer', 'recycle-bin', 'paint', 'spotify', 'discord', 'clock', 'firefox', 'dino'].map(id => `${id} side`)]);
 });
 
 test('nothing of a moment: no blink, no flicker, no step of its idle animation, no clock\'s hands, no other size', () => {
@@ -162,7 +164,7 @@ test('how far below its drawing it reaches: with legs, with arms, not with what 
   for (const long of [1, 2, 3, 9]) assert.deepEqual(under({ legs: floats, art: ['KKKK', 'KKKK', '....'], side: { art: ['KKKK', 'KKKK', '....'], eyes: [], legs: [] }, hanging: { parts: [{ at: [1, 1], art: Array(long).fill('h') }] } }), long > 1 ? [0, 0] : [-1, -1], `${long}`);
 });
 
-test('none for a body without a drawing, without one for that view, with nothing to see, or too large', () => {
+test('none for a block that doesn’t say how large it stands, for a view without a drawing, with nothing to see, or too large', () => {
   assert.equal(standingFigure({ body: { kind: 'block' } }, 'front'), null);
   assert.equal(standingFigure(plain(['KK'], { K: '#208040' }), 'side'), null);
   assert.equal(standingFigure(plain(['KK'], { K: '#20804000' }), 'front'), null);

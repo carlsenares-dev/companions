@@ -3,7 +3,7 @@
 // besides, while requests are refused or answered late and in another order, and changes are told late and twice. Any window can be
 // closed at any moment.
 //   node --test tools/own-animations-from-outside-chance.test.mjs                               some sequences
-//   ANIMATION_RUNS=300 node --test tools/own-animations-from-outside-chance.test.mjs            so many (ANIMATION_START: the first one's number)
+//   ANIMATION_RUNS=300 node --test tools/own-animations-from-outside-chance.test.mjs            so many (ANIMATION_START: the first one's number, ANIMATION_OF: of which companion)
 //   OWN_ANIMATIONS=<a file>: the module from there
 //
 // In two of three sequences nobody chooses anything for a companion while the other window's choice for the same one is under way: then what
@@ -105,10 +105,10 @@ async function byChance(seed, clocks, setIds) {
     const isFree = companion => !isStrict || !isTaken(window, companion);
     // A choice: when it was pressed, for what, and what came of it. slot: a moment, an animation for now and then, or 'skin'; to: its new value.
     const chooses = (companion, slot, to, promise, used = null) => {
-      const it = { window: window.n, companion, pressed: ++clock, slot, to, used, state: 'asked', on: null };
+      const it = { window: window.n, companion, pressed: ++clock, slot, to, used, state: 'asked', on: null, answered: Infinity };
       choices.push(it);
       return promise.then(answer => {
-        it.state = answer.refused ? 'refused' : 'done';
+        Object.assign(it, { state: answer.refused ? 'refused' : 'done', answered: clock });
         if (used !== null && !answer.refused) { it.on = !!answer.on; if (it.slot === it.to) it.slot = answer.id; it.to = answer.id; }
         return answer;
       });
@@ -254,9 +254,10 @@ async function byChance(seed, clocks, setIds) {
         assert.ok(can.has(world.chosen(companion, id)), `${companion}: the switch of ${id} is ${world.chosen(companion, id)}, and that isn't what was chosen last`);
       }
       // One that says it isn't on because something else was chosen meanwhile has to have one of those.
-      // (Or it was used for another moment since, or deleted.)
+      // (Or it was used for another moment since, or deleted. What was chosen before it had its answer counts also when it was refused
+      // after that: the answer was right when it came, and then it's on again.)
       const isGone = id => changes.some(({ kind, id: one, text }) => kind === 'made' && one === id && text === null);
-      for (const it of its) if (it.on === false && !isReplaced(it.to) && !isGone(it.to)) assert.ok(its.some(other => other.pressed > it.pressed && (other.slot === it.slot || other.to === it.to) && other.state !== 'refused'), `nothing was chosen for ${it.slot} after ${it.pressed}, and ${it.to} isn't on`);
+      for (const it of its) if (it.on === false && !isReplaced(it.to) && !isGone(it.to)) assert.ok(its.some(other => other.pressed > it.pressed && (other.slot === it.slot || other.to === it.to) && (other.state !== 'refused' || other.pressed <= it.answered)), `nothing was chosen for ${it.slot} after ${it.pressed}, and ${it.to} isn't on`);
     }
 
     // After another start each draft that says something else than its animation is in the list, once, and each animation is there.
