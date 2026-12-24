@@ -750,7 +750,7 @@ test('a ball in the companion\'s color, or it lying on its side, gets nothing', 
     hand.anew(i, new Map(at.flatMap(c => at.filter(r => (c + 0.5) ** 2 + (r + 0.5) ** 2 <= R * R).map(r => [`${c},${r - Math.floor(R)}`, most]))));
   };
   const lying = (hand, i) => { const all = [...hand.squares(i)].map(([spot, { color }]) => [...outside.place(spot), color]), last = Math.max(...all.map(([c]) => c)); hand.anew(i, new Map(all.map(([c, r, color]) => [`${-r - 6},${c - last}`, color]))); };
-  for (const who of ['the shape round', 'the shape tall', 'the shape blob', 'one with ready parts', 'a copy of ghost']) for (const [what, does] of [...[0.8, 1, 1.15].map(large => [`a ball ${large} times as large`, (hand, i) => ball(hand, i, large)]), ['it lying on its side', lying]]) {
+  for (const who of ['the shape round', 'the shape tall', 'the shape blob', 'a painted one', 'a copy of ghost']) for (const [what, does] of [...[0.8, 1, 1.15].map(large => [`a ball ${large} times as large`, (hand, i) => ball(hand, i, large)]), ['it lying on its side', lying]]) {
     const start = outside.PEOPLE.includes(who) ? outside.person(who) : shapes.get(who)(), { source, book } = outside.begun(start, { way: 'hop', does: hand => does(hand, 2) }), all = strokesOn(source, 'front');
     for (const stroke of ['nose', 'cheeks', 'stripe', 'horn'].filter(one => all[one])) {
       const answer = carried(source, all[stroke]), its = answer.plays?.find(({ id }) => id === book.id);
