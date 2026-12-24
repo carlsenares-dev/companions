@@ -83,7 +83,7 @@ function setWorld(next) {
   current = fit({ ...next, occluders });
   for (const changed of watchers) changed();
   clearTimeout(stands);
-  stands = occluders.some(o => o.ahead) ? setTimeout(() => { setWorld(next); pacer.boost(WORLD_BOOST, 'active'); }, STOPS + 5) : null;
+  stands = occluders.some(o => o.ahead) ? setTimeout(() => { setWorld(next); if (snowLies()) pacer.boost(WORLD_BOOST, 'active'); }, STOPS + 5) : null;
 }
 
 // ---------- input ----------

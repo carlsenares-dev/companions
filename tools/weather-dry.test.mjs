@@ -142,6 +142,16 @@ test('out of the strip at the side a window comes small and grows: all its snow 
   const kept = line(small); alike(kept, had, 'small');
   see(small, { a: BIG.map((v, i) => (i % 2 ? v : v - 222)) }); rests(small, MINUTE); nothingGrew(line(small), kept, 'and larger later');
 });
+test('gone once more for a frame on its way out of the strip, it still has all of its snow', () => {
+  const others = { o: [20, 20, 200, 90], x: [1300, 30, 1480, 100] };
+  for (const missing of [1, 3, 10, 25]) {
+    const page = snowed({ a: BIG, ...others }, { ms: 5 * MINUTE }), had = all(line(page));
+    see(page, { o: others.o }); rests(page, 20 * SECOND);
+    for (let i = 0; i <= 30; i++) see(page, i === missing ? { o: others.o } : { o: others.o, a: SMALL.map((v, k) => Math.round(v + (BIG[k] - v) * i / 30)) });
+    rests(page, 2 * SECOND);
+    assert.ok(Math.abs(all(line(page)) - had) < 1 && !page.heap('a').whole, `missing in frame ${missing}: ${had} units, then ${all(line(page))}`);
+  }
+});
 test('what happens in its snow while it grows stays so: nothing is there twice, and nothing is gone', () => {
   const page = snowed({ a: BIG }, { ms: 5 * MINUTE }), had = all(line(page)), size = part => SMALL.map((v, k) => Math.round(v + (BIG[k] - v) * part));
   see(page, {}); rests(page, MINUTE);
@@ -239,6 +249,20 @@ test('at the bottom of the screen, too: a window comes before it, goes, and the 
   nothingGrew(line(page, 'floor'), sunk, 'off and on');
   snow.setBottom(page.field, false); page.sync(); rests(page, MINUTE); snow.setBottom(page.field, true); page.sync(); rests(page, MINUTE);
   assert.equal(all(line(page, 'floor')), 0);
+});
+
+test('a window that goes in the first seconds after a shower leaves a bare place, and it stays bare', async () => {
+  const front = [400, -20, 700, 500], [from, to] = [150, 215];
+  for (const [seed, after] of [[1, 300], [2, SECOND], [3, 2500], [4, 4500]]) {
+    const page = await weather({ a: A, b: front }, { ...WIDE, at: beginning(seed) });
+    try {
+      page.set(); page.play(5 * MINUTE + after);
+      assert.ok(sum(page.depths('a')) > 100, 'snow lies beside it');
+      page.see(ALONE); page.play(2 * MINUTE + 100);
+      const bare = sum(page.depths('a').slice(from, to));
+      assert.ok(bare < 1, `gone ${after} ms after the shower: ${bare} units two minutes later`);
+    } finally { page.close(); }
+  }
 });
 
 test('switched off and on again before all of it is gone: the rest lies as it is', async () => {

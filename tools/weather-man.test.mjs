@@ -648,6 +648,11 @@ test('its window comes back small, out of the strip at the side of the screen, a
   await desk.play(SECOND);
   assert.deepEqual([man() === it, it.shown, men().air.length], [true, true, 0]);
   assert.ok(near(it.x, x, 1.01) && near(it.y, y, 2 * S));
+  // It shows as well when the window then has the very size and place it was seen in before.
+  desk.let([[], []]); await desk.play(5 * SECOND);
+  for (const part of [1, 0.3, 1]) { desk.let([[200 * part, 268 + (1400 - 268) * part, 500 + (TOP - 500) * part].map(Math.round), OTHER]); await desk.play(100); }
+  await desk.play(SECOND);
+  assert.deepEqual([man() === it, it.shown], [true, true]);
   // But one that stays small has no place for it.
   desk.let([[], []]); await desk.play(5 * SECOND);
   desk.let([[0, 268, 500], OTHER]); await desk.play(2 * SECOND);

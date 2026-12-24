@@ -369,6 +369,7 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
     const top = tops.get(heap.owner);
     away.delete(heap.owner); heaps.set(heap.owner, heap);
     heap.goneAt = null; redraw(heap);
+    restores(heap, S); heap.whole = null;      // (gone once more on its way: what is set aside comes first)
     const whole = { ...heap, strip: null, hills: [...heap.hills], until: now + windows.back };
     place(heap, top, S, wentBy(heap, top)[0]);
     settle(heap);
