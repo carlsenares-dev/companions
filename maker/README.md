@@ -293,7 +293,6 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
   - Squashed and lying he has three rows, and the third one of the paint (a mouth) isn't seen for that moment. As a long noodle he has two: the top two rows.
   - Between his eyes there are six columns in front as he stands and four as he stretches, and from the side one instead of three as he leans. What is painted there gets narrower, and columns go.
   - His arms have one color, both alike, and so have his legs: no single squares on them.
-  - The square under each eye can't be painted. Whoever paints all around an eye sees one of his body's color there when he looks up or aside. Shut eyes are a darker shade of his body's color, also on paint.
   - A skin begun from a moving one (Rainbow, Galaxy) stands still, as for everybody.
   - The side has nine columns for the front's twelve, so what is a single column in front (the 4th, 6th, 8th and 11th) can be missing there until somebody paints the side.
 - During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
@@ -329,9 +328,7 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 - Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
 - The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system both it and the beginnings stand still until they're asked.
 - Clawd's body is a block, no drawing, and a picture is one: the pictures are made of the drawing there is of him (`asDrawing` in `engine/block.js`), which looks the same as he stands. He can have one for each moment but flying (hop, breathe, wave, and step from the side). While a picture shows he is that drawing, and however it ends he is the block again in the next frame, with his eyes, arms and legs where a block of that size has them. In the design that comes out he is still the block, with the pictures from the side in `body.sideVariants`. Known limits:
-  - As he stands his body, arms and legs have one color, so in a picture they're one, too: a skin that gives his arms or legs another color gives it to them in the pictures as far as the engine can tell which squares they are. The hand he raises in "Wave" stays in his body's color.
-  - In Gold and Diamond the lowest row of a picture is dark, as the block's is, and so are his arms where they're in that row (as he crouches for a hop).
-  - From the side, the arm behind him is a shade darker as he stands, and as light as the one in front in a picture.
+  - From the side the arm behind him is a darker shade of his color, and in some of our skins (White, Gold) it's a little lighter in a picture than as he stands.
 - `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it

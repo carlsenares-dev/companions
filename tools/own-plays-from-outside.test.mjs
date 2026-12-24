@@ -256,14 +256,19 @@ test('limbs go along with the color those have today, and without such limbs wit
 });
 
 // Of a picture in a skin: the squares that follow a letter or limb of ours and haven't the color that has there. (Not those of an eye
-// or in its color, since the engine draws its eyes itself, and without what the skin adds on top.)
+// or in its color, since the engine draws its eyes itself, and without what the skin adds on top.) Clawd is a block, whose first and
+// last row are lighter and darker in some skins. In a picture those are the first and the last row that is half as wide as its widest.
+function edgeIn({ follows }, art, { edged, ...body }) {
+  const limbs = Object.keys(limbColors(body)), wide = art.map(row => [...row].filter(ch => ch !== '.' && !limbs.includes(follows[ch])).length), rows = wide.flatMap((n, r) => (n && n >= Math.max(...wide) / 2 ? [r] : []));
+  return r => (!edged ? '' : r === rows[0] ? '^' : r === rows.at(-1) ? '_' : '');
+}
 function strayed(design, file, play, i, key) {
   const look = lookFor(design, key), { body } = asDrawing(look.design || design), has = { ...body.palette, ...limbColors(body) }, eye = new Set(Object.keys(body.eyes?.closed || {})), inEye = Object.values(design.body.eyes || {}).filter(one => typeof one === 'string').map(solid);
   const seen = picture(design, play, i, key, false), all = told(file, i, design, key), { colors } = file, { art } = file.play.pictures[i], left = -Math.floor(art[0].length / 2), off = [];
-  const top = lowestRow(design, play.view, key) - art.length + 1;
+  const top = lowestRow(design, play.view, key) - art.length + 1, edge = edgeIn(file, art, body);
   art.forEach((row, r) => [...row].forEach((ch, c) => {
-    const its = file.follows[ch], place = at(left + c, top + r);
-    if (its && Object.hasOwn(has, its) && !eye.has(its) && !inEye.includes(colors[ch]) && all.has(place) && seen.get(place) !== all.get(place)) off.push(`${its} at ${place}: ${seen.get(place)}, not ${all.get(place)}`);
+    const its = file.follows[ch], place = at(left + c, top + r), color = edge(r) && its === 'B' ? solid(colorOf(`@${edge(r)}B`, left + c, top + r, 0, look)) : all.get(place);
+    if (its && Object.hasOwn(has, its) && !eye.has(its) && !inEye.includes(colors[ch]) && all.has(place) && seen.get(place) !== color) off.push(`${its} at ${place}: ${seen.get(place)}, not ${color}`);
   }));
   return off.length ? [`${design.id} ${play.as} in ${key}, picture ${i}: ${off.length} squares, ${off[0]}`] : [];
 }
