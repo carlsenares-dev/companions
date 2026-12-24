@@ -86,14 +86,18 @@ export async function settled(page) {
 // then), and everything it's painted from (`all`). A monitor loads a companion only when it comes there: then it has to have the same.
 export const seen = (page, companion = BIT) => page.evaluate(`(async (id, { runtime }) => {
   if (!runtime.isReady(id)) await runtime.ready([id]);
-  const { ability } = await import('/engine/abilities.js');
+  const { ability } = await import('/engine/abilities.js'), { asDrawing } = await import('/engine/block.js');   // (Clawd is a block: his are in his drawing.)
   // A picture of an animation, each square as the color it has: which letter stands for a color is nothing anybody sees.
-  const shown = ({ variants = {}, palette = {} }, picture) => ({ ...variants[picture], art: (variants[picture]?.art ?? []).map(row => [...row].map(ch => palette[ch] ?? ch).join(' ')) });
+  const shown = ({ variants, side, palette }, picture) => {
+    const its = variants?.[picture] ?? side?.variants?.[picture];
+    if (!its) throw new Error('no picture ' + picture);
+    return { ...its, art: its.art.map(row => [...row].map(ch => palette[ch] ?? ch).join(' ')) };
+  };
   const { skin, plays, does } = runtime.getCompanion(id), isTheirs = one => one.startsWith('my-'), { design } = runtime.inspect.cast.find(one => one.design.id === id) ?? runtime.inspect.all[id];
-  const skins = Object.entries(design.skins ?? {}).filter(([one]) => isTheirs(one)), animations = (design.plays ?? []).filter(one => isTheirs(one.id));
+  const skins = Object.entries(design.skins ?? {}).filter(([one]) => isTheirs(one)), animations = (design.plays ?? []).filter(one => isTheirs(one.id)), { body } = asDrawing(design);
   return { skin, plays: Object.fromEntries(Object.entries(plays ?? {}).filter(([, one]) => one)), off: Object.entries(does ?? {}).filter(([, on]) => on === false).map(([one]) => one.slice(one.indexOf('.') + 1)).filter(isTheirs).sort(),
     animations: animations.map(({ id: one, as }) => one + ' ' + as).sort(), rests: runtime.getOwn(id).rests.map(one => one.id).sort(),
     names: Object.fromEntries([...skins, ...animations.filter(({ as }) => as === 'idle').map(({ id: one }) => [one, ability(id + '.' + one)])].map(([one, its]) => [one, its?.label])),
-    all: JSON.stringify([skins.sort(([a], [b]) => (a < b ? -1 : 1)), animations.sort((a, b) => (a.id < b.id ? -1 : 1)).map(one => ({ ...one, pictures: one.steps.map(([picture]) => shown(design.body, picture)) }))], (name, value) => (name === 'label' ? undefined : value)) };
+    all: JSON.stringify([skins.sort(([a], [b]) => (a < b ? -1 : 1)), animations.sort((a, b) => (a.id < b.id ? -1 : 1)).map(one => ({ ...one, pictures: one.steps.map(([picture]) => shown(body, picture)) }))], (name, value) => (name === 'label' ? undefined : value)) };
 })(${JSON.stringify(companion)}, __companions)`);
 export const inHex = n => `#${n.toString(16).padStart(6, '0')}`;
