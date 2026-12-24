@@ -334,14 +334,19 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
             if (spots(me) !== first) bad.push(`${name}: ${when} something moved: ${first} -> ${spots(me)}`);
             for (const el of me.all('.ed-preview .ed-words, .ed-preview .ed-words *')) if (seen(el) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth) bad.push(`${name}: ${when} ${el.className} is cut off`);
             if (small && words().height > 46) bad.push(`${name}: ${when} the line is ${words().height} px high`);
-            const line = words(), room = me.one('.ed-preview').getBoundingClientRect(); if (line.left < room.left - .5 || line.right > room.right + .5 || line.bottom > room.bottom + .5) bad.push(`${name}: ${when} the line is outside of its card`);
-            bad.push(...look(me, { size, name: `${name}, ${when}` }));
+            const line = words(), room = me.one('.ed-preview').getBoundingClientRect(), tabs = me.one('.ed-tabbed').getBoundingClientRect(), all = place.getBoundingClientRect();
+            if (line.width && (line.left < room.left - .5 || line.right > room.right + .5 || line.bottom > room.bottom + .5)) bad.push(`${name}: ${when} the line is outside of its card`);
+            if (!small && size[1] >= 456 && (tabs.bottom > all.bottom || tabs.height < 130)) bad.push(`${name}: ${when} the card under it has ${Math.round(tabs.height)} px and ends ${Math.round(all.bottom - tabs.bottom)} px over the edge`);
+            for (const el of me.all('.ed-preview .ed-words button')) {
+              const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), least = matchMedia('(pointer: coarse)').matches ? 40 : 32;
+              if (b.width && (b.height < least || (size[1] >= 456 && !el.contains(there)))) bad.push(`${name}: ${when} ${el.dataset.focus} is ${b.height} px high, and on top there is ${there?.className}`);
+            }
           };
           // (The longest there can be: with twelve of them.)
-          const longest = (what, text) => { if (small) return; const el = me.one(what), was = [...el.childNodes]; el.textContent = text; looks(`${what} as long as it can be`); el.replaceChildren(...was); };
-          await me.stroke(NOSE); await offered(me); looks('offered'); longest('.ed-carries', '11 of your 12 animations don’t have your changes yet.');
+          const longest = (what, text) => { const el = me.one(what), was = [...el.childNodes]; el.textContent = text; looks(`${what} as long as it can be`); el.replaceChildren(...was); };
+          await me.stroke(NOSE); await offered(me); looks('offered'); if (!small) longest('.ed-carries', '11 of your 12 animations don’t have your changes yet.'); else if (!letters) longest(`${offer} .ed-brief`, 'Change one of your 12 animations, too');
           if (seen(me.one('.ed-carries')) === small || seen(me.one(`${offer} .ed-brief`)) !== small) bad.push(`${name}: ${small ? 'the sentence is there beside the button' : 'the sentence is missing'}`);
-          await me.click(offer); looks('pressed'); longest('.ed-carried', '11 of your 12 animations have them now. 24 pictures didn’t get all of it.');
+          await me.click(offer); looks('pressed'); if (!small || !letters) longest('.ed-carried', `11 of your 12 animations have them now.${small ? '' : ' 24 pictures didn’t get all of it.'}`);
           if (!seen(me.one('.ed-carried')) || seen(me.one(see)) === small) bad.push(`${name}: pressed, ${small ? '“See them” lies over the preview' : 'there is no “See them”'}`);
           if (small && me.on() !== me.paper()) bad.push(`${name}: pressed, the keyboard is on ${me.focus()}`);
           await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
