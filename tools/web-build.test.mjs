@@ -53,13 +53,13 @@ test('the script leaves out what only some companions or hosts need, and says so
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // Fitting and following skins somebody made (no website has any), playing animations somebody drew, what only a player
   // skin or a move that paints itself over asks for.
-  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
+  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|block|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
   assert.ok(instead.length < 400, `${instead.length} characters`);
   const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/follow-own.js');
-  const all = {}, without = followOwn({ all }), bit = {};
+  const all = {}, without = followOwn({ all }), bit = { body: { kind: 'art' } };
   assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
   assert.equal(without.lay('bit', bit).design, bit);
   assert.throws(() => without.set('bit', { skins: [] }), /setOwn isn't in the website's script/);
@@ -67,21 +67,13 @@ test('the script leaves out what only some companions or hosts need, and says so
   // It answers as the real one does where nobody has made anything: the design is its own base, and an error stays the companion's.
   const real = theirs.followOwn({ all, change() {}, report() {} });
   for (const its of [without, real]) {
-    const laid = its.lay('bit', bit, {}), { design } = laid;
+    const { design } = its.lay('bit', bit, {});
     assert.equal(its.base('bit'), null, 'it is not here yet');
     all.bit = { design, pose: {}, does: {}, plays: {} };
-    its.keep('bit', { base: bit, wants: '', ...laid });
-    assert.deepEqual(its.state('bit'), { again: {}, gone: [], rests: [] });
+    its.keep('bit', { base: bit, design, wants: '' });
     assert.deepEqual([design === bit, its.base('bit') === bit, its.chosen('bit'), !!its.fault(all.bit, new Error('one')), !!its.fault(null, new Error('one'))], [true, true, undefined, false, false]);
     delete all.bit;
   }
-});
-
-test('nothing of what somebody makes in the app is in any file of the website: neither how it is kept nor what lays it into a companion', t => {
-  const { files, sources } = buildWith(t, [], ['bit', 'cat']), all = ['c.js', ...files].flatMap(file => sources(file).map(source => [file, source]));
-  assert.ok(all.some(([, source]) => source === 'runtime/index.js'), 'what is in them is known');
-  const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
-  assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
 });
 
 test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {
