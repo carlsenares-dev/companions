@@ -228,14 +228,14 @@
   "menu.made.draft.notBack": "Its unfinished changes couldn’t be brought back.",
   "menu.made.draft.usedAsNew": "It was changed or deleted meanwhile, so what you colored is a companion of its own now.",
   "menu.made.draft.only.skin": {
-    "one": "{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.",
-    "other": "{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion."
+    "one": "{name} has a skin that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
+    "other": "{name} has skins that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion."
   },
   "menu.made.draft.only.play": {
-    "one": "{name} has an animation that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.",
-    "other": "{name} has animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion."
+    "one": "{name} has an animation that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
+    "other": "{name} has animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion."
   },
-  "menu.made.draft.only.both": "{name} has skins and animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.",
+  "menu.made.draft.only.both": "{name} has skins and animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.",
   "menu.made.draft.no.locked": "This one can’t be opened with this version of the app. Update the app to go on with it.",
   "menu.made.draft.no.no-drawing": "This one wasn’t colored here, so it can’t be changed here.",
   "menu.made.draft.no.too-big": "This one is too big to be saved. Make it smaller, or take away some of what you added last.",
@@ -244,12 +244,6 @@
   "menu.made.draft.no.not-saved": "It couldn’t be saved yet. Leave this window open: it’s tried again.",
   "menu.made.draft.use.not-shown": "It couldn’t be brought on screen. What you colored is saved: change it, then try again.",
   "menu.made.draft.use.half": "It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.",
-  "menu.made.skin.make": "Make your own skin",
-  "menu.made.skin.list": "Your own skins",
-  "menu.made.skin.wears": "{name} wears “{skin}” now.",
-  "menu.made.skin.saved": "“{skin}” is saved.",
-  "menu.made.skin.lost": "{name} was deleted, so what you colored in “{skin}” since then isn’t saved.",
-  "menu.made.skin.lostColors": "What you colored last in “{skin}” isn’t saved: a skin can have 64 colors at most.",
   "menu.made.skin.anew": "{name} looks different now, so what you color is a new skin. The old one stays as it is.",
   "menu.made.skin.usedAsNew": "It was changed or deleted meanwhile, so what you colored is a skin of its own now.",
   "menu.made.skin.apart": "There are other unfinished changes to the same skin, so what you colored is a skin of its own now.",
@@ -977,8 +971,8 @@
     "other": "There’s hardly anything to see in pictures {at}. Color them, or delete them."
   },
   "menu.editor.play.no.room": "That’s more pictures or colors than fit. Delete a picture, or undo.",
-  "menu.editor.play.no.size": "{name} looks different now, so these pictures don’t fit it. Begin again.",
-  "menu.editor.play.no.kind": "{name} is another character now, so this doesn’t fit it. Begin again.",
+  "menu.editor.play.no.size": "{name} looks different now, so this can’t play. What you color is kept.",
+  "menu.editor.play.no.kind": "{name} is another character now, so this can’t play. Choose another moment for it. What you color is kept.",
   "menu.editor.play.fault": "Something about this animation doesn’t work. Undo the last change.",
   "menu.editor.pose.n": "Pose {n}",
   "menu.editor.pose.nth": "{pose} {n}",
