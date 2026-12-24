@@ -176,8 +176,12 @@ function eyelidsOf(base, view, { squares, lies, parts }, eyes) {
   if (style === 'pupil') return [];
   const lid = hex(tag), colors = [iris ?? (style === 'block' ? '#1A1A1A' : 'E'), ...(style === 'notch' ? [] : [white])].map(hex), shade = tag === 'C' || tag[1] === '~';
   return lies.map(own => {
-    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes), face = most(near, q => squares.get(squareOf(q.c, q.r)))?.color;
-    return face && (shade || isSkin(lid, face, colors)) ? { near, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
+    const its = q => own.has(squareOf(q.c, q.r)), close = around(eyes.filter(its), eyes), near = close.length ? close : around(parts.eyes.find(eye => eye.some(its)) || [], eyes);
+    const lying = q => squares.get(squareOf(q.c, q.r)), main = most(near, lying)?.color, isFace = color => !!color && (shade || isSkin(lid, color, colors));
+    // On a small one, hair, brows and a beard can take up more of what is around an eye than its face does. Its face is then
+    // what the lid is a shade of. (A brow or a line in the lid's very color is no face.)
+    const skin = isFace(main) ? near : near.filter(q => lying(q)?.color !== lid && isFace(lying(q)?.color)), face = most(skin, lying)?.color;
+    return face ? { near: skin, face, as: lightness(lid) < lightness(face) ? '@~' : '@' } : null;
   });
 }
 // The squares around these, also at a corner, without those of any eye: { c, r }.

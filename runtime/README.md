@@ -559,6 +559,8 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: floor: { x1: 0, x2: 1000, y: 694, weight: 1.2, z: 20 } (z: what the floor lies on,
   // such as a desktop taskbar in front of windows; without it the floor is behind every occluder)
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
+  // Optional, on an occluder that is moving: ahead: { id: 'app', z: 10, l: 76, t: 200, r: 640, b: 500 } (where it will be
+  // by the time the next picture is on the screen: lying snow is hidden behind that already)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }

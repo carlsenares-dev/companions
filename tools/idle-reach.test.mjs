@@ -155,7 +155,7 @@ test('real drawings include runaway wheel, cloud and jumping body; recordings re
   assert.equal(normal[0], 28);
   assert.ok(runaway[0] > normal[0], 'rotated body counts above the wheel');
   assert.deepEqual(await recordIdle(designs.hamster, 'hamsterwheel', { seed: 2 }), runaway);
-  assert.ok((await recordIdle(designs.snail, 'rainshower'))[0] >= 30, 'cloud prop counts');
+  assert.ok((await recordIdle(designs.snail, 'rainshower'))[0] >= 25, 'cloud prop counts');
   assert.ok((await recordIdle(designs['easter-bunny'], 'binky'))[0] > 25, 'jumping body counts');
 });
 

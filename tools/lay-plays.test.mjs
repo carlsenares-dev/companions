@@ -533,7 +533,7 @@ test('no letter that something else is drawn for now and then, nor one that can 
 });
 
 test('a limb keeps the color it has in a skin of its own, also when the body has the same one', () => {
-  const pink = '#ff70b0', panda = byId('panda'), rosy = { ...panda, skins: { ...panda.skins, rosy: { label: 'Rosy', colors: { legs: pink } } } }, { art, colors, follows, parts } = standingFigure(rosy, 'front');
+  const pink = '#ff70b0', android = byId('android'), rosy = { ...android, skins: { ...android.skins, rosy: { label: 'Rosy', colors: { legs: pink } } } }, { art, colors, follows, parts } = standingFigure(rosy, 'front');
   const { design, left } = layPlays(rosy, [play([art], colors)], { colors, follows }), count = look => [...shown(design, 0, { look }).values()].filter(color => color === pink).length;
   assert.deepEqual([left, cleanDesign(design).notes], [[], cleanDesign(rosy).notes]);
   assert.equal(count(lookFor(design, 'rosy')), art.join('').split(Object.keys(follows).find(ch => follows[ch] === 'legs')).length - 1);

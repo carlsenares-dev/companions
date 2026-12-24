@@ -178,7 +178,7 @@ export default {
       if (bush) { me.sink = DUCKED; leaves(me, bush, 12); }
       hopPose(me, 0, 'normal');
       p.eyes = 'center';
-      feather(me);
+      feather(me, [4, 12]);
       photo = photoProp(me, finder.x, finder.y, dir);
       photo.alpha = 0;
       await hide(420, t => {

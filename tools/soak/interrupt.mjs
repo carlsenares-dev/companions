@@ -151,7 +151,7 @@ const KEPT = {
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
   'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
-// (pose.swap as a function: letters it swaps only while something is on; what counts is what it swaps now.)
+// (pose.swap and pose.patch as a function: letters it swaps or lays over it only while something is on; what counts is what it does now.)
 const plain = v => (v === undefined || v === null || v === false || v === 0 ? 0 : typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v)}}`) : typeof v === 'function' ? 'a function' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const isTime = v => typeof v === 'number' && v >= START;       // (when it last did something, to wait with the next one)
 const BLINKS = new Set(['eyes', 'blink', 'breath', 'stride']);
@@ -161,7 +161,7 @@ function lookAt(E, me) {
   const s = {}, put = (k, v) => { s[k] = plain(v); };
   for (const [k, v] of Object.entries(me)) if (!LIVELY.has(k)) put(k, v?.kind && v.owner && !E.props.has(v) ? OLD : v);
   if (typeof me.tint === 'function' && me.tint('#808080') === '#808080') put('tint', null);   // (a flash that's over)
-  for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, k === 'swap' && typeof v === 'function' ? v() : v);
+  for (const [k, v] of Object.entries(me.pose)) if (!BLINKS.has(k)) put('pose.' + k, (k === 'swap' || k === 'patch') && typeof v === 'function' ? v() : v);
   Object.defineProperty(s, 'swapOf', { value: typeof me.pose.swap === 'function' ? me.pose.swap : null });      // (not compared itself)
   const turned = !!me.design.winter && me.look?.season === 'winter' && me.look === E.seasons.lookIn(me, 'winter');   // (the same skin in another season)
   put('season', turned ? me.look.season : null); s.look = turned ? me.look.spring : me.look; s.design = me.design;
