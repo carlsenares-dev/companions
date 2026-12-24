@@ -20,8 +20,9 @@
 // change counts when its rev is higher than what is known. Answers and refusals are changes like the ones it tells.
 //
 // A file is read (readKept in engine/made-file.js). A companion's design gets what its plan adds, and the runtime gets
-// it: added, in the place of the one before, or taken away; one after the other for each companion. A file whose design
-// it already shows changes nothing. Skins and animations are kept at hand by the companion they are for. Its skins go to
+// it: added, in the place of the one before, or taken away; one after the other for each companion. When only the skins in
+// it are others, the companion on screen gets those and goes on with what it does (setSkins). A file whose design it already
+// shows changes nothing. Skins and animations are kept at hand by the companion they are for. Its skins go to
 // the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears the chosen one in
 // place and goes on with what it does. A runtime isn't asked for that before there is a skin, and never for an animation.
 // One that can't be read or shown is left out, and problems() names it; the others go on.
@@ -31,7 +32,7 @@
 // it's locked, unless the new one is only damaged. A file known to be of another kind takes its place, readable or not.
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { MOST_MADE, isMadeId, kindOf, readKept, writeMade } from '../engine/made-file.js';
+import { MOST_MADE, isMadeId, kindOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
 import { follow } from './follow.js';
 
 // How many of each kind a person can add (how many files a host keeps: LIMITS in engine/made-file.js).
@@ -69,6 +70,7 @@ export function bindMade(runtime, host) {
 
   const { all } = runtime.inspect;
   const same = (a, b) => writeMade({ design: a }) === writeMade({ design: b });   // (in the file's text the order of keys is fixed)
+  const withoutSkins = ({ skins, ...rest }) => rest;
   // Makes the runtime show this design for it (null: none). True when it does then. What it does to get there can
   // resolve without having done it, when something else came in between: so it's looked at again afterwards.
   async function put(id, design) {
@@ -78,7 +80,10 @@ export function bindMade(runtime, host) {
       return !all[id];
     }
     const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(all[id].design, whole);
-    if (!shown()) await (all[id] ? runtime.replaceDesign(id, whole) : runtime.addDesign(whole));
+    if (shown()) return true;
+    if (!all[id]) await runtime.addDesign(whole);
+    // (Only its skins are others: it goes on with what it does. A runtime that can't do that now gets the whole design.)
+    else if (!(same(withoutSkins(all[id].design), withoutSkins(whole)) && runtime.setSkins?.(id, whole.skins))) await runtime.replaceDesign(id, whole);
     return shown();
   }
   // Brings the runtime to what is known by now. (Where nobody is, a skin takes nobody's place.)
@@ -159,8 +164,10 @@ export function bindMade(runtime, host) {
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     // The ones left out, [{ id, rev, problem, kind, error }]: "damaged", "newer", "refused" or "too-big" (readKept),
     // "not-shown" (its design can't be loaded), and with id null "unreadable": there was no list. kind: where it's known.
-    // Their files are there: remove and restore work for them too, but no host deletes one that is too long to be read.
-    problems: () => [...noList ? [noList] : [], ...[...newest].flatMap(([id, { rev, kind, problem }]) => {
+    // Their files are there: remove and restore work for them too, but no host deletes one that is too long to be read. (A skin
+    // of a companion somebody made that is just being deleted has a file for a moment, and is none of them.)
+    problems: () => [...noList ? [noList] : [], ...[...newest].flatMap(([id, { rev, text, kind, problem }]) => {
+      if (problem && readTaken(text)) return [];
       const one = { id, rev, problem: problem ?? 'not-shown', ...(kind && { kind }) };
       return problem ? [one] : unshown.has(id) ? [{ ...one, error: unshown.get(id) }] : [];
     })],

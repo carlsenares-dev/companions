@@ -8,7 +8,7 @@ const { one, all, frames, focusOn, words, press, size, bars, speak, onScreen, op
 const { LANGUAGES, addTexts } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
 const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf } = await import('/engine/skins.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
-const { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
+const { openColoring } = await import('/maker/coloring.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const SMALLEST = [760, 520], USUAL = [1040, 744];               // desktop/src-tauri/src/panel.rs
 // Each differs from the one before in one thing, and so does the way back.
 const WAYS = [[SMALLEST, true], [SMALLEST, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
@@ -558,9 +558,10 @@ async function coloring() {
   await press(focusOn('list:list'), () => !one('.tile-pick'));
   drafts.problems = problems;
 
-  // what is said above the menu about one of them
-  for (const key of Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key))) {
-    drafts.open = refusing(t(key));
+  // what is said above the menu about one of them (a counted text for one and for several, and every name as long as it can be)
+  const about = Object.keys(STRINGS).filter(key => /^made\.(draft\.|since)/.test(key)).flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => [key, n]));
+  for (const [key, n] of about) {
+    drafts.open = refusing(t(key, { n, name: longest(), which: `${longest()}, …`, names: `${longest()}, ${longest()}` }));
     await pressed(`roster:${unnamed}`, () => one('.notice'), 'the message');
     await visit(`about an unfinished one: ${key}`, () => one('.notices'));
     await pressed('notice:0', () => !one('.notice'), 'the end of the message');
@@ -633,6 +634,59 @@ async function coloring() {
   app.drafts(newer, null);
   await made.remove(luma);
   await until(() => !companions[luma] && !one('.unready'), 'all of them going');
+  if (own.some(([key]) => key === 'menu.made.skin.make')) await itsSkins();
+}
+
+// One's own skins on a companion's page: every kind of line, and what is said above the menu.
+async function itsSkins() {
+  const { skins } = window.__companions, had = { ...skins }, back = () => Object.assign(skins, had), refusing = (key, code = 'failed', vars) => async () => ({ refused: { code, text: t(key, vars) } });
+  const id = n => `my-00000000sk0${n}`, skin = (n, more) => ({ id: id(n), name: longest(), worn: false, look: null, draft: false, locked: false, ...more }), draft = n => ({ id: id(n), name: longest(), locked: false, skin: null });
+  // Bit wears the first one, which is there; the others are only said to be.
+  const { editor } = await had.open('bit'), its = openColoring(editor.design, { id: editor.id, name: longest() });
+  its.choose(['B'], '#e5484d');
+  await had.use('bit', editor.id, { skin: its.result(), name: longest() });
+  const worn = skins.list('bit').skins[0], shows = given => { skins.list = whose => (whose === 'bit' ? { skins: [], drafts: [], missing: null, ...given } : had.list(whose)); panel.refresh(); };
+  const button = (does, n = null) => `skin:${does}:bit:${n === null ? worn.id : id(n)}`;
+  await openPage('bit');
+  await until(() => focusOn(`own:${worn.id}`), 'the skin');
+  shows({ skins: [{ ...worn, draft: true }, skin(1), skin(2, { look: { what: 'another', keys: [], plain: [] } }), skin(3, { look: { what: 'another', keys: [], plain: [] }, locked: true })], drafts: [draft(4), { ...draft(5), locked: true }] });
+  await until(() => focusOn(button('continue', 4)), 'the lines');
+  await visit('a companion with skins of one’s own, unfinished and old ones', page);
+  skins.noMore = () => ({ code: 'too-many', text: t('made.skin.no.too-many', { name: longest(), n: 12 }) });
+  shows({ skins: [worn] });
+  await visit('no more skins of one’s own', page);
+  // what doesn't work is said in the line
+  skins.remove = refusing('made.skin.no.no-undo', 'not-deleted', { name: longest() });
+  await pressed(button('delete'), () => one('.look-body .draft-name').textContent.includes(t('made.skin.no.no-undo', { name: longest() })), 'why it isn’t deleted');
+  await visit('a skin that isn’t deleted', page);
+  skins.remove = refusing('made.no.not-deleted', 'no-undo');
+  await pressed(button('delete'), () => focusOn(button('forgood')), 'the question');
+  await visit('whether a skin goes for good', page);
+  await pressed(button('cancel'), () => focusOn(button('delete')));
+  skins.remove = async () => { shows({}); return { id: worn.id, rev: 1 }; };
+  await pressed(button('delete'), () => focusOn(button('undo')), 'the Undo');
+  await visit('a skin that was deleted', page);
+  back();
+  panel.refresh();
+  await until(() => !focusOn('skins:make').hasAttribute('aria-disabled'), 'room for one more');
+  // what is said above the menu, each with the skin's name before it
+  for (const key of Object.keys(STRINGS).filter(key => key.startsWith('made.skin.') && !/\.(make|list|wears|saved|yes|ask)$/.test(key))) {
+    skins.open = refusing(key, 'failed', { name: longest(), skin: longest(), n: 12 });
+    await pressed('skins:make', () => one('.notice'), 'the message');
+    await visit(`about a skin: ${key}`, () => one('.notices'));
+    await pressed('notice:0', () => !one('.notice'), 'the end of the message');
+  }
+  back();
+  // its editor, and "Recently deleted"
+  await pressed(button('change'), () => one('.ed-paper'), 'the editor');
+  await visit('coloring a skin');
+  await pressed('back', () => !one('.companion-maker'));
+  await had.remove('bit', worn.id);
+  runtime.setCompanion('bit', { skin: 'original' });
+  await pressed('makeentry', () => focusOn('made:bin'), '“Recently deleted”');
+  if (!focusOn('made:bin').closest('details').open) focusOn('made:bin').click();
+  await until(() => all('.bin .draft').some(row => row.textContent.includes(t('editor.skin.title', { name: 'Bit' }))), 'the skin among them');
+  await visit('a deleted skin of one’s own', page);
 }
 
 // ---------- whether it notices ----------
@@ -693,7 +747,7 @@ check('no errors in the page', app.errors.join('; ') || 'none', !app.errors.leng
 // (Or only where nobody can color one, which the app's menu always offers.)
 // (Or on a button for a tenth of a second, and what is said when one that can be copied can't: in the line above the menu, where
 // longer ones are looked at.)
-const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], BRIEF = ['made.copying', 'made.noCopy'], texts = [...looked];
+const HEARD = ['made.addedMany', 'made.eyesNone', 'made.eyesAt', 'made.changed', 'made.mySkin', 'made.fileSaved', 'made.fileSent', 'made.isBack', 'made.bin.backOne', 'made.skin.list', 'made.skin.wears', 'made.skin.saved', 'recolor.its', 'recolor.nth'], ELSEWHERE = ['made.entrySub', 'made.about'], BRIEF = ['made.copying', 'made.noCopy'], texts = [...looked];
 // (What is said of somebody's own skins counts where the app's page brings them.)
 const hasSkins = (await (await fetch('/app/settings.js')).text()).includes('/own-skins.js');
 const formsOf = text => (typeof text === 'object' ? Object.values(text) : [text]);   // (a counted one: any of its forms)

@@ -230,10 +230,11 @@ const rules = String.raw`
 & .look-row { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 11px 0; border-top: 1px solid var(--line); }
 & .card-head + .look-row { border-top: 0; padding-top: 0; }
 & .look-label { display: grid; align-content: start; gap: 2px; color: var(--muted); font-size: 13px; padding-top: 5px; min-width: 0; }
-& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: break-word; }
+& .look-label small { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
 & .look-body { display: grid; gap: 9px; min-width: 0; }
 & .look-body > .seg { justify-self: start; }
 & .look-body > .btn { justify-self: start; }
+& .look-body > .hint { overflow-wrap: anywhere; }
 & .weather-about { margin: 6px 0 12px; }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
