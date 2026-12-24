@@ -81,7 +81,7 @@ async function throwAt(gG, F) {
 async function laugh(g) {
   const me = g.me, s = me.s;
   me.pose.eyes = 'closed';
-  later(() => fx.heart(me.x, me.y - 16 * s, s), 150);
+  later(() => fx.heart(me.x, me.y - 12 * s, s), 150);
   await animate(700, g, t => { me.jump = Math.abs(Math.sin(t * 3 * Math.PI)) * 1.2 * s; });
   me.jump = 0;
   me.pose.eyes = 'center';

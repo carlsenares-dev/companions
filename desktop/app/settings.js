@@ -16,18 +16,37 @@
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
 // what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
+// One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those. And so can skins, for any companion
+// (ui/skins-menu.js, maker/own-skins.js). And one can be made of an app's icon (ui/app-icons.js, with what makes them in
+// maker/app-icon/), for which the menu gets the apps installed on this computer (installed.js).
 import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
 import { isMadeId } from '../engine/made-file.js';
+import { keeps } from '../engine/lost.js';
+import { readIcon } from '../maker/app-icon/reader.js';
 import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { createSkins } from '../maker/own-skins.js';
+import { copyOf } from '../maker/copy.js';
+import { createEditor } from '../maker/editor/editor.js';
+import { createSkinEditor } from '../maker/editor/skin-editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
+import { build } from '../maker/plans/free.js';
+import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
+import { createIconsMenu } from '../ui/app-icons.js';
+import { createDrawingMenu } from '../ui/drawing.js';
+import { createSkinsMenu } from '../ui/skins-menu.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
+import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
+import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
@@ -66,6 +85,7 @@ const runtime = await createRuntime({
   designs,
   storage: store.storage,
   languages,
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);
@@ -84,17 +104,39 @@ const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: opt
 
 // ---------- a person's own companions, and who is on screen ----------
 const follow = followScreen(runtime, config.cast);
-const host = createMadeHost({ made: config.made, invoke, screen: follow, savesList: config.savesSettings !== false });
+const host = createMadeHost({ made: config.made, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
+const drawing = createDrafts({ host, made: making });
 const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
-  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)) };
+  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
+  addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
+  takeIn: (text, how) => closing.track(how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  deleted: () => drawing.deleted(),
+  restoreDeleted: row => closing.track(row.name ?? t('made.myDrawing'), drawing.restoreDeleted(row)) };
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
   const name = runtime.inspect.all[id]?.design.name;
   if (name) names.set(id, name);
   return names.get(id) ?? t('made.mySkin');
 }
-for (const what of ['change', 'useFile', 'remove', 'restore', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+// (A companion's draft goes and comes back with it.)
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how));
+// What isn't kept yet of a drawing is asked for when the window closes (settled, below): not here, or one refused
+// save would be said twice.
+const drafts = { ...drawing };
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how));
+const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
+// The same for skins, by the name of the skin. (`keep` is no more tracked than that of a drawing.)
+const itsSkins = createSkins({ runtime, made: making, drafts: drawing, host }), skins = { ...itsSkins };
+for (const what of ['use', 'wear', 'rename', 'remove', 'removeForGood', 'restore', 'discard', 'undoDiscard']) skins[what] = (id, skin, ...how) => closing.track(skinName(id, skin), itsSkins[what](id, skin, ...how));
+const skinNames = new Map();               // "companion skin" -> its name, also of one that isn't in the list while it's brought back
+function skinName(id, skin) {
+  const { skins: kept, drafts: begun, missing } = itsSkins.list(id), key = `${id} ${skin}`;
+  const name = ([...kept, ...begun].find(one => one.id === skin) ?? (missing?.id === skin ? missing : null))?.name;
+  if (name) skinNames.set(key, name);
+  return skinNames.get(key) ?? t('made.mySkin');
+}
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -144,6 +186,7 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);
@@ -248,25 +291,33 @@ const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHi
 const sections = [
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
-  made, dropOn: everywhere, themeRoot: document.documentElement,
+  openSource: () => { invoke('open_source').catch(report); },
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, made };
+if (debug) window.__companions = { runtime, store, config, panel, made, drafts, skins };
 
 // The access row draws its own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
 
-// The window is about to close (closing.js): everything changed here reaches the app first.
+// The window is about to close (closing.js): everything changed here reaches the app first. Drawings are sent right
+// away, also what the app has refused before.
 const closing = createClosing({ menu: panel,
+  sendNow: () => { drawing.flush(); },
   async settled() {
-    const [unsent] = await Promise.all([store.allSent(), host.settled(), ...queues.values()]);
-    return unsent.length ? [t('closing.setting')] : [];
+    const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
+    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.filter(({ kind }) => !kind).map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`),
+      ...itsSkins.unsent().map(({ for: whose, id, name, text }) => `${name ?? skinName(whose, id)}: ${text ?? t('closing.notYet')}`)];
   },
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });
+
+// A window that is hidden may be gone soon.
+document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });
 
 // Those that stopped on their overlay before this window was open.
 for (const { id, last } of config.failed ?? []) panel.stopped(id, { last });
@@ -294,7 +345,7 @@ onEvent = event => {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (['cast', 'madeSaved', 'madeRemoved'].includes(event.type)) host.hear(event);
+    } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') say('paused', pausedNotice(event.on));
     else if (event.type === 'closing') closing.close(event.ticket).catch(report);

@@ -54,9 +54,18 @@ fn main() {
         "made_save",
         "made_delete",
         "made_restore",
+        "made_deleted",
+        "draft_save",
+        "draft_delete",
+        "draft_restore",
+        "draft_deleted",
+        "save_as_file",
         "set_on_screen",
         "set_start_with_windows",
         "app_icon",
+        "installed_apps",
+        "installed_app_icon",
+        "open_source",
         "show_me",
         "accessibility_state", // macOS only
         "ask_accessibility",   // macOS only

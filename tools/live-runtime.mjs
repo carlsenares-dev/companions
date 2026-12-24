@@ -56,19 +56,20 @@ export function pretendClock() {
 
 // step(n) draws n frames, 33 ms apart, and lets everything they set off run in between. `changes` are
 // the runtime's `change` events, `errors` what it reported to the console. `saved` is what the storage
-// holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's.
-export async function startLive({ designs, surfaces = [], home = null, saved: before = {}, ...rest }) {
+// holds at the start ({ key: string }), and afterwards the storage itself. input(event) is a person's. `screen` is what the
+// world says there is: put new lists in it to move or close a window.
+export async function startLive({ designs, surfaces = [], occluders = [], home = null, dpr = 1, saved: before = {}, ...rest }) {
   const { clock, step, until } = pretendClock();
   const changes = [], errors = [], saved = new Map(Object.entries(before)), consoleError = console.error;
   const random = Math.random, putBack = () => { console.error = consoleError; Math.random = random; };
   console.error = e => { errors.push(e); };
   Math.random = randomFrom(seedOf(Object.keys(designs).join()));
-  const canvas = new PaintedCanvas();
+  const canvas = new PaintedCanvas(), screen = { viewport: { width: 1200, height: 800, dpr }, surfaces, occluders };
   let input = null;
   const runtime = await createRuntime({ canvas, designs, ...rest, clock,
     input: { subscribe: listener => { input = listener; return () => { input = null; }; } },
     storage: { get: key => saved.get(key) ?? null, set: (key, value) => saved.set(key, value) },
-    world: { snapshot: () => ({ viewport: { width: 1200, height: 800, dpr: 1 }, surfaces, home, occluders: [] }) } }).catch(e => { putBack(); throw e; });
+    world: { snapshot: () => ({ home, ...screen }) } }).catch(e => { putBack(); throw e; });
   runtime.on('change', change => changes.push(change));
   runtime.start();
   const stop = async () => {
@@ -77,6 +78,6 @@ export async function startLive({ designs, surfaces = [], home = null, saved: be
     await gone;
     putBack();
   };
-  return { runtime, canvas, changes, errors, saved, step, until, stop, input: event => input(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
+  return { runtime, canvas, screen, changes, errors, saved, step, until, stop, input: event => input(event), all: runtime.inspect.all, cast: runtime.inspect.cast,
     failed: () => changes.filter(c => c.type === 'failed'), painted: color => canvas.ctx.colors.has(color) };
 }

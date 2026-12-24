@@ -1,0 +1,267 @@
+// Coloring a companion in the menu (panel.js, with the host's `drawing`): how the editor is opened for one, what becomes of
+// what is colored there, and everything the list and the pages show of those that aren't finished. The host brings the
+// editor and the drafts (maker/editor/, maker/drafts.js); nothing here imports from maker/.
+//
+// The editor's place over the list and the page, and what holds from opening it until it's left, whichever way, is in
+// visits.js, for whatever else is colored in the menu too. Here is what is so for a companion only (mine).
+import { can } from '../engine/catalog.js';
+import { newMadeId } from '../engine/made-name.js';
+import { makeCompanion } from '../engine/companion.js';
+import { t } from './strings.js';
+import { afterPaint, h, icon, note } from './dom.js';
+import { lazyPicture } from './portrait.js';
+import { companionName } from './content.js';
+import { createVisits } from './visits.js';
+
+const NEW = { design: { body: {} } };        // one that is no companion yet, so its switches are as they are at first
+
+// ctx: { drafts (maker/drafts.js), open(root, options) (createEditor), check (maker/stage-check.js), build (maker/plans/free.js),
+//   copy: { of(design) (maker/copy.js: copyOf), offered(id) (whether it gives something for that one) } or nothing: then none is offered,
+//   made, runtime, undo (undo.js), redraw(), focus(key, …) as in made.js, show(id) opens a companion's page,
+//   opened(el) and closed(el, hadFocus): the panel puts the editor's place over the menu and takes it away again,
+//   settled() resolves once the names that are typed are kept, tellScreen(id, answer) and deletedChanged() (made.js) }.
+export function createDrawingMenu(ctx) {
+  const { drafts, made, runtime, undo, redraw } = ctx;
+  const visits = createVisits(ctx), { during, tell } = visits;
+  let copying = null;                        // { id, stop() }: one of ours that a copy is being made of
+  const clipboard = { piece: null };         // what was copied in the editor: for the next drawing too
+  const gone = new Map();                    // id -> { id, name, new, source }: discarded, while there is an Undo or something to say
+  const failed = new Map();                  // id -> why it couldn't be discarded
+  const places = new Map();                  // id -> its place in the lists: the order they came in
+  const unnamed = () => t('made.myDrawing');
+
+  // ---------- which ones there are ----------
+  function all() {
+    const list = drafts.all();
+    for (const { id } of list) if (!places.has(id)) places.set(id, places.size);
+    return list.sort((a, b) => places.get(a.id) - places.get(b.id));
+  }
+  const find = id => all().find(one => one.id === id) ?? null;
+  const nameOf = id => find(id)?.name ?? made.drawing(id)?.name ?? unnamed();
+
+  // ---------- the visit ----------
+  // Its own: canChoose, nothing is there yet, so somebody may take a ready shape in it (leaving). way: which page of the first question
+  // it began from then, if any. opensWith: { source, name }. whenKept: see openNew.
+  const mine = visits.add({
+    what: 'source',
+    open: (v, on) => {
+      const { source, name } = v.opensWith, editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, clipboard, isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action), ...on });
+      v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
+      return editor;
+    },
+    keep: (v, source, name) => drafts.keep(v.id, source, name),
+    use: (v, about) => drafts.use(v.id, about),
+    unsent: () => drafts.unsent().filter(({ kind }) => !kind),
+    isAbout: (v, { id }) => v.id === id,
+    nameOf: ({ id }) => nameOf(id),
+    companion: ({ id }) => id,
+    // A page of the first question goes back to the question, and only from there out.
+    stepBack: v => tellStart(v, 'back'),
+    // A ready shape that has a name is kept too: choosing it was no step. A copy of one of ours that was only looked at isn't, whatever
+    // its name: it's there again with one click.
+    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name); },
+    // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
+    back({ id, from, isOut, whenKept }) {
+      if (isOut) ctx.show(id); else if (whenKept && find(id)) whenKept(); else redraw();
+      ctx.focus(from, `continue:${id}`, `roster:${id}`, 'made:color');
+    },
+    through: ({ id }, answer) => ctx.tellScreen(id, answer),
+    since: ({ id }) => t(isOn(id) ? 'made.sinceOn' : 'made.sinceOff'),
+    used({ id }) {
+      ctx.show(id);
+      undo.say(t(isOn(id) ? 'made.added' : 'made.changed', { name: made.drawing(id)?.name ?? unnamed() }));
+      ctx.focus('hero:onScreen');
+    },
+  });
+  const isOn = id => runtime.getOptions().companions.includes(id);
+  const begin = (id, { source, name }, from, canChoose, whenKept = null) => mine.begin({ id, from, canChoose, way: null, whenKept, opensWith: { source, name }, label: source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
+
+  // from: the key (data-focus) of what opened it.
+  async function open(id, from) {
+    let found = { source: null, name: '' };
+    if (id) {
+      found = await mine.find({ id }, () => drafts.open(id));
+      if (!found) return;
+      undo.drop(`discard:${id}`);
+      gone.delete(id);
+      failed.delete(id);
+    }
+    begin(id ?? newMadeId(), found, from, !id);
+  }
+  const draw = () => open(null, 'made:color');
+  // A new one that begins as a copy of one of ours. Making that takes up to a tenth of a second, in which the button says so.
+  function openCopy(id, from) {
+    const { design } = runtime.inspect.all[id], name = companionName(design), isWanted = visits.next();
+    if (copying) copying.stop();
+    const stop = afterPaint(() => {
+      copying = null;
+      if (!isWanted()) { redraw(); return; }                   // (something else was opened meanwhile)
+      let copy = null;
+      try { copy = ctx.copy.of(design); } catch (error) { console.error(error); }
+      if (!copy) { tell(t('made.noCopy', { name })); return; }
+      begin(newMadeId(), { source: copy.source, name: t('editor.myCopy', { name }) }, from, false);
+    });
+    copying = { id, stop };
+    undo.say(t('made.copying', { name }));
+    redraw();
+  }
+  // A new one that is there already, { source, name } (made of an app's icon: app-icons.js). whenKept(): opens the page the way back leads
+  // to once something was changed, and so is kept: one that has it among the unfinished ones.
+  const openNew = (what, from, whenKept) => { begin(newMadeId(), what, from, false, whenKept); };
+  // A new one from a picture somebody has (a File): the editor opens on the page for that, with the picture on it. That page
+  // hears of it by an event (OPEN_PICTURE in maker/editor/start.js), as createEditor has no option for it.
+  function openPicture(file, from, whenKept) {                 // (whenKept: as for openNew)
+    const v = begin(newMadeId(), { source: null, name: '' }, from, true, whenKept);
+    if (v) tellStart(v, 'picture', file);
+  }
+  // Tells the first question something, when that or one of its pages is on the screen. Gives whether it did it.
+  function tellStart(v, what, detail = null) {
+    const start = v.el.querySelector('.ed-start');
+    return !!start && !start.dispatchEvent(new start.ownerDocument.defaultView.CustomEvent(`companions:${what}`, { detail, cancelable: true }));
+  }
+  // Something was chosen at the first question (BEGUN in maker/editor/start.js), and it's on the grid. A picture's drawing is kept
+  // from here on, like a step: somebody chose its part, its size and its colors. (Also after an Undo that leads back to the question.
+  // What is chosen there next takes its place as soon as it's kept.)
+  function begun(v, way) {
+    Object.assign(v, { way, last: null });
+    if (way !== 'picture') return;
+    v.last = v.editor.now();
+    drafts.keep(v.id, v.last.source, v.last.name);
+    drafts.flush();                                            // (no other step comes right after it that would be worth waiting for)
+  }
+  const offDrafts = drafts.on((id, answer) => {
+    if (answer?.became === 'as-new' && places.has(answer.from) && !places.has(answer.id)) places.set(answer.id, places.get(answer.from));
+    if (!mine.heard({ id, ...answer })) redraw();              // (nothing behind the editor needs drawing after every stroke)
+  });
+
+  // ---------- discarding ----------
+  const discarding = new Set();              // ids: a second press on the same one asks for nothing
+  async function discard(one, byKey) {
+    const { id } = one, name = one.name ?? unnamed();
+    if (discarding.has(id)) return;
+    discarding.add(id);
+    const answer = await during(drafts.discard(id)).finally(() => discarding.delete(id));
+    if (answer.refused) {
+      failed.set(id, answer.refused.text);
+      undo.say(answer.refused.text);
+      redraw();
+      return;
+    }
+    failed.delete(id);
+    ctx.deletedChanged?.();
+    offerBack({ ...one, name, text: one.new ? t('made.discarded', { name }) : t('made.changesDiscarded') });
+    if (byKey) ctx.focus(`undo:draft:${id}`); else ctx.focus('made:color', 'made:edit');
+  }
+  function offerBack(one) {
+    const { id } = one;
+    gone.set(id, one);
+    undo.offer(`discard:${id}`, one.text, async () => {
+      const answer = await during(drafts.undoDiscard(id));
+      if (answer.refused) {
+        const over = answer.refused.code === 'gone';
+        if (over) { gone.delete(id); tell(`${one.name}: ${answer.refused.text}`); } else { offerBack({ ...one, text: answer.refused.text }); ctx.focus(`undo:draft:${id}`); }
+        return false;
+      }
+      gone.delete(id);
+      failed.delete(id);
+      ctx.deletedChanged?.();
+      redraw();
+      ctx.focus(`continue:${answer.id}`);
+      return true;
+    }, { key: `undo:draft:${id}` });
+  }
+  const goneOne = id => { const one = gone.get(id), button = one && undo.beside(`discard:${id}`); return button && !find(id) ? { ...one, button } : null; };
+
+  // ---------- what the list and the pages show ----------
+  const go = (one, key, primary) => h('button', { type: 'button', class: 'btn' + (primary ? ' primary' : ''), 'data-focus': key, 'aria-label': t('made.continueWith', { name: one.name ?? unnamed() }),
+    onclick: () => open(one.id, key) }, icon('change'), t('made.continue'));
+  const drop = one => h('button', { type: 'button', class: 'btn quiet', 'data-focus': `discard:${one.id}`, 'aria-label': t('made.discardOne', { name: one.name ?? unnamed() }), onclick: e => discard(one, e.detail === 0) }, t('made.discard'));
+
+  // On a companion's page: the button that changes it, in the row beside On screen, and under that what isn't finished.
+  function editButton(me) {
+    const { id } = me.design, its = made.isMade(id) ? made.drawing(id) : null;
+    if (!its?.source || its.locked || find(id)) return null;
+    return h('button', { type: 'button', class: 'btn edit', 'data-focus': 'made:edit', title: t('made.editTitle'), onclick: () => open(id, 'made:edit') }, icon('change'), t('made.edit'));
+  }
+  // At the end of the page of one of ours: a copy of it to begin with.
+  function copyButton(me) {
+    const { id } = me.design;
+    if (!ctx.copy || made.isMade(id) || !ctx.copy.offered(id)) return null;
+    const isBusy = copying?.id === id;
+    return h('button', { type: 'button', class: 'btn copy', 'data-focus': 'made:copy', 'aria-busy': isBusy ? 'true' : null, onclick: () => { if (copying?.id !== id) openCopy(id, 'made:copy'); } }, icon('change'), isBusy ? t('made.copying', { name: companionName(me.design) }) : t('made.copyThis'));
+  }
+  function unfinishedNote(me) {
+    const { id } = me.design, one = made.isMade(id) ? find(id) : null, back = goneOne(id);
+    if (back) return h('div', { class: 'note one-line' }, h('p', {}, back.text), back.button);
+    if (!one) return null;
+    if (one.locked) return note(t('made.draft.no.locked'));
+    return note([h('b', {}, t('made.unfinishedChanges')), failed.has(id) ? ` ${failed.get(id)}` : null], go(one, `continue:${id}`, true), drop(one));
+  }
+
+  // On "Make your own": the card to begin with, and under its button the new ones that aren't finished.
+  function card() {
+    const list = all().filter(one => one.new), ids = [...list.map(({ id }) => id), ...[...gone.keys()].filter(id => gone.get(id).new && goneOne(id))];
+    ids.sort((a, b) => places.get(a) - places.get(b));
+    return h('section', { class: 'card color', 'aria-label': t('made.color') },
+      h('div', { class: 'color-start' }, h('div', {}, h('h2', {}, t('made.color')), h('p', {}, t('made.colorSub'))),
+        h('button', { type: 'button', class: 'btn primary', 'data-focus': 'made:color', onclick: draw }, icon('change'), t('made.colorStart'))),
+      ids.length ? h('div', { class: 'unfinished', role: 'group', 'aria-label': t('made.unfinished') }, h('h3', {}, t('made.unfinished')), ids.map(row)) : null);
+  }
+  function row(id) {
+    const back = goneOne(id);
+    if (back) return h('div', { class: 'draft' }, h('p', { class: 'draft-name' }, back.text), back.button);
+    const one = find(id), why = one.locked ? t('made.draft.no.locked') : failed.get(id);
+    return h('div', { class: 'draft' }, h('span', { class: 'draft-pic' }, pictureOf(one, { w: 48, h: 44 })),
+      h('div', { class: 'draft-name' }, h('b', { dir: 'auto' }, one.name ?? unnamed()), why ? h('small', {}, why) : null),
+      one.locked ? null : h('div', { class: 'draft-does' }, go(one, `continue:${id}`), drop(one)));
+  }
+
+  // ---------- pictures ----------
+  // The companion it would be now; when nothing can be built of it yet, the squares of its front; an empty one, its grid.
+  // (source -> { size: its canvas }: as long as the drawing is the same its picture is the same element, so the list
+  // draws nothing again. A changed drawing is another source.)
+  const pictures = new WeakMap();
+  function drawn(source) {
+    const { design } = ctx.build(source, { name: 'draft' }), instead = () => squares(source);
+    if (design) try { return [design, makeCompanion(design, 1).look, undefined, undefined, undefined, instead]; } catch (error) { console.error(error); }
+    return instead();
+  }
+  function pictureOf({ source }, size) {
+    if (!source) return null;                // (a locked one can't be shown)
+    if (!pictures.has(source)) pictures.set(source, {});
+    return (pictures.get(source)[`${size.w}x${size.h}`] ??= lazyPicture(() => drawn(source), size));
+  }
+
+  return {
+    visits,                                  // for whatever else is colored in the menu: there is one for all of it
+    get isOpen() { return visits.isOpen; },
+    leave: visits.leave, notices: visits.notices, focus: visits.focus, finish: visits.finish, unsaved: visits.unsaved,
+    card, editButton, copyButton, unfinishedNote, pictureOf,
+    // For the list: the new ones, and the ids of the companions with something unfinished.
+    list() {
+      const every = all();
+      return { fresh: every.filter(one => one.new).map(one => ({ ...one, name: one.name ?? unnamed() })), changed: new Set(every.filter(one => !one.new).map(({ id }) => id)) };
+    },
+    draw,                                    // a new one, as from its button on "Make your own"
+    openDraft: id => open(id, `roster:${id}`),
+    openCopy, openNew, openPicture,
+    // Files that were dropped on the menu. True when the first question is there and takes them, for a picture to begin with (DROPPED in
+    // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().
+    takeFiles: (files, otherwise) => !!mine.open && tellStart(mine.open, 'dropped', { files, otherwise }),
+    problems: () => drafts.problems().map(one => ({ ...one, isDraft: true })),
+    destroy() { copying?.stop(); visits.leave(); offDrafts(); },
+  };
+}
+
+// The front of a drawing as it was colored, cut to its squares; an empty one as a small checkered grid.
+function squares({ front, colors }) {
+  const { art } = front, cells = art.flatMap((line, r) => [...line].map((ch, c) => ({ c, r, color: colors[ch] })).filter(({ color }) => color));
+  const isEmpty = !cells.length, at = isEmpty ? art.flatMap((line, r) => [...line].map((_, c) => ({ c, r, color: (c + r) % 2 ? 'rgba(128, 128, 128, .16)' : 'rgba(128, 128, 128, .34)' }))) : cells;
+  const left = Math.min(...at.map(({ c }) => c)), top = Math.min(...at.map(({ r }) => r));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(...at.map(({ c }) => c)) - left + 1;
+  canvas.height = Math.max(...at.map(({ r }) => r)) - top + 1;
+  const g = canvas.getContext('2d');
+  for (const { c, r, color } of at) { g.fillStyle = color; g.fillRect(c - left, r - top, 1, 1); }
+  return { canvas, w: canvas.width, h: canvas.height };
+}

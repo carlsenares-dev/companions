@@ -6,19 +6,31 @@
 
 mod autostart;
 mod cast;
+mod drafts;
 mod geometry;
 mod identity;
+mod installed;
+mod kept;
+#[cfg(test)]
+mod deleted_tests;
+#[cfg(test)]
+mod kept_outside_tests;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
 #[cfg(test)]
+mod made_kinds_outside;
+#[cfg(test)]
 mod made_outside_tests;
+mod mistakes;
 mod overlay;
 mod panel;
 mod places;
+mod save_as;
 mod settings;
 mod starts;
 mod system;
+mod take_down;
 mod test_commands;
 mod texts;
 mod tray;
@@ -34,19 +46,32 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, RunEvent};
 
+use crate::drafts::Drafts;
 use crate::identity::Identity;
+use crate::installed::Installed;
 use crate::made::Made;
 use crate::overlay::Overlays;
+use crate::save_as::SaveAs;
 use crate::settings::Settings;
 
 /// The id of every companion that comes with the app (`companions/index.json`, served with the
-/// pages), so saved and requested ids can be checked. None if the list can't be read; then nothing is
-/// filtered. The made ones come and go while the app runs: `made.rs` knows them.
+/// pages), so saved and requested ids can be checked. None if the list can't be read; then none of these is
+/// filtered. The made ones come and go while the app runs: `made.rs` knows them, whatever became of this list.
 struct Companions(Option<Vec<String>>);
 
-fn companions(app: &AppHandle) -> Option<Vec<String>> {
-    let asset = app.asset_resolver().get("companions/index.json".into())?;
-    serde_json::from_slice(&asset.bytes).ok()
+impl Companions {
+    fn of(app: &AppHandle) -> Companions {
+        let asset = app.asset_resolver().get("companions/index.json".into());
+        Companions(asset.and_then(|asset| serde_json::from_slice(&asset.bytes).ok()))
+    }
+
+    /// Whether there is such a companion now, one of the app's own or a made one: only those can be on screen.
+    fn has(&self, made: &Made, id: &str) -> bool {
+        if made::is_id(id) {
+            return made.is_companion(id);
+        }
+        self.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+    }
 }
 
 /// WebView2's browser arguments for every window of the app (they all share one browser, which
@@ -79,12 +104,9 @@ impl<'a> Parts<'a> {
         }
     }
 
-    /// Whether there is such a companion now, one of the app's own or a made one.
+    /// Whether there is such a companion now (`Companions::has`).
     pub fn is_companion(&self, id: &str) -> bool {
-        if made::is_id(id) {
-            return self.made.has(id);
-        }
-        self.companions.0.as_ref().is_none_or(|ids| ids.iter().any(|x| x == id))
+        self.companions.has(self.made, id)
     }
 }
 
@@ -112,6 +134,7 @@ fn config_dir(app: &AppHandle) -> PathBuf {
 struct Watching(Mutex<Option<overlay::Running>>);
 
 pub fn run() {
+    mistakes::end_the_app();
     let mut context = tauri::generate_context!();
     // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
     // of its own here, before anything reads it (the single-instance lock, folders, webviews).
@@ -132,6 +155,8 @@ pub fn run() {
         .manage(Overlays::new(overlay::Config::from_env()))
         .manage(panel::Panel::default())
         .manage(places::Places::default())
+        .manage(SaveAs::default())
+        .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
             overlay::set_hit_regions,
@@ -144,12 +169,21 @@ pub fn run() {
             made::made_save,
             made::made_delete,
             made::made_restore,
+            made::made_deleted,
+            drafts::draft_save,
+            drafts::draft_delete,
+            drafts::draft_restore,
+            drafts::draft_deleted,
+            save_as::save_as_file,
             panel::settings_attach,
             panel::settings_sent,
             panel::set_on_screen,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
+            installed::installed_apps,
+            installed::installed_app_icon,
+            panel::open_source,
             panel::show_me,
             #[cfg(target_os = "macos")]
             macos::accessibility::accessibility_state,
@@ -179,12 +213,12 @@ pub fn run() {
                 log(entry);
             });
             let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
-            // The made companions are known before who is on screen is restored.
-            let made = Made::open(&dir, report);
+            // What a person made is known before who is on screen is restored.
+            let made = Made::open(&dir, Arc::clone(&report));
+            let drafts = Drafts::open(&dir, report);
             made.clear_settings(&opened.settings);
-            let ours = companions(handle);
-            let known = made.known(ours.as_deref());
-            let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), known.as_deref());
+            let companions = Companions::of(handle);
+            let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({
                 "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
                 "identity": handle.state::<Identity>().describe(),
@@ -196,6 +230,7 @@ pub fn run() {
             overlays.set_places(places::rules(|k| opened.settings.get(k)));
             app.manage(opened.settings);
             app.manage(made);
+            app.manage(drafts);
             // macOS: a release copy outside Applications offers to move itself there; moving, it
             // quits now and the moved copy starts.
             #[cfg(target_os = "macos")]
@@ -209,7 +244,7 @@ pub fn run() {
             if let Some(offer) = macos::accessibility::offer(&handle.state::<Settings>()).filter(|_| !overlays.stays_behind()) {
                 overlays.offer_once(offer);
             }
-            app.manage(Companions(ours));
+            app.manage(companions);
             app.manage(autostart::Autostart::new(handle));
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
@@ -252,8 +287,8 @@ pub fn run() {
     });
 }
 
-/// The app may end now: writes the settings, and waits for a made companion that is still being saved, deleted
-/// or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
+/// The app may end now: writes the settings, and waits for a made companion or a draft that is still being saved,
+/// deleted or brought back. Not for longer than `Panel::quit_by` says, whatever the disk does.
 pub(crate) fn save_all(app: &AppHandle) {
     save_with(app, |settings| {
         let _ = settings.flush(); // (what goes wrong is logged there)
@@ -265,6 +300,12 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
     let saving = app.clone();
     let save = move || {
         write_all(saving.try_state::<Settings>().as_deref(), saving.try_state::<Made>().as_deref(), write);
+        // Last: a draft that hangs keeps neither the settings nor a companion waiting.
+        if let Some(drafts) = saving.try_state::<Drafts>() {
+            drafts.finish();
+        }
+        // And what a person just said where to save: the thing itself is kept here all the same.
+        saving.state::<SaveAs>().finish();
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
         Ok(true) => {}

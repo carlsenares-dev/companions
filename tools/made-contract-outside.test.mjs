@@ -106,6 +106,7 @@ async function runPage() {
   ));
   host.subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
   let live, made, binding, follow;
+  const undo = new Map();                                      // id -> the number its deletion came back with, as the menu keeps it
   Object.assign(methods, {
     // desktop: it follows the app's list as the settings window does.
     async open({ observer = false, desktop = false } = {}) {
@@ -152,7 +153,10 @@ async function runPage() {
     if (kind === 'eyes') return made.change(id, { eyes: on ? eyes : 'none' });
     if (kind === 'picture') return made.useFile(id, pictures[index], { confirmed: true });
     if (kind === 'screen') return host.setOnScreen(id, on);
-    return made[kind](id);
+    if (kind === 'restore') return made.restore(id, undo.get(id));
+    const answer = await made.remove(id);
+    if (answer.id) undo.set(id, answer.rev);
+    return answer;
   }
   await call('online');
 }
@@ -210,7 +214,7 @@ class Model {
   list() { return { rev: this.rev, files: liveEntries(this.entries.values()) }; }
   apply(kind, id, text, on) {
     const now = this.entries.get(id) ?? { id, rev: 0, text: null };
-    if (kind === 'save' && on !== now.rev) throw refusal('changed', now);
+    if (on !== now.rev) throw refusal('changed', now);
     if (kind === 'remove' && now.text === null) throw refusal('not-found', now);
     if (kind === 'restore' && (now.text !== null || !this.trash.has(id))) throw refusal('not-found', now);
     if (kind === 'remove') this.trash.set(id, now.text);
@@ -370,8 +374,8 @@ function modelHost(model, subscribers, page) {
     list: () => model.list(),
     subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); },
     save: (id, text, on) => model.apply('save', id, text, on),
-    remove: id => model.apply('remove', id),
-    restore: id => model.apply('restore', id),
+    remove: (id, on) => model.apply('remove', id, null, on),
+    restore: (id, on) => model.apply('restore', id, null, on),
     async setOnScreen(id, on) {
       const state = model.setOnScreen(id, on);
       await page.call('screen', state.companions);
@@ -419,8 +423,8 @@ async function fixtures(kind, count, seed, { locked = true } = {}) {
         const { rev } = model.apply('save', id, text, on);
         return { id, rev };
       }
-      if (command === 'made_delete') return model.apply('remove', id);
-      if (command === 'made_restore') return model.apply('restore', id);
+      if (command === 'made_delete') return model.apply('remove', id, null, on);
+      if (command === 'made_restore') return model.apply('restore', id, null, on);
       assert.equal(command, 'set_on_screen');
       return model.setOnScreen(id, on);
     };
@@ -626,7 +630,7 @@ async function startupOrder(t) {
   await writer.open(fixture.hostFor(writer), schedule);
   const id = await add(fixture, writer);
   const old = model.entries.get(id);
-  model.apply('remove', id);
+  model.apply('remove', id, null, old.rev);
   await schedule.drain({ held: true });
   await reader.open(fixture.hostFor(reader), schedule, { observer: true, postponeList: true });
   await reader.call('event', old);
@@ -635,7 +639,7 @@ async function startupOrder(t) {
   await reader.call('event', old);
   assert.deepEqual((await reader.call('view', [id])).files, [], 'an omitted ID stays deleted across the list floor');
 
-  const undo = model.apply('restore', id);
+  const undo = model.apply('restore', id, null, model.entries.get(id).rev);
   const latest = model.apply('save', id, renamed(undo.text, 'New after Undo'), undo.rev);
   await reader.call('event', latest);
   await reader.call('event', undo);
@@ -774,20 +778,14 @@ async function duplicateDelete(t, kind) {
   const deletes = [await first.begin({ kind: 'remove', id }), await second.begin({ kind: 'remove', id })];
   await finish(fixture, deletes, { held: true });
   await agree(fixture, [id]);
-  assert.equal(deletes[1].calls.find(call => call.name === 'remove').error?.code, 'not-found');
-  assert.deepEqual(deletes.map(({ result }) => result), [{ id }, { id }], 'it is gone, as both wanted');
-  // Undo in the slower page: it comes back, or the page says that it is gone. A browser's tab only brings back what it deleted.
+  assert.equal(deletes[1].calls.find(call => call.name === 'remove').error?.code, 'changed');
+  const { rev } = deletes[0].calls.find(call => call.name === 'remove').value;
+  assert.deepEqual(deletes.map(({ result }) => result), [{ id, rev }, { id, rev }], 'it is gone, as both wanted');
+  // Undo in the slower page: it comes back.
   const undo = await second.begin({ kind: 'restore', id });
   await finish(fixture, [undo], { held: true });
   await agree(fixture, [id]);
-  if (kind === 'model') assert.equal(undo.result.id, id);
-  else {
-    assert.equal(undo.result.refused?.code, 'gone');
-    assert.deepEqual((await fixture.read()).files, []);
-    const back = await first.begin({ kind: 'restore', id });
-    await finish(fixture, [back], { held: true });
-    assert.equal(back.result.id, id);
-  }
+  assert.equal(undo.result.id, id);
   assert.equal((await fixture.read()).files.length, 1);
   await agree(fixture, [id]);
 }
@@ -832,6 +830,8 @@ async function desktopRestart(t) {
 if (workerData === 'made-page') {
   await runPage();
 } else {
+  // Ends by itself when what started it is gone (a run that was stopped): nothing would ever read its results.
+  setInterval(() => { if (process.ppid === 1) process.exit(1); }, 2000).unref();
   if (!process.env.MADE_SEED) {
     if (!hostFilter || hostFilter === 'model') {
       test('startup list and tombstone survive duplicated old events', { timeout: 20_000 }, startupOrder);

@@ -72,7 +72,7 @@ function fakeCanvas() {
     },
     set(o, k, v) { o[k] = v; return true; },
   });
-  return { width: 300, height: 150, style: {}, getContext: () => ctx };
+  return { width: 300, height: 150, style: {}, getContext: () => ctx, addEventListener() {} };
 }
 
 // Time only moves in step(): timers first, then one frame, then everything that waited for it.
@@ -236,7 +236,7 @@ async function differences(E, S, before, stays) {
         if (k2 === 'look' && stays(me.look?.coat)) continue;
         if (!same && /^(pose\.(sit|legs|arm|glasses)|shape|view|rot)/.test(k2)) continue;
         const what = `${k2}: ${was[k2] ?? 0} -> ${is[k2] ?? 0}`;
-        if (!KEPT[id]?.test(what)) now.add(k2 === 'look' || k2 === 'design' ? `${id}: another ${k2}` : `${id}.${what}`);
+        if (!KEPT[id]?.test(what)) now.add(k2 === 'look' ? `${id}: another look (${was.look?.key} -> ${is.look?.key}${me.look?.coat ? ', a coat' : ''})` : k2 === 'design' ? `${id}: another design` : `${id}.${what}`);
       }
     }
     for (const f of now) found.set(f, (found.get(f) || 0) + 1);

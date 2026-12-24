@@ -16,16 +16,20 @@ import { clockNow } from '../clock.js';
 import { env, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
 import { pulse, snapShape, setShape } from '../companion.js';
 import { buildCompanion } from '../rig.js';
+import { inked } from '../ink.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
+import { knowsLetters } from './fire.js';
 
 export const BARS = ['R', 'Y', 'G', 'U'];                // its bars, from the top, in its palette's letters
 export const LIT = ['r', 'y', 'g', 'u'];                 // ...and lit up
 const CHIPS = ['#FFF9E8', '#EFE2C4', '#C9B68F'];
 
-export const barColor = (me, k) => me.look.color('@' + BARS[k % 4], 0, 0, clockNow());
+const PLAIN = ['#F2668B', '#F2B134', '#4FB56B', '#4E9BE6'];   // the same for one without bars
+
+export const barColor = (me, k) => (knowsLetters(me.design) ? me.look.color('@' + BARS[k % 4], 0, 0, clockNow()) : PLAIN[k % 4]);
 
 // A note in bar k's color, up from (x, y).
 export function note(me, k, x, y, { vx = rand(-3, 3), vy = -8, life = 1200 } = {}) {
@@ -53,7 +57,7 @@ export function bonesOf(me) {
   const list = parts.map((px, i) => {
     const cs = px.map(q => q[0]), rs = px.map(q => q[1]);
     const cx = (Math.min(...cs) + Math.max(...cs) + 1) / 2, cy = (Math.min(...rs) + Math.max(...rs) + 1) / 2;
-    return { i, px: px.map(([c, r, t]) => [c - cx, r - cy, t]), home: { x: cx, y: cy }, heap: HEAP[i], x: me.x + cx * me.s, y: me.y + cy * me.s, rot: 0, s: me.s, wide: 1, back: false };
+    return { i, px: px.map(([c, r, t, ink]) => [c - cx, r - cy, t, ink]), home: { x: cx, y: cy }, heap: HEAP[i], x: me.x + cx * me.s, y: me.y + cy * me.s, rot: 0, s: me.s, wide: 1, back: false };
   });
   const bones = { kind: 'bones', owner: me, list, drawFront(t) {
     const ctx = env.ctx;
@@ -63,7 +67,7 @@ export function bonesOf(me) {
       ctx.translate(b.x, b.y);
       ctx.rotate(b.rot);
       if (b.wide !== 1) ctx.scale(Math.max(0.05, b.wide), 1);
-      blit(b.back ? b.px.map(([c, r, tag]) => (FACE.has(tag) || tag[0] !== '@' ? [c, r, '@B'] : [c, r, tag])) : b.px, 0, 0, b.s, t, me.look);
+      blit(b.back ? b.px.map(([c, r, tag, ink]) => (FACE.has(tag) || tag[0] !== '@' ? [c, r, '@B', inked(ink, false)] : [c, r, tag, ink])) : b.px, 0, 0, b.s, t, me.look);
       ctx.restore();
     }
   } };

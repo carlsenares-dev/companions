@@ -1,0 +1,68 @@
+// The id and the name of whatever a person made (a companion, a skin, an animation, a drawing they still work on), and
+// the order of keys in its file. In a module of its own, so that what reads one kind of file (own-file.js, made-source.js,
+// design-check.js) needn't ask made-file.js, which reads them all. Pure: nothing from Node or the browser.
+
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// The same thing with the keys of every object in one order, so that the same thing always gives the same
+// text, however its objects were put together.
+export const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
+  : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, inOrder(value[key])])) : value);
+
+// ---------- its id ----------
+// (A draft has the id of its companion, or the one its companion is going to have.)
+
+const CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+export const isMadeId = id => typeof id === 'string' && /^my-[a-z0-9]{12}$/.test(id);
+
+// A new id: "my-" and 12 of a-z and 0-9, by chance.
+export function newMadeId() {
+  let id = 'my-';
+  while (id.length < 15) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < 252 && id.length < 15) id += CHARS[byte % 36];   // (252 = 7 x 36: each letter as likely)
+  }
+  return id;
+}
+
+// ---------- its name ----------
+
+const NAME = 24;            // characters, as a person counts them
+const NAME_UNITS = 384;     // and no more than this in all: one "character" can be a chain of any length
+// A name that takes as much room in a file as any can: three bytes for each unit.
+export const LONGEST_NAME = `\u0e01${'\u0e38'.repeat(NAME_UNITS / NAME - 1)}`.repeat(NAME);
+
+// What a name can't have: control and direction characters and others that don't show. Kept are the
+// invisible ones that belong to what they stand in: the joiner in an emoji made of several, the joiners
+// of Arabic and Indic scripts, and the letters in the flags of England, Scotland and Wales.
+const UNSEEN = /(\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,6}\u{E007F}|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]\u200D(?=\p{Extended_Pictographic})|[\p{M}\p{Script=Arabic}][\u200C\u200D](?=\p{L}))|[\p{Cc}\p{Cf}\p{Cs}]/gu;
+const SHOWS = /[^\p{M}\p{Z}\u115F\u1160\u3164\uFFA0\u2800]/u;    // (without one of these it looks empty)
+
+// The characters of a text as a person counts them: an emoji of several parts is one, a letter with
+// its accents too.
+const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+const CHARACTER = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}[\p{M}\p{Emoji_Modifier}]*)*|\P{M}[\p{M}\u200C\u200D]*|\p{M}+/gu;
+const characters = text => (segmenter ? Array.from(segmenter.segment(text), s => s.segment) : text.match(CHARACTER) || []);
+
+// A name as it can be kept, or "" when nothing is left of it. Cleaning a clean name changes nothing.
+export function cleanName(text) {
+  let name = typeof text === 'string' ? text.slice(0, 4 * NAME_UNITS) : '', before;
+  do {
+    before = name;
+    name = name.replace(/[\p{Z}\t-\r]+/gu, ' ').replace(UNSEEN, '$1').trim();
+    let kept = '';
+    for (const ch of characters(name).slice(0, NAME)) { if (kept.length + ch.length > NAME_UNITS) break; kept += ch; }
+    name = kept.trim();
+  } while (name !== before);   // (what is left can have come together anew; it only gets shorter)
+  return SHOWS.test(name) ? name : '';
+}
+
+// The same name with a number behind it: "Pebble 2". One that would be too long with it is cut before the number, by whole
+// characters. "" when there is no room for any of it.
+export function numbered(text, n) {
+  const all = characters(cleanName(text));
+  for (let most = all.length; most > 0; most--) {
+    const name = `${all.slice(0, most).join('').trimEnd()} ${n}`;
+    if (cleanName(name) === name) return name;
+  }
+  return '';
+}

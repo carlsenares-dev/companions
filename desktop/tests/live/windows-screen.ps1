@@ -1,6 +1,6 @@
-# Makes a Windows runner ready for the live test and the measurement beside it (run.mjs, answers.mjs): WebView2, which
+# Makes a Windows runner ready for the live test and what is beside it (run.mjs, answers.mjs, long.mjs): WebView2, which
 # the app's installer brings where Windows has none and the bare program can't (0.0.0.0 is what an uninstalled one
-# leaves behind), a larger screen, and only the test's own windows on it. Only for a runner: it changes the screen.
+# leaves behind), a larger screen that stays on, and only the test's own windows on it. Only for a runner: it changes the screen.
 $key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
 function Installed {
   "HKLM:\SOFTWARE\WOW6432Node\$key", "HKLM:\SOFTWARE\$key", "HKCU:\Software\$key" |
@@ -13,4 +13,43 @@ if (-not (Installed)) {
 }
 "WebView2 $(Installed)"
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } catch { "::warning::The screen stays as it is: $_" }
+# (Without anyone at the keyboard Windows would switch it off after some minutes, and the companions stop with it.)
+powercfg /change monitor-timeout-ac 0
+powercfg /change standby-timeout-ac 0
 (New-Object -ComObject Shell.Application).MinimizeAll()
+# (A message box stays where it is then. Once one of Windows' own lay there from the start: companions stood on it, and what was
+# to be clicked in front of the test's window was in front of it. So such a one is named here, with what it says, and closed.)
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Boxes {
+    delegate bool Each(IntPtr h, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr more);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder name, int most);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder text, int most);
+    static string Text(IntPtr h) { var text = new StringBuilder(300); GetWindowText(h, text, text.Capacity); return text.ToString(); }
+    // What each of them says, title first. (`close`: and closes it, as its cross does.)
+    public static string[] Say(bool close) {
+        var said = new List<string>();
+        EnumWindows((h, _) => {
+            var name = new StringBuilder(64);
+            GetClassName(h, name, name.Capacity);
+            if (!IsWindowVisible(h) || name.ToString() != "#32770") return true;
+            var texts = new List<string> { Text(h) };
+            EnumChildWindows(h, (child, __) => { var text = Text(child); if (text != "") texts.Add(text); return true; }, IntPtr.Zero);
+            said.Add(string.Join(" | ", texts));
+            if (close) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);   // WM_CLOSE
+            return true;
+        }, IntPtr.Zero);
+        return said.ToArray();
+    }
+}
+'@
+foreach ($box in [Boxes]::Say($true)) { "Closed a message box: $box" }
+Start-Sleep 1
+foreach ($box in [Boxes]::Say($false)) { "::warning::A message box stays on the screen: $box" }

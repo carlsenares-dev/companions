@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from '../app/store.js';
+import { createStorage } from '../../runtime/storage.js';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -75,6 +76,131 @@ test('it knows which settings the app did not take, until their next change goes
   assert.deepEqual(await s.allSent(), ['language']);
   s.set('language', 'fr');
   assert.deepEqual(await s.allSent(), []);
+});
+
+// The app with two pages: it keeps what it takes and tells the other page, if that is something new (src-tauri/src/settings.rs).
+// `refuses(key, value)` says what it doesn't take.
+function app() {
+  const kept = new Map(), sent = [], heard = [[], []], it = { kept, sent, heard, refuses: () => false };
+  it.pages = [0, 1].map(which => createStore({ report() {}, send: async (key, value) => {
+    sent.push([which, key, value]);
+    await settle();
+    if (it.refuses(key, value)) throw new Error('refused');
+    if (kept.get(key) === value) return;
+    kept.set(key, value);
+    heard[1 - which].push([key, value]);
+    it.pages[1 - which].apply(key, value);
+  } }));
+  return it;
+}
+const FOX = 'companion.fox', CAT = 'companion.cat';
+
+test('the runtime hears which choice was not saved, once it was answered', async () => {
+  const it = app(), [page] = it.pages, storage = createStorage(page.storage);   // (what the runtime asks: isSaved)
+  assert.deepEqual(await storage.unsaved(), []);
+  it.refuses = key => key === FOX;
+  storage.set(FOX, 'red');
+  storage.set(CAT, 'blue');
+  assert.deepEqual(await storage.unsaved(), [FOX], 'one refused, another saved');
+  assert.deepEqual([storage.get(FOX), storage.get(CAT)], ['red', 'blue'], 'both are on screen');
+  assert.deepEqual([[...it.kept], it.heard], [[[CAT, 'blue']], [[], [[CAT, 'blue']]]], 'the other window hears only of what was saved');
+  assert.deepEqual(await it.pages[1].storage.unsaved(), [], 'and has nothing that is not');
+});
+
+test('the same choice once more is sent again after the app did not take it, and only then', async () => {
+  const it = app(), [page] = it.pages;
+  it.refuses = () => true;
+  page.set(FOX, 'red');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[FOX], 1], 'not while the first one is on its way');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[FOX], 2], 'refused again');
+  it.refuses = () => false;
+  page.set(FOX, 'red');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length, it.heard[1]], [[], 3, [[FOX, 'red']]]);
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.sent.length], [[], 3], 'it is saved');
+});
+
+test('taken back after it was refused, and refused after something else was chosen: the last one counts', async () => {
+  const it = app(), [page] = it.pages;
+  page.set(FOX, 'grey');
+  await page.allSent();
+  it.refuses = (key, value) => value === 'red';
+  page.set(FOX, 'red');
+  assert.deepEqual(await page.storage.unsaved(), [FOX]);
+  page.set(FOX, 'grey');                                    // (as the app has it already)
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX)], [[], 'grey']);
+  page.set(FOX, 'red');
+  page.set(FOX, 'blue');                                    // before the answer to the red one
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX)], [[], 'blue']);
+  // The same with the one that was refused chosen again behind it.
+  page.set(FOX, 'red');
+  page.set(FOX, 'green');
+  page.set(FOX, 'red');
+  assert.deepEqual([await page.storage.unsaved(), it.kept.get(FOX), page.get(FOX)], [[FOX], 'blue', 'red']);
+});
+
+test('what another window saves takes the place of what was refused here: then nothing is unsaved', async () => {
+  for (const theirs of ['blue', 'red']) {
+    const it = app(), [page, other] = it.pages;
+    it.refuses = () => true;
+    page.set(FOX, 'red');
+    assert.deepEqual(await page.storage.unsaved(), [FOX]);
+    it.refuses = () => false;
+    other.set(FOX, theirs);
+    await other.allSent();
+    assert.deepEqual([page.get(FOX), await page.storage.unsaved(), it.sent.length], [theirs, [], 2], theirs);
+  }
+  // It comes while the answer is still on its way.
+  const it = app(), [page] = it.pages;
+  it.refuses = () => true;
+  page.set(FOX, 'red');
+  page.apply(FOX, 'blue');
+  assert.deepEqual([page.get(FOX), await page.storage.unsaved(), it.sent.length], ['blue', [], 1]);
+});
+
+test("the weather's three settings go to the app one after the other, the kind last", async () => {
+  const sent = [], answers = [], problems = [];
+  const s = createStore({ report: e => problems.push(e.message),
+    send: (key, value) => { sent.push([key, value]); return new Promise((ok, fail) => answers.push({ ok, fail })); } });
+  const next = async (how = 'ok') => { answers.shift()[how](new Error('refused')); await settle(); return sent.splice(0); };
+  s.set('weather.started', '1'); s.set('weather', 'snow');
+  s.set('activity', 'calm');
+  await settle();
+  assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
+  s.set('weather', 'off');
+  s.set('weather.started', '2'); s.set('weather.often', 'often'); s.set('weather', 'snow');   // off and on again meanwhile
+  let gone = false;
+  s.allSent().then(() => { gone = true; });
+  assert.deepEqual(await next(), [['weather.started', '2']]);
+  assert.deepEqual(await next(), [], "(that was the activity's answer)");
+  assert.deepEqual(await next('fail'), [['weather.often', 'often']], 'one the app refuses holds up nobody');
+  assert.deepEqual(await next(), [['weather', 'snow']]);
+  assert.equal(gone, false);
+  await next();
+  assert.equal(gone, true);
+  assert.deepEqual(problems, ['refused']);
+});
+
+test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
+  const { s, sent } = store({ 'weather.often': 'rarely' });
+  const told = [];
+  s.bind({ getOptions: () => ({}), on() {}, setOptions: next => told.push(next) });
+  s.apply('weather', 'snow');
+  s.apply('weather.started', '1234');
+  s.apply('weather.started', '1234');
+  s.apply('weather.often', 'often');
+  s.apply('weather', 'off');
+  assert.deepEqual(told.map(({ weather }) => weather), [
+    { kind: 'snow', often: 'rarely', started: 0 },
+    { kind: 'snow', often: 'rarely', started: 1234 },
+    { kind: 'snow', often: 'often', started: 1234 },
+    { kind: 'off', often: 'often', started: 1234 },
+  ]);
+  await settle();
+  assert.deepEqual(sent, []);
 });
 
 test('saved values win over the default, and a change from another page applies at once', async () => {

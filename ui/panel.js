@@ -8,12 +8,14 @@ import { addStyles } from './styles.js';
 import { css } from './css.js';
 import { t } from './strings.js';
 import { levelName, SCREEN_LEVELS, inListOrder } from './content.js';
+import { nextSize } from './size.js';
 import { h, icon, note, seg, balance } from './dom.js';
 import { readLook, saveLook, applyTheme } from './theme.js';
+import { whenLost } from './lost.js';
 import { sprite, picture } from './portrait.js';
 import { createRoster } from './roster.js';
 import { companionPage } from './companion-page.js';
-import { appPage } from './app-page.js';
+import { appLine, appPage } from './app-page.js';
 import { createUndo } from './undo.js';
 import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
@@ -29,19 +31,33 @@ import { takeDrops } from './files.js';
 // rows(me): the host's own rows among a companion's actions, [{ group, label, sub, buttons: [{ label, title, run() }] }].
 // brand: the app's name and face in the top bar; pause: the Alive/Pause control there.
 // made: the person's own companions (maker/companions.js: createMade). With it the menu can make them from a
-//   player skin's file: a page for that, files dropped anywhere on dropOn (the menu itself, unless the host names
-//   an element around it), and on the page of each one what changes it. Without it none of that is there.
+//   player skin's file, or take them in from somebody: a page for that, files dropped anywhere on dropOn (the menu
+//   itself, unless the host names an element around it), and on the page of each one what changes it. Without it none
+//   of that is there.
+// drawing: { menu (drawing.js: createDrawingMenu, which only the host loads), drafts (maker/drafts.js), open(root, options)
+//   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
+//   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
+//   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
+//   there is no trace of it. With `skins` in it, { menu (skins-menu.js: createSkinsMenu), skins (maker/own-skins.js: createSkins),
+//   open (maker/editor/skin-editor.js: createSkinEditor) }, a person can color skins of their own, too, on a companion's page.
+// apps: the apps installed on this computer, beside `made`: { list() → [{ id, name, category }], picture(id, size) → { width, height, data }:
+//   its icon at that many pixels, named(fileName) → the app a dropped file stands for, or null }, promises all (desktop/app/installed.js).
+// appIcons: { menu (app-icons.js: createIconsMenu), read (maker/app-icon/reader.js: readIcon) }, which only the host loads. With both of
+//   these a person can have a companion made of an app's icon; without them there is no trace of it.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
 //   (without close: for as long as the host lists it).
+// openSource(): opens the page where the code is (ui/source-code.js), for a host in which a link can't.
 // themeRoot: the host's element around the panel that takes the same theme (the sheet, the window).
 // It lists the companions whose designs are here: a host that loads them when needed brings every
 // design first (runtime.ready(ids, { moves: false })).
-export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], rows = () => [], brand = true, pause = true, themeRoot = null, made = null, dropOn = null }) {
+export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notices = () => [], switches = [], appSections = [], openSource = null, rows = () => [], brand = true, pause = true, themeRoot = null, made = null, drawing = null, apps = null, appIcons = null, dropOn = null }) {
   const { all, cast } = runtime.inspect;
   const companions = inListOrder(Object.values(all));   // (read again when some come or go: reread)
-  const look = readLook(runtime);
+  const look = readLook(runtime), hasApps = !!(made && apps && appIcons);
   // It opens on the first companion of the list that is on screen (a host can choose another).
-  const state = { view: 'companion', chosen: companions.find(me => cast.includes(me)) || companions[0], query: '', pop: null, more: false };
+  // (view 'maker': the editor is over the page, which is still the one of `behind`. 'apps': the page that belongs to "Make your own".)
+  const state = { view: 'companion', behind: null, chosen: companions.find(me => cast.includes(me)) || companions[0], query: '', pop: null, more: false,
+    recolor: { id: null, open: false, at: -1 } };   // (recolor.js: of the companion with this id)
   const play = showMe || ((id, key, options) => runtime.showMe?.play?.(id, key, options) ?? false);
 
   const container = h('div', { class: 'companion-settings', 'data-pane': 'list' });
@@ -53,25 +69,65 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const roster = createRoster({
     runtime, companions, state, look,
     appTitle: () => (appSections.length ? t('appSettings') : t('lookAndLanguage')),
-    appSub: () => (appSections.length ? t('appSettingsSub') : t('lookAndLanguageSub')),
+    appSub: () => appLine(appSections),
     everyone: () => everyoneControls('card'),
     pick: me => choose(me.design.id),
     openApp: () => openApp(),
-    openMake: made && (() => { mine.startOver(); openMake(); }),
+    openMake: made && makeAnew,
     onScreen, toggleOnScreen,
     deletedRows: () => mine?.deletedRows() ?? [],
+    unfinished: () => maker?.list() ?? { fresh: [], changed: new Set() },
+    openDraft: id => maker.openDraft(id),
+    draftPicture: (one, size) => maker.pictureOf(one, size),
+    makeSub: () => t(`made.entrySub${maker ? 'Both' : ''}${hasApps ? 'Apps' : ''}`),
     setFilter: v => setLook('filter', v),
     setList: v => setLook('list', v),
   });
-  container.append(top, said, h('div', { class: 'body' }, roster.el, main));
+  const body = h('div', { class: 'body' }, roster.el, main);
+  container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
-  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost,
-    show: id => choose(id),
+  const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
+    show: id => choose(id), skins: () => ownSkins, sees, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
+    openApps: hasApps ? openApps : null,
+    named: hasApps ? file => apps.named(file) : null,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
       if (isNarrow()) showList();
       queueMicrotask(() => roster.list.querySelector(`[data-focus="undo:${id}"]`)?.closest('.deleted').scrollIntoView({ block: 'nearest' }));
     } });
+  const maker = made && drawing && drawing.menu({ ...drawing, made, runtime, undo, redraw: queue, focus: focusLost,
+    show: id => choose(id),
+    settled: () => mine.finish(),
+    tellScreen: mine.tellScreen,
+    deletedChanged: mine.loadDeleted,
+    isOurs: target => container.contains(target) || isFree(),
+    opened: el => {
+      undo.clear();
+      wentOn();
+      Object.assign(state, { behind: state.view, view: 'maker', pop: null });
+      body.toggleAttribute('data-maker', true);
+      body.append(el);
+      render();
+    },
+    closed: (el, hadFocus) => {
+      lost ||= hadFocus;
+      body.toggleAttribute('data-maker', false);
+      el.remove();
+      Object.assign(state, { view: state.behind, behind: null });
+      if (state.view === 'make') mine.loadDeleted();
+    } });
+  const icons = hasApps ? appIcons.menu({ apps, read: appIcons.read, made, main, say: undo.say, redraw: queue, focus: focusLost, goTo,
+    back: () => { openMake(); goTo('made:app'); },
+    addMade: (what, isHere) => mine.addMade(what, () => state.view === 'apps' && !isCovered() && isHere()),
+    change: maker && (what => maker.openNew(what, 'apps:change', openMake)),
+    usePicture: maker && (file => maker.openPicture(file, 'apps:picture', openMake)) }) : null;
+  const ownSkins = (maker && drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw: queue, focus: focusLost,
+    show: id => choose(id), sees, deletedChanged: mine.loadDeleted })) || null;
+  // Another page is open now: what was said on the last one is over.
+  function wentOn() { mine?.left(); ownSkins?.left(); }
+  // The editor's place isn't the menu's to draw, to measure or to look for something in.
+  const inMaker = node => !!node?.closest?.('.companion-maker');
+  const ours = selector => [...container.querySelectorAll(selector)].filter(node => !inMaker(node));
   const removeStyles = addStyles(root, css, { nonce });
   root.append(container);
 
@@ -91,12 +147,12 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     const opts = runtime.getOptions();
     // At its end a button is grey and does nothing (it keeps the keyboard's focus, so not `disabled`).
     const step = (key, sign, by, end) => h('button', { type: 'button', 'aria-label': t(key), 'aria-disabled': end ? 'true' : null, 'data-focus': `${where}:${key}`,
-      onclick: end ? null : () => runtime.setOptions({ size: opts.size + by }) }, sign);
+      onclick: end ? null : () => runtime.setOptions({ size: nextSize(opts.size, by, globalThis.devicePixelRatio) }) }, sign);
     return [
       h('div', { class: 'field' }, h('span', { class: 'flabel' }, t('size')),
         h('div', { class: 'stepper', title: t('sizeHint') },
           step('smaller', '−', -1, opts.size <= env.MIN_S),
-          h('span', { class: 'num', 'aria-live': 'polite' }, String(opts.size)),
+          h('span', { class: 'num', 'aria-live': 'polite' }, opts.size.toLocaleString(language())),
           step('bigger', '+', 1, opts.size >= env.MAX_S))),
       h('div', { class: 'field grow' }, h('span', { class: 'flabel', title: t('behaviorHint') }, t('behavior')),
         seg({ options: SCREEN_LEVELS.map(k => [k, levelName(k)]), value: opts.activity, label: t('behavior'), focus: `${where}:level`,
@@ -119,7 +175,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // The host's notices. Drawn again only when they change, so that a screen reader reads each once.
   let drawn = '';
   function renderNotices() {
-    const list = notices(), now = JSON.stringify([language(), ...list.map(n => [n.text, !!n.close])]);
+    const theirs = notices(), list = [...theirs, ...maker?.notices(theirs) ?? [], ...mine?.notices(theirs) ?? []], now = JSON.stringify([language(), ...list.map(n => [n.text, !!n.close])]);
     if (now === drawn) return;
     drawn = now;
     said.replaceChildren(...list.map(({ text, close }, i) => h('div', { class: 'notice' }, h('p', {}, text),
@@ -153,6 +209,17 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     const help = last ? t(isMine ? 'stoppedLastHelp' : 'stoppedLast') : isMine ? t('stoppedHelp') : '';
     return note(`${t('stopped')} ${help}`.trim(), ...last ? [] : [h('button', { type: 'button', class: 'btn', 'data-focus': 'tryAgain', onclick: () => { toggleOnScreen(me, true); focusLost('hero:onScreen'); } }, icon('play'), t('tryAgain'))]);
   }
+  // A change of one of its settings (key) that is put back as a whole.
+  function undoable(from, what, key, change) {
+    const id = state.chosen.design.id, before = runtime.getCompanion(id)[key], saved = () => runtime.getPreference(`companion.${id}`);
+    change();
+    const left = saved();
+    undo.offer(from, what, () => {
+      if (saved() !== left) return false;
+      runtime.setCompanion(id, { [key]: before });
+      return true;
+    });
+  }
   const pageCtx = {
     runtime, switches, play,
     get pop() { return state.pop; },
@@ -175,29 +242,36 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     },
     // Many switches at once, with an Undo beside the button that did it (undo.js). The Undo writes
     // nothing when the saved settings aren't the ones it left: another tab of the site changed them.
-    setMany: (from, what, edit) => {
-      const id = state.chosen.design.id, { does } = runtime.getCompanion(id);
-      const saved = () => runtime.getPreference(`companion.${id}`);
-      pageCtx.setDoes(edit);
-      const left = saved();
-      undo.offer(from, what, () => {
-        if (saved() !== left) return false;
-        runtime.setCompanion(id, { does });
-        return true;
-      });
-    },
+    setMany: (from, what, edit) => undoable(from, what, 'does', () => pageCtx.setDoes(edit)),
     undo: undo.beside,
+    looks: {
+      get recolor() {
+        const { id } = state.chosen.design;
+        if (state.recolor.id !== id) state.recolor = { id, open: false, at: -1 };
+        return state.recolor;
+      },
+      // How wide a row of the page's cards is.
+      get room() { return main.clientWidth ? main.clientWidth - (isNarrow() ? 48 : 84) : Infinity; },
+      undoable: (from, what, partial) => undoable(from, what, Object.keys(partial)[0], () => runtime.setCompanion(state.chosen.design.id, partial)),
+      say: undo.say, hold,
+      ownSkins: me => ownSkins?.row(me) ?? null,
+    },
     onScreen, underSwitch,
     toggleOnScreen: me => toggleOnScreen(me),
-    changeCard: me => (mine?.isMade(me.design.id) ? mine.card(me) : null),
+    changeCard: me => (mine?.isMade(me.design.id) ? mine.card(me, maker) : null),
+    editButton: me => maker?.editButton(me) ?? null,
+    unfinishedNote: me => maker?.unfinishedNote(me) ?? null,
+    copyButton: me => maker?.copyButton(me) ?? null,
     extraRows: me => rows(me) || [],
     jump,
     rerender: () => queue(),
   };
   function renderPage() {
     back.lastChild.textContent = t('allCompanions');
-    page.replaceChildren(...(state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump })
-      : state.view === 'make' ? mine.page() : companionPage(pageCtx, state.chosen)));
+    const now = state.view === 'app' ? appPage({ runtime, sections: appSections, look, setLook, hasApp: appSections.length > 0, jump, openSource })
+      : state.view === 'make' ? mine.page(maker) : state.view === 'apps' ? icons.page() : companionPage(pageCtx, state.chosen);
+    // (That one's elements are the same each time, and stay where they are.)
+    if (state.view !== 'apps' || now.some((node, i) => node !== page.childNodes[i])) page.replaceChildren(...now);
     fitAbout();
   }
   // More stands under a description only when some of it is cut off.
@@ -208,7 +282,8 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
 
   // ---------- drawing it ----------
   // Every change redraws the visible parts once (a few changes at once draw once), keeping the
-  // keyboard's focus on the same control; from a popover's that is gone it goes to the popover's opener.
+  // keyboard's focus on the same control; from a popover's that is gone it goes to the popover's opener, and from
+  // one that is only there for a while to the one that is named around it (data-else).
   // While something on the page is being dragged (hold) the redraw waits: it would be gone from under the pointer.
   let queued = false, alive = true, held = false, waiting = false;
   function hold(on) {
@@ -228,7 +303,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   let narrow = false;
   const isNarrow = () => container.clientWidth > 0 && container.clientWidth < NARROW;
   function render() {
-    const at = focused(), focusKey = at?.closest?.('[data-focus]')?.dataset.focus, opener = at?.closest?.('.pop')?.dataset.opener;
+    const now = focused(), at = inMaker(now) ? null : now, focusKey = at?.closest?.('[data-focus]')?.dataset.focus, opener = at?.closest?.('.pop')?.dataset.opener ?? at?.closest?.('[data-else]')?.dataset.else;
     const caret = at?.matches?.('input[type="text"]') ? [at.selectionStart, at.selectionEnd] : null;
     const had = container.contains(at) || (lost && isFree());
     held = waiting = false;
@@ -239,18 +314,22 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     renderTop();
     renderNotices();
     roster.render();
-    renderPage();
+    settleIcons();
+    if (state.view !== 'maker') renderPage();   // (behind the editor it waits)
     putBack();
-    const control = key => (key ? container.querySelector(`[data-focus="${CSS.escape(key)}"]`) : null);
-    // (An entry of the list can be hidden by a search.)
-    const other = () => control(instead) ?? (instead?.startsWith('roster:') ? roster.landing() : null);
-    const kept = control(focusKey), next = kept ?? control(opener) ?? (had ? other() : null);
+    // (On a phone the list and a page hide one another. An entry of the list can be hidden by a search.)
+    const other = () => instead.map(control).find(Boolean) ?? (instead.some(key => key.startsWith('roster:')) ? roster.landing() : null);
+    const asked = had || isFree() ? control(wanted) : null, kept = asked ?? control(focusKey), next = kept ?? control(opener) ?? (had ? other() : null);
     next?.focus({ preventScroll: true });
-    if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
+    if (asked) reveal(asked.closest('.answer') ?? asked); else if (next && !kept) reveal(next);   // (the page may have been scrolled past it)
     if (caret && next === at) at.setSelectionRange(...caret);
     lost = had && !container.contains(focused());
-    instead = null;
+    if (!container.inert) { instead = []; wanted = null; }     // (while it's locked nothing takes the focus: lock)
     requestAnimationFrame(fit);
+  }
+  // The page with the apps is over when another one is open, and nothing on it moves while it can't be seen.
+  function settleIcons() {
+    if ((state.behind ?? state.view) !== 'apps') icons?.left(); else icons.rest(state.view === 'maker' || isCovered());
   }
   // Scrolls something back into view, on the page also from under the section buttons at its top.
   function reveal(node) {
@@ -262,16 +341,21 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const focused = () => (root.getRootNode?.() ?? document).activeElement;
   // Where the keyboard's focus goes when the control it was on is gone. When it is elsewhere on the host's page
   // by then, it stays there.
-  let lost = false, instead = null, lockedAt = null;
+  let lost = false, instead = [], wanted = null, lockedAt = null;   // lockedAt: { node, key, inMaker }
+  const control = key => (key ? ours(`[data-focus="${CSS.escape(key)}"]`).find(node => node.getClientRects().length) ?? null : null);
   const isFree = () => [null, document.body, container.getRootNode().host].includes(document.activeElement);
-  function focusLost(key) { instead = key; queue(); }
+  function focusLost(...keys) { instead = keys; queue(); }   // (the first of them that is there to be seen)
+  // Something needs an answer: the focus goes there from wherever it is in the menu.
+  function goTo(key) { wanted = key; queue(); }
   // Remembers how far the list, the page, the page's rows and a popover's names are scrolled; the
   // function it returns puts them back after a redraw. The rows are new elements then, WebKit (the
   // Mac app, Safari) starts the list and the page over when their content is replaced inside a size
   // container (css.js: `container`), and Chrome moves the list to follow the row that had the focus.
-  // Another page starts at its top.
-  const shownPage = () => (state.view === 'companion' ? state.chosen.design.id : state.view);
+  // Another page starts at its top, but for the list of apps: that one says where it was.
+  const shownPage = (view = state.behind ?? state.view) => (view === 'companion' ? state.chosen.design.id : view === 'apps' && icons.step === 'one' ? 'apps:one' : view);
   const rowsOf = () => [...page.querySelectorAll('.strip, .index-in, .away')];
+  // Whether somebody sees this page now: not behind the editor, and not behind the list on a phone.
+  function sees(which) { return state.view !== 'maker' && shownPage() === which && !isCovered(); }
   let drawnPage = null;
   function scrolled() {
     const listTop = roster.list.scrollTop, pageTop = main.scrollTop, rows = rowsOf().map(row => [row.scrollLeft, row.scrollTop]);
@@ -280,7 +364,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       drawnPage = shownPage();
       if (!same) jumped = null;
       roster.list.scrollTop = listTop;
-      main.scrollTop = same ? pageTop : 0;
+      main.scrollTop = same ? pageTop : state.view === 'apps' ? icons.top : 0;
       if (same) rowsOf().forEach((row, i) => { if (rows[i]) [row.scrollLeft, row.scrollTop] = rows[i]; });
     };
   }
@@ -291,9 +375,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function fit() {
     if (!alive) return;
     if (isNarrow() !== narrow) { queue(); return; }
-    for (const strip of container.querySelectorAll('.strip')) strip.classList.toggle('overflow', strip.scrollWidth > strip.clientWidth + 1);
+    for (const strip of ours('.strip')) strip.classList.toggle('overflow', strip.scrollWidth > strip.clientWidth + 1);
     container.toggleAttribute('data-crowded', [top, top.querySelector('.everyone')].some(n => n.scrollWidth > n.clientWidth + 1));
-    for (const row of container.querySelectorAll('.seg')) if (!row.closest('.top')) balance(row);
+    for (const row of ours('.seg')) if (!row.closest('.top')) balance(row);
     fitAbout();
     if (!placed && container.clientWidth > 0) { placed = true; roster.center(state.chosen); }
     spy();
@@ -370,25 +454,30 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const offDrops = mine && takeDrops(dropOn ?? container, {
     over(on) {
       dropHere.querySelector('b').textContent = t('made.dropNow');
-      dropHere.querySelector('b + span').textContent = t('made.dropNowSub');
+      dropHere.querySelector('b + span').textContent = t(hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub');
       dropHere.hidden = !on;
       dropOn?.toggleAttribute('data-dropping', on);
     },
-    take: files => { if (!container.inert) mine.takeFiles(files); },
+    // (With the editor's first question on the screen a picture is to begin with. Everything else may be a player skin.)
+    take(files) {
+      const asSkins = () => { if (!container.inert) mine.takeFiles(files); };
+      if (container.inert || !maker?.takeFiles(files, asSkins)) asSkins();
+    },
   });
 
   // On a phone one pane covers the other, and the keyboard's focus goes along: into the page when it
   // opens (its first button, Back), and from there back to its entry in the list.
-  const leaves = pane => isNarrow() && pane.contains(focused());
+  const leaves = pane => isNarrow() && pane.contains(focused()), isCovered = () => isNarrow() && container.dataset.pane === 'list';
   function showPage() {
     const follow = leaves(roster.el);
     container.dataset.pane = 'page';
     render();
-    if (follow) back.focus();
+    if (follow && !page.contains(focused())) back.focus();
   }
   function showList() {
     const follow = leaves(main);
     container.dataset.pane = 'list';
+    settleIcons();
     if (follow) roster.focusChosen();
   }
 
@@ -396,8 +485,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // it doesn't know.
   function choose(id) {
     if (!Object.hasOwn(all, id)) return false;
+    maker?.leave();
     const changed = state.chosen !== all[id] || state.view !== 'companion';
-    if (changed) { undo.clear(); mine?.left(); }
+    if (changed) { undo.clear(); wentOn(); }
     Object.assign(state, { chosen: all[id], view: 'companion', pop: null, more: changed ? false : state.more });
     showPage();
     roster.scrollTo(all[id]);
@@ -406,8 +496,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // App settings, at one of its parts (a key of appSections, or 'language', 'appearance'): returns
   // that part's element, scrolled into view.
   function openApp(section) {
+    maker?.leave();
     undo.clear();
-    mine?.left();
+    wentOn();
     Object.assign(state, { view: 'app', pop: null });
     showPage();
     main.scrollTop = 0;
@@ -417,40 +508,74 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
 
   // The page that makes a companion of the person's own.
   function openMake() {
-    if (state.view !== 'make') { undo.clear(); mine.left(); }
+    maker?.leave();
+    if (state.view !== 'make') { undo.clear(); wentOn(); }
     Object.assign(state, { view: 'make', pop: null });
+    mine.loadDeleted();
     showPage();
+  }
+  // The page on which somebody picks one of the apps on this computer. app: one that is picked already.
+  function openApps(app = null) {
+    maker?.leave();
+    if (state.view !== 'apps') { undo.clear(); wentOn(); }
+    Object.assign(state, { view: 'apps', pop: null });
+    icons.open(app);
+    showPage();
+  }
+  // The same for somebody who asks for it, in the list or through the host: what came of earlier files is over.
+  // draw: on into the editor, if there is one.
+  function makeAnew({ draw = false } = {}) {
+    if (!made) return;
+    mine.startOver();
+    openMake();
+    if (draw) maker?.draw();
   }
 
   function destroy() {
     if (!alive) return;
+    maker?.destroy();
+    icons?.left();
+    ownSkins?.destroy();
     alive = false;
-    off(); offDestroy(); offDrops?.(); mine?.destroy();
+    off(); offDestroy(); offDrops?.(); unheard(); mine?.destroy();
     undo.destroy();
     resized.disconnect();
     removeStyles();
     container.remove();
   }
-  const offDestroy = runtime.on('destroy', destroy);
+  const offDestroy = runtime.on('destroy', destroy), unheard = whenLost(queue);
   render();
   return {
     show: () => { container.hidden = false; requestAnimationFrame(fit); },
-    hide: () => { container.hidden = true; },
-    destroy, choose, openApp,
+    // (Shown again, it's the menu, and in the place of the page with the apps the one that leads there.)
+    hide: () => {
+      const wasOpen = maker?.leave(), wasApps = state.view === 'apps';
+      if (wasApps) { state.view = 'make'; mine.loadDeleted(); }
+      if (wasOpen || wasApps) render();
+      container.hidden = true;
+    },
+    destroy, choose, openApp, openMake: makeAnew,
     refresh: queue,     // the host's parts changed (the desktop's list of apps)
     // One of them stopped in another page of the host (last: it stays off until the next start).
     stopped: (id, { last = false } = {}) => { stopped.set(id, { last, elsewhere: true }); queue(); },
-    // While it's locked nothing can be changed. Afterwards the keyboard's focus is where it was.
+    // While it's locked nothing can be changed. Afterwards the keyboard's focus is where it was, or where it goes when
+    // that is gone or not seen any more ("Use it" was through meanwhile, and the editor closed).
     lock(on) {
       if (on === container.inert) return;
-      if (on) lockedAt = focused()?.closest?.('[data-focus]')?.dataset.focus ?? null;
+      const at = focused();
+      if (on) lockedAt = container.contains(at) ? { node: at, key: at.closest('[data-focus]')?.dataset.focus, inMaker: inMaker(at) } : null;
       container.inert = on;
-      if (!on && lockedAt) container.querySelector(`[data-focus="${CSS.escape(lockedAt)}"]`)?.focus({ preventScroll: true });
+      if (on || !lockedAt) return;
+      const was = lockedAt.node.isConnected && lockedAt.node.getClientRects().length ? lockedAt.node : lockedAt.inMaker ? null : control(lockedAt.key);
+      if (was) was.focus({ preventScroll: true });
+      else if (lockedAt.inMaker && maker.isOpen) maker.focus();
+      else { lost = true; if (!instead.length) instead = [`roster:${state.chosen.design.id}`]; queue(); }
     },
     takeFiles: files => mine?.takeFiles(files),   // files that were dropped before the menu was there
     // Before the host closes it: takes over what is typed or picked but not kept yet, and resolves once nothing is
-    // under way any more (files still opening, changes on their way to the host). Never rejects.
-    finish: () => mine?.finish() ?? Promise.resolve(),
-    unsaved: () => mine?.unsaved() ?? false,      // whether finish() would have something to take over or to wait for
+    // under way any more (files still opening, changes on their way to the host): to words for what somebody colored and would lose
+    // now (visits.js), or to null. Never rejects.
+    finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
+    unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
   };
 }

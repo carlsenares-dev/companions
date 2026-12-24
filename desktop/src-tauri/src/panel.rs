@@ -20,8 +20,10 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 
 use crate::autostart::Autostart;
 use crate::identity::Identity;
-use crate::made::{asked_by_settings, on_disk, refused, Code, Now, Refused};
+use crate::installed::Installed;
+use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
+use crate::save_as::SaveAs;
 use crate::settings::Settings;
 use crate::Parts;
 
@@ -59,6 +61,9 @@ pub enum PanelEvent {
     MadeSaved { id: String, rev: u64, text: String },
     /// A made companion was deleted.
     MadeRemoved { id: String, rev: u64 },
+    /// The same for a draft (`drafts.rs`), with a number of the drafts' own.
+    DraftSaved { id: String, rev: u64, text: String },
+    DraftRemoved { id: String, rev: u64 },
     /// A companion stopped with an error on its overlay (`overlay::failed`).
     Failed(Failed),
     /// The window is about to close: the page sends what it hasn't sent yet, then answers with
@@ -121,8 +126,11 @@ pub struct PanelConfig {
     cast: Vec<String>,
     /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
     /// and the files found at start that couldn't be used.
-    made: crate::made::Listing,
-    made_problems: Vec<crate::made::Problem>,
+    made: Listing,
+    made_problems: Vec<Problem>,
+    /// The drawings somebody still works on (`drafts.rs`), in the same way.
+    drafts: Listing,
+    draft_problems: Vec<Problem>,
     /// Who stopped with an error in this run and wasn't tried again since (later ones come as `Failed`).
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
@@ -265,6 +273,15 @@ impl Panel {
         self.send(PanelEvent::MadeRemoved { id: id.to_string(), rev });
     }
 
+    /// A draft was saved: its whole file.
+    pub fn draft_saved(&self, id: &str, rev: u64, text: &str) {
+        self.send(PanelEvent::DraftSaved { id: id.to_string(), rev, text: text.to_string() });
+    }
+
+    pub fn draft_removed(&self, id: &str, rev: u64) {
+        self.send(PanelEvent::DraftRemoved { id: id.to_string(), rev });
+    }
+
     /// The window should close: asks the page to send what still waits there.
     fn ask_to_close(&self) -> Close {
         let mut st = self.lock();
@@ -356,6 +373,22 @@ impl Panel {
         !st.going
     }
 
+    /// A page hears from now on what the settings window is told, and gets what it was to show first. None for one whose
+    /// window is on its way out: that is for the next one.
+    fn attached(&self, events: Channel<PanelEvent>) -> Option<(Option<String>, Option<String>)> {
+        let mut st = self.lock();
+        if st.going {
+            return None;
+        }
+        st.events = Some(events);
+        Some((st.show.take(), st.reveal.take()))
+    }
+
+    /// Whether a new window waits for this one to be gone.
+    fn opens_again(&self) -> bool {
+        self.lock().again
+    }
+
     /// It is gone. True when it was asked for meanwhile; the new one shows what was asked for.
     fn closed(&self) -> bool {
         let mut st = self.lock();
@@ -406,8 +439,11 @@ pub fn open(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         crate::macos::settings_opening();
         if let Some(window) = handle.get_webview_window(LABEL) {
-            if handle.state::<Panel>().stays() {
+            let panel = handle.state::<Panel>();
+            if panel.stays() {
                 let _ = come_forward(&handle, &window);
+            } else if panel.opens_again() {
+                crate::take_down::at_once(&window);
             }
             return;
         }
@@ -477,16 +513,17 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     let closing = app.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
-            if waits_for_page(&closing) {
-                api.prevent_close();
+            // It never goes by itself, not even with nothing to wait for: `gone` takes it down.
+            api.prevent_close();
+            if !waits_for_page(&closing) {
+                gone(&closing);
             }
         }
         if let WindowEvent::Destroyed = event {
             let again = closing.state::<Panel>().closed();
+            closing.state::<SaveAs>().settings_closed();
+            closing.state::<Installed>().settings_closed();
             closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
-            // macOS: the app you were in gets the keyboard back.
-            #[cfg(target_os = "macos")]
-            crate::macos::settings_closed();
             if again {
                 // From another thread, so it is built after this event and not in the middle of it.
                 let app = closing.clone();
@@ -504,7 +541,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 /// The longest the closing window waits for its page. It answers in a moment, but on a slow computer it can be busy
 /// for a second or two after it opened, and what was typed there would be lost.
 const CLOSE_WAIT: Duration = Duration::from_secs(3);
-/// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion whose
+/// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion or draft whose
 /// change is still running and the settings share it. The last MOMENT of the four seconds is for the app's end
 /// (Windows gives an app five when its session ends).
 const QUIT_WAIT: Duration = Duration::from_millis(3800);
@@ -557,9 +594,20 @@ fn go(app: &AppHandle, ticket: u64) {
         crate::tray::quit_now(app);
         return;
     }
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.destroy();
-    }
+    gone(app);
+}
+
+/// The window goes from the screen now, and is taken down (`WindowEvent::Destroyed`). From any thread.
+fn gone(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = handle.get_webview_window(LABEL) {
+            crate::take_down::take_down(window);
+            // macOS: the app you were in gets the keyboard back.
+            #[cfg(target_os = "macos")]
+            crate::macos::settings_closed();
+        }
+    });
 }
 
 /// Centered on the primary monitor's work area, but with room for companions above it (`ABOVE`), and no
@@ -631,7 +679,8 @@ pub fn by_hand(app: &AppHandle, hand: Hand) -> Result<(), String> {
 
 /// The page is ready: every setting, who is on screen and whether the app starts with the system.
 /// The channel is in place before any of them is read, so nothing changed meanwhile is missed.
-/// The made companions come along, and none comes or goes meanwhile: everyone on screen is known.
+/// The made companions come along, and none comes or goes meanwhile: everyone on screen is known. The
+/// drafts are read after that, so neither waits for the other.
 #[tauri::command]
 pub async fn settings_attach(
     window: WebviewWindow,
@@ -640,36 +689,39 @@ pub async fn settings_attach(
     settings: tauri::State<'_, Settings>,
     autostart: tauri::State<'_, Autostart>,
     made: tauri::State<'_, crate::made::Made>,
+    drafts: tauri::State<'_, crate::drafts::Drafts>,
     events: Channel<PanelEvent>,
 ) -> Result<PanelConfig, String> {
     check(&window)?;
-    let _still = made.hold();
-    let (show, reveal) = {
-        let mut st = panel.lock();
-        st.events = Some(events);
-        (st.show.take(), st.reveal.take())
+    let mut config = {
+        let _still = made.hold();
+        let (show, reveal) = panel.attached(events).ok_or("this window is closing")?;
+        PanelConfig {
+            store: settings.values(),
+            cast: overlays.cast(),
+            made: made.whole(),
+            made_problems: made.problems(),
+            drafts: Listing::default(),
+            draft_problems: Vec::new(),
+            failed: overlays.failures(),
+            saves_settings: settings.saves(),
+            paused: overlays.is_paused(),
+            start_with_windows: autostart.is_on(),
+            click_opens_by_default: crate::cast::DEFAULT_CAST,
+            over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
+            places: cfg!(any(windows, target_os = "macos")),
+            dock: cfg!(target_os = "macos"),
+            #[cfg(target_os = "macos")]
+            accessibility: Some(crate::system::trusted()),
+            #[cfg(not(target_os = "macos"))]
+            accessibility: None,
+            show,
+            reveal,
+            debug: overlays.logging(),
+        }
     };
-    let config = PanelConfig {
-        store: settings.values(),
-        cast: overlays.cast(),
-        made: made.whole(),
-        made_problems: made.problems(),
-        failed: overlays.failures(),
-        saves_settings: settings.saves(),
-        paused: overlays.is_paused(),
-        start_with_windows: autostart.is_on(),
-        click_opens_by_default: crate::cast::DEFAULT_CAST,
-        over_full_screen_default: crate::overlay::OVER_FULL_SCREEN_DEFAULT,
-        places: cfg!(any(windows, target_os = "macos")),
-        dock: cfg!(target_os = "macos"),
-        #[cfg(target_os = "macos")]
-        accessibility: Some(crate::system::trusted()),
-        #[cfg(not(target_os = "macos"))]
-        accessibility: None,
-        show,
-        reveal,
-        debug: overlays.logging(),
-    };
+    config.drafts = drafts.whole();
+    config.draft_problems = drafts.problems();
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast, "settings": config.store.len(), "autostart": autostart.describe(), "show": config.show,
         "reveal": config.reveal, "accessibility": config.accessibility,
@@ -684,16 +736,18 @@ pub async fn settings_attach(
 #[tauri::command]
 pub async fn set_on_screen(window: WebviewWindow, id: String, on: bool) -> Result<OnScreen, Refused> {
     // Off the threads the pages' commands share: saving waits for the disk.
-    on_disk(asked_by_settings(&window)?, move |parts| {
-        // No made companion comes or goes meanwhile: nobody who was just deleted appears, and every
-        // overlay knows a new one before it is told to show it.
-        let _still = parts.made.hold();
-        if !parts.is_companion(&id) {
-            return Err(refused(Code::NotFound, format!("{id} is not a companion")));
-        }
-        put_on_screen(parts, &id, on, None)
-    })
-    .await
+    on_disk(asked_by_settings(&window)?, move |parts| switch(parts, &id, on)).await
+}
+
+/// Turns the companion `id` on or off (`set_on_screen`).
+pub(crate) fn switch(parts: &Parts<'_>, id: &str, on: bool) -> Result<OnScreen, Refused> {
+    // No made companion comes or goes meanwhile: nobody who was just deleted appears, and every
+    // overlay knows a new one before it is told to show it.
+    let _still = parts.made.hold();
+    if !parts.is_companion(id) {
+        return Err(refused(Code::NotFound, format!("{id} is not a companion")));
+    }
+    put_on_screen(parts, id, on, None)
 }
 
 /// Puts `id` on screen or takes it off, tells the settings window who is on screen now, and saves
@@ -804,8 +858,24 @@ pub async fn set_start_with_windows(window: WebviewWindow, on: bool) -> Result<b
     crate::tray::set_autostart(window.app_handle(), on)
 }
 
+/// The menu's row "Source code": the page where the code is (`homepage` in Cargo.toml; Tauri leaves the bundle's own out
+/// of the built app), in the person's browser. The page can't say another address. `COMPANIONS_DEBUG_SOURCE=0` keeps the
+/// browser closed (tests on a computer in use, where it would come to the front).
+#[tauri::command]
+pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overlays>) -> Result<(), String> {
+    check(&window)?;
+    let page = env!("CARGO_PKG_HOMEPAGE");
+    let stays_closed = std::env::var("COMPANIONS_DEBUG_SOURCE").is_ok_and(|v| v.trim() == "0");
+    let opened = match stays_closed {
+        true => Ok(()),
+        false => tauri::async_runtime::spawn_blocking(move || crate::system::open_page(page)).await.map_err(|e| e.to_string())?,
+    };
+    overlays.logger()(serde_json::json!({ "kind": "panel", "source": page, "opened": opened.is_ok() && !stays_closed, "error": opened.as_ref().err() }));
+    opened
+}
+
 /// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`
-/// pixels square (16 to 64), as RGBA bytes row by row from the top. Only apps in that list: the
+/// pixels square (16 to 256), as RGBA bytes row by row from the top. Only apps in that list: the
 /// page names the app, the app knows its file.
 #[tauri::command]
 pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings>, app: String, size: u32) -> Result<tauri::ipc::Response, String> {
@@ -816,7 +886,7 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
     if file.is_empty() {
         return Err(format!("no file known for {app}"));
     }
-    let size = size.clamp(16, 64);
+    let size = size.clamp(16, 256);
     crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
 }
 
@@ -984,6 +1054,19 @@ mod tests {
     }
 
     #[test]
+    fn a_page_that_comes_while_its_window_goes_takes_nothing_from_the_next_one() {
+        let (panel, nobody) = (Panel::default(), || Channel::new(|_| Ok(())));
+        assert_eq!(panel.ask_to_close(), Close::Now, "closed before its page was ready");
+        panel.lock().goes();
+        assert!(!panel.stays(), "asked for again, with a companion to show");
+        panel.lock().show = Some("bit".into());
+        assert_eq!(panel.attached(nobody()), None);
+        assert!(panel.lock().events.is_none(), "nobody waits for its answer");
+        assert!(panel.closed(), "the next one opens");
+        assert_eq!(panel.attached(nobody()), Some((Some("bit".into()), None)));
+    }
+
+    #[test]
     fn a_window_asked_for_while_it_goes_opens_again_with_what_was_asked_for() {
         // Its page answered, or there was none: either way it can't be kept any more.
         for with_page in [true, false] {
@@ -995,9 +1078,12 @@ mod tests {
             } else {
                 assert_eq!(panel.ask_to_close(), Close::Now);
             }
+            assert!(!panel.opens_again(), "nobody waits for it to be gone");
             panel.show("bit");
             assert!(!panel.stays(), "too late");
+            assert!(panel.opens_again(), "somebody does now, so it goes at once");
             assert!(panel.closed(), "so it opens again");
+            assert!(!panel.opens_again());
             assert_eq!(panel.lock().show.as_deref(), Some("bit"));
             assert!(panel.stays(), "and the new one is a window like any other");
             assert!(!panel.closed());
@@ -1046,6 +1132,18 @@ mod tests {
             json!({ "type": "madeSaved", "id": "my-aaaaaaaaaaaa", "rev": 3, "text": r#"{"a":1}"# }),
             json!({ "type": "madeRemoved", "id": "my-aaaaaaaaaaaa", "rev": 4 }),
             json!({ "type": "cast", "rev": 5, "companions": ["bit"] }),
+        ]);
+    }
+
+    #[test]
+    fn the_page_hears_of_drafts() {
+        let panel = Panel::default();
+        let heard = panel.listen();
+        panel.draft_saved("my-aaaaaaaaaaaa", 3, r#"{"a":1}"#);
+        panel.draft_removed("my-aaaaaaaaaaaa", 4);
+        assert_eq!(*heard.lock().unwrap(), [
+            json!({ "type": "draftSaved", "id": "my-aaaaaaaaaaaa", "rev": 3, "text": r#"{"a":1}"# }),
+            json!({ "type": "draftRemoved", "id": "my-aaaaaaaaaaaa", "rev": 4 }),
         ]);
     }
 

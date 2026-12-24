@@ -91,7 +91,7 @@ export async function fillSack(gE, gS) {
     Object.assign(E.pose, { variant: 'cheer', eyes: 'closed', armL: 'up', armR: 'up' });
     const laugh = say(gS, 'Ho ho ho!', 1100);
     laugh.catch(() => {});
-    fx.heart((S.x + E.x) / 2, Math.min(S.y, E.y) - 24 * s, s);
+    fx.heart((S.x + E.x) / 2, Math.min(S.y, E.y) - 19 * s, s);
     jingle(E, 2);
     await happyHop(gE, 1);
     Object.assign(E.pose, { armL: 'side', armR: 'side' });

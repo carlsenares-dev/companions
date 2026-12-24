@@ -15,13 +15,13 @@ export default {
     async fallAsleep(g){
       const me=g.me,p=me.pose;
       setShape(me,'normal','front');p.sit=false;p.armL=p.armR='side';p.eyes='closed';me.rotAround='center';
-      const nap={kind:'excelSaved',owner:me,level:0,saved:true,drawFront(){if(nap.saved)drawPill(env.ctx,{x:me.x,y:(me.bbox?.t??me.y-18*me.s)-me.s,u:unitOf(me.s),color:GREEN,icon:'check'});}};
+      const nap={kind:'excelSaved',owner:me,level:0,saved:true,drawFront(){if(nap.saved)drawPill(env.ctx,{x:me.x,y:(me.bbox?.t??me.y-12*me.s)-me.s,u:unitOf(me.s),color:GREEN,icon:'check'});}};
       naps.set(me,nap);props.add(nap);me.tint=c=>props.has(nap)?dim(c,nap.level):c;
       p.armR='hold';await wait(650,g);p.armR='side';nap.saved=false;
       await turn(g,0,Math.PI/2,550);
       await animate(300,g,t=>{nap.level=t;});
     },
-    zeds:me=>({x:me.x+6*me.s,y:(me.bbox?.t??me.y-12*me.s)+2*me.s}),
+    zeds:me=>({x:me.x+4*me.s,y:(me.bbox?.t??me.y-12*me.s)+2*me.s}),
     async wakeUp(g){
       const me=g.me,nap=naps.get(me);
       if(nap)await animate(200,g,t=>{nap.level=1-t;});

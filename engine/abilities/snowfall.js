@@ -82,7 +82,7 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, nose = me.design.body.nose;
     setShape(me, 'normal', 'front');
-    const snow = flurries(me, { w: 48, h: 34, every: 85 });
+    const snow = flurries(me, { w: 42, h: 27, every: 95 });
     try {
       await wait(800, g);
       p.eyes = 'up';

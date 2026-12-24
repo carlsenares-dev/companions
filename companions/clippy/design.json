@@ -2,7 +2,7 @@
   "id": "clippy",
   "name": "Clippy",
   "group": "Apps",
-  "about": "Clippy, the Office assistant: a paperclip with big eyes and busy eyebrows. It comes over to where you write, taps on the glass and asks if you'd like help. It springs along, flies a paper plane, springs onto a pest after offering its help, and naps under a sheet of paper.",
+  "about": "Clippy, the Office assistant: a paperclip with big eyes and busy eyebrows that wants to help so badly that it bends over backwards for it, and then can't get back into shape. It asks if you'd like help, holds sheets together, makes a stool for a friend, and gets about by paper plane or magnet.",
   "body": {
     "kind": "art",
     "art": [
@@ -32,11 +32,43 @@
       "q": "#BDBDCC"
     },
     "main": "W",
-    "keep": ["K", "Q", "q"],
-    "eyes": { "style": "pupil", "at": [[1, 5], [6, 5]], "closed": { "Q": "H", "q": "W" } },
-    "arms": { "style": "none", "row": 9 },
-    "legs": { "style": "none", "length": 0 },
-    "head": { "cols": [1, 7], "top": 0 },
+    "keep": [
+      "K",
+      "Q",
+      "q"
+    ],
+    "eyes": {
+      "style": "pupil",
+      "at": [
+        [
+          1,
+          5
+        ],
+        [
+          6,
+          5
+        ]
+      ],
+      "closed": {
+        "Q": "H",
+        "q": "W"
+      }
+    },
+    "arms": {
+      "style": "none",
+      "row": 9
+    },
+    "legs": {
+      "style": "none",
+      "length": 0
+    },
+    "head": {
+      "cols": [
+        1,
+        7
+      ],
+      "top": 0
+    },
     "variants": {
       "brows": {
         "art": [
@@ -57,6 +89,358 @@
           "..W.....D.",
           "...DDDDD.."
         ]
+      },
+      "heart": {
+        "art": [
+          "..HWW.....WWD..",
+          ".W...W...W...D.",
+          "W.....W.W.....D",
+          "W......W......D",
+          "W...KK...KK...D",
+          "W..KQQ...QQK..D",
+          "W..qQQq.qQQq..D",
+          ".W.qQQq.qQQq.D.",
+          "..W.qq...qq.D..",
+          "...W.......D...",
+          "....W.....D....",
+          ".....W...D.....",
+          "......W.D......",
+          ".......D......."
+        ],
+        "eyes": [
+          [
+            4,
+            6
+          ],
+          [
+            9,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            4,
+            10
+          ],
+          "top": 0
+        }
+      },
+      "swan": {
+        "art": [
+          "...HWWWW......",
+          "..W.....W.....",
+          ".W.......D....",
+          ".WKK...KK.D...",
+          ".KQQ...QQKD...",
+          ".qQQq.qQQqD...",
+          ".qQQq.qQQqD...",
+          "..qq...qqD....",
+          "........D.....",
+          ".......D......",
+          "......D.......",
+          ".....D........",
+          "....D.........",
+          "...W..........",
+          "..W...........",
+          "..WWWWWDDDDDDD"
+        ],
+        "eyes": [
+          [
+            2,
+            5
+          ],
+          [
+            7,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            2,
+            8
+          ],
+          "top": 0
+        }
+      },
+      "bike": {
+        "art": [
+          "..........H......",
+          ".........W.W.....",
+          "........W...W....",
+          "......KK...KK.D..",
+          ".....KQQ...QQKD..",
+          ".....qQQq.qQQqD..",
+          ".....qQQq.qQQqD..",
+          "......qq...qqD...",
+          "....W.......D....",
+          ".....WWWWWWD.....",
+          ".WWWW.W...D.DDDD.",
+          "W....WW..D.D...D.",
+          "W.....WW.DD....DD",
+          "W.....W...D.....D",
+          ".W...W....D....D.",
+          "..WWW......DDDD.."
+        ],
+        "eyes": [
+          [
+            6,
+            5
+          ],
+          [
+            11,
+            5
+          ]
+        ],
+        "head": {
+          "cols": [
+            6,
+            12
+          ],
+          "top": 0
+        }
+      },
+      "wire": {
+        "art": [
+          "....H....",
+          "....W....",
+          "....W....",
+          "....W....",
+          ".KK.W.KK.",
+          "KQQ.W.QQK",
+          "qQQqWqQQq",
+          "qQQqWqQQq",
+          ".qq.W.qq.",
+          "....W....",
+          "....W....",
+          "....W....",
+          "....W....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D....",
+          "....D...."
+        ],
+        "eyes": [
+          [
+            1,
+            6
+          ],
+          [
+            6,
+            6
+          ]
+        ],
+        "head": {
+          "cols": [
+            1,
+            7
+          ],
+          "top": 0
+        }
+      },
+      "zigzag": {
+        "art": [
+          "....HWWWWWW..",
+          "...........W.",
+          "...KK...KK..W",
+          "..KQQ...QQK.W",
+          "..qQQq.qQQqW.",
+          "..qQQq.qQQq..",
+          "...qq...qq...",
+          "......WWW....",
+          "...WWW.......",
+          "WWW..........",
+          ".WWWWW.......",
+          "......DDDDD..",
+          "...........DD",
+          "......DDDDD..",
+          ".DDDDD......."
+        ],
+        "eyes": [
+          [
+            3,
+            4
+          ],
+          [
+            8,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 0
+        }
+      },
+      "spiral": {
+        "art": [
+          "..HWWWWWWWW...",
+          ".W.........W..",
+          "W..KK...KK..D.",
+          "W.KQQ...QQK..D",
+          "W.qQQq.qQQq..D",
+          "W.qQQq.qQQq..D",
+          "W..qq...qq...D",
+          "W...........D.",
+          ".W....WWW...D.",
+          ".W...W...D..D.",
+          "..W..W..DD.D..",
+          "..W...W...D...",
+          "...W......D...",
+          "....DDDDDD...."
+        ],
+        "eyes": [
+          [
+            3,
+            4
+          ],
+          [
+            8,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            3,
+            9
+          ],
+          "top": 0
+        }
+      },
+      "knot": {
+        "art": [
+          ".W..........D..",
+          "..W........D...",
+          "....KK...KK....",
+          "...KQQ...QQK...",
+          "...qQQq.qQQq...",
+          "...qQQq.qQQq...",
+          "...Wqq...qqD...",
+          "..W.WW...DD.D..",
+          ".W....W.D....D.",
+          ".W.....W.....D.",
+          ".W....D.W....D.",
+          "..W..D...W..D..",
+          "...DDW....WD...",
+          "..D...WWWW..D..",
+          ".D...........D."
+        ],
+        "eyes": [
+          [
+            4,
+            4
+          ],
+          [
+            9,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            4,
+            10
+          ],
+          "top": 0
+        }
+      },
+      "stool": {
+        "art": [
+          "HWWWWWWWWWWDDDD",
+          "WWWWWWWWWWDDDDD",
+          "..W.KK...KK.D..",
+          "..WKQQ...QQKD..",
+          "..WqQQq.qQQqD..",
+          "..WqQQq.qQQqD..",
+          "..W.qq...qq.D..",
+          ".W...........D.",
+          ".W...........D.",
+          ".W...........D.",
+          "W.............D",
+          "W.............D"
+        ],
+        "eyes": [
+          [
+            4,
+            4
+          ],
+          [
+            9,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            4,
+            10
+          ],
+          "top": 0
+        }
+      },
+      "sagging": {
+        "art": [
+          "HWWWWWWWWWWDDDD",
+          "WWWWWWWWWWDDDDD",
+          "..W.KK...KK.D..",
+          ".W.KQQ...QQK.D.",
+          "W..qQQq.qQQq..D",
+          "W..qQQq.qQQq..D",
+          ".W..qq...qq..D.",
+          "..W.........D..",
+          ".W...........D."
+        ],
+        "eyes": [
+          [
+            4,
+            4
+          ],
+          [
+            9,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            4,
+            10
+          ],
+          "top": 0
+        }
+      },
+      "flat": {
+        "art": [
+          ".HWWWWWWWWWWWDDDD.",
+          ".WWWWWWWWWWWDDDDD.",
+          "W....KK...KK.....D",
+          "W...KQQ...QQK....D",
+          "W...qQQq.qQQq....D",
+          "W...qQQq.qQQq....D",
+          ".WWWWqqWDDqqDDDDD."
+        ],
+        "eyes": [
+          [
+            5,
+            4
+          ],
+          [
+            10,
+            4
+          ]
+        ],
+        "head": {
+          "cols": [
+            5,
+            11
+          ],
+          "top": 0
+        }
       }
     },
     "side": {
@@ -78,9 +462,30 @@
         ".W....D.",
         "..DDDD.."
       ],
-      "eyes": [[3, 5], [6, 5]],
-      "head": { "cols": [0, 6], "top": 0 },
-      "back": { "col": 0, "rows": [4, 13] },
+      "eyes": [
+        [
+          3,
+          5
+        ],
+        [
+          6,
+          5
+        ]
+      ],
+      "head": {
+        "cols": [
+          0,
+          6
+        ],
+        "top": 0
+      },
+      "back": {
+        "col": 0,
+        "rows": [
+          4,
+          13
+        ]
+      },
       "variants": {
         "brows": {
           "art": [
@@ -107,10 +512,21 @@
   },
   "moves": {
     "walk": "hop",
-    "travel": ["paperplane"],
+    "travel": [
+      "paperplane",
+      "magnet"
+    ],
     "attack": "assist",
     "sleep": "papernap",
-    "idle": ["assist", "brows"]
+    "idle": [
+      "assist",
+      "brows",
+      "bendwire",
+      "wireseat",
+      "loosesheets"
+    ]
   },
-  "outfits": ["head"]
+  "outfits": [
+    "head"
+  ]
 }

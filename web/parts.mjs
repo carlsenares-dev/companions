@@ -5,8 +5,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abilityNames } from '../engine/abilities.js';
+import { carefulFields } from '../engine/careful.js';
 import { LANGUAGES } from '../engine/i18n.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { MADE_MOVES } from '../engine/made-moves.js';
+import { PLANS } from '../engine/plans.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ABILITIES = path.join(ROOT, 'engine/abilities');
@@ -19,6 +22,29 @@ export const companionIds = async () => JSON.parse(await fs.readFile(path.join(R
 // How far a companion's idle animations reach: its own lines of engine/idle-reach-data.js. That table grows with every
 // companion, so a script that loads them one by one has an empty one, and each companion's file brings its lines.
 const reachOf = (id, { plan }) => Object.fromEntries([plan, id].filter(key => IDLE_REACH[key]).map(key => [key, IDLE_REACH[key]]));
+
+// What engine/rig.js uses of engine/careful.js, for the few designs with one of its fields. A file with such a design
+// brings it along as `care`, for a script that goes without (web/build.mjs).
+export const CARE_USES = ['carefulFit', 'carefulSquare', 'hangingLimbs', 'widestTurn'];
+// What such a script has in place of engine/careful.js: empty functions, which draw every design without those fields as ever.
+// takeCare() puts what a file brings in their place.
+export const WITHOUT_CARE = `export let ${CARE_USES.map(name => `${name} = () => ${name === 'hangingLimbs' ? '[]' : 'null'}`).join(', ')};
+export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
+// Skins and animations somebody made for a companion (runtime/follow-own.js) come from the files a host keeps, and no website
+// keeps any: the script for websites and Try it (site/build) have this instead. (Once one of them does, it goes there. Fitting
+// them to a design takes 5 kB in the script, 40 on Try it.)
+export const WITHOUT_OWN = `export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {}, chosen() {}, fault() {}, setIn: () => false,
+  base: id => all[id]?.design ?? null,
+  set() { throw new Error("setOwn isn't in the website's script (web/build.mjs)."); } });`;
+const CARE = [`import { ${CARE_USES.join(', ')} } from './engine/careful.js';`, `export const care = { ${CARE_USES.join(', ')} };`];
+const careFor = designs => (designs.some(design => carefulFields(design).length) ? CARE : []);
+
+// A design as source. One with animations of its own ("plays") has them among its moves, and brings the code that plays them
+// (engine/plays.js, and what only that needs): a script that loads companions one by one goes without (engine/plays-here.js).
+const hasPlays = design => design.plays?.length > 0;
+const playsCodeFor = designs => (designs.some(hasPlays) ? ["import { withPlays } from './engine/plays.js';"] : []);
+const sourceOf = design => (hasPlays(design) ? `withPlays(${JSON.stringify(design)})` : JSON.stringify(design));
+const sourcesOf = designs => `{ ${Object.entries(designs).map(([id, design]) => `${JSON.stringify(id)}: ${sourceOf(design)}`).join(', ')} }`;
 
 // The other companions' designs a companion's abilities draw (designFor('id') in them, or in the
 // helpers they import): they go into its file, so Hades brings Cerberus along.
@@ -36,8 +62,7 @@ async function drawnBy(names) {
 }
 
 // One entry per companion (its design, its abilities, the designs they draw) and one with every design (`designs`).
-// `check(id, design)` sees every design an entry holds, a companion's own and those it brings along.
-export async function companionParts(ids, { check = () => {} } = {}) {
+export async function companionParts(ids) {
   const designs = {}, entries = {};
   for (const id of ids) designs[id] = await readDesign(id);
   for (const id of ids) {
@@ -48,17 +73,41 @@ export async function companionParts(ids, { check = () => {} } = {}) {
       if (other === id) continue;
       extra[other] = designs[other] ?? await readDesign(other);
     }
-    for (const [name, design] of Object.entries({ [id]: designs[id], ...extra })) check(name, design);
+    const drawn = [designs[id], ...Object.values(extra)];
     entries[id] = [
       ...names.map((name, i) => `import ability${i} from ${JSON.stringify(`./engine/abilities/${name}.js`)};`),   // (from ROOT: no machine's paths in the output)
-      `export const design = ${JSON.stringify(designs[id])};`,
+      ...playsCodeFor(drawn),
+      `export const design = ${sourceOf(designs[id])};`,
       `export const abilities = { ${names.map((name, i) => `${JSON.stringify(name)}: ability${i}`).join(', ')} };`,
-      `export const extra = ${JSON.stringify(extra)};`,
+      `export const extra = ${sourcesOf(extra)};`,
       `export const reach = ${JSON.stringify(reachOf(id, designs[id]))};`,
+      ...careFor(drawn),
     ].join('\n');
   }
-  entries.designs = `export default ${JSON.stringify(designs)};`;
+  const every = Object.values(designs);
+  if (Object.hasOwn(entries, 'designs')) throw new Error('A companion is called designs, like the part with every design.');
+  entries.designs = [...playsCodeFor(every), `export default ${sourcesOf(designs)};`, ...careFor(every)].join('\n');
   return { designs, entries };
+}
+
+// For the companions a page brings itself (web/made.js): the entry, which brings engine/careful.js along for those with one
+// of its fields, and the module that has every move they can have (web/made-moves.js), each in a file that loads with the
+// first companion that uses it.
+export async function madeParts() {
+  const files = await fs.readdir(ABILITIES);
+  const all = [...Object.keys(MADE_MOVES), ...Object.values(PLANS).flatMap(plan => abilityNames(plan.adds))];
+  const names = [...new Set(all)].filter(name => files.includes(name + '.js')).sort();       // (the others are the engine's own styles)
+  const extra = Object.fromEntries(await Promise.all((await drawnBy(names)).map(async id => [id, await readDesign(id)])));
+  const reach = Object.assign({}, ...Object.keys(PLANS).map(plan => reachOf(plan, {})));
+  return { entry: ["export { createMade } from './web/made.js';", `export const reach = ${JSON.stringify(reach)};`, ...CARE].join('\n'), moves: [
+    "import { ability, abilityNames, registerAbilities, registerDesigns } from './engine/abilities.js';",
+    `const MOVES = { ${names.map(name => `${JSON.stringify(name)}: () => import(${JSON.stringify(`./engine/abilities/${name}.js`)})`).join(', ')} };`,
+    `registerDesigns(${JSON.stringify(extra)});`,
+    'export async function bringMoves(design) {',
+    '  const names = abilityNames(design).filter(name => !ability(name)), found = await Promise.all(names.map(name => MOVES[name]()));',
+    '  registerAbilities(Object.fromEntries(names.map((name, i) => [name, found[i].default])));',
+    '}',
+  ].join('\n') };
 }
 
 // Each language's texts (i18n/<code>.json, those written so far) in two parts of their own: what the
