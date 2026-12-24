@@ -39,16 +39,10 @@
 // person's (skins.js: chosen, painted, that skin's, ours; seasons.js: a winter changes only what is ours). What would
 // cover a choice stays behind: see uncovered.
 //
-// Clawd's body is a block without a drawing. What fits here is the drawing there is of it all the same (block.js), and three things
-// are its own. Its body's color is called "body" in a file. Its arms and legs have the body's color where nobody says otherwise, so
-// what comes out always says theirs. And its squares are all alike, so its side has the front's paint by its columns, as long as
-// the file has no side: nobody painted that then, or wants it plain.
-//
 // Pure: nothing given to it is changed, and the same skin and design always give the same result, also when it's cut
 // short: how much is compared is counted in squares, not in time (WORK, WORK_STAYING).
 
 import { limbColors } from './arms.js';
-import { asDrawing, colorsIn, isBlockDrawing, isOlder, sideOf } from './block.js';
 import { carry, carryAll, likeness, matchInPlace, matchOf, sameOutline } from './carry.js';
 import { NUMBERED, limbDrawings } from './drawings.js';
 import { behindShown, keyShown } from './ink.js';
@@ -68,27 +62,24 @@ const VIEWS = ['front', 'side', 'left'];
 // The one place that says which rule holds for a skin that is kept: whoever fits one gives a design and nothing else. Ours have an id
 // that is no made one. What somebody made has a made one, or none yet while it's being built.
 const isTheirs = ({ id }) => id === undefined || isMadeId(id);
-export const fitSkin = (skin, design) => fit(skin, asDrawing(design), { stays: isTheirs(design) });
+export const fitSkin = (skin, design) => fit(skin, design, { stays: isTheirs(design) });
 
 // What the painted drawings of a companion give to its others as it is drawn now: key -> grid. (For whoever colors one: nothing was
 // changed there, so whoever made it, a drawing nobody colored gets its paint or it doesn't.)
 export const followersIn = (skin, design) => fit(skin, design).skin.ink.drawings;
 
 // found: a Map to be filled, for whoever lets a person go on from what was found (foundIn).
-function fit(given, design, { stays = false, found } = {}) {
-  const isBlock = isBlockDrawing(design.body), skin = isBlock ? { ...given, colors: { ...limbColors(design.body), ...colorsIn(given) } } : given;
+function fit(skin, design, { stays = false, found } = {}) {
   const again = [], base = startOf(skin, design);
   if (skin.from !== undefined && !base) again.push('from');
   const drawn = base && lookFor(design, skin.from).design || design, { body } = drawn;
   const today = drawingsOf(body), limbs = limbsOf(body), all = new Map([...today, ...limbs]), file = new Map(Object.entries(skin.drawings)), kept = withNewNames(file, all);
-  if (isBlock && !kept.has('side') && kept.get('front')?.ink && sameRows(kept.get('front').on, today.get('front'))) kept.set('side', sideOf(kept.get('front')));
   const changed = [...all.keys()].filter(key => !file.has(key) || !sameRows(file.get(key).on, all.get(key)));
   // (What is drawn as it was needs no comparing. For ours it's in the count all the same.)
   const matches = stays ? new Matches(changed.map(key => all.get(key)), WORK_STAYING) : new Matches([...today.values()]);
   if (!sameCompanion(kept, today, stays && matches)) return { skin: null, again };
 
-  // (One from before a block had a drawing has nothing that could be looked at again.)
-  if (!isBlock || !isOlder(skin)) again.push(...changed);
+  again.push(...changed);
   const colors = colorsOf(skin, drawn, design, base), out = { ...base, label: skin.name, ...colors.chosen };
   let stayed;
   if (today.size) {
@@ -488,8 +479,8 @@ function mostLike(names, rows, painted, matches) {
 // from; under: which of its colors are that one's.
 const EYES = ['white', 'iris', 'lid'], NAMES = new Set(['palette', 'main', 'keep', 'paint', 'under', 'tones', 'opacity', 'reads', 'style', 'kind']);
 function colorsOf(skin, { body, items }, design, base) {
-  const limbs = Object.keys(limbColors(body)), drawn = lettersIn([body, items, base?.extra]);
-  const known = new Set([...limbs, ...Object.keys({ ...body.palette, ...design.body.palette, ...base?.colors }).filter(key => drawn.has(key))]);
+  const limbs = Object.keys(limbColors(body)), block = body.kind !== 'art', drawn = block ? new Set(['body']) : lettersIn([body, items, base?.extra]);
+  const known = new Set([...limbs, ...Object.keys({ ...body.palette, ...design.body.palette, ...base?.colors }).filter(key => drawn.has(key)), ...(block ? drawn : [])]);
   const mine = Object.fromEntries(Object.entries(skin.colors).filter(([key]) => known.has(key))), under = Object.keys(base?.colors ?? {}).filter(key => !Object.hasOwn(mine, key));
   const colors = { ...base?.colors, ...mine }, eyes = { ...base?.eyes }, seen = body.eyes && body.eyes.style !== 'none', { eye, iris } = skin.colors;
   if (seen) for (const key of EYES) if (Object.hasOwn(skin.colors, key)) eyes[key] = skin.colors[key];

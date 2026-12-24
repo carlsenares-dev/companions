@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { design as shipped, startLive } from './live-runtime.mjs';
-import { asDrawing } from '../engine/block.js';
 import { cleanDesign } from '../engine/design-check.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { cleanOwnSkin, cleanPlay } from '../engine/own-file.js';
@@ -208,7 +207,8 @@ function roundTrip(design, view, palette, made = false) {
 
 const catalogue = JSON.parse(readFileSync(new URL('../companions/index.json', import.meta.url)));
 for (const name of catalogue) {
-  const design = asDrawing(shipped(name));                     // (of a block, Clawd's body, the drawing there is of it)
+  const design = shipped(name);
+  if (design.body.kind !== 'art') continue;
   test(`${name} stands and plays in both views`, t => {
     const failures = [];
     for (const view of views) try {
@@ -240,8 +240,8 @@ for (const [name, design, part, length, under] of handsAndFeet) test(name, () =>
   roundTrip(design, 'front');
 });
 
-test('a block stands as a figure like any other; a drawing that needs more than 48 columns has no standing grid', () => {
-  for (const [view, w] of [['front', 16], ['side', 13]]) { const { art } = standingFigure(shipped('clawd'), view); assert.deepEqual([art.length, [...new Set(art.map(row => row.length))]], [5, [w]], view); }
+test('block body and a drawing that needs more than 48 columns have no standing grid', () => {
+  assert.equal(standingFigure(shipped('clawd'), 'front'), null);
   assert.equal(standingFigure(paper(colorGrid(48, 4), { arms: { row: 1, color: '#b02020' } }), 'front'), null);
 });
 

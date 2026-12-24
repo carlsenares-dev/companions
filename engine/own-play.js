@@ -20,6 +20,10 @@
 //   the rest is the file's. What a letter follows is asked when it's laid in: one we don't have any more counts for nothing,
 //   and its squares have their color in `colors`.
 //
+//   onToday(file, design)  → the file with today's main drawing in `on`, so it plays again after we have drawn the companion anew. It
+//            follows only what is still there. The same file when that is what it says already, or when its pictures don't go with
+//            today's drawing. (For when somebody has looked at it and uses it: maker/own-animations.js.)
+//
 // An animation has the companion's own figure in its pictures. Many of our skins have another one: a hat, a cape, a crown in
 // the place of a wreath. So for each skin with drawings of its own, or little ones it adds ("body", "items", "extra"), the whole
 // figure as it stands in that skin is laid over the companion's own, square by square, with its limbs and what hangs behind
@@ -35,9 +39,12 @@
 // Pure: nothing from the browser, and nothing given to it is changed. What was found is kept with the design: the skins of a
 // view are looked at once, however many animations there are.
 
+import { limbColors } from './arms.js';
 import { laidFlat, mainOf, standsAtRest } from './at-rest.js';
 import { likeness } from './carry.js';
 import { layPlays } from './lay-plays.js';
+import { same } from './made-source.js';
+import { cleanAnimation } from './own-file.js';
 import { buildCompanion } from './rig.js';
 import { lookFor } from './skins.js';
 
@@ -54,6 +61,20 @@ export function fitPlay({ play, colors, follows, on }, design) {
   return { play, colors, follows, notIn: restsIn(design, play.view), why: isRedrawn(on, design) ? 'redrawn' : null };
 }
 
+// (An empty square can be a space in our drawings, and never is in a file.)
+const dotted = art => art.map(row => row.replaceAll(' ', '.'));
+
+export function onToday(file, design) {
+  const { play, colors, follows, on } = file, main = mainOf(design, play.view), only = (of, keeps) => Object.fromEntries(Object.entries(of).filter(keeps));
+  if (!main) return file;
+  const { palette } = design.body, limbs = limbColors(design.body), there = { ...palette, ...limbs }, kept = only(follows, ([, to]) => Object.hasOwn(there, to));
+  const art = dotted(main), used = new Set([...art.join(''), ...Object.values(kept)]);
+  const now = { play, colors, follows: kept, on: { view: play.view, palette: { ...only(palette, ([ch]) => used.has(ch)), ...limbs }, art } };
+  if (same(on, now.on) && same(follows, kept)) return file;
+  const read = cleanAnimation({ for: design.id, ...now });
+  return read && !read.left ? now : file;
+}
+
 // What is known of a design: { front, side: the skins it rests in there, redrawn: a drawing it was made on, as text -> whether
 // today's is another one }.
 const known = new WeakMap();
@@ -65,7 +86,7 @@ function knownOf(design) {
 function isRedrawn({ view, art }, design) {
   const main = mainOf(design, view), { redrawn } = knownOf(design), text = [view, ...art].join('\n');
   if (!main) return false;
-  if (!redrawn.has(text)) redrawn.set(text, likeness(art, main.map(row => row.replaceAll(' ', '.'))) < SAME);   // (an empty square can be a space in ours)
+  if (!redrawn.has(text)) redrawn.set(text, likeness(art, dotted(main)) < SAME);
   return redrawn.get(text);
 }
 

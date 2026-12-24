@@ -15,7 +15,7 @@ globalThis.devicePixelRatio = 1;
 const { createRuntime } = await import('../runtime/index.js'), { randomFrom, seedOf } = await import('../preview/gallery/random.js');
 const { momentsOf, madeId } = await import('./lib/our-plays.mjs');
 
-const WHO = process.env.WHO?.split(',') ?? ['bit', 'bee', 'snowman', 'terminal', 'clawd'];
+const WHO = process.env.WHO?.split(',') ?? ['bit', 'bee', 'snowman', 'terminal'];
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
 const WINDOWS = [{ id: 'a', l: 120, t: 420, r: 620, b: 640, z: 3 }, { id: 'b', l: 640, t: 300, r: 1120, b: 560, z: 4 }], KEYS = ['nap', 'pests:bug', 'near', 'far', 'dance.sway'];
 

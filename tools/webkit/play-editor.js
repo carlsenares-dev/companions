@@ -4,14 +4,12 @@
 //   playRow      a picture opened, added, moved with the buttons and by dragging, deleted, and 24 of them
 //   playSame     the same in all pictures with one click
 //   playSide     a walk from the side, and begun again from there
-//   playClawd    a hop and a walk for Clawd, whose body is a block and no drawing
 //   playKeys     all of it with the keyboard alone
 //   playOpened   one that is kept, and what the host is told, however soon somebody leaves
 //   playSizes    every size of the window, light and dark, small ones with wider letters, and with the narrowest
 //   playSpeed    from letting go of a stroke to the companion that does it, with 24 large pictures
 //   playClose    opened and closed, nothing is left
 // kit: what editor.js has for all of them (see its open()).
-import { asDrawing } from '/engine/block.js';
 import { cleanAnimation } from '/engine/own-file.js';
 import { SIZES, WIDER, look } from './look.js';
 
@@ -40,7 +38,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       // The first square on the grid that shows a color, from the n-th on.
       find(hex, n = 0) { const { rows, colors } = art(); return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (colors[ch]?.slice(0, 7).toLowerCase() === hex ? [[c, r]] : [])))[n]; },
       // The color the companion beside the grid has there in its n-th picture.
-      shows(n, [c, r]) { const play = laid(); if (!play?.steps[n]) return null; const { body } = asDrawing(companion().design), { art } = (play.view === 'side' ? body.side : body).variants[play.steps[n][0]]; return body.palette[art[r]?.[c]]?.slice(0, 7).toLowerCase() ?? null; },
+      shows(n, [c, r]) { const { body } = companion()?.design ?? {}, play = laid(); if (!play?.steps[n]) return null; const { art } = (play.view === 'side' ? body.side : body).variants[play.steps[n][0]]; return body.palette[art[r]?.[c]]?.slice(0, 7).toLowerCase() ?? null; },
       // How many of its pictures were seen on it in that many ms.
       async moves(ms = 1500) { const all = new Set(), end = performance.now() + ms; while (performance.now() < end) { all.add(companion()?.pose.variant); await pause(16); } return laid() ? laid().steps.filter(([one]) => all.has(one)).length : 0; },
       async begin(way) { await until(() => me.one('.ed-begin')); await me.click(`[data-focus="begin:${way}"]`); await until(() => me.told.length); },
@@ -227,29 +225,6 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       await quick.key('s'); await quick.stroke([[0, 0], [30, 30]]); await quick.key('Delete');
       check('with an empty picture “Use it” says which one', await until(() => quick.one('[data-focus="use"]').title.includes('picture 1')) && cant(quick, '[data-focus="use"]'), { title: quick.one('[data-focus="use"]').title });
       quick.close();
-    },
-
-    async playClawd() {
-      const me = await open('clawd');
-      await until(() => me.one('.ed-begin'));
-      const names = me.all('.ed-begin b').map(el => el.textContent), moments = me.all('.ed-play-start [data-focus^="when:"]').map(el => el.dataset.focus.slice(5));
-      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 4 && !moments.includes('fly'), { names, moments });
-      await me.begin('hop');
-      const ready = await me.ready(), body = () => me.companion().design.body;
-      check('he hops beside the grid, and is still a block', ready && me.cards().length === 6 && await me.moves(1800) >= 3 && body().kind === 'block' && !('side' in body()) && passes(me.told[0].out, me.design), { ready, pictures: me.cards().length });
-      const spot = me.find(me.design.colors.body.toLowerCase(), 9);
-      if (me.one('[data-focus="tool:mirror"]').getAttribute('aria-pressed') === 'true') await me.key('m');
-      await me.color(RED); await me.stroke([spot]);
-      check('one pixel of the first picture is colored, and he hops that way', seen(me, spot) === rgb(RED) && await until(() => me.shows(0, spot) === RED) && count(me, RED).join() === '1,0,0,0,0,0' && me.shows(2, spot) !== RED && await me.moves(1800) >= 3, { spot, red: count(me, RED) });
-      await until(() => !cant(me, '[data-focus="use"]')); await me.click('[data-focus="use"]'); await until(() => me.done.length);
-      check('“Use it” gives an animation that a file takes', !!me.done[0] && me.done[0].play.as === 'idle' && passes((({ name, ...out }) => out)(me.done[0]), me.design));
-      me.close();
-      const walks = await open('clawd', { as: 'walk' });
-      await walks.begin('step'); await walks.ready();
-      const { play } = walks.told.at(-1).out, from = walks.find(walks.design.colors.body.toLowerCase(), 5);
-      await walks.color(BLUE); await walks.stroke([from]);
-      check('his walk is from the side, plays, and is colored there', play.view === 'side' && play.as === 'walk' && await until(() => walks.shows(0, from) === BLUE) && await walks.moves(1800) >= 2 && !('side' in walks.companion().design.body), { view: play.view, n: play.pictures.length });
-      walks.close();
     },
 
     async playSizes() {

@@ -29,14 +29,10 @@ test('one of ours in a skin somebody painted comes out as it went in, and is see
   }
 });
 
-test('one whose body is a block comes out as that block, painted', async () => {
-  const { design, worn } = await colored('clawd', one => { one.choose(['B', 'arms'], RED); one.choose(['eye'], '#ffffff'); one.paint('front', [[0, 0]], '#00ff00'); }), got = await checkDesign(dressed(design, worn));
-  assert.deepEqual(got, { design: dressed(design, worn), notes: [] });
-  assert.deepEqual([got.design.body, got.design.skins[ID].ink.drawings.front[0]], [design.body, 'A...........']);
-  // (What is no color is left out, as for any other companion.)
-  const other = await checkDesign(dressed(design, { ...worn, colors: { ...worn.colors, B: 'url(x)' } }));
-  assert.deepEqual([other.design.skins[ID].colors.B, other.notes.length], [undefined, 1]);
-  assert.equal(await codeOf(dressed(design, { ...worn, ink: { ...worn.ink, drawings: { front: worn.ink.drawings.front.slice(1) } } })), 'skin', 'a grid of another size');
+test('one that is no drawing has its body’s color', async () => {
+  const { design, worn } = await colored('clawd', one => { one.choose(['body'], RED); one.choose(['eye'], '#ffffff'); }), got = await checkDesign(dressed(design, worn));
+  assert.deepEqual(got.design, dressed(design, worn));
+  assert.equal(await codeOf(dressed(design, { ...worn, colors: { body: 'url(x)' } })), 'skin');
 });
 
 test('one somebody made, from a drawing or of a player skin, wears one too, whether the design is from its file or the one that runs', async () => {
@@ -68,7 +64,6 @@ test('what isn’t a skin for it is refused, and so is anything else that is dif
 
 // ---------- with animations laid in ----------
 const { animated, dotted, MY, MY_OTHER } = await import('./lib/animated.mjs'), { layPlays } = await import('../engine/lay-plays.js'), { PICTURE_LETTERS } = await import('../engine/play-pictures.js');
-const { asBlock, asDrawing } = await import('../engine/block.js'), { layOwn } = await import('../engine/own-play.js'), { fitSkin } = await import('../engine/own-skin.js'), { paintPictures } = await import('../engine/play-paint.js'), { momentsOf, paintedOf } = await import('./lib/our-plays.mjs');
 const copy = value => JSON.parse(JSON.stringify(value));
 const keeperOf = async () => { const { design } = await openSkin(await encodePng(TEST_SKINS.keeper.draw())); return { id: OTHER, name: 'Keeper', ...design }; };
 const MOVED = [['bit', ['idle'], ['walk', { id: MY_OTHER }]], ['medusa', ['sleep']], ['goldfish', ['walk']], ['jellyfish', ['fly']], ['bee', ['fly', { view: 'side' }]], ['clippy', ['attack', { way: 'still' }]]];
@@ -135,7 +130,7 @@ test('animations that the check of designs has a word to say about are refused, 
   if (code === null) assert.ok(!JSON.stringify((await checkDesign(more)).design).includes('"x"')); else assert.equal(code, 'plays');
 });
 
-test('too many squares or looks for it are refused as well', async () => {
+test('too many squares or looks for it are refused as well, and Clawd, who is no drawing, has none', async () => {
   // 24 pictures as large as they can be for a drawing that wide, each another one.
   const full = ({ body: { art } }) => { const w = 48 - (art[0].length % 2); return { id: ID, name: 'Big', as: 'idle', view: 'front', times: 1, pictures: Array.from({ length: 24 }, (_, i) => ({ ms: 80, art: Array.from({ length: 48 }, (_, r) => (r === i ? 'B' : 'A') + 'A'.repeat(w - 1)) })) }; }, colors = { A: RED, B: '#00ff00' };
   const medusa = await load('medusa'), bit = await load('bit');
@@ -148,19 +143,6 @@ test('too many squares or looks for it are refused as well', async () => {
     for (const [look] of many.plays[0].steps) many.body.variants[renamed(look)] = copy(many.body.variants[look]);
   }
   assert.equal(await codeOf(many), 'plays');
-});
-
-test('Clawd, whose body is a block, comes out with his animations and skins as he went in, and with nothing else', async () => {
-  const clawd = await load('clawd'), { design: drawn } = layOwn(asDrawing(clawd), Object.values(momentsOf(clawd))), { skin } = fitSkin(paintedOf(clawd, 2), clawd);
-  const sent = copy(asBlock(clawd, { ...drawn, skins: { [OTHER]: paintPictures({ ...drawn, skins: { [OTHER]: skin } }, OTHER) } })), { design: got } = await checkDesign(sent);
-  assert.deepEqual(copy(got), sent);
-  assert.deepEqual([got.plays.length, got.body.kind, Object.keys(got.skins[OTHER].ink.drawings).length > 2], [4, 'block', true]);
-  const change = does => { const one = copy(sent); does(one); return codeOf(one); }, [look] = Object.keys(sent.body.variants), [turned] = Object.keys(sent.body.sideVariants);
-  for (const [what, does, code] of [
-    ['no block', one => { one.body.kind = 'art'; }, 'changed'], ['another size', one => { one.shapes.normal = [14, 4, 1]; }, 'changed'], ['as wide as it likes', one => { one.shapes.side = [1e9, 1e9, 1]; }, 'changed'], ['no colors', one => { delete one.colors; }, 'changed'],
-    ['another color', one => { one.colors.body = RED; }, 'changed'], ['a side', one => { one.body.side = { art: ['BBBB'] }; }, 'changed'], ['eyes somewhere else', one => { one.body.eyes.at = [[0, 0]]; }, 'changed'],
-    ['a picture without a letter', one => { one.body.variants[look].art[0] = '?'.repeat(one.body.variants[look].art[0].length); }, 'plays'], ['one from the side with rows that differ', one => { one.body.sideVariants[turned].art[0] += 'B'; }, 'plays'],
-    ['a color that is none', one => { one.body.palette = { ...one.body.palette, [PICTURE_LETTERS[0]]: 'url(x)' }; }, 'plays'],
-  ]) assert.equal(await change(does), code, what);
-  assert.equal(await codeOf({ ...clawd, plays: animated(await load('bit'), 'idle').plays }), 'changed', 'those of another one, without their pictures');
+  const clawd = await load('clawd');
+  assert.notEqual(await codeOf({ ...clawd, plays: animated(bit, 'idle').plays }), null);
 });
