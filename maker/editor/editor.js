@@ -88,7 +88,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     work = createWork({ source: first, name }, { kept(about) { carrying.kept(about); screen.tell(about); }, changed: screen.changed, release: screen.release, clipboard, built: resultOf, carry: keep => carrying.press(keep) });
     parts = screen.begin(work);
     // (Never while somebody colors or draws an animation, and the preview comes first.)
-    carrying = createCarrying({ first: now(), used, build, changed: words, isFree: () => screen.shown() !== undefined,
+    carrying = createCarrying({ first: now(), used, build, changed: words, isFree: () => !work.isOpen() && !visits.isOpen() && !parts.grid.busy() && screen.shown() === now(),
       later(does) { const timer = setTimeout(does, BREAK); return () => clearTimeout(timer); } });
     const tabs = createTabs(parts.beside, { t, tabs: TABS, on: work.tab });
     Object.assign(parts, { tabs, panel: createPanel(tabs.places.body, { t, on: work }), animations: createAnimations(tabs.places.moves, { t, on: { moment: work.moment, animate: work.animate, needs, own: { pick: work.animateOwn, remove: work.removeOwn, change: (id, from) => visits.open(id, null, from), make: (as, from) => visits.open(null, as, from) } } }), sizing: createSizing(parts.grid.over, { t, on: work }) });
@@ -138,6 +138,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
       if (its) parts.preview.say(null, ...carryLine(its)); else parts.preview.say(said && t(said), said === 'cantBlink' && view === 'front' && h('span', { class: 'ed-does' }, does('click', t('clickEyes'), () => work.aim('eye', 'eyes'), aim === 'eye'), does('none', t('noEyes'), () => work.none('eyes'))));
       line = next;
     }
+    parts.preview.place(!!about.source.plays?.length);
     panel(); parts.preview.kind(now().source.kind);
     carrying.goOn();
   }
