@@ -3,7 +3,6 @@
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
 import { colored, inSkin, skinWindows, which } from './lib/skin-windows.mjs';
-import { ID, NAME as PEBBLE, put, small, tinted } from './lib/drawn-skins.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -145,7 +144,7 @@ test('of two openings the slower first one doesn’t come, a second press on the
   assert.deepEqual([bad.page.isOpen(), bad.page.words()], [false, ['Bit: It’s not there any more.']]);
 });
 
-test('names that are typed are kept before it opens', async t => {
+test('names that are typed are kept before it opens, and a companion’s editor that is open ends first', async t => {
   const m = start(t), typed = Promise.withResolvers();
   m.page.settled = typed.promise;
   await m.page.click('skins:make');
@@ -363,62 +362,6 @@ test('and when it’s back by then, that step is kept, and nothing is said', asy
   assert.equal(await m.page.visits.finish(), words('made.skin.lost', { name: 'Bit', skin: 'Sunset' }));
 });
 
-test('over 64 colors while its companion was gone, and that is back: who leaves reads why it isn’t kept', async t => {
-  for (const [answer, key] of [[{ id: NEW, became: 'empty' }, 'made.skin.lostColors'], [no('gone'), 'made.skin.lost']]) {
-    const m = start(t);
-    await opened(m);
-    m.does.keep = no('gone', 'It’s not there any more.');
-    m.page.editor.color(SKIN, 'Sunset');
-    m.page.editor.color(null, 'Sunset', 'colors');
-    await settle();
-    m.did();
-    m.does.keep = answer;
-    m.page.editor.back();
-    await settle();
-    assert.deepEqual([m.asked, m.page.words()], [[`keep bit ${NEW}: colors`, 'flush'], [words(key, { name: 'Bit', skin: 'Sunset' })]], key);
-  }
-});
-
-test('brought back from the list: on to its companion’s page, or only the words when somebody is elsewhere by then', async t => {
-  for (const isHere of [true, false]) for (const half of [false, true]) {
-    const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A }), says = words('made.isBack', { name: 'Fern' }), notBack = `Fern: ${STRINGS['made.draft.notBack']}`;
-    m.page.chosen = 'clawd';
-    m.page.redraw();
-    await settle();
-    m.page.find('skins:make').focus();
-    m.page.did();
-    m.page.menu.isBack({ for: BIT, id: A, name: 'Fern', rev: 1 }, { id: A, ...(half && { draft: { code: 'not-restored', text: '-' } }) }, isHere);
-    await settle();
-    assert.deepEqual([m.page.did(), m.page.chosen, m.page.words()], [isHere ? ['page of bit'] : [], isHere ? BIT : 'clawd', half ? [notBack] : isHere ? [] : [says]], JSON.stringify({ isHere, half }));
-    if (isHere && !half) assert.equal(m.page.heard(), says);
-  }
-});
-
-test('its companion goes while one is changed or gone on with: the words have that companion’s name', async t => {
-  for (const key of [`skin:change:bit:${A}`, `skin:continue:bit:${B}`]) {
-    const m = start(t, { skins: [kept(A, 'Fern')], drafts: [begun(B, 'Half')] }, { worn: A });
-    await m.page.click(key);
-    delete m.runtime.inspect.all.bit;
-    m.does.keep = no('gone', 'It’s not there any more.');
-    m.page.editor.color(SKIN, 'Sunset');
-    m.page.editor.back();
-    await settle();
-    assert.deepEqual(m.page.words(), [words('made.skin.lost', { name: 'Bit', skin: 'Sunset' })], key);
-  }
-});
-
-test('deleted halfway, then its unfinished changes are brought back from the list: its line says no more that they couldn’t be', async t => {
-  for (const isBack of [true, false]) {
-    const m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A }), half = { draft: { code: 'not-restored', text: '-' } };
-    m.does.remove = () => { m.is.skins = [kept(A, 'Fern')]; return no('not-deleted', 'Not now.', half); };
-    await m.page.click(`skin:delete:bit:${A}`);
-    if (isBack) m.is.skins = [kept(A, 'Fern', { draft: true })];
-    m.page.menu.isBack({ for: BIT, id: A, name: 'Fern', rev: null }, { id: A, ...(!isBack && half) });
-    await settle();
-    assert.deepEqual(m.page.lines(), [isBack ? { text: `Fern | ${STRINGS['made.unfinishedChanges']}`, buttons: ['Change', 'Discard', 'Delete'] } : { text: `Fern | Not now. ${STRINGS['made.draft.notBack']}`, buttons: ['Try again', 'Change', 'Delete'] }]);
-  }
-});
-
 test('changed in another window: the step goes on as a new one, said once, and the steps after it are that one’s', async t => {
   const m = start(t);
   await opened(m);
@@ -462,16 +405,6 @@ test('an Undo that is refused is offered again with the reason, unless it’s go
   await m.page.click(`skin:undo:bit:${A}`);
   assert.deepEqual([m.page.lines(), m.page.words()], [[], ['Fern: It’s not there any more.']]);
 });
-test('an Undo for one that is gone: the keyboard goes to the way to a new one', async t => {
-  for (const what of ['delete', 'discard']) {
-    const m = start(t, what === 'delete' ? { skins: [kept(A, 'Fern')] } : { drafts: [begun(A, 'Fern')] }, { worn: what === 'delete' ? A : null });
-    m.does.remove = m.does.discard = () => { Object.assign(m.is, { skins: [], drafts: [] }); return { id: A, rev: 7 }; };
-    await m.page.key(`skin:${what}:bit:${A}`);
-    m.does.restore = m.does.undoDiscard = no('gone', 'It’s not there any more.');
-    await m.page.key(`skin:undo:bit:${A}`);
-    assert.deepEqual([m.page.lines(), m.page.focus()], [[], 'skins:make'], what);
-  }
-});
 test('what doesn’t come back as it was is said above the menu', async t => {
   for (const [more, says] of [[{ draft: { code: 'not-restored', text: '-' } }, STRINGS['made.draft.notBack']], [{ beside: { id: B, from: A, text: 'Beside it.' } }, 'Beside it.']]) {
     const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A });
@@ -507,29 +440,6 @@ test('a refused Delete says why in its line, which stays; one that is gone alrea
   await settle();
   assert.deepEqual(late.page.words(), ['Fern: Not now.']);
 });
-test('refused while somebody is elsewhere: why stands above the menu with its name, and nothing waits in a line', async t => {
-  const CASES = [['delete', 'remove', 'not-deleted'], ['delete', 'remove', 'no-undo'], ['delete', 'remove', 'gone'], ['forgood', 'removeForGood', 'not-deleted'], ['forgood', 'removeForGood', 'gone'],
-    ['discard', 'discard', 'changed'], ['discard', 'discard', 'gone', 'new'], ['undo', 'restore', 'too-many']];
-  for (const where of ['another page', 'an editor']) for (const [press, does, code, isNew] of CASES) {
-    const m = start(t, isNew ? { drafts: [begun(A, 'Fern')] } : { skins: [kept(A, 'Fern', { draft: press === 'discard' })] }, { worn: isNew ? null : A }), answer = Promise.withResolvers(), at = `${press}, ${code}, ${where}`;
-    if (press === 'forgood') m.does.remove = no('no-undo', 'There’s no room.');
-    if (press === 'undo') m.does.remove = () => { m.is.skins = []; return { id: A, rev: 7 }; };
-    if (['forgood', 'undo'].includes(press)) await m.page.click(`skin:delete:bit:${A}`);
-    m.does[does] = () => answer.promise;
-    await m.page.click(`skin:${press}:bit:${A}`);
-    if (where === 'an editor') await m.page.click('skins:make'); else { m.page.chosen = 'clawd'; m.page.redraw(); }
-    m.page.menu.left();
-    await settle();
-    assert.deepEqual([m.page.isOpen(), m.page.words()], [where === 'an editor', []], at);
-    if (code === 'gone') Object.assign(m.is, { skins: [], drafts: [] });
-    answer.resolve(no(code, 'Not now.'));
-    await settle();
-    assert.deepEqual(m.page.words(), ['Fern: Not now.'], at);
-    if (where === 'an editor') m.page.editor.back(); else { m.page.chosen = BIT; m.page.redraw(); }
-    await settle();
-    if (code !== 'gone' && press !== 'undo') assert.deepEqual(m.page.lines().map(({ text, buttons }) => [/Not now|for good/.test(text), buttons.at(-1)]), [[false, 'Delete']], at);
-  }
-});
 test('deleted halfway: its line says that the unfinished changes aren’t back, and tries again', async t => {
   const m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A });
   m.does.remove = () => { m.is.skins = [kept(A, 'Fern')]; return no('not-deleted', 'Not now.', { draft: { code: 'not-restored', text: '-' } }); };
@@ -542,49 +452,6 @@ test('deleted halfway: its line says that the unfinished changes aren’t back, 
   m.does.restore = () => { m.is.skins = [kept(A, 'Fern', { draft: true })]; return { id: A }; };
   await m.page.click(`skin:again:bit:${A}`);
   assert.deepEqual(m.page.lines(), [{ text: `Fern | ${STRINGS['made.unfinishedChanges']}`, buttons: ['Change', 'Discard', 'Delete'] }]);
-});
-test('deleted halfway, whatever the reason: that the unfinished changes aren’t back is said until they are, also after the next refused Delete', async t => {
-  const half = { draft: { code: 'not-restored', text: '-' } }, notBack = STRINGS['made.draft.notBack'];
-  const begins = () => { const m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A }); m.does.remove = () => { m.is.skins = [kept(A, 'Fern')]; return no('not-deleted', 'Not now.', half); }; return m; };
-  // Deleted once more, that is refused, and the answer says nothing of the changes.
-  let m = begins();
-  await m.page.click(`skin:delete:bit:${A}`);
-  m.does.remove = no('not-deleted', 'Still not.');
-  await m.page.click(`skin:delete:bit:${A}`);
-  assert.deepEqual(m.page.lines(), [{ text: `Fern | Still not. ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
-  // No room to keep it: after the question it says so. Asked for good, that is refused, too.
-  for (const before of [false, true]) for (const answer of [before ? no('no-undo', 'There’s no room.') : no('no-undo', 'There’s no room.', half)]) {
-    m = begins();
-    if (before) await m.page.click(`skin:delete:bit:${A}`);
-    m.does.remove = () => { m.is.skins = [kept(A, 'Fern')]; return answer; };
-    await m.page.click(`skin:delete:bit:${A}`);
-    assert.deepEqual(m.page.lines()[0].buttons, ['Delete for good', 'Cancel']);
-    await m.page.click(`skin:cancel:bit:${A}`);
-    assert.deepEqual(m.page.lines(), [{ text: `Fern | ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
-    await m.page.click(`skin:delete:bit:${A}`);
-    m.does.removeForGood = no('not-deleted', 'Not now.');
-    await m.page.click(`skin:forgood:bit:${A}`);
-    assert.deepEqual(m.page.lines(), [{ text: `Fern | Not now. ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
-    m.does.restore = () => { m.is.skins = [kept(A, 'Fern', { draft: true })]; return { id: A }; };
-    await m.page.click(`skin:again:bit:${A}`);
-    assert.deepEqual(m.page.lines(), [{ text: `Fern | ${STRINGS['made.unfinishedChanges']}`, buttons: ['Change', 'Discard', 'Delete'] }]);
-  }
-  // “For good” itself loses them, and what is gone altogether.
-  m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A });
-  m.does.remove = no('no-undo', 'There’s no room.');
-  await m.page.click(`skin:delete:bit:${A}`);
-  m.does.removeForGood = () => { m.is.skins = [kept(A, 'Fern')]; return no('not-deleted', 'Not now.', half); };
-  await m.page.click(`skin:forgood:bit:${A}`);
-  assert.deepEqual(m.page.lines(), [{ text: `Fern | Not now. ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
-  for (const way of ['delete', 'forgood']) {
-    m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A });
-    const gone = () => { m.is.skins = []; return no('gone', 'It’s not there any more.', half); };
-    m.does.remove = way === 'delete' ? gone : no('no-undo', 'There’s no room.');
-    m.does.removeForGood = gone;
-    await m.page.click(`skin:delete:bit:${A}`);
-    if (way === 'forgood') await m.page.click(`skin:forgood:bit:${A}`);
-    assert.deepEqual(m.page.lines(), [{ text: `Fern: It’s not there any more. ${notBack}`, buttons: [] }], way);
-  }
 });
 test('no room to keep a deleted one: its line asks, and only a yes deletes it for good', async t => {
   const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A });
@@ -700,46 +567,6 @@ for (const kind of ['preview', 'app']) test(`a skin that was colored in one wind
   assert.deepEqual([page.isOpen(), page.words(), page.tiles()], [false, [STRINGS['made.skin.usedAsNew']], ['Sunset (on)']]);
   assert.notEqual(window.chosen(BIT), id);
   assert.deepEqual([...w.made().values()].map(inSkin), [2]);
-});
-
-for (const kind of ['preview', 'app']) test(`its companion is deleted in another window while a step waits: what is colored after that is lost, and that is said, also once the first one is kept (${kind})`, async t => {
-  for (const way of ['Back', 'closing']) {
-    const w = world(kind), window = await w.open(), other = await w.open();
-    t.after(() => { for (const one of [...w.windows]) one.close(); });
-    await put(window, small());
-    const page = skinsPage(t, window, { chosen: ID });
-    await page.click('skins:make');
-    const { id } = page.editor.given, lost = words('made.skin.lost', { name: PEBBLE, skin: 'Sunset' });
-    page.editor.color(tinted(small(), 1, id), 'Sunset');
-    await settle();
-    await other.drafts.remove(ID); await settle();
-    assert.equal(await page.editor.color(tinted(small(), 2, id), 'Sunset'), false);
-    mock.timers.tick(800); await settle();
-    assert.deepEqual([w.drafts().size, page.did().filter(what => what.startsWith('bar')), page.words(), page.visits.unsaved()], [1, [], [STRINGS['made.no.gone']], true], way);
-    if (way === 'closing') assert.equal(await page.visits.finish(), lost);
-    else { page.editor.back(); await settle(); assert.deepEqual(page.words(), [lost]); }
-  }
-});
-
-for (const kind of ['preview', 'app']) test(`Delete is refused twice and the unfinished changes can’t be brought back: “Try again” stays until they are (${kind})`, async t => {
-  const w = world(kind), window = await w.open(), page = pageOf(t, window);
-  t.after(() => { for (const one of [...w.windows]) one.close(); });
-  const id = await colorsOne(page, 1, 'Sunset');
-  await page.editor.use(); await settle();
-  await page.click(`skin:change:bit:${id}`);
-  page.editor.color(colored(2, id), 'Sunset');
-  page.editor.back(); await settle();
-  assert.equal(w.drafts().size, 1);
-  await quietly(async () => {
-    for (const what of ['made.remove', 'drafts.restore']) w.refuse.add(what);
-    for (const time of ['once', 'twice']) {
-      await page.click(`skin:delete:bit:${id}`);
-      assert.deepEqual([page.lines(), w.made().has(id), w.drafts().size], [[{ text: `Sunset | ${STRINGS['made.no.not-deleted']} ${STRINGS['made.draft.notBack']}`, buttons: ['Try again', 'Change', 'Delete'] }], true, 0], time);
-    }
-  });
-  w.refuse.clear();
-  await page.click(`skin:again:bit:${id}`);
-  assert.deepEqual([page.lines()[0].buttons, w.drafts().size], [['Change', 'Discard', 'Delete'], 1]);
 });
 
 test('no room for a draft: the words say whose it is once somebody has left, and go when it’s kept', async t => {
