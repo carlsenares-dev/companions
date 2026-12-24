@@ -32,7 +32,7 @@ export default {
         me.jump = 4 * height * t * (1 - t);
       });
     } finally { me.moving = false; me.jump = 0; p.legs = 'stand'; }
-    if (base?.geom()) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
+    if (base?.geom() && me.anchor) me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 };
     pulse(me, 'sideSquash');
     // Two bites: its head dips at it (snapping down at the neck, if it has one), and the second
     // one finishes it.

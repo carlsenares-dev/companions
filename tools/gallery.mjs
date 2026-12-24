@@ -16,10 +16,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { launchBrowser } from '../web/test/harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'gallery');
@@ -48,74 +47,7 @@ function serve() {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// ---------- the browser ----------
-function findBrowser() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const env = process.env, candidates = {
-    win32: [
-      `${env.PROGRAMFILES}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env['PROGRAMFILES(X86)']}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
-      `${env['PROGRAMFILES(X86)']}\\Microsoft\\Edge\\Application\\msedge.exe`,
-      `${env.PROGRAMFILES}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    ],
-    darwin: [
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      '/Applications/Chromium.app/Contents/MacOS/Chromium',
-      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-    ],
-  }[process.platform] || (env.PATH || '').split(path.delimiter).flatMap(dir =>
-    ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(name => path.join(dir, name)));
-  const found = candidates.find(p => p && fs.existsSync(p));
-  if (!found) throw new Error('No Chrome, Edge or Chromium found. Set CHROME to its path.');
-  return found;
-}
-
-// Starts the browser headless and returns it with the address of its DevTools connection.
-async function launch(profile) {
-  const browser = spawn(findBrowser(), [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
-    ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const wsUrl = await new Promise((resolve, reject) => {
-    let log = '';
-    const timer = setTimeout(() => reject(new Error(`The browser didn't start:\n${log}`)), 30000);
-    browser.stderr.on('data', chunk => {
-      log += chunk;
-      const m = log.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (m) { clearTimeout(timer); resolve(m[1]); }
-    });
-    browser.on('exit', code => { clearTimeout(timer); reject(new Error(`The browser quit (${code}):\n${log}`)); });
-  });
-  return { browser, wsUrl };
-}
-
-// A minimal Chrome DevTools Protocol client over the WebSocket built into Node.
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('Could not connect to the browser')); });
-  let nextId = 0;
-  const pending = new Map(), listeners = new Set();
-  ws.onmessage = event => {
-    const msg = JSON.parse(event.data);
-    if (msg.id !== undefined) {
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`)); else p.resolve(msg.result);
-    } else for (const fn of listeners) fn(msg);
-  };
-  return {
-    send: (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      pending.set(id, { resolve, reject, method });
-      ws.send(JSON.stringify({ id, method, params, sessionId }));
-    }),
-    on: fn => listeners.add(fn),
-    close: () => ws.close(),
-  };
-}
-
+// ---------- the pictures ----------
 // Opens the gallery page and returns the pictures it drew.
 const started = Date.now();
 async function takePictures(cdp, pageUrl) {
@@ -191,13 +123,11 @@ function pngsIn(dir) {
 // ---------- main ----------
 async function main() {
   const server = await serve();
-  const profile = await fsp.mkdtemp(path.join(os.tmpdir(), 'companions-gallery-'));
-  let browser, cdp;
+  let browser;
   try {
     const started = Date.now();
-    const launched = await launch(profile);
-    browser = launched.browser;
-    cdp = await connect(launched.wsUrl);
+    browser = await launchBrowser({ more: ['--force-device-scale-factor=1'] });
+    const { cdp } = browser;
     const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html`;
     if (ONLY) {
       if (!PREVIEW_OUT) throw new Error('--only needs --out <folder> for the pictures');
@@ -241,12 +171,8 @@ async function main() {
     console.log(upToDate ? `Nothing changed (${sheets.length} pictures, ${seconds} s).`
       : `Done: ${sheets.length} pictures, ${changed.length} new or changed, ${stale.length} removed (${seconds} s).`);
   } finally {
-    cdp?.close();
-    browser?.kill();
+    await browser?.close();
     server.close();
-    // The browser may hold its profile for a moment after it quits.
-    await new Promise(r => setTimeout(r, 300));
-    await fsp.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }
 }
 

@@ -9,7 +9,9 @@ import { env, wait, animate, rand, lerp, easeOut } from '../core.js';
 import { setShape, snapShape, handPoint } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { lookAround } from '../acts.js';
 import { designOf } from './weapons.js';
+import { isSnowy } from './insnow.js';
 import { sweat } from './scared.js';
 import { sprinkle } from './snowfall.js';
 
@@ -83,6 +85,7 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, rest = designOf(me).body.arms?.rest ?? 0;
     if (!designOf(me).body.variants?.melt2) return;
+    if (me.idle && isSnowy(me)) return lookAround(g);        // (no sun comes out over him while there is snow)
     setShape(me, 'normal', 'front');
     snapShape(me);
     const sun = sunProp(me), puddle = puddleProp(me), wide = designOf(me).body.art[0].length;

@@ -10,6 +10,7 @@
 import { clockNow } from '../clock.js';
 import { clamp, lerp, easeInOut, tick, wait, animate } from '../core.js';
 import { spotPoint, spotScale, setShape } from '../companion.js';
+import { wayBack } from '../travel.js';
 import { floatHeart } from './hearts.js';
 
 const SPEED = 34;               // his pixels per second
@@ -24,7 +25,7 @@ const bob = (me, now) => Math.round(Math.sin(now / 95) * 0.6 * me.s);
 // he's interrupted). Returns it.
 export function takeWing(me) {
   const home = me.anchor;
-  Object.assign(me, { dest: home, moving: true, anchor: null });
+  Object.assign(me, { dest: wayBack(home), moving: true, anchor: null });
   wingbeat(me);
   return home;
 }

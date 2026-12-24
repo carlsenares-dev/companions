@@ -12,7 +12,8 @@ import { FLOOR, castleLeft } from '../world.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { drawTurned } from './weapons.js';
+import { designOf, drawTurned } from './weapons.js';
+import { inkAt, inked } from '../ink.js';
 
 const SHELL = 'shell';                                      // its own shell: no form at all
 export const HOMES = [SHELL, 'cup', 'dice', 'can', 'cottage'];
@@ -25,8 +26,11 @@ export const moveInto = (me, home) => { me.pose.form = home === SHELL ? null : h
 // The name of a look of the home it's in: 'in' (shut), 'peek', 'empty'.
 export const partOf = (home, part) => (home === SHELL ? part : `${home}-${part}`);
 
-// Letters of its drawing drawn as others for now, on top of the ones already swapped (pose.swap).
-export const swap = (me, letters) => { me.pose.swap = { ...me.pose.swap, ...letters }; };
+// Letters of its drawing drawn as others for now, on top of the ones already swapped (pose.swap); one as itself is as drawn again.
+export const swap = (me, letters) => {
+  const now = Object.entries({ ...me.pose.swap, ...letters }).filter(([k, as]) => k !== as);
+  me.pose.swap = now.length ? Object.fromEntries(now) : null;
+};
 
 // The dice throws a new number every time its lodger has been inside. Its spots are the letters 1 to
 // 7 (left and right at the top, in the middle and at the bottom, and the one in the center).
@@ -90,21 +94,22 @@ export async function rockHome(g, ms, { amount = 0.07, times = 4 } = {}) {
 // Its pixels, (0, 0) at the middle of its bottom edge (its lowest row is -1), in the crab's colors.
 const arts = new WeakMap();
 export function homePx(me, home) {
-  let mine = arts.get(me.design);
-  if (!mine) arts.set(me.design, (mine = {}));
-  return (mine[home] ??= me.design.body.variants[partOf(home, 'empty')].art.flatMap((row, r, rows) =>
-    [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (row.length >> 1), r - rows.length, '@' + ch]]))));
+  const look = partOf(home, 'empty'), worn = designOf(me), design = worn.body.variants?.[look] ? worn : me.design, { body } = design;   // (an outfit may have no looks)
+  let mine = arts.get(design);
+  if (!mine) arts.set(design, (mine = {}));
+  return (mine[home] ??= body.variants[look].art.flatMap((row, r, rows) =>
+    [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - (row.length >> 1), r - rows.length, '@' + ch, inkAt(body, `front.${look}`, c, r)]]))));
 }
 
 // The same with its door walled up: a home worn as a hat, so there's no dark doorway in a friend's face.
 const WALL = { shell: '@S', gold: '@A', cup: '@q', dice: '@O', can: '@J', cottage: '@N' };
-export const shutPx = (me, home) => homePx(me, home).map(([c, r, t]) => [c, r, t === '@D' ? WALL[home] : t]);
+export const shutPx = (me, home) => homePx(me, home).map(([c, r, t, ink]) => (t === '@D' ? [c, r, WALL[home], inked(ink, false)] : [c, r, t, ink]));
 
 // A home as a thing of its own at (x, y) (its bottom's middle), turned `rot` around its middle.
 // front: drawn over the companions. px: something else in its place.
 export function homeProp(me, home, x, y, { front = false, px = homePx(me, home) } = {}) {
   const o = { kind: 'home', owner: me, home, x, y, s: me.s, rot: 0, alpha: 1, px };
-  const mid = Math.round(HOME_H / 2), turned = px.map(([c, r, t]) => [c, r + mid, t]);
+  const mid = Math.round(HOME_H / 2), turned = px.map(([c, r, t, ink]) => [c, r + mid, t, ink]);
   const draw = now => (Math.abs(o.rot) < 0.001 ? blit(px, o.x, o.y, o.s, now, me.look) : drawTurned(turned, o.x + o.s / 2, o.y - mid * o.s + o.s / 2, o.s, o.rot, me.look, now));
   if (front) o.drawFront = draw; else o.draw = draw;
   props.add(o);

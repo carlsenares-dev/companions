@@ -64,7 +64,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,12 +86,26 @@ jobs:
       # (One of them builds the embed.)
       - run: npm ci
         working-directory: web
+      # (MADE_RUNS: how many random orders made-contract-outside.test.mjs plays for each host, DRAFT_RUNS: how many
+      # sequences drafts.test.mjs; soak.yml plays thousands.)
       - run: node --test tools/*.test.mjs
+        env:
+          MADE_RUNS: 50
+          DRAFT_RUNS: 200
       - run: node desktop/scripts/stage.mjs
       - run: node --test desktop/tests/*.test.mjs
         if: ${{ !cancelled() }}
       - run: node tools/strings.mjs --check
         if: ${{ !cancelled() }}
+      # Which companions are drawn differently: information in the job's summary, not a failure. One that
+      # can't be drawn is.
+      - name: Compare every companion's drawings with the commit before
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE"; fi
+          node tools/rig-changes.mjs --base "$BASE"
 
   # How far each idle animation reaches (engine/idle-reach-data.js) is measured again after any change to
   # what it depends on. That takes minutes on every core, so when it is out of date this measures it and
@@ -139,6 +153,9 @@ jobs:
       - name: Check the page world
         if: ${{ !cancelled() }}
         run: node web/check-world.mjs --out "$RUNNER_TEMP/shots/world"
+      - name: Check that nobody stays on a control
+        if: ${{ !cancelled() }}
+        run: node web/test/controls.mjs --pages 4
       - name: Check the runtime's contract with its hosts
         if: ${{ !cancelled() }}
         run: node tools/livecheck.mjs 20000 contract
@@ -225,12 +242,19 @@ jobs:
       # (Here too: only these toolchains have the standard library the app ships with.)
       - run: node --test desktop/tests/stage.test.mjs
         if: ${{ !cancelled() }}
-      - name: The settings menu in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      # (The app shows its menu in the system's own browser: WebKit on a Mac, one like Chrome on Windows.)
+      - name: The settings menu, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
         run: node tools/check-menu.mjs
-      - name: Companions somebody made, in WebKit and Chrome
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      - name: Companions somebody made, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
+      - name: The live preview, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
+        run: node tools/check-stage.mjs
+      - name: The pixel editor, in Chrome and (macOS) WebKit
+        if: ${{ !cancelled() }}
+        run: node tools/check-editor.mjs
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)
@@ -273,26 +297,10 @@ jobs:
           path: ${{ runner.temp }}/app
           if-no-files-found: error
           retention-days: 3
-      # The app's installer brings WebView2 where Windows has none; the bare program can't. (0.0.0.0 is
-      # what an uninstalled one leaves behind.)
-      # (A larger screen, and only the test's own windows on it.)
       - name: WebView2 and the screen
         if: runner.os == 'Windows'
         shell: powershell
-        run: |
-          $key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          function Installed {
-            "HKLM:\SOFTWARE\WOW6432Node\$key", "HKLM:\SOFTWARE\$key", "HKCU:\Software\$key" |
-              ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv } | Where-Object { $_ -and $_ -ne '0.0.0.0' } | Select-Object -First 1
-          }
-          if (-not (Installed)) {
-            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:RUNNER_TEMP\webview2.exe" -UseBasicParsing
-            $setup = Start-Process "$env:RUNNER_TEMP\webview2.exe" '/silent', '/install' -Wait -PassThru
-            if ($setup.ExitCode -ne 0 -or -not (Installed)) { throw "WebView2 could not be installed (exit code $($setup.ExitCode))" }
-          }
-          "WebView2 $(Installed)"
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 3 } catch { "::warning::The screen stays as it is: $_" }
-          (New-Object -ComObject Shell.Application).MinimizeAll()
+        run: .\desktop\tests\live\windows-screen.ps1
       - name: Run it
         run: |
           if [ "$RUNNER_OS" = macOS ]; then app="$PWD/desktop/src-tauri/target/release/bundle/macos/Companions.app"; else app="$RUNNER_TEMP/app/companions.exe"; fi

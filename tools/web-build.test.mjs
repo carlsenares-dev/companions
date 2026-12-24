@@ -1,0 +1,161 @@
+// What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ability } from '../engine/abilities.js';
+import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { PLANS } from '../engine/plans.js';
+import { CARE_USES } from '../web/parts.mjs';
+import { BoundsCanvas } from './lib/bounds-canvas.mjs';
+import { buildWith } from './lib/build-with.mjs';
+import { FULL } from './lib/hostile-designs.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
+
+test("a companion's file brings how far its idle animations reach, and the script takes them from there", async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,spark', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const script = await readFile(path.join(folder, 'c.js'), 'utf8'), parts = path.join(folder, 'companions');
+  const files = (await readdir(parts)).filter(name => name.endsWith('.js'));
+  const reachIn = text => [...text.matchAll(/\bup:(\d+),left:(\d+),right:(\d+),solo:/g)].map(m => m.slice(1).map(Number));
+  assert.deepEqual(reachIn(script), [], 'the script has no reaches of its own');
+  assert.match(script, /Object\.assign\([\w$]+,[\w$]+\.reach\)/, 'and adds those of each file it loads');
+  for (const id of ['bit', 'spark']) {
+    const text = await readFile(path.join(parts, files.find(name => name.startsWith(id + '-'))), 'utf8');
+    assert.deepEqual(reachIn(text), Object.values(IDLE_REACH[id]).map(({ up, left, right }) => [up, left, right]), id);
+  }
+});
+
+test('the script knows every companion by name and group, in the order of the list, and every part by the name of its file', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  const text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
+  const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
+  const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
+  assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
+  const there = new Set(await readdir(path.join(folder, 'companions')));
+  for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'made', 'directed', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+});
+
+test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  // Fitting and following skins somebody made (no website has any), playing animations somebody drew, what only a player
+  // skin or a move that paints itself over asks for.
+  assert.deepEqual(sources.filter(name => /\/(runtime\/own|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
+  // What is there instead of runtime/own-skins.js: everything the runtime asks it for, a design as it is, and an error for
+  // a host that wants more.
+  const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/own-skins.js'))];
+  assert.ok(instead.length < 300, `${instead.length} characters`);
+  const { followOwn } = await import('data:text/javascript,' + encodeURIComponent(instead)), theirs = await import('../runtime/own-skins.js');
+  const without = followOwn({}), bit = {};
+  assert.deepEqual(Object.keys(without).sort(), Object.keys(theirs.followOwn({ all: {}, change() {}, report() {} })).sort());
+  assert.equal(without.lay('bit', bit).design, bit);
+  assert.throws(() => without.set('bit', { skins: [] }), /goes without skins somebody made/);
+});
+
+test('a companion called like something the script has a part for has its own file all the same, and one that would take a part away stops the build', async t => {
+  // (Paint is a companion of ours, and the colors a person chose come from engine/paint.js.)
+  const design = JSON.parse(await readFile(path.join(ROOT, 'companions/paint/design.json'), 'utf8'));
+  const { parts, files, sources } = buildWith(t, [], ['bit', 'paint']);
+  const own = files.filter(file => file.startsWith('paint-')), colors = files.filter(file => sources(file).includes('engine/paint.js'));
+  assert.deepEqual([own.length, colors.length, own.includes(colors[0])], [1, 1, false]);
+  const text = await readFile(path.join(parts, own[0]), 'utf8');
+  assert.match(text, /\bas design\b/);
+  assert.ok(text.includes(JSON.stringify(design.name)), 'its design is in it');
+  for (const id of ['menu', 'designs']) assert.throws(() => buildWith(t, [{ ...design, id }], [id]), /Command failed/, id);
+  assert.throws(() => buildWith(t, [{ ...design, id: 'pair', name: 'Salt, Pepper' }], ['pair']), /Command failed/, 'nor can a name have what separates them in the script');
+});
+
+test('a companion drawn with care brings the code for it, and the script has only empty functions', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,almost', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8')), parts = path.join(folder, 'companions');
+  const inScript = map.sourcesContent[map.sources.findIndex(name => name.endsWith('engine/careful.js'))];
+  assert.match(inScript, /takeCare/);
+  assert.ok(inScript.length < 400, `the script's own is ${inScript.length} characters`);
+  assert.match(await readFile(path.join(folder, 'c.js'), 'utf8'), /\.care&&|if\([\w$]+\.care\)/, 'and takes what a file brings');
+  // The files take the engine from the script: here it's the real one.
+  const modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  const files = (await readdir(parts)).filter(name => name.endsWith('.js'));
+  for (const file of files) for (const m of (await readFile(path.join(parts, file), 'utf8')).matchAll(/\?\.\["(engine\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
+  assert.ok(!('engine/careful.js' in modules), 'no file asks the script for it');
+  const partOf = async id => import(pathToFileURL(path.join(parts, files.find(name => name.startsWith(id + '-')))));
+  assert.equal((await partOf('bit')).care, undefined);
+  for (const id of ['almost', 'designs']) assert.deepEqual(Object.keys((await partOf(id)).care).sort(), [...CARE_USES].sort(), id);
+  // Everything rig.js takes from it is there.
+  const used = (await readFile(path.join(ROOT, 'engine/rig.js'), 'utf8')).match(/import \{([^}]+)\} from '\.\/careful\.js'/)[1].split(',').map(name => name.trim());
+  assert.deepEqual(used.sort(), [...CARE_USES].sort());
+});
+
+test("the companions a page brings itself have files of their own, and one that can't be had keeps its companion away", async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,duck', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js')), read = name => readFile(path.join(parts, name), 'utf8');
+  const theirs = files.filter(name => name.startsWith('made-')), entry = theirs.filter(name => /^made-\w+\.js$/.test(name)), modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  assert.equal(entry.length, 1);
+  for (const name of files) {
+    const text = await read(name);
+    if (!theirs.includes(name)) assert.ok(!text.includes('./made-'), `${name} loads none of them`);
+    for (const m of text.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
+  }
+  const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  const letters = name => name.slice(-11, -3);                // (what the script has of a file's name)
+  assert.deepEqual(theirs.filter(name => script.includes(letters(name))), entry, 'the script knows the name of the first, and that of no move');
+
+  const { createMade, care, reach } = await import(pathToFileURL(path.join(parts, entry[0])));
+  assert.deepEqual([Object.keys(care).sort(), Object.keys(reach)], [[...CARE_USES].sort(), Object.keys(PLANS)]);
+  const made = createMade({ runtime: () => null, starting: () => null, paint: null }), robin = { ...FULL, id: 'my-robin0000001' };
+  assert.equal(ability('stomp'), null);
+  const stomp = path.join(parts, theirs.find(name => name.startsWith('made-stomp-')));
+  await rename(stomp, stomp + '.away');
+  await assert.rejects(made.add(robin), /made-stomp-/);
+  assert.deepEqual(await made.designs(), {});
+  await made.add({ ...robin, id: 'my-other0000001', moves: { ...robin.moves, attack: 'sword' } });
+  assert.deepEqual([Object.keys(await made.designs()), ability('stomp'), !!ability('waddle')], [['my-other0000001'], null, true], 'the others come');
+});
+
+test('the script has no weather, and something in its place with all the runtime asks of it', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
+  await writeFile(path.join(folder, 'weather.mjs'), map.sourcesContent[map.sources.findIndex(name => name.endsWith('runtime/weather.js'))]);
+  const slotFrom = async url => (await import(url)).createWeatherSlot({ load: null, store: { get: () => null }, idle: () => 0 });
+  const here = await slotFrom(pathToFileURL(path.join(folder, 'weather.mjs'))), real = await slotFrom('../runtime/weather.js');
+  assert.deepEqual(Object.keys(here).sort(), Object.keys(real).sort());
+  // Without weather to be had they answer the same.
+  for (const [what, ...given] of [['on'], ['options'], ['step', 1], ['draw', 'drawBehind', 1], ['level']]) assert.deepEqual(here[what](...given), real[what](...given), what);
+  assert.deepEqual([await here.code(), await real.code()], [null, null]);
+  assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
+  // What only the weather uses: the same names, and the answers of the real ones when there is no weather.
+  const standIn = async name => {
+    await writeFile(path.join(folder, 'it.mjs'), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`runtime/${name}.js`))]);
+    return import(`${pathToFileURL(path.join(folder, 'it.mjs'))}?${name}`);
+  };
+  const gesture = { holds: () => false, busy: () => false }, me = { gen: 1 }, all = { gesture, shown: () => true, release() {}, changed() {}, here: () => false };
+  for (const [name, make, given, asked] of [
+    ['things', 'createThings', [all], [['regions'], ['any'], ['press', 1, { x: 1, y: 1 }, true], ['press', 1, { x: 1, y: 1 }, false], ['pointerAt', { x: 1, y: 1 }], ['pointerAt', null]]],
+    ['strike', 'createStrikes', [all], [['hittable', me], ['putBack', me, 1], ['putBack', me], ['strike', me, {}, () => {}]]],
+    ['work', 'createWork', [0], [['at'], ['heard', { type: 'down', pointerId: 1 }, 5, false]]],
+  ]) {
+    const theirs = (await standIn(name))[make](...given), its = (await import(`../runtime/${name}.js`))[make](...given);
+    assert.deepEqual(Object.keys(theirs).sort(), Object.keys(its).sort(), name);
+    for (const [what, ...values] of asked) assert.deepEqual(theirs[what](...values), its[what](...values), `${name}.${what}`);
+  }
+});

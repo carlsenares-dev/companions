@@ -178,7 +178,7 @@ export default {
         return;
       }
       const friend = chance(me.idle ? 0.5 : 1) && cast.filter(c => free(me, c) && Math.abs(c.y - me.y) < 60 * me.s).sort(near)[0];
-      if (friend && placeBeside(me, friend) && hooks.playWith?.(me, [friend], sleepWell)) { me.dreamsAt = clockNow(); return; }   // together from here
+      if (friend && placeBeside(me, friend) && hooks.playWith?.(me, [friend], sleepWell, { alone: true })) { me.dreamsAt = clockNow(); return; }   // together from here
     }
     await stray(g);
   },

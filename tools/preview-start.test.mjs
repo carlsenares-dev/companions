@@ -1,0 +1,61 @@
+// The preview starts, whatever became of a person's own companions: a headless Chrome with a disposable profile.
+// node --test tools/preview-start.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { launchBrowser, openTarget, serve, sleep } from '../web/test/harness.mjs';
+import { newMadeId, writeMade } from '../engine/made-file.js';
+import { encodePng, openSkin } from '../maker/skin/index.js';
+import { TEST_SKINS } from './skin/test-skins.mjs';
+
+// A move that only they have, and that can't be loaded.
+const MOVE = '/engine/abilities/playerbows.js';
+let broken = false;
+const server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:",
+  rewrite: (path, params, body) => (broken && path === MOVE ? "throw new Error('This move is broken.');" : body) });
+const browser = await launchBrowser();
+test.after(async () => { await browser.close(); server.close(); });
+
+const { design, source } = await openSkin(await encodePng(TEST_SKINS.keeper.draw())), id = newMadeId();
+const text = writeMade({ design: { ...design, id, name: 'Kim' }, source });
+
+// Opens the preview with Kim kept and on screen. before: what runs before the page's own scripts.
+async function open(before = '') {
+  const page = await openTarget(browser.cdp);
+  const evaluate = async expression => {
+    const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol === 'http:') {
+    localStorage.setItem('made.${id}', ${JSON.stringify(`1 ${text}`)});
+    localStorage.setItem('onScreen', '["clawd","${id}"]');
+    ${before}
+  }` });
+  await page.send('Page.navigate', { url: `${server.base}/preview/index.html` });
+  for (const end = Date.now() + 20000; !await evaluate('!!window.__companion').catch(() => false); await sleep(50)) {
+    if (Date.now() > end) assert.fail(`The preview didn't start:\n${page.logs.map(l => l.text).join('\n')}`);
+  }
+  const seen = await evaluate(`({ onScreen: __companion.runtime.getOptions().companions, saved: JSON.parse(localStorage.getItem('onScreen')),
+    kept: localStorage.getItem('made.${id}') !== null, menu: !!document.querySelector('.companion-settings') })`);
+  await page.close();
+  return seen;
+}
+
+test('one that was on screen is there again', { timeout: 60000 }, async () => {
+  const { onScreen, menu } = await open();
+  assert.deepEqual([onScreen, menu], [['clawd', id], true]);
+});
+
+test('one whose design can not be loaded stays away, and the page starts', { timeout: 60000 }, async () => {
+  broken = true;
+  try {
+    const { onScreen, menu, kept } = await open();
+    assert.deepEqual([onScreen, menu, kept], [['clawd'], true, true]);
+  } finally { broken = false; }
+});
+
+test('the page starts when it can not hear what is kept', { timeout: 60000 }, async () => {
+  const { onScreen, saved, menu, kept } = await open(`navigator.locks.request = async () => { throw new DOMException('No.', 'SecurityError'); };`);
+  assert.deepEqual([onScreen, menu, kept], [['clawd'], true, true]);
+  assert.ok(saved.includes(id), 'it is on screen again the next time');
+});

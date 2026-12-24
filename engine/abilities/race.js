@@ -9,7 +9,7 @@
 // to race, it looks around for a rival and does a quick warm-up sprint on its own instead.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, clamp, rand, isCurrent } from '../core.js';
+import { env, tick, wait, animate, clamp, rand, isCurrent, still } from '../core.js';
 import { cast } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -86,6 +86,7 @@ async function race([gF, gC]) {
   for (const [i, n] of [3, 2, 1].entries()) { pop(DIGITS[n], LIGHTS[i], mid, top, s); await wait(600, gF); }
   pop(DIGITS.go, LIGHTS[2], mid, top, s);
   fx.burst(mid, top + 2 * s, s, PARTY_COLORS, 10, 10, 0, 500);
+  still(gC);                                                // (picked up before it begins, there's no race; later on the crab runs it alone)
   // The race: each has its own rhythm of surging and tiring.
   const runners = [{ g: gF, me: F, pace: 1 }, { g: gC, me: C, pace: (len - head) / len }]
     .map((r, i) => ({ ...r, i, x: r.me.x, phase: rand(0, 2 * Math.PI), rate: rand(1.4, 2.6), dust: 0 }));
@@ -182,7 +183,7 @@ export default {
     // On its own it races only now and then (a race is a big thing); asked to (the preview's test
     // button), it always does.
     const me = g.me, rival = rivalOf(me), due = !me.idle || clockNow() - (me.racedAt ?? -Infinity) > AGAIN;
-    if (rival && due && trackFor([rival, me]) && hooks.playWith?.(me, [rival], race)) { me.racedAt = clockNow(); return; }   // the race takes over from here
+    if (rival && due && trackFor([rival, me]) && hooks.playWith?.(me, [rival], race, { alone: true })) { me.racedAt = clockNow(); return; }   // the race takes over from here
     await warmUp(g);
   },
 };

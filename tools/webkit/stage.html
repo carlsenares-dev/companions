@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>The live preview, checked</title>
+<style>body { margin: 0; background: #FFFFFF; } #places { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; } #places > div { overflow: hidden; }</style>
+<div id="places"></div>
+<script type="module">
+  // For tools/check-stage.mjs. What the page has running is counted, to see that a closed preview leaves nothing.
+  window.running = { timers: new Set(), listeners: 0 };
+  const { setInterval: every, clearInterval: stop } = window;
+  window.setInterval = (...args) => { const id = every(...args); running.timers.add(id); return id; };
+  window.clearInterval = id => { running.timers.delete(id); stop(id); };
+  for (const target of [window, document]) {
+    const { addEventListener: add, removeEventListener: remove } = target;
+    target.addEventListener = (...args) => { running.listeners++; add.apply(target, args); };
+    target.removeEventListener = (...args) => { running.listeners--; remove.apply(target, args); };
+  }
+  window.createStage = (await import('/maker/stage-link.js')).createStage;
+  window.designs = await (await import('/engine/designs.js')).loadDesigns(['bit', 'jellyfish', 'cactus', 'clawd', 'krampus'], { abilities: false });
+  window.ready = true;
+  // In Chrome the page runs the script itself and hands back what it returns.
+  const script = new URLSearchParams(location.search).get('run');
+  if (script) {
+    const run = new (Object.getPrototypeOf(async () => {}).constructor)(await (await fetch(script)).text());
+    const result = await run().catch(e => JSON.stringify([{ what: `the script: ${e.message}`, ok: false }]));
+    await fetch('/result', { method: 'POST', body: result });
+  }
+</script>

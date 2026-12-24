@@ -2,9 +2,11 @@
 name = "companions"
 version = "0.1.0"
 description = "Pixel desktop companions"
-license = "MIT"
+license = "AGPL-3.0-only"
+# Where the source code is: the menu's row opens this page (panel.rs), and the installer names it.
+homepage = "https://github.com/carlsenares-dev/companions"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 publish = false
 
 [lib]
@@ -13,20 +15,29 @@ crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.5", features = [] }
+# Takes the app's own texts out of the languages' tables (texts.rs).
+serde_json = "1"
 
 [dependencies]
 tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# raw_value: a made companion's design goes to the overlays exactly as it was written (made.rs).
+serde_json = { version = "1", features = ["raw_value"] }
 auto-launch = "0.6"
 tauri-plugin-single-instance = "2.5"
 # Signed updates from the GitHub releases (updater.rs). Default features: the macOS update
 # (.app.tar.gz) needs the archive support too.
 tauri-plugin-updater = "2.14"
+# The system's own window for saving a file (save_as.rs). Tauri's dialog plugin uses it too, but would let the pages
+# open such windows. The default features are for Linux.
+rfd = { version = "0.18", default-features = false }
+# Where the name of a file can be cut (save_as.rs).
+unicode-segmentation = "1.13"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "Win32_Foundation",
+  "Win32_Globalization",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
   "Win32_Security",
@@ -37,6 +48,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Ole",
   "Win32_System_Performance",
   "Win32_System_Power",
+  "Win32_System_Registry",
   "Win32_System_RemoteDesktop",
   "Win32_System_SystemServices",
   "Win32_System_SystemInformation",
@@ -63,10 +75,15 @@ block2 = "0.6"
 objc2-application-services = "0.3"
 # Thread ids, the thread's CPU time and the uptime clock (overlay/macos.rs).
 libc = "0.2"
+# What an app bundle says of itself, and which of two versions is newer (macos/installing.rs; both
+# are in the app anyway, through Tauri).
+plist = "1"
+semver = "1"
 
 [profile.release]
 codegen-units = 1
 lto = true
 opt-level = "s"
-panic = "abort"
+# Not "abort": what macOS throws could not be caught any more. A mistake of our own ends the app all the same (src/mistakes.rs).
+panic = "unwind"
 strip = true

@@ -9,6 +9,8 @@ export function hexToRgb(hex) {
   const n = parseInt(hex.slice(1, 7), 16);
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
+// How opaque a color is, of 255: all of it without those two digits.
+export const opaque = hex => (hex.length === 9 ? parseInt(hex.slice(7), 16) : 255);
 export const rgbToHex = rgb => '#' + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
 
 // A color given as hue (degrees), saturation and lightness (0..100), as CSS's hsl() has them. The
@@ -54,6 +56,16 @@ export function fromLab([L, A, B]) {
 }
 
 export const lightness = hex => toLab(hex)[0];
+
+// How far apart two colors look: 0.02 can hardly be seen, black to white is 1.
+export function apart(a, b) {
+  const p = toLab(a), q = toLab(b);
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+// How far apart two of a drawing's colors are as things (points from toLab): a lighter or darker shade of one is
+// still the same thing, so light and dark count less. Two that touch and are closer than ALIKE are one to a person.
+export const farApart = (p, q) => Math.hypot((p[0] - q[0]) * 0.3, p[1] - q[1], p[2] - q[2]);
+export const ALIKE = 0.08;
 
 // A ramp: colors from dark to light. at(L) is the ramp's color with lightness L, blended in
 // OKLab between the two stops around it. Asking for a stop's own lightness returns that stop exactly.

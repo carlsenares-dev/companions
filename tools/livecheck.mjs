@@ -2,12 +2,14 @@
 // node tools/livecheck.mjs [milliseconds=180000] [natural|exercise|contract] [ids]
 // `ids` (comma-separated) puts only those companions on screen, which is much quicker and lighter
 // than everyone; the ones the exercise (check-preview.js) uses by name always come along.
+// Every random number on the page comes from one seed, which it prints: SEED=<that> plays the same again.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { findBrowser } from '../web/test/browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budget = Number(process.argv[2] || 180000), mode = process.argv[3] || 'natural';
@@ -22,7 +24,23 @@ if (only) {
   const exercised = [...script.matchAll(/\ball(?:\.([\w$]+)|\['([\w-]+)'\])/g)].map(m => m[1] || m[2]);
   ids = everyone.filter(id => only.includes(id) || exercised.includes(id));
 }
+const seed = /^\d{1,9}$/.test(process.env.SEED ?? '') ? Number(process.env.SEED) : Math.floor(Math.random() * 1e9);
+// What goes wrong, with where in the code (Chrome's log keeps one line of each message) and for whom.
 const inject = `<script>
+{
+  let a = ${seed};   // mulberry32
+  Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const { error } = console;
+  console.error = (...list) => error.call(console, ...list.map(v => (v instanceof Error ? String(v.stack || v).replaceAll(location.origin, '').replace(/\\s*\\n\\s*/g, ' | ') : v)));
+  // Chrome's clock runs ahead whenever nothing is being fetched, also while it still reads the page's code, and
+  // the whole time could be over before anybody is there. So one request stays open until the preview is up.
+  fetch('/until-up').catch(() => {});
+  Object.defineProperty(window, '__companion', { configurable: true, set(preview) {
+    Object.defineProperty(window, '__companion', { value: preview, configurable: true, writable: true });
+    preview.runtime.on('change', change => { if (change.type === 'failed') console.error('TAKEN OFF', change.id); });
+    fetch('/up').catch(() => {});
+  } });
+}
 addEventListener('error', e => console.error('PAGE ERROR', e.message, e.filename, e.lineno));
 addEventListener('unhandledrejection', e => console.error('PAGE REJECTION', String(e.reason?.stack || e.reason)));
 localStorage.setItem('onScreen', JSON.stringify(${JSON.stringify(ids)}));
@@ -31,10 +49,15 @@ localStorage.setItem('onScreen', JSON.stringify(${JSON.stringify(ids)}));
 setInterval(() => { const ids = window.__companion?.runtime.getOptions().companions; if (ids) document.documentElement.dataset.onScreen = ids.length; }, 500);
 </script>` + (mode === 'exercise' ? '<script type="module">import { exercisePreview } from "/tools/check-preview.js"; exercisePreview();</script>' : '');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png' };
+let isUp;
+const up = new Promise(done => { isUp = done; });
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local');
     if (url.pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
+    // (Never for longer than two minutes: a page that can't start has to end too.)
+    if (url.pathname === '/until-up') { const free = () => { if (!res.headersSent) res.writeHead(204).end(); }; up.then(free); setTimeout(free, 120000).unref(); return; }
+    if (url.pathname === '/up') { isUp(); res.writeHead(204).end(); return; }
     const file = path.resolve(ROOT, '.' + decodeURIComponent(url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname));
     if (!file.startsWith(ROOT + path.sep)) throw Error('outside root');
     let body = await fs.readFile(file);
@@ -44,7 +67,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'companions-live-'));
-const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const chrome = findBrowser();
 const page = mode === 'contract' ? '/tools/check-runtime.html' : '/preview/?timer';
 // (English, whatever this computer's languages: the same page in every check.)
 const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
@@ -63,7 +86,7 @@ try {
   const failures = consoleLines.filter(l => !/HEARTBEAT|EXERCISE|CONTRACT PASS/.test(l));
   const count = Number(dom.match(/data-on-screen="(\d+)"/)?.[1] ?? 0);
   const passed = mode === 'contract' ? dom.includes('data-check="pass"') : count === ids.length;
-  console.log(`${mode}: ${budget} ms; ${mode === 'contract' ? (passed ? 'contract passed' : 'contract failed') : `${count}/${ids.length} on screen`}`);
+  console.log(`${mode}: ${budget} ms; ${mode === 'contract' ? (passed ? 'contract passed' : 'contract failed') : `${count}/${ids.length} on screen, seed ${seed}`}`);
   console.log(consoleLines.join('\n') || 'no page console output');
   console.log(failures.length ? `${failures.length} page errors` : 'no JavaScript console errors');
   if (!passed || failures.length) { process.exitCode = 1; if (mode === 'contract') console.log(dom.match(/<pre>[\s\S]*?<\/pre>/)?.[0] || dom.slice(-1000)); }

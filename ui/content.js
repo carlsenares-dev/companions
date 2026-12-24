@@ -16,6 +16,7 @@
 //   skin.<key>                 a skin every companion has           skin.rainbow: Rainbow
 //   skin.<id>.<key>            a companion's own skin               skin.santa.nikolaus: St. Nikolaus
 //   hat.<key>, clothes.<key>   an outfit                            hat.crown: Crown
+//   block.<key>                what a player skin builds with       block.linen: Linen
 //   pattern.<key>              a parachute's pattern                pattern.dots: Polka dots
 //   level.<key>                a behavior level (and still)         level.background: Background
 //   size.<step>                a companion's size next to others    size.-2: Tiny
@@ -32,10 +33,10 @@ import { OUTFITS } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
 import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
+import { GROUP_ORDER, groupOf } from './groups.js';
 
-// The order the groups are listed in (a design's "group"; others last), and companions in it.
-export const GROUP_ORDER = ['Originals', 'Critters', 'Monsters', 'Objects', 'Holidays', 'Apps', 'Mascots', 'Classics', 'Mythology'];
-export const groupOf = design => design.group || 'Others';
+// Companions in the order of their groups.
+export { GROUP_ORDER, groupOf };
 const rank = me => GROUP_ORDER.indexOf(groupOf(me.design)) + 1 || GROUP_ORDER.length + 1;
 export const inListOrder = companions => [...companions].sort((a, b) => rank(a) - rank(b));
 
@@ -60,10 +61,12 @@ export const attackName = design => styleName('attack', attackStyle(design), ATT
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
+  if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
 export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
-export const clothesName = key => tr(`clothes.${key}`, OUTFITS.body[key] ?? key);
+export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
+export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);
 export const levelName = key => tr(`level.${key}`, OWN_LEVELS[key]?.label ?? key);
 export const sizeName = step => tr(`size.${step}`, SIZES[step] ?? String(step));

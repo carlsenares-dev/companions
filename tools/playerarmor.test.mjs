@@ -1,0 +1,215 @@
+// The player skins' armor (engine/abilities/playerarmor*.js) and what they find in the kitchen
+// (playerkitchen.js): on and off, cut short at any moment, on
+// every skin, in little room, and what it does while it's worn.
+//   node --test tools/playerarmor.test.mjs             RUNS=100 before it for more random runs (20 by default)
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeStage, crooked, props, cast, ability, loadAbilities, env, hooks } from './lib/pretend-stage.mjs';
+import { testDesign } from './skin/test-design.mjs';
+import { TEST_SKINS } from './skin/test-skins.mjs';
+
+const { SETS } = await import('../engine/abilities/playerarmorsets.js');
+const { dress, undress, ownSet } = await import('../engine/abilities/playerarmor.js');
+const { expedition } = await import('../engine/abilities/playerkitchen.js');
+const { moonStep, LIVES } = await import('../engine/abilities/playerarmorlives.js');
+const { hatAbove, heightOf, drawCompanion, holdIdle } = await import('../engine/companion.js');
+const { applySettings, settingsOf } = await import('../engine/settings.js');
+const { wardrobe, wornNow } = await import('../engine/outfits.js');
+const { duel } = await import('../engine/fights.js');
+
+const skins = Object.keys(TEST_SKINS).map(testDesign);
+await loadAbilities(Object.fromEntries(skins.map(d => [d.id, d])));
+const armor = ability('playerarmor'), kitchen = ability('playerkitchen');
+const wears = me => { const { on } = wornNow(me, me.look.wear, 1).own?.state || {}; return on ? SETS.find(s => s.id === (me.over?.key ?? me.outfit.body)).pieces.filter(p => on(p.id)).map(p => p.id) : []; };
+
+// Runs script(g) of one of the skins until it's at rest again; cut(stage, me) happens once, `at` ms in.
+async function play(script, { design = skins[0], set = SETS[0], at = Infinity, cut, s = 3, skin, worn = false, ground = { x1: 20, x2: 160, rise: 40 }, x = 80, seed = at, name = set.id } = {}) {
+  const stage = makeStage({ seed, s, windows: [{ id: 'w', ...ground }] }), t0 = stage.now();
+  try {
+    const me = stage.add(design, 'w', x, { skin });
+    if (worn) me.over = { key: set.id };
+    stage.run(me, g => script(g, set));
+    let calm = 0;
+    const what = `${name} on ${design.id} cut at ${Math.round(at)}`;
+    const over = await stage.play(40000, () => {
+      const el = stage.now() - t0;
+      if (cut && el > at) { cut(stage, me); cut = null; }
+      calm = me.busy || me.held ? 0 : calm || el;
+      return calm && el > calm + 3500;                       // (time for what fell off to go)
+    });
+    assert.ok(over, `${what}: ends`);
+    if (stage.errors.length) throw stage.errors[0];
+    assert.deepEqual([...props].map(p => p.kind), [], `${what}: nothing left behind`);
+    assert.deepEqual(crooked(me), [], `${what}: stands straight`);
+    return { me, on: wears(me), ms: calm, over: me.over };
+  } finally { stage.done(); }
+}
+const drop = (stage, me) => { stage.pickUp(me); setImmediate(() => stage.letGo(me)); };
+const stop = (stage, me) => stage.run(me, async () => {});
+const gone = stage => { stage.wins.length = 0; };
+const suit = (stage, me) => applySettings(me, { outfit: { body: 'suit' } });
+
+for (const set of SETS) {
+  test(`${set.id}: goes on piece by piece and stays on, and comes off again`, async () => {
+    const on = await play(dress, { set });
+    assert.deepEqual(on.on, set.pieces.map(p => p.id));
+    assert.ok(on.ms < 18000 && on.over.until > 0);
+    const off = await play(undress, { set, worn: true });
+    assert.equal(off.over, null);
+  });
+  test(`${set.id}: cut short, it's all on or all off`, async () => {
+    const cuts = [drop, stop, gone];
+    for (let at = 300, k = 0; at < 13000; at += 1150, k++) {
+      const { on, over } = await play(dress, { set, at, cut: cuts[k % 3] });
+      assert.ok(over ? on.length === set.pieces.length : !on.length, `at ${at}: ${on}`);
+    }
+    for (const at of [500, 1500, 2100]) await play(undress, { set, worn: true, at, cut: cuts[Math.round(at / 500) % 3] });
+  });
+}
+
+test('random skins, sizes, colors and cuts', async () => {
+  const runs = Number(process.env.RUNS) || 20;
+  let r = 12345; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647, one = list => list[Math.floor(rnd() * list.length)];
+  for (let i = 0; i < runs; i++) {
+    const wide = one([20, 26, 60, 200]), x1 = one([0, 40, 298 - wide]);
+    await play(rnd() < 0.3 ? expedition : rnd() < 0.7 ? dress : undress, { design: one(skins), set: one(SETS), s: one([2, 3, 4, 5, 7]), skin: one([undefined, 'gold', 'rainbow']), worn: true, seed: i,
+      ground: { x1, x2: x1 + wide, rise: one([10, 40, 90]) }, x: x1 + 10 + rnd() * (wide - 20), ...(rnd() < 0.8 ? { at: rnd() * 13000, cut: one([drop, stop, gone]) } : {}), name: `run ${i}` });
+  }
+});
+
+test('asked twice it puts it on and takes it off; without room above it leaves it', async () => {
+  const twice = await play(async g => { await armor.idle(g); assert.ok(g.me.over); g.me.idle = false; await armor.idle(g); });
+  assert.equal(twice.over, null);
+  const low = await play(async g => { const ledge = g.me.anchor.ledge, geom = ledge.geom; g.me.anchor.ledge = { ...ledge, geom: () => ({ ...geom(), room: 20 * g.me.s }) }; await armor.idle(g); assert.ok(!g.me.over); });
+  assert.ok(!low.over);
+});
+
+test('it needs room for its helmet, a hat takes the helmet\'s place, and other clothes take it off', () => {
+  const stage = makeStage({ s: 3 }), me = stage.add(skins[0], 'floor', 60), plain = heightOf(me);
+  me.over = { key: 'moonarmor' };
+  assert.equal(heightOf(me), plain + SETS[0].high * me.s);
+  me.outfit = { body: 'none', head: 'nightcap' };
+  assert.ok(!wears(me).includes('helmet') && wears(me).includes('chest'));
+  assert.deepEqual(settingsOf(me).outfit, { body: 'none', head: 'nightcap' }, 'what it puts on itself is no setting');
+  applySettings(me, { outfit: { body: 'suit' } });
+  assert.equal(me.over, null);
+  applySettings(me, { outfit: { body: 'lionarmor' } });
+  assert.equal(wears(me).length, 5);
+  assert.equal(hatAbove(me), 8);
+  const other = { ...skins[0], clothes: undefined };
+  assert.ok(!('lionarmor' in wardrobe(other, 'body')));
+  const plainOne = stage.add(other, 'floor', 90);
+  applySettings(plainOne, { outfit: { body: 'lionarmor' } });
+  assert.equal(plainOne.outfit.body, 'none');
+  stage.done();
+});
+
+test('other clothes chosen in the middle of it: it ends there, without an error', async () => {
+  for (const [script, ms] of [[dress, 10000], [undress, 2600], [expedition, 11500]]) for (let at = 200; at < ms; at += ms / 7) {
+    const { over, me } = await play(script, { set: SETS[Math.round(at / (ms / 7)) % 3], worn: script === undress, at, cut: suit, name: `${script.name}, new clothes` });
+    assert.ok(!over && me.outfit.body === 'suit', `${script.name} at ${Math.round(at)}: ${me.outfit.body}, ${over?.key}`);
+  }
+});
+
+test('the kitchen: on a wide window, a narrow one, and cut short, it leaves nothing on or behind', async () => {
+  for (const wide of [140, 26]) {
+    const { over, ms } = await play(expedition, { ground: { x1: 20, x2: 20 + wide, rise: 40 }, x: 20 + wide / 2, name: `kitchen, ${wide} wide` });
+    assert.ok(!over && ms < 17000 && ms > (wide > 100 ? 11000 : 6000), `${wide} wide: ${ms} ms`);
+  }
+  const cuts = [drop, stop, gone];
+  for (let at = 250, k = 0; at < 14500; at += 950, k++) assert.ok(!(await play(expedition, { design: skins[k % skins.length], at, cut: cuts[k % 3], name: 'kitchen' })).over);
+});
+
+test('asked for the kitchen in its good armor, it takes that off first; by itself it leaves it on', async () => {
+  const asked = await play(async g => { g.me.idle = false; await kitchen.idle(g); }, { worn: true, name: 'kitchen, asked' });
+  assert.equal(asked.over, null);
+  const itself = await play(async g => { g.me.idle = true; await kitchen.idle(g); }, { worn: true, name: 'kitchen, by itself' });
+  assert.equal(itself.over.key, 'moonarmor');
+});
+
+test('its looks: the lion\'s one open eye, and flowers that shut at night and grow where it stood', async () => {
+  const stage = makeStage({ s: 3 }), a = stage.add(skins[0], 'floor', 60), b = stage.add(skins[1], 'floor', 150), now = stage.now();
+  const shows = (me, id) => LIVES[id].as(me, now).show;
+  a.over = { key: 'thornarmor' }; b.over = { key: 'lionarmor' };
+  assert.ok(shows(a, 'thornarmor').includes('open3') && shows(null, 'thornarmor').includes('open3'));
+  a.pose.eyes = b.pose.eyes = 'sleep';
+  assert.ok(shows(a, 'thornarmor').includes('shut1') && !shows(a, 'thornarmor').includes('open'));
+  assert.ok(shows(b, 'lionarmor').includes('watch'));
+  a.pose.eyes = b.pose.eyes = 'center';
+  let most = 0;
+  await stage.play(60000, () => { most = Math.max(most, [...props].filter(q => q.kind === 'thornflower').length); return stage.now() > now + 24000; });
+  if (stage.errors.length) throw stage.errors[0];
+  assert.equal(most, 1);
+  await stage.play(60000, () => stage.now() > now + 33000);
+  assert.ok(![...props].some(q => q.kind === 'thornflower'), 'and it folds up again');
+  stage.done();
+});
+
+test('a duel knocks it off, and the winner gets it back', async () => {
+  const stage = makeStage({ s: 3, seed: 'duel' }), a = stage.add(skins[0], 'floor', 100), b = stage.add(skins[1], 'floor', 140);
+  let least = 9;
+  a.over = { key: 'moonarmor' }; b.over = { key: 'lionarmor' };
+  await Promise.all([stage.run(a, async () => {}), stage.run(b, async () => {})]);
+  let done = false;
+  (await import('../engine/acts.js')).hooks.playWith(a, [b], async gs => { await duel(gs[0], gs[1], { hits: [3, 3] }); done = true; });
+  let after = 0;
+  await stage.play(90000, () => { if (!done) least = Math.min(least, wears(a).length + (a.over ? 0 : 9), wears(b).length + (b.over ? 0 : 9)); else after ||= stage.now(); return after && stage.now() > after + 6000; });
+  if (stage.errors.length) throw stage.errors[0];
+  assert.ok(done && least < 5, `fewest pieces on: ${least}`);
+  const both = [a, b].filter(me => me.over);
+  assert.equal(both.length, 1, 'the one that lost has lost it');
+  assert.equal(wears(both[0]).length, SETS.find(s => s.id === both[0].over.key).pieces.length);
+  stage.done();
+});
+
+test('the moon on the helmet is the real one', () => {
+  const on = (...day) => moonStep(Date.UTC(...day));
+  assert.equal(on(2026, 0, 3, 10), 4);        // a full moon
+  assert.equal(on(2026, 7, 12, 18), 0);       // an eclipse of the sun
+  assert.equal(on(2025, 8, 7, 18), 4);        // an eclipse of the moon
+  assert.equal(on(2024, 3, 8, 18), 0);        // an eclipse of the sun
+  assert.equal(on(2026, 0, 10, 16), 6);       // its last quarter
+});
+
+test('every skin has one of its own, always the same', () => {
+  for (const d of skins) assert.equal(ownSet(d), ownSet({ ...d }));
+  console.log(skins.map(d => `${d.id}: ${ownSet(d).id}`).join(', '));
+});
+
+test('other armor chosen in the middle of a duel: that one loses its pieces from then on', async () => {
+  const stage = makeStage({ s: 3, seed: 'duel, changed' }), a = stage.add(skins[0], 'floor', 100), b = stage.add(skins[1], 'floor', 140);
+  a.over = { key: 'moonarmor' }; b.over = { key: 'moonarmor' };
+  await Promise.all([stage.run(a, async () => {}), stage.run(b, async () => {})]);
+  let done = false, changed = null, after = 0;
+  hooks.playWith(a, [b], async gs => { await duel(gs[0], gs[1], { hits: [4, 4] }); done = true; });
+  await stage.play(90000, () => {
+    const hurt = [a, b].find(me => !done && me.over && wears(me).length < SETS.find(q => q.id === 'moonarmor').pieces.length);
+    if (hurt && !changed) { changed = hurt; hurt.over = { key: 'thornarmor' }; }
+    if (done) after ||= stage.now();
+    return after && stage.now() > after + 6000;
+  });
+  if (stage.errors.length) throw stage.errors[0];
+  assert.ok(done && changed, 'it was hit, and changed its armor');
+  stage.done();
+});
+
+test('with everything at rest nothing grows where it stands', async () => {
+  const stage = makeStage({ s: 3, seed: 'still' }), me = stage.add(skins[0], 'floor', 100);
+  me.over = { key: 'thornarmor' };
+  const flowers = async () => { let seen = false; await stage.play(70000, () => { seen ||= [...props].some(p => p.kind === 'thornflower'); return false; }); return seen; };
+  holdIdle(true);
+  try { assert.equal(await flowers(), false); } finally { holdIdle(false); }
+  assert.equal(await flowers(), true, 'otherwise they do');
+  stage.done();
+});
+
+test('saved clothes that are no name of any are none', () => {
+  const me = makeStage({ s: 3 }).add(skins[0], 'floor', 100), body = { toString: null };
+  for (const what of [['moonarmor'], body, 7, 'constructor', null]) {
+    applySettings(me, { outfit: { body: what, head: what } });
+    assert.deepEqual(me.outfit, { body: 'none', head: 'none' });
+  }
+  applySettings(me, { outfit: { body: 'moonarmor' } });
+  assert.equal(me.outfit.body, 'moonarmor');
+});

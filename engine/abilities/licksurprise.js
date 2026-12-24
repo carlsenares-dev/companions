@@ -21,7 +21,7 @@ import * as fx from '../particles.js';
 import { boo, giggle, behind, jumpScare } from './spook.js';
 import { openMouth, mouthAt, tongueProp } from './longtongue.js';
 import { shiver } from './scared.js';
-import { free, sameSurface, asOne } from './company.js';
+import { free, sameSurface } from './company.js';
 
 const AGAIN = 2 * 60000;         // on its own, a friend at most once in this long (ms), at normal activity
 const NEAR = 150;                // how far it goes for a friend, its pixels
@@ -104,7 +104,7 @@ export default {
     if (!me.anchor) return;
     const friend = due && !g.together && chance(me.idle ? 0.7 : 1) && cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
-    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], asOne(([gK, gF]) => lickAndBoo(gK, gF)))) { me.lickedAt = clockNow(); return; }
+    if (friend && behind(me, friend) && hooks.playWith?.(me, [friend], ([gK, gF]) => lickAndBoo(gK, gF))) { me.lickedAt = clockNow(); return; }
     await tryOut(g);
   },
 };

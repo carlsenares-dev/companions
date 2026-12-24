@@ -16,7 +16,7 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free, asOne } from './company.js';
+import { free } from './company.js';
 import { comeBeside } from './gatherflowers.js';
 import { arc } from './pebble.js';
 import { EMPTY } from './weapons.js';
@@ -134,7 +134,7 @@ export default {
     const me = g.me, now = clockNow();
     if (!me.evil && (!me.idle || now > (me.helpAt || 0))) {   // (asked to, a Show me: always)
       const santa = cast.find(o => o.design.id === 'santa' && !o.evil && free(me, o));
-      if (santa && hooks.playWith?.(me, [santa], asOne(([gE, gS]) => fillSack(gE, gS)))) { me.helpAt = now + AGAIN; return; }
+      if (santa && hooks.playWith?.(me, [santa], ([gE, gS]) => fillSack(gE, gS))) { me.helpAt = now + AGAIN; return; }
     }
     await lookOut(g);
   },

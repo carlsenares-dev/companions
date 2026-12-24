@@ -152,6 +152,29 @@ await part('app settings', async () => {
   await size(1040);
 });
 
+// The page "Make your own" through the host, the same as a click on it in the list.
+await part('Make your own', async () => {
+  const { createMade } = await import('/maker/companions.js'), { createKept } = await import('/preview/kept.js');
+  const made = createMade({ runtime, host: createKept({ setOnScreen: runtime.setOnScreen }) });
+  const now = () => `${name()}; ${focusOn('makeentry')?.getAttribute('aria-current')}; ${all('.answer').length} answers; ${one('.companion-settings').dataset.pane}`;
+  await openAgain({ made });
+  await openPage('tux');
+  await press(focusOn('makeentry'), () => name() === 'Make your own');
+  const clicked = now();
+  await panel.takeFiles([new File(['words'], 'words.txt')]);
+  await frames();
+  const answers = all('.answer').length;
+  await openPage('tux');
+  panel.openMake();
+  await frames();
+  check('a host opens it as a click in the list does, without what came of earlier files', `${now()} (clicked: ${clicked}; ${answers} before)`, answers === 1 && now() === clicked && clicked === 'Make your own; page; 0 answers; page');
+  await openAgain();
+  await openPage('tux');
+  panel.openMake();
+  await frames();
+  check('without made companions nothing happens', name(), name() === 'Tux' && !focusOn('makeentry') && !one('.make'));
+});
+
 // The search finds a companion by what it is, after those found by name.
 await part('search', async () => {
   for (const [text, id] of [['penguin', 'tux'], ['owl', 'duo'], ['linux peng', 'tux']]) {
@@ -188,14 +211,19 @@ await part('empty list', async () => {
   await onScreen(['bit', 'clawd']);
 });
 await part('More', async () => {
-  const wrong = [], cut = { yes: 0, no: 0 };
+  const wrong = [], cut = { yes: 0, no: 0 }, { design } = runtime.inspect.all.bit, { about } = design;
   for (const id of Object.keys(runtime.inspect.all)) {
     await openPage(id);
     const text = one('.about'), more = text.nextElementSibling, isCut = text.scrollHeight > text.clientHeight + 1;
     cut[isCut ? 'yes' : 'no']++;
     if (shown(more) !== isCut) wrong.push(id);
   }
-  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without`, !wrong.length && cut.yes && cut.no);
+  // (Beside scroll bars that take room every one of them can be cut off. This one never is.)
+  design.about = 'A block.';
+  await openPage('bit');
+  const isWhole = one('.about').textContent === 'A block.' && !shown(one('.about').nextElementSibling);
+  design.about = about;
+  check('More is there exactly where a description is cut off', wrong.join(', ') || `${cut.yes} with it, ${cut.no} without, a short one ${isWhole ? 'without' : 'with it'}`, !wrong.length && cut.yes && isWhole);
 });
 await part('partners', async () => {
   const opener = 'show:fight.duel:fight.duel', open = () => press(focusOn(opener), () => one('.pop') !== null);

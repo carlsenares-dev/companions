@@ -87,7 +87,7 @@ export async function ring(g) {
   } finally {
     me.moving = false;
     const q = base?.geom();
-    if (q) { me.x = x0 + drift; me.anchor = { ...me.anchor, dx: me.x - q.x1 }; }
+    if (q) { me.x = x0 + drift; if (me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 }; }
   }
   // It slaps its top, and it's quiet again.
   p.armR = 'up'; await wait(160, g);

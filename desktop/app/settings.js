@@ -12,12 +12,34 @@
 // it is given, which a companion's offer opens the window at), start with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; and Licenses, a
 // row that shows LICENSES.txt.
+//
+// A person's own companions are made and changed here (maker/companions.js) and kept by the app
+// (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
+// what the app says, so nothing this page's runtime does on its own is ever sent as a person's choice.
+// One can be colored here too (ui/drawing.js, with the editor in maker/editor/). Drawings somebody still works on are
+// kept beside the companions (maker/drafts.js); no overlay ever hears of those.
+import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
+import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
+import { isMadeId } from '../engine/made-file.js';
+import { keeps } from '../engine/lost.js';
+import { createMade } from '../maker/companions.js';
+import { createDrafts } from '../maker/drafts.js';
+import { copyOf } from '../maker/copy.js';
+import { createEditor } from '../maker/editor/editor.js';
+import { canCopy } from '../maker/editor/from-companion.js';
+import { build } from '../maker/plans/free.js';
+import { checkDesign } from '../maker/stage-check.js';
 import { languages } from './languages.js';
+import { createDrawingMenu } from '../ui/drawing.js';
 import { mountSettings } from '../ui/panel.js';
 import { h, labeledSwitch, hint } from '../ui/dom.js';
+import { weatherSection } from '../ui/weather-card.js';
 import { t } from '../ui/strings.js';
+import { byHand } from './by-hand.js';
+import { createClosing } from './closing.js';
+import { createMadeHost, followScreen } from './made-host.js';
 import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 
@@ -25,12 +47,14 @@ const { invoke, Channel } = window.__TAURI__.core;
 
 // Changes can come while the page is still starting: they wait, in order.
 let onEvent = null;
-const early = [];
+const waiting = [];
 const events = new Channel();
-events.onmessage = event => (onEvent ? onEvent(event) : early.push(event));
+events.onmessage = event => (onEvent ? onEvent(event) : waiting.push(event));
 const config = await invoke('settings_attach', { events });
 const debug = config.debug ? entry => invoke('debug_log', { entry }).catch(() => {}) : null;
-const report = error => (debug ? debug({ kind: 'error', message: String(error?.stack || error) }) : console.error(error));
+// (What the app refuses about a companion is { code, message }.)
+const inWords = error => String(error?.stack || (error?.code ? `${error.code}: ${error.message}` : error));
+const report = error => (debug ? debug({ kind: 'error', message: inWords(error) }) : console.error(error));
 addEventListener('error', e => report(e.error || e.message));
 addEventListener('unhandledrejection', e => report(e.reason));
 
@@ -53,6 +77,7 @@ const runtime = await createRuntime({
   designs,
   storage: store.storage,
   languages,
+  weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
   options: { companions: config.cast, ...store.saved() },
 });
 store.bind(runtime);
@@ -68,6 +93,60 @@ const clickOpens = {
 // answers whether it played, and if not why ({ played, reason }), which the menu says.
 const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key) })
   .catch(e => { report(e); return false; });
+
+// ---------- a person's own companions, and who is on screen ----------
+const follow = followScreen(runtime, config.cast);
+const host = createMadeHost({ made: config.made, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
+const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
+const drawing = createDrafts({ host, made: making });
+const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
+  addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
+  takeIn: (text, how) => closing.track(how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  deleted: () => drawing.deleted(),
+  restoreDeleted: row => closing.track(row.name ?? t('made.myDrawing'), drawing.restoreDeleted(row)) };
+const names = new Map();                   // id -> its name, also of one that was deleted
+function nameOf(id) {
+  const name = runtime.inspect.all[id]?.design.name;
+  if (name) names.set(id, name);
+  return names.get(id) ?? t('made.mySkin');
+}
+for (const what of ['change', 'useFile', 'setOnScreen']) made[what] = (id, ...how) => closing.track(nameOf(id), making[what](id, ...how));
+// (A companion's draft goes and comes back with it.)
+for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.track(nameOf(id), drawing[what](id, ...how));
+// What isn't kept yet of a drawing is asked for when the window closes (settled, below): not here, or one refused
+// save would be said twice.
+const drafts = { ...drawing };
+for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how));
+const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
+
+await making.ready;
+follow();                                  // everyone, now that all of them are known
+
+// The menu's switch for one of the app's own companions (a person's own go through `made`). It shows the choice
+// at once. When the app didn't do it, it shows the app's list again.
+const putOnScreen = (id, on) => closing.track(nameOf(id), (async () => {
+  runtime.setOnScreen(id, on);
+  try {
+    await host.setOnScreen(id, on);
+    say('list', null);
+    return { id };
+  } catch (error) {
+    report(error);
+    const unsaved = error?.code === 'list-not-saved';
+    if (unsaved) say('list', { text: () => t('listNotSaved') }); else follow();
+    return { refused: { text: t(unsaved ? 'listNotSaved' : 'made.no.failed') } };
+  }
+})());
+
+// ---------- what the window has to say ----------
+const notices = new Map();                 // what it's about -> { text(), stays: until it's over, not until it's closed }
+if (config.savesSettings === false) notices.set('saving', { text: () => t('notSaving') });
+const pausedNotice = on => (on ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
+if (config.paused) notices.set('paused', pausedNotice(true));
+function say(about, notice) {
+  if (notice) notices.set(about, notice); else if (!notices.delete(about)) return;
+  panel.refresh();
+}
 
 // ---------- where companions go ----------
 // Saved like every setting (store.js); the app turns them into the rules its finder follows, at
@@ -88,6 +167,7 @@ const placeRow = which => {
 // it has none.
 const ICON_SIZE = 18; // CSS pixels (settings.css .appicon)
 const icons = new Map(); // app key -> canvas
+keeps(() => icons.clear());
 function appIcon(app, name) {
   const key = appKey(app);
   if (icons.has(key)) return icons.get(key);
@@ -192,27 +272,44 @@ const licensesRow = () => h('div', { class: 'licenses-row' }, hint(t('licensesHi
 const sections = [
   ...(config.places ? [{ key: 'places', icon: 'places', title: () => t('placesTitle'), build: places }] : []),
   { key: 'system', icon: 'system', title: () => t('systemTitle'), build: () => [startRow(), fullScreenRow()] },
+  ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
   { key: 'licenses', icon: 'rows', title: () => t('licenses'), build: licensesRow },
 ];
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, switches: [clickOpens], appSections: sections,
-  themeRoot: document.documentElement });
-// The companion that was clicked to open this window.
-if (config.show) panel.choose(config.show);
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, switches: [clickOpens], appSections: sections,
+  openSource: () => { invoke('open_source').catch(report); },
+  made, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy } }, dropOn: everywhere, themeRoot: document.documentElement,
+  notices: () => [...notices].map(([about, { text, stays }]) => ({ text: text(), close: stays ? null : () => notices.delete(about) })) });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel };
+if (debug) window.__companions = { runtime, store, config, panel, made, drafts };
 
 // The access row draws its own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') access?.retext(); });
 
-// Who is on screen: the menu's choices go to the app, and the app's list comes back.
-let following = false;
-runtime.on('change', change => {
-  if (change.type !== 'onScreen' || following) return;
-  inOrder('onScreen:' + change.id, () => invoke('set_on_screen', { id: change.id, on: change.on }));
-});
-function follow(companions) {
-  following = true;
-  try { runtime.setOptions({ companions }); } finally { following = false; }
+// The window is about to close (closing.js): everything changed here reaches the app first. Drawings are sent right
+// away, also what the app has refused before.
+const closing = createClosing({ menu: panel,
+  sendNow: () => { drawing.flush(); },
+  async settled() {
+    const [unsent, notKept] = await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), ...queues.values()]);
+    return [...(unsent.length ? [t('closing.setting')] : []), ...notKept.map(({ id, text }) => `${draftName(id)}: ${text ?? t('closing.notYet')}`)];
+  },
+  answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
+  say: words => say('closing', words && { text: () => words }), text: t });
+
+// A window that is hidden may be gone soon.
+document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });
+
+// Those that stopped on their overlay before this window was open.
+for (const { id, last } of config.failed ?? []) panel.stopped(id, { last });
+const early = handOver();
+if (early.length) panel.takeFiles(early);
+// The companion that was clicked to open this window.
+if (config.show) panel.choose(config.show);
+
+// A click on a companion: its page. One of a person's own may still be on its way here.
+async function showOne(id) {
+  if (isMadeId(id)) await kept.settled(id);
+  panel.choose(id);
 }
 
 // A click on a companion's offer opened this window: App settings at that part, pointed out.
@@ -228,14 +325,19 @@ onEvent = event => {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (event.type === 'cast') follow(event.companions);
+    } else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
+    else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
+    else if (event.type === 'paused') say('paused', pausedNotice(event.on));
+    else if (event.type === 'closing') closing.close(event.ticket).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; panel.refresh(); }
-    else if (event.type === 'show') panel.choose(event.id);
+    else if (event.type === 'show') showOne(event.id);
     else if (event.type === 'reveal') reveal(event.part);
     // Tests only (src-tauri/src/test_commands.rs): what a companion's Show me button does.
     else if (event.type === 'tryShowMe') showMe(event.id, event.key).then(answer => debug?.({ kind: 'settings_shown', id: event.id, key: event.key, ...answer }));
+    // The same: what a person does in this window.
+    else if (event.type === 'byHand' && debug) byHand(event, debug);
   } catch (e) { report(e); }
 };
-for (const event of early.splice(0)) onEvent(event);
+for (const event of waiting.splice(0)) onEvent(event);
 if (config.reveal) reveal(config.reveal);
 debug?.({ kind: 'started', companions: config.cast, designs: Object.keys(designs).length });
