@@ -63,8 +63,11 @@ import { eyePlaces, figureOf, withEyes } from './standing.js';
 // (Of a block all of this goes for the drawing there is of it: block.js.)
 const isBlock = design => asDrawing(design) !== design;
 
-export function layPlays(design, plays, { each = {}, ...shared } = {}) {
-  if (isBlock(design)) { const { design: next, left } = layPlays(asDrawing(design), plays, { each, ...shared }); return { design: asBlock(design, next), left }; }
+export const layPlays = (design, plays, options) => wholeOf(laying(design, plays, options));
+export function wholeOf(pieces) { for (;;) { const { done, value } = pieces.next(); if (done) return value; } }
+// The same in pieces, one for each animation: for who has no time for all of it at once (many large pictures take tens of milliseconds).
+export function* laying(design, plays, { each = {}, ...shared } = {}) {
+  if (isBlock(design)) { const { design: next, left } = yield* laying(asDrawing(design), plays, { each, ...shared }); return { design: asBlock(design, next), left }; }
   const base = withoutPlays(design), left = [];
   if (!plays.length) return { design: base, left };
   const own = known(base), forAll = inLetters(own, shared), pictures = [], restsIn = ({ id }) => (Object.hasOwn(each, id) && each[id].notIn?.length ? { notIn: each[id].notIn } : null);
@@ -72,6 +75,7 @@ export function layPlays(design, plays, { each = {}, ...shared } = {}) {
   for (const play of plays) {
     const { next, why, how } = layIn(now, play, Object.hasOwn(each, play.id) ? inLetters(own, each[play.id]) : forAll);
     if (why) left.push({ id: play.id, why }); else { now = next; pictures.push(...how); }
+    yield;
   }
   if (pictures.length) laid.set(now.body, { own, pictures });
   // (Said last: the check knows no such field, since no file has it.)

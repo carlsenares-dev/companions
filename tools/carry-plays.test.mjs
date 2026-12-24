@@ -16,7 +16,8 @@ import { openCarry } from '../maker/carry-plays.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { foundAgain } from '../maker/guess.js';
 import { build } from '../maker/plans/free.js';
-import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
+import { restingOn } from '../maker/plans/plays.js';
+import { KINDS, PAINT_LETTERS, addSkin, changeColor, cleanSource, keepPlay, lettersUsed, paint, pickedOf, playToOpen, resize, setKind, setPart, setSide, viewOf } from '../maker/source.js';
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
 import * as outside from './lib/carry-outside.mjs';
 import { animated, flat, given, heaviest, lettersOf, playId } from './lib/made-plays.mjs';
@@ -743,6 +744,18 @@ test('an animation that plays never rests because of what goes into it: then it 
     for (const { id, pictures, left: out } of answer.plays ?? []) if (!pictures.length) { assert.deepEqual(answer.source.plays.find(one => one.id === id).pictures, after.plays.find(one => one.id === id).pictures); if (out.some(({ why }) => why === 'size')) stay++; }
   }
   assert.ok(stay > 0);
+});
+test('which animations rest is asked in pieces, and the answer is that of the build', () => {
+  const { source: full } = heaviest(), flying = outside.begun(outside.person('one that floats'), { way: 'breathe', as: 'fly', view: 'side', n: 1 }).source, taller = strokesOn(flying, 'front').horn;
+  for (const [about, source, rest] of [['as much as there can be', full, false], ['it flies in a drawing that is taller by now', taller, true]]) {
+    // (A copy, so nothing is known of it yet.)
+    const its = structuredClone(source), { plays, ...others } = its, all = restingOn(made(others).design, its);
+    let n = 0, one;
+    while (!(one = all.next()).done) n++;
+    assert.equal(n, pickedOf(its).length, about);
+    assert.deepEqual(one.value, made(structuredClone(source)).plays, about);
+    assert.equal(one.value.length > 0, rest, about);
+  }
 });
 test('a ball in the companion\'s color, or it lying on its side, gets nothing', () => {
   const shapes = new Map(everybody()), ball = (hand, i, large) => {

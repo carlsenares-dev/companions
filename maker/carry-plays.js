@@ -64,6 +64,7 @@ import { LARGEST, PAINT_LETTERS, PARTS, isObject } from '../engine/made-source.j
 import { LIMBS } from '../engine/own-file.js';
 import { whichSquares } from '../engine/play-paint.js';
 import { standingFigure } from '../engine/standing.js';
+import { restingOn } from './plans/plays.js';
 import { followsNow, keepPlay, playToOpen, resize, viewOf } from './source.js';
 
 const EMPTY = '.', HALF = 0.5, NEAR = 3;                       // (NEAR: how far somebody can have moved a thing in a picture, for it to be that one)
@@ -179,11 +180,9 @@ function* carried(was, found, after, build) {
     if (one.pictures.length || one.left.length) answers.push(one);
   }
   // (Larger pictures take more room. One that played and would rest for that stays as it was, and when another one would, the last of those that got larger.)
-  const into = answers.filter(one => one.pictures.length), restsIn = its => (build(its, { name: 'Unnamed' }).plays ?? []).map(({ id }) => id), rested = into.length ? restsIn(after) : [];
-  yield;
+  const into = answers.filter(one => one.pictures.length), rested = into.length ? yield* restsIn(after, build) : [];
   while (into.length) {
-    const rests = restsIn(source).filter(id => !rested.includes(id));
-    yield;
+    const rests = (yield* restsIn(source, build)).filter(id => !rested.includes(id));
     if (!rests.length) break;
     const [one] = into.splice(into.findLastIndex(({ id }) => rests.includes(id)), 1);
     source = keepPlay(source, { play: plays.find(({ id }) => id === one.id), colors: after.colors, follows: after.follows }).source;
@@ -192,6 +191,12 @@ function* carried(was, found, after, build) {
     one.pictures = [];
   }
   return count ? { source, plays: answers, squares: count } : { none: left.size ? 'nowhere' : 'same' };
+}
+// Which of its animations can't play: their ids. (Laid in as the build step does it, only one by one: all of them at once can take too long.)
+function* restsIn(source, build) {
+  const { plays, ...rest } = source, { design } = build(rest, { name: 'Unnamed' });
+  yield;
+  return (yield* restingOn(design, source)).map(({ id }) => id);
 }
 // Whether a view was made by the build step.
 const isMade = (source, view) => viewOf(source, view) === null && !source.faces;
