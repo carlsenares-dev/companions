@@ -305,7 +305,8 @@
       "throatballoon",
       "flysnack",
       "wrongsnack"
-    ]
+    ],
+    "weather": ["weatherfrog"]
   },
   "skins": {
     "black": {

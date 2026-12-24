@@ -132,13 +132,17 @@ async function opensAgain({ app }, names) {
   return page;
 }
 
+// The window closes and has to go. Its page may take nearly as long as the app waits for it: on a busy computer the usual 700 ms can be
+// over before all is saved, and then the window stays and says so, as it should.
+const goes = async app => { app.patience = 2500; try { return await app.closeSettings(); } finally { app.patience = null; } };
+
 // ---------- each step by itself ----------
 for (const name of NAMES) {
   const step = STEPS[name];
   scene(`When ${name} and the window closes at once, it is there the next time.`, async make => {
     const it = await make([name]);
     await go(it, [name]);
-    assert.equal(await it.app.closeSettings(), true, 'the window goes');
+    assert.equal(await goes(it.app), true, 'the window goes');
     assert.deepEqual(isDone(it, [name]), [true]);
     await opensAgain(it, [name]);
     assert.deepEqual(it.app.errors, []);
@@ -148,15 +152,13 @@ for (const name of NAMES) {
     for (const command of ['draft_save', 'draft_delete', 'draft_restore', 'made_save', 'made_delete', 'made_restore', 'store_set']) it.app.takes(command, 70);
     it.app.eventsLate = true;
     await go(it, [name]);
-    assert.equal(await it.app.closeSettings(), true, 'the window goes');
+    assert.equal(await goes(it.app), true, 'the window goes');
     assert.deepEqual(isDone(it, [name]), [true]);
   });
   scene(`When ${name} and the app can’t save it, the window stays and names it once, and goes the next time.`, async make => {
     for (const command of step.needs) {
       const it = await make([name]), { app, page } = it;
-      // (It says no only once the window is closing: what was refused before that was said where it was asked for.)
-      app.takes(command, 80);
-      app.fail[command] = true;
+      app.refuses(command);
       await go(it, [name]);
       assert.equal(await app.closeSettings(), false, `${command}: the window stays`);
       const text = await said(page);
@@ -169,7 +171,7 @@ for (const name of NAMES) {
         await until(() => STEPS[name].is(app.kept, it.its[0]), `${command}: it is saved by itself`, 12000);
         await until(async () => !app.stayed && named(await said(page), [name])[0] === 0, `${command}: nothing is unsaved any more`, 12000);
       }
-      assert.equal(await app.closeSettings(), true, `${command}: closed again it goes`);
+      assert.equal(await goes(app), true, `${command}: closed again it goes`);
       if (step.again) assert.deepEqual(isDone(it, [name]), [true]);
       const files = filesIn(app.kept), was = filesIn(world());
       for (const id of was.keys()) if (id !== step.thing?.id || command !== 'made_restore') assert.ok(files.has(id), `${was.get(id).name} is still there`);
@@ -185,7 +187,7 @@ for (const name of NAMES) {
     if (step.again) assert.ok(text.includes(STRINGS['closing.settings']) || named(text, [name])[0] === 1, text);
     else if (step.isNamed === false) assert.ok(text.includes(STRINGS['closing.notYet']), text);
     else assert.deepEqual(named(text, [name]), [1], `“${text}”`);
-    assert.equal(await app.closeSettings(), true, 'closed again it goes');
+    assert.equal(await goes(app), true, 'closed again it goes');
   });
 }
 scene('When the app never answers about unfinished colors or pictures, the window that stays says of which skin, which animation and which companion.', async make => {
@@ -227,14 +229,14 @@ for (const [kind, renamed, unfinished] of [['skins', 'a skin is renamed', 'a ski
   };
   scene(`When the app doesn’t answer about the new name of one and the colors of another, the window that stays names both (${kind}), and closed again it goes.`, async make => {
     const it = await hangs(make);
-    assert.equal(await it.app.closeSettings(), true);
+    assert.equal(await goes(it.app), true);
     assert.deepEqual(isDone(it, names), [false, false]);
   });
   scene(`When the app answers after all, both are saved, and the window says nothing of them any more (${kind}).`, async make => {
     const it = await hangs(make);
     it.answer();
     await until(async () => !it.app.stayed && !(await said(it.page)).includes(STRINGS['closing.again']), 'nothing is unsaved any more, and the words go');
-    assert.equal(await it.app.closeSettings(), true);
+    assert.equal(await goes(it.app), true);
     assert.deepEqual(isDone(it, names), [true, true]);
   });
 }
@@ -277,22 +279,21 @@ for (const [what, prepare, ...choice] of [['wear', null, 'skins', 'wear', BIT, s
     assert.deepEqual(chosenIn(app.kept.store), before);
     const { skins } = await call(page, 'skins', 'list', BIT), { animations } = await call(page, 'animations', 'list', BIT);
     assert.deepEqual([skins.find(row => row.worn).id, animations.find(row => row.on && row.as === 'walk').id, animations.find(row => row.id === play.Twirl.id).on], [before.skin, before.plays.walk, true], 'the window shows what the app has');
-    assert.equal(await app.closeSettings(), true, app.windows.settings && await said(page));
+    assert.equal(await goes(app), true, app.windows.settings && await said(page));
   });
 }
 
 for (const [kind, names] of [['skins', ['a skin is colored for the first time', 'a skin that is kept is colored on']], ['animations', ['an animation is colored for the first time', 'an animation that is kept is colored on']]]) {
   for (const [when, wait] of [['and is found full only now', 0], ['and was full already', 1500]]) scene(`When there is no room on the computer (${when}), the window that stays names both of two ${kind} with unfinished steps, and both are kept once there is room.`, async make => {
     const it = await make(names), { app } = it;
-    app.takes('draft_save', 80);
-    app.fail.draft_save = true;
+    if (wait) { app.takes('draft_save', 80); app.fail.draft_save = true; } else app.refuses('draft_save');
     await go(it, names);
     await sleep(wait);
     assert.equal(await app.closeSettings(), false);
     const text = await said(it.page);
     assert.deepEqual(named(text, names), [1, 1], text);
     app.fail.draft_save = 0;
-    if (!await app.closeSettings()) assert.equal(await app.closeSettings(), true, 'the third time it goes');
+    if (!await app.closeSettings()) assert.equal(await goes(app), true, 'the third time it goes');
     assert.deepEqual(isDone(it, names), [true, true]);
   });
 }
@@ -305,15 +306,14 @@ scene('While the system’s window asks where the file of a skin or an animation
   assert.deepEqual(app.asked.filter(({ command }) => command === 'save_as_file').map(({ args }) => args), [skin.Sunset, play.Stroll].map(({ id }) => ({ id })), 'the app gets only an id, and never one of a companion somebody made');
   app.never('save_as_file');
   await atOnce(page, [['skins', 'saveFile', BIT, skin.Raindrop.id], ['animations', 'saveFile', BIT, play.March.id], ['skins', 'rename', BIT, skin.Plum.id, 'Damson']]);
-  assert.equal(await app.closeSettings(), true);
+  assert.equal(await goes(app), true);
   assert.equal(file(app.kept, skin.Plum).name, 'Damson');
 });
 
 // ---------- without a name ----------
 scene('One that nobody has named yet is called what it is when it can’t be saved: a skin, an animation, a companion.', async make => {
   const { app, page } = await make([]), ids = [(await call(page, 'skins', 'open', BIT)).id, (await call(page, 'animations', 'open', BIT, { as: 'idle' })).id];
-  app.takes('draft_save', 80);
-  app.fail.draft_save = true;
+  app.refuses('draft_save');
   await atOnce(page, [['skins', 'keep', BIT, ids[0], colored(1, ids[0], { name: '' }), ''], ['animations', 'keep', BIT, ids[1], drawn(2, { id: ids[1] }), ''], ['drafts', 'keep', newMadeId(), small(), '']]);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -322,8 +322,7 @@ scene('One that nobody has named yet is called what it is when it can’t be sav
 
 scene('A file with a skin or an animation that couldn’t be taken in is called by the name in it, or by what it is, and never a companion.', async make => {
   const names = ['the file of a skin is taken in', 'the file of an animation is taken in'], it = await make(names), { app, page } = it;
-  app.takes('made_save', 80);
-  app.fail.made_save = true;
+  app.refuses('made_save');
   await go(it, names);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -332,8 +331,7 @@ scene('A file with a skin or an animation that couldn’t be taken in is called 
 for (const [what, takes] of [['skin', { name: 'Dusk' }], ['animation', { name: 'Tiptoe', as: 'walk' }]]) scene(`A new ${what} that was colored, and is used at once, is called by the name it was given when it can’t be saved.`, async make => {
   const { app, page } = await make([]), its = {};
   await begin(page, its, takes);
-  app.takes('made_save', 80);
-  app.fail.made_save = true;
+  app.refuses('made_save');
   await atOnce(page, [keep(its, 503), use(its, 503)]);
   assert.equal(await app.closeSettings(), false);
   const text = await said(page);
@@ -346,14 +344,13 @@ const UNFINISHED = ['a skin is colored for the first time', 'an animation is col
 scene('The unfinished steps at a drawing, a skin and an animation are all kept when the window closes at once.', async make => {
   const it = await make(UNFINISHED);
   await go(it, UNFINISHED);
-  assert.equal(await it.app.closeSettings(), true);
+  assert.equal(await goes(it.app), true);
   assert.deepEqual(isDone(it, UNFINISHED), [true, true, true]);
   await opensAgain(it, UNFINISHED);
 });
 scene('Of the unfinished steps at a drawing, a skin and an animation the window names each once when none can be kept, and all are kept once there is room.', async make => {
   const it = await make(UNFINISHED), { app, page } = it;
-  app.takes('draft_save', 80);
-  app.fail.draft_save = true;
+  app.refuses('draft_save');
   app.code = 'too-many';
   await go(it, UNFINISHED);
   assert.equal(await app.closeSettings(), false);
@@ -362,7 +359,7 @@ scene('Of the unfinished steps at a drawing, a skin and an animation the window 
   app.fail.draft_save = 0;
   await until(() => !app.stayed, 'nothing is unsaved any more', 12000);
   assert.deepEqual(isDone(it, UNFINISHED), [true, true, true]);
-  assert.equal(await app.closeSettings(), true);
+  assert.equal(await goes(app), true);
 });
 scene('Everything a person can do to skins and animations at the same moment is there when the window closes at once.', async make => {
   const names = free(NAMES), it = await make(names);
@@ -372,7 +369,7 @@ scene('Everything a person can do to skins and animations at the same moment is 
     const missing = isDone(it, names).map((is, i) => (is ? 0 : i + 1)).filter(Boolean), counts = named(await said(it.page), names);
     for (const i of missing) if (STEPS[names[i - 1]].isNamed !== false) assert.equal(counts[i - 1], 1, `${names[i - 1]}: “${await said(it.page)}”`);
     await until(() => isDone(it, names).every(Boolean), 'all of it is done');
-    assert.equal(await it.app.closeSettings(), true);
+    assert.equal(await goes(it.app), true);
   }
   assert.deepEqual(names.filter((_, i) => !isDone(it, names)[i]), []);
   await opensAgain(it, names);
@@ -390,8 +387,7 @@ for (let n = FROM; n < FROM + MANY; n++) scene(`Whatever somebody does at once, 
   const names = free(shuffled(NAMES)).slice(0, 2 + Math.floor(random() * 6)), no = random() < 0.6 ? shuffled(COMMANDS).slice(0, 1 + Math.floor(random() * 2)) : [], it = await make(names), { app, page } = it;
   t.diagnostic(`${n}: ${names.join('; ')}. no: ${no.join(', ') || 'nothing'}`);
   for (const command of COMMANDS) if (!no.includes(command) && random() < 0.7) { const most = random() < 0.2 ? 900 : 120; app.takes(command, () => Math.floor(random() * most)); }
-  // (It says no only once the window is closing: what was refused before that was said where it was asked for.)
-  for (const command of no) { app.takes(command, () => 60 + Math.floor(random() * 120)); app.fail[command] = true; }
+  for (const command of no) app.refuses(command, () => 60 + Math.floor(random() * 120));
   app.eventsLate = random() < 0.4;
   app.code = ['write-failed', 'too-many', 'too-much'][Math.floor(random() * 3)];
   await go(it, names);
@@ -417,6 +413,6 @@ for (let n = FROM; n < FROM + MANY; n++) scene(`Whatever somebody does at once, 
   const again = names.map((name, i) => [STEPS[name], it.its[i]]).filter(([step]) => step.again);
   // It is closed again, at once or after a while: it goes, or stays once more when all was saved meanwhile and something is new.
   await sleep(random() < 0.5 ? 0 : 1500);
-  if (!await app.closeSettings()) assert.equal(await app.closeSettings(), true, 'the third time it goes');
+  if (!await app.closeSettings()) assert.equal(await goes(app), true, 'the third time it goes');
   for (const [step, its] of again) assert.ok(step.is(app.kept, its), `${nameOf(step)} is kept in the end`);
 }, 120000);

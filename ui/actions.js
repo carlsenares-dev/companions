@@ -5,6 +5,7 @@
 // labels, and plays one through the host's showMe hook.
 import { actionsFor, can, ownIdle, ownTravel } from '../engine/catalog.js';
 import { keepsStill } from '../engine/activity.js';
+import { asChosen } from '../engine/settings.js';
 import { t, STRINGS } from './strings.js';
 import { actionName, attackName, sleepName, walkName, hopName, companionName } from './content.js';
 import { h, icon, card, switchButton, hint, oneStop } from './dom.js';
@@ -42,6 +43,7 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   const list = actionsFor(design);
   const others = new Set(everyone.filter(o => o !== me).flatMap(o => [...ownTravel(o.design), ...ownIdle(o.design)]));
   for (const a of [...list.filter(a => a.own), ...list.filter(a => !a.own)]) {
+    if (a.id === 'weather' && !keysOf(a.id).length) continue;   // (a host without weather, like the website)
     const row = { id: a.id, action: a, label: actionName(a), only: a.own && !others.has(a.id), sub: '', keys: keysOf(a.id) };
     if (a.id === 'pests') row.sub = t('pestsFight', { attack: attackName(design) });
     if (a.id === 'nap') row.sub = sleepName(design);   // how it sleeps: "Curls up", "Sleeps in a bed" …
@@ -53,14 +55,14 @@ export function menuOf(me, keys, extra = [], everyone = []) {
   return MENU_GROUPS.map(key => ({ key, title: t('group.' + key), rows: groups[key] })).filter(g => g.rows.length);
 }
 export const switchable = group => group.rows.filter(r => !r.always);
-export const countOn = (me, group) => switchable(group).filter(r => can(me, r.id)).length;
+export const countOn = (me, group) => switchable(group).filter(r => can(asChosen(me), r.id)).length;
 
 // The cards of its actions. ctx: { runtime, play(id, key, options) → promise of true/false or
 // { played, reason }, refused (the Show me that couldn't be played: { id, key, text }), playing (what is
 // under way and its button: playingOf), setDoes(edit),
 // setMany(from, what, edit), undo(…keys), pop, setPop(key), columns: 1|2, rerender }.
 export function actionCards(ctx, me, menu) {
-  const resting = keepsStill(me);
+  const resting = keepsStill(asChosen(me));
   return menu.map(g => {
     const n = countOn(me, g), m = switchable(g).length;
     const all = (key, text, on) => h('button', { type: 'button', 'aria-label': `${text}: ${g.title}`, 'data-focus': `${key}:${g.key}`,
@@ -77,7 +79,7 @@ export function actionCards(ctx, me, menu) {
 }
 
 function actionRow(ctx, me, row) {
-  const id = me.design.id, on = row.always || can(me, row.id);
+  const id = me.design.id, on = row.always || can(asChosen(me), row.id);
   const wide = ctx.columns === 2 && (row.keys.length > 1 || row.sub.length > 40);
   const toggle = switchButton({ on, title: on ? t('doesIt') : t('doesntDoIt'), label: row.label, focus: `does:${row.id}`,
     onToggle: v => ctx.setDoes(does => { does[row.id] = v; }) });

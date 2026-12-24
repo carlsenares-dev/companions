@@ -148,6 +148,7 @@ The script makes `window.Companions`. Deferred scripts after the tag can use it 
 | `setOnScreen(id, on)` | Brings one companion onto the page or takes it off. One that isn't on the page yet first loads its file: then it returns a promise, and it comes unless it was taken off again meanwhile. With `{ place: { on, x } }` it stands at that very point from the start: see [At a point you say](#at-a-point-you-say). |
 | `addDesign(design)`, `removeDesign(id)` | A companion of your own, made in the pixel editor or from a player skin: see [Companions of your own](#companions-of-your-own). Both return a promise. |
 | `getCompanion(id)`, `setCompanion(id, settings)` | One companion's settings: `{ skin, outfit: { head, body }, size, activity, parachute: { color, pattern }, paint, does }`. `paint` is which of its colors take a skin's color (`{}`: as designed; `runtime/README.md`). `activity` is its own behavior level (`lively`, `normal`, `calm`, `chill`, `background` or `still`: it stays where it is and takes part in nothing; `runtime/README.md`), or `null`: like everyone. `setCompanion` changes only the fields you pass (a `does` or `paint` object replaces the old one). |
+| `forNow(id, { activity, does })` | For a scene of yours: it goes by this level, by these switches or both, whatever the visitor chose. Nothing of it is saved, and the menu and `getCompanion` go on showing the visitor's own settings. What the visitor changes meanwhile counts at once and ends it for just that. The next call replaces it, `forNow(id, null)` takes it back. It works before the companion has loaded, too: then it has it from the start |
 | `getCompanions()` | Every id in the script. |
 | `designs()` | `[{ id, name, group, about, onScreen }]` for every companion in the script. `about`, its description, comes with its design: it is `''` until `load()` has brought that (those on the page always have theirs). |
 | `load(ids)` | Loads these companions ahead, so that they go on screen at once: each one's own file, up to eight of them. For more, or without `ids`, it loads the one file with every design. Returns a promise. A menu of your own awaits it before it calls `skins`, `outfits`, `drawPortrait` or `getCompanion`, or shows `about`, for companions that aren't on the page. |
@@ -292,7 +293,8 @@ if (there) picture.hidden = true;                     // it has just been drawn 
   another companion is within 20 of its pixels, when it is on the page already, or when you asked something else of it
   meanwhile. A selector that matches nothing, an `x` that is no number or an unknown id rejects.
 - While they are paused, hidden or in a hidden tab nothing is drawn, and the promise waits.
-- Then it leads its own life: it rests a while first, and goes on. `hold(id)` right after the promise keeps it there
+- Then it leads its own life: it rests a while first, and goes on. (A very wide one, like the Lisp alien, that comes just
+  past those 20 pixels stands half over the other one, and one of the two may soon step aside.) `hold(id)` right after the promise keeps it there
   (`false` when nobody has moved the mouse or typed for 45 seconds: then it naps there).
 - Near the top of the window its head can be cut off, as with `spots`. An element once named here counts as a place you
   chose until the next start: companions on it keep their clicks (The page's controls, below).
@@ -312,11 +314,11 @@ has `playerbridge`, `playersave`, `playertree`, `playerfirework` and `playerbubb
 
 ```js
 const off = Object.fromEntries((design.moves?.travel ?? []).map(way => [way, false]));
-Companions.setCompanion(design.id, { does: { ...off, parachute: true } });
-Companions.setCompanion('bit', { does: { parachute: false } });
+Companions.forNow(design.id, { does: { ...off, parachute: true } });
+Companions.forNow('bit', { does: { parachute: false } });
 ```
 
-`setCompanion` saves this like a choice of the visitor's, so put back what `getCompanion(id).does` was once the scene is over.
+Once the scene is over, `Companions.forNow(id, null)` has them do as the visitor chose again.
 In Still nobody falls: they appear at another place.
 
 ### A party
@@ -650,7 +652,7 @@ tool, and nothing of another package goes in.
 The engine's code for `"fit": "careful"` and `"hanging"` (`engine/careful.js`) stays out of the script: few companions
 use these fields. The script has empty functions in its place (`WITHOUT_CARE` in `build.mjs`), and the file of a companion
 with one of them brings the code along, as does the one for the companions a page brings itself.
-Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`WITHOUT_WEATHER`).
+Weather (`runtime/weather.js`) stays out as well, since the website has none yet (`LEFT_OUT`).
 
 The code for animations a person drew (`"plays"` in a design: `engine/plays.js` and what only that needs) isn't in the
 script either: the engine asks for it through `engine/plays-here.js`, and a companion's file brings it when the design has

@@ -82,6 +82,12 @@ export function floorStretches(lo, hi, w = 0) {
 // has to be all in the box: one that a box only begins or ends in belongs to what is beside it, too.)
 export const busyIn = box => !!current.busy?.some(q => q.x >= box.l && q.x + 1 <= box.r && q.y >= box.t && q.y + 1 <= box.b);
 
+// Whether something lies over that part of the screen ({ x, y, width, height }) that is nobody's window, yet meant by a press
+// there (`over`: { l, t, r, b } each): a palette or a small player that an app keeps in front of all windows. We are drawn over it and
+// get its presses, so a thing that takes some leaves them to it there. Only a Mac has such: on Windows they lie over us, and a web page
+// has nothing above its own things.
+export const overIn = ({ x, y, width, height }) => !!current.over?.some(w => overlaps(w, { l: x, t: y, r: x + width, b: y + height }));
+
 export function discoverLedges() {
   refreshWorld();
   const list = [];

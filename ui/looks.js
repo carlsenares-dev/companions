@@ -6,7 +6,7 @@ import { possible, can } from '../engine/catalog.js';
 import { SKINS, skinsFor, lookFor } from '../engine/skins.js';
 import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
-import { isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
+import { asChosen, isOwnSkin, settingsOf, wornOf } from '../engine/settings.js';
 import { drawBlock, HIGH, LONG } from '../engine/abilities/playerblocks.js';
 import { t } from './strings.js';
 import { skinName, hatName, clothesName, blockName, patternName } from './content.js';
@@ -79,7 +79,7 @@ export function looksCard(ctx, me) {
 
   // The parachute, only while it uses one (Getting around › Parachute).
   let chuteRow = null;
-  if (possible(design, 'parachute') && can(me, 'parachute')) {
+  if (possible(design, 'parachute') && can(asChosen(me), 'parachute')) {
     const chute = settings.parachute;
     const canopies = sprites(Object.keys(CHUTE_PATTERNS).map(p => [design, me.look, undefined, { color: chute.color, pattern: p }])).map(canopy);
     const kc = fitScale(canopies, 52, 18, 2);

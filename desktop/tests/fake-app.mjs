@@ -76,8 +76,9 @@ function keepDrafts(files) {
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true }) {
+// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
+// once (config.hint).
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -91,6 +92,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
+    pages: 0,                                // how many overlays were loaded: each has its number
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -274,11 +276,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     return win;
   };
   // The window is asked to close, or with `quits` the app to quit. Resolves to whether it went: true, or false when its page kept it.
-  // (limit: how long its page has for an answer, in ms. The app gives it three seconds.)
+  // (limit: how long its page has for an answer, in ms. The app gives it three seconds. patience: how long the page itself waits, if not as in the app.)
   app.closeSettings = async ({ quits = false } = {}) => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
     app.quits = quits;
-    app.windows.settings.send({ type: 'closing', ticket, wait: quits ? 1500 : 700 });
+    app.windows.settings.send({ type: 'closing', ticket, wait: app.patience ?? (quits ? 1500 : 700) });
     const limit = sleep(app.limit ?? (quits ? 2000 : 1000)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);
@@ -293,8 +295,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        return { label, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'],
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, world: { viewport: { ...SIZE, dpr: 1 }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
           debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
       if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });

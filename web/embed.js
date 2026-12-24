@@ -525,6 +525,8 @@ function install() {
     party: async options => (await loadDirected()).party(need(), options),
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),
     getCompanion: id => need().runtime.getCompanion(loaded(id)),
+    // A level and switches the page wants of it for a while, never saved and not in its settings; null takes them back.
+    forNow: (id, wants) => need().runtime.forNow(id, wants),
     getCompanions: () => need().runtime.getCompanions(),
     getOptions: () => ({ ...need().runtime.getOptions(), motion: need().motion, scroll: need().scroll }),
     setOptions(next = {}) {

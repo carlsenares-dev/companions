@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { median } from './live/answering.mjs';
 import { allDesigns } from './live/cast.mjs';
-import { dayOf, lineAt, liveDay, ROUND, seeded } from './live/day.mjs';
+import { dayOf, lineAt, liveDay, SNOWY, ROUND, seeded } from './live/day.mjs';
 import { compare, cut, judge, LIMITS, pausedLoads, report, usedBetween } from './live/growth.mjs';
 import { aboutRates, byRates, onMac, onWindows, rateAt, rateOf, readFootprints, readPs, readServices } from './live/processes.mjs';
 import { desktop } from './live-desktop.mjs';
@@ -214,6 +214,14 @@ test('after each scroll other lines of the text are in view, some of them with r
 });
 
 // ---------- a whole run ----------
+test('a day starts with what it is given: snow, or nothing of it', { timeout: 60000 }, async () => {
+  for (const [given, weather] of [[{}, undefined], [{ settings: SNOWY }, 'snow']]) {
+    const made = desktop({ system: 'macOS', hours: true }), started = [];
+    await liveDay({ day: plan(3, 1), windows: made.windows, clock: made.clock, ...given, startApp: how => { started.push(how.settings); return made.startApp('day', how); } });
+    assert.deepEqual(started.map(s => [s.weather, s.language]), [[weather, 'en']]);
+  }
+});
+
 async function live(wrong = [], { system = 'macOS', rounds = 12 } = {}) {
   const made = desktop({ wrong: [].concat(wrong), system, hours: true }), day = plan(3, rounds);
   const ran = await liveDay({ day, windows: made.windows, clock: made.clock, startApp: how => made.startApp('day', how), computer: () => 40 });

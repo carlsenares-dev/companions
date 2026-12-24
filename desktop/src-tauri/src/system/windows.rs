@@ -121,6 +121,7 @@ pub fn snapshot() -> Snapshot {
             fullscreen,
             spots: Vec::new(),
             web: Vec::new(),
+            over: Vec::new(), // (such windows lie above our overlays here)
         }
     }
 }
@@ -517,6 +518,14 @@ pub fn idle_ms() -> u64 {
             0
         }
     }
+}
+
+pub fn typed_ms() -> Option<u64> {
+    None
+}
+
+pub fn presses() -> Option<(u32, u64)> {
+    None
 }
 
 pub fn power() -> Power {

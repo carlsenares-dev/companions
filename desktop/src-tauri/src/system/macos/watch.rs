@@ -16,6 +16,10 @@
 //! server's counters: no permission, no key is read. AppKit's notifications (the active app,
 //! the Space, apps launched, quit, hidden or shown, screen parameters) make it look at once.
 //!
+//! What lies over the windows (`Snapshot::over`) can change many times a second for as long as it is there, a small window that
+//! follows something or grows with its text. That alone neither speeds the pace up nor is it told more often than once in
+//! `OVER_EVERY`, and then as it is by then. Any other change takes it along.
+//!
 //! With `WatchOptions::apps`, spots inside apps come from a thread of their own (`apps.rs`):
 //! every snapshot carries them, moved with their windows, and when that thread finds new ones it
 //! has the watcher look once at the next frame, without the faster pace a change of windows
@@ -49,6 +53,8 @@ const BUSY: Duration = Duration::from_millis(50);
 const BUSY_FOR: Duration = Duration::from_millis(500);
 /// The pace when nothing happens.
 const IDLE: Duration = Duration::from_millis(250);
+/// A change of what lies over the windows, and nothing else, is told at most this often.
+const OVER_EVERY: Duration = Duration::from_secs(1);
 /// How often the input state is read between looks.
 const TICK: Duration = Duration::from_millis(50);
 
@@ -137,6 +143,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         })
     });
     let mut last: Option<Snapshot> = None;
+    let mut over = Over::default();
     let mut pace = Pace::default();
     let mut input = Input::default();
     loop {
@@ -150,10 +157,10 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 apps.see(&snap);
                 apps.place(&mut snap);
             }
-            // Only windows, taskbars and the like speed the pace up, not spots.
-            let moved = last.as_ref().is_none_or(|l| !same_but_spots(l, &snap));
+            // Only windows, taskbars and the like speed the pace up, not spots, nor what lies over the windows.
+            let moved = last.as_ref().is_none_or(|l| !same_windows(l, &snap));
             pace.looked(now, moved);
-            if last.as_ref() != Some(&snap) {
+            if last.as_ref().is_none_or(|l| over.tells(l, &snap, now)) {
                 on_change(&snap);
                 last = Some(snap);
             }
@@ -168,14 +175,35 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
     }
 }
 
-/// Whether two snapshots differ only in their spots.
-fn same_but_spots(a: &Snapshot, b: &Snapshot) -> bool {
+/// Whether two snapshots differ at most in their spots and in what lies over the windows.
+fn same_windows(a: &Snapshot, b: &Snapshot) -> bool {
     a.monitors == b.monitors
         && a.windows == b.windows
         && a.taskbars == b.taskbars
         && a.foreground == b.foreground
         && a.active == b.active
         && a.fullscreen == b.fullscreen
+}
+
+/// Which change is told (pure, for the tests): any, but one of `Snapshot::over` alone once in `OVER_EVERY`. One that has to
+/// wait stays a change at the next looks, as `last` is what was told.
+#[derive(Debug, Default)]
+struct Over {
+    told: Option<Instant>,
+}
+
+impl Over {
+    fn tells(&mut self, last: &Snapshot, now_is: &Snapshot, now: Instant) -> bool {
+        if last.over == now_is.over {
+            return last != now_is;
+        }
+        let alone = same_windows(last, now_is) && last.spots == now_is.spots && last.web == now_is.web;
+        if alone && self.told.is_some_and(|t| now < t + OVER_EVERY) {
+            return false;
+        }
+        self.told = Some(now);
+        true
+    }
 }
 
 /// When to look next (pure, for the tests).
@@ -259,7 +287,53 @@ impl Input {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::{AppWindow, Rect};
     use super::*;
+
+    /// One window, with what lies over it.
+    fn seen(window: Rect, over: &[Rect]) -> Snapshot {
+        let window = AppWindow { id: 1, pid: 100, owner: String::new(), class: String::new(), bounds: window, z: 1 };
+        Snapshot { windows: vec![window], over: over.to_vec(), ..Snapshot::default() }
+    }
+
+    #[test]
+    fn something_small_that_changes_all_the_time_is_told_once_a_second_and_then_as_it_is() {
+        let (t, window) = (Instant::now(), Rect::new(0, 100, 800, 700));
+        let palette = |step: i32| seen(window, &[Rect::new(300 + step, 200, 400 + step, 260)]);
+        let (mut over, mut last, mut told) = (Over::default(), seen(window, &[]), Vec::new());
+        // It comes, and moves on at every look for two and a half seconds, then stays.
+        for look in 0..80 {
+            let (at, snap) = (t + BUSY * look, palette(look.min(50) as i32));
+            assert!(same_windows(&last, &snap), "the pace stays as it is");
+            if over.tells(&last, &snap, at) {
+                told.push(look);
+                last = snap;
+            }
+        }
+        assert_eq!(told, [0, 20, 40, 60]);
+        assert_eq!(last, palette(50), "where it stays is told in the end");
+        // It moves once more, long after: at once.
+        assert!(over.tells(&last, &palette(70), t + BUSY * 100));
+    }
+
+    #[test]
+    fn a_window_that_changes_is_told_at_once_and_takes_what_lies_over_it_along() {
+        let (t, window, palette) = (Instant::now(), Rect::new(0, 100, 800, 700), Rect::new(300, 200, 400, 260));
+        let mut over = Over::default();
+        let (none, here, there) = (seen(window, &[]), seen(window, &[palette]), seen(Rect::new(0, 150, 800, 750), &[Rect::new(300, 250, 400, 310)]));
+        assert!(!over.tells(&none, &none, t));
+        assert!(over.tells(&none, &here, t));
+        assert!(over.tells(&here, &there, t + FRAME));
+        assert!(!same_windows(&here, &there), "and it is followed at every frame");
+        // It goes: a change like any other.
+        assert!(!over.tells(&there, &seen(there.windows[0].bounds, &[]), t + FRAME * 2));
+        assert!(over.tells(&there, &seen(there.windows[0].bounds, &[]), t + FRAME + OVER_EVERY));
+        // Nothing over them: windows are told as often as they change.
+        for step in 1..5 {
+            let at = |y| seen(Rect::new(0, y, 800, y + 600), &[]);
+            assert!(over.tells(&at(100 + step), &at(101 + step), t + OVER_EVERY + FRAME * (step as u32 + 2)));
+        }
+    }
 
     #[test]
     fn the_first_look_is_at_once_then_idle() {

@@ -19,9 +19,9 @@ const STEEL = ['#C9D1DA', '#8A939D', '#5E666F'];
 const RUBBER = '#3A3236';
 const SWEET = ['#FFFFFF', '#E8303A', '#FFD6DA', '#FFFFFF'];
 const STICK = 0;                 // the stick's left column, from its middle (between its legs, facing right)
-const TOP = -7;                  // where the stick turns into the crook, from its feet (at its chest)
-const BELOW = 3;                 // how far the stick goes on under its footrests
-const HOOK = [[1, -8], [2, -8], [3, -8], [4, -8], [5, -8], [5, -7], [6, -7], [6, -6], [6, -5]];   // curling forward round its hand
+const TOP = -4;                  // where the stick turns into the crook, from its feet (at its chest)
+const BELOW = 2;                 // how far the stick goes on under its footrests
+const HOOK = [[1, -5], [2, -5], [3, -5], [4, -5], [5, -4], [5, -3]];   // curling forward round its hand
 const LONG = 3, SHORT = 1;       // the spring, out and squashed (its pixels)
 
 // The candy cane facing right, its footrests under its feet at (0, 0): the striped stick and crook,
@@ -31,7 +31,7 @@ function canePx(sp) {
   const stripe = (x, y) => { const red = Math.floor((y - x + 64) / 2) % 2 === 0; return x - STICK > 0 && y > TOP ? (red ? CANE.r : CANE.w) : (red ? CANE.R : CANE.W); };
   for (let y = TOP; y <= BELOW; y++) for (const x of [STICK, STICK + 1]) px.push([x, y, stripe(x, y)]);
   for (const [dx, y] of HOOK) px.push([STICK + dx, y, stripe(STICK + dx, y)]);
-  for (const x of [-3, -2, -1, 2, 3]) px.push([x, 0, Math.abs(x) === 3 ? STEEL[2] : STEEL[1]]);   // the footrests
+  for (const x of [-2, -1, 2, 3]) px.push([x, 0, x === -2 || x === 3 ? STEEL[2] : STEEL[1]]);   // the footrests
   const n = Math.round(sp);
   for (let k = 1; k <= n; k++) {
     const y = BELOW + k;
@@ -60,8 +60,8 @@ const footOf = (me, c) => ({ x: me.x + me.face * (STICK + 0.5) * me.s, y: me.y -
 // A twinkle of candy where it appears or goes.
 function sweets(me, c, n = 10) {
   const q = footOf(me, c), s = me.s;
-  fx.burst(q.x, q.y - 8 * s, s, SWEET, n, 12, 0, 520);
-  fx.star(q.x + rand(-3, 3) * s, q.y - rand(6, 12) * s, 450);
+  fx.burst(q.x, q.y - 6 * s, s, SWEET, n, 12, 0, 520);
+  fx.star(q.x + rand(-3, 3) * s, q.y - rand(5, 9) * s, 450);
 }
 
 // One bounce: the spring squashes, then kicks it along an arc to `to()` (read live) peaking `over`

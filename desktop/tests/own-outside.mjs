@@ -67,6 +67,15 @@ export async function start({ browser, server, kept }) {
   app.limit = 3000;                                            // (as the app has it: desktop/README.md, Closing the settings window)
   // How long the app takes for a command, each time it's asked: a number of ms, or a function that says one.
   app.takes = (command, ms) => Object.defineProperty(app.gates, command, { configurable: true, enumerable: true, get: () => sleep(typeof ms === 'function' ? ms() : ms) });
+  // It says no to a command, `ms` after it's asked and never before the window is closing: what was refused earlier was said where
+  // it was asked for. (On a busy computer the window can be asked to close later than any time that is set here.)
+  app.refuses = (command, ms = 80) => {
+    const { tickets } = app;
+    app.takes(command, ms);
+    const { get: later } = Object.getOwnPropertyDescriptor(app.gates, command);
+    Object.defineProperty(app.gates, command, { configurable: true, enumerable: true, get: async () => { for (let ms = 0; app.tickets === tickets && ms < 20000; ms += 5) await sleep(5); await later(); } });
+    app.fail[command] = true;
+  };
   app.never = command => { app.gates[command] = new Promise(() => {}); };
   app.quick = () => { for (const command of Object.keys(app.gates)) delete app.gates[command]; };
   return app;

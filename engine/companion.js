@@ -45,13 +45,16 @@ export function makeCompanion(design, s) {
     pose: restPose(),
     anchor: null, dest: null, moving: false, steady: false, idle: false, lost: false,
     atHome: false, think: false, typing: false, sleeping: false, held: false,
+    aside: false, staysUntil: 0,                        // it is to step aside for somebody; until when nobody asks it to (apart.js)
+    beneath: null,                                      // at whose feet it sleeps on purpose (underfoot.js)
+    atIt: 0,                                            // the run (gen) in which it does one of its own things just now (acts.js)
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
     // What was chosen for it (settings.js). `look` above and the parachute's color below are what it wears of that: a
     // skin somebody made can be chosen and not be there.
-    chosen: { skin: 'original', chute: 'match' },
+    chosen: { skin: 'original', chute: 'match', activity: null, does: {} },
     // The parachute: 'match' (the color of its skin) or a skin's key, in one of CHUTE_PATTERNS.
     parachute: { color: 'match', pattern: 'plain' }, rig: null, babies: [], chair: null, bed: null,
   };
@@ -419,16 +422,20 @@ function drawnPose(me, look, outfit) {
 }
 
 // ---------- drawing ----------
+const lookNow = me => (me.evil ? evilLook(me.design, me.look) : me.look);   // evil: glowing eyes (fights.js)
+// Its pixels as it is now.
+export function rigOf(me, now) {
+  // What it has on: its own outfit, and its skin's hat when no other hat is on.
+  const look = lookNow(me), outfit = wornNow(me, look.wear, now);
+  return buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+}
 const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 
 export function drawCompanion(me, now) {
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
-  const ctx = env.ctx, s = me.s, look = me.evil ? evilLook(me.design, me.look) : me.look;   // evil: glowing eyes (fights.js)
-  // What it has on: its own outfit, and its skin's hat when no other hat is on.
-  const outfit = wornNow(me, look.wear, now);
-  const rig = buildCompanion(look.design || me.design, drawnPose(me, look, outfit), idleHeld ? 0 : now);   // (a skin with drawings of its own: an outfit)
+  const ctx = env.ctx, s = me.s, look = lookNow(me), rig = rigOf(me, now);
   // Dug into the ground it's drawn lower and cut off at the surface.
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0;
   const hover = hoverBob(me, now), X = me.x, Y = me.y - me.jump + me.bob + hover + sunk;

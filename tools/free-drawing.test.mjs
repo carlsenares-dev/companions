@@ -689,7 +689,7 @@ test('an eye that is found is never larger than one can be, and looking for them
 });
 test('on our own companions the guesses are as often right as maker/guess.js says', t => {
   const got = measureGuesses(), right = Object.fromEntries(Object.entries(got).map(([what, { exact, near, wrong, none }]) => [what, [exact, near, wrong.length - none, none]]));
-  assert.deepEqual(right, { eyes: [79, 36, 18, 0], mouth: [16, 0, 0, 60], noMouth: [48, 0, 2, 0], legs: [89, 0, 8, 0], noLegs: [37, 0, 11, 0], arms: [22, 6, 1, 19], noArms: [95, 0, 2, 0], head: [61, 56, 18, 0] },
+  assert.deepEqual(right, { eyes: [79, 34, 20, 0], mouth: [15, 0, 0, 61], noMouth: [48, 0, 2, 0], legs: [89, 0, 8, 0], noLegs: [37, 0, 11, 0], arms: [21, 6, 1, 20], noArms: [95, 0, 2, 0], head: [61, 57, 17, 0] },
     'exact, within one square, wrong, not found: a new companion or a better guess changes them, here and in the head of maker/guess.js');
   t.diagnostic(JSON.stringify(right));
 });

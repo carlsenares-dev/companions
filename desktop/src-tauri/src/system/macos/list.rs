@@ -16,7 +16,7 @@ use objc2_core_graphics::{
 
 use super::super::Rect;
 use super::display::rect;
-use super::NORMAL_LAYER;
+use super::{NORMAL_LAYER, OVER_LAYERS};
 
 /// One entry of the window list.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,7 +31,8 @@ pub(super) struct Listed {
     pub bounds: Rect,
     /// The app's name as people see it (localized: "Aperçu" for Preview).
     pub owner: String,
-    /// The process's executable file name (not localized), for windows at layer 0; else empty.
+    /// The process's executable file name (not localized), for windows at layer 0 and those above them that our overlays
+    /// still cover; else empty.
     pub exe: String,
 }
 
@@ -51,7 +52,7 @@ pub(super) fn windows() -> Vec<Listed> {
         // SAFETY: `i` is in range and nothing mutates the array, which we own.
         let entry = unsafe { array.get_unchecked(i as CFIndex) };
         let Some(mut w) = listed(entry) else { continue };
-        if w.layer == NORMAL_LAYER {
+        if w.layer == NORMAL_LAYER || OVER_LAYERS.contains(&w.layer) {
             let pid = w.pid;
             let exe = used.entry(pid).or_insert_with(|| known.remove(&pid).unwrap_or_else(|| exe_name(pid)));
             w.exe = exe.clone();
