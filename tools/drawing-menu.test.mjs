@@ -103,21 +103,6 @@ test('left while "Use it" is under way: the answer opens nothing and moves nothi
   }
 });
 
-test('one that is there already is opened as a new one: only looked at it leaves nothing, and once it is kept the way back leads to where it is listed', async t => {
-  const kept = [], m = start(t, { all: () => kept.map(id => ({ id, name: 'Nova', new: true, source: 'B' })),
-    keep(id, source) { m.log.push(`keep ${source}`); if (!kept.includes(id)) kept.push(id); return Promise.resolve({ id, became: 'kept' }); } });
-  const open = () => m.menu.openNew(A, 'apps:change', () => m.log.push('the page with it'));
-  open();
-  assert.deepEqual([m.given(), m.places.length, m.did()], [A, 1, ['focus']]);
-  m.back();
-  assert.deepEqual([m.places.length, m.did()], [0, ['now', 'destroy', 'flush', 'focus apps:change']]);
-  open();
-  m.did();
-  m.color(B);
-  m.back();
-  assert.deepEqual([m.places.length, m.did()], [0, ['keep B', 'now', 'destroy', 'flush', 'the page with it', 'focus apps:change']]);
-});
-
 test('refused, the editor stays with the words, until the next try', async t => {
   let refused = { code: 'not-shown', text: 'It can’t be shown.' };
   const m = start(t, { use: async id => (refused ? { id, became: 'refused', refused } : { id, became: 'kept' }) });

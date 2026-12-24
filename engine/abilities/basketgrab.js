@@ -94,7 +94,7 @@ export default {
     setShape(me, 'side', 'side', dir);
     p.eyes = dir > 0 ? 'right' : 'left';
     await wait(200, g);
-    await miteTo(g, mite, me.x + dir * 10 * s, 600);
+    await miteTo(g, mite, me.x + dir * 11 * s, 600);
     // Grabbed (in a duel, if the other is still there), flung in, and it's taken away.
     const caught = await stuffIn(g, mite, dir, { onGrab: () => {
       mite.hit = 1;
