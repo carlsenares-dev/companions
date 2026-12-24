@@ -78,13 +78,13 @@ test('in all skins of ours, with clothes and as an evil one, he is square by squ
 test('as he stands every square is the one that was painted, from both sides, and his eyes, arms and legs are none of it', () => {
   const drawn = { front: ['..############..', '..##o######o##..', '################', '..############..', '...#.#....#.#...'], side: ['.#########..', '.###o###o#..', '+###########', '.#########..', '.#.#...#.#..'] };
   for (const view of VIEWS) for (const face of FACES) {
-    const design = worn([every[view], bare]), squares = seen(design, ID, { view, face }), without = seen(design, OTHER, { view, face }), rows = lettered(squares, { body: '', eye: PARTS.eye }), left = Math.min(...[...squares.keys()].map(place => Number(place.split(',')[0])));
+    const design = worn([every[view], bare]), squares = seen(design, ID, { view, face }), without = seen(design, OTHER, { view, face }), columns = [...squares.keys()].map(place => Number(place.split(',')[0])), left = Math.min(...columns), broad = Math.max(...columns) - left + 1;
     assert.deepEqual([...squares.keys()].sort(), [...without.keys()].sort());
     // The grid's first column is the first of his body.
-    const turned = view === 'side' && face < 0, first = drawn[view][0].indexOf('#'), at = turned ? rows.map(row => [...row].reverse().join('')) : rows;
-    assert.equal(at.length, HIGH + 1);
+    const turned = view === 'side' && face < 0, first = drawn[view][0].indexOf('#');
+    assert.equal(broad, drawn[view][0].length);
     for (const [c, r] of all(view)) {
-      const x = turned ? left + rows[0].length - 1 - (first + c) : left + first + c, color = squares.get(`${x},${r - HIGH - 1}`), isEye = drawn[view][r][first + c] === 'o';
+      const x = turned ? left + broad - 1 - (first + c) : left + first + c, color = squares.get(`${x},${r - HIGH - 1}`), isEye = drawn[view][r][first + c] === 'o';
       assert.equal(color, isEye ? PARTS.eye : inkOf(c, r), `${view} ${face}: ${c}, ${r}`);
     }
     for (const [place, color] of squares) if (!squareIn(color)) assert.equal(color, without.get(place), `${view} ${face}: ${place}`);
@@ -189,8 +189,8 @@ test('his arms have one color, both alike, and his legs have one, in every pose,
 test('what looks aside or shuts: beside a painted eye is his own color, and an eye that is shut is a darker one of it', () => {
   // All that can be painted in the editor, which has no square under an eye.
   const work = createSkinWork({ design: clawd(), id: ID, name: 'All' }, { kept() {}, changed() {}, release() {} });
-  work.tool('pencil'); work.choose('#00c0c0');
-  for (const view of VIEWS) { work.look(view); const { colors } = work.picture(); colors.slice(0, HIGH).forEach((row, r) => row.forEach((color, c) => { if (color === BODY) { work.down([c + 0.5, r + 0.5]); work.up(); } })); }
+  work.tool('pencil');
+  for (const view of VIEWS) { work.look(view); const { colors } = work.picture(); colors.slice(0, HIGH).forEach((row, r) => row.forEach((color, c) => { if (color === BODY) { work.choose((c + r) % 2 ? '#00c0c0' : '#c000c0'); work.down([c + 0.5, r + 0.5]); work.up(); } })); }
   work.look('front');
   const { skin } = work.workedOut(), design = worn([fileOf(skin)]);
   for (const view of VIEWS) {
@@ -203,6 +203,19 @@ test('what looks aside or shuts: beside a painted eye is his own color, and an e
       assert.equal([...now.values()].filter(color => color === EYE).length, 2, `${view}, ${way}`);
     }
   }
+});
+
+test('all of his body in one color is the same one, square by square or filled at once, also where his eyes were and when they shut', () => {
+  const ways = { 'square by square': work => { const { colors } = work.picture(); colors.slice(0, HIGH).forEach((row, r) => row.forEach((color, c) => { if (color === BODY) { work.down([c + 0.5, r + 0.5]); work.up(); } })); },
+    'filled at once': work => { work.tool('fill'); work.down([5.5, 0.5]); work.up(); } };
+  const looks = Object.values(ways).map(does => {
+    const work = createSkinWork({ design: clawd(), id: ID, name: 'All' }, { kept() {}, changed() {}, release() {} });
+    work.tool('pencil'); work.choose('#00c0c0'); does(work);
+    const design = worn([fileOf(work.workedOut().skin)]), eyes = [...seen(design, ID)].filter(([, color]) => color === EYE).map(([place]) => place);
+    return ['center', 'closed', 'left', 'right', 'up', 'down'].map(way => [way, eyes.map(place => seen(design, ID, { eyes: way }).get(place))]);
+  });
+  assert.deepEqual(looks[0], looks[1]);
+  assert.deepEqual(looks[0], [['center', [EYE, EYE]], ['closed', Array(2).fill(darker('#00c0c0', SHUT))], ...['left', 'right', 'up', 'down'].map(way => [way, ['#00c0c0', '#00c0c0']])]);
 });
 
 // ---------- the side of him from the front ----------

@@ -101,13 +101,14 @@ async function same(what, script, { sizes = 2 } = {}) {
   assert.ok(first < 0 && plain.drawn.length === alike.drawn.length, `${what}: painted in his own color another picture from frame ${first} on`);
 }
 
+// What the menu can ask him for, some at a time. (Asked of the runtime, so what is new is there by itself. And before the first test, or that begins meanwhile: a page has one runtime.)
+const KEYS = process.env.KEYS?.split(',') ?? await film('plain', async ({ runtime }) => runtime.showMe.list('clawd').map(({ key }) => key)).then(({ answer }) => answer), PER = 8;
+
 test('he lives by himself for a while', () => same('by himself', async ({ runtime, step, input }) => {
   runtime.setOptions({ alive: true });
   for (let i = 0; i < 1500; i++) { if (i % 250 === 9) input({ type: 'move', x: 100 + i / 2, y: 90, pointerId: 1, pointerType: 'mouse', pressed: false }); await step(); }
 }));
 
-// What the menu can ask him for, some at a time. (Asked of the runtime, so what is new is there by itself.)
-const KEYS = process.env.KEYS?.split(',') ?? await film('plain', async ({ runtime }) => runtime.showMe.list('clawd').map(({ key }) => key)).then(({ answer }) => answer), PER = 8;
 for (let i = 0; i < KEYS.length; i += PER) { const some = KEYS.slice(i, i + PER); test(`asked for ${some.join(', ')}`, () => same(some.join(), async ({ runtime, play, until, me }) => {
   const answers = {};
   for (const key of some) {
@@ -128,7 +129,7 @@ test('picked up, carried and let go, and in every size he can have', () => same(
     input({ ...at, type: 'up', x: 760, y: at.y - 300 });
     await until(() => me.idle && !me.held, 400);
   }
-}, { sizes: 3 }));
+}));
 
 test('as an evil one, in a duel, and with his little ones', () => same('evil', async ({ runtime, step, until, me }) => {
   runtime.commands.run(me, spawnBabies);

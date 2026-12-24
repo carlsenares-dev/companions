@@ -40,7 +40,7 @@ export const PLAIN = {
   'walking, his arms up': { view: 'front', shape: 'normal', pose: { eyes: 'wide', armL: 'up', armR: 'reach', legs: 'walkB' }, rows: ['#.##o######o##..#', '.###o######o####.', '..############...', '..############...', '..#.#......#.#...'] },
   'walking, from the side': { view: 'side', shape: 'side', pose: { eyes: 'wide', armL: 'up', armR: 'reach', legs: 'walkB' }, rows: ['.###o###o#..#', '.###o###o###.', '+#########...', '.#########...', '#.#.....#.#..'] },
   'breathing, an arm across': { view: 'front', shape: 'normal', pose: { breath: true, armL: 'none', armR: 'crossed' }, rows: ['.##########.', '##o######o##', '########+++#', '############', '.#.#....#.#.'] },
-  sitting: { view: 'front', shape: 'normal', pose: { sit: true, armR: 'head', armL: 'hold' }, rows: ['..............#.', '...#############', '...##o######o###', '###############.', '...############.'] },
+  sitting: { view: 'front', shape: 'normal', pose: { sit: true, armR: 'head', armL: 'hold' }, rows: ['..............#.', '...#############', '...##o######o###', '###############.', '...############.', '....#.#....#.#..', '....#......#.#..'] },
 };
 
 const HIS = shapesOf(clawd()), others = [[4, 2, 1], [6, 3, 1], [7, 3, 1], [8, 7, 0], [9, 5, 1], [11, 4, 1], [14, 3, 0], [16, 6, 1], [22, 2, 1], [24, 9, 2], [7, 15, 1]];

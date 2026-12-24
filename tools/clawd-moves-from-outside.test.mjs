@@ -20,7 +20,7 @@ import { travelTo } from '../engine/travel.js';
 import { openColoring } from '../maker/coloring.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { effective } from '../runtime/own.js';
-import { differ, frozen, seen, squaresOf } from './lib/clawd-seen.mjs';
+import { BODY, differ, frozen, seen, squaresOf } from './lib/clawd-seen.mjs';
 import { madeId, madeOf } from './lib/our-plays.mjs';
 
 globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(await readFile(fileURLToPath(url), 'utf8')) });
@@ -112,7 +112,8 @@ for (const id of WHO) test(`${id}: a picture of it as it stands is what stands t
   let count = 0;
   for (const { way, view, file } of files) if (way === 'still') {
     const play = laid.plays.find(one => one.id === file.play.id);
-    for (const key of [...skinsFor(design), PAINTED]) if (!play.notIn?.includes(key)) for (const more of [{}, { evil: true }, { eyes: 'closed' }, { outfit: hats[1] }, { outfit: hats[2] }]) for (const face of [1, -1]) {
+    // (A skin of ours with a drawing of its own can be a little different from its picture: own-plays-from-outside.test.mjs.)
+    for (const key of [...skinsFor(design), PAINTED]) if (!play.notIn?.includes(key) && (key === PAINTED || !lookFor(design, key).design)) for (const more of [{}, { evil: true }, { eyes: 'closed' }, { outfit: hats[1] }, { outfit: hats[2] }]) for (const face of [1, -1]) {
       const off = differ(seen(laid, key, pictureOf(laid, play, 0, { face, ...more })), seen(laid, key, { view, face, ...more }));
       // (From the side the arm behind it may be a shade off.)
       if (off.length > (view === 'side' ? 1 : 0)) bad.push(`${key}, ${view} ${face} ${JSON.stringify(more)}: ${off.length} squares, ${off[0]}`);
@@ -278,17 +279,21 @@ for (const id of WHO) test(`${id}: walking, asleep and with a bug it is in the s
   const files = markedMoments(read(id)), bad = [];
   await stand([id], async (live, me) => {
     const { runtime } = live;
+    let shows = null;                                          // the colors of the picture that is on
+    runtime.on('frame', () => { shows = String(me.pose.variant ?? '').startsWith('my-') && me.rig ? new Set(squaresOf(me.rig, me.look, clockNow()).values()) : null; });
     runtime.setOwn(id, { skins: [painted(id)], animations: all(files) });
-    for (const [skin, colors] of [[PAINTED, [PINK]], ['red', []], ['white', []], ['original', []]]) for (const as of Object.keys(files)) {
+    // (In a skin of ours the marks have other colors, too, so what shows is asked of its pose.)
+    const design = read(id), ours = skinsFor(design).filter(key => key !== 'original' && !lookFor(design, key).design);
+    for (const skin of [PAINTED, ours[0], ours.at(-1), 'original']) for (const as of Object.keys(files)) {
       runtime.setCompanion(id, { plays: picksOf(files), skin, outfit: hats[1] });
       const it = live.begin(id, as, { name: files[as].play.id, by: 150 });
       let pictures = 0;
       for (let i = 0; i < 2000 && !it.over; i++) {
         await live.step();
-        if (!live.seen().length) continue;
+        if (!shows) continue;
         pictures++;
-        for (const color of colors) if (!live.painted(color)) { bad.push(`${as} in ${skin}, frame ${i}: no ${color}`); break; }
-        if (skin !== PAINTED && live.painted(PINK)) bad.push(`${as} in ${skin}, frame ${i}: the paint of another skin`);
+        if (shows.has(PINK) !== (skin === PAINTED)) bad.push(`${as} in ${skin}, frame ${i}: ${skin === PAINTED ? 'without its paint' : 'with the paint of another skin'}`);
+        if (id === 'clawd' && ours.includes(skin) && shows.has(BODY)) bad.push(`${as} in ${skin}, frame ${i}: his own color`);
         if (me.look.key !== skin) bad.push(`${as}, frame ${i}: in ${me.look.key}, not ${skin}`);
       }
       if (!pictures) bad.push(`${as} in ${skin}: no picture`);
