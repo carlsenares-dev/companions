@@ -88,8 +88,8 @@ const EYE = 'eye';
 function standingIn(design, look, view) {
   const rest = standsAtRest(look.design || design, view);
   if (!rest) return null;
-  const { eyes, side } = rest.design.body, glow = (view === 'side' && side.eye?.glow) || eyes?.glow;
-  const rig = buildCompanion(rest.design, { ...rest.pose, extra: look.extra, eyeColors: { white: EYE, iris: EYE, ...(glow && { glow: EYE }) } }, 0);
+  const { design: still, pose } = rest, { eyes, side } = still.body, glow = (view === 'side' && side.eye?.glow) || eyes?.glow;
+  const rig = buildCompanion(still, { ...pose, extra: look.extra, eyeColors: { white: EYE, iris: EYE, ...(glow && { glow: EYE }) } }, 0);
   // (A sign before the letter only asks for a lighter or darker side of its color: skins.js.)
   return new Map([...laidFlat(rig, look)].map(([at, { tag }]) => [at, tag.replace(/^@[\^_~+](?=.)/u, '@')]));
 }

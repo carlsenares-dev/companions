@@ -13,7 +13,6 @@
 //                              its picture is drawn. (Not where it is only laid in: what a file has in it can't throw there.) Answers a function that makes it whole again
 //     looksLike(me)            how it stands there, in words that can be compared: size, turn, pose, colors, where its feet are
 import { design as read, startLive } from '../live-runtime.mjs';
-import { asDrawing } from '../../engine/block.js';
 import { playName } from '../../engine/play-pictures.js';
 import { cleanAnimation } from '../../engine/own-file.js';
 import { PAINT_LETTERS } from '../../engine/design-check.js';
@@ -85,9 +84,8 @@ export async function stand(ids, run, { designs = {}, options = {}, throws = fal
       const spoil = (it, key) => { const value = it[key]; Object.defineProperty(it, key, { configurable: true, enumerable: true, get() { say(); return value; } }); };
       if (how === 'asked') spoil(play, 'steps');
       else {
-        // (Clawd's are drawn from the drawing there is of him, which can have looks of its own.)
-        const looks = [design, asDrawing(design)].map(({ body }) => (play.view === 'side' ? body.side : body).variants);
-        for (const one of new Set(looks.flatMap(all => play.steps.map(([look]) => all[look])))) spoil(one, 'art');
+        const looks = (play.view === 'side' ? design.body.side : design.body).variants;
+        for (const look of new Set(play.steps.map(([one]) => one))) spoil(looks[look], 'art');
       }
       return () => { on = false; };
     },

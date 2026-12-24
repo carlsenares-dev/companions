@@ -48,7 +48,6 @@
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
-import { asDrawing } from './block.js';
 import { walks } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
@@ -121,10 +120,11 @@ export function* readyPictures(design, view, { colors } = {}) {
 function laidOut(figure, design, view) {
   const rest = figureOf(design, view);
   if (!rest) return null;
-  const { art } = figure, { lowest, squares, pose } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
+  // (unmoved: the design in its own look, with nothing in it that moves by itself. No skin comes into a beginning, as said above.)
+  const { art } = figure, { lowest, squares, pose, design: unmoved } = rest, left = -Math.floor(art[0].length / 2), top = lowest - art.length + 1, look = lookFor(design);
   const letterOf = lettersOf(figure, squares, q => art[q.r - top][q.c - left]);
   const show = layers => { const shown = laidFlat({ layers }, look); for (const q of shown.values()) { const { px } = layers[q.layer]; q.ch = letterOf(q, px); q.place = px[q.at][3]; } return shown; };
-  const drawn = more => buildCompanion(rest.design, { ...pose, ...more }, 0).layers.map(flat);
+  const drawn = more => buildCompanion(unmoved, { ...pose, ...more }, 0).layers.map(flat);
   // It with an arm in another pose. without: the same with that arm gone, and then what this pose adds lies over it all.
   const turned = (more, without) => {
     const all = drawn(more), [first, last] = without ? added(all, drawn(without)) : [0, 0];
@@ -403,7 +403,7 @@ export function retimed(play, { design, floats = false, as = play.as, set = [] }
 // The place its main drawing says, in the squares of the figure, which is wider and higher than that. Without one a hat
 // sits on the drawing's top row, as wide as that is (rig.js).
 export function headOn({ art, under }, design, view) {
-  const main = mainOf(design, view), w = main[0].length, { body } = asDrawing(design), { cols, top = 0 } = (view === 'side' ? body.side : body).head || { cols: [0, w - 1] };
+  const main = mainOf(design, view), w = main[0].length, { cols, top = 0 } = (view === 'side' ? design.body.side : design.body).head || { cols: [0, w - 1] };
   const right = Math.floor(art[0].length / 2) - Math.floor(w / 2), down = art.length - under - main.length;
   return inside({ cols: cols.map(c => c + right), top: top + down }, art);
 }

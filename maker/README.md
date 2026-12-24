@@ -274,15 +274,8 @@ const editor = createSkinEditor(root, { design, skin, from, id, name, check: che
 | `glow.js`, `pose-strip.js` | what lights up under the pointer; the row of poses under the grid |
 
 - A click with "A part" means a thing in all its shades (`ui/colorgroups.js`), with everything of it on a limb or in another pose. Where somebody has painted, it means that paint, as far as it lies together.
-- A limb in one color and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
-- Clawd's body is a block, no drawing: `engine/block.js` has him as one, with one letter, and the editors and the skins work on that (`asDrawing`). "A part" on his body means his arms and legs with it; on an arm it's the two arms, on a leg his legs. What an editor gives back is the block, with the paint laid in (`asBlock`), so his eyes, arms and legs stay where the block puts them in every size. He has no other poses to look through: the block shows its paint in all of them.
-  Known limits, as he is four rows high and drawn in few squares:
-  - Squashed and lying he has three rows, and the third one of the paint (a mouth) isn't seen for that moment. As a long noodle he has two: the top two rows.
-  - Between his eyes there are six columns in front as he stands and four as he stretches, and from the side one instead of three as he leans. What is painted there gets narrower, and columns go.
-  - His arms have one color, both alike, and so have his legs: no single squares on them.
-  - The square under each eye can't be painted. Whoever paints all around an eye sees one of his body's color there when he looks up or aside. Shut eyes are a darker shade of his body's color, also on paint.
-  - A skin begun from a moving one (Rainbow, Galaxy) stands still, as for everybody.
-  - The side has nine columns for the front's twelve, so what is a single column in front (the 4th, 6th, 8th and 11th) can be missing there until somebody paints the side.
+- A limb in one color, a body that is no drawing and an eye the engine draws have no pixels of their own. A stroke that begins on one colors it whole; one that only passes over it leaves it as it is. What a companion holds is colored by "A part" alone.
+- A companion without any drawing (Clawd) has "A part", "Its own color again" and picking a color up, and nothing about pixels or poses.
 - During a stroke only the grid changes. What the skin is with it, for the poses, the preview and the host, is worked out after the next frame, once for strokes that follow one another quickly; `now()`, "Use it" and `destroy()` never leave one out.
 - "Plain colors" isn't offered for a pose that is shown in turn with how it stands (a bee's wings): it would take the front's paint away, too.
 - Undo leads to the side or the pose where the step was made.

@@ -10,7 +10,6 @@ import { design as ours } from './live-runtime.mjs';
 import { ability } from '../engine/abilities.js';
 import { limbColors } from '../engine/arms.js';
 import { mainOf, standsAtRest, underLimb } from '../engine/at-rest.js';
-import { asDrawing } from '../engine/block.js';
 import { likeness } from '../engine/carry.js';
 import { airborne } from '../engine/catalog.js';
 import { LIMITS, PAINT_LETTERS } from '../engine/design-check.js';
@@ -70,7 +69,7 @@ function lowestRow(design, view, key) {
 }
 // What the file shows in that picture: each square in today's color of the letter or limb it follows, else in the file's own.
 function told({ colors, follows, play }, i, design, key = 'original') {
-  const look = lookFor(design, key), { body } = asDrawing(look.design || design), has = { ...body.palette, ...limbColors(body) }, { art } = play.pictures[i];
+  const look = lookFor(design, key), { body } = look.design || design, has = { ...body.palette, ...limbColors(body) }, { art } = play.pictures[i];
   const left = -Math.floor(art[0].length / 2), top = lowestRow(design, play.view, key) - art.length + 1, out = new Map();
   art.forEach((row, r) => [...row].forEach((ch, c) => {
     if (ch === '.') return;
@@ -101,7 +100,7 @@ const paper = (art = sheet(10, 6), body = {}, more = {}) => ({ id: 'paper', name
 
 // A file of pictures made on `design` as it is drawn now. arts: rows of letters of `colors`.
 function fileOf(design, arts, { n = 1, as = 'idle', view = 'front', name = `Mine ${n}`, colors = { ...design.body.palette }, follows = {}, ...numbers } = {}) {
-  const { body } = asDrawing(design), on = { view, palette: { ...body.palette, ...limbColors(body) }, art: mainOf(design, view).map(row => row.replaceAll(' ', '.')) };
+  const on = { view, palette: { ...design.body.palette, ...limbColors(design.body) }, art: mainOf(design, view).map(row => row.replaceAll(' ', '.')) };
   const least = { walk: { stride: 8 }, idle: { times: 1 }, attack: { hit: 0 } }[as];
   const got = cleanAnimation({ for: design.id, colors, follows, on, play: { id: madeId(n), name, as, view, ...least, ...numbers, pictures: arts.map((art, i) => ({ art, ms: 100 + i })) } });
   assert.ok(got && !got.left, `a clean file for ${design.id}, ${as}`);
@@ -146,6 +145,7 @@ test('each companion of ours plays an animation for every moment it can have, sq
   let seen = 0;
   for (const id of catalogue) {
     const design = frozen(ours(id));
+    if (design.body.kind !== 'art') continue;
     for (const file of Object.values(momentsOf(design))) {
       const fit = fitPlay(frozen(file), design), { design: laid, left } = layOwn(design, [file]);
       if (fit.why !== null || left.length) { bad.push(`${id} ${file.play.as}: ${fit.why} ${left[0]?.why}`); continue; }
@@ -257,7 +257,7 @@ test('limbs go along with the color those have today, and without such limbs wit
 // Of a picture in a skin: the squares that follow a letter or limb of ours and haven't the color that has there. (Not those of an eye
 // or in its color, since the engine draws its eyes itself, and without what the skin adds on top.)
 function strayed(design, file, play, i, key) {
-  const look = lookFor(design, key), { body } = asDrawing(look.design || design), has = { ...body.palette, ...limbColors(body) }, eye = new Set(Object.keys(body.eyes?.closed || {})), inEye = Object.values(design.body.eyes || {}).filter(one => typeof one === 'string').map(solid);
+  const look = lookFor(design, key), { body } = look.design || design, has = { ...body.palette, ...limbColors(body) }, eye = new Set(Object.keys(body.eyes?.closed || {})), inEye = Object.values(design.body.eyes || {}).filter(one => typeof one === 'string').map(solid);
   const seen = picture(design, play, i, key, false), all = told(file, i, design, key), { colors } = file, { art } = file.play.pictures[i], left = -Math.floor(art[0].length / 2), off = [];
   const top = lowestRow(design, play.view, key) - art.length + 1;
   art.forEach((row, r) => [...row].forEach((ch, c) => {
@@ -283,7 +283,7 @@ test('a letter that a skin colors has that color in the pictures too, and so has
 test('sixteen files at once, with any colors of their own: each that plays shows its own, in our colors and in skins', () => {
   const bad = [], random = randomFrom(seedOf('sixteen')), why = {};
   let shown = 0, most = 0;
-  for (const id of ['bit', 'paper', 'terminal', 'spark', 'notion', 'gopher', 'tux', 'word', 'cat', 'zeus', 'jellyfish', 'santa', 'medusa', 'cursor', 'android', 'robot', 'clawd']) for (let round = 0; round < 3; round++) {
+  for (const id of ['bit', 'paper', 'terminal', 'spark', 'notion', 'gopher', 'tux', 'word', 'cat', 'zeus', 'jellyfish', 'santa', 'medusa', 'cursor', 'android', 'robot']) for (let round = 0; round < 3; round++) {
     const design = frozen(id === 'paper' ? paper(sheet(16, 10), { arms: { row: 3, width: 2, length: 3, color: '#b02020' }, legs: { cols: [3, 12], length: 2, color: '#143257' } }) : ours(id));
     const files = Array.from({ length: 16 }, (_, n) => byChance(random, design, n + 1)), { design: laid, left } = layOwn(design, files);
     bad.push(...wrong(laid, files));
@@ -507,7 +507,7 @@ test('of one that is not picked it is only said when it was drawn anew, not that
 });
 
 // Any set of files, skins, picks and switches for a companion.
-const CAST = ['bit', 'medusa', 'zeus', 'spark', 'cat', 'paper', 'jellyfish', 'clawd'], loaded = id => (id === 'paper' ? roomFor(9) : ours(id));
+const CAST = ['bit', 'medusa', 'zeus', 'spark', 'cat', 'paper', 'jellyfish'], loaded = id => (id === 'paper' ? roomFor(9) : ours(id));
 function anySet(random, design, pool) {
   const some = list => list.filter(() => random() < 0.6).sort(() => random() - 0.5), animations = some(pool), plays = {}, does = {};
   for (const as of MOMENTS) { const fit = pool.filter(({ play }) => play.as === as); if (fit.length && random() < 0.7) plays[as] = fit[Math.floor(random() * fit.length)].play.id; }
@@ -518,7 +518,7 @@ const pools = new Map();
 function poolOf(id) {
   if (!pools.has(id)) {
     const random = randomFrom(seedOf(`pool ${id}`)), design = loaded(id), files = Array.from({ length: 14 }, (_, n) => byChance(random, design, n + 1));
-    const older = copy(asDrawing(loaded(id)));
+    const older = loaded(id);
     older.body.art = older.body.art.map((row, r) => row.replace(/[^. ]/g, (ch, c) => ((c + r) % 2 ? ch : Object.keys(older.body.palette)[(c * 5 + r) % 7 % Object.keys(older.body.palette).length])));
     files.push(...[15, 17, 18, 19].map(n => sixOf(madeOf(design, 'still', 'idle'), n)), fileOf(older, [older.body.art.map(row => row.replaceAll(' ', '.'))], { n: 16 }));
     pools.set(id, frozen(files));
@@ -528,9 +528,7 @@ function poolOf(id) {
 
 // One with so many looks more from the front that hardly ten pictures have room there.
 function crowded(id) {
-  const design = loaded(id);
-  if (!design.body.art) return design;                       // (Clawd, who has no looks at all)
-  const { art, variants = {} } = design.body;
+  const design = loaded(id), { art, variants = {} } = design.body;
   design.body.variants = { ...variants, ...Object.fromEntries(Array.from({ length: Math.max(0, LIMITS.looks - 10 - Object.keys(variants).length) }, (_, i) => [`more${i}`, { art }])) };
   return design;
 }
@@ -647,7 +645,7 @@ test('every companion of ours without animations and skins is the very design it
     const { design } = effective(base, { animations, plays: picked(animations) }), { body, moves, skins, plays, ...others } = design;
     for (const [part, value] of Object.entries(others)) assert.equal(value, base[part], `${id}: ${part}`);
     assert.deepEqual([moves.idle.filter(name => !name.startsWith(`${id}.my-`)), { ...moves, idle: 0 }], [base.moves?.idle ?? [], { ...base.moves, idle: 0 }], id);
-    for (const [letter, color] of Object.entries(base.body.palette ?? {})) assert.equal(body.palette[letter], color, `${id}: ${letter}`);
+    for (const [letter, color] of Object.entries(base.body.palette)) assert.equal(body.palette[letter], color, `${id}: ${letter}`);
     for (const [part, value] of Object.entries(base.body)) if (!['palette', 'variants', 'side'].includes(part)) assert.deepEqual(body[part], value, `${id}: ${part}`);
     for (const [name, look] of Object.entries(base.body.variants ?? {})) assert.deepEqual(body.variants[name], look, `${id}: ${name}`);
     assert.equal(JSON.stringify(base), before, `${id} is as it was`);
@@ -803,9 +801,9 @@ test('a picture of fewer than four columns or two rows keeps its size', { todo: 
 });
 
 test('a companion without a drawing, or without one of that view, has none, and nothing throws', () => {
-  const flat = paper(), side = paper(undefined, { side: { art: sheet(10, 6) } });
+  const flat = paper(), side = paper(undefined, { side: { art: sheet(10, 6) } }), block = ours('clawd');
   const [front, turned] = [fileOf(side, [sheet(10, 6, 'B')], { n: 1 }), fileOf(side, [sheet(10, 6, 'B')], { n: 2, view: 'side' })];
-  for (const [design, files, left] of [[flat, [front, turned], [{ id: madeId(2), why: 'size' }]]]) {
+  for (const [design, files, left] of [[flat, [front, turned], [{ id: madeId(2), why: 'size' }]], [block, [front, turned], [{ id: madeId(1), why: 'size' }, { id: madeId(2), why: 'size' }]]]) {
     assert.deepEqual([fitPlay(turned, design).why, restsIn(design, 'side')], [null, []]);
     assert.deepEqual(layOwn(design, files).left, left);
     assert.deepEqual(effective(design, { animations: files }).rests, left);

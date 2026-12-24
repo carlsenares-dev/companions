@@ -12,8 +12,7 @@
 // check of designs knows them. For one of ours, and one made of a player skin, they are taken out first, with their pictures
 // and the letters only those have, and what is left has to be as it was without them. Then they are laid in once more, only
 // as far as the same check lets them through; if it has a word to say about any of it, the design is refused.
-import { asBlock, asDrawing } from '../engine/block.js';
-import { DesignError, LIMITS, cleanDesign, cleanInk } from '../engine/design-check.js';
+import { DesignError, LIMITS, cleanDesign, cleanInk, isColor } from '../engine/design-check.js';
 import { loadDesigns } from '../engine/designs.js';
 import { drawingOf } from '../engine/drawings.js';
 import { laidOver, withoutPlays } from '../engine/lay-plays.js';
@@ -67,17 +66,17 @@ function withoutPlan(body, letters) {
 // Ours with the animations of the given design, and with those skins. One that isn't right is no reason to show it without:
 // whoever sent it wants to see that one.
 function withOwn(ours, given, own) {
-  // (A block, Clawd's body, is looked at as the drawing there is of it: the check knows what can be colored on one.)
-  if (ours.body.kind === 'block') { const { design, notes } = withOwn(asDrawing(ours), asDrawing(given), own); return { design: asBlock(ours, design), notes }; }
   const laid = hasPlays(given) ? laidOver(ours, given) : ours;
   if (!laid) refuse('plays', 'These are not animations for it.');
   // (What a skin colors can be a letter that only the pictures have.)
   const base = laid === ours ? ours : { ...ours, body: { ...ours.body, palette: laid.body.palette } };
-  const skins = {}, notes = [];
+  const isBlock = ours.body.kind !== 'art', skins = {}, notes = [];
   for (const [key, skin] of own.slice(0, LIMITS.skins)) {
-    const got = cleanDesign({ ...base, skins: { [key]: skin } }, { made: false }), clean = got.design.skins?.[key];
-    if (!clean) refuse('skin', 'This is not a skin for it.');
-    skins[key] = clean;
+    // (The check of designs knows no color for a body that is no drawing.)
+    const { body, ...colors } = skin?.colors ?? {}, isBody = isBlock && body !== undefined;
+    const got = cleanDesign({ ...base, skins: { [key]: isBody ? { ...skin, colors } : skin } }, { made: false }), clean = got.design.skins?.[key];
+    if (!clean || (isBody && !isColor(body))) refuse('skin', 'This is not a skin for it.');
+    skins[key] = isBody ? { ...clean, colors: { ...clean.colors, body } } : clean;
     if (laid !== ours && clean.ink) clean.ink = withPainted(clean.ink, skin.ink, lookFor({ ...laid, skins: { [key]: clean } }, key).design?.body ?? laid.body);
     notes.push(...got.notes.filter(({ path }) => path.startsWith('skins')));
   }
