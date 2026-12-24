@@ -161,6 +161,35 @@ test('what another window saves takes the place of what was refused here: then n
   assert.deepEqual([page.get(FOX), await page.storage.unsaved(), it.sent.length], ['blue', [], 1]);
 });
 
+test('a choice that was refused and taken back is what the app has, also when it has it in other words or not at all: nothing is unsaved', async () => {
+  for (const before of [undefined, '{"skin":"grey"}', '{"skin":"grey","plays":{}}']) {
+    const sent = [], page = createStore({ values: before ? { [FOX]: before } : {}, report() {}, send: async (key, value) => { sent.push(value); throw new Error('refused'); } });
+    // (A runtime writes all of a companion's settings, and tells what it wears only when that is another skin.)
+    let skin = 'grey', heard;
+    const choose = to => { skin = to; page.set(FOX, JSON.stringify({ skin, plays: {} })); };
+    page.bind({ getOptions: () => ({}), getCompanions: () => ['fox', 'cat'], isReady: id => id === 'fox', getCompanion: () => ({ skin, plays: {}, worn: { skin: 'original' } }), on(what, fn) { heard = fn; } });
+    choose('red');
+    assert.deepEqual([page.underWay(), page.refused()], [[FOX], []], 'on its way');
+    assert.deepEqual(await page.storage.unsaved(), [FOX], 'whoever chose it hears that it was refused');
+    assert.deepEqual([page.underWay(), page.refused()], [[], [FOX]]);
+    choose('grey');
+    assert.deepEqual([await page.storage.unsaved(), sent.length], [[], 2], String(before));
+    // While one is refused, another companion comes: that says nothing of this one.
+    choose('red');
+    heard({ type: 'designs', how: 'added', id: 'fox' });
+    assert.deepEqual(await page.storage.unsaved(), [FOX]);
+  }
+});
+
+test('a page knows right now what is on its way: each change once, also one that waits for the one before it', async () => {
+  const s = createStore({ report() {}, send: () => new Promise(() => {}) });
+  s.set(FOX, 'red');
+  s.set(FOX, 'blue');
+  s.set(FOX, 'green');
+  s.set('activity', 'calm');
+  assert.deepEqual(s.underWay().sort(), ['activity', FOX, FOX]);
+});
+
 test("the weather's three settings go to the app one after the other, the kind last", async () => {
   const sent = [], answers = [], problems = [];
   const s = createStore({ report: e => problems.push(e.message),
@@ -187,7 +216,7 @@ test("the weather's three settings go to the app one after the other, the kind l
 test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
   const { s, sent } = store({ 'weather.often': 'rarely' });
   const told = [];
-  s.bind({ getOptions: () => ({}), on() {}, setOptions: next => told.push(next) });
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => told.push(next) });
   s.apply('weather', 'snow');
   s.apply('weather.started', '1234');
   s.apply('weather.started', '1234');
@@ -325,6 +354,7 @@ test("a language or a companion's Still chosen in the settings window reaches th
     getOptions: () => ({ size: 3, alive: true }),
     getCompanions: () => ['clawd'],
     isReady: () => true,
+    getCompanion: () => ({}),
     setOptions: next => options.push(next),
     setCompanion: (id, settings) => companions.push([id, settings]),
     on: () => () => {},

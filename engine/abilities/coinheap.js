@@ -22,7 +22,7 @@ export const heapGoes = ledge => !!ledge?.geom() && !['text', 'caret', 'pill', '
 export function heapProp(owner, ledge, x, s) {
   const q = ledge.geom();
   const { bw, bh } = owner.shapes.normal, half = Math.max(HALF, Math.round(bw * 0.9 - 5)), high = Math.max(HIGH, Math.round(bh * 0.35));
-  const heap = { kind: 'coinHeap', half, high, owner, ledge, dx: q ? x - q.x1 : 0, x, y: q ? q.y : owner.y, s, level: 0, alpha: 1, seed: Math.floor(rand(1, 999)) };
+  const heap = { kind: 'coinHeap', redraw: 'drift', half, high, owner, ledge, dx: q ? x - q.x1 : 0, x, y: q ? q.y : owner.y, s, level: 0, alpha: 1, seed: Math.floor(rand(1, 999)) };
   heap.draw = now => {
     const h = Math.round(heap.high * heap.level), half = heap.half * (0.45 + 0.55 * heap.level), ctx = env.ctx;
     if (h <= 0) return;

@@ -29,7 +29,7 @@ const LEAN = 0.09;               // how far it leans on the rim (radians)
 
 // The stand under it, coming up out of the ground as grow goes from 0 to 1.
 function stand(me, x, y) {
-  const s = me.s, st = { kind: 'umbrellastand', owner: me, x, y, grow: 0, rattle: 0 };
+  const s = me.s, st = { kind: 'umbrellastand', redraw: 'still', owner: me, x, y, grow: 0, rattle: 0 };
   const part = px => now => {
     const ctx = env.ctx, X = st.x + st.rattle * s;
     ctx.save();

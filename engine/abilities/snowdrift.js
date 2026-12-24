@@ -30,7 +30,7 @@ function tops(me) {
 // The cap of snow on top of it: `depth` rows on each column's highest pixel (the second row only
 // where the top is flat, so it's rounded at the edges).
 function capProp(me) {
-  const top = tops(me), k = { kind: 'snowcap', owner: me, depth: 0 };
+  const top = tops(me), k = { kind: 'snowcap', redraw: 'still', owner: me, depth: 0 };
   k.drawFront = () => {
     const s = me.s, ctx = env.ctx;
     if (!k.depth || me.alpha <= 0) return;

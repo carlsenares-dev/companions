@@ -19,7 +19,7 @@ function band(c, r, t) {
 // the painting, 0: night), fast (how quickly the bands run). at(): its middle on screen. It ends at the ground, unless it's in
 // the air (`air`).
 export function skyProp(me, { wide = 27, tall = 19, heat = 1, at = null, edge = true } = {}) {
-  const o = { kind: 'paintedsky', owner: me, layer: -1, big: 0, wide, tall, heat, fast: 1, air: false, alpha: 1, t: 0, last: clockNow() };
+  const o = { kind: 'paintedsky', redraw: () => o.fast > 0.7 && 'active', owner: me, layer: -1, big: 0, wide, tall, heat, fast: 1, air: false, alpha: 1, t: 0, last: clockNow() };
   o.at = at || (() => ({ x: me.x, y: me.y - me.jump - 10 * me.s }));
   o.draw = now => {
     o.t += (now - o.last) / 1000 * o.fast; o.last = now;

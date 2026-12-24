@@ -15,7 +15,7 @@ const PALE = '#FFF6E6';
 const naps = new WeakMap();
 
 function blanketProp(me) {
-  const b = { kind: 'blanket', owner: me, up: 0, breath: 0 };
+  const b = { kind: 'blanket', redraw: 'still', owner: me, up: 0, breath: 0 };
   b.drawFront = () => {
     if (me.alpha <= 0) return;
     const ctx = env.ctx, s = me.s, rows = Math.round((TALL + b.breath) * b.up), X = Math.round(me.x), Y = Math.round(me.y) - s;

@@ -28,7 +28,7 @@ const SMOKE = ['#C9C3BC', '#A8A19A', '#E2DDD7'];
 // as it's drawn (a sputter). It's a prop of its own, so it goes with the move: a move that's cut
 // short leaves its candle burning as always. done() hands the light back.
 export function light(me, level = 'full') {
-  const hold = { kind: 'candle', owner: me, level };
+  const hold = { kind: 'candle', redraw: () => me.sleeping && hold.level === 'out' && 'calm', owner: me, level };
   props.add(hold);
   const swap = () => {
     if (!props.has(hold)) return null;

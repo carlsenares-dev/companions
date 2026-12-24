@@ -191,7 +191,7 @@ impl Drafts {
     }
 
     /// While this is held no draft comes, changes or goes (`Store::hold`).
-    fn hold(&self) -> MutexGuard<'_, ()> {
+    pub fn hold(&self) -> MutexGuard<'_, ()> {
         self.0.hold()
     }
 

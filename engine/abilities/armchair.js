@@ -45,7 +45,7 @@ const chairs = new WeakMap();    // his armchair, while he dozes in it
 
 // The armchair behind him as a prop, risen `up` (0..1) out of the ground.
 function chairProp(me, x, y) {
-  const size = sizeFor(me), px = pxOf(size), c = { kind: 'armchair', owner: me, x, y, up: 0, alpha: 1, size };
+  const size = sizeFor(me), px = pxOf(size), c = { kind: 'armchair', redraw: 'still', owner: me, x, y, up: 0, alpha: 1, size };
   c.draw = now => {
     const s = me.s, ctx = env.ctx;
     ctx.save();

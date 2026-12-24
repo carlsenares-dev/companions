@@ -35,7 +35,7 @@ export default {
         Object.assign(p, { armL: 'crossed', armR: 'crossed', legs: 'none', sit: false });
         me.target = { ...me.shapes.normal, leg: 1, view: 'front', face: me.face };
         await wait(260, g); snapShape(me);
-        const blanket = { kind: 'travellerCloak', owner: me, open: 0, alpha: 1, drawFront(now) {
+        const blanket = { kind: 'travellerCloak', redraw: 'calm', owner: me, open: 0, alpha: 1, drawFront(now) {
           const n = Math.round(blanket.open * CLOAK.length);
           const px = CLOAK.flatMap((row, r) => [...row].flatMap((ch, c) => ch === '.' || r >= n ? [] : [[c - 4, r - 5, '@' + ch]]));
           blit(px, me.x, me.y - (me.pose.breath ? 0.25 : 0) * me.s, me.s, now, me.look);

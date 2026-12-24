@@ -183,6 +183,7 @@ export const STRINGS = {
   'made.fileSent': 'The download has started',
   'made.save.no.not-saved': 'It couldn’t be saved as a file. Try again, or choose another place for it.',
   'made.save.no.icon': 'Made from an app’s icon, so it can’t be saved as a file.',
+  'made.save.no.in-companion': 'It belongs to {name} and has no file of its own. Save {name} as a file: it’s in there.',   // a skin or an animation; name: of the companion somebody made
   'made.save.no.newer': 'This version of the app can’t save it as a file. Update the app, then try again.',
   'made.save.no.no-space': 'There isn’t enough room for the file there. Make some, or choose another place.',
   'made.save.no.no-rights': 'Nothing can be saved in that folder. Choose another one, like your documents.',
@@ -280,6 +281,7 @@ export const STRINGS = {
   'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
   'made.skin.apart': 'There are other unfinished changes to the same skin, so what you colored is a skin of its own now.',
   'made.skin.no.not-worn': 'It’s kept, but it couldn’t be put on. Try again.',
+  'made.skin.no.unfinished': '{name} isn’t finished yet. Open it and click “Use it” first.',   // name: of the skin
   'made.skin.no.another': 'We’ve drawn {name} anew since this skin was made, and it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',   // name: of the companion
   // … in a companion somebody made themselves (name: of the companion, in the others of the skin).
   'made.skin.no.anotherOfTheirs': '{name} has changed so much since this skin was made that it doesn’t fit any more. Open it to color it again: that will be a new skin, and this one stays.',
@@ -418,6 +420,8 @@ export const STRINGS = {
   startOn: 'Companions starts when you sign in: click to switch it off',
   startOff: 'Click to start Companions when you sign in',
   'closing.again': 'Close the window again to close it anyway.',
+  'closing.quitAgain': 'Quit again to quit anyway, or close only this window.',
+  'closing.saved': 'Everything is saved now. Quit again to close the app.',
   'closing.notYet': 'This isn’t saved yet.',
   'closing.settings': 'Your last changes aren’t saved yet.',
   'closing.setting': 'A setting couldn’t be saved.',
@@ -774,6 +778,17 @@ export const STRINGS = {
   'editor.own.no.size': 'It looks different now, so the pictures don’t fit.',
   'editor.own.no.empty': 'There’s hardly anything to see in a picture.',
   'editor.own.no.room': 'It doesn’t fit beside the others. Take one off.',
+  // what was colored on the companion since isn't in them yet, and the button for that. all: every one it has; some: n of them. (Where there
+  // is little room the button of doAll and doSome stands there alone.)
+  'editor.carry.all': { one: 'Your animation doesn’t have your changes yet.', other: 'Your {n} animations don’t have your changes yet.' },
+  'editor.carry.some': { one: 'One of your {all} animations doesn’t have your changes yet.', other: '{n} of your {all} animations don’t have your changes yet.' },
+  'editor.carry.do': { one: 'Change it, too', other: 'Change them, too' },
+  'editor.carry.doAll': { one: 'Change your animation, too', other: 'Change your {n} animations, too' },
+  'editor.carry.doSome': { one: 'Change one of your {all} animations, too', other: 'Change {n} of your {all} animations, too' },
+  'editor.carry.didAll': { one: 'Your animation has your changes now.', other: 'Your {n} animations have your changes now.' },
+  'editor.carry.didSome': { one: 'One of your {all} animations has your changes now.', other: '{n} of your {all} animations have your changes now.' },
+  'editor.carry.left': { one: 'One picture didn’t get all of it.', other: '{n} pictures didn’t get all of it.' },
+  'editor.carry.see': 'See them',
   // while one is drawn: why the companion can't have it as it is
   'editor.own.colors': 'That’s more colors than fit. Use fewer.',
   'editor.own.file': 'There’s no room left for that. Delete a few pictures, or make them smaller.',

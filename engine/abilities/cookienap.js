@@ -36,7 +36,7 @@ const WARM = ['#FFFFFF', '#FFF4E6'];
 
 // The tray under him, a little toward his feet's end as he'll lie (dir: his head's way).
 function trayProp(me, dir) {
-  const t = { kind: 'bakingTray', owner: me, alpha: 1 };
+  const t = { kind: 'bakingTray', redraw: 'still', owner: me, alpha: 1 };
   t.draw = now => blit(TRAY, t.x, t.y, me.s, now, null);
   return onSurface(me, t, me.x - dir * 2 * me.s);
 }
@@ -167,7 +167,7 @@ export default {
       if (!nap?.tray || now < (nap.warm || 0)) return;
       nap.warm = now + rand(700, 1300);
       fx.emit({ kind: 'square', x: me.x + rand(-6, 4) * s, y: me.y - (TRAY_TOP + 2 * LIE) * s, vx: rand(-1, 1) * s, vy: -rand(4, 7) * s,
-        life: rand(900, 1400), size: rand(0.5, 0.8), color: pick(WARM), fade: 0.5, wobble: true, shrink: true });
+        life: rand(900, 1400), size: rand(0.5, 0.8), color: pick(WARM), fade: 0.5, wobble: true, shrink: true, redraw: 'drift' });
     },
     async wakeUp(g) {
       const me = g.me, p = me.pose, s = me.s, nap = naps.get(me);

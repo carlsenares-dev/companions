@@ -23,7 +23,7 @@ function coverProp(me) {
   const art = designOf(me).body.side.variants.curl.art, W = art[0].length;
   const top = art[0].split('').map((_, c) => art.findIndex(row => row[c] !== '.'));
   const back = top.map((r, c) => (r < 0 || c > 7 || (c > 4 && r < 3) ? null : r));
-  const k = { kind: 'snowcover', owner: me, depth: 0, ground: 0, drawFront() {
+  const k = { kind: 'snowcover', redraw: 'still', owner: me, depth: 0, ground: 0, drawFront() {
     if (me.pose.variant !== 'curl') return;
     const s = me.s, ctx = env.ctx, dot = (c, r, color) => {
       const q = cellPoint(me, [c, r]);

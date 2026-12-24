@@ -35,7 +35,7 @@ const RIM = 1;                   // the row of the front drawing that's its rim 
 // hangs over the rim.
 function basketProp(me, ledge, x) {
   const q = ledge.geom(), s = me.s;
-  const b = { kind: 'krampusBasket', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
+  const b = { kind: 'krampusBasket', redraw: 'still', owner: me, ledge, dx: x - q.x1, x, y: q.y, s, alpha: 1, tongue: false };
   b.draw = now => blit(BACK, b.x - s / 2, b.y, s, now, me.look);
   b.drawFront = now => {
     blit(FRONT, b.x - s / 2, b.y, s, now, me.look);

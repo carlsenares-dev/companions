@@ -70,7 +70,7 @@ export function along(me, from, angle, len) {
 // leaning on something): at (x, y) its handle, turned `angle`. draw: behind the companions, or
 // in front of them with front: true.
 export function itemProp(me, name, { x, y, angle = 0, front = false }) {
-  const prop = { kind: 'item', owner: me, x, y, angle, alpha: 1, s: me.s, px: itemPx(me, name) };
+  const prop = { kind: 'item', redraw: 'still', owner: me, x, y, angle, alpha: 1, s: me.s, px: itemPx(me, name) };
   const draw = now => drawTurned(prop.px, prop.x, prop.y, prop.s, prop.angle, me.look, now);
   if (front) prop.drawFront = draw; else prop.draw = draw;
   props.add(prop);
