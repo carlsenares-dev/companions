@@ -81,9 +81,8 @@ export function openCarry(before, { build }) {
       if (now?.after !== after) now = { after, work: carried(was, found, after, build), answer: undefined };
       const until = performance.now() + ms;
       while (!now.answer) {
-        let step;
-        try { step = now.work.next(); } catch (error) { now = null; throw error; }   // (A build that fails: the next look begins again.)
-        if (step.done) now.answer = step.value;
+        const { done, value } = now.work.next();
+        if (done) now.answer = value;
         else if (performance.now() >= until) return undefined;
       }
       return now.answer;

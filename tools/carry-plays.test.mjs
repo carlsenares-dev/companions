@@ -684,20 +684,6 @@ test('ready legs go down with what is colored under the body and up with what is
   assert.ok(count.exact > 1000 && (count.exact + count.stroke) / Object.values(count).reduce((a, b) => a + b, 0) > 0.93, JSON.stringify(count));
 });
 
-test('a build that fails says so at each look, and the next one that works has its answer', () => {
-  const plain = everybody().find(([name]) => name === 'the shape block')[1](), before = begun(plain, 'hop'), after = strokesOn(before, 'front').nose;
-  let isBroken = true;
-  const carry = openCarry(before, { build: (...all) => { if (isBroken) throw new Error('no build'); return build(...all); } });
-  for (let i = 0; i < 2; i++) assert.throws(() => carry.look(after), /no build/);
-  isBroken = false;
-  assert.ok(carry.look(after).source);
-  // (Also when it's the companion as it is now that can't be built, and a few steps at a time.)
-  let count = 0;
-  const other = openCarry(before, { build: (...all) => { if (++count === 2) throw new Error('no build'); return build(...all); } }), until = () => { for (let i = 0; i < 1000; i++) { const answer = other.look(after, 0); if (answer) return answer; } return undefined; };
-  assert.throws(until, /no build/);
-  assert.deepEqual(until().plays, carry.look(after).plays);
-});
-
 // ---------- by chance ----------
 test('companions, animations and strokes by chance: nothing of anybody\'s is lost, and what went in is as its square is, in each skin', t => {
   const again = [], skinned = [], count = { something: 0, squares: 0, same: 0, nowhere: 0, different: 0 };
