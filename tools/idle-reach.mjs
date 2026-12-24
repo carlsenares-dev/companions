@@ -40,7 +40,7 @@ async function sources(dir) {
     : /\.(js|json|mjs)$/.test(e.name) ? [`${dir}/${e.name}`] : []))).flat();
 }
 const files = [...await sources('engine'), ...await sources('companions'), ...await sources('tools/lib'),
-  ...await sources('maker'), ...await sources('tools/skin'), 'tools/idle-reach.mjs', 'preview/gallery/random.js'].filter(p => p !== 'engine/idle-reach-data.js').sort();
+  ...await sources('maker'), ...await sources('tools/skin'), 'tools/idle-reach.mjs', 'preview/gallery/random.js'].filter(p => !['engine/idle-reach-data.js', 'engine/look-groups-data.js'].includes(p)).sort();   // (the groups only say how a skin of one's own is colored)
 const hash = createHash('sha256');
 for (const path of files) hash.update(path).update('\0').update(await read(path)).update('\0');
 const stamp = hash.digest('hex');

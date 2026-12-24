@@ -40,11 +40,14 @@ const MOVES = {
   scream: ['blownaway', 'inthepainting', 'jarscream', 'recoil', 'silentscream'],
   snake: ['boxedin', 'framed', 'rightangles', 'tailbite'],
   mine: ['blast', 'fiftyfifty', 'minefield', 'nextdoor', 'stepon'],
+  'nota-bot': ['notaask', 'notacross', 'notagrid', 'notatiles', 'notaword'],
+  cthulhu: ['oldonecall', 'oldonerise', 'oldoneshadow', 'oldonestars', 'oldonetap'],
+  'mona-lisa': ['monaframe', 'monamissing', 'monapaints', 'monastill', 'monastilllife', 'monastolen'],
 };
 // Those that also have a way of going with a friend.
 const TOGETHER = ['allmad', 'attachment', 'dinnerserved', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'handalong', 'jarscream', 'landahoy',
-  'learnswords', 'littlehelpers', 'mayi', 'minefield', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall', 'noglass', 'pipette', 'remotecontrol', 'sharedbuds',
-  'silentscream', 'stopwatch', 'straighten', 'violin', 'wireseat'];
+  'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall',
+  'noglass', 'notaask', 'oldonecall', 'oldonetap', 'pipette', 'remotecontrol', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
 const THINGS = { attachment: 'bigclip', forgood: 'binthing', stopwatch: 'stillDust' };
 const FRAME = 16, LATE = 300;                             // ms: a frame, and how long somebody may be late
@@ -88,7 +91,7 @@ async function played(id, key, { friend = null, change = null, which = 'here', a
     return { all, frames, left: [...props].map(p => p.kind).sort(), end: all.map(o => {
       const spot = o.anchor && spotPoint(o, o.anchor);
       return { on: o.anchor && baseOf(o.anchor).id, x: spot && o.x - spot.x, y: spot && o.y - spot.y, rot: o.rot, jump: o.jump, bob: o.bob, sink: o.sink || 0, alpha: o.alpha, s: o.s,
-        moving: o.moving, variant: o.pose.variant, swap: o.pose.swap ?? null, legs: o.pose.legs, armL: o.pose.armL, armR: o.pose.armR };
+        moving: o.moving, variant: o.pose.variant, swap: typeof o.pose.swap === 'function' ? 'asked for each time' : o.pose.swap ?? null, legs: o.pose.legs, armL: o.pose.armL, armR: o.pose.armR };
     }) };
   } finally { await world.close(); }
 }

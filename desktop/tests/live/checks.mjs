@@ -234,6 +234,52 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
       if (!tiles || pictures !== tiles) throw new Error(tiles ? `${pictures} of ${tiles} have one` : 'there are no animations');
       return `${pictures} pictures`;
     });
+    // A skin for Bit. It is colored and the window told to close in one go, before the editor saves by itself.
+    let begun = null;
+    const FOR_BIT = 'bit', YELLOW = '#ffd34e', notKeptSkin = `${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']}`;
+    async function colorAndClose() {
+      const from = app.log.read(), did = () => app.log.find(e => e.kind === 'settings_did' && e.on === 'grid', from)?.entry;
+      app.command({ do: 'press', on: 'grid' }, { do: 'closeSettings' });
+      await until('the part is colored', () => (did() ? null : "the window's page did not answer"), 5000);
+      if (!did().done) throw new Error(`nothing was colored: ${did().why}`);
+      return from;
+    }
+    const closed = from => until('the settings window closes', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'it is still open'), 10000);
+    await check('a skin that is still being colored when the settings window closes is there afterwards, as unfinished', async () => {
+      for (const on of [`roster:${FOR_BIT}`, 'skins:make']) await byHand({ do: 'press', on });
+      if (app.drafts().length) throw new Error('something unfinished was kept before anything was colored');
+      await closed(await colorAndClose());
+      const drafts = app.drafts();
+      if (drafts.length !== 1) throw new Error(`${drafts.length} are kept, not one`);
+      const [{ id }] = drafts;
+      await openSettings();
+      for (const on of [`roster:${FOR_BIT}`, `skin:continue:${FOR_BIT}:${id}`]) await byHand({ do: 'press', on });
+      begun = id;
+      return id;
+    });
+    if (begun) await check('one that can not be saved then keeps the window open, which says so; as soon as it can be saved the window closes', async () => {
+      const before = app.drafts()[0].text;
+      await byHand({ do: 'press', on: `color:${YELLOW}` });
+      app.refuseDrafts(true);
+      try {
+        await colorAndClose();
+        for (const end = now() + 10000; ; await sleep(250)) {
+          const { notices } = await byHand({ do: 'look' });
+          if (notices.some(text => text.includes(notKeptSkin) && text.includes(STRINGS['closing.again']))) break;
+          if (now() > end) throw new Error(`it does not say what is not saved, but ${JSON.stringify(notices)}`);
+        }
+        if (app.drafts()[0].text !== before) throw new Error('something was saved all the same');
+      } finally { app.refuseDrafts(false); }
+      const from = app.log.read();
+      app.command({ do: 'closeSettings' });
+      await closed(from);
+      if (!app.drafts()[0]?.text.includes(YELLOW)) throw new Error('the last color was not kept');
+    });
+    if (begun) try {
+      if (!app.log.last('panel', e => e.window || e.closed)?.window) await openSettings();
+      for (const on of [`roster:${FOR_BIT}`, `skin:discard:${FOR_BIT}:${begun}`]) await byHand({ do: 'press', on });
+      await until('it is gone', () => (app.drafts().length ? 'it is still kept' : null), 5000);
+    } catch (e) { note(`the unfinished skin is still there: ${e.message}`); }
     // Another companion, from a ready shape. It is gone again before the next start, which is about the first one.
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {

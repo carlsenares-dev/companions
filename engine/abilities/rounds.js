@@ -73,7 +73,7 @@ export async function rounds(gK, gS) {
     await shake(gK, 700);
     pK.eyes = 'closed';
     await laugh;
-    fx.heart((S.x + K.x) / 2, Math.min(S.y, K.y) - 26 * s, s);
+    fx.heart((S.x + K.x) / 2, Math.min(S.y, K.y) - 21 * s, s);
     await wait(300, gK);
   } finally {
     Object.assign(pS, { variant: null, eyes: 'center', armR: 'side' });

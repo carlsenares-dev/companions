@@ -185,6 +185,18 @@ test('a name that is lost or late when the window closes fails', async () => {
   assert.match(late.failed[0].detail, /it took 2[78]\d\d ms/);
 });
 
+test('a skin that is lost when the window closes over it fails, and so does one that is not saved without a word', async () => {
+  const lost = await making('an unfinished skin is lost');
+  only(lost.failed, 'still being colored');
+  assert.match(lost.failed[0].detail, /0 are kept, not one/);
+  only((await making('an unfinished skin is not on the page')).failed, 'still being colored');
+  const silent = await making('does not say that the skin is not saved');
+  only(silent.failed, 'one that can not be saved then');
+  assert.match(silent.failed[0].detail, /does not say what is not saved/);
+  only((await making('closes though it can not save the skin')).failed, 'one that can not be saved then');
+  only((await making('the last color is lost')).failed, 'one that can not be saved then');
+});
+
 test('a name that is lost when the app quits fails', async () => {
   const lost = await making('a name typed at Quit is lost');
   only(lost.failed, 'when the app quits');

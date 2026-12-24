@@ -60,9 +60,9 @@ async function played(d, worn, move, seed, see = () => {}) {
 // middle), in which moves: the first three in all of theirs, the others where a move draws squares itself or lays
 // another look over them. WHO=all, or their ids: all moves of those.
 const ALL = d => ['walk', ...(d.moves?.idle || []).filter(key => ability(key)?.idle && !ability(key).partners), ...(d.moves?.travel || []).filter(key => ability(key)?.travel), 'sleep'];
-const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [7, 10]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
+const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie', 'windup', [15, 4]], ['byte', 'original', [3, 3], ['bincount', 'poppixel']], ['bit', 'original', null, ['poppixel', 'scatter']],
   ['voxel', 'original', null, ['walk', 'facespin', 'flatland', 'blockdrop']], ['rgb', 'original', null, ['colormix', 'squabble', 'splitpaths', 'sleep']], ['hermit-crab', 'original', [6, 9, 'front.empty'], ['househunt']],
-  ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [7, 9], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
+  ['qubit', 'original', null, ['quantumtunnel']], ['skeleton', 'original', null, ['bonehop', 'dansemacabre']], ['snowman', 'original', [6, 7], ['carrotnose']], ['gopher', 'original', null, ['goroutines']],
   ['octopus', 'original', null, ['camouflage']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
   // Arms, legs and tails: where a move draws them itself, and where the rig does.
   ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],

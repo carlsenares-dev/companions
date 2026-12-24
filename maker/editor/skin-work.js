@@ -205,12 +205,14 @@ export function createSkinWork({ design, skin, from, id = newMadeId(), name = ''
   // paints: the last one used comes first, for after a color was picked up.
   const paints = isDrawn ? ['part', 'pencil', 'fill'] : ['part'], mirrored = () => mirror && isDrawn && !!figure()?.axis;
   let pressed = null;                                          // the square a stroke began on
-  // A strong color is in the hand from the start, another one than most of the companion has.
+  // A strong color is in the hand from the start, another one than most of the companion has. (White, gray and black don't count:
+  // Santa is red, however much beard there is.)
   const counted = new Map();
   for (const color of colorsOf(now(), 'front')) counted.set(color, (counted.get(color) ?? 0) + 1);
-  const most = [...counted].sort(([, a], [, b]) => b - a)[0][0], [RED, BLUE] = ['#e5484d', '#3db4f5'];
+  const byNumber = [...counted].sort(([, a], [, b]) => b - a), [RED, BLUE] = ['#e5484d', '#3db4f5'];
+  const most = byNumber.map(([color]) => colorWord(color).word).find(word => !['white', 'gray', 'black'].includes(word));
   const hand = createHand({
-    tool: 'part', paints, color: colorWord(most).word === 'red' ? BLUE : RED, size: () => { const { w, h } = figure(); return [w, h]; }, mirrored,
+    tool: 'part', paints, color: most === 'red' ? BLUE : RED, size: () => { const { w, h } = figure(); return [w, h]; }, mirrored,
     colorAt: square => { const i = indexAt(square); return i === undefined ? null : colorsOf()[i]; }, own: () => ownColors().map(color => [color, color]),
     paint, fill, recolor, canUndo: () => canGo(-1) || trial() !== null,
     rename(text) { const called = cleanName(text); if (called && called !== now().name) keep(Number(coloring.rename(called)), { called, where: null }); },

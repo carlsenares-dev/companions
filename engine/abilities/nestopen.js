@@ -14,7 +14,7 @@ import { roomBeside } from './roombeside.js';
 import { dollsOf, score, PIP, SPOT, ROW } from './dolls.js';
 
 // All the lids up at once, each over the next smaller one's, and down again, the smallest first.
-const TOWER = [30, 21, 13];
+const TOWER = [28, 19, 11];
 export const allUp = (set, t = 0) => TOWER.map((high, i) => set.lidUp(i, t + 70 * i, high, 260));
 export const allDown = (set, t = 0) => [2, 1, 0].map((i, k) => set.lidDown(i, t + 170 * k, 170));
 
@@ -37,7 +37,7 @@ async function onTheSpot(g, set) {
   const [big, , , pip] = set.list;
   await score(g, allUp(set));
   big.eyes = 'up';
-  await score(g, [[0, 1, () => { Object.assign(pip, { home: false, behind: 0, x: 0, y: -3 }); }], set.leap(PIP, 10, 0, -12, { high: 1, ms: 300 })]);
+  await score(g, [[0, 1, () => { Object.assign(pip, { home: false, behind: 0, x: 0, y: -3 }); }], set.leap(PIP, 10, 0, -10, { high: 1, ms: 300 })]);
   // Between the lids and the rest, on nothing at all, it has a look round.
   for (const eyes of ['left', 'right', 'center']) { pip.eyes = eyes; await wait(330, g); }
   await score(g, [set.eyes(PIP, 0, 'down'), set.into(PIP, 2, 260, { high: 2, ms: 420 }), ...allDown(set, 640)]);
@@ -78,7 +78,7 @@ export default {
       // Hello?
       for (const eyes of [back, away, back]) { pip.eyes = eyes; await wait(300, g); }
       const step = 9.5;
-      await score(g, [0, 1, 2, 3].map(k => set.leap(PIP, k * 210, side * Math.max(12, SPOT[PIP] + 9 - step * (k + 1)), 0, { high: 3, ms: 190 })));
+      await score(g, [0, 1, 2, 3].map(k => set.leap(PIP, k * 210, side * Math.max(10, SPOT[PIP] + 9 - step * (k + 1)), 0, { high: 3, ms: 190 })));
       // Knock, knock.
       const x = pip.x;
       for (let k = 0; k < 3; k++) await score(g, [[0, 170, u => { pip.x = x - side * 1.6 * Math.sin(Math.PI * u); }], set.rattle(0, 80, 160, 0.03)]);
@@ -91,7 +91,7 @@ export default {
       await score(g, [set.hops(PIP, 0, 2, 1.5, 130), set.into(PIP, 2, 330, { high: 5, ms: 560 }), ...allDown(set, 900)]);
       big.eyes = 'closed';
       await score(g, [set.hops(0, 0, 1, 2, 240)]);
-      fx.heart(me.x, me.y - 21 * me.s, me.s);
+      fx.heart(me.x, me.y - 17 * me.s, me.s);
       await wait(500, g);
       big.eyes = 'center';
       // It isn't quite quiet in there yet.

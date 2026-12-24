@@ -34,6 +34,7 @@ const { pointerInput, resetPointer, play: playPointer } = await import('../engin
 const { WALKS, ATTACKS, SLEEPS } = await import('../ui/content.js');
 const { setLanguage } = await import('../engine/i18n.js');
 const { mouthOf } = await import('../engine/abilities/anybody.js');
+const { POT_W, RIM } = await import('../engine/abilities/potofgold.js');
 const { MADE_MOVES, MADE_DEFAULTS } = await import('../engine/made-moves.js');
 
 // ---------- the table's own words ----------
@@ -702,8 +703,8 @@ test('what comes with a way to go fits the size of the drawing', async () => {
     await watching('rainbowslide', 'travel', 'noLegs', size, me => {
       const pot = there('potOfGold');
       if (!pot || me.sink < 0.13) return;
-      wide = pot.s / S * 19;
-      shown = Math.min(shown, 1 - me.sink - (me.y - (pot.y - 9 * pot.s)) / (h * S));   // (its rim and the gold before it: 9 of its pixels)
+      wide = pot.s / S * POT_W;
+      shown = Math.min(shown, 1 - me.sink - (me.y - (pot.y - (RIM + 1) * pot.s)) / (h * S));   // (its rim and the gold before it)
     }, 'across');
     assert.ok(wide >= w && shown > 0.35, `${size}: ${shown} of it shows over a pot ${wide} wide`);
   }

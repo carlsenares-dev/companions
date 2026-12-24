@@ -73,7 +73,7 @@ export async function gently([g, gF]) {
     p.variant = 'tap';
     await wait(560, g);
     // ...there.
-    const hit = { x: F.x - dir * (F.shape.bw / 2 - 1) * F.s, y: me.y - 8 * me.s };
+    const hit = { x: F.x - dir * (F.shape.bw / 2 - 1) * F.s, y: me.y - 6 * me.s };
     F.rotAround = 'center';
     q.eyes = 'wide';
     const off = shove(gF, F.x + dir * 26 * F.s, 620, easeOut, t => { F.rot = dir * 2 * Math.PI * easeOut(t); F.jump = 9 * F.s * 4 * t * (1 - t); });
@@ -92,13 +92,13 @@ export async function gently([g, gF]) {
     // Back again, a good bit of the way. That's near enough.
     const base = baseOf(F.anchor), geo = base.geom();
     if (!geo) return;
-    const x = me.x + dir * (F.shape.bw / 2 + 20) * me.s;
+    const x = me.x + dir * (F.shape.bw / 2 + 17) * me.s;
     if (Math.abs(F.x - x) > 3 * me.s && Math.sign(F.x - x) === dir) await travelTo({ ledge: base, dx: x - geo.x1, rest: 'stand' }, gF, 'walk');
     at(F, me.x);
     // From here, then.
     p.variant = 'tap'; pulse(F, 'stretch');
     await wait(260, g);
-    if (F.bbox) fx.heart((me.x + F.x) / 2, me.y - 12 * me.s, me.s);
+    if (F.bbox) fx.heart((me.x + F.x) / 2, me.y - 9 * me.s, me.s);
     p.variant = null;
     await wait(700, g);
   } finally {
@@ -114,11 +114,11 @@ async function practise(g) {
   const me = g.me, p = me.pose, s = me.s, geo = baseOf(me.anchor).geom();
   if (!geo) return;
   const room = x => x > Math.max(geo.x1, 0) + 3 * s && x < Math.min(geo.x2, env.W) - 3 * s;
-  const dir = [1, -1].find(k => room(me.x + k * 15 * s)) || 1;
+  const dir = [1, -1].find(k => room(me.x + k * 12 * s)) || 1;
   let pebble = null;
   try {
     turnTo(me, dir);
-    pebble = pebbleProp(me, me.x + dir * 15 * s, me.y);
+    pebble = pebbleProp(me, me.x + dir * 12 * s, me.y);
     await animate(260, g, t => { pebble.alpha = t; });
     p.eyes = dir > 0 ? 'right' : 'left';
     await say(g, 'Gently...', 800);
@@ -135,9 +135,9 @@ async function practise(g) {
     p.eyes = 'center';
     await wait(1300, g);
     // In again on the other side, and bump.
-    const from = dir > 0 ? Math.min(-6 * s, me.x - 60 * s) : Math.max(env.W + 6 * s, me.x + 60 * s), to = me.x - dir * 12 * s;
+    const from = dir > 0 ? Math.min(-6 * s, me.x - 60 * s) : Math.max(env.W + 6 * s, me.x + 60 * s), to = me.x - dir * 10 * s;
     pebble.alpha = 1;
-    await animate(clamp(Math.abs(to - from) / (170 * s), 0.35, 1.1) * 1000, g, t => { pebble.x = lerp(from, to, t); pebble.y = me.y - 6 * s - 5 * s * Math.sin(t * Math.PI); pebble.turn = dir * t * 16; });
+    await animate(clamp(Math.abs(to - from) / (170 * s), 0.35, 1.1) * 1000, g, t => { pebble.x = lerp(from, to, t); pebble.y = me.y - 5 * s - 5 * s * Math.sin(t * Math.PI); pebble.turn = dir * t * 16; });
     fx.star(pebble.x, pebble.y, 420);
     p.eyes = 'wide';
     const hy = pebble.y;

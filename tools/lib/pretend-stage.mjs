@@ -23,7 +23,8 @@ export { env, props, cast, fx, hooks, ability, loadAbilities, FLOOR, spotPoint, 
 
 let began = 0;                  // (each stage begins an hour after the last: what waits its turn is due again)
 
-// windows: [{ id, x1, x2, rise, foot }] in companion pixels at scale s (rise: how high its top is above the floor).
+// windows: [{ id, x1, x2, rise, foot, sit }] in companion pixels at scale s (rise: how high its top is above the floor;
+// sit false: only for standing, like a website's line of text).
 // start: the clock's time it begins at, for two stages with the same time (or later than all before).
 export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], fps = 60, start: at }) {
   let t = at ?? (began += 3600000), frames = [], timers = [], id = 0;
@@ -34,7 +35,7 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], f
   props.clear(); fx.clear(); cast.length = 0;
   const wins = windows.map(q => ({ foot: 0, ...q })), floor = () => env.H - 6 * s, errors = [];
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, floor: { y: floor(), x1: 0, x2: env.W },
-    surfaces: wins.map(q => ({ id: q.id, ownerId: 'win:' + q.id, kind: q.kind || 'edge', x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.rise * s })),
+    surfaces: wins.map(q => ({ id: q.id, ownerId: 'win:' + q.id, kind: q.kind || 'edge', x1: q.x1 * s, x2: q.x2 * s, y: floor() - q.rise * s, ...(q.sit === false && { sit: false }) })),
     occluders: wins.map((q, i) => ({ id: 'win:' + q.id, l: q.x1 * s, r: q.x2 * s, t: floor() - q.rise * s, b: floor() - q.foot * s, z: i + 1 })) }) });
   const ledge = name => (name === 'floor' ? FLOOR : discoverLedges().find(l => l.id === name));
 

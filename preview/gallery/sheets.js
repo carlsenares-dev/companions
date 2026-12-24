@@ -61,6 +61,9 @@ import { chase as catchMe } from '../../engine/abilities/catchme.js';
 import { ride as foxRide } from '../../engine/abilities/foxride.js';
 import { shieldUp } from '../../engine/abilities/reflection.js';
 import { ride as snailRide } from '../../engine/abilities/hitchhike.js';
+import { visit as monaVisit } from '../../engine/abilities/monastill.js';
+import { steal as monaSteal } from '../../engine/abilities/monastolen.js';
+import { portrait as monaPortrait } from '../../engine/abilities/monapaints.js';
 import { SLOTH as slothRide } from '../../engine/abilities/piggyback.js';
 import { rainyDay } from '../../engine/abilities/rainshower.js';
 import { highFive as androidHighFive, waveTo as androidWave } from '../../engine/abilities/highfive.js';
@@ -204,6 +207,9 @@ import { concert } from '../../engine/abilities/violin.js';
 import { startled } from '../../engine/abilities/silentscream.js';
 import { bottled } from '../../engine/abilities/jarscream.js';
 import { seek } from '../../engine/abilities/minefield.js';
+import { ask } from '../../engine/abilities/notaask.js';
+import { summoned } from '../../engine/abilities/oldonecall.js';
+import { tapped } from '../../engine/abilities/oldonetap.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
@@ -2390,6 +2396,87 @@ const STRIPS = [
   { ...ACT, id: 'mine-sleep', title: 'Oops asleep', S: 4, w: 48, h: 28, frames: 32, wrap: 8, start: ['floor', 20], cast: ['mine'],
     about: 'Under a tile, and the one next to it says so. The lamp on its head goes on now and then.',
     rows: ds => [{ design: ds.mine, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
+  // Nota Bot (abilities/notaparts.js, notaask.js, notagrid.js, notaword.js, notatiles.js, notacross.js, notahop.js, notawalk.js, notanap.js).
+  { ...ACT, id: 'nota-ask', title: 'Nota Bot asks whether you are a robot', S: 2, w: 84, h: 44, frames: 63, wrap: 9, start: ['floor', 58], longest: 45000, cast: ['nota-bot', 'clawd', 'robot'],
+    about: 'Nobody passes: too even, too slow. Only a real robot does, at once. Alone, it checks itself.',
+    rows: ds => [{ design: ds['nota-bot'], label: 'Clawd', with: [{ design: ds.clawd, start: ['floor', 24] }] }, { design: ds['nota-bot'], label: 'A robot', with: [{ design: ds.robot, start: ['floor', 24] }] }, { design: ds['nota-bot'], label: 'Alone' }],
+    run: (g, w, friends) => (friends.length ? ask([g, ...friends]) : ability('notaask').idle(g)) },
+  { ...ACT, id: 'nota-grid', title: 'Nota Bot finds the robots', S: 3, w: 64, h: 58, frames: 48, wrap: 8, start: ['floor', 34], longest: 45000, cast: ['nota-bot', 'clawd', 'chrome'],
+    about: 'Nine pictures, some of them of whoever is about. It finds every robot but one.',
+    rows: ds => [{ design: ds['nota-bot'], label: '', with: [{ design: ds.clawd, start: ['floor', 10] }, { design: ds.chrome, start: ['floor', 56] }] }], run: g => ability('notagrid').idle(g) },
+  { ...ACT, id: 'nota-word', title: 'Nota Bot loses a word', S: 3, w: 76, h: 34, frames: 48, wrap: 6, start: ['floor', 14], longest: 40000, cast: ['nota-bot'],
+    about: 'It pulls out its label, so that everybody can read what it is not. Then a word comes off.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }], run: g => ability('notaword').idle(g) },
+  { ...ACT, id: 'nota-tiles', title: 'Nota Bot goes in nine tiles', S: 3, w: 104, h: 64, frames: 40, wrap: 8, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['nota-bot'],
+    about: 'Over there it is put together again. Not quite right the first time.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'notatiles') },
+  { ...ACT, id: 'nota-walk', title: 'Nota Bot ticks off its steps', S: 4, w: 76, h: 28, frames: 12, wrap: 6, start: ['floor', 12], cast: ['nota-bot'],
+    about: 'One, two, three, four.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
+  { ...ACT, id: 'nota-pest', title: 'Nota Bot and a bug', S: 3, w: 84, h: 34, frames: 24, wrap: 8, start: ['floor', 26], cast: ['nota-bot'],
+    about: 'It thinks about it for a moment, and crosses it out.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('notacross').attack(g, mite); } } },
+  { ...ACT, id: 'nota-hop', title: 'Nota Bot when you click on it', S: 4, w: 40, h: 32, frames: 20, wrap: 10, start: ['floor', 18], cast: ['nota-bot'],
+    about: 'Off, on. Off, on.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }], run: g => acts.happyHop(g) },
+  { ...ACT, id: 'nota-sleep', title: 'Nota Bot asleep', S: 4, w: 48, h: 32, frames: 40, wrap: 8, start: ['floor', 20], cast: ['nota-bot'],
+    about: 'Please wait. The ring goes slower and slower. And then something comes out of its head.',
+    rows: ds => [{ design: ds['nota-bot'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 12000, bed: false }) },
+  // Cthulhu (abilities/oldoneparts.js, oldonecall.js, oldonestars.js, oldonetap.js, oldonerise.js, oldonetread.js, oldoneshadow.js, oldonedream.js).
+  { ...ACT, id: 'cthulhu-call', title: 'Cthulhu calls', S: 2, w: 120, h: 40, frames: 72, wrap: 8, start: ['floor', 60], longest: 45000, cast: ['cthulhu', 'clawd', 'chrome', 'terminal'],
+    about: 'Its friends drift over in a trance and bow. Then they wake up, and there is something very small in front of them. Alone, they are only late.',
+    rows: ds => [{ design: ds.cthulhu, label: 'With\nfriends', with: [{ design: ds.clawd, start: ['floor', 104] }, { design: ds.chrome, start: ['floor', 12] }, { design: ds.terminal, start: ['floor', 82] }] }, { design: ds.cthulhu, label: 'Alone' }],
+    run: (g, w, friends) => (friends.length ? summoned([g, ...friends]) : ability('oldonecall').idle(g)) },
+  { ...ACT, id: 'cthulhu-stars', title: 'Cthulhu straightens the stars', S: 3, w: 80, h: 64, frames: 63, wrap: 9, start: ['floor', 40], longest: 45000, cast: ['cthulhu'],
+    about: 'One here, and then one there slips off again. And then they are right, and it is the end of the world. Nearly.',
+    rows: ds => [{ design: ds.cthulhu, label: '' }], run: g => ability('oldonestars').idle(g) },
+  { ...ACT, id: 'cthulhu-tap', title: 'Cthulhu taps on the shoulder', S: 3, w: 84, h: 40, frames: 63, wrap: 9, start: ['floor', 24], longest: 45000, cast: ['cthulhu', 'chrome'],
+    about: 'Nobody there. And again. Then the friend is quicker, and the feeler waves. Alone, it is only itself.',
+    rows: ds => [{ design: ds.cthulhu, label: 'With a\nfriend', with: [{ design: ds.chrome, start: ['floor', 58] }] }, { design: ds.cthulhu, label: 'Alone' }],
+    run: (g, w, friends) => (friends.length ? tapped([g, ...friends]) : ability('oldonetap').idle(g)) },
+  { ...ACT, id: 'cthulhu-rise', title: 'Cthulhu rises from the deep', S: 3, w: 104, h: 70, frames: 42, wrap: 6, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['cthulhu'],
+    about: 'Down behind the edge, slowly. Somewhere else a feeler comes up first and has a feel round, then its eyes, and then all of it, on the second try.',
+    rows: ds => [{ design: ds.cthulhu, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'oldonerise') },
+  { ...ACT, id: 'cthulhu-walk', title: 'Cthulhu strides along', S: 4, w: 76, h: 28, frames: 18, wrap: 6, start: ['floor', 12], cast: ['cthulhu'],
+    about: 'As if it were a mile high.',
+    rows: ds => [{ design: ds.cthulhu, label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
+  { ...ACT, id: 'cthulhu-pest', title: 'Cthulhu and a bug', S: 3, w: 100, h: 66, frames: 40, wrap: 8, start: ['floor', 42], cast: ['cthulhu'],
+    about: 'It lifts one little finger. Behind it something very big does the same.',
+    rows: ds => [{ design: ds.cthulhu, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('oldoneshadow').attack(g, mite); } } },
+  { ...ACT, id: 'cthulhu-sleep', title: 'Cthulhu asleep', S: 4, w: 60, h: 56, frames: 40, wrap: 8, start: [0, 28], blocks: [[2, 58, 10]], cast: ['cthulhu', 'clawd'],
+    about: 'Dead but dreaming. Bubbles come up out of the deep, and in every one of them somebody is bowing.',
+    rows: ds => [{ design: ds.cthulhu, label: '', with: [{ design: ds.clawd, start: [0, 8] }] }], run: g => acts.sleep(g, () => true, { minMs: 12000, bed: false }) },
+  // Mona Lisa (abilities/monaeyes.js, monaparts.js, monaframe.js, monamissing.js, monastill.js, monastolen.js, monapaints.js, monastilllife.js, monaoneeye.js).
+  { ...ACT, id: 'mona-eyes', title: 'Mona Lisa and the pointer', S: 5, w: 64, h: 40, frames: 14, wrap: 7, start: ['floor', 32], cast: ['mona-lisa'],
+    about: 'Her eyes never leave it. While it moves near her she is quite serious. Once it has been still for a while, there is the smile.',
+    rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: monaWatches },
+  { ...ACT, id: 'mona-travel', title: 'Mona Lisa walks into another picture', S: 3, w: 104, h: 70, frames: 30, wrap: 6, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['mona-lisa'],
+    about: 'Out of the one on this wall, and into the one over there.',
+    rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'monaframe') },
+  { ...ACT, id: 'mona-missing', title: 'Mona Lisa finds that something is missing', S: 3, w: 72, h: 42, frames: 48, wrap: 8, start: ['floor', 24], longest: 30000, cast: ['mona-lisa'],
+    about: 'She climbs out of her picture to see how it looks from over there. A nice sky. A nice bridge.',
+    rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: g => ability('monamissing').idle(g) },
+  { ...ACT, id: 'mona-visitor', title: 'Mona Lisa has a visitor', S: 3, w: 72, h: 42, frames: 56, wrap: 8, start: ['floor', 24], longest: 30000, cast: ['mona-lisa', 'clawd'],
+    about: 'Nothing moves in a painting, as long as somebody is looking. Alone, she does it as long as you are not.',
+    rows: ds => [{ design: ds['mona-lisa'], label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 56] }] }, { design: ds['mona-lisa'], label: 'Alone' }],
+    run: (g, w, friends) => monaVisit([g, ...friends]) },
+  { ...ACT, id: 'mona-stolen', title: 'Mona Lisa is stolen', S: 3, w: 104, h: 42, frames: 60, wrap: 6, start: ['floor', 24], longest: 40000, cast: ['mona-lisa', 'fox'],
+    about: 'A friend looks left, looks right, and walks off with her, as somebody did in 1911. She walks home. Alone, she has to steal herself.',
+    rows: ds => [{ design: ds['mona-lisa'], label: 'With a\nfriend', with: [{ design: ds.fox, start: ['floor', 46] }] }, { design: ds['mona-lisa'], label: 'Alone' }],
+    run: (g, w, friends) => monaSteal([g, ...friends]) },
+  { ...ACT, id: 'mona-paints', title: 'Mona Lisa paints a portrait', S: 3, w: 84, h: 42, frames: 48, wrap: 8, start: ['floor', 42], longest: 30000, cast: ['mona-lisa', 'clawd', 'chrome'],
+    about: 'A good likeness, with her hair, her hands and her smile. Alone, she paints whoever is there.',
+    rows: ds => [{ design: ds['mona-lisa'], label: 'Clawd', with: [{ design: ds.clawd, start: ['floor', 66] }] }, { design: ds['mona-lisa'], label: 'Chromie', with: [{ design: ds.chrome, start: ['floor', 66] }] }, { design: ds['mona-lisa'], label: 'Alone' }],
+    run: (g, w, friends) => monaPortrait([g, ...friends]) },
+  { ...ACT, id: 'mona-pest', title: 'Mona Lisa and a bug', S: 3, w: 84, h: 42, frames: 32, wrap: 8, start: ['floor', 24], cast: ['mona-lisa'],
+    about: 'Her frame lands round it. A still life.',
+    rows: ds => [{ design: ds['mona-lisa'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('monastilllife').attack(g, mite); } } },
+  { ...ACT, id: 'mona-sleep', title: 'Mona Lisa asleep', S: 4, w: 48, h: 42, frames: 40, wrap: 8, start: ['floor', 24], cast: ['mona-lisa'],
+    about: 'On the wall, and it is night in the picture, too. One eye stays on duty.',
+    rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
@@ -2481,7 +2568,7 @@ const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle)
 const POINTER_PATH = [[0, 70, 8], [0.6, 70, 8], [2.4, 44, 17], [4.4, 44, 17], [7, 20, 24], [12, 20, 24]];
 const ARROW = ['X', 'XX', 'XWX', 'XWWX', 'XWWWX', 'XWWWWX', 'XWWWWWX', 'XWWWWWWX', 'XWWWWWWWX', 'XWWWWWXXXX',
   'XWWXWWX', 'XWX.XWWX', 'XX..XWWX', 'X....XWWX', '.....XWWX', '......XX'];
-async function pretendPointer(g, world) {
+async function pretendPointer(g, world, path = POINTER_PATH) {
   const t0 = clock.now(), S = world.S, u = world.k * S;   // (a big one's world is zoomed out: zoomed())
   props.add({ kind: 'pointer', drawFront() {
     const p = pointerAt(), k = Math.max(1, Math.round(S / 4)), ctx = env.ctx;
@@ -2493,12 +2580,19 @@ async function pretendPointer(g, world) {
     }));
   } });
   for (;;) {
-    const t = (clock.now() - t0) / 1000, i = Math.max(0, POINTER_PATH.findIndex(([at]) => at > t) - 1);
-    const [a, x0, y0] = POINTER_PATH[i], [b, x1, y1] = POINTER_PATH[Math.min(i + 1, POINTER_PATH.length - 1)];
+    const t = (clock.now() - t0) / 1000, i = Math.max(0, path.findIndex(([at]) => at > t) - 1);
+    const [a, x0, y0] = path[i], [b, x1, y1] = path[Math.min(i + 1, path.length - 1)];
     const k = b > a ? Math.min(1, (t - a) / (b - a)) : 1, wiggle = t > 2.4 && t < 4.4 ? Math.sin(t * 5) * 2 : 0;
-    pointerInput({ type: 'move', x: (x0 + (x1 - x0) * k + wiggle) * u, y: (y0 + (y1 - y0) * k) * u }, clock.now());
+    if (path === POINTER_PATH || x0 !== x1 || y0 !== y1) pointerInput({ type: 'move', x: (x0 + (x1 - x0) * k + wiggle) * u, y: (y0 + (y1 - y0) * k) * u }, clock.now());
     await wait(16, g);
   }
+}
+// The pointer goes round her, comes near, and then keeps still.
+const ROUND_HER = [[0, 60, 30], [0.8, 58, 8], [1.6, 34, 4], [2.4, 6, 8], [3.2, 4, 32], [3.9, 14, 26], [60, 14, 26]];
+async function monaWatches(g, world) {
+  resetPointer();
+  pretendPointer(g, world, ROUND_HER).catch(() => {});
+  await wait(7600, g);
 }
 const pointerStrip = { ...ACT, id: 'pointer', own: true, title: 'Plays with the pointer', S: 3, w: 80, h: 40, ms: 12000, frames: 8, start: ['floor', 22],
   about: 'A pretend pointer drifts in, lingers by it, wanders off and rests: it plays with it its own way (as its Show me does).',

@@ -27,7 +27,13 @@ const HANDS = {
       if (!event.defaultPrevented) throw new Error(`the page left the ${type} to the browser`);
     }
   },
-  press({ on }) { reach(on).click(); },
+  // (The editor's grid hears where a press is and when it ends, not that there was a click.)
+  press({ on }) {
+    const node = reach(on);
+    if (node.getAttribute('role') !== 'application') { node.click(); return; }
+    const { left, top, width, height } = node.getBoundingClientRect(), at = { clientX: left + width / 2, clientY: top + height / 2 };
+    for (const [type, buttons] of [['pointerdown', 1], ['pointerup', 0]]) node.dispatchEvent(new PointerEvent(type, { ...at, buttons, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true }));
+  },
   // In place of what is in the field, which isn't left: the menu doesn't know yet that the person is done. After
   // that the page does nothing else for `busy` ms, as on a slow computer.
   type({ into, text, busy = 0 }) {
