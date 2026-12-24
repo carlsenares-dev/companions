@@ -7,6 +7,7 @@ const LOOKS = [
   [['TT.', 'TBB', '.BS'], ['.TT', 'TTB', 'BS.']],
   [['.TT.', 'TTBB', 'TBBS'], ['TTT.', 'TBBB', '.BBS']],
   [['.TTT.', 'TTBBB', 'TBBBS', '.BBS.'], ['..TT.', 'TTTBB', 'TBBBB', '.BBSS']],
+  [['..TTT..', '.TTTBB.', 'TTBBBBB', 'TBBBBBS', '.BBBSS.'], ['.TTTT..', 'TTTBBB.', 'TBBBBBB', '.BBBBSS', '..BBS..']],
 ];
 
 export const createClumps = kind => ({ kind, chunks: [], crumbs: [], specks: [], landed: [] });

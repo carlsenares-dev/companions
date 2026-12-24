@@ -145,6 +145,14 @@ pub fn run() {
     // macOS: starting never takes the keyboard from the app you are in.
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(false).menu(macos::menu::create);
+    // macOS: the process of a window's page ended: it loads again, and what an overlay's page held is let go
+    // at once. (Windows: `overlay/windows.rs`.)
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        if webview.state::<Overlays>().page_ended(webview.label()) {
+            let _ = webview.reload();
+        }
+    });
     let app = builder
         // First, so a second launch exits before anything else starts: it opens the settings
         // window of the running app instead.

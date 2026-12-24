@@ -10,6 +10,7 @@
 //   it moved with purpose (fast and straight, going somewhere): then every play stops at once, and
 //   none starts. A companion never goes where the pointer is (only beside it, keeping clear, so the
 //   pointer never ends up over it), so it never takes a click meant for what's under the pointer.
+//   (A few times in a snowfall a snowball bursts beside the tip of one that rests, with rules of its own: engine/weather/teasing.js.)
 //
 // The runtime feeds it every input signal (pointerInput); what it keeps is a few numbers and the
 // last two seconds of where the pointer went, so it costs nothing while nobody plays. Abilities use
@@ -41,7 +42,7 @@ const AGAIN = [90, 200];         // seconds between plays at normal activity (th
 
 // ---------- where the pointer is ----------
 const pt = { x: 0, y: 0, here: false, hover: false, pressed: false, seen: false,
-  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity };
+  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity };
 const trail = [];                // { t, x, y }, oldest first: the last HISTORY ms, and where it was before that
 
 // Every input signal the runtime hears: `move` (with `pointerType` and `pressed` when the host
@@ -52,21 +53,22 @@ export function pointerInput(e, now = clockNow()) {
     case 'move':
       if (!pt.here) { pt.here = true; pt.since = now; trail.length = 0; }
       Object.assign(pt, { x: e.x, y: e.y, movedAt: now, seen: true, hover: e.pointerType !== 'touch', pressed: !!e.pressed });
-      if (pt.pressed) pt.busyAt = now;                     // dragging something
+      if (pt.pressed) pt.busyAt = pt.heldAt = now;         // dragging something
       trail.push({ t: now, x: e.x, y: e.y });
       while (trail.length > 2 && trail[1].t < now - HISTORY) trail.shift();
       if (withPurpose(now)) pt.hurryAt = now;
       break;
     case 'out': pt.here = false; pt.pressed = false; trail.length = 0; break;
-    case 'down': pt.pressed = true; pt.busyAt = now; break;
-    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = now; break;
-    case 'key': case 'activity': pt.busyAt = now; break;
+    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = now; break;
+    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = now; break;
+    case 'activity': pt.busyAt = pt.heldAt = now; break;     // (a press on something else, too)
+    case 'key': pt.busyAt = now; break;
     default: break;
   }
 }
 // Forgets it all (a runtime going away, or the gallery starting a recording).
 export function resetPointer() {
-  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity });
+  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity });
   trail.length = 0;
 }
 
@@ -92,6 +94,18 @@ function withPurpose(now) {
 
 // The pointer on this screen ({ x, y, hover }), or null. For the eyes that follow it (the runtime).
 export const pointerAt = () => (pt.here ? { x: pt.x, y: pt.y, hover: pt.hover } : null);
+// Where it was so many ms ago (canvas pixels), or null: it wasn't here yet, or it is one that can't hover.
+export function pointerWas(ms, now = clockNow()) {
+  const was = pt.hover && at(now - ms);
+  return was && was.t <= now - ms ? { x: was.x, y: was.y } : null;
+}
+// The way it went with no button down, from where it is now back to where it was so many ms ago at most, or `after` ms after the last press or drag (or a turn of the wheel): each place it was at,
+// the newest first, goes to visit(x, y), until that says false. None for a pointer that can't hover. (Nothing is made for it: it may be asked in every frame.)
+export function eachPlace(visit, ms, after, now = clockNow()) {
+  if (!pt.here || !pt.hover || pt.pressed) return;
+  const since = Math.max(now - ms, pt.heldAt + after);
+  for (let i = trail.length - 1; i >= 0 && trail[i].t >= since; i--) if (visit(trail[i].x, trail[i].y) === false) return;
+}
 // How far it went over the last `ms` (canvas pixels): a lot of it wakes sleepers (the runtime).
 export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0);
 // The person is working with it: typing, clicking, scrolling or dragging just now, or it just

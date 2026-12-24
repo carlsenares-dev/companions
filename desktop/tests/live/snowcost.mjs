@@ -14,7 +14,7 @@ import { aboutCompositor, aboutStall, readStep, rowsOf, stallsIn, unread, wrongI
 import { aboutRates } from './processes.mjs';
 import { AS, RUNS, TIMES } from './snow.mjs';
 
-const MB = 1e6, MINUTE = 60000, { without, flakes: { per }, calmer } = SNOW_WEATHER;
+const MB = 1e6, MINUTE = 60000, { without } = SNOW_WEATHER;
 export const LIMITS = {
   falling: 1 / 4,     // of what the turn without weather before it took, so much more of a core
   memory: 10 * MB,    // more than in that turn
@@ -89,7 +89,7 @@ const nobody = ({ kind, idle }, run) => kind === 'falling' && !told(run) && idle
 const ago = ms => (ms < MINUTE ? `${one(ms / 1000)} s` : `${one(ms / MINUTE)} min`);
 function aboutMotion(motion, system) {
   if (!motion) return { facts: [], unmeasured: [] };
-  const few = `the page is told that less motion is wanted and makes only ${Math.round(100 * per / calmer.per)} of 100 flakes`;
+  const few = 'the page is told that less motion is wanted and makes only a few of the flakes';
   if (motion.found) return { facts: [`${system} shows animations here, so the page makes all the flakes.`], unmeasured: [] };
   if (motion.on) return { facts: [`${system} showed no animations here, and then ${few}. They were switched on before the app started, so it made all of them, and off again at the end.`], unmeasured: [] };
   return { facts: [], unmeasured: [`what all the flakes cost. ${system} shows no animations here, so ${few}, and they weren't switched on: ${motion.why}`] };

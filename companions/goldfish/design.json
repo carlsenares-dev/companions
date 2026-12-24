@@ -939,7 +939,8 @@
     "no": ["lean"],
     "attack": "surprisespit",
     "sleep": "castlenap",
-    "idle": ["castleagain", "nicetomeetyou", "prismbowl"]
+    "idle": ["castleagain", "nicetomeetyou", "prismbowl"],
+    "weather": ["snowglobe"]
   },
   "skins": {
     "koi": {

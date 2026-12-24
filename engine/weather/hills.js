@@ -1,0 +1,206 @@
+// The form that lying snow takes: one or two broad hills on an edge, a thin layer between them, thicker here and thinner there, and an outline that is one calm line. Snow comes down where its flakes do
+// (field.js), and then it settles: what stands up steeply slides down at once, and what lies there moves on slowly, as the wind packs it, until each column has its share of
+// the hills of this edge. Whatever is there stays there: settling only moves snow from one column to another, so that nothing is lost and nothing is won.
+//
+// Each stretch of an edge that snow falls on (a `run`) has its own hills, by chance: how many, where, how wide, how steep on either side, which is the tallest. The numbers
+// come from the heap's `seed`, which is another one in every snowfall. A run is { from, to, n, at, over, most, full, units, hills, layer, goal, high, open }:
+//   from, to   its columns, `to` is the one after the last; n: how many; at: the number of the first in the heap's pattern
+//   over       whether the edge itself ends there, on either side
+//   most       how high a hill can get here: less on a narrow edge, and where there is less room above it
+//   full       how many units it holds with its hills as high as that
+//   units      how many lie on it now
+//   hills, layer, open   for each column, how much of a hill there is, how thick the layer between them is beside the rest of it, and how much of the sky is over it (0 to 1)
+//   goal, high how high each column gets once it has settled, worked out for what lies there now, and the highest of those
+import { clamp, hash } from '../core.js';
+import { wave } from './field.js';
+
+const FLOOR = 'floor';
+
+// Where the hills of a run are: [{ at, left, right, tall }], in columns, `tall` as a share of the tallest. The edge is cut into as many parts as there are hills, one of them wider than the other;
+// in each its hill is somewhere, sometimes over the end, with a long side and a short one.
+export function hillsOf({ hills: { apart, more, part, at: [first, last], half, least, tall } }, seed, n, ground) {
+  const [narrow, broad] = ground ? half.floor : half.window;
+  const k = ground ? Math.max(1, Math.floor(n / apart * (0.8 + 0.5 * hash(seed, 1, 60)) + hash(seed, 2, 60))) : 1 + more.filter((wide, i) => n >= wide * (0.9 + 0.2 * hash(seed, 1 + i, 60))).length;
+  const parts = Array.from({ length: k }, (_, i) => part[0] + (part[1] - part[0]) * hash(seed, i, 61)), all = parts.reduce((sum, one) => sum + one, 0), highest = Math.floor(hash(seed, 3, 60) * k);
+  let from = 0;
+  return parts.map((share, i) => {
+    const wide = share / all * n, number = which => hash(seed, i, which), half = which => Math.max(least, wide * (narrow + (broad - narrow) * number(which)));
+    const hill = { at: from + wide * (first + (last - first) * number(62)), left: half(63), right: half(64), tall: i === highest ? 1 : tall[0] + (tall[1] - tall[0]) * number(65) };
+    from += wide;
+    return hill;
+  });
+}
+// How much of these hills there is on a column, from 0 to 1. Where two of them meet the line goes on softly.
+export function hillAt(hills, c) {
+  let none = 1;
+  for (const { at, left, right, tall } of hills) {
+    const d = (c + 0.5 - at) / (c + 0.5 < at ? left : right);
+    if (d > -1 && d < 1) none *= 1 - tall * (1 - d * d) ** 2;
+  }
+  return 1 - none;
+}
+
+// Works out the runs of a heap anew, when what shows of it, how much of it is under the sky or how high it may get has changed. `sky(c)`: whether snow comes down on that column.
+export function shape(field, heap, sky) {
+  const { kind } = field, { hills: own } = kind, { n, show, limit, seed, owner } = heap, ground = owner === FLOOR, runs = [];
+  const there = c => c >= 0 && c < n && show[c] && limit[c] > 0;
+  for (let a = 0; a < n; a++) {
+    if (!there(a)) continue;
+    let b = a;
+    while (there(b)) b++;
+    // In that, where snow comes down, and a little way in under what is above the rest.
+    for (let from = a; from < b;) {
+      while (from < b && !sky(from)) from++;
+      if (from === b) break;
+      let to = from, gap = 0;
+      for (let c = from; c < b && gap <= 2 * own.under; c++) { if (sky(c)) { to = c + 1; gap = 0; } else gap++; }
+      runs.push({ from: Math.max(a, from - own.under), to: Math.min(b, to + own.under) });
+      from = to + 2 * own.under;
+    }
+    a = b;
+  }
+  const old = heap.runs, place = heap.first;
+  heap.runs = runs.map(({ from, to }) => {
+    const run = { from, to, n: to - from, seed, at: place + from, over: [endsAt(from - 1), endsAt(to)], ends: kind.hills.ends, mark: 0 };
+    for (let c = from; c < to; c++) run.mark = hash(run.mark * 4294967296, limit[c], sky(c) ? 1 : 0);
+    const same = old.find(one => one.n === run.n && one.seed === seed && one.at === run.at && one.mark === run.mark && one.over[0] === run.over[0] && one.over[1] === run.over[1]);
+    return same ? Object.assign(same, { from, to }) : form(kind, heap, run, sky, ground);
+  });
+  // (The edge itself ends there, or its snow does, beside a camera notch. Not where something is in front of it.)
+  function endsAt(c) { return !ground && (c < 0 || c >= n || !limit[c]); }
+}
+function form({ hills: own, heights }, heap, run, sky, ground) {
+  const { from, n, at } = run, hills = hillsIn(own, heap, run, ground);
+  const highest = heap.limit.reduce((all, one, c) => (c >= from && c < run.to ? Math.max(all, one) : all), 0), layer = ground ? 0 : own.layer.deep;
+  run.most = Math.min(highest, own.narrow.from + n / (ground ? own.narrow.floor : own.narrow.window));
+  run.open = soft(n, own.under / 2, c => (sky(from + c) ? 1 : 0));
+  const may = soft(n, own.under / 2, c => heap.limit[from + c] / highest);
+  run.hills = Float32Array.from(run.open, (open, c) => open * may[c] * hillAt(hills, at + c));
+  // (In waves of two lengths, from 0 where it is thinnest to 1; on a hill without them.)
+  const [long, longer] = own.layer.long, waves = run.open.map((_, c) => 0.6 * wave(heap.seed, (at + c) / long, 66) + 0.4 * wave(heap.seed, (at + c) / longer, 67)), low = Math.min(...waves), high = Math.max(...waves);
+  const thick = waves.map((v, c) => { const all = high > low ? (v - low) / (high - low) : 0.5; return all + (0.5 - all) * Math.min(1, 1.5 * run.hills[c]); }), top = Math.max(...thick);
+  run.layer = thick.map(v => v + 1 - top);
+  run.runsOut = [0, 1].map(side => own.ends.least * (0.7 + 0.9 * hash(heap.seed, side, 68)));
+  run.deep = layer; run.patches = own.layer.patches; run.grows = ground ? own.grows : 0; run.goal = new Float64Array(n); run.units = 0;
+  run.full = aim(run, heap, Infinity);
+  aim(run, heap, 1);                                       // (where the first of it goes)
+  return run;
+}
+// The hills of an edge stay where they are, whatever comes in front of it and wherever its ends go: heap.hills, their places in columns of the heap's pattern. A stretch without any gets some of its own, the first
+// time that snow comes down on it; one that has got too many (of pieces that are one now) takes the first ones.
+function hillsIn(own, heap, { n, at }, ground) {
+  const inside = heap.hills.filter(hill => hill.at >= at && hill.at < at + n);
+  if (!inside.length) {
+    const made = hillsOf({ hills: own }, Math.floor(hash(heap.seed, heap.hills.length, 59) * 1e9), n, ground).map(hill => ({ ...hill, at: at + hill.at }));
+    heap.hills.push(...made); inside.push(...made);
+  }
+  const most = ground ? Math.ceil(n / own.apart) + 1 : 1 + own.more.length, beside = heap.hills.filter(hill => !inside.includes(hill) && hill.at + hill.right > at && hill.at - hill.left < at + n);
+  return [...inside.slice(0, most), ...beside];
+}
+// A row of n numbers, evened out twice over so many to either side.
+function soft(n, reach, of) {
+  let row = Float32Array.from({ length: n }, (_, c) => of(c));
+  for (let turn = 0; turn < 2; turn++) { const was = row; row = was.map((_, c) => { let sum = 0; for (let d = -reach; d <= reach; d++) sum += was[clamp(c + d, 0, n - 1)]; return sum / (2 * reach + 1); }); }
+  return row;
+}
+
+// How the snow of a run lies once it has settled, if there are so many units of it (Infinity: as many as it holds). The first of it lies in soft low patches, where the layer is thickest; they get longer until they
+// are one layer, thicker in one place than in another; and more and more of what comes goes into the hills. At the bottom of the screen, where there is no layer, those begin small and get wider (`grows`): a little snow is a small heap there,
+// not a long thin line. Toward the ends of the edge (`over`) it runs out. Fills run.goal, and gives how many units that are.
+export function aim(run, heap, units) {
+  const { n, from, goal, hills, layer, open, deep, most, over, ends, runsOut, patches: [first, last], grows, full } = run, thin = grows && units < full ? 1 + grows * (1 - units / full) : 1;
+  const all = units === Infinity, mean = units / n, flat = all ? deep : deep * (1 - Math.exp(-mean / deep)) || 0, cut = deep ? first + (last - first) * flat / deep : 0;
+  let sumLayer = 0, sumHills = 0, sum = 0, high = 0;
+  for (let c = 0; c < n; c++) { sumLayer += open[c] * Math.max(0, layer[c] - cut); sumHills += goal[c] = thin > 1 ? hills[c] ** thin : hills[c]; }
+  const part = sumLayer > 0 ? flat * n / sumLayer : 0, rises = all ? most - flat : sumHills > 0 ? Math.max(0, units - flat * n) / sumHills : 0;
+  const beside = [from > 0 && !over[0] && heap.show[from - 1] ? heap.h[from - 1] + heap.trod[from - 1] : 0, run.to < heap.n && !over[1] && heap.show[run.to] ? heap.h[run.to] + heap.trod[run.to] : 0];
+  for (let c = 0; c < n; c++) {
+    // (Beside snow that nothing comes down on any more it doesn't go down to nothing.)
+    let tall = Math.max(part * open[c] * Math.max(0, layer[c] - cut) + rises * goal[c], (1 - open[c]) * beside[c < n / 2 ? 0 : 1]);
+    for (let side = 0; side < 2; side++) if (over[side]) {
+      const far = ((side ? n - c : c + 1) - 0.5) / (runsOut[side] + ends.long * tall);
+      if (far < 1) tall *= Math.sin(far * Math.PI / 2) ** 1.5;
+    }
+    goal[c] = Math.min(tall, heap.limit[from + c]);
+    sum += goal[c]; high = Math.max(high, goal[c]);
+  }
+  run.high = high;
+  return sum;
+}
+
+// How different the hills of two heaps look, from 0: how far apart their highest places are, as a share of each edge, and 0.25 more for another number of hills.
+export function unlikeness(a, b) {
+  const [[x, n], [y, m]] = [a, b].map(({ runs, n: wide }) => {
+    let top = 0, at = 0, all = 0;
+    for (const { from, hills } of runs) for (let c = 0; c < hills.length; c++) { if (hills[c] > top) { top = hills[c]; at = from + c; } if (hills[c] > 0.3 && hills[c] > (hills[c - 1] ?? 0) && hills[c] >= (hills[c + 1] ?? 0)) all++; }
+    return [at / wide, all];
+  });
+  return Math.abs(x - y) + (n === m ? 0 : 0.25);
+}
+
+export const runAt = ({ runs }, c) => { for (const run of runs) if (c >= run.from && c < run.to) return run; return null; };
+
+// `ms` of settling. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
+// anything of it is still on its way that one could see. (`calm`, for move: nothing slides down just now.)
+export function slump({ kind: { hills: { settles, quick, steep, soft, slides, fades, still, evens } } }, heap, ms, move, thaws) {
+  const { h, trod, runs, n, show, got, limit } = heap;
+  let busy = false, quickly = false;
+  if (lies.length < n) { lies = new Float64Array(n + 64); off = new Float64Array(n + 64); under = new Uint8Array(n + 64); }
+  under.fill(1, 0, n);
+  for (let c = 0; c < n; c++) lies[c] = h[c] + trod[c];
+  // Toward the hills.
+  for (const run of runs) {
+    const { from, to, goal } = run;
+    under.fill(0, from, to);
+    let units = 0, last = 0;
+    for (let c = from; c < to; c++) { units += lies[c]; if (h[c]) last = Math.max(last, got[c]); }
+    run.units = units;
+    if (!(units > 0) || thaws(last)) continue;
+    // (The first of it is blown there sooner: it is light.)
+    const scale = units / aim(run, heap, units), part = 1 - Math.exp(-ms / settles / clamp(units / (to - from), quick, 1));
+    for (let c = from; c < to; c++) {
+      off[c] = lies[c] - goal[c - from] * scale;
+      if (Math.abs(off[c]) > still) busy = true;
+      if (!h[c]) got[c] = last;                              // (as old as what lies beside it)
+    }
+    // What is too much or too little somewhere spreads to its sides at once: a bump gets wide and low, a hollow too.
+    for (let turn = Math.min(slides.most, Math.ceil(ms / slides.each)); turn > 0; turn--) {
+      let more = 0;
+      for (let c = from; c < to; c++) { const now = off[c], next = c + 1 < to ? evens * (now - off[c + 1]) : 0; off[c] = now - next + more; more = next; }
+    }
+    let sum = 0;
+    for (let c = from; c < to; c++) sum += lies[c] = Math.max(0, goal[c - from] * scale + (1 - part) * off[c]);
+    // (A deep hollow gets wider than there is snow beside it: that is then missing from all of it.)
+    if (sum > units) for (let c = from; c < to; c++) lies[c] *= units / sum;
+  }
+  // Down from what is too steep, a little further with every turn.
+  for (let turn = Math.min(slides.most, Math.ceil(ms / slides.each)); turn > 0; turn--) {
+    let steeper = false;
+    for (let c = 1; c < n; c++) {
+      if (!show[c] || !show[c - 1] || !limit[c] || !limit[c - 1]) continue;
+      const over = lies[c - 1] - lies[c], more = Math.abs(over) - (under[c] ? soft : steep), to = over > 0 ? c : c - 1;
+      if (more <= 0.01 || lies[to] >= limit[to]) continue;
+      const go = Math.sign(over) * Math.min(more / 3, limit[to] - lies[to]);
+      lies[c - 1] -= go; lies[c] += go; steeper = true;
+      if (!h[c]) got[c] = got[c - 1]; else if (!h[c - 1]) got[c - 1] = got[c];
+    }
+    if (!steeper) break;
+    if (turn === 1) busy = quickly = true;
+  }
+  for (const run of runs) fits(run, limit);
+  const stays = Math.exp(-ms / fades);
+  for (let c = 0; c < n; c++) {
+    const pressed = Math.min(trod[c] * stays, lies[c] / 2), units = lies[c] - pressed;
+    if (units !== h[c] || pressed !== trod[c]) move(c, units, pressed, !quickly);
+  }
+  return busy;
+}
+// What would be higher somewhere than there is room for goes to where there is still some.
+function fits({ from, to }, limit) {
+  let over = 0, room = 0;
+  for (let c = from; c < to; c++) if (lies[c] > limit[c]) over += lies[c] - limit[c]; else room += limit[c] - lies[c];
+  if (!(over > 1e-9) || !(room > 0)) return;
+  const goes = Math.min(1, room / over), comes = Math.min(1, over / room);
+  for (let c = from; c < to; c++) lies[c] += (limit[c] - lies[c]) * (lies[c] > limit[c] ? goes : comes);
+}
+let lies = new Float64Array(0), off = new Float64Array(0), under = new Uint8Array(0);

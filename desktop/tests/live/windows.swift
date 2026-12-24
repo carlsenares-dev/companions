@@ -4,7 +4,8 @@
 // one color, so a screenshot can tell them. It also moves the real pointer and presses its button, and
 // counts the presses its windows get, and notes how late one of them comes to its turn. One can have a text
 // that is scrolled. And it reads the system's own window for saving a file above the app's, types into it and presses its
-// buttons.
+// buttons. For what becomes of a press over something of the app's (presses.mjs) it types, turns the wheel and presses to the
+// millisecond, says who is in front, and has a palette and a menu.
 import AppKit
 
 // The system's own clock, as the app's log has it with each line (`qpc`).
@@ -57,27 +58,83 @@ final class Watch {
     }
 }
 
+// A text somebody writes in. What macOS would make of it by itself is off: every letter has to stay what was typed.
+final class Field: NSTextView {
+    static func fill(_ window: NSWindow) -> Field {
+        let field = Field(frame: window.contentView!.bounds)
+        field.autoresizingMask = [.width, .height]
+        field.font = Windows.font
+        field.isAutomaticSpellingCorrectionEnabled = false
+        field.isAutomaticTextReplacementEnabled = false
+        field.isAutomaticQuoteSubstitutionEnabled = false
+        field.isAutomaticDashSubstitutionEnabled = false
+        field.isAutomaticTextCompletionEnabled = false
+        field.isContinuousSpellCheckingEnabled = false
+        if #available(macOS 14.0, *) { field.inlinePredictionType = .no }
+        window.contentView!.addSubview(field)
+        return field
+    }
+}
+
+// What the mouse brought to a window: presses of both buttons, and turns of the wheel.
+struct Got { var down = 0, up = 0, right = 0, rightUp = 0, wheel = 0 }
+
 final class Windows: NSObject, NSWindowDelegate {
     static let font = NSFont.userFixedPitchFont(ofSize: 12) ?? NSFont.systemFont(ofSize: 12)
     var open: [Int: NSWindow] = [:]
     var watch: Watch?
     var fullScreenDone: ((_ why: String?) -> Void)?
     var screen: NSScreen { NSScreen.screens[0] }
-    var downs: [Int: Int] = [:], ups: [Int: Int] = [:]   // of the left button, for each window
+    var got: [Int: Got] = [:]                            // for each window
+    var lost: [Int: Int] = [:]                           // how often each had the keyboard and lost it
+    var resigned = 0, chosen = 0                         // how often this program was the one in front and then wasn't; items picked in its menu
+    var menu: NSMenu?, menuClosed: (() -> Void)?         // the one that is open; who waits for its end
     var pointer = CGPoint.zero, holding = false          // where the test put the pointer, and whether it holds the button
 
-    // (Seen on its way into the app, so the click that makes a window the active one counts too.)
+    // (Seen on its way into the app, so the click that makes a window the active one counts too. One of the right button ends
+    // here: a text would open its menu.)
     func countClicks() {
-        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [unowned self] event in
-            if event.type == .leftMouseDown { self.downs[event.windowNumber, default: 0] += 1 } else { self.ups[event.windowNumber, default: 0] += 1 }
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .scrollWheel]) { [unowned self] event in
+            var one = self.got[event.windowNumber] ?? Got()
+            defer { self.got[event.windowNumber] = one }
+            switch event.type {
+            case .leftMouseDown: one.down += 1
+            case .leftMouseUp: one.up += 1
+            case .rightMouseDown: one.right += 1; return nil
+            case .rightMouseUp: one.rightUp += 1; return nil
+            default: one.wheel += 1
+            }
             return event
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { [unowned self] _ in self.resigned += 1 }
+    }
+    func windowDidResignKey(_ notification: Notification) { if let w = notification.object as? NSWindow { lost[w.windowNumber, default: 0] += 1 } }
+
+    // As the mouse itself does it: the system decides which window gets it.
+    func post(_ type: CGEventType, _ button: CGMouseButton = .left) {
+        CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type, mouseCursorPosition: pointer, mouseButton: button)?.post(tap: .cghidEventTap)
+    }
+
+    // To the millisecond, which sleeping alone isn't.
+    func wait(_ ms: Double) {
+        let end = ticks() + UInt64(max(0, ms) * 1e6)
+        while true {
+            let now = ticks()
+            if now >= end { return }
+            if end - now > 3_000_000 { usleep(useconds_t((end - now - 2_000_000) / 1000)) }
         }
     }
 
-    // As the mouse itself does it: the system decides which window gets it.
-    func post(_ type: CGEventType) {
-        CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type, mouseCursorPosition: pointer, mouseButton: .left)?.post(tap: .cghidEventTap)
+    // The pointer's shape on the screen now, whoever gave it. (macOS gives only a picture: it is told by its size and its point.)
+    func shape() -> String {
+        guard let now = NSCursor.currentSystem else { return "macOS does not say" }
+        let known: [(String, NSCursor)] = [("arrow", .arrow), ("text", .iBeam), ("hand", .pointingHand), ("open hand", .openHand), ("closed hand", .closedHand)]
+        let picture = now.image.tiffRepresentation, size = now.image.size, at = now.hotSpot
+        let same = known.first { $0.1.image.tiffRepresentation == picture } ?? known.first { $0.1.image.size == size && $0.1.hotSpot == at }
+        return same?.0 ?? "another one (\(size.width) x \(size.height), its point at \(at.x),\(at.y))"
     }
+
+    @objc func choose(_ sender: Any?) { chosen += 1 }
 
     func rect(_ c: [String: Any]) -> NSRect {
         let v = { (key: String) in CGFloat((c[key] as? NSNumber)?.doubleValue ?? 0) }
@@ -88,6 +145,21 @@ final class Windows: NSObject, NSWindowDelegate {
         guard let told = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window)) as? [[String: Any]])?.first,
               let pid = (told[kCGWindowOwnerPID as String] as? NSNumber)?.intValue else { return nil }
         return (pid, told[kCGWindowOwnerName as String] as? String ?? "process \(pid)")
+    }
+
+    func onScreen() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
+
+    // Takes a window off the screen for certain: until the window server says so, too. (After `close` alone one was still there, minutes
+    // later, whose edge had been dragged just before.) Answers whether it's gone, after five seconds at most.
+    func close(_ w: NSWindow, _ number: Int, tries: Int = 100, then done: @escaping (Bool) -> Void) {
+        w.animationBehavior = .none                      // (no picture of it that fades away)
+        if !w.styleMask.contains(.fullScreen) { w.orderOut(nil) }   // (one in full screen has a Space to leave first: `close` does that)
+        w.close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [unowned self] in
+            let gone = !onScreen().contains { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }
+            if gone { open[number] = nil }
+            if gone || tries == 0 { done(gone) } else { close(w, number, tries: tries - 1, then: done) }
+        }
     }
 
     func frame(_ w: NSWindow) -> [String: Any] {
@@ -145,7 +217,8 @@ final class Windows: NSObject, NSWindowDelegate {
             }
         case "clicks":
             guard let w = window else { return answer(["error": "no such window"]) }
-            answer(["down": downs[w.windowNumber] ?? 0, "up": ups[w.windowNumber] ?? 0])
+            let g = got[w.windowNumber] ?? Got()
+            answer(["down": g.down, "up": g.up, "right": g.right, "rightUp": g.rightUp, "wheel": g.wheel])
         // Which other window is in front of that one at a point, for the mouse: one that lets clicks through there is none.
         // (`apart`: the app's process, whose windows are passed over.)
         case "over":
@@ -160,6 +233,9 @@ final class Windows: NSObject, NSWindowDelegate {
         case "place":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.setFrame(rect(c), display: true)
+            answer(["id": w.windowNumber, "frame": frame(w)])
+        case "frame":
+            guard let w = window else { return answer(["error": "no such window"]) }
             answer(["id": w.windowNumber, "frame": frame(w)])
         case "drag":   // as by its title bar: there, at the size it has
             guard let w = window else { return answer(["error": "no such window"]) }
@@ -199,6 +275,127 @@ final class Windows: NSObject, NSWindowDelegate {
             guard let seen = watch else { return answer(["error": "nothing is watched"]) }
             watch = nil
             answer(seen.end())
+        // The window has an empty text with the cursor in it.
+        case "field":
+            guard let w = window else { return answer(["error": "no such window"]) }
+            let field = w.contentView!.subviews.compactMap { $0 as? Field }.first ?? Field.fill(w)
+            field.string = ""
+            w.makeFirstResponder(field)
+            answer([:])
+        // What is in that text; how often its window lost the keyboard, or this program its place in front, since the helper started; and
+        // whether what is typed goes into the text now.
+        case "typed":
+            guard let w = window, let field = w.contentView?.subviews.compactMap({ $0 as? Field }).first else { return answer(["error": "no text in that window"]) }
+            answer(["text": field.string, "lost": (lost[w.windowNumber] ?? 0) + resigned, "keyboard": NSApp.isActive && w.isKeyWindow && w.firstResponder === field])
+        // Which program is in front, and all windows on the screen, the one in front first.
+        case "who":
+            let front = NSWorkspace.shared.frontmostApplication
+            answer(["front": Int(front?.processIdentifier ?? 0), "name": front?.localizedName ?? "nobody", "order": onScreen().map { told -> [String: Any] in
+                ["id": told[kCGWindowNumber as String] ?? 0, "pid": told[kCGWindowOwnerPID as String] ?? 0, "layer": told[kCGWindowLayer as String] ?? 0]
+            }])
+        case "shape":
+            answer(["shape": shape()])
+        // Types a text with the real keyboard, a letter every so many ms. (The helper does nothing else meanwhile, so it is one of its own.)
+        case "type":
+            guard CGPreflightPostEventAccess() else { return answer(["why": "macOS does not let this program type"]) }
+            let every = (c["every"] as? NSNumber)?.doubleValue ?? 60, from = ticks()
+            for (nth, letter) in (c["text"] as? String ?? "").enumerated() {
+                wait(Double(nth) * every - Double(ticks() - from) / 1e6)
+                Savers.key(0, [], String(letter))
+            }
+            answer(["from": from, "to": ticks()])
+        // Turns the wheel by one notch, so many times.
+        case "wheel":
+            let from = ticks()
+            for nth in 0..<((c["times"] as? NSNumber)?.intValue ?? 1) {
+                wait(Double(nth) * ((c["every"] as? NSNumber)?.doubleValue ?? 50) - Double(ticks() - from) / 1e6)
+                CGEvent(scrollWheelEvent2Source: CGEventSource(stateID: .hidSystemState), units: .line, wheelCount: 1, wheel1: -1, wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap)
+            }
+            answer(["from": from, "to": ticks()])
+        // Presses the right button where the pointer is, twice: `gap` ms lie between letting go and pressing again.
+        case "rightTwice":
+            for nth in 0..<2 {
+                if nth > 0 { wait((c["gap"] as? NSNumber)?.doubleValue ?? 150) }
+                post(.rightMouseDown, .right)
+                wait(40)
+                post(.rightMouseUp, .right)
+            }
+            answer([:])
+        // From one place to another at once, and `wait` ms after that a press there. Answers how long it really was.
+        case "leap":
+            let ms = { (key: String) in (c[key] as? NSNumber)?.doubleValue ?? 0 }
+            pointer = CGPoint(x: ms("x"), y: ms("y"))
+            post(.mouseMoved)
+            wait(ms("rest"))
+            pointer = CGPoint(x: ms("toX"), y: ms("toY"))
+            post(.mouseMoved)
+            let left = ticks()
+            wait(ms("wait"))
+            let pressed = ticks()
+            post(.leftMouseDown)
+            wait(30)
+            post(.leftMouseUp)
+            answer(["waited": Double(pressed - left) / 1e6])
+        // Presses at a place, drags to another one and lets go.
+        case "haul":
+            let ms = { (key: String) in (c[key] as? NSNumber)?.doubleValue ?? 0 }, from = CGPoint(x: ms("x"), y: ms("y")), steps = 5
+            pointer = from
+            post(.mouseMoved)
+            wait(60)
+            post(.leftMouseDown)
+            for nth in 1...steps {
+                wait(20)
+                let part = CGFloat(nth) / CGFloat(steps)
+                pointer = CGPoint(x: from.x + (ms("toX") - from.x) * part, y: from.y + (ms("toY") - from.y) * part)
+                post(.leftMouseDragged)
+            }
+            wait(20)
+            post(.leftMouseUp)
+            wait(60)
+            answer([:])
+        // A small window that floats over all ordinary ones, as programs have them for tools and colors. It takes no keyboard.
+        case "palette":
+            let w = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.hidesOnDeactivate = false
+            w.becomesKeyOnlyIfNeeded = true
+            w.level = .floating
+            w.backgroundColor = green
+            w.title = "Live test"
+            w.setFrame(rect(c), display: true)
+            w.orderFrontRegardless()
+            open[w.windowNumber] = w
+            answer(["id": w.windowNumber, "frame": frame(w)])
+        // A menu drops down with its corner there. (It takes this thread until it closes, so it opens after the answer, and in the
+        // run loop itself: from there what is asked meanwhile still gets its turn.)
+        case "menu":
+            let list = NSMenu(), at = NSPoint(x: rect(c).minX, y: rect(c).maxY)
+            list.autoenablesItems = false
+            for nth in 1...10 {
+                let item = NSMenuItem(title: "An item of the menu, number \(nth)", action: #selector(choose), keyEquivalent: "")
+                item.target = self
+                list.addItem(item)
+            }
+            menu = list
+            RunLoop.main.perform { [unowned self] in
+                list.popUp(positioning: nil, at: at, in: nil)
+                menu = nil
+                DispatchQueue.main.async { [unowned self] in menuClosed?(); menuClosed = nil }
+            }
+            answer(["chosen": chosen])
+        // (An item that was picked is told once the menu has closed, which takes a moment: it blinks before. So one that is still open
+        // gets a second to close by itself, and is closed then. One more, and the answer comes in any case.)
+        case "menuOver":
+            var closed = true, told = false
+            let tell = { [unowned self] in
+                guard !told else { return }
+                told = true
+                answer(["chosen": chosen, "closed": closed])
+            }
+            guard let list = menu else { return tell() }
+            menuClosed = tell
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !told { closed = false; list.cancelTracking() } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: tell)
         case "minimize":
             guard let w = window else { return answer(["error": "no such window"]) }
             w.miniaturize(nil)
@@ -211,9 +408,7 @@ final class Windows: NSObject, NSWindowDelegate {
             answer(["id": w.windowNumber, "frame": frame(w)])
         case "close":
             guard let w = window else { return answer(["error": "no such window"]) }
-            open[w.windowNumber] = nil
-            w.close()
-            answer([:])
+            close(w, w.windowNumber) { gone in answer(gone ? [:] : ["error": "it is still on the screen"]) }
         case "fullScreen":
             guard let w = window else { return answer(["error": "no such window"]) }
             NSApp.activate(ignoringOtherApps: true)

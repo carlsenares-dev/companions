@@ -239,6 +239,8 @@ const rules = String.raw`
 & .look-body > .btn[aria-disabled] { color: var(--dim); cursor: default; }
 & .look-body > .hint { overflow-wrap: anywhere; }
 & .weather-about { margin: 6px 0 12px; }
+& .weather-more { display: grid; gap: 6px; padding-top: 11px; border-top: 1px solid var(--line); }
+& .weather-more:not(:last-child) { padding-bottom: 11px; }
 & .strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; min-width: 0; overflow-x: auto; padding: 3px 3px 5px; margin: -3px -3px -5px;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 & .strip > * { flex: none; }

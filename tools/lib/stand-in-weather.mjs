@@ -3,8 +3,9 @@
 // It imports nothing, so that a page can be given it in the weather's place.
 export const calls = [];                                       // [name, what it was given]
 export const plan = {};
-const asked = (name, given) => { calls.push([name, given]); return plan[name]?.(given); };
+const asked = (name, given, ...more) => { calls.push([name, given]); return plan[name]?.(given, ...more); };
 
+export const playInSnow = (g, falls) => asked('playInSnow', g, falls);
 export function createWeather(host) {
   asked('createWeather', host);
   return {
@@ -14,6 +15,8 @@ export function createWeather(host) {
     drawFeet: now => asked('drawFeet', now),
     drawFront: now => asked('drawFront', now),
     level: () => asked('level') ?? 'active',
+    counts: () => plan.counts?.() ?? null,
+    lies: me => plan.lies?.(me) ?? false,
     over: () => asked('over') ?? true,
     destroy: () => asked('destroy'),
   };

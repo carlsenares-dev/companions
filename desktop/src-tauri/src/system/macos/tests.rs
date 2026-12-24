@@ -26,7 +26,7 @@ fn entry(id: u32, pid: u32, layer: i32, alpha: f64, bounds: Rect, owner: &str, e
         alpha,
         bounds,
         owner: owner.into(),
-        exe: if layer == 0 { exe.into() } else { String::new() },
+        exe: if (0..=20).contains(&layer) { exe.into() } else { String::new() },
     }
 }
 
@@ -579,4 +579,48 @@ fn live_watch() {
         used.as_secs_f64() * 1e3,
         used.as_secs_f64() * 100.0 / seconds as f64
     );
+}
+
+#[test]
+fn what_an_app_keeps_in_front_lies_over_the_windows_and_nothing_else_does() {
+    let below = Rect::new(0, 33, 1512, 982);
+    let monitors: Vec<Monitor> = [built_in(below), Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 0, 1920, 1000), scale: 1.0, notch: None }]
+        .iter()
+        .map(monitor)
+        .collect();
+    let app = |id, layer, alpha, bounds| entry(id, NOTES, layer, alpha, bounds, "Notes", "Notes");
+    let system = |id, layer, bounds, exe| entry(id, 500, layer, 1.0, bounds, exe, exe);
+    let (palette, dialog, player) = (xywh(300, 200, 240, 160), xywh(500, 300, 460, 200), xywh(1700, 40, 200, 40));
+    let mut listed = vec![
+        // The menu bar and what hangs from it, and our overlay, which is right above the Dock.
+        system(1, 25, xywh(1100, 0, 40, 33), "ControlCenter"),
+        system(2, 24, xywh(0, 0, 1512, 33), "WindowServer"),
+        entry(3, OWN, 21, 1.0, xywh(0, 0, 1512, 981), "Companions", "companions"),
+        // The Dock, as big as its monitor, and a part of it.
+        system(4, 20, SCREEN, "Dock"),
+        system(5, 20, xywh(500, 900, 512, 82), "Dock"),
+        system(6, 20, xywh(1200, 40, 200, 200), "SystemUIServer"),
+        // In front of the windows for good.
+        app(7, 20, 1.0, player),
+        app(8, 8, 1.0, dialog),
+        app(9, 3, 0.6, palette),
+        // The same, but nobody sees it; or it is ours.
+        app(10, 3, 0.0, xywh(100, 100, 300, 300)),
+        entry(11, OWN, 3, 1.0, xywh(100, 100, 300, 300), "Companions", "companions"),
+        // The windows, and what lies under them.
+        app(12, 0, 1.0, xywh(250, 80, 520, 500)),
+        app(13, -1, 1.0, xywh(250, 80, 520, 500)),
+    ];
+    assert_eq!(over(&listed, &monitors, OWN), [player, dialog, palette]);
+
+    // Another program's overlay: over a whole monitor or all of them, from the menu bar down, and a row or two short.
+    for overlay in [SCREEN, below, xywh(0, 0, 1512, 980), xywh(0, 33, 1512, 947), xywh(1512, 0, 1920, 1080), xywh(1512, 0, 1920, 1079), xywh(0, -100, 3432, 1300)] {
+        listed[8].bounds = overlay;
+        assert_eq!(over(&listed, &monitors, OWN), [player, dialog], "{overlay:?}");
+    }
+    // One that leaves out more than that is a big window.
+    for big in [xywh(0, 33, 1512, 900), xywh(2, 33, 1510, 949), xywh(1512, 0, 1920, 1000)] {
+        listed[8].bounds = big;
+        assert_eq!(over(&listed, &monitors, OWN), [player, dialog, big]);
+    }
 }

@@ -18,7 +18,8 @@
 //   regions                   where the companions on that overlay take clicks: each one's parts, in desktop units
 //   accept                    that overlay's window begins to take clicks, or lets them through again (`accepting`)
 //   pointer, capture, click   a press came to that overlay's page (`type: "down"`, `hit`: on somebody), who was taken
-//                             hold of (`companion`, `active`), and who was clicked
+//                             hold of (`companion`, `active`; no `companion`: the snowball), and who was clicked
+//   ball, met                 what becomes of the snowball, and how one that it hit took that (app/ball-log.js)
 //   command                   a test's command was done (src-tauri/src/test_commands.rs), and what came of it:
 //   go, show_me, shown, settings_did. What came of a Show me is there twice: from the app, with its number (`ticket`),
 //   and from the page that played it, with the companion and the `key`
@@ -151,12 +152,14 @@ export function drawnAt(regions, { x, y }) {
   return { ids, text: ids.length ? `by the log a part of ${ids.join(' and one of ')} is there`
     : `by the log nothing of anyone is there (${all.map(c => `${c.id} has ${c.parts} ${c.parts === 1 ? 'part' : 'parts'}, ${c.far} away`).join(', ') || 'nobody takes clicks anywhere'})` };
 }
-// Who got a press, by the lines since: `ids` the companions that were taken hold of or clicked, `clicked` those of them
+// The one thing there is that is no companion and takes clicks: its id in the app's lines.
+export const SNOWBALL = 'snowball';
+// Who got a press, by the lines since: `ids` the companions (or the snowball) that were taken hold of or clicked, `clicked` those of them
 // that were clicked, `lost` when it came to an overlay's page and was on nobody there.
 export function pressedIn(entries) {
-  const ids = kinds => [...new Set(entries.filter(kinds).map(e => e.companion ?? e.id))], clicked = e => e.kind === 'click';
+  const ids = kinds => [...new Set(entries.filter(kinds).map(e => e.companion ?? e.id ?? SNOWBALL))], clicked = e => e.kind === 'click';
   const downs = entries.filter(e => e.kind === 'pointer' && e.type === 'down');
-  return { ids: ids(e => clicked(e) || (e.kind === 'capture' && e.active && e.companion)), clicked: ids(clicked), lost: downs.some(e => !e.hit) };
+  return { ids: ids(e => clicked(e) || (e.kind === 'capture' && e.active)), clicked: ids(clicked), lost: downs.some(e => !e.hit) };
 }
 
 // ---------- hours ----------

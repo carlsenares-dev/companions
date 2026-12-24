@@ -29,7 +29,7 @@ export function runsOf(list) {
 export const startName = ({ run, start = 1 }) => (start > 1 ? `${run}-${start}` : run);
 export const TIMES = {
   arrive: STEPS.arrive, settle: STEPS.settle,
-  rest: 75 * SECOND,     // from the switch until a turn counts: a nap begins 45 s after the last input, and heaps grow fast at first
+  rest: 75 * SECOND,     // from the switch until a turn counts: a nap begins 45 s after the last input. (Heaps grow evenly for about three minutes, so a turn has the most there is to draw.)
   life: 3,               // so many times a minute with nobody at the computer, with a sample before and after each
   look: 20 * SECOND,     // while it gives way: from one look whether it may go on to the next
   most: 240 * MINUTE,    // after so long no turn begins any more

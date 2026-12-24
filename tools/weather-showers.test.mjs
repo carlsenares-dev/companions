@@ -2,7 +2,7 @@
 // for, and what fell in a stretch of time against asking moment by moment. node --test tools/weather-showers.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { showerAt, snowedBetween } from '../engine/weather/showers.js';
+import { gustAt, showerAt, snowedBetween, strengthAt } from '../engine/weather/showers.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const SECOND = 1000, MINUTE = 60 * SECOND, SLOT = 20 * MINUTE;
@@ -112,3 +112,72 @@ test('two that overlap count once, and nothing fell where it stayed dry', () => 
 });
 
 test('how often it comes has a number for each of the three words', () => assert.deepEqual(Object.keys(SNOW_WEATHER.showers.share), Object.keys(OFTEN)));
+
+// ---------- big snowfalls ----------
+const YEAR = Math.round(365 * 24 * 60 / 20);
+const big = (() => { const all = []; for (let slot = FIRST; all.length < 12; slot++) { const shower = inSlot(slot, 'often'); if (shower?.heavy) all.push(shower); } return all; })();
+test('about one shower in six is a big snowfall, over a year of them, and only that says so', () => {
+  let count = 0, heavy = 0;
+  for (let slot = FIRST; slot < FIRST + YEAR; slot++) {
+    const shower = [3.9, 7.8, 10].map(minute => showerAt(slot * SLOT + minute * MINUTE, 'often', 0)).find(Boolean);
+    if (!shower) continue;
+    count++; heavy += !!shower.heavy;
+    assert.deepEqual(Object.keys(shower), ['start', 'end', 'kind', 'wind', ...(shower.heavy ? ['heavy'] : [])]);
+    assert.ok(Math.abs(shower.wind) <= 0.2);
+  }
+  assert.ok(count > 8000 && Math.abs(heavy / count - 1 / 6) < 0.015, `${heavy} of ${count}`);
+  // One that is asked for is one as often.
+  let asked = 0;
+  for (let i = 0; i < 6000; i++) { const started = FIRST * SLOT + i * 7919; asked += !!showerAt(started, 'often', started).heavy; }
+  assert.ok(Math.abs(asked / 6000 - 1 / 6) < 0.02, `${asked} of 6000`);
+});
+
+test('how much there is of it: nothing at its first moment, all of it after 40 seconds, and nothing again at its end; an ordinary one has none', () => {
+  for (const { start, end } of big) {
+    const at = t => strengthAt(t, 'often', 0);
+    assert.deepEqual([at(start - 1), at(start), at(start + 40 * SECOND), at((start + end) / 2), at(end - 40 * SECOND), at(end), at(end + MINUTE)], [0, 0, 1, 1, 1, 0, 0]);
+    assert.ok(Math.abs(at(start + 20 * SECOND) - 0.5) < 1e-9 && Math.abs(at(end - 10 * SECOND) - 0.25) < 1e-9);
+  }
+  for (const [, { start, end, heavy }] of wet) if (!heavy) for (let t = start; t < end; t += 20 * SECOND) assert.equal(strengthAt(t, 'often', 0), 0);
+  assert.equal(strengthAt(big[0].start + MINUTE, 'no such word', 0), 0);
+});
+
+test('where two are on, a big one and an ordinary one, either first, it has what the stronger one has, and never jumps', () => {
+  // (One asked for at a moment that makes it big or not, before, in the middle of or near the end of one that comes by itself.)
+  const asks = (from, heavy) => { let t = Math.floor(from); while (!!showerAt(t, 'often', t).heavy !== heavy) t++; return t; };
+  const ordinary = wet.map(([, shower]) => shower).filter(shower => !shower.heavy).slice(0, 12);
+  let least = 1, seen = 0;
+  for (const [ones, others] of [[big, [true, false]], [ordinary, [true]]]) for (const { start, end } of ones) for (const heavy of others) for (const from of [start - 4 * MINUTE, start - 30 * SECOND, (start + end) / 2, end - 30 * SECOND]) {
+    const started = asks(from, heavy);
+    let before = strengthAt(Math.min(start, started) - SECOND, 'often', started);
+    assert.equal(before, 0);
+    for (let t = Math.min(start, started); t < Math.max(end, started + 5 * MINUTE) + SECOND; t += SECOND) {
+      const now = strengthAt(t, 'often', started);
+      assert.equal(now, Math.max(strengthAt(t, 'often', 0), strengthAt(t, 'no such word', started)));
+      assert.ok(now >= 0 && now <= 1 && Math.abs(now - before) <= 1 / 40 + 1e-9, `from ${before} to ${now} within a second`);
+      before = now; seen++;
+    }
+    // (An ordinary one asked for in the middle of a big one takes nothing from it.)
+    if (ones === big && !heavy) least = Math.min(least, strengthAt((start + end) / 2 + SECOND, 'often', started));
+  }
+  assert.ok(seen > 20000);
+  assert.equal(least, 1);
+});
+
+test('its gusts swell and drop slowly, eight seconds from one to the next, the way its own wind blows, 0.45 with that at most', () => {
+  for (const wind of [0, 0.2, -0.2, 0.07]) {
+    let before = gustAt(FIRST * SLOT, wind), most = 0, least = 1;
+    for (let gust = 0; gust < 200; gust++) {
+      let top = 0;
+      for (let ms = 0; ms <= 8 * SECOND; ms += 50) {
+        const now = gustAt(FIRST * SLOT + gust * 8 * SECOND + ms, wind);
+        assert.ok(Math.abs(wind) + Math.abs(now) <= 0.45 + 1e-9 && now * (wind < 0 ? -1 : 1) >= 0);
+        assert.ok(Math.abs(now - before) < 0.01, `${before} and 50 ms later ${now}`);
+        top = Math.max(top, Math.abs(now)); before = now;
+      }
+      assert.ok(Math.abs(before) < 1e-6, 'none between two');
+      most = Math.max(most, top); least = Math.min(least, top);
+    }
+    assert.ok(most > 0.93 * (0.45 - Math.abs(wind)) && least < 0.6 * (0.45 - Math.abs(wind)), `from ${least} to ${most}`);
+  }
+});

@@ -18,13 +18,16 @@
 //     moves: [{ id, move, duel, reach, power }],            // an attack made of several moves: how a duel picks them (fights.js)
 //     ultra: async (g, targets, strike) => { ... },         // a duel's last resort, once ("ultra" in its design's "fight": fights.js)
 //     fall: async (g, from) => { ... },                     // its own way of going down when it's beaten ("fall" in its "fight")
+//     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me
+//                                                           // without any snow; false before its first frame where there is no room for it. The snow itself it touches through insnow.js
+//     always: true,                                         // ... every time it plays there by itself (else two times out of three, and a ball thrown up the third time); or (me) => whether it is so for it now
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi] },        // ... from anywhere on screen (else only when it lingers close), seconds between plays
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",
-// "sleep": "curlup", "idle": ["graze"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
+// "sleep": "curlup", "idle": ["graze"], "weather": ["snowplough"], "hop": "bounce", "walk": "waddle", "always": "monaeyes") and its ultra and fall in "fight". loadAbilities loads just those, so a new ability is one new file
 // plus its name in the designs that use it. The engine's own styles (BUILT_IN, WALKS) need no file.
 
 export const BUILT_IN = new Set(['sword', 'bed', 'sit']);
@@ -35,7 +38,7 @@ const loaded = new Map();
 // from its design: withPlays in plays.js. There is no file for it.)
 export function abilityNames(design) {
   const m = design.moves || {};
-  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
+  return [...(m.travel || []), m.attack, m.sleep, ...(m.idle || []), ...(m.weather || []), m.hop, WALKS.has(m.walk) ? null : m.walk, m.pointer, m.always, design.fight?.ultra, design.fight?.fall].filter(name => name && !BUILT_IN.has(name) && !name.includes('.'));
 }
 
 export async function loadAbilities(designs) {

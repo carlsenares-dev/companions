@@ -2,15 +2,20 @@
 //! the overlays' pages hear from the desktop.
 //!
 //! Operating systems only offer click-through for a whole window, so every overlay ignores the
-//! mouse except while the cursor is over one of its companions (the parts of them its page reports),
-//! and while a press that it accepted is held (a drag). A tracker follows the global cursor and
-//! switches each overlay only on transitions. While an overlay ignores the mouse, the cursor's
+//! mouse except while the cursor is over one of its companions (the parts of them its page reports, for
+//! as long as that page lives: `lease.rs`), and while a press that began there is held (a drag:
+//! `press.rs`); a press from elsewhere that comes over one stays the app's underneath. A tracker follows
+//! the global cursor and switches each overlay only on transitions. While an overlay ignores the mouse, the cursor's
 //! moves over it are sent to its page (so eyes follow the pointer over other apps, and companions
 //! can play with it), with whether a button is down, and once when it goes to another monitor.
 //!
 //! - `desktop.rs`: system snapshots become each overlay's world; full screen; staying on top;
 //!   overlays rebuilt when monitors come and go.
+//! - `press.rs`: whose the pressed button is, and what is in the person's hand.
 //! - `transfer.rs`: companions moving between overlays (wandering, dragging across monitors).
+//! - `lease.rs`: where a page takes clicks, and for how long that counts.
+//! - `reloads.rs`: how often a page whose process ended loads again.
+//! - `work.rs`: when the person last worked.
 //! - `windows.rs` / `macos.rs`: the per-system window code.
 //!
 //! Locking rule: anything that waits for the main (UI) thread never happens while the state lock
@@ -19,7 +24,11 @@
 //! under the lock. Commands are async, so they never block the UI thread.
 
 mod desktop;
+mod lease;
+mod press;
+mod reloads;
 mod transfer;
+mod work;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -74,6 +83,9 @@ const AWAY_MS: u64 = 3_600_000;
 /// hidden nor paused (on macOS it also joins full-screen Spaces). Off, full screen hides and
 /// pauses them.
 pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
+/// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
+const WEATHER: &str = "weather";
+const WEATHER_BALLS: &str = "weather.balls";
 /// Each system's default for it, or `None` where there is no switch (full screen always hides
 /// and pauses). macOS: on, since people work in full-screen apps there; Windows: no switch yet
 /// (full screen there is mostly games and videos).
@@ -269,6 +281,12 @@ pub struct Moment {
     pub asleep: bool,
 }
 
+/// Whether somebody pressed a key or a button in the last second, as far as `idle` (the computer's own time since any
+/// input) and the cursor's rest (`still`) tell. Not by what `awake` tells the pages: that would be somebody typing all day.
+fn pressed_somewhere(idle: u64, still: Duration) -> bool {
+    idle < 1000 && still > Duration::from_millis(1100)
+}
+
 /// How often spots inside apps are looked for: never while nobody is on screen or everything
 /// is paused (the tray, a locked screen, sleep, the display off), less often on battery.
 fn apps_pace(nobody: bool, paused: bool, mode: PowerMode) -> AppsPace {
@@ -404,15 +422,27 @@ impl Config {
 
 // ---------- what pages send and get ----------
 
-/// The global cursor in physical virtual-desktop pixels, and whether any mouse button is down.
+/// The global cursor in physical virtual-desktop pixels, and which mouse buttons are down (a bit each).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pointer {
     pub x: i32,
     pub y: i32,
-    pub pressed: bool,
+    pub buttons: u8,
+}
+
+impl Pointer {
+    pub fn pressed(&self) -> bool {
+        self.buttons != 0
+    }
+}
+
+/// `Pointer::buttons` of those that are down.
+fn buttons<const N: usize>(down: [bool; N]) -> u8 {
+    down.iter().enumerate().fold(0, |bits, (n, down)| bits | (u8::from(*down) << n))
 }
 
 /// A part of a companion that takes clicks, as the page reports it: page pixels, overlay-local.
+/// Or, `exact`, a part of a thing a person can grab (runtime/things.js).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Region {
     pub id: String,
@@ -420,6 +450,8 @@ pub struct Region {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    #[serde(default)]
+    pub exact: bool,
 }
 
 /// Sent to an overlay's page over the channel it passed to `attach`. Points are in the
@@ -428,19 +460,24 @@ pub struct Region {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum HostEvent {
     Pause,
-    Resume,
+    /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
+    Resume { stretch: u64 },
     /// What is on this monitor now (only sent when it changed).
     World { world: World },
     /// Time since the last input anywhere; `active`: there was input other than moving the
-    /// pointer since the last one (a key or a click somewhere), which wakes sleepers.
-    Idle { ms: u64, active: bool },
+    /// pointer since the last one (a key or a click somewhere), which wakes sleepers. `worked`: time since the
+    /// person last worked anywhere (`work::Work`).
+    Idle { ms: u64, active: bool, worked: u64 },
     /// The cursor moved over this overlay while it ignores the mouse (or a companion dragged in
     /// from another monitor follows it); `pressed`: a mouse button is down (a drag, a click).
     Pointer { x: f64, y: f64, pressed: bool },
     /// The cursor went to another monitor: out of this page's reach until it comes back.
     PointerOut,
-    /// The button was let go while a companion dragged in from another monitor was held here.
-    PointerUp { x: f64, y: f64 },
+    /// The button of this grab is up: what is in the hand here is dropped at that place, unless the page
+    /// heard of it itself already.
+    Release { grab: u64, x: f64, y: f64 },
+    /// This grab is over without a release (`press.rs`).
+    Cancel { grab: u64 },
     /// Wander off over that side of the screen, if free to go (answer with `wandered` and the same
     /// `stay`: `cast::Member::stay`).
     Wander { id: String, side: Side, stay: u64 },
@@ -449,10 +486,11 @@ pub enum HostEvent {
     /// Appears the runtime's usual way: turned on in the settings, tried again after an error, or its
     /// monitor went away.
     Appear { id: String },
-    /// Dragged in from another monitor: held under the cursor.
-    Hold { id: String, x: f64, y: f64 },
-    /// Handed to another overlay: gone from here without a trace.
-    Remove { id: String },
+    /// Dragged in from another monitor: held under the cursor. The grab keeps its number, and `turn` counts
+    /// the monitors it went to.
+    Hold { id: String, x: f64, y: f64, grab: u64, turn: u32 },
+    /// Handed to another overlay in the hand: gone from here without a trace.
+    Remove { id: String, grab: u64 },
     /// Turned off in the settings: goes with a puff.
     Vanish { id: String },
     /// Another page changed a setting (`settings::store_set`).
@@ -477,6 +515,9 @@ pub enum HostEvent {
 #[serde(rename_all = "camelCase")]
 pub struct OverlayConfig {
     label: String,
+    /// This loading of the page, and the stretch between two pauses it begins in (`lease.rs`).
+    page: u64,
+    stretch: u64,
     primary: bool,
     /// The overlay's size in its page pixels: the runtime's viewport.
     width: f64,
@@ -548,13 +589,10 @@ struct Overlay {
     /// Its webview was asked to use little memory (paused, hidden or nobody on it).
     memory_low: bool,
     events: Option<Channel<HostEvent>>,
-    /// Its companions' parts that take clicks, in physical pixels, margin included, and the page's number for them.
-    regions: Vec<Rect>,
-    regions_seq: u64,
-    /// The page grabbed a companion and holds pointer capture.
-    captured: bool,
-    /// The current press started while this overlay accepted it.
-    held: bool,
+    /// Its companions' parts that take clicks, for as long as its page lives.
+    lease: lease::Lease,
+    /// The last grab its pages spoke of (`press.rs`): their numbers count up.
+    grabs: u64,
     accepting: bool,
     /// Something fills this monitor (a video, a game): hidden and paused.
     fullscreen: bool,
@@ -582,10 +620,8 @@ impl Overlay {
             native: None,
             memory_low: false,
             events: None,
-            regions: Vec::new(),
-            regions_seq: 0,
-            captured: false,
-            held: false,
+            lease: lease::Lease::default(),
+            grabs: 0,
             accepting: false,
             fullscreen: false,
             device_pixels: false,
@@ -622,7 +658,13 @@ impl Overlay {
     }
 
     fn over(&self, p: Pointer) -> bool {
-        self.area.contains_point(p.x, p.y) && self.regions.iter().any(|r| r.contains_point(p.x, p.y))
+        self.area.contains_point(p.x, p.y) && self.lease.boxes().iter().any(|r| r.contains_point(p.x, p.y))
+    }
+
+    /// Whether the mouse is this overlay's now, else it goes to what is underneath: while a button is down whoever it
+    /// began on has it (`press.rs`), else whatever is under the cursor.
+    fn takes(&self, pointer: Option<Pointer>, hand: &press::Hand) -> bool {
+        !self.paused && hand.takes(&self.label).unwrap_or_else(|| pointer.is_some_and(|p| self.over(p)))
     }
 
     /// Full screen on its monitor hides and pauses it, unless the overlays stay over full-screen
@@ -643,6 +685,17 @@ impl Overlay {
             return None;
         }
         let s = self.unit();
+        if r.exact {
+            // Never larger than the page has it: what is taken here and not there is a click lost to
+            // the app underneath. (Empty when no whole pixel is in it.)
+            let inner = Rect::new(
+                self.area.left + (r.x * s).ceil() as i32,
+                self.area.top + (r.y * s).ceil() as i32,
+                self.area.left + ((r.x + r.width) * s).floor() as i32,
+                self.area.top + ((r.y + r.height) * s).floor() as i32,
+            );
+            return inner.intersect(&self.area);
+        }
         let margin = MARGIN * self.pixel_scale();
         let rect = Rect::new(
             self.area.left + ((r.x - margin) * s).floor() as i32,
@@ -664,11 +717,13 @@ struct Pause {
     asleep: bool,
     /// The display is off (or `COMPANIONS_DEBUG_POWER` pretends so).
     display: bool,
+    /// The app is on its way out.
+    quitting: bool,
 }
 
 impl Pause {
     fn any(&self) -> bool {
-        self.tray || self.locked || self.asleep || self.display
+        self.tray || self.locked || self.asleep || self.display || self.quitting
     }
 }
 
@@ -682,14 +737,41 @@ struct PowerState {
     mode: PowerMode,
 }
 
+/// Whether there are snowballs to throw: only their owner asks when the person last worked, and on a system that can't
+/// tell that afterwards (Windows), somebody has to look all the time (`Shared::tick`).
+#[derive(Debug, Default)]
+struct Snowballs {
+    /// The two settings.
+    snowing: bool,
+    off: bool,
+    /// Somebody looks.
+    watched: bool,
+}
+
+impl Snowballs {
+    fn set(&mut self, key: &str, value: Option<&str>) {
+        match key {
+            WEATHER => self.snowing = value.is_some_and(|v| v != "off"),
+            WEATHER_BALLS => self.off = value == Some("false"),
+            _ => {}
+        }
+    }
+}
+
 struct State {
     overlays: Vec<Overlay>,
     pause: Pause,
     pointer: Option<Pointer>,
     /// When the cursor last moved (for telling other input from pointer moves).
     moved_at: Instant,
+    work: work::Work,
+    snowballs: Snowballs,
     cast: Cast,
     rng: Rng,
+    /// The press that is down, and what is in the hand.
+    hand: press::Hand,
+    /// Counts the pages that attached.
+    pages: u64,
     /// The latest system snapshot as the overlays see it (the debug split applied).
     snapshot: Option<Arc<Snapshot>>,
     /// The monitors the overlays are built for, in overlay order.
@@ -699,7 +781,6 @@ struct State {
     /// A rebuild of the overlays waits for the main thread.
     rebuild: bool,
     next_label: u32,
-    drag: Option<transfer::Drag>,
     on_top: desktop::OnTop,
     /// The first-start hint, until the primary overlay's page takes it.
     hint: Option<Hint>,
@@ -716,6 +797,7 @@ struct State {
 
 pub struct Overlays {
     shared: Arc<Shared>,
+    reloads: Mutex<reloads::Reloads>,
 }
 
 struct Shared {
@@ -747,6 +829,10 @@ impl Overlays {
             pause: Pause { display: pretend == Some(Pretend::DisplayOff), ..Pause::default() },
             pointer: None,
             moved_at: Instant::now(),
+            work: work::Work::new(Instant::now()),
+            snowballs: Snowballs::default(),
+            hand: press::Hand::default(),
+            pages: 0,
             cast,
             rng,
             snapshot: None,
@@ -754,7 +840,6 @@ impl Overlays {
             split: config.split_now(),
             rebuild: false,
             next_label: 0,
-            drag: None,
             on_top: desktop::OnTop::default(),
             hint: None,
             offer: None,
@@ -770,7 +855,7 @@ impl Overlays {
             apps: AppsControl::default(),
             stopping: AtomicBool::new(false),
         };
-        Overlays { shared: Arc::new(shared) }
+        Overlays { shared: Arc::new(shared), reloads: Mutex::default() }
     }
 
     /// A line for a companion on the primary monitor to say once, when its page starts.
@@ -799,7 +884,8 @@ impl Overlays {
     /// overlays follow "Show over full-screen apps" themselves.
     pub fn stored(&self, from: &str, key: &str, value: &str) {
         {
-            let st = self.shared.lock();
+            let mut st = self.shared.lock();
+            st.snowballs.set(key, Some(value));
             for o in st.overlays.iter().filter(|o| o.label != from) {
                 o.send(HostEvent::Stored { key: key.to_string(), value: value.to_string() });
             }
@@ -864,7 +950,7 @@ impl Overlays {
     /// order they happened.
     pub fn set_on_screen(&self, id: &str, on: bool, then: impl FnOnce(&[String])) {
         let mut st = self.shared.lock();
-        let State { cast, overlays, monitors, rng, drag, .. } = &mut *st;
+        let State { cast, overlays, monitors, rng, hand, .. } = &mut *st;
         if on {
             let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
             if cast.add(id, &primary, Instant::now(), rng) {
@@ -876,9 +962,7 @@ impl Overlays {
                 try_again(&self.shared, &mut st, id);
             }
         } else if let Some(m) = cast.remove(id) {
-            if drag.as_ref().is_some_and(|d| d.id == id) {
-                *drag = None;
-            }
+            hand.forget(id);
             if let Some(o) = overlays.iter().find(|o| o.monitor.id == m.monitor) {
                 o.send(HostEvent::Vanish { id: id.to_string() });
             }
@@ -895,10 +979,10 @@ impl Overlays {
     /// request that doesn't play moves nobody (`stage`).
     pub fn show_me(&self, id: &str, key: &str, with: Option<&str>) -> Result<mpsc::Receiver<Shown>, String> {
         let mut st = self.shared.lock();
-        let State { cast, overlays, monitors, drag, shows, show_tickets, .. } = &mut *st;
+        let State { cast, overlays, monitors, hand, shows, show_tickets, .. } = &mut *st;
         let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
         let place = cast.show_place(id, with, &primary);
-        let dragged = drag.as_ref().map(|d| d.id.as_str());
+        let dragged = hand.grab.as_ref().and_then(|g| g.companion.as_deref());
         let (answer, receiver) = mpsc::channel();
         let Some(o) = stage(cast, overlays, dragged, &place, with)? else {
             let _ = answer.send(Shown { played: false, reason: Some("paused".into()) });
@@ -953,9 +1037,39 @@ impl Overlays {
         platform::raise_quietly(window, behind);
     }
 
-    /// Quitting: the cursor tracker and the once-a-second tick stop.
+    /// Quitting: whatever is in the hand is let go, no overlay takes the mouse any more, and the cursor tracker and the
+    /// once-a-second tick stop.
     pub fn stop(&self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
+        let switches = {
+            let mut st = self.shared.lock();
+            st.pause.quitting = true;
+            let _ = self.shared.sync_pause(&mut st); // (its windows go with the app)
+            self.shared.reevaluate(&mut st)
+        };
+        apply(switches);
+    }
+
+    /// The page of the overlay `label` is gone: its process ended, or it begins to load anew. Until a page attaches there
+    /// again, nothing there takes a click and nothing is in the hand. Nothing for any other window.
+    pub fn page_lost(&self, label: &str, why: &str) {
+        let switches = {
+            let mut st = self.shared.lock();
+            if !page_gone(&self.shared, &mut st, label, why) {
+                return;
+            }
+            self.shared.reevaluate(&mut st)
+        };
+        apply(switches);
+    }
+
+    /// The process of the page in the window `label` ended (any window's). Whether it is to load again: not when it has
+    /// ended too often just now (`reloads.rs`); then it stays away until the app starts anew.
+    pub fn page_ended(&self, label: &str) -> bool {
+        self.page_lost(label, "its process ended");
+        let again = self.reloads.lock().unwrap_or_else(|e| e.into_inner()).may(label, Instant::now());
+        self.shared.log(json!({ "kind": "page", "window": label, "ended": true, "again": again }));
+        again
     }
 
     /// The debug log (when `COMPANIONS_DEBUG=log`), for the rest of the app.
@@ -1041,12 +1155,21 @@ impl Overlays {
             self.shared.log(stats);
         }
         let ms = self.shared.idle_ms();
+        let (typed, presses) = (crate::system::typed_ms(), crate::system::presses());
         let split = self.shared.config.split_now();
         let (split_changed, memory) = {
             let mut st = self.shared.lock();
-            let active = ms < 1000 && st.moved_at.elapsed() > Duration::from_millis(1100);
+            let active = !self.shared.config.away && pressed_somewhere(crate::system::idle_ms(), st.moved_at.elapsed());
+            let now = Instant::now();
+            if let Some(age) = typed {
+                st.work.typed(Duration::from_millis(age), now);
+            }
+            if let Some((count, age)) = presses {
+                st.work.presses(count, Duration::from_millis(age), now);
+            }
+            let worked = if self.shared.config.away { AWAY_MS } else { st.work.since(now).as_millis() as u64 };
             for o in st.overlays.iter().filter(|o| !o.paused) {
-                o.send(HostEvent::Idle { ms, active });
+                o.send(HostEvent::Idle { ms, active, worked });
             }
             transfer::wander(&self.shared, &mut st);
             self.shared.sync_apps(&st);
@@ -1158,13 +1281,17 @@ impl Shared {
         self.sync_apps(st);
         let any = st.pause.any();
         let over = st.over_full_screen;
-        let mut shows = Vec::new();
+        let (mut shows, mut pausing) = (Vec::new(), Vec::new());
         for o in st.overlays.iter_mut() {
             let hidden = o.hidden(over);
             let paused = any || hidden;
             if paused != o.paused {
                 o.paused = paused;
-                o.send(if paused { HostEvent::Pause } else { HostEvent::Resume });
+                if paused {
+                    o.lease.pause();
+                    pausing.push(o.label.clone());
+                }
+                o.send(if paused { HostEvent::Pause } else { HostEvent::Resume { stretch: o.lease.stretch() } });
                 o.feed_at = None;
                 o.feed_seen = None;
                 o.feed_out = false;
@@ -1175,43 +1302,59 @@ impl Shared {
                 }
             }
         }
+        for label in pausing {
+            press::leaves(self, st, &label, "paused");
+        }
         shows
     }
 
     /// The tracker saw the cursor or a button change.
     fn track(&self, p: Pointer) -> Vec<Switch> {
         let mut st = self.lock();
-        let old = st.pointer;
-        let press = p.pressed && !old.is_some_and(|o| o.pressed);
-        let release = !p.pressed && old.is_some_and(|o| o.pressed);
-        if old.is_none_or(|o| (o.x, o.y) != (p.x, p.y)) {
-            st.moved_at = Instant::now();
+        let now = Instant::now();
+        if st.pointer.is_none_or(|o| (o.x, o.y) != (p.x, p.y)) {
+            st.moved_at = now;
         }
         st.pointer = Some(p);
-        for o in st.overlays.iter_mut() {
-            if press {
-                // The press lands on this overlay if it is (or is about to be) accepting here.
-                o.held = o.area.contains_point(p.x, p.y) && (o.accepting || o.over(p));
-            }
-            if !p.pressed {
-                o.held = false;
-                o.captured = false;
-            }
-        }
+        press::look(self, &mut st, p, now);
         let switches = self.reevaluate(&mut st);
-        if press && self.logging() {
-            let on: Vec<&str> = st.overlays.iter().filter(|o| o.held).map(|o| o.label.as_str()).collect();
-            self.log(json!({ "kind": "press", "x": p.x, "y": p.y, "accepted_by": on }));
-        }
-        transfer::follow(self, &mut st, p, release);
+        transfer::carry(self, &mut st, p);
         self.feed(&mut st);
         switches
     }
 
-    /// Between cursor changes: moves held back by the feed's pace go out now.
-    fn tick(&self) {
+    /// The system doesn't say any more where the mouse is.
+    fn lost_sight(&self) -> Vec<Switch> {
         let mut st = self.lock();
+        press::unseen(self, &mut st);
+        self.reevaluate(&mut st)
+    }
+
+    /// Between cursor changes: moves held back by the feed's pace go out now, and what a page said that it didn't
+    /// say again runs out. And where the system knows only of input as a whole (`system::typed_ms`), it is asked
+    /// every time: soon it can't be told any more from a move.
+    fn tick(&self) -> Vec<Switch> {
+        let mut st = self.lock();
+        let now = Instant::now();
+        if cfg!(windows) {
+            watch_input(&mut st, now, || Duration::from_millis(crate::system::idle_ms()));
+        }
+        press::tick(&mut st, now);
+        let switches = self.expire(&mut st, now);
         self.feed(&mut st);
+        switches
+    }
+
+    /// The boxes of pages that said nothing for too long are gone.
+    fn expire(&self, st: &mut State, now: Instant) -> Vec<Switch> {
+        let mut any = false;
+        for o in st.overlays.iter_mut().filter(|o| !o.paused) {
+            if o.lease.expire(now) {
+                any = true;
+                self.log(json!({ "kind": "regions", "overlay": o.label, "expired": true, "physical": [], "by_id": {} }));
+            }
+        }
+        if any { self.reevaluate(st) } else { Vec::new() }
     }
 
     /// The cursor as `pointer` events for the page under it, while that page can't see the
@@ -1220,7 +1363,7 @@ impl Shared {
     /// (`pointerOut`). A companion dragged in from another monitor follows it once a frame instead.
     fn feed(&self, st: &mut State) {
         let Some(p) = st.pointer else { return };
-        let host = transfer::drag_host(st);
+        let host = st.hand.guest_of().map(String::from);
         let now = Instant::now();
         for o in st.overlays.iter_mut() {
             if o.paused || o.events.is_none() {
@@ -1238,7 +1381,7 @@ impl Shared {
                 }
                 continue;
             }
-            if o.feed_seen == Some((p.x, p.y, p.pressed)) {
+            if o.feed_seen == Some((p.x, p.y, p.pressed())) {
                 continue;
             }
             let every = if hosting { DRAG_FEED_EVERY } else { FEED_EVERY };
@@ -1246,27 +1389,28 @@ impl Shared {
                 continue; // a later tick sends where it is then
             }
             o.feed_at = Some(now);
-            o.feed_seen = Some((p.x, p.y, p.pressed));
+            o.feed_seen = Some((p.x, p.y, p.pressed()));
             o.feed_out = false;
             let (x, y) = o.to_page(p.x, p.y);
-            o.send(HostEvent::Pointer { x, y, pressed: p.pressed });
+            o.send(HostEvent::Pointer { x, y, pressed: p.pressed() });
         }
     }
 
     /// Decide every overlay's acceptance from the last known pointer; returns the switches.
     fn reevaluate(&self, st: &mut State) -> Vec<Switch> {
         let mut switches = Vec::new();
-        let pointer = st.pointer;
-        for o in st.overlays.iter_mut() {
+        let State { overlays, pointer, hand, .. } = &mut *st;
+        let pointer = *pointer;
+        for o in overlays.iter_mut() {
+            let want = o.takes(pointer, hand);
             let Some(native) = &o.native else { continue };
-            let want = !o.paused && pointer.is_some_and(|p| o.over(p) || (p.pressed && (o.held || o.captured)));
             if want != o.accepting {
                 o.accepting = want;
                 platform::want_click_through(native, !want);
                 switches.push(native.clone());
                 if !want {
                     // The page saw the cursor up to here itself.
-                    o.feed_seen = pointer.map(|p| (p.x, p.y, p.pressed));
+                    o.feed_seen = pointer.map(|p| (p.x, p.y, p.pressed()));
                 }
                 if self.logging() {
                     let (x, y) = pointer.map_or((0, 0), |p| (p.x, p.y));
@@ -1298,13 +1442,15 @@ fn start_tracker(shared: Arc<Shared>) {
         shared.log(json!({ "kind": "tracker", "mode": "poll", "interval_ms": interval.as_millis() as u64, "thread": platform::thread_id() }));
         let (mut last, mut ticks, mut report_at) = (None, 0u64, Instant::now() + Duration::from_secs(10));
         while !shared.stopping.load(Ordering::SeqCst) {
-            if let Some(p) = platform::pointer() {
-                if last != Some(p) {
+            match platform::pointer() {
+                Some(p) if last != Some(p) => {
                     last = Some(p);
                     apply(shared.track(p));
                 }
+                None if last.take().is_some() => apply(shared.lost_sight()),
+                _ => {}
             }
-            shared.tick();
+            apply(shared.tick());
             ticks += 1;
             if shared.logging() && Instant::now() >= report_at {
                 report_at += Duration::from_secs(10);
@@ -1338,6 +1484,40 @@ fn overlay_index(st: &State, label: &str) -> Result<usize, String> {
     st.overlays.iter().position(|o| o.label == label).ok_or_else(|| format!("{label} is not an overlay"))
 }
 
+/// What the page of the overlay `label` held or was playing is over, and nothing there takes a click; false if there is
+/// no such overlay.
+fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
+    if !st.overlays.iter().any(|o| o.label == label) {
+        return false;
+    }
+    press::leaves(shared, st, label, why);
+    // Show me's it was playing are over (they answer false: their senders go).
+    st.shows.retain(|_, (playing, _)| playing != label);
+    for o in st.overlays.iter_mut().filter(|o| o.label == label) {
+        if o.events.take().is_some() {
+            shared.log(json!({ "kind": "page_gone", "overlay": label, "why": why }));
+        }
+        o.lease.lost();
+    }
+    true
+}
+
+/// Windows: the last input anywhere, `idle` ago, while there are snowballs and somebody on screen with them. After a time
+/// nobody looked, the person counts as having worked just now.
+fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
+    let balls = st.snowballs.snowing && !st.snowballs.off;
+    let watch = balls && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
+    let watched = std::mem::replace(&mut st.snowballs.watched, watch);
+    if !watch {
+        return;
+    }
+    if !watched {
+        st.work.unwatched(now);
+    }
+    let moved_at = st.moved_at;
+    st.work.any(idle(), moved_at, now);
+}
+
 /// The page is ready: it gets its monitor's world, who is on it and every setting, and passes a
 /// channel for host events. The channel is in place before the settings are read, so a change
 /// made meanwhile is in the copy or comes as `Stored` (or both: applying it twice is harmless).
@@ -1353,21 +1533,20 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     let shared = &parts.overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
-    transfer::let_go(shared, &mut st, &[label.to_string()]);
+    page_gone(shared, &mut st, label, "attached anew");
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, hint, offer, power, shows, .. } = &mut *st;
+    let State { overlays: list, cast, hint, offer, power, pages, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
+    *pages += 1;
+    let page = *pages;
+    o.lease.begin(page);
     o.events = Some(events);
-    o.regions.clear();
-    o.regions_seq = 0;
     o.feed_at = None;
     o.feed_seen = None;
     o.feed_out = false;
     o.world = snapshot.as_deref().and_then(|s| desktop::world_for(o, s));
-    // Show me's it was playing are over (they answer false: their senders go).
-    shows.retain(|_, (label, _)| *label != o.label);
     let companions = cast.on(&o.monitor.id);
     for m in cast.members.iter_mut().filter(|m| m.monitor == o.monitor.id) {
         m.leaving = None;
@@ -1376,6 +1555,8 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     let s = o.unit();
     let config = OverlayConfig {
         label: o.label.clone(),
+        page,
+        stretch: o.lease.stretch(),
         primary: o.monitor.primary,
         width: f64::from(o.area.width()) / s,
         height: f64::from(o.area.height()) / s,
@@ -1403,66 +1584,69 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: Channel<HostEvent>) -> Re
     Ok(config)
 }
 
-/// The page's companions moved, or look different: the parts of them that take clicks, in its page
-/// pixels, several for each companion.
+/// Where the page takes clicks now: parts of its companions and things, in its pixels. Sent when it changed, and again
+/// before a second is over while there is any (`lease.rs`: with the page, the stretch between two pauses, and a number).
 #[tauri::command]
 pub async fn set_hit_regions(
     window: WebviewWindow,
     overlays: tauri::State<'_, Overlays>,
-    regions: Vec<Region>,
+    page: u64,
+    stretch: u64,
     seq: u64,
+    regions: Vec<Region>,
 ) -> Result<(), String> {
-    let shared = &overlays.shared;
-    let switches = {
-        let mut st = shared.lock();
-        let i = overlay_index(&st, window.label())?;
-        let o = &mut st.overlays[i];
-        if seq <= o.regions_seq {
-            return Ok(()); // overtaken by a newer update
-        }
-        o.regions_seq = seq;
-        o.regions = regions.iter().filter_map(|r| o.to_physical(r)).collect();
-        if shared.logging() && !shared.config.measure {
-            // Of each companion all its parts.
-            let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
-            for r in &regions {
-                if let Some(part) = o.to_physical(r) {
-                    by_id.entry(&r.id).or_default().push(part);
-                }
-            }
-            shared.log(json!({ "kind": "regions", "overlay": o.label, "physical": o.regions, "by_id": by_id }));
-        }
-        shared.reevaluate(&mut st)
-    };
-    apply(switches);
+    apply(page_regions(&overlays.shared, window.label(), (page, stretch, seq), &regions, Instant::now())?);
     Ok(())
 }
 
-/// The page grabbed a companion (pointer capture started) or let it go; let go with a `companion`: that one
-/// isn't held any more, whatever the button does (`transfer::captured`).
+/// `set_hit_regions` from the page of the overlay `label`.
+fn page_regions(shared: &Shared, label: &str, which: (u64, u64, u64), regions: &[Region], now: Instant) -> Result<Vec<Switch>, String> {
+    let mut st = shared.lock();
+    let i = overlay_index(&st, label)?;
+    let o = &mut st.overlays[i];
+    let boxes: Vec<Rect> = regions.iter().filter_map(|r| o.to_physical(r)).collect();
+    let same = o.lease.boxes() == boxes;
+    if !o.lease.renew(which, boxes, now) || same {
+        return Ok(Vec::new()); // (overtaken, or only that the page still lives)
+    }
+    if shared.logging() && !shared.config.measure {
+        // Of each companion (or thing) all its parts.
+        let mut by_id: BTreeMap<&str, Vec<Rect>> = BTreeMap::new();
+        for r in regions {
+            if let Some(part) = o.to_physical(r) {
+                by_id.entry(&r.id).or_default().push(part);
+            }
+        }
+        shared.log(json!({ "kind": "regions", "overlay": o.label, "physical": o.lease.boxes(), "by_id": by_id }));
+    }
+    Ok(shared.reevaluate(&mut st))
+}
+
+/// The page grabbed a companion or, without one, a thing, or let it go (`press::says`). `grab` is that grab's number, `turn`
+/// how often it had gone to another monitor.
 #[tauri::command]
 pub async fn set_capture(
     window: WebviewWindow,
     overlays: tauri::State<'_, Overlays>,
+    page: u64,
+    grab: u64,
+    turn: u32,
     active: bool,
     companion: Option<String>,
 ) -> Result<(), String> {
-    let shared = &overlays.shared;
-    let switches = {
-        let mut st = shared.lock();
-        let pressed = st.pointer.is_some_and(|p| p.pressed);
-        let i = overlay_index(&st, window.label())?;
-        let o = &mut st.overlays[i];
-        // A capture reported after the button was already released must not keep accepting.
-        o.captured = active && pressed;
-        let label = o.label.clone();
-        shared.log(json!({ "kind": "capture", "overlay": label, "active": active, "pressed": pressed, "companion": companion }));
-        let companion = companion.filter(|_| pressed || !active); // (late: only that nothing is held any more)
-        transfer::captured(shared, &mut st, &label, active && pressed, companion);
-        shared.reevaluate(&mut st)
-    };
-    apply(switches);
+    apply(page_grabs(&overlays.shared, window.label(), press::Said { page, grab, turn, active, companion }, Instant::now())?);
     Ok(())
+}
+
+/// `set_capture` from the page of the overlay `label`.
+fn page_grabs(shared: &Shared, label: &str, said: press::Said, now: Instant) -> Result<Vec<Switch>, String> {
+    let mut st = shared.lock();
+    overlay_index(&st, label)?;
+    let pressed = st.pointer.is_some_and(|p| p.pressed());
+    shared.log(json!({ "kind": "capture", "overlay": label, "active": said.active, "pressed": pressed, "companion": said.companion,
+        "grab": said.grab, "turn": said.turn }));
+    press::says(shared, &mut st, label, said, now);
+    Ok(shared.reevaluate(&mut st))
 }
 
 /// The answer to `wander`, with its `stay`: `gone` when it went off over `side` (at `x`, page pixels,
@@ -1509,15 +1693,13 @@ fn page_failed(parts: &Parts<'_>, label: &str, id: &str, text: &str, last: bool)
     let shared = &parts.overlays.shared;
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
-    let State { overlays, cast, drag, .. } = &mut *st;
+    let State { overlays, cast, hand, .. } = &mut *st;
     let member = cast.get_mut(id).filter(|m| m.monitor == overlays[i].monitor.id);
     shared.log(json!({ "kind": "failed", "overlay": label, "id": id, "text": text, "last": last, "counts": member.is_some() }));
     let Some(m) = member else { return Ok(()) };
     let failure = Failure { text: text.chars().take(MOST_TEXT).collect(), last };
     m.failed = Some(failure.clone());
-    if drag.as_ref().is_some_and(|d| d.id == id) {
-        *drag = None;
-    }
+    hand.forget(id);
     // Under the lock, so a window that attaches now hears it or finds it in its list, or both.
     parts.panel.failed(Failed { id: id.to_string(), failure });
     Ok(())
@@ -1605,6 +1787,14 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_somewhere_is_input_that_no_move_of_the_cursor_explains() {
+        let still = Duration::from_secs(5);
+        assert!(pressed_somewhere(300, still));
+        assert!(!pressed_somewhere(300, Duration::from_millis(300)), "that was the cursor");
+        assert!(!pressed_somewhere(5000, still), "nobody is there");
+    }
 
     #[test]
     fn a_quitting_app_writes_its_log_to_the_end() {
@@ -1853,54 +2043,529 @@ mod tests {
         });
     }
 
-    #[test]
-    fn a_companion_its_page_let_go_is_not_carried_on() {
-        with_two_overlays("dragged", |parts| {
-            let shared = &parts.overlays.shared;
+    /// Two monitors with a page each, "bit" on the first one, and what a person and the pages do there. The boxes of the
+    /// first page are at (100, 100) and 20 large.
+    struct Desk<'a> {
+        parts: &'a Parts<'a>,
+        shared: &'a Shared,
+        heard: [Arc<Mutex<Vec<Value>>>; 2],
+        pages: [u64; 2],
+        lists: std::cell::Cell<u64>,
+    }
+
+    /// Where "bit" and the ball are.
+    const ON_IT: (i32, i32) = (110, 110);
+    /// On the second monitor.
+    const THERE: (i32, i32) = (2000, 300);
+    const LEFT: u8 = 1;
+    const RIGHT: u8 = 2;
+
+    fn at_a_desk(name: &str, test: impl Fn(&Desk<'_>)) {
+        with_two_overlays(name, |parts| {
             crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
-            let mut st = shared.lock();
-            // Pressed on the first monitor, now over the second.
-            st.drag = Some(transfer::Drag { id: "bit".into(), press: "overlay-0".into(), host: "overlay-1".into() });
-            transfer::captured(shared, &mut st, "overlay-0", false, Some("bit".into()));
-            transfer::captured(shared, &mut st, "overlay-1", false, Some("robot".into()));
-            assert!(st.drag.is_some(), "only the overlay that shows it knows, and only of that one");
-            transfer::captured(shared, &mut st, "overlay-1", false, Some("bit".into()));
-            assert!(st.drag.is_none());
+            let (first, heard) = attached(parts, "overlay-0");
+            let (second, heard_there) = attached(parts, "overlay-1");
+            let desk = Desk { parts, shared: &parts.overlays.shared, heard: [heard, heard_there], pages: [first.page, second.page], lists: std::cell::Cell::new(0) };
+            desk.shows(0, true);
+            test(&desk);
+        });
+    }
+
+    impl Desk<'_> {
+        /// The page's list: a box, or nothing.
+        fn shows(&self, page: usize, there: bool) {
+            self.lists.set(self.lists.get() + 1);
+            let boxes = [Region { id: "bit".into(), x: 100.0, y: 100.0, width: 20.0, height: 20.0, exact: true }];
+            let label = format!("overlay-{page}");
+            let stretch = self.shared.lock().overlays[page].lease.stretch();
+            page_regions(self.shared, &label, (self.pages[page], stretch, self.lists.get()), if there { &boxes } else { &[] }, Instant::now()).unwrap();
+        }
+        fn mouse(&self, (x, y): (i32, i32), buttons: u8) {
+            self.shared.track(Pointer { x, y, buttons });
+        }
+        /// The `n`th grab of that page.
+        fn grab(&self, page: usize, n: u64) -> u64 {
+            (self.pages[page] << 20) + n
+        }
+        fn says(&self, page: usize, grab: u64, turn: u32, active: bool, companion: Option<&str>) {
+            let said = press::Said { page: self.pages[page], grab, turn, active, companion: companion.map(String::from) };
+            page_grabs(self.shared, &format!("overlay-{page}"), said, Instant::now()).unwrap();
+        }
+        /// Whether each overlay takes the mouse now.
+        fn taken(&self) -> [bool; 2] {
+            let st = self.shared.lock();
+            [0, 1].map(|n| st.overlays[n].takes(st.pointer, &st.hand))
+        }
+        /// What is in the hand: who, how often it moved on, and where it is.
+        fn hand(&self) -> Option<(Option<String>, u32, String)> {
+            self.shared.lock().hand.grab.as_ref().map(|g| (g.companion.clone(), g.turn, g.holder.clone()))
+        }
+        /// What that page heard of grabs since the last time.
+        fn told(&self, page: usize) -> Vec<Value> {
+            let told = only(&self.heard[page], &["hold", "remove", "release", "cancel"]);
+            self.heard[page].lock().unwrap().clear();
+            told
+        }
+        fn pause(&self, switch: impl FnOnce(&mut State)) {
+            let mut st = self.shared.lock();
+            st.over_full_screen = false;
+            switch(&mut st);
+            let _ = self.shared.sync_pause(&mut st);
+        }
+        /// Whatever was before: a press and a release anywhere, then a whole grab.
+        fn the_next_press_works(&self, how: &str, page: usize, n: u64) {
+            self.mouse((ON_IT.0 + 1920 * page as i32, ON_IT.1), 0);
+            self.shows(page, true);
+            self.told(page);
+            let mut expected = [false; 2];
+            expected[page] = true;
+            assert_eq!(self.taken(), expected, "{how}: over it");
+            self.mouse((ON_IT.0 + 1920 * page as i32, ON_IT.1), LEFT);
+            let grab = self.grab(page, n);
+            self.says(page, grab, 0, true, None);
+            assert_eq!(self.hand(), Some((None, 0, format!("overlay-{page}"))), "{how}: the next grab");
+            assert_eq!(self.taken(), expected, "{how}: and it is ours");
+            self.mouse((ON_IT.0 + 1920 * page as i32, ON_IT.1), 0);
+            assert_eq!(self.told(page), [json!({ "type": "release", "grab": grab, "x": 110.0, "y": 110.0 })], "{how}: its release");
+            assert!(self.hand().is_none());
+        }
+    }
+
+    #[test]
+    fn a_press_belongs_to_whoever_it_began_on_until_the_button_is_up() {
+        at_a_desk("owner", |d| {
+            // Beside it, at its corners, and on it.
+            for at in [(99, 110), (120, 110), (110, 99), (110, 120), (99, 99), (120, 120)] {
+                for buttons in [0, LEFT, 0] {
+                    d.mouse(at, buttons);
+                    assert_eq!(d.taken(), [false; 2], "{at:?}");
+                }
+            }
+            for at in [(100, 100), (119, 119), ON_IT] {
+                for buttons in [0, LEFT, 0] {
+                    d.mouse(at, buttons);
+                    assert_eq!(d.taken(), [true, false], "{at:?}");
+                }
+            }
+            // It is taken out of the hand, and gone: the release still comes here, the next press doesn't.
+            d.mouse(ON_IT, LEFT);
+            d.says(0, d.grab(0, 1), 0, true, None);
+            d.shows(0, false);
+            d.says(0, d.grab(0, 1), 0, false, None);
+            for at in [ON_IT, (400, 300), THERE] {
+                d.mouse(at, LEFT);
+                assert_eq!(d.taken(), [true, false]);
+            }
+            d.mouse((400, 300), 0);
+            d.mouse(ON_IT, LEFT);
+            assert_eq!(d.taken(), [false; 2]);
         });
     }
 
     #[test]
-    fn a_companion_held_over_another_monitor_is_let_go_there_when_the_page_it_was_grabbed_on_is_gone() {
-        with_two_overlays("stranded", |parts| {
-            let shared = &parts.overlays.shared;
-            crate::panel::put_on_screen(parts, "bit", true, None).unwrap();
-            let (_, first) = attached(parts, "overlay-0");
-            let (_, second) = attached(parts, "overlay-1");
-            let hold = |press: &str, host: &str| {
-                let mut st = shared.lock();
-                st.pointer = Some(Pointer { x: 2000, y: 300, pressed: true });
-                st.drag = Some(transfer::Drag { id: "bit".into(), press: press.into(), host: host.into() });
-            };
-            let let_go = [json!({ "type": "pointerUp", "x": 80.0, "y": 300.0 })];
-            // Grabbed on the first monitor, carried to the second: then the first one's page starts anew.
-            hold("overlay-0", "overlay-1");
-            let (_, first_anew) = attached(parts, "overlay-0");
-            assert!(shared.lock().drag.is_none());
-            assert_eq!(only(&second, &["pointerUp"]), let_go);
-            // Or its monitor is gone; one of another monitor changes nothing.
-            hold("overlay-0", "overlay-1");
-            transfer::let_go(shared, &mut shared.lock(), &["overlay-7".into()]);
-            assert!(shared.lock().drag.is_some());
-            transfer::let_go(shared, &mut shared.lock(), &["overlay-0".into()]);
-            assert!(shared.lock().drag.is_none());
-            assert_eq!(only(&second, &["pointerUp"]).len(), 2);
-            // Held where it was grabbed: that page is gone, and there is nobody else to tell.
-            hold("overlay-1", "overlay-1");
-            let _ = attached(parts, "overlay-1");
-            assert!(shared.lock().drag.is_none());
-            for page in [&first, &first_anew] {
-                assert!(only(page, &["pointerUp"]).is_empty());
+    fn a_press_from_elsewhere_stays_the_apps_underneath_wherever_it_is_dragged() {
+        at_a_desk("elsewhere", |d| {
+            d.shows(1, true);
+            for buttons in [LEFT, RIGHT] {
+                d.mouse((90, 110), 0);
+                d.mouse((90, 110), buttons);
+                // Over one here, over one on the other monitor, with a new list meanwhile, and one that comes to it.
+                for at in [ON_IT, (ON_IT.0 + 1920, ON_IT.1), ON_IT] {
+                    d.mouse(at, buttons);
+                    assert_eq!(d.taken(), [false; 2], "{at:?}");
+                    d.shows(0, false);
+                    d.shows(0, true);
+                    assert_eq!(d.taken(), [false; 2]);
+                }
+                // One more button on it doesn't make it ours, and one less neither.
+                d.mouse(ON_IT, LEFT | RIGHT);
+                assert_eq!(d.taken(), [false; 2]);
+                d.mouse(ON_IT, LEFT);
+                assert_eq!(d.taken(), [false; 2]);
+                d.mouse(ON_IT, 0);
+                assert_eq!(d.taken(), [true, false], "after the release it takes the mouse again");
             }
+            d.the_next_press_works("after it", 0, 1);
+        });
+    }
+
+    #[test]
+    fn a_second_button_leaves_the_grab_alone_and_the_first_ones_release_ends_it() {
+        at_a_desk("second-button", |d| {
+            d.mouse(ON_IT, LEFT);
+            d.says(0, d.grab(0, 1), 0, true, Some("bit"));
+            for buttons in [LEFT | RIGHT, LEFT, LEFT | RIGHT] {
+                d.mouse((300, 300), buttons);
+                assert_eq!((d.hand(), d.taken()), (Some((Some("bit".into()), 0, "overlay-0".into())), [true, false]));
+            }
+            d.mouse((300, 300), RIGHT);
+            assert_eq!(d.told(0), [json!({ "type": "release", "grab": d.grab(0, 1), "x": 300.0, "y": 300.0 })]);
+            assert_eq!((d.hand(), d.taken()), (None, [true, false]), "the mouse is ours until both are up");
+            d.mouse((300, 300), 0);
+            assert_eq!(d.taken(), [false; 2]);
+        });
+    }
+
+    #[test]
+    fn the_grab_keeps_its_number_over_the_monitors_and_only_who_holds_it_ends_it() {
+        at_a_desk("handed-on", |d| {
+            let g = d.grab(0, 1);
+            d.mouse(ON_IT, LEFT);
+            d.says(0, g, 0, true, Some("bit"));
+            d.mouse(THERE, LEFT);
+            assert_eq!(d.told(0), [json!({ "type": "remove", "id": "bit", "grab": g })]);
+            assert_eq!(d.told(1), [json!({ "type": "hold", "id": "bit", "x": 80.0, "y": 300.0, "grab": g, "turn": 1 })]);
+            assert_eq!(d.taken(), [true, false], "the press is still the first one's");
+            // The one before lets go of it, and says so late: it goes on.
+            d.says(0, g, 0, false, Some("bit"));
+            assert_eq!(d.hand(), Some((Some("bit".into()), 1, "overlay-1".into())));
+            // Back again, and the second one is late too.
+            d.mouse((500, 300), LEFT);
+            assert_eq!(d.told(1), [json!({ "type": "remove", "id": "bit", "grab": g })]);
+            assert_eq!(d.told(0), [json!({ "type": "hold", "id": "bit", "x": 500.0, "y": 300.0, "grab": g, "turn": 2 })]);
+            for (page, turn) in [(1, 1), (0, 0), (1, 2)] {
+                d.says(page, g, turn, false, Some("bit"));
+                assert_eq!(d.hand().map(|(_, turn, _)| turn), Some(2));
+            }
+            // Its page follows the cursor by what the app tells it, also here.
+            std::thread::sleep(DRAG_FEED_EVERY);
+            d.mouse((510, 300), LEFT);
+            assert_eq!(only(&d.heard[0], &["pointer"]).last(), Some(&json!({ "type": "pointer", "x": 510.0, "y": 300.0, "pressed": true })));
+            // Its holder lets it go (it has another design now): over, though the button is still down.
+            d.told(0);
+            d.says(0, g, 2, false, Some("bit"));
+            assert_eq!((d.hand(), d.taken()), (None, [true, false]));
+            d.mouse(THERE, LEFT);
+            d.mouse(THERE, 0);
+            assert!(d.told(0).is_empty() && d.told(1).is_empty());
+            d.the_next_press_works("after it", 1, 1);
+        });
+    }
+
+    #[test]
+    fn a_release_only_the_app_sees_reaches_whoever_holds_it() {
+        at_a_desk("released", |d| {
+            // On its own monitor, on the other one, and beside every monitor.
+            for (n, (at, page, x)) in [((500, 300), 0, 500.0), (THERE, 1, 80.0), ((-50, 300), 0, -50.0)].into_iter().enumerate() {
+                let g = d.grab(0, n as u64 + 1);
+                d.shared.lock().cast.get_mut("bit").unwrap().moves_to("display:0".into());
+                d.mouse(ON_IT, 0);
+                d.mouse(ON_IT, LEFT);
+                d.says(0, g, 0, true, Some("bit"));
+                d.mouse(at, LEFT);
+                d.told(page);
+                d.mouse(at, 0);
+                assert_eq!(d.told(page), [json!({ "type": "release", "grab": g, "x": x, "y": 300.0 })]);
+                assert!(d.hand().is_none());
+                // What the page says of it now is old, and doesn't begin or end anything.
+                d.says(0, g, 0, false, Some("bit"));
+                d.says(0, g, 0, true, Some("bit"));
+                assert!(d.hand().is_none() && d.shared.lock().overlays[0].grabs == g);
+            }
+        });
+    }
+
+    #[test]
+    fn whatever_ends_a_grab_ends_it_once_at_every_step_and_the_next_press_works() {
+        /// What happens, and whether it ends a grab held on the first monitor, and one carried to the second.
+        type End = (&'static str, fn(&Desk<'_>), [bool; 2]);
+        const ENDS: [End; 8] = [
+            ("the tray", |d| d.pause(|st| st.pause.tray = true), [true, true]),
+            ("locked", |d| d.pause(|st| st.pause.locked = true), [true, true]),
+            ("full screen here", |d| d.pause(|st| st.overlays[0].fullscreen = true), [true, true]),
+            ("full screen there", |d| d.pause(|st| st.overlays[1].fullscreen = true), [false, true]),
+            ("this page loads anew", |d| d.parts.overlays.page_lost("overlay-0", "test"), [true, true]),
+            ("that page loads anew", |d| d.parts.overlays.page_lost("overlay-1", "test"), [false, true]),
+            ("that monitor goes", |d| drop(desktop::closing(d.shared, &mut d.shared.lock(), &["overlay-1".into()])), [false, true]),
+            ("the app quits", |d| d.parts.overlays.stop(), [true, true]),
+        ];
+        // The steps: its page said it before the tracker saw the press; pressed, and not said yet; in the hand; over the other
+        // monitor. Then the end, and after it whatever was still on its way.
+        for (how, end, ends) in ENDS {
+            for step in ["said first", "pressed", "in the hand", "handed on"] {
+                at_a_desk("ends", |d| {
+                    let (what, g) = (format!("{how}, {step}"), d.grab(0, 1));
+                    let say = |active: bool| d.says(0, g, 0, active, Some("bit"));
+                    if step == "said first" { say(true) }
+                    if step != "said first" { d.mouse(ON_IT, LEFT) }
+                    if step != "said first" && step != "pressed" { say(true) }
+                    if step == "handed on" { d.mouse(THERE, LEFT) }
+                    let page = usize::from(step == "handed on");
+                    let ended = ends[page];
+                    d.told(0);
+                    d.told(1);
+                    end(d);
+                    // Only a grab that was there already is said to be over, once, to whoever holds it.
+                    let cancels = [d.told(0), d.told(1)];
+                    let hears = ended && step != "pressed";
+                    assert_eq!(cancels[page], if hears { vec![json!({ "type": "cancel", "grab": g })] } else { Vec::new() }, "{what}");
+                    assert!(cancels[1 - page].is_empty(), "{what}");
+                    if ended {
+                        assert!(d.hand().is_none(), "{what}");
+                    }
+                    // The button is still down: the mouse stays with whoever it was pressed on, or with nobody of ours when that
+                    // is gone, wherever it goes, and nothing is carried on.
+                    let mouse_is = [!ends[0], false];
+                    if step == "said first" { d.mouse(ON_IT, LEFT) }
+                    if step == "pressed" { say(true) }
+                    if ended {
+                        for at in [ON_IT, THERE, ON_IT] {
+                            d.mouse(at, LEFT);
+                            assert_eq!(d.taken(), mouse_is, "{what}: at {at:?}");
+                        }
+                        assert!(d.hand().is_none(), "{what}: what was on its way begins nothing");
+                        say(false);
+                    } else {
+                        assert_eq!((d.hand().is_some(), d.taken()), (true, [true, false]), "{what}: it goes on");
+                    }
+                    d.mouse(ON_IT, 0);
+                    assert!(d.hand().is_none(), "{what}");
+                    if how == "the app quits" {
+                        return;
+                    }
+                    // Everything back, with new pages where they were lost.
+                    let mut now = Desk { parts: d.parts, shared: d.shared, heard: d.heard.clone(), pages: d.pages, lists: d.lists.clone() };
+                    d.pause(|st| {
+                        (st.pause.tray, st.pause.locked) = (false, false);
+                        st.overlays.iter_mut().for_each(|o| o.fullscreen = false);
+                    });
+                    for n in 0..2 {
+                        if d.shared.lock().overlays[n].events.is_none() {
+                            let (config, heard) = attached(d.parts, &format!("overlay-{n}"));
+                            (now.pages[n], now.heard[n]) = (config.page, heard);
+                        }
+                    }
+                    now.the_next_press_works(&what, 0, 2);
+                    now.the_next_press_works(&what, 1, 1);
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn a_companion_whose_holder_is_gone_is_on_a_monitor_that_is_there_and_not_in_the_hand() {
+        at_a_desk("holder-gone", |d| {
+            let g = d.grab(0, 1);
+            d.mouse(ON_IT, LEFT);
+            d.says(0, g, 0, true, Some("bit"));
+            d.mouse(THERE, LEFT);
+            let mut st = d.shared.lock();
+            assert_eq!(desktop::closing(d.shared, &mut st, &["overlay-1".into()]), [("overlay-1".to_string(), true)], "its page gets a moment to finish");
+            assert_eq!(desktop::closing(d.shared, &mut st, &["overlay-1".into()]), [("overlay-1".to_string(), false)]);
+            st.overlays.pop();
+            st.monitors.pop();
+            let State { cast, monitors, .. } = &mut *st;
+            assert_eq!(cast.rehome(monitors), ["bit"]);
+            drop(st);
+            assert_eq!(d.shared.lock().cast.get("bit").unwrap().monitor, "display:0");
+            assert!(d.hand().is_none());
+        });
+    }
+
+    #[test]
+    fn a_page_that_speaks_before_the_tracker_saw_the_press_means_that_press() {
+        let long = Duration::from_secs(60);
+        // What it grabbed, and whether it let go again before the tracker's next look.
+        for (companion, over) in [(None, false), (Some("bit"), false), (None, true), (Some("bit"), true)] {
+            at_a_desk("early", |d| {
+                let g = d.grab(0, 1);
+                let start = Instant::now() - long;
+                d.shared.lock().work = work::Work::new(start);
+                d.says(0, g, 0, true, companion);
+                assert!(d.hand().is_none(), "there is no press yet");
+                if over {
+                    d.says(0, g, 0, false, companion);
+                }
+                d.mouse(ON_IT, LEFT);
+                assert_eq!(d.hand().is_some(), !over);
+                let since = |d: &Desk<'_>| d.shared.lock().work.since(Instant::now());
+                assert_eq!(since(d) >= long, companion.is_none(), "a ball is no work, also while it is held");
+                d.mouse(ON_IT, 0);
+                assert_eq!(since(d) >= long, companion.is_none());
+                assert_eq!(d.told(0).len(), usize::from(!over));
+                d.the_next_press_works("after it", 0, 2);
+            });
+        }
+    }
+
+    #[test]
+    fn what_a_page_says_of_a_press_that_is_over_only_tells_whether_that_was_work() {
+        at_a_desk("late", |d| {
+            let long = Duration::from_secs(60);
+            d.shared.lock().work = work::Work::new(Instant::now() - long);
+            d.mouse(ON_IT, LEFT);
+            d.mouse(ON_IT, 0);
+            assert!(d.shared.lock().work.since(Instant::now()) < long);
+            d.says(0, d.grab(0, 1), 0, true, None);
+            assert!(d.hand().is_none() && d.shared.lock().work.since(Instant::now()) >= long);
+            assert_eq!(d.told(0), [json!({ "type": "release", "grab": d.grab(0, 1), "x": 110.0, "y": 110.0 })]);
+            // Its end overtook its beginning: nothing begins.
+            d.mouse(ON_IT, LEFT);
+            d.says(0, d.grab(0, 2), 0, false, Some("bit"));
+            d.says(0, d.grab(0, 2), 0, true, Some("bit"));
+            assert!(d.hand().is_none() && d.taken() == [true, false]);
+            d.mouse(ON_IT, 0);
+            d.the_next_press_works("after it", 0, 3);
+            // One the tracker never saw: it is over after a moment, and the page hears that.
+            d.says(0, d.grab(0, 4), 0, true, None);
+            press::tick(&mut d.shared.lock(), Instant::now());
+            assert!(d.told(0).is_empty());
+            press::tick(&mut d.shared.lock(), Instant::now() + Duration::from_millis(100));
+            assert_eq!(d.told(0).len(), 1);
+            d.mouse(ON_IT, LEFT);
+            assert!(d.hand().is_none());
+        });
+    }
+
+    #[test]
+    fn a_late_word_of_a_press_that_is_over_never_takes_the_next_one() {
+        // Beside everything here, and on the other monitor.
+        for at in [(400, 300), THERE] {
+            at_a_desk("too-late", |d| {
+                let g = d.grab(0, 1);
+                d.mouse(at, 0);
+                d.says(0, g, 0, true, Some("bit"));
+                d.mouse(at, LEFT);
+                assert_eq!((d.hand(), d.taken()), (None, [false; 2]), "the press is the app's underneath");
+                assert_eq!(d.told(0), [json!({ "type": "cancel", "grab": g })]);
+                assert!(d.told(1).is_empty(), "and nobody is carried anywhere");
+                d.mouse(at, 0);
+                d.the_next_press_works("after it", 0, 2);
+            });
+        }
+    }
+
+    #[test]
+    fn where_the_mouse_cant_be_seen_nothing_is_in_the_hand_and_the_next_press_isnt_taken_for_this_one() {
+        at_a_desk("unseen", |d| {
+            let g = d.grab(0, 1);
+            d.mouse(ON_IT, LEFT);
+            d.says(0, g, 0, true, Some("bit"));
+            d.shared.lost_sight();
+            assert_eq!((d.hand(), d.taken()), (None, [false; 2]));
+            assert_eq!(d.told(0), [json!({ "type": "cancel", "grab": g })]);
+            // Let go and pressed again before it can be seen, somewhere else.
+            d.mouse((400, 300), LEFT);
+            d.mouse(THERE, LEFT);
+            assert_eq!((d.hand(), d.taken()), (None, [false; 2]));
+            assert!(d.told(0).is_empty() && d.told(1).is_empty());
+            d.mouse(THERE, 0);
+            d.the_next_press_works("after it", 0, 2);
+        });
+    }
+
+    #[test]
+    fn a_page_proves_that_a_press_was_its_own_when_it_says_so_at_once() {
+        at_a_desk("proof", |d| {
+            d.shows(0, false);
+            d.mouse(ON_IT, LEFT);
+            assert_eq!(d.taken(), [false; 2]);
+            d.says(0, d.grab(0, 1), 0, true, None);
+            assert_eq!((d.hand().is_some(), d.taken()), (true, [true, false]));
+            d.mouse(ON_IT, 0);
+            // Much later it is some other press it means.
+            d.mouse(ON_IT, LEFT);
+            d.told(0);
+            let said = press::Said { page: d.pages[0], grab: d.grab(0, 2), turn: 0, active: true, companion: None };
+            page_grabs(d.shared, "overlay-0", said, Instant::now() + Duration::from_secs(1)).unwrap();
+            assert_eq!((d.hand().is_some(), d.taken()), (false, [false; 2]));
+            assert_eq!(d.told(0), [json!({ "type": "cancel", "grab": d.grab(0, 2) })]);
+        });
+    }
+
+    #[test]
+    fn an_overlay_takes_the_mouse_only_for_as_long_as_its_page_lives() {
+        at_a_desk("lease", |d| {
+            let later = |ms: u64| Instant::now() + Duration::from_millis(ms);
+            d.mouse(ON_IT, 0);
+            assert_eq!(d.taken(), [true, false]);
+            // Slow, but alive: the same list again is enough.
+            let stretch = d.shared.lock().overlays[0].lease.stretch();
+            let same = [Region { id: "bit".into(), x: 100.0, y: 100.0, width: 20.0, height: 20.0, exact: true }];
+            page_regions(d.shared, "overlay-0", (d.pages[0], stretch, 100), &same, later(2500)).unwrap();
+            d.shared.expire(&mut d.shared.lock(), later(5000));
+            assert_eq!(d.taken(), [true, false]);
+            // It hangs.
+            d.shared.expire(&mut d.shared.lock(), later(5600));
+            assert_eq!(d.taken(), [false; 2]);
+            d.lists.set(100);
+            d.shows(0, true);
+            assert_eq!(d.taken(), [true, false], "it was only slow");
+            // It is gone. What it said last comes after that.
+            d.parts.overlays.page_lost("overlay-0", "test");
+            assert_eq!(d.taken(), [false; 2]);
+            d.shows(0, true);
+            assert_eq!(d.taken(), [false; 2]);
+            // A new one takes nothing before it says where, whatever is still on its way from the one before.
+            let (config, _) = attached(d.parts, "overlay-0");
+            d.shows(0, true);
+            assert_eq!((d.taken(), config.page > d.pages[0]), ([false; 2], true));
+            page_regions(d.shared, "overlay-0", (config.page, config.stretch, 1), &same, Instant::now()).unwrap();
+            assert_eq!(d.taken(), [true, false]);
+        });
+    }
+
+    #[test]
+    fn a_pause_ends_what_a_page_said_and_the_first_word_after_it_counts() {
+        at_a_desk("stretch", |d| {
+            d.mouse(ON_IT, 0);
+            let same = [Region { id: "bit".into(), x: 100.0, y: 100.0, width: 20.0, height: 20.0, exact: true }];
+            let old = d.shared.lock().overlays[0].lease.stretch();
+            d.pause(|st| st.pause.tray = true);
+            assert_eq!(d.taken(), [false; 2]);
+            page_regions(d.shared, "overlay-0", (d.pages[0], old, 50), &same, Instant::now()).unwrap();
+            d.pause(|st| st.pause.tray = false);
+            assert_eq!(d.taken(), [false; 2], "nothing until its page speaks again");
+            page_regions(d.shared, "overlay-0", (d.pages[0], old, 51), &same, Instant::now()).unwrap();
+            assert_eq!(d.taken(), [false; 2], "still from before the pause");
+            let stretch = only(&d.heard[0], &["resume"])[0]["stretch"].as_u64().unwrap();
+            page_regions(d.shared, "overlay-0", (d.pages[0], stretch, 52), &same, Instant::now()).unwrap();
+            assert_eq!(d.taken(), [true, false]);
+        });
+    }
+
+    #[test]
+    fn the_systems_last_input_is_asked_for_only_while_somebody_can_throw_a_snowball() {
+        at_a_desk("asked", |d| {
+            let asked = || {
+                let asked = std::cell::Cell::new(false);
+                watch_input(&mut d.shared.lock(), Instant::now(), || {
+                    asked.set(true);
+                    Duration::from_secs(5)
+                });
+                asked.get()
+            };
+            let set = |key: &str, value: &str| d.parts.overlays.stored("settings", key, value);
+            assert!(!asked(), "no weather");
+            set("weather", "snow");
+            assert!(asked());
+            set("weather.balls", "false");
+            assert!(!asked());
+            set("weather.balls", "true");
+            d.pause(|st| st.pause.tray = true);
+            assert!(!asked(), "paused");
+            d.pause(|st| st.pause.tray = false);
+            crate::panel::put_on_screen(d.parts, "bit", false, None).unwrap();
+            assert!(!asked(), "nobody on screen");
+            crate::panel::put_on_screen(d.parts, "bit", true, None).unwrap();
+            // Nobody looked until now: it isn't known what the person did meanwhile.
+            d.shared.lock().work = work::Work::new(Instant::now() - Duration::from_secs(60));
+            assert!(asked() && d.shared.lock().work.since(Instant::now()) < Duration::from_secs(1));
+            set("weather", "off");
+            assert!(!asked());
+        });
+    }
+
+    #[test]
+    fn a_thing_in_the_hand_is_never_carried_to_another_monitor() {
+        at_a_desk("a-thing", |d| {
+            d.mouse(ON_IT, LEFT);
+            d.says(0, d.grab(0, 1), 0, true, None);
+            d.mouse(THERE, LEFT);
+            assert_eq!(d.hand(), Some((None, 0, "overlay-0".into())));
+            d.mouse(THERE, 0);
+            assert!(d.told(1).is_empty());
+            assert_eq!(d.told(0), [json!({ "type": "release", "grab": d.grab(0, 1), "x": 2000.0, "y": 300.0 })], "its own page drops it");
         });
     }
 
