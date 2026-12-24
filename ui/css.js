@@ -362,11 +362,11 @@ const rules = String.raw`
 & .app-icon .app-letter { font-size: 21px; }
 & .app-line { margin: 2px 0 0; min-height: 1.45em; color: var(--ink-2); overflow-wrap: anywhere; }
 & .app-ways { display: flex; gap: 10px; margin-top: 16px; }
-& .app-way { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 14px; background: var(--stage); }
+& .app-way { flex: 0 1 auto; min-width: 0; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 14px; background: var(--stage); }
 & .app-way:hover { border-color: var(--line-2); }
 & .app-way[aria-checked="true"] { border-color: var(--acc); background: var(--acc-soft); }
 & .app-way[aria-disabled] { cursor: default; }
-& .app-way canvas { display: block; }
+& .app-way canvas { display: block; max-width: 100%; height: auto; }   /* (they get their size when they come: a window that is narrower by then has them smaller) */
 & .app-no { margin: 14px 0 0; color: var(--ink-2); font-weight: 600; overflow-wrap: anywhere; }
 & .app-does { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 & .app-does .btn[aria-disabled] { background: none; color: var(--dim); border-color: var(--line); font-weight: 500; cursor: default; }
