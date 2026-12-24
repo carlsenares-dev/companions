@@ -119,18 +119,14 @@ jobs:
     steps:
       - *checkout
       - *node
-      - run: node tools/idle-reach.mjs --check
-      - name: Measure it again
-        id: measure
-        if: failure()
-        run: node tools/idle-reach.mjs
+      - run: node tools/idle-reach.mjs --check "$RUNNER_TEMP/idle-reach-data.js"
       - name: Keep the new table
-        if: failure() && steps.measure.outcome == 'success'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: idle-reach-data
-          path: engine/idle-reach-data.js
-          if-no-files-found: error
+          path: ${{ runner.temp }}/idle-reach-data.js
+          if-no-files-found: ignore
           retention-days: 3
 
   web:
@@ -249,12 +245,14 @@ jobs:
       - name: Companions somebody made, in Chrome and (macOS) WebKit
         if: ${{ !cancelled() }}
         run: node tools/check-made-designs.mjs
-      - name: The live preview, in Chrome and (macOS) WebKit
+      # (These two are only in the app, no website has them: so each in the engine the app has there. In Chrome they
+      # take a Mac here fifteen minutes more.)
+      - name: The live preview, in the app's own engine
         if: ${{ !cancelled() }}
-        run: node tools/check-stage.mjs
-      - name: The pixel editor, in Chrome and (macOS) WebKit
+        run: node tools/check-stage.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
+      - name: The pixel editor, in the app's own engine
         if: ${{ !cancelled() }}
-        run: node tools/check-editor.mjs
+        run: node tools/check-editor.mjs --engine ${{ runner.os == 'macOS' && 'WebKit' || 'Chrome' }}
 
   # (In one job: there are few macOS runners, so each job may wait long for one. And neither system waits
   # for the other.)

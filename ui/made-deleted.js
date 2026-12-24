@@ -1,28 +1,36 @@
 // "Recently deleted" at the end of "Make your own": the companions and the unfinished ones that went lately, each with a
-// button that brings it back. (A row of another kind, a skin or an animation, isn't shown here yet.) The list is the host's (made.deleted, maker/drafts.js), asked for when that page opens and
+// button that brings it back. Skins somebody made for a companion are among them where the menu has a part for those (skins-menu.js).
+// (Animations aren't shown here yet.) The list is the host's (made.deleted, maker/drafts.js), asked for when that page opens and
 // after whatever changes it: nothing says by itself that it changed. A host without one has no such part of the page.
+//
+// Known limit: a skin of a companion somebody made that was deleted, brought back and then deleted for good still has the row of the
+// first time.
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
+import { companionName } from './content.js';
 import { h, icon } from './dom.js';
 import { lazyPicture } from './portrait.js';
 
 const PICTURE = { w: 48, h: 44 };
 const midnight = time => new Date(time).setHours(0, 0, 0, 0);
 
-// ctx: { made, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
+// ctx: { made, runtime, skins() gives skins-menu.js or null, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
 //   isBack(row, answer): one is back; true when that led to another page }.
 export function createDeleted(ctx) {
-  const { made, redraw, during } = ctx;
+  const { made, runtime, redraw, during } = ctx, SKIN = 'companion-skin';
   // rows: as made.deleted gives them. In one that something was said of: failed (that), and over (it isn't in the list
   // any more: only the words are left in its place, until the list is asked for again).
   let list = null, asked = 0, isShown = false;
   // (There can be more of one id: a companion, and drawings of it that were discarded before.)
-  const keyOf = ({ id, rev, which, draft }) => [id, rev, which, draft?.rev, draft?.which].join(' ');
-  function focusOf({ id, rev, which, draft }) {
+  // (A skin is named by its companion, too: a copied one has skins with the same ids.)
+  const keyOf = ({ kind, for: whose, id, rev, which, draft }) => [kind, whose, id, rev, which, draft?.rev, draft?.which].join(' ');
+  function focusOf({ for: whose, id, rev, which, draft }) {
     const its = rev === null ? draft?.which : which;
-    return `back:${id}${rev === null ? ':drawing' : ''}${its == null ? '' : `:${its}`}`;
+    return `back:${whose ? `${whose}:` : ''}${id}${rev === null ? ':drawing' : ''}${its == null ? '' : `:${its}`}`;
   }
-  const nameOf = row => row.name ?? t('made.myDrawing');
+  const nameOf = row => row.name ?? t(row.kind === SKIN ? 'made.mySkin' : 'made.myDrawing');
+  // A skin is only of use where its companion is. (That one can be deleted itself: with it its skins are listed again.)
+  const isSeen = row => !row.kind || !!ctx.skins()?.canShow(row);
 
   // The answer to the newest question counts. A row that is still the same one stays the same object, with its picture.
   // One that can't be asked for leaves the list as it was.
@@ -31,7 +39,7 @@ export function createDeleted(ctx) {
     const now = ++asked, found = await Promise.resolve().then(made.deleted).catch(error => { console.error(error); return null; });
     if (now !== asked) return;
     const had = new Map((list?.rows ?? []).map(row => [keyOf(row), row]));
-    if (found) list = { ...found, rows: found.rows.filter(({ kind }) => !kind).map(row => had.get(keyOf(row)) ?? row) };
+    if (found) list = { ...found, rows: found.rows.filter(({ kind }) => !kind || kind === SKIN).map(row => had.get(keyOf(row)) ?? row) };
     if (told && list) {
       const { row, at } = told, still = list.rows.find(one => focusOf(one) === focusOf(row));
       if (still) still.failed = row.failed; else list.rows.splice(at, 0, { ...row, over: true });
@@ -68,11 +76,12 @@ export function createDeleted(ctx) {
   }
   // coloring: drawing.js, which draws the ones that are only a drawing; null without it.
   function pictureOf(row, coloring) {
+    if (row.kind) return ctx.skins().pictureOf(row, PICTURE);
     if (row.design) return (row.picture ??= lazyPicture(() => [row.design, makeCompanion(row.design, 1).look], PICTURE));
     return row.source ? coloring?.pictureOf(row, PICTURE) ?? null : null;
   }
   function rowOf(row, coloring) {
-    const name = nameOf(row), about = [row.rev === null ? t('made.unfinished') : null, when(row.at)].filter(Boolean).join(' · ');
+    const name = nameOf(row), whose = row.kind ? t('editor.skin.title', { name: companionName(runtime.inspect.all[row.for].design) }) : null, about = [whose, row.rev === null ? t('made.unfinished') : null, when(row.at)].filter(Boolean).join(' · ');
     if (row.over) return h('div', { class: 'draft' }, h('p', { class: 'draft-name' }, h('b', { dir: 'auto' }, name), h('small', {}, row.failed)));
     return h('div', { class: 'draft', 'aria-busy': row.isBusy ? 'true' : null },
       h('span', { class: 'draft-pic' }, pictureOf(row, coloring)),
@@ -83,11 +92,12 @@ export function createDeleted(ctx) {
 
   return {
     load: () => load(),
-    has: (id, rev) => !!list?.rows.some(row => row.id === id && row.rev === rev && !row.over),   // whether this deletion can be brought back from here
+    has: (id, rev) => !!list?.rows.some(row => !row.kind && row.id === id && row.rev === rev && !row.over),   // whether this deletion can be brought back from here
     // The part of the page, or null while there is nothing in it.
     section(coloring) {
-      if (!list?.rows.length) return null;
-      const { rows, more, days } = list;
+      const rows = list?.rows.filter(isSeen) ?? [];
+      if (!rows.length) return null;
+      const { more, days } = list;
       return h('details', { class: 'card where', open: isShown, ontoggle: e => { isShown = e.currentTarget.open; } },
         h('summary', { 'data-focus': 'made:bin' }, icon('down'), h('span', {}, t('made.bin', { n: rows.filter(row => !row.over).length }))),
         days ? h('p', {}, t('made.bin.days', { n: days })) : null,

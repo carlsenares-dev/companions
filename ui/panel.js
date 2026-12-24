@@ -8,6 +8,7 @@ import { addStyles } from './styles.js';
 import { css } from './css.js';
 import { t } from './strings.js';
 import { levelName, SCREEN_LEVELS, inListOrder } from './content.js';
+import { nextSize } from './size.js';
 import { h, icon, note, seg, balance } from './dom.js';
 import { readLook, saveLook, applyTheme } from './theme.js';
 import { whenLost } from './lost.js';
@@ -37,7 +38,8 @@ import { takeDrops } from './files.js';
 //   (maker/editor/editor.js: createEditor), check (maker/stage-check.js: checkDesign), build (maker/plans/free.js),
 //   copy (of: maker/copy.js: copyOf, offered: maker/editor/from-companion.js: canCopy; without it nothing of ours is offered as a copy on its page) },
 //   beside `made`: with it a person can color companions here. The editor stands over the list and the page; without it
-//   there is no trace of it.
+//   there is no trace of it. With `skins` in it, { menu (skins-menu.js: createSkinsMenu), skins (maker/own-skins.js: createSkins),
+//   open (maker/editor/skin-editor.js: createSkinEditor) }, a person can color skins of their own, too, on a companion's page.
 // notices(): what the host has to say about the whole menu, [{ text, close() }], above the page until it's closed
 //   (without close: for as long as the host lists it).
 // openSource(): opens the page where the code is (ui/source-code.js), for a host in which a link can't.
@@ -81,7 +83,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   container.append(top, said, body);
   const undo = createUndo({ container, redraw: queue });
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw: queue, hold, focus: focusLost, goTo,
-    show: id => choose(id),
+    show: id => choose(id), skins: () => ownSkins,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
     leavePage: id => {
       if (isNarrow()) showList();
@@ -95,7 +97,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     isOurs: target => container.contains(target) || isFree(),
     opened: el => {
       undo.clear();
-      mine.left();
+      wentOn();
       Object.assign(state, { behind: state.view, view: 'maker', pop: null });
       body.toggleAttribute('data-maker', true);
       body.append(el);
@@ -108,6 +110,10 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       Object.assign(state, { view: state.behind, behind: null });
       if (state.view === 'make') mine.loadDeleted();
     } });
+  const ownSkins = (maker && drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw: queue, focus: focusLost,
+    show: id => choose(id), deletedChanged: mine.loadDeleted })) || null;
+  // Another page is open now: what was said on the last one is over.
+  function wentOn() { mine?.left(); ownSkins?.left(); }
   // The editor's place isn't the menu's to draw, to measure or to look for something in.
   const inMaker = node => !!node?.closest?.('.companion-maker');
   const ours = selector => [...container.querySelectorAll(selector)].filter(node => !inMaker(node));
@@ -130,12 +136,12 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     const opts = runtime.getOptions();
     // At its end a button is grey and does nothing (it keeps the keyboard's focus, so not `disabled`).
     const step = (key, sign, by, end) => h('button', { type: 'button', 'aria-label': t(key), 'aria-disabled': end ? 'true' : null, 'data-focus': `${where}:${key}`,
-      onclick: end ? null : () => runtime.setOptions({ size: opts.size + by }) }, sign);
+      onclick: end ? null : () => runtime.setOptions({ size: nextSize(opts.size, by, globalThis.devicePixelRatio) }) }, sign);
     return [
       h('div', { class: 'field' }, h('span', { class: 'flabel' }, t('size')),
         h('div', { class: 'stepper', title: t('sizeHint') },
           step('smaller', '−', -1, opts.size <= env.MIN_S),
-          h('span', { class: 'num', 'aria-live': 'polite' }, String(opts.size)),
+          h('span', { class: 'num', 'aria-live': 'polite' }, opts.size.toLocaleString(language())),
           step('bigger', '+', 1, opts.size >= env.MAX_S))),
       h('div', { class: 'field grow' }, h('span', { class: 'flabel', title: t('behaviorHint') }, t('behavior')),
         seg({ options: SCREEN_LEVELS.map(k => [k, levelName(k)]), value: opts.activity, label: t('behavior'), focus: `${where}:level`,
@@ -237,6 +243,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
       get room() { return main.clientWidth ? main.clientWidth - (isNarrow() ? 48 : 84) : Infinity; },
       undoable: (from, what, partial) => undoable(from, what, Object.keys(partial)[0], () => runtime.setCompanion(state.chosen.design.id, partial)),
       say: undo.say, hold,
+      ownSkins: me => ownSkins?.row(me) ?? null,
     },
     onScreen, underSwitch,
     toggleOnScreen: me => toggleOnScreen(me),
@@ -459,7 +466,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     if (!Object.hasOwn(all, id)) return false;
     maker?.leave();
     const changed = state.chosen !== all[id] || state.view !== 'companion';
-    if (changed) { undo.clear(); mine?.left(); }
+    if (changed) { undo.clear(); wentOn(); }
     Object.assign(state, { chosen: all[id], view: 'companion', pop: null, more: changed ? false : state.more });
     showPage();
     roster.scrollTo(all[id]);
@@ -470,7 +477,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function openApp(section) {
     maker?.leave();
     undo.clear();
-    mine?.left();
+    wentOn();
     Object.assign(state, { view: 'app', pop: null });
     showPage();
     main.scrollTop = 0;
@@ -481,7 +488,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   // The page that makes a companion of the person's own.
   function openMake() {
     maker?.leave();
-    if (state.view !== 'make') { undo.clear(); mine.left(); }
+    if (state.view !== 'make') { undo.clear(); wentOn(); }
     Object.assign(state, { view: 'make', pop: null });
     mine.loadDeleted();
     showPage();
@@ -498,6 +505,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   function destroy() {
     if (!alive) return;
     maker?.destroy();
+    ownSkins?.destroy();
     alive = false;
     off(); offDestroy(); offDrops?.(); unheard(); mine?.destroy();
     undo.destroy();
@@ -529,8 +537,9 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     },
     takeFiles: files => mine?.takeFiles(files),   // files that were dropped before the menu was there
     // Before the host closes it: takes over what is typed or picked but not kept yet, and resolves once nothing is
-    // under way any more (files still opening, changes on their way to the host). Never rejects.
-    finish: async () => { await Promise.all([maker?.finish(), mine?.finish()]); },
+    // under way any more (files still opening, changes on their way to the host): to words for what somebody colored and would lose
+    // now (visits.js), or to null. Never rejects.
+    finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
   };
 }

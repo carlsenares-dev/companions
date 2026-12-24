@@ -282,6 +282,17 @@ each('no room among its skins: it says so, and the row stays', async (w, window)
   assert.deepEqual(refused, { code: 'too-many', text: say('made.skin.no.too-many', { name: NAME, n: 12 }) });
   assert.deepEqual([skinsIn(w).length, await listed(window)], [12, ['2 22']]);
 });
+each('no more: with 12 it says so before anybody colors one, in the words “Use it” has for it', async (w, window, { isNew }) => {
+  const { skins } = window, full = { code: 'too-many', text: say('made.skin.no.too-many', { name: NAME, n: 12 }) };
+  const { id, refused } = await skins.open(ID);
+  assert.deepEqual([refused, skins.noMore(ID)], [undefined, null]);
+  await window.drafts.changeSkins(ID, source => Array.from({ length: 9 }, (_, i) => i).reduce((now, i) => addSkin(now, tinted(PLAIN, 50 + i, skinId(50 + i))), source));
+  assert.deepEqual([skins.noMore(ID), skins.noMore('bit')], [full, null], 'the others have room of their own');
+  const answer = await skins.use(ID, id, { skin: tinted(PLAIN, 99, id), name: 'Late' });
+  assert.deepEqual({ code: answer.refused.code, text: answer.refused.text }, full);
+  await skins.remove(ID, TWO);
+  assert.equal(skins.noMore(ID), null);
+});
 each('something else has its id by then: it’s gone, and that stays', async (w, window) => {
   const { rev } = await window.skins.remove(ID, TWO), other = tinted(PLAIN, 99, TWO, { name: 'Other' });
   await window.drafts.changeSkins(ID, source => addSkin(source, other));
