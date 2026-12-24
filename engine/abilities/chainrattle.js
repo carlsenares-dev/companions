@@ -37,7 +37,7 @@ export function clank(me, { notes = 1, links = 3 } = {}) {
   }
   const belt = bodyPoint(me, [me.design.body.art[0].length / 2, (me.view === 'side' && me.design.body.side?.belt) || me.design.body.belt || me.design.body.art.length - 3]);
   for (let i = 0; i < links; i++) {
-    fx.emit({ kind: 'square', x: belt.x + rand(-5, 5) * s, y: belt.y, vx: rand(-7, 7) * s, vy: -rand(4, 9) * s, g: 60 * s,
+    fx.emit({ kind: 'square', x: belt.x + rand(-6, 6) * s, y: belt.y, vx: rand(-7, 7) * s, vy: -rand(4, 9) * s, g: 60 * s,
       life: rand(260, 420), size: rand(0.5, 0.7), color: rust[i % 2], fade: 1 });
   }
 }

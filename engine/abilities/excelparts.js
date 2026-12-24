@@ -33,7 +33,7 @@ export function worksheet(me, { w = 34, h = 22, draw = () => {}, at = null } = {
   const sheet = { kind: 'excelSheet', owner: me, open: 0, alpha: 1, w, h,
     drawFront(now) {
       if (sheet.open <= 0) return;
-      const ctx = env.ctx, u = unitOf(me.s), q = at?.() || { x: me.x, y: (me.bbox?.t ?? me.y - 12 * me.s) - me.s };
+      const ctx = env.ctx, u = unitOf(me.s), q = at?.() || { x: me.x, y: (me.bbox?.t ?? me.y - 18 * me.s) - me.s };
       ctx.save(); ctx.globalAlpha *= sheet.alpha;
       ctx.translate(Math.round(q.x), Math.round(q.y));
       const k = popIn(sheet.open); ctx.scale(k, k);

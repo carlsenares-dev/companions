@@ -32,7 +32,7 @@ import { createPaint } from './paint.js';
 import { createStorage, loadSettings } from './storage.js';
 import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { createShowMe } from './showme.js';
-import { followOwn } from './follow-own.js';
+import { followOwn } from './own-skins.js';
 import { createWeatherSlot, WEATHER_GONE } from './weather.js';
 import { createLanguage, isChoice, AUTO } from './language.js';
 
@@ -80,18 +80,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     let stopInput = null, stopWorld = null;
     useClock(scheduler);
     env.ctx = canvas.getContext('2d');
-    // The person's size (2-8) and the host's canvas pixels per size step: the drawing scale is
-    // their product in whole pixels, so every art pixel covers whole canvas pixels. A size between
-    // the whole ones (2.5) is drawn in whole pixels of the screen, `density` of them to a canvas
-    // pixel: at the next whole size where that is one.
+    // The person's size (3-8) and the host's canvas pixels per size step: the drawing scale is
+    // their product in whole pixels, so every art pixel covers whole canvas pixels.
     const pixelScale = Number(options.pixelScale) > 0 ? Number(options.pixelScale) : 1;
     let size = Number(options.size ?? 5);
     size = Number.isFinite(size) ? clamp(size, env.MIN_S, env.MAX_S) : 5;
-    let density = globalThis.devicePixelRatio ?? 1;            // (the world's, once there is one: resizeCanvas)
-    const applySize = () => {
-      env.unit = pixelScale;
-      env.S = pixelScale !== 1 ? Math.round(size * pixelScale) : Number.isInteger(size) ? size : Math.round(size * density) / density;
-    };
+    const applySize = () => { env.unit = pixelScale; env.S = pixelScale === 1 ? size : Math.round(size * pixelScale); };
     applySize();
     initWorld(world);
     // Companions the host brings later (the website loads each one when it's needed): `catalog`
@@ -112,28 +106,27 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (known.has(id)) looks.set(id, settings);
       else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
-    // Skins and animations a person made for these companions (setOwn): a companion has its design with them laid in.
-    const ownFiles = followOwn({ all, report, change: change => emit('change', change) });
+    // Skins a person made for these companions (setOwn): a companion has its design with them laid in.
+    const ownSkins = followOwn({ all, report, change: change => emit('change', change) });
     const add = (id, base) => {
+      const laid = ownSkins.lay(id, base), { design } = laid, me = makeCompanion(design, env.S);
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
         parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
       if (page.skin !== undefined) {
-        if (skinsFor(base).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
+        if (skinsFor(design).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
         else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
       }
       for (const slot of ['head', 'body']) {
         const key = page.outfit?.[slot];
         if (key === undefined) continue;
-        if (base.outfits?.includes(slot) && Object.hasOwn(wardrobe(base, slot), key)) defaults.outfit[slot] = key;
+        if (design.outfits?.includes(slot) && Object.hasOwn(wardrobe(design, slot), key)) defaults.outfit[slot] = key;
         else console.warn(`Companions: looks.${id}.outfit.${slot} "${key}" is unknown; ignored.`);
       }
-      // (Which of the animations play is one of its settings.)
-      const settings = loadSettings(store, id, defaults), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
-      applySettings(me, settings);
+      applySettings(me, loadSettings(store, id, defaults));
       all[id] = me;                                            // only once all of it worked
-      ownFiles.keep(id, laid);
+      ownSkins.keep(id, laid);
       registerDesigns({ [id]: design });
     };
     // The new ones of these, each on its own like loadEach.
@@ -178,7 +171,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           const came = mine.filter(id => found[id] && all[id]);
           if (moves) for (const id of came) withMoves.add(id);
           if (came.length) emit('change', { type: 'loaded', ids: came, moves });
-          for (const id of fresh) ownFiles.tell(id);
+          for (const id of fresh) ownSkins.tell(id);
         })();
         for (const id of missing) pending.set(key(id), loading);
         loading.finally(() => { for (const id of missing) if (pending.get(key(id)) === loading) pending.delete(key(id)); }).catch(() => {});
@@ -662,7 +655,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         weather.draw('drawFront', now);
         return true;
       } catch (e) {
-        if (e === WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
+        if (e === WEATHER_GONE) return false;
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
         else { report(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
@@ -990,7 +983,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         add(id, design);
         listed.push(listing(design)); known.add(id); withMoves.add(id); missed.delete(id);
         emit('change', { type: 'designs', id, how: 'added' });
-        ownFiles.tell(id);
+        ownSkins.tell(id);
       });
     }
     // Another design for a companion: off the screen, swapped, and back on in its place, with its saved
@@ -1008,12 +1001,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         failures.delete(id);
         if (old) try { takePlace(all[id], old); } catch (e) { broken = e; }
         emit('change', { type: 'designs', id, how: 'replaced' });
-        ownFiles.tell(id);
+        ownSkins.tell(id);
         if (broken) fail(all[id], broken);
       });
     }
     // Takes a companion away for good: off the screen, out of whatever it did with others, and nothing
-    // of it kept but its saved settings (the host's storage) and what somebody made for it (setOwn), so
+    // of it kept but its saved settings (the host's storage) and the skins somebody made for it (setOwn), so
     // bringing it back finds its look.
     function removeDesign(id) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
@@ -1024,25 +1017,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me) { updateOnScreen(me, false, { removed: true }); setBusy(me, false); }
       delete all[id]; unlist(id);
       for (const byId of [withMoves, looks, wanted, failures, changing, missed]) byId.delete(id);
-      ownFiles.forget(id);
+      ownSkins.forget(id);
       for (const kind of ['moves:', 'design:']) pending.delete(kind + id);
       forgetDesign(id);
       if (heardOf) emit('change', { type: 'designs', id, how: 'removed' });   // (else it was still loading, or only in the saved list)
     }
-    // The skins and the animations somebody made for one of these companions, all of them, as cleanOwnSkin and cleanAnimation
-    // (engine/own-file.js) give them, skins in the order they are listed in; in the place of the set before. A kind that is left
-    // out stays as it was. What the companion does goes on, in the new look. For one that isn't here the set waits until it
-    // comes, whenever that is. (One somebody made has both in its own design.)
+    // The skins somebody made for one of these companions, all of them, as cleanOwnSkin (engine/own-file.js) gives them, in
+    // the order they are listed in; in the place of the set before. What the companion does goes on, in the new look. For one
+    // that isn't here the set waits until it comes, whenever that is. (One somebody made has its skins in its own design.)
     function setOwn(id, own) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
-      ownFiles.set(id, own);
-    }
-    // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
-    // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
-    // changed. Those need a whole design (replaceDesign).
-    function setSkins(id, skins) {
-      if (destroyed) throw new Error('This companion runtime was destroyed.');
-      return !!all[id] && !failures.has(id) && !changing.has(id) && ownFiles.setIn(id, structuredClone(skins));
+      ownSkins.set(id, own);
     }
     // The new companion where the old one was: resting where that rested, else on what is under it
     // (up in the air it falls). A visit (a Show me's) ends instead.
@@ -1063,14 +1048,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (me.anchor || me.atHome) run(me, async () => {}); else run(me, g => fallDown(g), { snap: false });
     }
 
-    function resize() {
-      applySize(); refreshWorld();
-      for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
-    }
     function resizeCanvas() {
       const view = viewport(), dpr = view.dpr ?? globalThis.devicePixelRatio ?? 1;
       env.W = view.width; env.H = view.height;
-      if (dpr !== density) { density = dpr; if (!Number.isInteger(size)) resize(); }
       const width = Math.round(env.W * dpr), height = Math.round(env.H * dpr);
       canvas.style.width = env.W + 'px'; canvas.style.height = env.H + 'px';
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -1084,7 +1064,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         outfit: { ...old.outfit, ...settings.outfit }, parachute: { ...old.parachute, ...settings.parachute },
         does: settings.does ?? old.does });
       store.set('companion.' + me.design.id, JSON.stringify(settingsOf(me)));
-      ownFiles.chosen(me.design.id);
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
       if (keepsStill(me) !== wasStill && cast.includes(me) && !showMe.of(me)) {
@@ -1100,7 +1079,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function setOptions(next) {
       if (destroyed) throw new Error('This companion runtime was destroyed.');
       if (next.size != null && Number.isFinite(Number(next.size))) {
-        size = clamp(Number(next.size), env.MIN_S, env.MAX_S); resize();
+        size = clamp(Number(next.size), env.MIN_S, env.MAX_S); applySize(); refreshWorld();
+        for (const me of Object.values(all)) me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
       }
       for (const [key, levels] of [['activity', ACTIVITY], ['gatherings', GATHERINGS]]) {
         if (!Object.hasOwn(levels, next[key])) continue;
@@ -1264,7 +1244,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, replaceDesign, setSkins, removeDesign, setOwn, baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+      ready, isReady, addDesign, replaceDesign, removeDesign, setOwn, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
