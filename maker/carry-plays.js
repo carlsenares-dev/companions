@@ -7,8 +7,9 @@
 //   before, after    the companion as it was and as it is now, two sources (source.js). after has the animations. Nothing in either is changed
 //   build            the build step for them (plans/free.js), handed in as nothing here says how a companion is built
 //   ms               how long to look, at most, but for the piece that is going on then: it's all done in pieces of a few ms. (A build is one.)
-//   begun(id)        for an animation that was begun, or begun anew, since `before`: the companion it was begun on, as the source of the step that did
-//                    it, which can be `after`. undefined for any other. It's asked once for each `after`, at the first look
+//   begun(id)        for an animation that was begun, or begun anew, since `before`: the source of the step that did it, so the companion it was begun
+//                    on. That can be `after`. undefined for any other. It's asked at the first look at an `after`, and that answer holds for all
+//                    later ones at the same
 //
 // look gives undefined while there is more to do: ask again with the same `after`. Another one begins anew, and nothing of the one before stays.
 // What takes longest is where each square of the companion went in each picture. That is found once and kept, also for the next `after`, so ask
@@ -27,9 +28,9 @@
 //                              size     the picture would be larger than one may be, or, flying, than the companion's drawing, or there is no room left
 //                                       for it: the animation would play no more
 //
-// Each animation is held against the companion it was begun on: what begun says, or else `before`, if that has the animation. What was done since then
-// is what it doesn't have. One that neither of them knows is held against `before` and stays as it is, and so does one that was begun on another kind
-// of body.
+// Each animation is held against the companion it was begun on: the one begun names, or else `before`, if that has the animation. What was done since
+// is what it lacks. One that neither has, or that was begun on another kind of body, is held against `before` and stays as it is: what it lacks is
+// "unsure".
 //
 // What was done to it is seen on what is built: it as it stands (engine/standing.js) before and after, from each view its animations have, square by
 // square in the colors one sees, counted from its middle and the ground. So it doesn't matter how it was done, nor in which view of the source:
@@ -58,15 +59,15 @@
 //
 // When something is carried into an animation, all its pictures get the same rows and columns at the same edges, as many as it takes for the
 // companion to stand where it stood and for all that is new to have room. Its feet are as high as they were in each picture. To the side it goes as far
-// as the squares of the companion it was begun on went, so what somebody shifted stays shifted by as much. Only when all its pictures stand as far
-// aside as that already, held against what they were then, somebody has put them there, and it stays.
+// as the squares of the companion it was begun on did since, wherever it stands: what somebody shifted by hand stays shifted by as much. Only when each
+// of its pictures has gone that far already, held against the same one then, somebody has put them there by hand, and it stays.
 //
 // Pure: nothing from the browser.
 
 import { limbColors } from '../engine/arms.js';
 import { readyPictures } from '../engine/beginnings.js';
 import { mainOf } from '../engine/at-rest.js';
-import { layPlays, withoutPlays } from '../engine/lay-plays.js';
+import { layPlays } from '../engine/lay-plays.js';
 import { LARGEST, PAINT_LETTERS, PARTS, isObject, same } from '../engine/made-source.js';
 import { LIMBS } from '../engine/own-file.js';
 import { whichSquares } from '../engine/play-paint.js';

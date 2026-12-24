@@ -197,8 +197,7 @@ test('An animation begun after some squares were erased isn\'t erased there agai
     wrong.push(`${n}: ${name}, ${way}, ${hole.length} squares erased at ${hole[0]} (${on}): ${got.pictures.reduce((sum, { squares }) => sum + squares, 0)} squares in ${got.pictures.length} pictures of the new one`);
   }
   assert.ok(asked > tries / 3, `${asked}`);
-  // (Now and then it does, a known limit in maker/README.md.)
-  assert.ok(wrong.length <= asked * 0.02, `${wrong.length} of ${asked}:\n${wrong.slice(0, 40).join('\n')}`);
+  assert.equal(wrong.length, 0, `${wrong.length} of ${asked}:\n${wrong.slice(0, 40).join('\n')}`);
 });
 test('Wider, yes, and then all of it in another color: nothing of the old color is left in the pictures, as nothing is left on the companion.', () => {
   const wrong = [];

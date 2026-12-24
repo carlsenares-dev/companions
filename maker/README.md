@@ -170,11 +170,12 @@ else if (next !== source && hasRoom(next, name, source)) history.push(next);    
 import { openCarry } from './maker/carry-plays.js';
 
 const carry = openCarry(before, { build });                        // before: the companion as it was, with its animations
-const answer = carry.look(after, 8);                               // at most 8 ms at a time: undefined while there is more to do
+const answer = carry.look(after, 8, id => begunOn.get(id));        // at most 8 ms at a time: undefined while there is more to do
 if (answer?.source) offer(answer.squares, () => history.push(answer.source));   // one step, and then `before` is that source
 ```
 
 - Ask the same `carry` after every step, always with the newest source: where each square of the companion is in each picture is worked out once. `answer.none` says why there is nothing to offer, `plays` which pictures change, and in which something stays out and why. Everything it goes by is at the top of the file.
+- An animation that was begun since `before`, or begun anew, is held against the companion it was begun on: `begunOn` has the source of the step that did it (it can be `after`), and nothing for all others. So it gets what was colored since then, and stands where it stood. One that nobody names stays as it is, and what it lacks is "unsure".
 - What somebody did in a picture is never changed, and an animation in which a stroke is already, in at least one picture, doesn't get it again: so what was moved or erased there stays like that.
 - `node --test tools/carry-plays.test.mjs` holds it against a beginning: a companion that is colored first and gets its animation then should have the same pictures as one that got it before.
 
@@ -191,8 +192,8 @@ Its limits:
   - Of an animation somebody has changed a lot, or several times in between, a square or two can be off: in a handful of a thousand days by chance (`tools/carry-plays-outside-chance.test.mjs`).
   - In the low pictures of a hop something small that is colored under the body can stay out ("unsure") where ready legs are in the way. In a picture where the shape "tall" got wider, its arm can be a column narrower.
   - After it got wider and that was carried, painting over the whole body can leave a few squares of the old color on a side made from the front, beside an eye or an arm. A color changed in the palette leaves none.
-  - An animation begun after some squares were erased can now and then lose a few more beside them (one in a hundred or so).
-  - Asked again with the old `before` once everything is in, some get something offered once more, about one in twenty (feet that are a row shorter by then lose another). With the new source as `before` that can't be.
+  - After a tail or a wider body the pictures go aside with the companion. When somebody has already shifted all of them by just that much, they stay: that was to mend it. (On purpose, it looks the same.) When they shifted only some of them, or by another number of columns, all of them go as far as the companion did on top of that.
+  - Asked again with the old `before` once everything is in, about one in a hundred gets something offered once more (feet that are a row shorter by then lose another). And with a later stroke that moves the companion's middle again, an animation can go aside a second time (18 of 62). With the new source as `before` neither can be.
 
 ### Beginning with one of ours
 

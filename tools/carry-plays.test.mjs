@@ -774,25 +774,30 @@ test('one that was begun after a tail and shifted by hand stays where it is, and
     assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6), `${by}, and a tail of ${long}`);
   }
 });
-test('a tail that got another color once an animation was begun on it is recolored there, and nothing goes aside', () => {
-  const { source: before } = hop(painted, 1), { source } = hop(tailed(before, 3), 2), after = frozen(strokesOn(recolored(source), 'front').nose), begun = on(source, playId(2)), answer = carried(before, after, begun);
-  assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)]);
-  assert.deepEqual(answer.plays.map(({ pictures, left }) => [pictures.length, left]), [[6, []], [6, []]]);
-  for (const n of [1, 2]) assert.ok([RED, TINT].every(color => colorsOf(answer.source, playId(n)).has(color)), `the nose and the tail are in ${n}`);
-  for (const { play, i } of [0, 1, 2, 3, 4, 5].flatMap(i => answer.source.plays.map(play => ({ play, i })))) assert.deepEqual([RED, TINT].map(color => [...play.pictures[i].art.join('')].filter(ch => answer.source.colors[ch] === color).length), [2, 3], `${play.id}, picture ${i}`);
-  assertSame(before, after, answer, 'handed over');
-  // Nobody says when it was begun: it stays as it is, and that is said.
-  const alone = carried(before, after);
-  assert.equal(alone.source.plays[1], after.plays[1]);
-  assert.deepEqual(alone.source.plays[0], answer.source.plays[0]);
-  assert.deepEqual([alone.plays[1].pictures, alone.plays[1].left.filter(({ why }) => why === 'unsure').map(({ i }) => i)], [[], [0, 1, 2, 3, 4, 5]]);
-  assertSame(before, after, alone, 'not handed over');
+test('a tail or a wider body that got another color once an animation was begun on it is recolored there, and nothing goes aside', () => {
+  for (const [what, larger] of [['wider', source => strokesOn(source, 'front').wider], ['a tail', source => tailed(source, 3)]]) {
+    const { source: before } = hop(painted, 1), { source } = hop(larger(before), 2), after = frozen(strokesOn(recolored(source), 'front').nose), answer = carried(before, after, on(source, playId(2)));
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)], what);
+    assert.deepEqual(answer.plays.map(({ pictures, left }) => [pictures.length, left]), [[6, []], [6, []]], what);
+    const stands = [...outside.rest(made(after).design, 'front').values()];
+    for (const n of [1, 2]) for (const color of [RED, TINT]) assert.deepEqual(countOf(answer.source, color, n), six(stands.filter(one => one === color).length), `${what}, animation ${n}: ${color}`);
+    assertSame(before, after, answer, what);
+    // Nobody says when it was begun: it stays as it is, and that is said.
+    const alone = carried(before, after);
+    assert.equal(alone.source.plays[1], after.plays[1]);
+    assert.deepEqual(alone.source.plays[0], answer.source.plays[0]);
+    assert.deepEqual([alone.plays[1].pictures, alone.plays[1].left.filter(({ why }) => why === 'unsure').map(({ i }) => i)], [[], [0, 1, 2, 3, 4, 5]], what);
+    assertSame(before, after, alone, `${what}, and nobody says when`);
+  }
 });
-test('one from before that somebody shifted by hand to where the companion stands by now stays there, and gets what is new', () => {
+test('one that somebody shifted by hand to where the companion stands by now stays there, and gets what is new', () => {
   for (const [long, by] of [[3, -2], [5, -3], [-3, 2], [-5, 3]]) for (const isNose of [false, true]) {
-    const { source: before, book } = hop(painted, 1), { source: shifted } = outside.wentOn(tailed(before, long), book, aside(by)), after = isNose ? strokesOn(shifted, 'front').nose : shifted, answer = carried(before, after);
-    assert.deepEqual(asideOf(after, book.id), six(0));
-    assert.deepEqual([asideOf(answer.source, book.id), answer.plays[0].pictures.length], [six(0), 6], `a tail of ${long}${isNose ? ', and a nose' : ''}`);
+    // (One from before, and one begun in between. In one picture they erased some squares of its foot, too.)
+    const { source: before, book } = hop(painted, 1), second = hop(strokesOn(before, 'front').cheeks, 2), mended = hand => { aside(by)(hand); hand.erase(2, [...hand.squares(2).keys()].filter(spot => outside.place(spot)[1] > -2).slice(0, 3)); };
+    const { source: shifted } = outside.wentOn(outside.wentOn(tailed(second.source, long), book, mended).source, second.book, mended), after = isNose ? strokesOn(shifted, 'front').nose : shifted, answer = carried(before, after, on(second.source, playId(2)));
+    assert.deepEqual([1, 2].map(n => asideOf(after, playId(n))), [six(0), six(0)]);
+    assert.deepEqual([1, 2].map(n => asideOf(answer.source, playId(n))), [six(0), six(0)], `a tail of ${long}${isNose ? ', and a nose' : ''}`);
+    assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6) && [1, 2].every(n => colorsOf(answer.source, playId(n)).has(RED)));
   }
 });
 test('asked again with the companion as it was before that, nothing goes aside a second time', () => {
@@ -805,8 +810,8 @@ test('asked again with the companion as it was before that, nothing goes aside a
     assert.ok(answer.plays.every(({ pictures }) => pictures.length === 6), `a tail of ${long}`);
   }
 });
-test('one that was begun anew after a tail is held against the companion it was begun on then', () => {
-  const { source: before } = hop(painted, 1), { source } = hop(tailed(before, 3), 1), after = strokesOn(recolored(source), 'front').nose, answer = carried(before, after, on(source, playId(1)));
+test('one that was begun anew after its body got wider is held against the companion it was begun on then', () => {
+  const { source: before } = hop(painted, 1), { source } = hop(strokesOn(before, 'front').wider, 1), after = strokesOn(recolored(source), 'front').nose, answer = carried(before, after, on(source, playId(1)));
   assert.equal(source.plays.length, 1);
   assert.deepEqual([asideOf(answer.source, playId(1)), answer.plays[0].left], [six(0), []]);
   assert.ok([RED, TINT].every(color => colorsOf(answer.source, playId(1)).has(color)));
