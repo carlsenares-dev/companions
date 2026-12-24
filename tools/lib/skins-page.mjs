@@ -65,7 +65,7 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     instead = [];
   }
   const goTo = (...keys) => { instead = keys; queue(); }, show = id => { log.push(`page of ${id}`); its.chosen = id; queue(); };
-  const shared = { made, runtime: seen, undo, redraw: queue, focus: goTo, show, sees: id => its.chosen === id && !visits.isOpen, settled: () => its.settled, tellScreen() {}, isOurs: () => true, deletedChanged: () => log.push('deleted ones') };
+  const shared = { made, runtime: seen, undo, redraw: queue, focus: goTo, show, settled: () => its.settled, tellScreen() {}, isOurs: () => true, deletedChanged: () => log.push('deleted ones') };
   const drawing = createDrawingMenu({ ...shared, drafts, open() { throw new Error('a companion’s editor'); }, check() {}, build: () => ({}),
     opened(el) { isLost = row.contains(document.activeElement); container.append(el); log.push('opened'); },
     closed(el, hadFocus) { el.remove(); isLost ||= hadFocus || document.activeElement === document.body; log.push('closed'); } });

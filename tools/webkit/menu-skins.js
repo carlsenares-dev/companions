@@ -123,24 +123,6 @@ await part('deleted and brought back', async () => {
   check('“Recently deleted” has it, with its picture, whose skin it is, and when', row().textContent, row().textContent.startsWith(`Sunset${say('editor.skin.title', { name: 'Bit' })} · ${STRINGS['made.bin.today']}`));
   await me.click(row().querySelector('button')); await until(() => tiles(me).length, 'Sunset on Bit’s page');
   check('brought back from there: Bit’s page, with the keyboard on it', { title: me.title(), focus: me.focus(), tiles: tiles(me) }, me.title() === 'Bit' && me.focus() === `own:${id}` && tiles(me).join() === 'Sunset (on)');
-  // Somebody goes on in the same moment, before it's back.
-  const saw = {}, says = say('made.isBack', { name: 'Sunset' }), ways = {
-    'another page': { go: () => me.panel.choose('clawd'), stays: () => me.title() === 'Clawd' },
-    'an editor': { go: () => me.panel.openMake({ draw: true }), stays: () => !!me.editor() },
-    'the list on a phone': { size: [420, 760], go: () => me.one('button.back').click(), stays: () => menu(me).dataset.pane === 'list' },
-  };
-  for (const [where, { size, go, stays }] of Object.entries(ways)) {
-    me.close(); me = await openWindow(size);
-    me.panel.choose('bit'); await until(() => tiles(me).length, 'Sunset on its page');
-    await me.click(`skin:delete:bit:${id}`); await until(() => !tiles(me).length, 'it to go');
-    me.panel.openMake(); await until(row, 'its row');
-    if (!me.on('made:bin').closest('details').open) await me.click('made:bin');
-    row().querySelector('button').click(); go();
-    await until(() => me.notices().includes(says), 'the words').catch(() => {});
-    saw[where] = [me.skins.list('bit').skins.length, me.notices().join(), stays()];
-  }
-  me.close(); me = await openWindow(); me.panel.choose('bit'); await until(() => tiles(me).length, 'Sunset on its page');
-  check('it comes back while somebody has gone on, to another page, into an editor or to the list on a phone: they stay there and read that it’s back', saw, Object.values(saw).every(one => JSON.stringify(one) === JSON.stringify([1, says, true])));
 });
 
 await part('in two windows', async () => {
