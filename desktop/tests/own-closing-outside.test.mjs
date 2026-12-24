@@ -4,7 +4,7 @@
 //   node --test desktop/tests/own-closing-outside.test.mjs
 //   CLOSINGS=60 CLOSINGS_FROM=0 node --test desktop/tests/own-closing-outside.test.mjs      so many by chance, from that number on (or behind the file's name: node … 60 0)
 //   CLOSING_OF=rename,pick                                                                  only the steps with one of these words in them
-import { BIT, CLAWD, PEBBLE, atOnce, call, chosenIn, colored, draftOf, drawn, fileOf, filesIn, idFor, made, said, skinFile, sleep, small, start, times } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { BIT, CLAWD, PEBBLE, atOnce, call, chosenIn, colored, draftOf, drawn, fileOf, filesIn, idFor, made, said, skinFile, sleep, small, start, times, tinted } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchBrowser } from '../../web/test/harness.mjs';
@@ -18,9 +18,9 @@ before(async () => { server = await servePages(); browser = await launchBrowser(
 after(async () => { await browser?.close(); server?.close(); });
 
 // ---------- what a person has at the start ----------
-const skin = Object.fromEntries(['Sunset', 'Raindrop', 'Mossy', 'Ember', 'Plum', 'Copper', 'Velvet', 'Quartz', 'Tulip'].map((name, i) => [name, { id: idFor(101 + i), n: 101 + i, name }]));
+const skin = Object.fromEntries(['Sunset', 'Raindrop', 'Mossy', 'Ember', 'Plum', 'Copper', 'Velvet', 'Quartz', 'Tulip', 'Walnut', 'Indigo'].map((name, i) => [name, { id: idFor(101 + i), n: 101 + i, name }]));
 const play = Object.fromEntries([['Stroll', 'walk'], ['March', 'walk'], ['Nap', 'sleep'], ['Snooze', 'sleep'], ['Pounce', 'attack'], ['Bow', 'idle'], ['Wink', 'idle'], ['Twirl', 'idle'], ['Yawn', 'idle'],
-  ['Shrug', 'idle'], ['Hiccup', 'idle'], ['Curtsy', 'idle'], ['Jig', 'idle']].map(([name, as], i) => [name, { id: idFor(201 + i), n: 201 + i, name, as }]));
+  ['Shrug', 'idle'], ['Hiccup', 'idle'], ['Curtsy', 'idle'], ['Jig', 'idle'], ['Moonwalk', 'walk'], ['Snore', 'sleep']].map(([name, as], i) => [name, { id: idFor(201 + i), n: 201 + i, name, as }]));
 // (Clawd's, and those in the drawing of a companion somebody made. The last two have ids that Bit's have, too.)
 const NIGHT = { id: idFor(301), n: 301, name: 'Midnight', companion: CLAWD }, SCUTTLE = { id: idFor(302), n: 302, name: 'Scuttle', as: 'walk', companion: CLAWD };
 const PARTY = { id: skin.Sunset.id, n: 401, name: 'Party' }, FROST = { id: skin.Raindrop.id, n: 402, name: 'Frosty' }, LEMON = { id: idFor(403), n: 403, name: 'Lemony' };
@@ -30,7 +30,8 @@ const world = () => made({ skins: [...Object.values(skin), NIGHT], animations: [
 // ---------- what somebody does ----------
 // One step each. thing: what it is about. takes: which commands of the app it needs, so what can go wrong with it; needs those of `else`, too, where
 // a no is nothing a person has to hear of. before(page, its): what was done before that, and is through. calls(its): the calls. is(kept, its): whether
-// it's done, by what is on the disk. uses: what no other step at the same moment may have. again: it is tried again by itself.
+// it's done, by what is on the disk. uses: what no other step at the same moment may have. again: it is tried again by itself. isNamed false: what the
+// window calls it has a test of its own, below.
 const changed = (what, n) => (what.as ? drawn(n, { companion: what.companion ?? BIT, as: what.as, id: what.id }) : colored(n, what.id, { companion: what.companion ?? BIT, name: what.name }));
 const kindOf = what => (what.as ? 'animations' : 'skins'), whose = what => what.companion ?? BIT;
 const use = (what, n) => [kindOf(what), 'use', whose(what), what.id, what.as ? { ...changed(what, n), name: what.name } : { skin: changed(what, n), name: what.name }];
@@ -40,6 +41,7 @@ const begin = async (page, its, what) => { const { id, refused } = await call(pa
 const done = (page, what, name, ...rest) => call(page, kindOf(what), name, whose(what), what.id, ...rest).then(answer => { assert.equal(answer?.refused, undefined, JSON.stringify(answer?.refused)); return answer; });
 const file = (kept, { id }) => filesIn(kept).get(id) ?? null, isKept = (kept, what, n = what.n) => file(kept, what)?.n === n;
 const chosen = (kept, what) => { const { skin: worn, plays, off } = chosenIn(kept.store, whose(what)); return !what.as ? worn === what.id : what.as === 'idle' ? !off.includes(what.id) : plays[what.as] === what.id; };
+const rowIn = async (page, what) => { const row = (await call(page, 'drafts', 'deleted')).rows.find(one => one.id === what.id && one.for === whose(what)); assert.ok(row, `${what.name} is in the list`); return row; };
 const lies = async (page, what) => (await call(page, 'drafts', 'deleted')).rows.filter(row => row.id === what.id && row.for === whose(what)).length;
 
 const STEPS = {
@@ -53,11 +55,16 @@ const STEPS = {
   'a skin is brought back': { thing: skin.Velvet, needs: ['made_restore'], before: async (page, its) => { its.rev = (await done(page, skin.Velvet, 'remove')).rev; }, calls: its => [['skins', 'restore', BIT, skin.Velvet.id, its.rev]], is: kept => isKept(kept, skin.Velvet) },
   'a skin takes the place of the one that is worn': { thing: skin.Sunset, also: 'Sunrise', needs: ['store_set', 'made_delete'], uses: ['worn'], before: async (page, its) => { const answer = await call(page, 'made', 'takeIn', skinFile(506, skin.Sunset.id, 'Sunrise'), { how: 'both', like: skin.Sunset.id }); assert.ok(answer.id && answer.id !== skin.Sunset.id, JSON.stringify(answer)); its.taken = answer.id; },
     calls: its => [['skins', 'replace', BIT, skin.Sunset.id, its.taken]], is: (kept, its) => !file(kept, skin.Sunset) && isKept(kept, { id: its.taken }, 506) && chosenIn(kept.store).skin === its.taken, lies: skin.Sunset },
+  'a skin is deleted for good': { thing: skin.Walnut, needs: ['made_delete'], calls: () => [['skins', 'removeForGood', BIT, skin.Walnut.id]], is: kept => !file(kept, skin.Walnut) },
+  'a skin is brought back from the list': { thing: skin.Indigo, needs: ['made_restore'], before: async (page, its) => { await done(page, skin.Indigo, 'remove'); its.row = await rowIn(page, skin.Indigo); }, calls: its => [['made', 'restoreDeleted', its.row]], is: kept => isKept(kept, skin.Indigo) },
+  'the file of a skin is taken in': { new: { name: 'Marigold' }, isNamed: false, needs: ['made_save'], calls: () => [['made', 'takeIn', skinFile(509, idFor(190), 'Marigold')]], is: kept => isKept(kept, { id: idFor(190) }, 509) },
   'the unfinished colors of a skin are discarded': { thing: skin.Quartz, needs: ['draft_delete'], before: async page => { await open(page, skin.Quartz); await call(page, ...keep(skin.Quartz, 507)); await call(page, 'skins', 'flush'); }, calls: () => [['skins', 'discard', BIT, skin.Quartz.id]], is: kept => !draftOf(kept, skin.Quartz.id) && isKept(kept, skin.Quartz) },
   'discarded colors of a skin are brought back': { thing: skin.Tulip, needs: ['draft_restore'], before: async page => { await open(page, skin.Tulip); await call(page, ...keep(skin.Tulip, 508)); await call(page, 'skins', 'flush'); await done(page, skin.Tulip, 'discard'); }, calls: () => [['skins', 'undoDiscard', BIT, skin.Tulip.id]], is: kept => draftOf(kept, skin.Tulip.id)?.n === 508 },
   'a skin of a companion somebody made is renamed': { thing: FROST, needs: ['made_save'], to: 'Icicle', uses: ['Pebble'], calls: () => [['skins', 'rename', PEBBLE, FROST.id, 'Icicle']], is: kept => file(kept, { id: PEBBLE }).skins.includes(`${FROST.id} Icicle ${FROST.n}`) },
   'a skin of a companion somebody made is deleted': { thing: LEMON, needs: ['made_save'], uses: ['Pebble'], calls: () => [['skins', 'remove', PEBBLE, LEMON.id]], is: kept => file(kept, { id: PEBBLE }).skins.length === 2 },
   'a skin of a companion somebody made is put on': { thing: FROST, needs: ['store_set'], uses: ['Pebble'], calls: () => [['skins', 'wear', PEBBLE, FROST.id]], is: kept => chosenIn(kept.store, PEBBLE).skin === FROST.id },
+  'a skin of a companion somebody made is colored and used at once': { thing: LEMON, needs: ['made_save', 'store_set'], uses: ['Pebble'], before: async (page, its) => { const { editor, refused } = await call(page, 'skins', 'open', PEBBLE, { skin: LEMON.id }); assert.equal(refused, undefined); its.skin = tinted(small(), 510, LEMON.id, { name: LEMON.name }); assert.equal(editor.skin.id, LEMON.id); },
+    calls: its => [['skins', 'keep', PEBBLE, LEMON.id, its.skin, LEMON.name], ['skins', 'use', PEBBLE, LEMON.id, { skin: its.skin, name: LEMON.name }]], is: kept => file(kept, { id: PEBBLE }).skins.includes(`${LEMON.id} ${LEMON.name} 510`) && chosenIn(kept.store, PEBBLE).skin === LEMON.id },
   'Clawd gets another skin on': { thing: NIGHT, needs: ['store_set'], uses: ['Clawd'], calls: () => [['skins', 'wear', CLAWD, NIGHT.id]], is: kept => chosen(kept, NIGHT) },
 
   'an animation is colored for the first time': { new: { name: 'Cartwheel', as: 'idle' }, needs: ['draft_save'], again: true, before: (page, its) => begin(page, its, { name: 'Cartwheel', as: 'idle' }), calls: its => [keep(its, 601)], is: (kept, its) => draftOf(kept, its.id)?.n === 601 },
@@ -74,6 +81,9 @@ const STEPS = {
   'an animation is brought back': { thing: play.Hiccup, needs: ['made_restore'], before: async (page, its) => { its.rev = (await done(page, play.Hiccup, 'remove')).rev; }, calls: its => [['animations', 'restore', BIT, play.Hiccup.id, its.rev]], is: kept => isKept(kept, play.Hiccup) },
   'an animation takes the place of the one that is picked': { thing: play.Stroll, also: 'Saunter', needs: ['store_set', 'made_delete'], uses: ['walk'], before: async (page, its) => { const answer = await call(page, 'made', 'takeIn', fileOf(606, { id: play.Stroll.id, name: 'Saunter', as: 'walk' }), { how: 'both', like: play.Stroll.id }); assert.ok(answer.id && answer.id !== play.Stroll.id, JSON.stringify(answer)); its.taken = answer.id; },
     calls: its => [['animations', 'replace', BIT, play.Stroll.id, its.taken]], is: (kept, its) => !file(kept, play.Stroll) && isKept(kept, { id: its.taken }, 606) && chosenIn(kept.store).plays.walk === its.taken, lies: play.Stroll },
+  'an animation is deleted for good': { thing: play.Moonwalk, needs: ['made_delete'], calls: () => [['animations', 'removeForGood', BIT, play.Moonwalk.id]], is: kept => !file(kept, play.Moonwalk) },
+  'an animation is brought back from the list': { thing: play.Snore, needs: ['made_restore'], before: async (page, its) => { await done(page, play.Snore, 'remove'); its.row = await rowIn(page, play.Snore); }, calls: its => [['made', 'restoreDeleted', its.row]], is: kept => isKept(kept, play.Snore) },
+  'the file of an animation is taken in': { new: { name: 'Pirouette' }, isNamed: false, needs: ['made_save'], calls: () => [['made', 'takeIn', fileOf(609, { id: idFor(290), name: 'Pirouette', as: 'attack' })]], is: kept => isKept(kept, { id: idFor(290) }, 609) },
   'the unfinished pictures of an animation are discarded': { thing: play.Curtsy, needs: ['draft_delete'], before: async page => { await open(page, play.Curtsy); await call(page, ...keep(play.Curtsy, 607)); await call(page, 'animations', 'flush'); }, calls: () => [['animations', 'discard', BIT, play.Curtsy.id]], is: kept => !draftOf(kept, play.Curtsy.id) && isKept(kept, play.Curtsy) },
   'discarded pictures of an animation are brought back': { thing: play.Jig, needs: ['draft_restore'], before: async page => { await open(page, play.Jig); await call(page, ...keep(play.Jig, 608)); await call(page, 'animations', 'flush'); await done(page, play.Jig, 'discard'); }, calls: () => [['animations', 'undoDiscard', BIT, play.Jig.id]], is: kept => draftOf(kept, play.Jig.id)?.n === 608 },
   'Clawd gets another walk': { thing: SCUTTLE, needs: ['store_set'], uses: ['Clawd'], calls: () => [['animations', 'pick', CLAWD, 'walk', SCUTTLE.id]], is: kept => chosen(kept, SCUTTLE) },
@@ -148,7 +158,7 @@ for (const name of NAMES) {
       await go(it, [name]);
       assert.equal(await app.closeSettings(), false, `${command}: the window stays`);
       const text = await said(page);
-      assert.deepEqual(named(text, [name]), [1], `${command}: “${text}”`);
+      if (step.isNamed !== false) assert.deepEqual(named(text, [name]), [1], `${command}: “${text}”`);
       assert.ok(text.includes(STRINGS['closing.again']), text);
       assert.deepEqual(isDone(it, [name]), [false], `${command} was refused`);
       app.fail[command] = 0;
@@ -171,17 +181,59 @@ for (const name of NAMES) {
     const text = await said(page);
     // (What is only unfinished has a test of its own, below.)
     if (step.again) assert.ok(text.includes(STRINGS['closing.settings']) || named(text, [name])[0] === 1, text);
+    else if (step.isNamed === false) assert.ok(text.includes(STRINGS['closing.notYet']), text);
     else assert.deepEqual(named(text, [name]), [1], `“${text}”`);
     assert.equal(await app.closeSettings(), true, 'closed again it goes');
   });
 }
 scene('When the app never answers about unfinished colors or pictures, the window that stays says of which skin, which animation and which companion.', async make => {
-  const names = NAMES.filter(name => STEPS[name].again), it = await make(names);
+  const names = Object.keys(STEPS).filter(name => STEPS[name].again), it = await make(names);
   it.app.never('draft_save');
   await go(it, names);
   assert.equal(await it.app.closeSettings(), false);
   const text = await said(it.page);
   assert.deepEqual(named(text, names), names.map(() => 1), text);
+});
+
+for (const [what, unfinished, other, command] of [['a skin', 'a skin that is kept is colored on', 'another animation is picked', 'store_set'], ['an animation', 'an animation that is kept is colored on', 'another skin is put on', 'store_set'],
+  ['an animation', 'an animation is colored for the first time', 'a skin is renamed', 'made_save'], ['a companion', 'a drawing of a companion is colored for the first time', 'an animation is renamed', 'made_save']]) {
+  scene(`When the app is still busy with two things, ${other} and ${unfinished}, the window that stays says that both aren’t saved, not only the first.`, async make => {
+    const names = [unfinished, other], it = await make(names);
+    it.app.never('draft_save');
+    it.app.never(command);
+    await go(it, names);
+    assert.equal(await it.app.closeSettings(), false);
+    assert.deepEqual(isDone(it, names), [false, false]);
+    const text = await said(it.page), [own, its] = named(text, names);
+    assert.equal(its, 1, text);
+    assert.ok(own === 1 || text.includes(STRINGS['closing.settings']), `${what} isn’t kept, and “${text}” says nothing of it`);
+  });
+}
+
+scene('A choice that was refused, said and taken back before is nothing unsaved: the window goes when it’s closed.', async make => {
+  for (const [what, name, ...args] of [['skins', 'wear', BIT, skin.Ember.id], ['animations', 'pick', BIT, 'walk', play.March.id]]) {
+    const { app, page } = await make([]), before = chosenIn(app.kept.store);
+    app.fail.store_set = true;
+    assert.equal(typeof (await call(page, what, name, ...args)).refused?.text, 'string');
+    app.fail.store_set = 0;
+    await sleep(300);
+    assert.deepEqual(chosenIn(app.kept.store), before);
+    const { skins } = await call(page, 'skins', 'list', BIT), { animations } = await call(page, 'animations', 'list', BIT);
+    assert.deepEqual([skins.find(row => row.worn).id, animations.find(row => row.on && row.as === 'walk').id], [before.skin, before.plays.walk], 'the window shows what the app has');
+    assert.equal(await app.closeSettings(), true, app.windows.settings && await said(page));
+  }
+});
+
+scene('While the system’s window asks where the file of a skin or an animation goes, the settings window closes as ever, and the file is what was kept.', async make => {
+  const { app, page } = await make([]);
+  assert.deepEqual([await call(page, 'skins', 'saveFile', BIT, skin.Sunset.id), await call(page, 'animations', 'saveFile', BIT, play.Stroll.id)].map(({ id, saved }) => [id, saved]), [[skin.Sunset.id, true], [play.Stroll.id, true]]);
+  assert.deepEqual(app.savedAs, [skin.Sunset, play.Stroll].map(({ id }) => app.kept.files.get(id)));
+  for (const [what, id, code] of [['skins', PARTY.id, 'in-companion'], ['animations', play.Stroll.id, 'gone']]) assert.equal((await call(page, what, 'saveFile', PEBBLE, id)).refused?.code, code);
+  assert.deepEqual(app.asked.filter(({ command }) => command === 'save_as_file').map(({ args }) => args), [skin.Sunset, play.Stroll].map(({ id }) => ({ id })), 'the app gets only an id, and never one of a companion somebody made');
+  app.never('save_as_file');
+  await atOnce(page, [['skins', 'saveFile', BIT, skin.Raindrop.id], ['animations', 'saveFile', BIT, play.March.id], ['skins', 'rename', BIT, skin.Plum.id, 'Damson']]);
+  assert.equal(await app.closeSettings(), true);
+  assert.equal(file(app.kept, skin.Plum).name, 'Damson');
 });
 
 // ---------- without a name ----------
@@ -195,6 +247,15 @@ scene('One that nobody has named yet is called what it is when it can’t be sav
   assert.deepEqual(['made.mySkin', 'made.myAnimation', 'made.myDrawing'].map(name => times(text, STRINGS[name])), [1, 1, 1], text);
 });
 
+scene('A file with a skin or an animation that couldn’t be taken in is called by the name in it, or by what it is, and never a companion.', async make => {
+  const names = ['the file of a skin is taken in', 'the file of an animation is taken in'], it = await make(names), { app, page } = it;
+  app.takes('made_save', 80);
+  app.fail.made_save = true;
+  await go(it, names);
+  assert.equal(await app.closeSettings(), false);
+  const text = await said(page);
+  assert.deepEqual([[STEPS[names[0]].new.name, STRINGS['made.mySkin']], [STEPS[names[1]].new.name, STRINGS['made.myAnimation']], [STRINGS['made.myDrawing']]].map(all => all.reduce((sum, one) => sum + times(text, `${one}: `), 0)), [1, 1, 0], text);
+});
 // (The editor sends every change before “Use it”, so there is one that is kept already. Here there is none: only “Use it” itself brings the name.)
 for (const [what, takes] of [['skin', { name: 'Dusk' }], ['animation', { name: 'Tiptoe', as: 'walk' }]]) scene(`A new ${what} that is used without a step before it is called by the name it was used with when it can’t be saved.`, async make => {
   const { app, page } = await make([]), its = {};
@@ -237,7 +298,7 @@ scene('Everything a person can do to skins and animations at the same moment is 
   // (So much at once can take longer than the window waits. Then it stays, and goes the next time.)
   if (!await it.app.closeSettings()) {
     const missing = isDone(it, names).map((is, i) => (is ? 0 : i + 1)).filter(Boolean), counts = named(await said(it.page), names);
-    for (const i of missing) assert.equal(counts[i - 1], 1, `${names[i - 1]}: “${await said(it.page)}”`);
+    for (const i of missing) if (STEPS[names[i - 1]].isNamed !== false) assert.equal(counts[i - 1], 1, `${names[i - 1]}: “${await said(it.page)}”`);
     await until(() => isDone(it, names).every(Boolean), 'all of it is done');
     assert.equal(await it.app.closeSettings(), true);
   }
@@ -266,7 +327,8 @@ for (let n = FROM; n < FROM + MANY; n++) scene(`Whatever somebody does at once, 
   const now = isDone(it, names), text = await said(page), counts = named(text, names);
   for (const [i, name] of names.entries()) {
     assert.ok(counts[i] <= 1, `${name}: named ${counts[i]} times in “${text}”`);
-    if (!now[i]) assert.equal(counts[i], 1, `${name}: it isn’t there, and isn’t named in “${text}”`);
+    // (Unfinished steps the app hasn't answered for yet are said in one sentence without a name: that has a test of its own, above.)
+    if (!now[i] && STEPS[name].isNamed !== false && !(STEPS[name].again && text.includes(STRINGS['closing.settings']))) assert.equal(counts[i], 1, `${name}: it isn’t there, and isn’t named in “${text}”`);
   }
   for (const command of COMMANDS) app.fail[command] = 0;
   app.quick();

@@ -2,7 +2,7 @@
 // was started again: the real pages in a headless Chrome, against an app that answers as src-tauri does (fake-app.mjs).
 //   node --test desktop/tests/own-pages-outside.test.mjs
 //   PAGES_RUNS=20 PAGES_FROM=0 node --test desktop/tests/own-pages-outside.test.mjs      so many by chance, from that number on (or behind the file's name: node … 20 0)
-import { BIT, CLAWD, call, chosenIn, colored, drawn, fileOf, filesIn, idFor, inHex, made, seen, skinFile, sleep, start } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
+import { BIT, CLAWD, call, chosenIn, colored, drawn, fileOf, filesIn, idFor, inHex, made, said, seen, skinFile, sleep, start } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { launchBrowser } from '../../web/test/harness.mjs';
@@ -32,15 +32,24 @@ const scene = (name, run, timeout = 90000) => test(name, { timeout }, async t =>
 
 // What each page has of these two, and what the disk says they have to have.
 async function pages(app) { return Promise.all(Object.entries(app.windows).map(async ([label, page]) => [label, [await seen(page, BIT), await seen(page, CLAWD)]])); }
-const onDisk = app => [BIT, CLAWD].map(companion => ({ ...chosenIn(app.kept.store, companion), animations: [...filesIn(app.kept).values()].filter(one => one.kind === 'animation' && one.for === companion).map(({ id, as, name }) => `${id} ${as} ${name}`).sort() }));
-const words = its => its.map(({ all, ...rest }) => rest);
+const onDisk = (app, its) => [BIT, CLAWD].map((companion, i) => {
+  const chosen = chosenIn(app.kept.store, companion), made = [...filesIn(app.kept).values()].filter(one => one.kind === 'animation' && one.for === companion);
+  return { ...chosen, animations: made.filter(({ id, as }) => (as === 'idle' || chosen.plays[as] === id) && !its[i].rests.includes(id)).map(({ id, as }) => `${id} ${as}`).sort() };
+});
+const words = its => its.map(({ all, rests, ...rest }) => rest);
+const NAMED = { skins: 'skin', animations: 'animation' };
+async function listsAgree(app, when) {
+  for (const [what, kind] of Object.entries(NAMED)) for (const companion of [BIT, CLAWD]) assert.deepEqual((await call(app.windows.settings, what, 'list', companion))[what].map(({ id, name }) => `${id} ${name}`),
+    [...filesIn(app.kept).values()].filter(one => one.kind === kind && one.for === companion).map(({ id, name }) => `${id} ${name}`).sort(), `${when}: the list of the ${what} of ${companion}`);
+}
 async function allAgree(app, when, ms = 4000) {
   let error = null;
   for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) {
-    const all = await pages(app), disk = onDisk(app);
+    const all = await pages(app);
     try {
-      for (const [label, its] of all) assert.deepEqual(words(its), disk, `${when}: ${label} against what is kept`);
+      for (const [label, its] of all) assert.deepEqual(words(its), onDisk(app, its), `${when}: ${label} against what is kept`);
       for (const [label, its] of all.slice(1)) assert.deepEqual(its, all[0][1], `${when}: ${label} against ${all[0][0]}`);
+      await listsAgree(app, when);
       return all[0][1];
     } catch (e) { error = e; }
   }
@@ -54,7 +63,8 @@ async function uses(app, what, companion, id, n, name, as) {
 // Both are closed and opened again, one after the other.
 async function startsAgain(app) {
   for (const i of [0, 1]) { await app.windows[`overlay-${i}`].close(); await app.openOverlay(i); }
-  assert.equal(await app.closeSettings(), true);
+  // (After a choice that was refused it can stay once: own-closing-outside.test.mjs.)
+  if (!await app.closeSettings()) assert.equal(await app.closeSettings(), true, app.windows.settings && await said(app.windows.settings));
   await app.openSettings();
 }
 
@@ -108,7 +118,8 @@ scene('An animation that is used, picked, switched, renamed, replaced, deleted a
   await does(app, 'animations', 'turn', BIT, BOW, false);
   assert.deepEqual((await allAgree(app, 'switched'))[0].off, [BOW]);
   await does(app, 'animations', 'rename', BIT, MARCH, 'Parade');
-  assert.ok((await allAgree(app, 'renamed'))[0].animations.includes(`${MARCH} walk Parade`));
+  await allAgree(app, 'renamed');
+  assert.equal((await call(app.windows.settings, 'animations', 'list', BIT)).animations.find(row => row.id === MARCH).name, 'Parade');
   await does(app, 'animations', 'remove', BIT, MARCH);
   await does(app, 'animations', 'remove', BIT, BOW);
   await has('deleted', 202, false);
@@ -124,7 +135,7 @@ scene('An animation that is used, picked, switched, renamed, replaced, deleted a
   await does(app, 'animations', 'pick', BIT, 'walk', null);
   assert.equal((await allAgree(app, 'none is picked'))[0].plays.walk, undefined);
   await startsAgain(app);
-  assert.deepEqual((await has('after another start', 903)).plays, { sleep: NAP });
+  assert.deepEqual((await allAgree(app, 'after another start'))[0].plays, { sleep: NAP });
 });
 
 scene('What is unfinished is on no monitor until it’s used, and discarding it changes nothing there.', async app => {

@@ -78,8 +78,8 @@ for (const [state, prepare] of Object.entries(STATES)) for (const [place, goTo] 
     await settle();
     assert.deepEqual(all(w, window), before);
     assert.deepEqual(await rowsFor(finish, window, id), [], 'it isn’t in the list any more');
-    // Clicked once more, the same row does nothing.
-    refused(await finish(window.drafts.restoreDeleted(rows[0])));
+    // Clicked once more, the same row changes nothing, whether the answer is that it's here or that it can't be done.
+    await finish(window.drafts.restoreDeleted(rows[0]));
     await settle();
     assert.deepEqual(all(w, window), before, 'nothing comes twice');
   }

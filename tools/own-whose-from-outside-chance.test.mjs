@@ -1,9 +1,10 @@
 // For which companions somebody has made something (whose()), and whether there can be one more animation or skin (noMore()), against what `list`
-// and `use` say of each companion, after steps by chance on both hosts: they never disagree.
+// and `use` say of each companion, after steps by chance on both hosts: they never disagree. And what goes out as a file meanwhile is always that very
+// skin or animation, as it's kept.
 //   node --test tools/own-whose-from-outside-chance.test.mjs
 //   WHOSE_RUNS=100 WHOSE_FROM=0 node --test tools/own-whose-from-outside-chance.test.mjs      so many, from that number on (or behind the file's name: node … 100 0)
 import { BIT, JELLY, drawn, fileOf, idFor, inFile, scenario } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
-import { CLAWD, HOSTS, colored, hostWorld, insideOf, madeFile, madeSource, settle, skinFile } from './lib/own-hosts-outside.mjs';
+import { CLAWD, HOSTS, hostWorld, insideOf, kindOf as kindIn, madeFile, madeSource, settle, skinFile } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
 import { kindOf } from '../engine/made-file.js';
 import { openColoring } from '../maker/coloring.js';
@@ -11,7 +12,7 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const FILE = import.meta.url, [, , MANY, FIRST] = process.argv, RUNS = Number(process.env.WHOSE_RUNS ?? MANY ?? 8), FROM = Number(process.env.WHOSE_FROM ?? FIRST ?? 0), STEPS = 90;
 // Ghost is one the runtime knows and loads only when something asks for it. Nobody has the last one: this version doesn't know that companion.
-const GHOST = 'ghost', AWAY = 'zeppelin', PEBBLE = idFor(7001), MOSS = idFor(7002), LANTERN = idFor(7003), ALL = [BIT, CLAWD, JELLY, GHOST, AWAY, PEBBLE, MOSS, LANTERN];
+const GHOST = 'ghost', AWAY = 'zeppelin', PEBBLE = idFor(7001), MOSS = idFor(7002), LANTERN = idFor(7003), MADE = [PEBBLE, MOSS, LANTERN], ALL = [BIT, CLAWD, JELLY, GHOST, AWAY, ...MADE];
 const KINDS = ['skins', 'animations'], one = (random, list) => list[Math.floor(random() * list.length)];
 const others = text => JSON.stringify({ ...JSON.parse(text), for: AWAY });
 
@@ -26,6 +27,16 @@ function agree(window, when) {
       assert.equal(whose.includes(id), somethingIn(list) > 0, `${about}, and list('${id}') ${JSON.stringify(list)}`);
     }
   }
+}
+
+// Any skin or animation, asked for under any companion: what comes is what is kept of that one, or a no that canSave knew of.
+async function savesRightOne(w, window, what, companion, id, finish) {
+  const can = window[what].canSave(companion, id), before = w.savedAs.length, answer = await finish(window[what].saveFile(companion, id)), about = `${what}.saveFile('${companion}', '${id}')`;
+  assert.equal(!answer.refused, can, `${about}: canSave says ${can}, and the answer is ${JSON.stringify(answer.refused ?? 'a file')}`);
+  if (window[what].list(companion)[what].some(row => row.id === id)) assert.equal(can, MADE.every(one => one !== companion), `${about}: it’s in the list`);
+  if (answer.refused) { assert.equal(w.savedAs.length, before, `${about} was refused, and a file went out`); return; }
+  const text = w.app ? w.savedAs.at(-1) : answer.text, { format, for: whose } = JSON.parse(text);
+  assert.deepEqual([text, format, whose], [w.made().get(id), kindIn(what), companion], about);
 }
 
 const MOMENT = { [BIT]: ['walk', 'sleep', 'attack', 'idle'], [CLAWD]: ['walk', 'sleep', 'attack', 'idle'], [JELLY]: ['fly', 'sleep', 'attack', 'idle'], [GHOST]: ['sleep', 'attack', 'idle'] };
@@ -84,7 +95,7 @@ async function play(seed, kind, { finish, observed }) {
       if (taken.id && !taken.ask) await window[what].replace(companion, row.id, taken.id);
     },
     async takesIn(window) {
-      const id = idFor(100 + Math.floor(random() * 40)), text = chance(0.5) ? skinFile(++n, id, `In ${n}`, one(random, [BIT, CLAWD])) : fileOf(++n, { id, name: `In ${n}`, companion: one(random, [BIT, CLAWD]), as: 'walk' });
+      const id = idFor(100 + Math.floor(random() * 12)), text = chance(0.5) ? skinFile(++n, id, `In ${n}`, one(random, [BIT, CLAWD])) : fileOf(++n, { id, name: `In ${n}`, companion: one(random, [BIT, CLAWD]), as: 'walk' });
       await window.made.takeIn(chance(0.3) ? others(text) : text, { how: 'both' });
     },
     // (What is chosen can come before its file, and stay when that is gone.)
@@ -94,7 +105,7 @@ async function play(seed, kind, { finish, observed }) {
       await window.runtime.isSaved(companion);
     },
     async deletesACompanion(window) { const id = one(random, [PEBBLE, MOSS, LANTERN]), { rev, refused } = await window.drafts.remove(id); if (!refused) undo.push(() => window.closed || window.drafts.restore(id, rev)); },
-    async makesACompanion(window) { await window.made.takeIn(madeFile(LANTERN, 'Lantern', { skins: chance(0.5) ? [{ id: idFor(401), n: 11 }] : [], animations: chance(0.5) ? [{ id: idFor(402), n: 12 }] : [] })); },
+    async makesACompanion(window) { await window.made.takeIn(madeFile(LANTERN, 'Lantern', { skins: chance(0.5) ? [{ id: idFor(101), n: 11 }] : [], animations: chance(0.5) ? [{ id: idFor(102), n: 12 }] : [] })); },
     async loads(window) { await window.runtime.ready([GHOST]); },
     async startsAgain() { for (const window of [...w.windows]) await window.drafts.flush(); its(await w.restart()); },
     async opensAnother(window) { if (kind === 'preview' && w.windows.length < 3) its(await w.open()); else if (w.windows.length > 1) window.close(); },
@@ -103,8 +114,8 @@ async function play(seed, kind, { finish, observed }) {
   const OFTEN = ['begins', 'begins', 'begins', 'changes', 'changes', 'renames', 'deletes', 'deletes', 'discards', 'undoes', 'undoes', 'bringsBack', 'chooses', 'chooses', 'replaces', 'takesIn'], RARE = ['hearsOfOneThatIsAway', 'deletesACompanion', 'makesACompanion', 'loads', 'startsAgain', 'opensAnother', 'saysNo'];
   try {
     const first = its(await finish(w.open()));
-    await finish(first.made.takeIn(madeFile(PEBBLE, 'Pebble', { skins: [{ id: idFor(401), n: 21 }], animations: [{ id: idFor(402), n: 22 }] })));
-    await finish(Promise.all([first.drafts.keep(MOSS, madeSource({ skins: [{ id: idFor(403), n: 23 }] }), 'Moss'), first.drafts.flush()]));
+    await finish(first.made.takeIn(madeFile(PEBBLE, 'Pebble', { skins: [{ id: idFor(103), n: 21 }], animations: [{ id: idFor(104), n: 22 }] })));
+    await finish(Promise.all([first.drafts.keep(MOSS, madeSource({ skins: [{ id: idFor(105), n: 23 }] }), 'Moss'), first.drafts.flush()]));
     for (let i = 0; i < STEPS; i++) {
       const window = one(random, w.windows), step = one(random, chance(0.8) ? OFTEN : RARE), what = one(random, KINDS), companion = one(random, ALL);
       trail.push(`${step} ${what} ${companion}`);
@@ -114,11 +125,17 @@ async function play(seed, kind, { finish, observed }) {
       await settle();
       if (wrong) throw wrong;
       for (const open of w.windows) agree(open, `after step ${trail.length}, ${trail.at(-1)}`);
+      const open = one(random, w.windows), ids = [...w.made().keys(), ...ALL.flatMap(id => [...open.skins.list(id).skins, ...open.animations.list(id).animations, ...open.skins.list(id).drafts].map(row => row.id)), idFor(101 + i % 6)];
+      for (let more = 0; more < 4; more++) await savesRightOne(w, open, one(random, KINDS), one(random, ALL), one(random, ids), finish);
     }
-    // And what is on the disk says the same: whoever has a file or an unfinished one is among them, whoever is loaded.
+    // And what is on the disk says the same: whoever is here and has a file is among them. (Both hosts load every companion they know. As long as Ghost
+    // isn't loaded, its animations are in the list, and its skins aren't.)
     w.refuse.clear();
     const last = its(await finish(w.restart()));
     agree(last, 'after another start');
+    await finish(last.runtime.ready([GHOST]));
+    await settle();
+    agree(last, 'everybody is loaded');
     for (const [id, text] of w.made()) {
       const file = JSON.parse(text), what = { 'companion-skin': 'skins', 'companion-animation': 'animations' }[file.format];
       if (what && file.for !== AWAY && !file.after) assert.ok(last[what].whose().includes(file.for), `${id} is for ${file.for}`);
@@ -127,7 +144,7 @@ async function play(seed, kind, { finish, observed }) {
   } catch (error) { error.message = `number ${seed} (WHOSE_FROM=${seed} WHOSE_RUNS=1): ${error.message}\n  last steps: ${trail.slice(-6).join('; ')}`; throw error; } finally { for (const window of [...w.windows]) window.close(); w.app?.restart(); }
 }
 for (const kind of HOSTS) for (let seed = FROM; seed < FROM + RUNS; seed++) {
-  scenario(FILE, `Whatever somebody does, whose() names exactly the companions they have a skin or an animation for (${kind}, number ${seed}).`, tools => play(seed, kind, tools), { timeout: 120000 });
+  scenario(FILE, `Whatever somebody does, whose() names exactly the companions they have a skin or an animation for, and each file that goes out is the one that was asked for (${kind}, number ${seed}).`, tools => play(seed, kind, tools), { timeout: 120000 });
 }
 
 // ---------- is there room for one more ----------

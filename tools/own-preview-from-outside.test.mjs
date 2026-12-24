@@ -44,7 +44,8 @@ async function uses(page, what, companion, n, name, as = 'walk') {
   await does(page, what, 'use', companion, id, { ...out, name });
   return id;
 }
-const lists = async page => Promise.all([BIT, CLAWD].flatMap(id => ['skins', 'animations'].map(what => call(page, what, 'list', id))));
+// (What is chosen and isn't here is called by its name only as long as the page that saw it go is open.)
+const lists = async page => (await Promise.all([BIT, CLAWD].flatMap(id => ['skins', 'animations'].map(what => call(page, what, 'list', id))))).map(({ missing, ...rest }) => ({ ...rest, missing: [missing ?? []].flat().map(({ name, ...it }) => it) }));
 const has = async page => ({ seen: [await seen(page, BIT), await seen(page, CLAWD)], lists: await lists(page), whose: [(await call(page, 'skins', 'whose')).sort(), (await call(page, 'animations', 'whose')).sort()] });
 // (Known: what was done less than a second before the page is loaded again can be lost.)
 const rests = () => sleep(1500);
@@ -64,7 +65,9 @@ scene('Loaded again, the preview has every skin and animation, what is worn, pic
   await rests();
   const before = await has(page), [bit] = before.seen;
   assert.deepEqual([bit.skin, bit.off, before.whose], [ids[BIT].skin, [ids[BIT].idle], [[BIT, CLAWD], [BIT, CLAWD]]]);
-  assert.ok(bit.all.includes(inHex(901)) && bit.all.includes(inHex(902)) && !bit.all.includes(inHex(922)));
+  // (March was the last one picked, so nothing is played for walking as long as it's away.)
+  assert.ok(bit.all.includes(inHex(901)) && !bit.all.includes(inHex(902)) && !bit.all.includes(inHex(922)));
+  assert.equal(bit.plays.walk, gone);
   await page.go();
   assert.deepEqual(await has(page), before);
   const { rows } = await call(page, 'drafts', 'deleted'), row = rows.filter(one => one.id === gone);

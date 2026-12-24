@@ -78,12 +78,14 @@ export const times = (text, name) => text.split(name).length - 1;
 export async function settled(page) {
   for (const what of ['drafts', 'skins', 'animations']) await page.evaluate(`Promise.resolve(__companions.${what}.flush?.()).then(() => null)`);
 }
-// What a page's companion has: { skin, plays, off } as it's chosen there, the skins and the animations somebody made for it with their names, and
-// everything it's painted from (`all`), to compare two pages. of: where the page keeps its runtime.
-export const seen = (page, companion = BIT, of = '__companions') => page.evaluate(`((id, { runtime }) => {
+// What a page's companion has: { skin, plays, off } as it's chosen there, the animations somebody made that it can play now (those that are picked, and
+// all for now and then), the ids of those that are there and rest, and
+// everything it's painted from (`all`), to compare two pages. (A monitor loads a companion only when it comes there: then it has to have the same.)
+export const seen = (page, companion = BIT) => page.evaluate(`(async (id, { runtime }) => {
+  if (!runtime.isReady(id)) await runtime.ready([id]);
   const { skin, plays, does } = runtime.getCompanion(id), isTheirs = one => one.startsWith('my-'), { design } = runtime.inspect.cast.find(one => one.design.id === id) ?? runtime.inspect.all[id];
   const skins = Object.entries(design.skins ?? {}).filter(([one]) => isTheirs(one)), animations = (design.plays ?? []).filter(one => isTheirs(one.id));
   return { skin, plays: Object.fromEntries(Object.entries(plays ?? {}).filter(([, one]) => one)), off: Object.entries(does ?? {}).filter(([, on]) => on === false).map(([one]) => one.slice(one.indexOf('.') + 1)).filter(isTheirs).sort(),
-    animations: animations.map(({ id: one, name, as }) => one + ' ' + as + ' ' + name).sort(), all: JSON.stringify([skins.sort(([a], [b]) => (a < b ? -1 : 1)), animations, design.body.palette ?? null]) };
-})(${JSON.stringify(companion)}, ${of})`);
+    animations: animations.map(({ id: one, as }) => one + ' ' + as).sort(), rests: runtime.getOwn(id).rests.map(one => one.id).sort(), all: JSON.stringify([skins.sort(([a], [b]) => (a < b ? -1 : 1)), animations, design.body.palette ?? null]) };
+})(${JSON.stringify(companion)}, __companions)`);
 export const inHex = n => `#${n.toString(16).padStart(6, '0')}`;
