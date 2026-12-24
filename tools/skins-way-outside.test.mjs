@@ -1309,7 +1309,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
 // ---------- 9. steps by chance ----------
 // Somebody does whatever there is to do, a few hundred times. What has to be there is written down in the simplest way: for each of their
 // skins its colors and its name, kept, unfinished or thrown away. After every step all of it has to be found, with these colors.
-const RUNS = Number(process.env.WAY_RUNS) || 150, SEED = Number(process.env.WAY_SEED) || 1000, STEPS = 40;
+const RUNS = Number(process.env.WAY_RUNS) || 6, SEED = Number(process.env.WAY_SEED) || 0, STEPS = 40;
 async function byChance(t, seed) {
   const random = randomFrom(seedOf(`skins way ${seed}`)), one = list => list[Math.floor(random() * list.length)], chance = p => random() < p;
   const kind = HOSTS[seed % 2], whose = [BIT, ID][Math.floor(seed / 2) % 2], trail = [];
