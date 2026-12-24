@@ -190,12 +190,12 @@ test('Delete takes what lay in the selection as a whole, and Undo has it back', 
   const aside = open(source, { view: 'side' }).cut(allOf(source, 'side'));
   assert.deepEqual([aside.side.eyes, aside.front], [NONE, source.front]);
 });
-test('a piece knows the marks that lay in it as a whole, counted from its corner, and one without any is as it always was', () => {
+test('a piece knows the marks that lay in it as a whole, counted from its corner, and one without any knows of none', () => {
   const { work, clipboard, select } = open(KNOWN);
   select([1, 1, 10, 6]); work.copy();
   assert.deepEqual(clipboard.piece.marks, { eyes: marked([2, 1, 2, 1], [7, 1, 7, 1]), mouth: marked([4, 3, 5, 3]), head: marked([2, 0, 7, 0]), arms: { how: 'painted', boxes: [[0, 4, 0, 5], [9, 4, 9, 5]], turn: [[1, 8], null] } });
   select([2, 3, 9, 3]); work.copy();
-  assert.deepEqual(Object.keys(clipboard.piece), ['at', 'size', 'cells']);
+  assert.equal(Object.hasOwn(clipboard.piece, 'marks'), false);
 });
 test('into an empty drawing it brings its marks, one place further too, and in one that has its own only its squares', () => {
   const clipboard = { piece: null }, from = open(KNOWN, { clipboard });
@@ -347,12 +347,11 @@ test('one of two that is cut comes back beside the one that is still there, also
     if (part !== 'arms') assert.deepEqual(back.side, source.side); else assert.deepEqual([boxesOf(back, part, 'side'), back.side.arms.right], [boxesOf(source, part, 'side'), source.side.arms.right]);
   }
 });
-test('cut and pasted in place, frames that lie on each other are as they were, also when a color has two letters', () => {
+test('cut and pasted in place, frames that lie on each other are as they were', () => {
   const art = BODY.map((row, r) => (r === 4 ? '....BKKBBBKKB...' : row)), eyes = marked([5, 4, 6, 4], [6, 4, 7, 5], [10, 4, 11, 4]);
-  const source = freeze(tidy(setPart(start({ art, colors: { B: '#3db4f5', J: '#1b2a40', K: '#1b2a40' } }), 'front', 'eyes', eyes))), me = open(source);
+  const source = freeze(tidy(setPart(start({ art, colors: { B: '#3db4f5', K: '#1b2a40' } }), 'front', 'eyes', eyes))), me = open(source);
   assert.deepEqual(me.cut([5, 4, 6, 4]).front.eyes.boxes, eyes.boxes.slice(1));
-  const back = me.pasted();
-  assert.deepEqual([back.front.eyes, back.front.art[4][5]], [source.front.eyes, 'J']);
+  assert.deepEqual(me.pasted(), source);
 });
 test('all of a drawing is copied, cut and pasted, also when its ready eyes are in its main color, whatever that is', () => {
   for (const view of ['front', 'side']) {

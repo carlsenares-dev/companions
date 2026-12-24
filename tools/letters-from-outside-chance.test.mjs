@@ -43,7 +43,7 @@ const sameColor = (a, b) => a.toLowerCase() === b.toLowerCase(), MAIN = [0, 1, 2
 async function byChance(seed, seen) {
   const random = randomFrom(seedOf(`orders of letters ${seed}`)), chance = p => random() < p, whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)];
   const isNew = chance(0.5), hasHalves = chance(0.25), isOld = !hasHalves && chance(0.5), isFull = chance(0.25), w = world(one(['preview', 'app'])), trail = [], found = new Map();
-  const about = () => `order ${seed} (LETTER_FROM=${seed} LETTER_ORDERS=1, ${[w.kind, isNew ? 'never used' : 'used', hasHalves && 'eyes in two colors', isOld && 'from before', isFull && 'nearly all colors listed'].filter(Boolean).join(', ')})`;
+  const about = () => `order ${seed} (LETTER_FROM=${seed} LETTER_ORDERS=1, ${[w.kind, isNew ? 'never used' : 'used', hasHalves && 'eyes in two colors', isOld && 'from before', isFull && 'colors listed that nothing has'].filter(Boolean).join(', ')})`;
   const wrong = (rule, words) => { if (!found.has(rule)) found.set(rule, `${about()}: ${words}\nafter ${trail.join(', ')}`); };
   const book = bookOf(), names = namesAgainst(book), EYES = hasHalves ? ['1,2', '2,2', '1,3', '2,3', '5,2', '6,2', '5,3', '6,3'] : ['1,2', '6,2'], FREE = [0, 1, 3, 5].flatMap(r => Array.from({ length: 8 }, (_, c) => [c, r])).filter(at => !EYES.includes(at.join())), isEye = letter => letter === D || (hasHalves && letter === 'C');
   const knows = source => { const why = names(source); if (why) wrong('names', why); return source; };
@@ -53,7 +53,9 @@ async function byChance(seed, seen) {
   const chosenFor = new Map(), newShade = () => hex(0x100000 + 0x101 * ++shades), newDye = () => hex(0xf00000 + 0x101 * ++dyes);
   // What a skin has: { on: thing -> color, maybe: thing -> color (of something that was away while the skin was colored), ink, name }. Never changed, only replaced.
   let kept = new Map();                                        // the skins of the companion, or of its draft as long as it never was used
-  const gone = [], newest = new Map();                         // the deleted ones: { id, rev, its }; the number of the last deletion of each
+  // All that were deleted: { id, rev, its }. (One that came back stays among them. It isn't listed as long as its companion has it, but changed
+  // and deleted again there are two in the list, as it was then and as it was last: maker/skins-in-drawing.js.)
+  const gone = [];
   let work = null;                                             // the coloring that isn't finished: { id, on, maybe, open (null: its editor is closed), isKept, ink (what the skin is since the last choice, null: nothing was chosen) }
   let mine, other, steps, shown = new Map();                   // shown: the skins as the drawing's editor had them when it was opened
   const from = { made: null, drafts: null }, had = { made: new Map(), drafts: new Map() };   // of what each file was saved, and with which skins
@@ -68,15 +70,16 @@ async function byChance(seed, seen) {
       const is = thing(letter), own = source.colors[letter];
       seen.pixels++;
       if (its.on.has(is)) { if (color === its.on.get(is)) seen.on++; else if (chosenFor.has(color)) strays(letter, color, at); else wrong('missing', `${where}, ${its.name}: ${its.on.get(is)} isn’t on ${is.color} (${letter}, ${at}), that is ${color}`); return; }
-      if (sameColor(color, own) || color === its.maybe.get(is) || (is.was ?? []).some(one => color === its.on.get(one) || color === its.maybe.get(one))) return;
+      if (sameColor(color, own) || color === its.maybe.get(is)) return;
       if (chosenFor.has(color)) strays(letter, color, at); else wrong('plain', `${where}, ${its.name}: ${is.color} (${letter}, ${at}) is ${own} and is seen in ${color}`);
     };
     for (const r of MAIN) all.front[r].split(' ').forEach((color, c) => { if (!EYES.includes(`${c},${r}`)) pixel(source.front.art[r][c], color, `${c},${r}`); });
     for (const color of new Set((all.leg ?? []).join(' ').split(' '))) if (color && color !== '.') pixel(source.front.art[6][1], color, 'its legs');
-    // (A pixel of an animation can go along with something on the companion: what the file says, or what has the very same color.)
+    // (A pixel of an animation can go along with something on the companion: what the file says, or what has the very same color. Where it
+    // goes along with an eye, the companion's own eye is there, and under it the body.)
     for (const { id: play, view, pictures } of plays) pictures.forEach(({ art }, i) => (all[`${view}.${play}-${i}`] ?? []).forEach((row, r) => row.split(' ').forEach((color, c) => {
       const letter = art[r]?.[c], whose = chosenFor.get(color);
-      if (!whose || !letter || letter === '.' || isEye(letter) || whose === thing(letter) || thing(letter).was?.includes(whose) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
+      if (!whose || !letter || letter === '.' || isEye(letter) || isEye(follows[letter]) || whose === thing(letter) || (follows[letter]?.length === 1 && source.colors[follows[letter]] && whose === thing(follows[letter]))) return;
       if (!Object.keys(source.colors).some(ch => thing(ch) === whose && sameColor(source.colors[ch], source.colors[letter]))) strays(letter, color, `${c},${r} in ${play}`);
     })));
     const drawn = new Set([...source.front.art.join('')].filter(ch => ch !== '.').map(thing));
@@ -215,17 +218,16 @@ async function byChance(seed, seen) {
       const id = one([...kept.keys()].filter(is => is !== work?.id));
       if (!id) return;
       const { rev } = ok(await other.skins.remove(ID, id));
-      gone.push({ id, rev, its: kept.get(id) }); newest.set(id, rev); kept = new Map(kept); kept.delete(id);
+      gone.push({ id, rev, its: kept.get(id) }); kept = new Map(kept); kept.delete(id);
     },
     async restore() {
-      const last = gone.at(-1);
-      if (chance(0.5) && last?.rev && newest.get(last.id) === last.rev && !kept.has(last.id)) { const { id, rev, its } = gone.pop(); ok(await other.skins.restore(ID, id, rev)); kept = new Map(kept).set(id, its); return; }
+      const last = gone.findLast(({ id }) => !kept.has(id));
+      if (chance(0.5) && last?.rev) { const { id, rev, its } = last; ok(await other.skins.restore(ID, id, rev)); kept = new Map(kept).set(id, its); return; }
       const row = one(await rowsOf(other));
       if (!row) return;
-      const at = gone.findLastIndex(({ id, its }) => id === row.id && same(its.ink, inkOf(row.source.skin)) && its.name === row.source.skin.name);
-      if (at < 0) { wrong('skin', `the list has ${row.source.skin.name} as nobody colored it`); throw new Error('a skin nobody knows'); }
-      const [{ id, its }] = gone.splice(at, 1);
-      ok(await other.drafts.restoreDeleted(row)); kept = new Map(kept).set(id, its);
+      const is = gone.findLast(({ id, its }) => id === row.id && same(its.ink, inkOf(row.source.skin)) && its.name === row.source.skin.name);
+      if (!is) { wrong('skin', `the list has ${row.source.skin.name} as nobody colored it`); throw new Error('a skin nobody knows'); }
+      ok(await other.drafts.restoreDeleted(row)); kept = new Map(kept).set(is.id, is.its);
     },
   };
   const DOES = {

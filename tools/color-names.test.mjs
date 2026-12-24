@@ -1,5 +1,6 @@
 // The names of a drawing's colors ("names" in engine/made-source.js): a letter that goes to something else gets one that nothing had
-// before, and whatever stays the same thing keeps the one it has. Who gives them is maker/source.js.
+// before, and whatever stays the same thing keeps the one it has. Who gives them is maker/source.js. (That a color goes with the last
+// thing that has it, and its name too, is colors-in-use.test.mjs.)
 //   node --test tools/color-names.test.mjs        RUNS=2000 for more drawings by chance, SEED=100 for others
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
@@ -7,11 +8,11 @@ import assert from 'node:assert/strict';
 import { readDraft, readKept, writeDraft, writeMade } from '../engine/made-file.js';
 import { isColorName, newColorName } from '../engine/made-name.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
-import { begun, changeColor, cleanSource, createHistory, emptySource, fill, hasRoomFor, keepPlay, mergeColors, paint, PAINT_LETTERS, playToOpen, removePlay, setSide, withPartColors } from '../maker/source.js';
+import { begun, changeColor, cleanSource, createHistory, emptySource, fill, hasRoomFor, keepPlay, lay, mergeColors, paint, PAINT_LETTERS, playToOpen, removePlay, setSide, withPartColors } from '../maker/source.js';
 import { build } from '../maker/plans/free.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { A, B, C, D, COLORS, hex, small } from './lib/drawn-skins.mjs';
-import { lettersPainted, unnamed } from './lib/drawn-sources.mjs';
+import { drawnIn, unnamed } from './lib/drawn-sources.mjs';
 import { animated, everyMoment, flat, lettersOf } from './lib/made-plays.mjs';
 
 const RUNS = Number(process.env.RUNS) || 60, SEED = Number(process.env.SEED) || 0;
@@ -36,15 +37,18 @@ test('a new color has a name, and those that were there before names have none',
   assert.notEqual(paint(small(), 'front', TOP, PINK).names[E], name, 'done once more it is another one');
 });
 
-test('a color that is there keeps its letter and its name, whatever is done to its squares', () => {
+test('a color that is there keeps its letter and its name, whatever is done to its squares, and painted again after the last of them it is something new', () => {
   assert.equal(whole(paint(colored, 'front', [[5, 5]], PINK)).names, colored.names);
-  const covered = whole(paint(colored, 'front', TOP, COLORS[A]));
-  assert.deepEqual([covered.names, covered.colors[E]], [colored.names, PINK], 'one that nothing has any more is still listed');
-  const back = whole(paint(covered, 'front', TOP, PINK));
-  assert.deepEqual([back.front.art, back.names], [colored.front.art, colored.names]);
-  assert.equal(hasRoomFor(covered, GOLD), true);
-  assert.equal(whole(paint(colored, 'front', TOP, null)).names, colored.names);
-  assert.equal(whole(fill(colored, 'front', [0, 0], TEAL)).names[E], name);
+  assert.equal(whole(paint(colored, 'front', TOP.slice(1), null)).names, colored.names);
+  for (const color of [COLORS[A], null]) {
+    const gone = whole(paint(colored, 'front', TOP, color)), back = whole(paint(gone, 'front', TOP, PINK));
+    assert.deepEqual([gone.names, gone.colors[E]], [undefined, undefined]);
+    assert.deepEqual([back.front.art, back.colors], [colored.front.art, colored.colors]);
+    assert.ok(isColorName(back.names[E]) && back.names[E] !== name);
+    assert.equal(hasRoomFor(gone, GOLD), true);
+  }
+  const filled = whole(fill(colored, 'front', [0, 0], TEAL));
+  assert.deepEqual([Object.values(filled.colors).includes(PINK), Object.values(filled.names).includes(name)], [false, false]);
   assert.equal(whole(paint(small(), 'front', [[3, 0]], COLORS[B])).names, undefined);
 });
 
@@ -62,34 +66,49 @@ test('another color for all of it is the same thing, and of two that become one 
   assert.deepEqual(whole(changeColor(colored, E, COLORS[A])), gone, 'a color that is there already: the two become one');
 });
 
-test('a color that is only listed is nothing to become: what gets that very color stays what it is, and the other one goes from the list', () => {
-  for (const source of [colored, whole({ ...colored, names: { ...begun(colored).names, [E]: name } })]) for (const becomes of [bare => changeColor(bare, C, PINK), bare => mergeColors(bare, C, E)]) {
-    const bare = whole(paint(source, 'front', TOP, null)), next = whole(becomes(bare)), { [E]: its, ...names } = source.names;
-    assert.deepEqual([bare.colors[E], its], [PINK, name]);
-    assert.deepEqual([next.front, next.colors, next.names ?? {}], [bare.front, { ...small().colors, [C]: PINK }, names]);
-    // Painted with it now, squares are more of that; and the letter that went is another thing when it's given again.
+test('what gets the very color of something that is gone stays what it is', () => {
+  for (const source of [colored, whole({ ...colored, names: { ...begun(colored).names, [E]: name } })]) {
+    const bare = whole(paint(source, 'front', TOP, null)), next = whole(changeColor(bare, C, PINK)), { [E]: its, ...names } = source.names;
+    assert.deepEqual([its, next.front, next.colors, next.names ?? {}], [name, bare.front, { ...small().colors, [C]: PINK }, names]);
+    // Painted with it now, squares are more of that.
     assert.equal(paint(next, 'front', [[0, 0]], PINK).front.art[0][0], C);
-    const again = whole(paint(next, 'front', [[0, 0]], TEAL));
-    assert.deepEqual([again.front.art[0][0], again.names[E] === name], [E, false]);
   }
-  // What only a picture has, and one that a picture goes along with.
-  const play = flat('sleep', [Array(8).fill(E.repeat(8))]), played = whole(keepPlay(small(), { play, colors: { [E]: PINK } }).source), listed = whole(paint(paint(played, 'front', TOP, GOLD), 'front', TOP, null)), now = whole(changeColor(listed, E, GOLD));
-  assert.deepEqual([listed.colors[F], now.plays, now.colors, now.names], [GOLD, played.plays, { ...small().colors, [E]: GOLD }, played.names]);
-  const follows = whole({ ...listed, follows: { [E]: F } }), both = whole(changeColor(follows, C, GOLD));
-  assert.deepEqual([both.colors, both.names, both.follows], [{ ...follows.colors, [C]: GOLD }, follows.names, follows.follows]);
-  assert.deepEqual([whole(mergeColors(listed, E, F)), whole(mergeColors(follows, C, F))], [now, both], 'and so when they are made one');
 });
 
-test('with all 64 listed, a letter that nothing has goes to a new color with a new name, as often as somebody likes', () => {
-  let source = whole({ ...small(), colors: { ...Object.fromEntries([...PAINT_LETTERS].map((ch, i) => [ch, hex(0x700000 + i)])), ...COLORS } });
-  const seen = new Map();
+test('the last square of a color that pictures of an animation have, or that one of them goes along with: it stays for them, and has another name', () => {
+  const play = flat('sleep', [Array(8).fill(E.repeat(8))]), played = whole(keepPlay(colored, { play, colors: colored.colors, follows: { [E]: E } }).source);
+  const along = whole({ ...colored, colors: { ...colored.colors, [F]: PINK }, names: { ...colored.names, [F]: 'abc123' }, plays: [flat('sleep', [Array(8).fill(F.repeat(8))])], picks: { sleep: play.id }, follows: { [F]: E } });
+  for (const source of [played, along]) for (const goes of [now => paint(now, 'front', TOP, null), now => paint(now, 'front', TOP, GOLD), now => mergeColors(now, E, A)]) {
+    const next = whole(goes(source));
+    assert.deepEqual([next.plays, next.names[F] === 'abc123'], [source.plays, source === along]);
+    assert.ok(!Object.hasOwn(next.colors, E) || (isColorName(next.names[E]) && next.names[E] !== name), 'whatever is painted in that color now is not what is gone');
+  }
+  // It has the first name again with Undo, and as long as one square is left.
+  assert.equal(whole(paint(played, 'front', TOP.slice(1), null)).names, played.names);
+});
+
+test('a pasted piece covers the last pixels of a color and brings that very color itself: it is the same thing', () => {
+  for (const cells of [[[0, 0, GOLD], [1, 0, GOLD], [2, 0, PINK]], [[0, 0, GOLD], [1, 0, GOLD], [2, 0, TEAL], [3, 0, PINK]]]) {
+    const next = whole(lay(colored, 'front', { cells }, [0, 0]));
+    assert.deepEqual([next.front.art[0][cells.length - 1], next.names[E]], [E, name]);
+  }
+});
+
+test('with all 64 in use, the letter of what goes is another thing the next time, as often as somebody likes', () => {
+  let source = whole(cleanSource({ ...small(), colors: { ...COLORS, ...Object.fromEntries([...PAINT_LETTERS].slice(4).map((ch, i) => [ch, hex(0x700000 + i)])) }, front: { ...small().front, art: [...small().front.art, ...Array.from({ length: 8 }, (_, r) => PAINT_LETTERS.slice(8 * r, 8 * r + 8))] } }));
+  const seen = new Set(), at = [[7, 15]];
+  assert.equal(hasRoomFor(source, GOLD), false);
   for (let n = 0; n < 150; n++) {
-    source = whole(paint(source, 'front', TOP, hex(0x200000 + n)));
-    const letter = source.front.art[0][0], its = `${letter} ${source.names[letter]}`;
+    source = whole(paint(paint(source, 'front', at, null), 'front', at, hex(0x200000 + n)));
+    const letter = source.front.art[15][7], its = `${letter} ${source.names[letter]}`;
     assert.ok(source.names[letter] && !seen.has(its), its);
-    seen.set(its, n);
+    seen.add(its);
   }
   assert.equal(Object.keys(source.colors).length, 64);
+  // A piece whose first pixel covers the last one of a color has room for one that is new.
+  const letter = source.front.art[14][7], next = lay(source, 'front', { cells: [[0, 0, COLORS[A]], [0, 1, GOLD]] }, [7, 14]);
+  assert.deepEqual([next?.front.art[15][7], next?.colors[letter]], [letter, GOLD]);
+  assert.ok(isColorName(whole(next).names[letter]));
 });
 
 test('each step of Undo has its own names', () => {
@@ -128,42 +147,29 @@ test('an animation: a color that comes in has a new name, one that was there kee
   assert.equal(whole(removePlay(keepPlay(small(), animated(small(), 'sleep', 1)).source, animated(small(), 'sleep', 1).play.id)).names, undefined);
 });
 
-// What was there before is another thing than a belly that is gone, also with its color. (Of a piece that is pasted or a square that is painted
-// nobody can say that: it's the belly's color again.)
-const BELLY = [[3, 3], [4, 3], [3, 4], [4, 4]], shades = ({ colors, plays: [play] }, color) => [...lettersOf(play)].filter(ch => colors[ch].toLowerCase() === color);
-const drawnIn = source => { const work = createPlayWork(playToOpen(source, build(source).design)); work.begin('still'); return work; }, recolor = (work, from, to) => { work.choose(from); work.chooser(from); work.mix(to); work.end(); };
+// A belly that is gone, and an animation in which something else has its very color.
+const BELLY = [[3, 3], [4, 3], [3, 4], [4, 4]], shades = ({ colors, plays }, color) => [...lettersOf(plays.at(-1))].filter(ch => colors[ch].toLowerCase() === color);
+const openIn = source => { const work = createPlayWork(playToOpen(source, build(source).design)); work.begin('still'); return work; }, recolor = (work, from, to) => { work.choose(from); work.chooser(from); work.mix(to); work.end(); };
 const keptIn = (source, work) => { const { out, problem } = work.result(); assert.equal(problem, null); const kept = keepPlay(source, out); assert.equal(kept.problem, null); return whole(kept.source); };
-test('an animation: what is there and gets the very color of something that is gone is still what it was, and painted in again that color is what is gone', () => {
-  const start = whole(begun(small())), bare = whole(paint(start, 'front', BELLY, COLORS[A])), legs = drawnIn(bare), again = drawnIn(bare);
-  recolor(legs, COLORS[B], COLORS[C]);
-  const recolored = keptIn(bare, legs), [its, ...more] = shades(recolored, COLORS[C]);
-  assert.deepEqual([more, its === C, isColorName(recolored.names[its])], [[], false, true]);
-  assert.ok(!Object.values(start.names).includes(recolored.names[its]));
-  assert.deepEqual([recolored.colors[C], recolored.names[C]], [COLORS[C], start.names[C]], 'the belly is still listed');
-  again.choose(COLORS[C]); again.down([3.5, 3.5]); again.up();
-  const painted = keptIn(bare, again);
-  assert.deepEqual([shades(painted, COLORS[C]), painted.names[C]], [[C], start.names[C]]);
+test('an animation: what is recolored to the very color of something that is gone, or painted in it, is something else, also when another animation still shows what is gone', () => {
+  const start = whole(begun(small())), shown = whole(keepPlay(start, { play: flat('sleep', [start.front.art]), colors: start.colors }).source);
+  for (const bare of [start, shown].map(source => whole(paint(source, 'front', BELLY, COLORS[A])))) {
+    const legs = openIn(bare), belly = openIn(bare);
+    recolor(legs, COLORS[B], COLORS[C]);
+    belly.choose(COLORS[C]); belly.down([3.5, 3.5]); belly.up();
+    for (const work of [legs, belly]) {
+      const kept = keptIn(bare, work), its = shades(kept, COLORS[C]);
+      assert.ok(its.length === 1 && isColorName(kept.names[its[0]]));
+      assert.ok(!Object.values(kept.names).includes(start.names[C]));
+    }
+  }
 });
 
 test('an animation: ready eyes in the color of something that is gone are something else in the pictures it begins with', () => {
   const plain = small(), dark = '#1a1a1a', eyes = { how: 'added', style: 'pupil', at: [[1, 1], [5, 1]], color: dark }, start = whole(begun(cleanSource({ ...plain, front: { ...plain.front, art: plain.front.art.map(row => row.replaceAll(D, A)), eyes } })));
-  const hat = whole(paint(start, 'front', TOP, dark)), letter = hat.front.art[0][0], bare = whole(paint(hat, 'front', TOP, null)), kept = keptIn(bare, drawnIn(bare)), its = shades(kept, dark);
-  assert.deepEqual([bare.colors[letter], kept.names[letter], its.length, its.includes(letter)], [dark, hat.names[letter], 1, false]);
-  assert.ok(isColorName(kept.names[its[0]]) && kept.names[its[0]] !== hat.names[letter]);
-});
-
-test('an animation: with all 64 in use nothing becomes a color that is only listed, to make room for one more', () => {
-  const start = whole(begun(cleanSource({ ...small(), colors: { ...COLORS, ...Object.fromEntries([...PAINT_LETTERS].slice(4, 63).map((ch, i) => [ch, hex(0x700000 + i)])) } }))), bare = whole(paint(start, 'front', BELLY, COLORS[A])), work = drawnIn(bare);
-  recolor(work, COLORS[B], COLORS[C]);
-  work.choose(GOLD); work.down([3.5, 3.5]); work.up();
-  const kept = keptIn(bare, work);
-  assert.deepEqual([Object.keys(kept.colors).length, shades(kept, COLORS[C]).includes(C), kept.names[C]], [64, false, start.names[C]]);
-});
-
-test('a color that only stays in pictures keeps its name when the drawing\'s two become one', () => {
-  const play = flat('sleep', [Array(8).fill(E.repeat(8))]), source = whole(keepPlay(colored, { play, colors: colored.colors, follows: { [E]: E } }).source), next = whole(mergeColors(source, E, A));
-  assert.deepEqual([next.colors[E], next.names], [COLORS[A], colored.names]);
-  assert.deepEqual([...lettersOf(next.plays[0])], [E]);
+  const hat = whole(paint(start, 'front', TOP, dark)), bare = whole(paint(hat, 'front', TOP, null)), kept = keptIn(bare, openIn(bare));
+  assert.equal(shades(kept, dark).length, 1);
+  assert.ok(!Object.values(kept.names).includes(hat.names[hat.front.art[0][0]]));
 });
 
 test('a drawing that begins has a name for each color, so the next one that begins in its place has nothing in common with it', () => {
@@ -196,9 +202,8 @@ test('a file with names comes back the same, and what is wrong among them is lef
   }
 });
 
-// What somebody does to a drawing, by chance. Beside it stands a book of what each letter is: the same thing as long as its color is the
-// same or was changed for all of it, and else something new. One that nothing is painted in is no thing any more once something that is there
-// gets its letter.
+// What somebody does to a drawing, by chance. Beside it stands a book of what each letter is: the same thing as long as it doesn't leave the
+// drawing, and its color is the same or was changed for all of it. Else it's something new.
 test(`${RUNS} drawings by chance: the same thing has the same name, and something new has one that nothing had`, () => {
   let kept = 0, fresh = 0, again = 0;
   for (let seed = SEED; seed < SEED + RUNS; seed++) {
@@ -209,16 +214,16 @@ test(`${RUNS} drawings by chance: the same thing has the same name, and somethin
     for (let step = 0; step < 40; step++) {
       const now = steps.now(), all = Object.keys(now.colors), color = chance(0.2) ? now.colors[one(all)] : hex(0x100000 + below(0x500000)), squares = Array.from({ length: 1 + below(6) }, () => [below(8), below(8)]);
       const [does, recolors] = one([[() => paint(now, 'front', squares, chance(0.1) ? null : color)], [() => paint(now, 'front', squares, color)], [() => fill(now, 'front', squares[0], color)], [() => changeColor(now, one(all), color), true], [() => mergeColors(now, one(all), one(all)), true],
-        [() => withPartColors(now, { art: ['XY'] }, { X: color, Y: hex(0x600000 + below(0xffff)) })?.source ?? now], [() => { const it = build(now).design && animated(now, one(['sleep', 'attack', 'walk', 'idle']), n++); return it ? keepPlay(now, it).source : now; }], [() => (now.plays ? removePlay(now, one(now.plays).id) : now)],
+        [() => { const it = build(now).design && animated(now, one(['sleep', 'attack', 'walk', 'idle']), n++); return it ? keepPlay(now, it).source : now; }], [() => (now.plays ? removePlay(now, one(now.plays).id) : now)],
         [() => { steps.undo(); if (chance(0.5)) steps.undo(); return null; }], [() => { steps.redo(); return null; }]]), next = does();
       if (!next) continue;
       steps.push(next);
       whole(next);
-      const was = lettersPainted(now), is = lettersPainted(next);
+      const [was, is] = [now, next].map(drawnIn);
       for (const ch of Object.keys(next.colors)) {
         const had = Object.hasOwn(now.colors, ch), its = next.names?.[ch], where = `${seed}, step ${step}: ${ch}`;
         if (!were.has(ch)) were.set(ch, new Set());
-        if (had && (recolors ? was.has(ch) || !is.has(ch) : now.colors[ch].toLowerCase() === next.colors[ch].toLowerCase())) { assert.equal(its, now.names?.[ch], where); kept++; continue; }
+        if (had && (is.has(ch) || !was.has(ch)) && (recolors || now.colors[ch].toLowerCase() === next.colors[ch].toLowerCase())) { assert.equal(its, now.names?.[ch], where); kept++; continue; }
         assert.ok(isColorName(its) && !were.get(ch).has(its), `${where} is something new and is called ${its}`);
         fresh++; if (were.get(ch).size) again++;
         were.get(ch).add(its);

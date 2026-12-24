@@ -39,9 +39,9 @@ test('A new color gets a name of its own, and keeps it while it’s painted on, 
     assert.deepEqual([next.names[letterAt(first, [[1, 1]])], next.names[letterAt(second, [[2, 2]])]], [name, other], what);
     isWhole(next);
   }
-  // Painted over and painted again while its color is still listed: the same thing.
-  const gone = paint(second, 'front', [[1, 1]], BLUE);
-  if (gone.colors[letterAt(first, [[1, 1]])]) assert.equal(nameOf(paint(gone, 'front', [[6, 6]], RED), [[6, 6]]), name);
+  // Painted over and painted again: something new.
+  const again = paint(paint(second, 'front', [[1, 1]], BLUE), 'front', [[1, 1]], RED), its = nameOf(again, [[1, 1]]);
+  assert.ok(pattern.test(its) && ![name, other].includes(its));
 });
 
 test('An empty drawing has no names, nor an empty list of them', () => {
@@ -276,7 +276,7 @@ function byChance(seed) {
     trail.push(what);
     if (DOES[what]) { const was = steps.now(), next = DOES[what](was); if (next !== was) steps.push(book.after(was, next, { recolors: what === 'recolor' || what === 'merge' })); } else for (let i = whole(1, 3); i; i--) steps[what]();
     const why = wrong(steps.now()) ?? (same(cleanSource(steps.now()), steps.now()) ? null : 'it can’t be read back as it is');
-    if (why) return `drawing ${seed} (NAME_START=${seed} NAME_RUNS=1${isOld ? ', from before' : ''}${isFull ? ', nearly all colors listed' : ''}): ${why}\nafter ${trail.join(', ')}`;
+    if (why) return `drawing ${seed} (NAME_START=${seed} NAME_RUNS=1${isOld ? ', from before' : ''}${isFull ? ', with colors listed that nothing has' : ''}): ${why}\nafter ${trail.join(', ')}`;
   }
   return null;
 }

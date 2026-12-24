@@ -471,15 +471,15 @@ test('what the editor of animations answers is taken in, in one step: opened aga
   }
 });
 
-test('what a screen opens one with: all colors, what pictures go along with, and which of its letters something else needs', () => {
+test('what a screen opens one with: all colors that something has, what pictures go along with, and which of its letters something else needs', () => {
   const colors = { ...small().colors, X: '#111111', Y: '#222222', Z: '#333333', V: '#444444', T: '#555555' }, line = (ch, ...more) => [ch.repeat(8), ...more, ...SMALL.slice(1 + more.length)];
   const skin = { id: skinId(1), name: 'Red', palette: { V: '#444444' }, colors: { V: RED }, inks: {}, drawings: {} };
   const plays = [flat('sleep', [line('X')], { n: 1 }), flat('idle', [line('Y')], { n: 2 }), flat('idle', [line('Y', 'TTTTTTTT')], { n: 3 }), flat('walk', [SMALL, SMALL], { n: 4 })];
   const source = having(small(), plays, { sleep: playId(1), idle: ['topple', playId(3), playId(2)] }, { colors, follows: { X: 'Z', Y: 'B' }, skins: [skin] }), sorted = list => [...list].sort(), { design } = build(source);
-  const first = playToOpen(source, design, playId(1));
+  const first = playToOpen(source, design, playId(1)), { V, ...used } = colors;
   assert.deepEqual(first.design, withoutPlays(design), 'it is opened on the companion without animations');
-  assert.deepEqual([first.play, first.colors, first.follows, sorted(first.reserved)], [plays[0], colors, { X: 'Z', Y: 'B' }, sorted('BDKWYT')], 'not V, which only a skin says something about');
-  assert.deepEqual(first.others, { plays: [plays[2], plays[1]], colors, follows: { X: 'Z', Y: 'B' } }, 'the others that are picked, as they are laid in');
+  assert.deepEqual([first.play, first.colors, first.follows, sorted(first.reserved)], [plays[0], used, { X: 'Z', Y: 'B' }, sorted('BDKWYT')], 'not V, which only a skin says something about');
+  assert.deepEqual(first.others, { plays: [plays[2], plays[1]], colors: used, follows: { X: 'Z', Y: 'B' } }, 'the others that are picked, as they are laid in');
   assert.deepEqual(sorted(playToOpen(source, design, playId(3)).reserved), sorted('BDKWXYZ'), 'not the one letter only it has');
   const fresh = playToOpen(source, design);
   assert.deepEqual([fresh.play, sorted(fresh.reserved), fresh.others.plays], [null, sorted('BDKWXYZT'), [plays[0], plays[2], plays[1]]]);

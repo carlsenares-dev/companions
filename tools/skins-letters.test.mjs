@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { squareColor } from '../engine/drawings.js';
 import { lookFor } from '../engine/skins.js';
 import { openColoring } from '../maker/coloring.js';
+import { emptied, laid, pieceAt, pieceOf } from '../maker/editor/selection.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
-import { addSkin, begun, changeColor, cleanSource, counted, keepPlay, mergeColors, paint, PAINT_LETTERS, removeSkin, setSide, uncounted, waitingIn, withSkins } from '../maker/source.js';
+import { addSkin, begun, changeColor, cleanSource, counted, fill, keepPlay, lay, mergeColors, paint, PAINT_LETTERS, removeSkin, setSide, uncounted, waitingIn, withSkins } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { coloredFor, skinId, withNames } from './lib/made-skins.mjs';
@@ -123,23 +124,37 @@ test('another color for what only an added part or the picture of an animation h
   assert.deepEqual(waitingIn(onTail, changeColor(played, E, TEAL)), []);
 });
 
-test('something gets the very color of what isn’t there any more: the skin’s color for it stays on it, and the one for the other waits', () => {
-  for (const source of [old, named]) for (const becomes of [bare => changeColor(bare, C, PINK), bare => mergeColors(bare, C, E)]) {
-    const hat = frozen(paint(source, 'front', TOP, PINK)), skin = colored(hat, it => { it.choose(C, GOLD); it.choose(E, TEAL); }), bare = frozen(paint(hat, 'front', TOP, BLUE)), now = addSkin(becomes(bare), skin);
-    assert.deepEqual([belly(now), belly(now, skin.id), top(now, skin.id), noteOf(now, skin.id).colors], [[PINK, PINK], [GOLD, GOLD], [BLUE, BLUE, BLUE], [E]]);
+test('a belly gets the very color of a hat that isn’t there any more: the skin’s color for the hat is never on it, also when an animation still shows the hat', () => {
+  const PASTED = { cells: [[0, 0], [1, 0], [0, 1], [1, 1]].map(at => [...at, PINK]) };
+  for (const source of [old, named]) for (const isShown of [false, true]) for (const [becomes, its, waits] of [[bare => changeColor(bare, C, PINK), GOLD, [E]], [bare => fill(bare, 'front', [3, 3], PINK), PINK, [C, E]], [bare => lay(bare, 'front', PASTED, [3, 3]), PINK, [C, E]]]) {
+    const drawn = paint(source, 'front', TOP, PINK), hat = frozen(isShown ? keepPlay(drawn, { play: flat('sleep', [drawn.front.art]), colors: drawn.colors, follows: { [E]: E } }).source : drawn);
+    const skin = colored(hat, it => { it.choose(C, GOLD); it.choose(E, TEAL); }), bare = frozen(paint(hat, 'front', TOP, BLUE)), now = addSkin(becomes(bare), skin);
+    assert.deepEqual([belly(now), belly(now, skin.id), top(now, skin.id), noteOf(now, skin.id).colors.toSorted()], [[PINK, PINK], [its, its], [BLUE, BLUE, BLUE], waits]);
     const back = addSkin(hat, skin);
     assert.deepEqual([belly(back, skin.id), top(back, skin.id), noteOf(back, skin.id)], [[GOLD, GOLD], [TEAL, TEAL, TEAL], undefined]);
   }
 });
 
+test('a hat that is cut or copied and pasted somewhere else is that hat: it has the skin’s color there, also when an animation still shows it', () => {
+  for (const isShown of [false, true]) for (const source of [old, named]) {
+    const drawn = paint(source, 'front', TOP, PINK), hat = frozen(isShown ? keepPlay(drawn, { play: flat('sleep', [drawn.front.art]), colors: drawn.colors, follows: { [E]: E } }).source : drawn);
+    const skin = colored(hat, it => it.choose(E, GOLD)), piece = frozen(pieceOf(hat, 'front', [0, 0, 2, 0])), gone = frozen(emptied(hat, 'front', [0, 0, 2, 0])), at = [4, 0];
+    const lies = now => seen(addSkin(now, skin), skin.id)[0].slice(4, 7), other = paint(gone, 'front', [[0, 1]], TEAL);
+    assert.ok(!Object.values(gone.names ?? {}).includes(hat.names[E]));
+    // (Where something else was painted in between, that has its letter now, unless an animation has it. Then it's a new hat.)
+    for (const [bare, its] of [[gone, GOLD], [hat, GOLD], [other, isShown ? GOLD : PINK]]) assert.deepEqual(lies(laid(bare, 'front', pieceAt(piece, at, [8, 8]), at)), [its, its, its]);
+    assert.deepEqual(laid(gone, 'front', piece, piece.at), hat);
+    // Something else has that very color meanwhile: what is pasted is more of that.
+    assert.deepEqual(lies(laid(changeColor(gone, C, PINK), 'front', pieceAt(piece, at, [8, 8]), at)), [PINK, PINK, PINK]);
+  }
+});
+
 test('ready eyes beside painted ones are painted in, too, in no letter of something that isn’t there any more: a skin’s color for that isn’t on them', () => {
   const dark = '#1a1a1a', legs = marked([1, 6, 2, 7], [5, 6, 6, 7]), eyed = frozen(begun(small(ROWS.map(row => row.replaceAll(D, A)), { eyes: { how: 'added', style: 'pupil', at: [[1, 1], [5, 1]], color: dark }, side: { art: ROWS.map(row => row.replace(D, A)), eyes: marked([6, 2, 6, 2]), legs } })));
-  const hat = frozen(paint(eyed, 'front', TOP, dark)), letter = hat.front.art[0][0], skin = colored(hat, it => it.choose(letter, GOLD)), bare = addSkin(paint(hat, 'front', TOP, BLUE), skin);
-  assert.deepEqual([bare.colors[letter], waitingIn(skin, bare)], [dark, []]);
-  // As if that color had never been listed. (Shut, they are a line in their dark color.)
-  const { [letter]: color, ...colors } = bare.colors, { [letter]: its, ...names } = bare.names, { design } = built(bare);
-  assert.ok(Object.keys(design.body.eyes.closed).length);
-  assert.deepEqual(design, designOf({ ...bare, colors, names }));
+  const hat = frozen(paint(eyed, 'front', TOP, dark)), letter = hat.front.art[0][0], skin = colored(hat, it => it.choose(letter, GOLD)), bare = addSkin(paint(hat, 'front', TOP, BLUE), skin), drawnOf = ({ skins, ...drawn }) => drawn;
+  // (Shut, they are a line in their dark color.)
+  assert.ok(Object.keys(designOf(bare).body.eyes.closed).length);
+  assert.deepEqual([drawnOf(bare), seen(bare, skin.id)], [eyed, seen(eyed)]);
 });
 
 test('a hat in the very color of its legs, in another letter: the hat’s color of a skin isn’t on the legs once its side can be drawn', () => {
@@ -168,6 +183,14 @@ test('the copy of a skin without what waits: the same one for the same letters, 
   assert.deepEqual([counted(copy, without), waitingIn(copy, without)], [copy, []]);
   assert.equal(uncounted(skin), skin);
   assert.deepEqual(uncounted({ ...copy, id: skinId(7), name: 'Dawn' }), { ...skin, id: skinId(7), name: 'Dawn' });
+});
+test('a color that waits is on no pixel of an animation either, however many colors of its own that has', () => {
+  const skin = colored(named, it => { for (const ch of [A, B, C, D]) it.choose(ch, GOLD); }), without = [A, B, C, D].reduce((now, ch, i) => paint(now, 'front', ROWS.flatMap((row, r) => [...row].flatMap((is, c) => (is === ch ? [[c, r]] : []))), `#10203${i}`), paint(named, 'front', ROWS.flatMap((row, r) => [...row].map((_, c) => [c, r])), PINK));
+  const its = Object.fromEntries([...PAINT_LETTERS].slice(-8).map((ch, i) => [ch, `#a0b0c${i}`])), play = flat('sleep', [[Object.keys(its).join(''), ...without.front.art.slice(1)]]);
+  const now = frozen(keepPlay(without, { play, colors: { ...without.colors, ...its } }).source), copy = counted(skin, now), design = designOf(now);
+  assert.ok(waitingIn(skin, now).length > 2 && copy !== skin);
+  const me = { design, look: lookFor({ ...design, skins: { [skin.id]: copy } }, skin.id) }, [look] = Object.keys(design.body.variants);
+  assert.deepEqual([...play.pictures[0].art[0]].map((_, c) => squareColor(me, `front.${look}`, c, 0, 0).toLowerCase()), Object.values(its));
 });
 test('colored again while a color waits: unchanged it is the skin as it was, and changed it knows what the companion has now', () => {
   const skin = goldBelly(named), without = patched(named), it = open(without, { skin: counted(skin, without) });

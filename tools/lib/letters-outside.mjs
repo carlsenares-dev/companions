@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { ok, seenIn, settle, withAnimation, worldWith } from './skins-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { A, B, C, COLORS, D, designOf, ID, NAME, ROWS, small, sourceIn } from './drawn-skins.mjs';
-import { marked, NONE } from './drawn-sources.mjs';
+import { drawnIn, marked, NONE } from './drawn-sources.mjs';
 import { readDraft, readKept } from '../../engine/made-file.js';
 import { openColoring } from '../../maker/coloring.js';
 import { build } from '../../maker/plans/free.js';
@@ -111,52 +111,27 @@ export const lettersIn = ({ palette, colors: chosen, drawings }) => new Set([...
 
 // ---------- which thing is which ----------
 // What a person calls one thing, whatever letter it has: all that was painted in one color, and in that color it gets when it's changed as a
-// whole. This is kept here by what was done, step by step, and nothing is asked of the names in the file. A color that is listed and that
-// nothing is painted in is no thing: painted in again it's the one it was, but what else gets that very color stays itself, or is
-// something new (`was`: what it was before, whose color of a skin may be on it), and is never what was erased.
+// whole. This is kept here by what was done, step by step, and nothing is asked of the names in the file. A thing is gone with the last of it
+// in the drawing: what is painted in that color later, or gets it, is something else, and so is what pictures of an animation still show.
 //   book.begins(source)                        a drawing nobody knows anything of yet
 //   book.after(was, next, { recolors })        next came of was. recolors: by another color for a thing, or by making two of them one
-//   book.opened(source, from)                  the same drawing, read from a file: each thing is where it was
-//   book.thing(source, letter)                 { n, color, isReal, was }, the same object for the same thing. isReal: it was painted once
+//   book.opened(source, from)                  the same drawing, read from a file
+//   book.thing(source, letter)                 { n, color }, the same object for the same thing
 const sameColor = (a, b) => a.toLowerCase() === b.toLowerCase();
-export const squaresIn = ({ front, side, plays = [] }) => [front.art, side?.art ?? [], ...plays.flatMap(({ pictures }) => pictures.map(({ art }) => art))].flatMap(art => [...art.join('')]);
-// Every letter that something is painted in: squares, pictures, and the parts beside the drawing (their art, or a color they have: "@C").
-const NOT_PAINTED = new Set(['colors', 'names', 'skins', 'follows', 'picks']);
-export function paintedIn(source, found = new Set()) {
-  const look = value => { if (typeof value === 'string') { if (value[0] === '@' && !value.endsWith('main')) found.add(value.at(-1)); } else if (value && typeof value === 'object') for (const [key, one] of Object.entries(value)) if (/^(art|artR|sideArt)$/.test(key)) for (const ch of [one].flat(Infinity).join('')) found.add(ch); else if (!NOT_PAINTED.has(key)) look(one); };
-  look(source);
-  return found;
-}
 export function bookOf() {
   const things = new WeakMap(), of = source => { if (!things.has(source)) throw new Error('nobody knows this drawing'); return things.get(source); };
   let count = 0;
-  function put(source, which) {
-    if (things.has(source)) return source;
-    const its = Object.fromEntries(Object.entries(source.colors).map(([letter, color]) => [letter, which(letter, color) ?? { n: ++count, color, isReal: false }]));
-    for (const letter of paintedIn(source)) if (its[letter]) its[letter].isReal = true;
-    things.set(source, its);
+  function put(source, which = () => null) {
+    if (!things.has(source)) things.set(source, Object.fromEntries(Object.entries(source.colors).map(([letter, color]) => [letter, which(letter, color) ?? { n: ++count, color }])));
     return source;
   }
-  // What was painted before where this letter is now, and what isn't there any more (something that only a part had).
-  function before(was, next, letter) {
-    const there = squaresIn(was), left = [...paintedIn(was)].filter(ch => !Object.hasOwn(next.colors, ch)), all = new Set([...squaresIn(next).flatMap((ch, i) => (ch === letter ? [there[i]] : [])), ...left].map(ch => of(was)[ch]).filter(Boolean));
-    return [...new Set([...all].flatMap(one => [one, ...one.was ?? []]))];
-  }
   return {
-    begins: source => put(source, () => null),
+    begins: source => put(source),
     after(was, next, { recolors = false } = {}) {
-      const there = paintedIn(was), now = paintedIn(next);
-      return put(next, (letter, color) => {
-        if (!Object.hasOwn(was.colors, letter)) return null;
-        if (recolors && !there.has(letter) && now.has(letter)) return { n: ++count, color, isReal: true, was: before(was, next, letter) };
-        return recolors || sameColor(was.colors[letter], color) ? of(was)[letter] : null;
-      });
+      const [there, now] = [was, next].map(drawnIn);
+      return put(next, (letter, color) => (Object.hasOwn(was.colors, letter) && (now.has(letter) || !there.has(letter)) && (recolors || sameColor(was.colors[letter], color)) ? of(was)[letter] : null));
     },
-    // (By its squares, then by its letters, then by its colors: that holds also where a file has other letters than the editor.)
-    opened(source, from) {
-      const there = squaresIn(from), byPlace = new Map(squaresIn(source).map((letter, i) => [letter, there[i]])), its = of(from);
-      return put(source, (letter, color) => its[byPlace.get(letter)] ?? (from.colors[letter] && sameColor(from.colors[letter], color) ? its[letter] : its[Object.keys(from.colors).find(one => sameColor(from.colors[one], color))]));
-    },
+    opened: (source, from) => put(source, letter => of(from)[letter]),
     thing: (source, letter) => of(source)[letter],
   };
 }
@@ -171,8 +146,7 @@ export function namesAgainst(book) {
     for (const letter of Object.keys(colors)) {
       const thing = book.thing(source, letter), its = `${letter} ${names[letter] ?? 'without a name'}`;
       if (names[letter] !== undefined && !/^[a-z0-9]{6}$/.test(names[letter])) return `${letter} is called ${names[letter]}`;
-      if (!thing.isReal) continue;                             // (listed, and never painted: nobody can have colored it)
-      if (called.has(its) && called.get(its) !== thing) return thing.was ? `${its} (${colors[letter]}) is ${thing.was.map(one => one.color).join(' and ')} now, which got the color of ${called.get(its).color}, and nothing was painted in that any more` : `${its} (${colors[letter]}) is something new, and was ${called.get(its).color} before`;
+      if (called.has(its) && called.get(its) !== thing) return `${its} (${colors[letter]}) is something new, and was ${called.get(its).color} before`;
       if (all.has(thing) && all.get(thing) !== its) return `${all.get(thing)} (${thing.color}) is ${its} now`;
       called.set(its, thing); all.set(thing, its);
     }

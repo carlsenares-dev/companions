@@ -124,8 +124,8 @@ export function build(source, { name } = {}) {
   try { return made(source, cleanName(name) || 'Unnamed'); } catch (e) { if (e instanceof Problem) return e.answer; throw e; }
 }
 
-// The colors something is drawn in: { letter: color }. A letter that is only listed, or that only an animation has, is another thing's. What
-// is painted here in its color would be that thing (letterOf), and have the color a skin has for it.
+// The colors something is drawn in: { letter: color }. A letter that only an animation has is another thing's. What is painted here in its
+// color would be that thing (letterOf).
 const colorsDrawn = source => { const used = lettersUsed(source); return Object.fromEntries(Object.entries(source.colors).filter(([ch]) => used.has(ch))); };
 
 function made(source, name) {

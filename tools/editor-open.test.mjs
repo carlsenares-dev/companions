@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { flat, playId } from './lib/made-plays.mjs';
+import { keepPlaces } from '../maker/editor/colors.js';
 import { marksOf, READY } from '../maker/editor/marks.js';
 import { createWork } from '../maker/editor/work.js';
 import { cleanSource } from '../maker/source.js';
@@ -368,6 +369,17 @@ test('whatever is done in whatever order, ready ones are never beside colored on
   assert.equal(done.size, 13, [...done].join());              // (looking at the other view is no step)
 });
 
+test('the last pixel of a color that somebody mixed is erased: it stands in the row of colors as before, and can be chosen again', () => {
+  const { work } = somebody(), places = keepPlaces(), row = () => { const { own, mixed } = work.colors(); return places(own, mixed); }, MIXED = '#123456', has = () => Object.values(work.now().source.colors).includes(MIXED);
+  work.chooser(BLUE, true); work.mix(MIXED); work.end();
+  press(work, at(6, 0)); work.up();
+  const before = row();
+  assert.deepEqual([has(), before.includes(MIXED)], [true, true]);
+  work.tool('eraser'); press(work, at(6, 0)); work.up();
+  assert.deepEqual([has(), row()], [false, before]);
+  work.choose(RED); work.choose(MIXED); work.tool('pencil'); press(work, at(7, 0)); work.up();
+  assert.deepEqual([has(), row()], [true, before]);
+});
 test('a click on an eye takes it, but not when the press ends beside it', () => {
   const work = createWork({ source: WALKER }), before = work.now();
   for (const last of [[1, 2], [3, 2], [2, 1], [5, 2]]) {

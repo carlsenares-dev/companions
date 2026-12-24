@@ -29,9 +29,9 @@ test('a skin notes the names of the letters it knows, and none for letters witho
 });
 
 test('it is noted of the drawing that was colored, letter by letter: not of a color nothing has, and not of the halves of eyes', () => {
-  const covered = paint(colored, 'front', TOP, small().colors[A]);
-  assert.deepEqual(covered.names, colored.names);
-  assert.equal(Object.hasOwn(tinted(covered, 1), 'of'), false);
+  // (Only a file can have such a color.)
+  const { front } = small(), listed = cleanSource({ ...colored, front });
+  assert.deepEqual([listed.names, Object.hasOwn(tinted(listed, 1), 'of')], [colored.names, false]);
   const eyes = begun(twoColoredEyes()), skin = tinted(eyes, 1), more = Object.keys(skin.palette).filter(key => key.length === 1 && !PAINT_LETTERS.includes(key));
   assert.ok(more.length, 'the halves have letters of their own');
   assert.ok(Object.keys(skin.of).every(ch => skin.of[ch] === eyes.names[ch] && Object.hasOwn(skin.palette, ch)));

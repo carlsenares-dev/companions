@@ -8,8 +8,8 @@
 //   - a color has the same name as long as it's the same thing, and something new has a name that nothing had before
 //   - a coloring that is used is that skin: once in the file, and nothing unfinished is left
 // Some of these companions have no names for their colors at the start, as files of before there were any, some have eyes in two colors,
-// whose halves the build step gives letters of its own, some have nearly all 64 colors listed or all of them on the body, some use a
-// color again that something else had, and some have the app closed in between.
+// whose halves the build step gives letters of its own, some have all 64 colors on the body, some use a color again that something else
+// had, and some have the app closed in between.
 //   node --test tools/skins-letters-chance.test.mjs                        some sequences: seconds
 //   LETTER_RUNS=3000 node --test tools/skins-letters-chance.test.mjs       so many (LETTER_START: the first one's number)
 //   node tools/skins-letters-chance.test.mjs 1000 3000                     the same without settings: 1,000 from number 3,000
@@ -23,7 +23,7 @@ import { openColoring } from '../maker/coloring.js';
 import { build } from '../maker/plans/free.js';
 import { begun, changeColor, cleanSource, createHistory, keepPlay, mergeColors, paint, PAINT_LETTERS, removePlay } from '../maker/source.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
-import { lettersPainted, marked } from './lib/drawn-sources.mjs';
+import { drawnIn, marked } from './lib/drawn-sources.mjs';
 import { A, B, C, D, designOf, hex, ID, NAME, put, ROWS, rowsOf, small, sourceIn, tinted, twoColoredEyes } from './lib/drawn-skins.mjs';
 import { animated } from './lib/made-plays.mjs';
 import { skinId } from './lib/made-skins.mjs';
@@ -32,32 +32,31 @@ const [runs, first] = process.argv.slice(2), RUNS = Number(runs ?? process.env.L
 mock.timers.enable({ apis: ['setTimeout'] });                 // (nothing is tried again by itself)
 const same = (a, b) => a.toLowerCase() === b.toLowerCase(), drawnOf = ({ skins, ...drawn }) => drawn;
 const NOTHING = { saves: 0, squares: 0, on: 0, waits: 0, others: 0, back: 0, later: 0, laterWaits: 0, renamed: 0, renamedWaits: 0, full: 0, nameless: 0, nothing: 0 };
-const more = (from, to) => Object.fromEntries([...PAINT_LETTERS].slice(from, to).map((ch, i) => [ch, hex(0x700000 + i)]));
 // All 64 colors are on its body: eight rows more above it.
-const full = () => small([...Array.from({ length: 8 }, (_, r) => PAINT_LETTERS.slice(4 + 8 * r, 12 + 8 * r).padEnd(8, A)), ...ROWS], { colors: { ...small().colors, ...more(4, 64) }, legs: marked([1, 14, 2, 15], [5, 14, 6, 15]), eyes: marked([1, 10, 1, 10], [6, 10, 6, 10]) });
+const full = () => small([...Array.from({ length: 8 }, (_, r) => PAINT_LETTERS.slice(4 + 8 * r, 12 + 8 * r).padEnd(8, A)), ...ROWS], { colors: { ...small().colors, ...Object.fromEntries([...PAINT_LETTERS].slice(4).map((ch, i) => [ch, hex(0x700000 + i)])) }, legs: marked([1, 14, 2, 15], [5, 14, 6, 15]), eyes: marked([1, 10, 1, 10], [6, 10, 6, 10]) });
 
-async function byChance(seed, seen, { crowded = false } = {}) {
+async function byChance(seed, seen) {
   const random = randomFrom(seedOf(`letters of an open drawing ${seed}`)), chance = p => random() < p, whole = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1)), one = list => list[whole(0, list.length - 1)];
   const isNew = chance(0.5), w = world(one(['preview', 'app'])), trail = [];
   // What is special about this companion (chosen apart, so that it says which sequence this is and not how it goes on).
-  const kind = randomFrom(seedOf(`the companion of ${seed}`)), hasHalves = kind() < 0.35, isCrowded = kind() < 0.2 || crowded, again = kind() < 0.4 ? 0.3 : 0, isClosed = kind() < 0.25, isNameless = kind() < 0.5, isFull = !hasHalves && !isCrowded && kind() < 0.25;
-  const special = [hasHalves && 'eyes in two colors', isCrowded && 'nearly all colors listed', isFull && 'all colors on the body', again && 'colors used again', isClosed && 'closed in between', isNameless && 'no names at the start'].filter(Boolean);
-  const start = (it => { const all = isCrowded ? cleanSource({ ...it, colors: { ...it.colors, ...more(4, 62) } }) : it; return isNameless ? all : begun(all); })(hasHalves ? twoColoredEyes() : isFull ? full() : small());
+  const kind = randomFrom(seedOf(`the companion of ${seed}`)), hasHalves = kind() < 0.35, again = kind() < 0.4 ? 0.3 : 0, isClosed = kind() < 0.25, isNameless = kind() < 0.5, isFull = !hasHalves && kind() < 0.2;
+  const special = [hasHalves && 'eyes in two colors', isFull && 'all colors on the body', again && 'colors used again', isClosed && 'closed in between', isNameless && 'no names at the start'].filter(Boolean);
+  const start = (it => (isNameless ? it : begun(it)))(hasHalves ? twoColoredEyes() : isFull ? full() : small());
   const isEye = ch => ch === D || (hasHalves && ch === C);
   if (isFull) seen.full++;
   if (isNameless) seen.nameless++;
 
   // ---------- the book ----------
-  // A thing is what somebody painted in one color, whatever color it gets: { n }.
+  // A thing is what somebody painted in one color, whatever color it gets: { n }. It's gone with its last square, also when pictures of an
+  // animation still have that color.
   let count = 0;
   const things = new WeakMap(), given = new Set();             // a source in the editor -> its letters -> their things; all names there were
-  // The drawing after a change. recolors: that change gives colors that are there others, so each letter is what it was. (Not one that
-  // nothing was painted in, when something that is there has it now: that is no thing any more.)
+  // The drawing after a change. recolors: that change gives colors that are there others, so each letter is what it was.
   function after(now, next, recolors = false) {
     if (things.has(next)) return next;
-    const were = things.get(now), its = {}, was = lettersPainted(now), is = lettersPainted(next);
+    const were = things.get(now), its = {}, was = drawnIn(now), is = drawnIn(next);
     for (const [ch, color] of Object.entries(next.colors)) {
-      const isIt = !!were[ch] && (recolors ? was.has(ch) || !is.has(ch) : same(now.colors[ch], color)), name = next.names?.[ch];
+      const isIt = !!were[ch] && (is.has(ch) || !was.has(ch)) && (recolors || same(now.colors[ch], color)), name = next.names?.[ch];
       its[ch] = isIt ? were[ch] : { n: ++count };
       if (isIt) assert.equal(name, now.names?.[ch], `${ch} is the same thing and has another name`);
       else { assert.ok(name && !given.has(name), `${ch} is something new, and its name is ${name}`); given.add(name); }
@@ -76,7 +75,7 @@ async function byChance(seed, seen, { crowded = false } = {}) {
   function check(where, file) {
     const its = inFile.get(where), { design, skins: notes = [] } = build(file, { name: NAME }), { art, palette } = design.body;
     for (const skin of file.skins ?? []) {
-      assert.ok(!/[\u0200-\u023f]/.test(JSON.stringify(skin)), 'a skin is kept in the letters it was colored in');
+      assert.ok(!/[\u0250-\u028f]/.test(JSON.stringify(skin)), 'a skin is kept in the letters it was colored in');
       const chose = Object.entries(skin.colors).filter(([key]) => key.length === 1), its_ = new Map(chose.map(([, value]) => [chosen.get(value), value])), note = notes.find(({ id }) => id === skin.id);
       assert.ok(!its_.has(undefined) && design.skins[skin.id], 'each color is in the book, and the skin is worn');
       const me = { design, look: lookFor(design, skin.id) };
@@ -242,8 +241,7 @@ async function byChance(seed, seen, { crowded = false } = {}) {
     steps = createHistory(source);
     saved(home(), sourceIn(w), source, source.skins);
     for (const [where, file] of files()) check(where, file);
-    // (The crowded ones are the sequences that went wrong once: the same dice, so only what there was to do then.)
-    const LUCK = ['paint', 'paint', 'paint', 'recolor', 'merge', 'merge', 'cover', 'animate', 'stop', 'undo', 'undo', 'redo', 'keep', 'keep', 'keep', 'use', 'use', 'color', 'color', 'color', 'remove', 'restore', 'open', 'close', ...(crowded ? [] : ['begin', 'begin', 'finish', 'rename', 'look', 'swap', 'swap'])];
+    const LUCK = ['paint', 'paint', 'paint', 'recolor', 'merge', 'merge', 'cover', 'animate', 'stop', 'undo', 'undo', 'redo', 'keep', 'keep', 'keep', 'use', 'use', 'color', 'color', 'color', 'remove', 'restore', 'open', 'close', 'begin', 'begin', 'finish', 'rename', 'look', 'swap', 'swap'];
     for (let step = 0; step < STEPS; step++) {
       const what = one(LUCK);
       trail.push(what);
@@ -254,11 +252,6 @@ async function byChance(seed, seen, { crowded = false } = {}) {
     throw new Error(`sequence ${seed} (LETTER_START=${seed} LETTER_RUNS=1, ${w.kind}, ${[isNew ? 'never used' : 'used', ...special].join(', ')}): ${error.message}\nafter ${trail.join(', ')}`, { cause: error });
   } finally { for (const window of [...w.windows]) window.close(); }
 }
-
-// (Few enough of the first ones have so many. These went wrong once: a color that nothing had any more held its letter.)
-test('nearly all colors are listed, and something new gets the letter of one that nothing has any more', async () => {
-  await quietly(async () => { for (const seed of [9, 246, 1010, 1509, 2050]) await byChance(seed, { ...NOTHING }, { crowded: true }); });
-});
 
 test(`${RUNS} sequences by chance, from number ${START}: what is chosen in a skin is on what it was chosen for`, { timeout: 3000000 }, async t => {
   const seen = { ...NOTHING }, wrong = [];
