@@ -70,7 +70,9 @@ function assertSame(before, after, answer, about) {
   for (const { id, pictures } of answer.plays) for (const { i, art } of pictures) assert.equal(answer.source.plays.find(play => play.id === id).pictures[i].art, art, `${about}: its pictures`);
   after.plays.forEach((play, k) => { const into = answer.plays.find(({ id }) => id === play.id); if (!into?.pictures.length) assert.equal(answer.source.plays[k], play, `${about}: an animation nothing goes into is the same one`); });
   const [now, then] = [answer.source, after].map(source => new Set((made(source).plays ?? []).map(({ id }) => id)));
-  assert.deepEqual([...now].filter(id => !then.has(id)), [], `${about}: all of its animations play that played`);
+  // (A picture with less than four squares counts as empty: engine/design-check.js. Of a companion of five squares one can be left like that.)
+  const isEmpty = id => answer.source.plays.find(play => play.id === id).pictures.some(({ art }) => art.join('').replaceAll('.', '').length < 4);
+  assert.deepEqual([...now].filter(id => !then.has(id) && !isEmpty(id)), [], `${about}: all of its animations play that played`);
 }
 
 // ---------- what was done, and where ----------
@@ -682,6 +684,29 @@ test('ready legs go down with what is colored under the body and up with what is
   }
   t.diagnostic(`${JSON.stringify(count)}; ${[...new Set(names)].join(', ')}`);
   assert.ok(count.exact > 1000 && (count.exact + count.stroke) / Object.values(count).reduce((a, b) => a + b, 0) > 0.93, JSON.stringify(count));
+});
+
+test('legs go down together or not at all: something that somebody put under one foot is in the way of both', () => {
+  const plain = cleanSource(drawing(['BBBBBB', 'BKBBKB', 'BBBBBB', '......', '......'], { kind: 'legs', colors: { B: '#3388ff', K: '#111111' }, eyes: { how: 'painted', boxes: [[1, 1, 1, 1], [4, 1, 4, 1]] }, legs: { how: 'added', style: 'block', cols: [0, 4], width: 2, length: 2, color: '#884400' } }));
+  // It jumps in both pictures, and in the second one a stone lies under its left foot.
+  const looks = stone => ({ play: { id: playId(1), name: 'Jump', as: 'idle', view: 'front', times: 1, pictures: ['......', stone].map(last => ({ ms: 200, art: ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'LL..LL', 'LL..LL', last, '......'] })) }, colors: { B: '#3388ff', K: '#111111', L: '#884400', S: '#999999' } });
+  const before = keepPlay(plain, looks('.S....')).source, after = paint(before, 'front', [0, 1, 2, 3, 4, 5].map(c => [c, 3]), RED), { source } = carried(before, after);
+  const names = { '#3388ff': 'B', '#111111': 'K', '#884400': 'L', '#999999': 'S', [RED]: 'x' }, rows = source.plays[0].pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? ch : names[source.colors[ch].slice(0, 7).toLowerCase()])).join('')));
+  assert.deepEqual(rows[0], ['......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', 'LL..LL', '......', '......']);
+  assert.deepEqual(rows[1], ['......', '......', '......', 'BBBBBB', 'BKBBKB', 'BBBBBB', 'xxxxxx', 'LL..LL', '.S....', '......']);
+});
+test('a build that fails says so at each look, and the next one that works has its answer', () => {
+  const plain = everybody().find(([name]) => name === 'the shape block')[1](), before = begun(plain, 'hop'), after = strokesOn(before, 'front').nose;
+  let isBroken = true;
+  const carry = openCarry(before, { build: (...all) => { if (isBroken) throw new Error('no build'); return build(...all); } });
+  for (let i = 0; i < 2; i++) assert.throws(() => carry.look(after), /no build/);
+  isBroken = false;
+  assert.ok(carry.look(after).source);
+  // (Also when it's the companion as it is now that can't be built, and a few steps at a time.)
+  let count = 0;
+  const other = openCarry(before, { build: (...all) => { if (++count === 2) throw new Error('no build'); return build(...all); } }), until = () => { for (let i = 0; i < 1000; i++) { const answer = other.look(after, 0); if (answer) return answer; } return undefined; };
+  assert.throws(until, /no build/);
+  assert.deepEqual(until().plays, carry.look(after).plays);
 });
 
 // ---------- by chance ----------

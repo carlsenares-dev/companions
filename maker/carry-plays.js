@@ -81,8 +81,9 @@ export function openCarry(before, { build }) {
       if (now?.after !== after) now = { after, work: carried(was, found, after, build), answer: undefined };
       const until = performance.now() + ms;
       while (!now.answer) {
-        const { done, value } = now.work.next();
-        if (done) now.answer = value;
+        let step;
+        try { step = now.work.next(); } catch (error) { now = null; throw error; }   // (A build that fails: the next look begins again.)
+        if (step.done) now.answer = step.value;
         else if (performance.now() >= until) return undefined;
       }
       return now.answer;
@@ -325,7 +326,7 @@ function movedOut(one, other, way, things, kinds) {
   return kinds.flatMap(kind => one.parts[kind].flatMap((_, i) => {
     const [was, is] = [one, other].map(figure => its(figure, kind, i)), by = was.length && was.length === is.length ? is[0][0] - was[0][0] - way : 0;
     const isWhole = was.every(([n, { color }], k) => is[k]?.[0] === n + way + by && is[k][1].color === color), isLower = rowOf(by + at(0, 0)) !== 0;
-    if (!by || (isLower && kind !== 'legs') || !isWhole) return [];
+    if (!by || !isWhole) return [];
     const [over, under] = [rowOf(was[0][0] + way), rowOf(is[0][0])].sort((a, b) => a - b), isBetween = n => rowOf(n) >= over && rowOf(n) < under;
     const those = things.filter(({ squares }) => (isLower ? [...squares.keys()].some(isBetween) : is.some(([n]) => AROUND.some(step => squares.has(n + step)))));
     return those.length ? [{ squares: new Map(was.map(([n], k) => [n, is[k][1]])), by, takes: new Set(is.map(([n]) => n)), isLower, things: those }] : [];
@@ -432,7 +433,7 @@ function intoPlay(things, looks) {
   }
   // (Not when what moved it doesn't go in, nor when something else goes where it would stand.)
   const limbs = looks.map((look, i) => {
-    const isMoved = ({ things }) => things.some(thing => !has.has(thing) && look.said.get(thing).goes.size), isFree = ({ squares }) => [...squares].every(([n, letter]) => letter === EMPTY || !goes[i].get(n));
+    const isMoved = ({ things }) => things.some(thing => !has.has(thing) && look.said.get(thing).goes.size), isFree = ({ squares }) => [...squares].every(([n, letter]) => letter === EMPTY || !goes[i].has(n));
     return new Map((look?.limbs ?? []).filter(one => isMoved(one) && isFree(one)).flatMap(({ squares, under }) => [...squares, ...[...under].filter(([n]) => !goes[i].get(n))]));
   });
   return { goes, limbs, left: summed(left), has };
@@ -599,7 +600,7 @@ function kept(source, play, { goes, limbs }, { way }, was, is) {
     const dr = frame.drs[i], cells = Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => one.art[r - dr]?.[c - dc] ?? EMPTY));
     const put = (n, letter) => { const [c, r] = frame.cell(n, i); if (cells[r]?.[c]) cells[r][c] = letter; };
     for (const [n, letter] of limbs[i]) put(n, letter.color ? letterOf(letter) : letter);
-    for (const [n, to] of goes[i]) if (to || !limbs[i].has(n)) put(n, to ? letterOf(to) : EMPTY);
+    for (const [n, to] of goes[i]) put(n, to ? letterOf(to) : EMPTY);
     const { head } = one, clamp = (v, most) => Math.min(most, Math.max(0, v));
     return { ...one, art: cells.map(row => row.join('')), ...(head && { head: { cols: head.cols.map(c => clamp(c + dc, w - 1)), top: clamp(head.top + dr, h - 1) } }) };
   });
