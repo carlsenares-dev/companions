@@ -54,7 +54,7 @@ async function reign([g, ...friends]) {
   try {
     // Up onto his cushion.
     setShape(me, 'normal', 'front');
-    cushion = { kind: 'cushion', owner: me, draw(now) { blit(CUSHION, me.x, me.y, s, now, null); } };
+    cushion = { kind: 'cushion', redraw: 'still', owner: me, draw(now) { blit(CUSHION, me.x, me.y, s, now, null); } };
     props.add(cushion);
     fx.puff(me.x, me.y - 2 * s, s);
     await animate(260, g, t => { me.jump = (UP * t + 4 * 5 * t * (1 - t)) * s; });

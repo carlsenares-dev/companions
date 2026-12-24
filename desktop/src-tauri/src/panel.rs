@@ -67,9 +67,9 @@ pub enum PanelEvent {
     /// A companion stopped with an error on its overlay (`overlay::failed`).
     Failed(Failed),
     /// The window is about to close: the page sends what it hasn't sent yet, then answers with
-    /// `settings_sent` and the same `ticket` (`app/closing.js`). It may stay open after all, so nothing
-    /// ends here.
-    Closing { ticket: u64 },
+    /// `settings_sent` and the same `ticket` (`app/closing.js`), after `wait` ms at most. It may stay open
+    /// after all, so nothing ends here. Asked again before it answered, only the last ticket counts.
+    Closing { ticket: u64, wait: u64 },
     /// Starting with the system was switched (from the tray).
     StartWithWindows { on: bool },
     /// The tray's Pause, or its Resume.
@@ -171,28 +171,55 @@ struct PanelState {
     /// Asked for before the page was ready: it gets them when it attaches.
     show: Option<String>,
     reveal: Option<String>,
-    /// The window waits for the page's answer to this `Closing`.
+    /// The window, or the app that quits, waits for the page's answer to this `Closing`.
     closing: Option<u64>,
-    /// It stayed open once because its page had something to say first (`keeps`).
-    stayed: bool,
+    /// Its page had something to say first, and it stayed open for that (`keeps`).
+    said: Option<Said>,
     /// The last ticket given. It goes on over every window, so an old answer never meets a new one.
     tickets: u64,
     /// The window is going, and nothing stops it any more.
     going: bool,
     /// It was asked for since: it opens again once it is gone.
     again: bool,
-    /// Quit was asked for: the app is gone by then, and nothing keeps it from that any more (`quit_by`).
-    quits: Option<Instant>,
+    /// Quit was asked for, and the app ends unless the page has something to say first (`keeps`).
+    quits: Option<Quit>,
 }
 
-/// What becomes of the window when it is asked to close (`Panel::ask_to_close`).
+/// A Quit: when it was asked for, and when the app is gone (`quit_by`).
+#[derive(Clone, Copy)]
+struct Quit {
+    asked: Instant,
+    by: Instant,
+}
+
+/// When the page had something to say, what was held for it, and whether everything was saved since (`all_saved`).
+/// Then it counts only for Quit, until somebody can have read it (SAME_QUIT): asked in that time, a page may name the
+/// same once more, and a Quit pressed again and again must still get through.
+#[derive(Clone, Copy)]
+struct Said {
+    at: Instant,
+    held: Held,
+    saved: bool,
+}
+
+/// What a window that stays open to say something first didn't let happen (`Panel::keeps`). Its page hears
+/// that when it answered (`settings_sent`), and says how to do it all the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Held {
+    Closing,
+    Quit,
+}
+
+/// What becomes of the window when it is asked to close (`Panel::ask_to_close`), and of the app when it is
+/// asked to quit (`Panel::ask_to_quit`).
 #[derive(Debug, PartialEq, Eq)]
 enum Close {
     /// No page to wait for.
     Now,
     /// The page was asked, with this ticket.
     Asked(u64),
-    /// The page was asked before and hasn't answered yet.
+    /// Nothing new: the page was asked before and hasn't answered yet, or it is still the same Quit.
     Waiting,
 }
 
@@ -288,28 +315,34 @@ impl Panel {
         if st.closing.is_some() {
             return Close::Waiting;
         }
-        let ticket = st.tickets + 1;
-        if !st.events.as_ref().is_some_and(|events| events.send(PanelEvent::Closing { ticket }).is_ok()) {
-            st.goes();
-            return Close::Now;
-        }
-        st.tickets = ticket;
-        st.closing = Some(ticket);
-        Close::Asked(ticket)
+        st.ask_page()
     }
 
-    /// The app should quit: asks the page the same way. Asked twice, it waits for nothing any more.
-    fn ask_to_quit(&self) -> Close {
+    /// The app should quit: asks the page the same way, also when the window closes already, and gives it more
+    /// time. A second Quit goes through whatever the page says, and at once while the first still waits for it.
+    /// A held key or a double press isn't a second one.
+    fn ask_to_quit(&self, now: Instant) -> Close {
         let mut st = self.lock();
-        let now = Instant::now();
-        if st.quits.is_some() {
-            st.quits = Some(now);
+        if let Some(quit) = &mut st.quits {
+            if now < quit.asked + SAME_QUIT {
+                return Close::Waiting;
+            }
+            quit.by = now;
             st.goes();
             return Close::Now;
         }
-        st.quits = Some(now + QUIT_WAIT);
-        drop(st);
-        self.ask_to_close()
+        if let Some(said) = st.said.filter(|_| !st.going) {
+            let ago = now.saturating_duration_since(said.at);
+            if said.held == Held::Quit && ago < SAME_QUIT {
+                return Close::Waiting;
+            }
+            // What nobody can have read yet, or was said long ago, is said again (`keeps`).
+            if said.saved || !(SAME_QUIT..SAID_LASTS).contains(&ago) {
+                st.said = None;
+            }
+        }
+        st.quits = Some(Quit { asked: now, by: now + QUIT_WAIT });
+        st.ask_page()
     }
 
     /// How long whatever is still being written may take when the app ends (`save_all`): the rest of QUIT_WAIT,
@@ -317,7 +350,7 @@ impl Panel {
     /// enough on a disk that works.
     pub fn quit_by(&self) -> Instant {
         let now = Instant::now();
-        self.lock().quits.unwrap_or(now + QUIT_WAIT).max(now + MOMENT)
+        self.lock().quits.map_or(now + QUIT_WAIT, |quit| quit.by).max(now + MOMENT)
     }
 
     /// Whether the window goes now that the page answered `ticket`, or had its time: once for a
@@ -331,17 +364,19 @@ impl Panel {
         true
     }
 
-    /// The page answered `ticket` with something to say first, so the window stays open: true, but only
-    /// the first time. The next time it is closed it goes, whatever its page answers, unless everything was
-    /// saved in between (`all_saved`), and so it does when the app quits.
-    fn keeps(&self, ticket: u64) -> bool {
+    /// The page answered `ticket` with something to say first, so the window stays open, and the app runs on if
+    /// it was to quit: what was held, but only the first time. The next time the window goes, whatever its page
+    /// answers, unless everything was saved in between (`all_saved`), and so does the app when Quit is asked
+    /// for again soon (`ask_to_quit`). Nothing is left of a Quit that was held.
+    fn keeps(&self, ticket: u64, now: Instant) -> Option<Held> {
         let mut st = self.lock();
-        if st.quits.is_some() || st.stayed || st.closing != Some(ticket) {
-            return false;
+        if st.said.is_some_and(|said| !said.saved) || st.closing != Some(ticket) {
+            return None;
         }
         st.closing = None;
-        st.stayed = true;
-        true
+        let held = if st.quits.take().is_some() { Held::Quit } else { Held::Closing };
+        st.said = Some(Said { at: now, held, saved: false });
+        Some(held)
     }
 
     /// Whether the window that stayed open for `ticket` still has that to say, when it is about to come to the front
@@ -349,7 +384,7 @@ impl Panel {
     /// again, everything is saved, or the app quits.
     fn still_says(&self, ticket: u64) -> bool {
         let st = self.lock();
-        st.stayed && st.tickets == ticket && st.closing.is_none() && !st.going && st.quits.is_none()
+        st.said.is_some_and(|said| !said.saved) && st.tickets == ticket && st.closing.is_none() && !st.going && st.quits.is_none()
     }
 
     /// The page of a window that stayed open says that nothing is unsaved there any more, with the ticket it
@@ -357,12 +392,14 @@ impl Panel {
     fn all_saved(&self, ticket: u64) {
         let mut st = self.lock();
         if st.closing.is_none() && st.tickets == ticket {
-            st.stayed = false;
+            if let Some(said) = &mut st.said {
+                said.saved = true;
+            }
         }
     }
 
     /// Asked for again while it was about to close: true when it stays, false when it is too late for
-    /// that and it opens again once it is gone, or when the app quits.
+    /// that and it opens again once it is gone, or when the app is to quit: that goes on.
     fn stays(&self) -> bool {
         let mut st = self.lock();
         if st.quits.is_some() {
@@ -373,14 +410,19 @@ impl Panel {
         !st.going
     }
 
-    /// A page hears from now on what the settings window is told, and gets what it was to show first. None for one whose
-    /// window is on its way out: that is for the next one.
+    /// A page hears from now on what the settings window is told, and gets what it was to show first. None for
+    /// one whose window is on its way out: that is for the next one. One that was loaded again has said nothing
+    /// yet, and is asked what the one before didn't answer any more.
     fn attached(&self, events: Channel<PanelEvent>) -> Option<(Option<String>, Option<String>)> {
         let mut st = self.lock();
         if st.going {
             return None;
         }
         st.events = Some(events);
+        st.said = None;
+        if let Some(ticket) = st.closing {
+            st.send_closing(ticket);
+        }
         Some((st.show.take(), st.reveal.take()))
     }
 
@@ -418,6 +460,24 @@ impl Panel {
 }
 
 impl PanelState {
+    /// Asks the page to send what still waits there, with a new ticket.
+    fn ask_page(&mut self) -> Close {
+        let ticket = self.tickets + 1;
+        if !self.send_closing(ticket) {
+            self.goes();
+            return Close::Now;
+        }
+        self.tickets = ticket;
+        self.closing = Some(ticket);
+        Close::Asked(ticket)
+    }
+
+    /// False when there is no page.
+    fn send_closing(&self, ticket: u64) -> bool {
+        let wait = if self.quits.is_some() { ANSWER_TO_QUIT } else { ANSWER_TO_CLOSE };
+        self.events.as_ref().is_some_and(|events| events.send(PanelEvent::Closing { ticket, wait }).is_ok())
+    }
+
     /// The window goes, and its page with it: what is to be shown from now on is for the next one.
     fn goes(&mut self) {
         self.closing = None;
@@ -470,16 +530,22 @@ fn come_forward(app: &AppHandle, window: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The page of the closing window has something to say first (`Panel::keeps`), and now it is where that can be read:
-/// it can be closed from the taskbar, while it's minimized or other windows are over it. Never with the keyboard:
-/// whoever closed it may be typing somewhere else by now. From any thread.
-fn say_first(app: &AppHandle, ticket: u64) {
+/// The page has something to say before the window closes or the app quits (`Panel::keeps`), and now it is where
+/// that can be read: it may be minimized or have other windows over it. After Quit it comes as with the tray's
+/// Settings…, since the app was to end and is still there. After closing it never takes the keyboard: whoever
+/// closed it may be typing somewhere else by now. From any thread.
+fn say_first(app: &AppHandle, ticket: u64, held: Held) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let overlays = handle.state::<Overlays>();
         let window = handle.get_webview_window(LABEL).filter(|_| handle.state::<Panel>().still_says(ticket));
-        overlays.logger()(serde_json::json!({ "kind": "panel", "says_first": ticket, "raised": window.is_some() }));
+        overlays.logger()(serde_json::json!({ "kind": "panel", "says_first": ticket, "held": held, "raised": window.is_some() }));
         match window {
+            Some(window) if held == Held::Quit => {
+                #[cfg(target_os = "macos")]
+                crate::macos::settings_opening();
+                let _ = come_forward(&handle, &window);
+            }
             Some(window) if overlays.stays_behind() => crate::overlay::show_behind(&window),
             Some(window) => overlays.raise_quietly(&window),
             None => {}
@@ -541,11 +607,21 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 /// The longest the closing window waits for its page. It answers in a moment, but on a slow computer it can be busy
 /// for a second or two after it opened, and what was typed there would be lost.
 const CLOSE_WAIT: Duration = Duration::from_secs(3);
-/// The longest that Quit takes, counted from when it is asked for: the page's answer, a made companion or draft whose
-/// change is still running and the settings share it. The last MOMENT of the four seconds is for the app's end
-/// (Windows gives an app five when its session ends).
+/// How long the page itself waits, in ms, for what is still on its way, before it says that this isn't saved
+/// (`PanelEvent::Closing`): well inside CLOSE_WAIT, also when it was busy for a second first. Longer when the app
+/// quits: slow isn't unsaved, and a Quit that was held has to be asked for again.
+const ANSWER_TO_CLOSE: u64 = 700;
+const ANSWER_TO_QUIT: u64 = 1500;
+/// The longest that Quit takes, counted from when the one that ends the app is asked for: the page's answer, a
+/// made companion or draft whose change is still running and the settings share it. The last MOMENT of the four
+/// seconds is for the app's end (Windows gives an app five when its session ends).
 const QUIT_WAIT: Duration = Duration::from_millis(3800);
 const MOMENT: Duration = Duration::from_millis(200);
+/// Asked for again within this time, it is still the same Quit (a held key, a double press): from when it was
+/// asked for, and from when the page said something instead. Neither moves, so the next Quit always gets through.
+const SAME_QUIT: Duration = Duration::from_secs(1);
+/// How long what the page said counts for the next Quit. After that it is said once more, as it is by then.
+const SAID_LASTS: Duration = Duration::from_secs(60);
 
 /// The window was asked to close. True when it has to wait: its page may still have changes to send,
 /// since a change waits for the one before it (`app/store.js`, `app/made-host.js`), or something typed
@@ -557,10 +633,10 @@ fn waits_for_page(app: &AppHandle) -> bool {
 }
 
 /// Quit was asked for (`tray::quit_app`). True when it waits for the page of the open window, in the same way
-/// and no longer; the page can't keep it. The app then quits by itself (`go`). What it takes to save the rest
-/// comes after that (`quit_by`).
+/// and no longer. The app then quits by itself (`go`), unless something isn't saved: then it runs on as if nobody
+/// had asked, and the window says so (`Panel::keeps`). What it takes to save the rest comes after that (`quit_by`).
 pub fn quit_waits(app: &AppHandle) -> bool {
-    waits(app, app.state::<Panel>().ask_to_quit())
+    waits(app, app.state::<Panel>().ask_to_quit(Instant::now()))
 }
 
 fn waits(app: &AppHandle, close: Close) -> bool {
@@ -781,22 +857,23 @@ pub(crate) fn place_on_screen(parts: &Parts<'_>, id: &str) -> Option<usize> {
     crate::cast::place(parts.settings.get(crate::cast::SAVED_KEY).as_deref(), id)
 }
 
-/// The page's answer to `Closing`: everything it had to send is in the app, and the window goes. With
-/// `stay` something of it isn't: the window stays open, once, and comes to the front (without the keyboard),
-/// where its page says what (`say_first`). Once nothing is unsaved there any more, the page answers the same ticket again
+/// The page's answer to `Closing`: everything it had to send is in the app, and the window goes, or the app quits.
+/// With `stay` something of it isn't: the window stays open, once, and comes to the front, where its page says
+/// what (`say_first`). What was held by that is the answer to the page, none when nothing was: Quit can be asked
+/// for while the window closes. Once nothing is unsaved there any more, the page answers the same ticket again
 /// without `stay` (`Panel::all_saved`).
 #[tauri::command]
-pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>, ticket: u64, stay: bool) -> Result<(), String> {
+pub async fn settings_sent(window: WebviewWindow, panel: tauri::State<'_, Panel>, ticket: u64, stay: bool) -> Result<Option<Held>, String> {
     check(&window)?;
     if !stay {
         panel.all_saved(ticket);
     }
-    if stay && panel.keeps(ticket) {
-        say_first(window.app_handle(), ticket);
-    } else {
-        go(window.app_handle(), ticket);
+    let held = if stay { panel.keeps(ticket, Instant::now()) } else { None };
+    match held {
+        Some(held) => say_first(window.app_handle(), ticket, held),
+        None => go(window.app_handle(), ticket),
     }
-    Ok(())
+    Ok(held)
 }
 
 /// A click on a companion whose switch says so (an overlay's page): the settings window opens, or
@@ -891,6 +968,10 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
 }
 
 #[cfg(test)]
+#[path = "panel_outside_tests.rs"]
+mod outside_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
@@ -903,7 +984,7 @@ mod tests {
         let heard = panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(1));
         assert_eq!(panel.ask_to_close(), Close::Waiting, "a second click asks no second time");
-        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1 })]);
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1, "wait": 700 })]);
         assert!(!panel.may_go(7), "not its ticket");
         assert!(panel.may_go(1), "the page answered");
         assert!(!panel.may_go(1), "its time is over too, but the window went already");
@@ -928,108 +1009,293 @@ mod tests {
         assert_eq!(panel.ask_to_close(), Close::Asked(3));
     }
 
+    /// Moments of a test: `ms` after it began.
+    fn clock() -> impl Fn(u64) -> Instant {
+        let start = Instant::now();
+        move |ms| start + Duration::from_millis(ms)
+    }
+
+    /// Quit asked for at `at`, and the page has something to say `after` ms later.
+    fn held(panel: &Panel, ticket: u64, at: Instant, after: u64) {
+        assert_eq!(panel.ask_to_quit(at), Close::Asked(ticket));
+        assert_eq!(panel.keeps(ticket, at + Duration::from_millis(after)), Some(Held::Quit));
+    }
+
+    /// Whether the app ends for the answer to `ticket`, or for its time being up: not only its window.
+    fn ends(panel: &Panel, ticket: u64) -> bool {
+        panel.may_go(ticket) && panel.lock().quits.is_some()
+    }
+
     #[test]
     fn a_page_with_something_to_say_keeps_its_window_once() {
-        let panel = Panel::default();
+        let (panel, at) = (Panel::default(), clock());
         panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(1));
-        assert!(!panel.keeps(7), "not its ticket");
-        assert!(panel.keeps(1));
+        assert_eq!(panel.keeps(7, at(0)), None, "not its ticket");
+        assert_eq!(panel.keeps(1, at(0)), Some(Held::Closing));
         assert!(!panel.may_go(1), "its time is over later, and that closes nothing any more");
-        // Closed again: it goes, whatever the page answers.
+        // Closed again: it goes, whatever the page answers, soon or much later.
         assert_eq!(panel.ask_to_close(), Close::Asked(2));
-        assert!(!panel.keeps(2));
+        assert_eq!(panel.keeps(2, at(100_000)), None);
         assert!(panel.may_go(2));
-        assert!(!panel.keeps(2), "too late");
+        assert_eq!(panel.keeps(2, at(100_000)), None, "too late");
         panel.closed();
         // The next window can say something again.
         panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(3));
-        assert!(panel.keeps(3));
+        assert_eq!(panel.keeps(3, at(100_000)), Some(Held::Closing));
     }
 
     #[test]
     fn a_window_that_stayed_comes_to_the_front_only_while_that_still_counts() {
-        let stayed = || {
+        let at = clock();
+        let stayed = |what: Held| {
             let panel = Panel::default();
             panel.listen();
-            assert_eq!(panel.ask_to_close(), Close::Asked(1));
+            let asked = if what == Held::Quit { panel.ask_to_quit(at(0)) } else { panel.ask_to_close() };
+            assert_eq!(asked, Close::Asked(1));
             assert!(!panel.still_says(1), "nothing was said yet");
-            assert!(panel.keeps(1));
+            assert_eq!(panel.keeps(1, at(0)), Some(what));
             assert!(panel.still_says(1));
             panel
         };
-        // Asked for from the tray meanwhile, it is the same window.
-        let panel = stayed();
-        assert!(panel.stays());
-        assert!(panel.still_says(1));
-        // Closed meanwhile, and opened again: that one has nothing to say.
-        assert_eq!(panel.ask_to_close(), Close::Asked(2));
-        assert!(!panel.still_says(1), "its page was asked again");
-        assert!(panel.may_go(2));
-        assert!(!panel.still_says(1) && !panel.still_says(2), "it goes");
-        panel.closed();
-        assert!(!panel.still_says(1) && !panel.still_says(2), "it is gone");
-        panel.listen();
-        assert!(!panel.still_says(1) && !panel.still_says(2), "a new one");
-        // Quitting meanwhile.
-        let panel = stayed();
-        assert_eq!(panel.ask_to_quit(), Close::Asked(2));
-        assert!(!panel.still_says(1));
-        // Everything was saved meanwhile.
-        let panel = stayed();
-        panel.all_saved(1);
-        assert!(!panel.still_says(1));
+        for what in [Held::Closing, Held::Quit] {
+            // Asked for from the tray meanwhile, it is the same window.
+            let panel = stayed(what);
+            assert!(panel.stays());
+            assert!(panel.still_says(1));
+            // Closed meanwhile, and opened again: that one has nothing to say.
+            assert_eq!(panel.ask_to_close(), Close::Asked(2));
+            assert!(!panel.still_says(1), "its page was asked again");
+            assert!(panel.may_go(2));
+            assert!(!panel.still_says(1) && !panel.still_says(2), "it goes");
+            panel.closed();
+            assert!(!panel.still_says(1) && !panel.still_says(2), "it is gone");
+            panel.listen();
+            assert!(!panel.still_says(1) && !panel.still_says(2), "a new one");
+            // Quitting meanwhile.
+            let panel = stayed(what);
+            assert_eq!(panel.ask_to_quit(at(1000)), Close::Asked(2));
+            assert!(!panel.still_says(1));
+            // Everything was saved meanwhile.
+            let panel = stayed(what);
+            panel.all_saved(1);
+            assert!(!panel.still_says(1));
+        }
     }
 
     #[test]
     fn once_everything_was_saved_the_page_can_keep_its_window_again() {
-        let panel = Panel::default();
+        let (panel, at) = (Panel::default(), clock());
         panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(1));
-        assert!(panel.keeps(1));
+        assert!(panel.keeps(1, at(0)).is_some());
         panel.all_saved(1);
         assert_eq!(panel.ask_to_close(), Close::Asked(2));
         panel.all_saved(1);
-        assert!(panel.keeps(2), "what it has to say now is new");
+        assert!(panel.keeps(2, at(0)).is_some(), "what it has to say now is new");
         // What it said late, or while the window closes, changes nothing.
         panel.all_saved(1);
         assert_eq!(panel.ask_to_close(), Close::Asked(3));
         panel.all_saved(3);
-        assert!(!panel.keeps(3), "closed twice in a row it goes");
+        assert!(panel.keeps(3, at(0)).is_none(), "closed twice in a row it goes");
         assert!(panel.may_go(3));
     }
 
     #[test]
-    fn quitting_gives_the_page_the_same_moment_and_nothing_keeps_it() {
-        assert_eq!(Panel::default().ask_to_quit(), Close::Now, "no page: nothing to wait for");
-        let panel = Panel::default();
+    fn a_page_with_something_to_say_holds_quit_once_and_nothing_of_it_is_left() {
+        let (panel, at) = (Panel::default(), clock());
         let heard = panel.listen();
-        assert_eq!(panel.ask_to_quit(), Close::Asked(1));
-        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1 })]);
-        assert!(!panel.keeps(1), "whatever its page has to say");
-        assert!(!panel.stays(), "and when somebody asks for the window");
-        assert!(panel.may_go(1));
-        assert!(panel.lock().quits.is_some(), "it is the app that goes");
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1, "wait": 1500 })], "with more time than to close");
+        assert_eq!(panel.keeps(7, at(900)), None, "not its ticket");
+        assert_eq!(panel.keeps(1, at(900)), Some(Held::Quit));
+        // Everything is as before: its time ends nothing, and what ends the app without anybody asking has its own time.
+        assert!(!panel.may_go(1));
+        assert!(panel.quit_by() > Instant::now() + QUIT_WAIT - MOMENT);
+        assert!(panel.stays(), "the window can be asked for");
+        // The next one goes through, whatever the page answers, with all the time there is.
+        assert_eq!(panel.ask_to_quit(at(5000)), Close::Asked(2));
+        assert_eq!(panel.lock().quits.unwrap().by, at(5000) + QUIT_WAIT);
+        assert_eq!(panel.keeps(2, at(5100)), None);
+        assert!(ends(&panel, 2));
     }
 
     #[test]
-    fn asked_twice_to_quit_it_waits_no_longer() {
+    fn quit_without_a_window_or_an_answer_is_not_held() {
+        let (panel, at) = (Panel::default(), clock());
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Now, "no page: nothing to wait for");
         let panel = Panel::default();
         panel.listen();
-        assert_eq!(panel.ask_to_quit(), Close::Asked(1));
-        assert_eq!(panel.ask_to_quit(), Close::Now);
-        assert!(!panel.may_go(1), "the answer to the first comes too late");
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        assert!(ends(&panel, 1), "its time is over");
+        assert_eq!(panel.keeps(1, at(3001)), None, "too late");
+        assert!(panel.lock().quits.is_some());
     }
 
     #[test]
-    fn asked_to_quit_while_the_window_closes_it_waits_for_that() {
+    fn a_held_key_or_a_double_press_is_one_quit_and_a_second_one_always_gets_through() {
+        let at = clock();
+        // Before the page answered.
         let panel = Panel::default();
+        panel.listen();
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        for ms in [30, 60, 500, 999] {
+            assert_eq!(panel.ask_to_quit(at(ms)), Close::Waiting, "{ms}");
+        }
+        assert_eq!(panel.ask_to_quit(at(1000)), Close::Now);
+        assert!(!panel.may_go(1), "the answer to the first comes too late");
+        // After its words appeared: counted from there, however often it was pressed since.
+        let panel = Panel::default();
+        panel.listen();
+        held(&panel, 1, at(0), 200);
+        for ms in [230, 260, 1000, 1199] {
+            assert_eq!(panel.ask_to_quit(at(ms)), Close::Waiting, "{ms}");
+            assert!(panel.lock().quits.is_none());
+        }
+        assert_eq!(panel.ask_to_quit(at(1200)), Close::Asked(2));
+        assert_eq!(panel.keeps(2, at(1210)), None);
+        assert!(ends(&panel, 2));
+    }
+
+    #[test]
+    fn what_was_said_counts_for_the_next_quit_for_a_minute() {
+        let at = clock();
+        for first in [Held::Closing, Held::Quit] {
+            for (ms, holds) in [(1000, false), (59_999, false), (60_000, true), (500_000, true)] {
+                let panel = Panel::default();
+                panel.listen();
+                match first {
+                    Held::Quit => held(&panel, 1, at(0), 0),
+                    Held::Closing => {
+                        assert_eq!(panel.ask_to_close(), Close::Asked(1));
+                        assert_eq!(panel.keeps(1, at(0)), Some(Held::Closing));
+                    }
+                }
+                assert_eq!(panel.ask_to_quit(at(ms)), Close::Asked(2));
+                assert_eq!(panel.keeps(2, at(ms)), holds.then_some(Held::Quit), "{first:?} and Quit after {ms} ms");
+                assert_eq!(ends(&panel, 2), !holds);
+            }
+        }
+    }
+
+    #[test]
+    fn quit_right_after_the_window_stayed_is_held_too_since_nobody_can_have_read_why() {
+        let (panel, at) = (Panel::default(), clock());
         panel.listen();
         assert_eq!(panel.ask_to_close(), Close::Asked(1));
-        assert_eq!(panel.ask_to_quit(), Close::Waiting);
-        assert!(!panel.keeps(1));
-        assert!(panel.may_go(1) && panel.lock().quits.is_some());
+        assert_eq!(panel.keeps(1, at(0)), Some(Held::Closing));
+        held(&panel, 2, at(300), 100);
+        assert_eq!(panel.ask_to_quit(at(1400)), Close::Asked(3));
+        assert_eq!(panel.keeps(3, at(1400)), None);
+        assert!(ends(&panel, 3));
+    }
+
+    #[test]
+    fn closed_again_right_after_everything_was_saved_the_window_stays_for_a_new_change() {
+        let (panel, at) = (Panel::default(), clock());
+        panel.listen();
+        held(&panel, 1, at(0), 0);
+        panel.all_saved(1);
+        assert_eq!(panel.ask_to_quit(at(400)), Close::Waiting, "to Quit those words count until somebody can have read them");
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert_eq!(panel.keeps(2, at(500)), Some(Held::Closing), "what is typed and refused in that time isn't lost without a word");
+    }
+
+    #[test]
+    fn once_everything_was_saved_the_next_quit_is_held_again() {
+        let (panel, at) = (Panel::default(), clock());
+        panel.listen();
+        held(&panel, 1, at(0), 0);
+        panel.all_saved(1);
+        held(&panel, 2, at(5000), 0);
+    }
+
+    #[test]
+    fn quit_while_the_window_closes_is_held_like_any_quit() {
+        let (panel, at) = (Panel::default(), clock());
+        let heard = panel.listen();
+        assert_eq!(panel.ask_to_close(), Close::Asked(1));
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(2));
+        assert_eq!(*heard.lock().unwrap(), [json!({ "type": "closing", "ticket": 1, "wait": 700 }), json!({ "type": "closing", "ticket": 2, "wait": 1500 })]);
+        assert_eq!(panel.keeps(1, at(10)), None, "the answer to the first was already on its way");
+        assert!(!panel.may_go(1), "and its time ends before the second one's");
+        assert_eq!(panel.keeps(2, at(20)), Some(Held::Quit));
+        // The same, and the page has nothing to say: the app quits.
+        panel.all_saved(2);
+        assert_eq!(panel.ask_to_close(), Close::Asked(3));
+        assert_eq!(panel.ask_to_quit(at(2000)), Close::Asked(4));
+        assert!(!ends(&panel, 3) && ends(&panel, 4));
+    }
+
+    #[test]
+    fn closing_while_quit_waits_changes_nothing() {
+        let (panel, at) = (Panel::default(), clock());
+        panel.listen();
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        assert_eq!(panel.ask_to_close(), Close::Waiting);
+        assert_eq!(panel.keeps(1, at(10)), Some(Held::Quit));
+    }
+
+    #[test]
+    fn after_a_held_quit_closing_takes_only_the_window_and_at_once() {
+        let (panel, at) = (Panel::default(), clock());
+        panel.listen();
+        held(&panel, 1, at(0), 0);
+        assert_eq!(panel.ask_to_close(), Close::Asked(2));
+        assert_eq!(panel.keeps(2, at(500)), None, "not a second time");
+        assert!(panel.may_go(2));
+        assert!(panel.lock().quits.is_none(), "the app stays");
+        assert!(!panel.closed());
+        // And the next window's page has said nothing yet.
+        panel.listen();
+        held(&panel, 3, at(700), 0);
+    }
+
+    #[test]
+    fn opening_the_window_takes_no_quit_back() {
+        let (panel, at) = (Panel::default(), clock());
+        panel.listen();
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        assert!(!panel.stays());
+        assert!(ends(&panel, 1));
+        // Nor does it keep one from being held.
+        let panel = Panel::default();
+        panel.listen();
+        assert_eq!(panel.ask_to_quit(at(0)), Close::Asked(1));
+        assert!(!panel.stays());
+        assert_eq!(panel.keeps(1, at(10)), Some(Held::Quit));
+        assert!(panel.stays(), "then it is a window like any other");
+    }
+
+    #[test]
+    fn a_page_that_was_loaded_again_has_said_nothing_and_is_asked_again() {
+        let at = clock();
+        let again = |panel: &Panel| {
+            let heard = std::sync::Arc::new(Mutex::new(Vec::new()));
+            let into = std::sync::Arc::clone(&heard);
+            let events = Channel::new(move |body| {
+                if let tauri::ipc::InvokeResponseBody::Json(text) = body {
+                    into.lock().unwrap().push(serde_json::from_str::<serde_json::Value>(&text).unwrap());
+                }
+                Ok(())
+            });
+            assert!(panel.attached(events).is_some());
+            let heard = heard.lock().unwrap().clone();
+            heard
+        };
+        for quits in [false, true] {
+            let panel = Panel::default();
+            panel.listen();
+            let ask = |ms| if quits { panel.ask_to_quit(at(ms)) } else { panel.ask_to_close() };
+            assert_eq!(ask(0), Close::Asked(1));
+            assert_eq!(again(&panel), [json!({ "type": "closing", "ticket": 1, "wait": if quits { 1500 } else { 700 } })], "the same question");
+            assert!(panel.keeps(1, at(100)).is_some(), "and its answer counts");
+            assert!(again(&panel).is_empty(), "nothing waits for it");
+            assert!(!panel.still_says(1));
+            assert_eq!(ask(5000), Close::Asked(2));
+            assert!(panel.keeps(2, at(5000)).is_some(), "what the page before said is gone with it");
+        }
     }
 
     #[test]
@@ -1039,17 +1305,18 @@ mod tests {
         panel.listen();
         assert!(!moment(panel.quit_by()), "the app ends without anybody asking: there is time to save");
         let before = Instant::now();
-        assert_eq!(panel.ask_to_quit(), Close::Asked(1));
+        assert_eq!(panel.ask_to_quit(before), Close::Asked(1));
         let by = panel.quit_by();
-        assert!(by >= before + QUIT_WAIT && by <= Instant::now() + QUIT_WAIT);
+        assert_eq!(by, before + QUIT_WAIT);
         assert!(by > before + CLOSE_WAIT + MOMENT, "a page that never answers leaves time to save");
         std::thread::sleep(Duration::from_millis(5));
         assert!(panel.may_go(1));
         assert_eq!(panel.quit_by(), by, "counted from when it was asked for, not from the page's answer");
         assert!(!panel.closed());
         assert_eq!(panel.quit_by(), by, "nor from when the window was gone");
-        assert_eq!(panel.ask_to_quit(), Close::Now);
-        assert!(moment(panel.quit_by()));
+        assert_eq!(panel.ask_to_quit(before + SAME_QUIT), Close::Now);
+        assert_eq!(panel.quit_by(), before + SAME_QUIT, "nothing is waited for any more");
+        panel.lock().quits.as_mut().unwrap().by = before;
         assert!(panel.quit_by() > Instant::now(), "a disk that works still gets to save");
     }
 

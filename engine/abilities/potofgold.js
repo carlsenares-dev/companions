@@ -50,7 +50,7 @@ const BACK = cells(HEAP_BACK, RIM + HEAP_FRONT.length), FRONT_HEAP = cells(HEAP_
 // the companions). A coin of the heap glints now and then.
 export function potProp(owner, { ledge = null, x, y, s, lid = 0, front = true }) {
   const q = ledge?.geom();
-  const pot = { kind: 'potOfGold', owner, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : y, s, alpha: 1, lid, front, seed: Math.floor(rand(1, 999)) };
+  const pot = { kind: 'potOfGold', redraw: 'drift', owner, ledge: q ? ledge : null, dx: q ? x - q.x1 : 0, x, y: q ? q.y : y, s, alpha: 1, lid, front, seed: Math.floor(rand(1, 999)) };
   const glint = (px, now) => {
     const k = Math.floor(now / 140), i = Math.floor(hash(k, pot.seed, 3) * px.length);
     return hash(k, pot.seed, 4) < 0.35 ? px.map((p, j) => (j === i ? [p[0], p[1], GOLD.W] : p)) : px;

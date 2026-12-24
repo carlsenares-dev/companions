@@ -40,7 +40,7 @@ const nights = new WeakMap();                          // companion -> { t0, sid
 
 // It, beside him: `laid` 0..1 how much of it stands, `lit` 0..1 its windows, `alpha`.
 function cathedral(me, side) {
-  const dom = { kind: 'cathedral', owner: me, side, laid: 0, lit: 0, alpha: 1, x: () => me.x + side * (me.shapes.normal.bw / 2 + 5 + WIDE / 2) * me.s, draw(now) {
+  const dom = { kind: 'cathedral', redraw: () => me.sleeping && dom.lit === 1 && 'calm', owner: me, side, laid: 0, lit: 0, alpha: 1, x: () => me.x + side * (me.shapes.normal.bw / 2 + 5 + WIDE / 2) * me.s, draw(now) {
     const n = Math.floor(dom.laid * ORDER.length), ctx = env.ctx, s = me.s, X = Math.round(dom.x()), Y = Math.round(me.y), a = ctx.globalAlpha;
     ctx.globalAlpha = a * dom.alpha;
     for (let i = 0; i < n; i++) {

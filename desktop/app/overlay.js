@@ -14,7 +14,7 @@ import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
 import { say } from '../engine/speech.js';
-import { count as effects } from '../engine/particles.js';
+import { redraws as effects } from '../engine/particles.js';
 import { clockNow } from '../engine/clock.js';
 import { chooseSpot } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';

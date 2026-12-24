@@ -63,7 +63,7 @@ export async function no(g, ms = 420) {
 const HIGH = 5;
 // It comes up out of the box behind its front: up 0 to 1; lit: whether its lamp is on (now => true or false).
 export function aerial(me, lit = now => now % 520 < 260) {
-  const o = { kind: 'aerial', owner: me, alpha: 1, up: 0, lit };
+  const o = { kind: 'aerial', redraw: () => me.sleeping && 'calm', owner: me, alpha: 1, up: 0, lit };
   o.draw = now => { if (o.up > 0) drawAerial(me, me.s, corner(me, 3, 1), o.up, o.lit(now)); };
   props.add(o);
   return o;

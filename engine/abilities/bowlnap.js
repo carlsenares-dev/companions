@@ -32,12 +32,13 @@ const BOWL_PX = BOWL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.'
 const RIM = BOWL.length;         // from the ground to the rim, its pixels
 const naps = new WeakMap();
 
+const twitches = now => Math.sin(now / 900) > 0.55;   // (the tip of the tail)
 function bowlProp(me) {
-  const b = { kind: 'catBowl', owner: me, alpha: 0, tail: false, drawFront(now) {
+  const b = { kind: 'catBowl', redraw: now => me.sleeping && (twitches(now) ? 'drift' : 'calm'), owner: me, alpha: 0, tail: false, drawFront(now) {
     const s = me.s, ctx = env.ctx, a = ctx.globalAlpha;
     // The tail over the rim, its tip twitching now and then.
     if (b.tail) {
-      const color = k => me.look.color(k, 0, 0, now), flick = Math.sin(now / 900) > 0.55 ? Math.sin(now / 90) > 0 ? 1 : 0 : 0;
+      const color = k => me.look.color(k, 0, 0, now), flick = twitches(now) ? Math.sin(now / 90) > 0 ? 1 : 0 : 0;
       const rows = [[8, -11, 't'], [10, -11, 't'], [11, -10, 'r'], [12, -9, 't'], [12, -8, 't'], [12, -7, 'r'], [12, -6, 't'], [13, -5, 't'], [14 + flick, -4, 'r'], [16 + flick, -4 - flick, 'r'], [17 + flick, -5 - flick, 't']];
       for (const [c, r, k] of rows) { ctx.fillStyle = color('@' + k); ctx.fillRect(Math.round(me.x + c * s), Math.round(me.y + r * s), 2 * s, s); }
     }

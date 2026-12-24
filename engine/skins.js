@@ -551,6 +551,6 @@ function designAura(me, now) {
     const tag = a.colors[Math.floor(Math.random() * a.colors.length)];
     fx.emit({ kind: 'square', x: b.l + rand(l, r) * (b.r - b.l), y: b.t + rand(t, btm) * (b.b - b.t),
       vx: rand(-1, 1) * (a.drift ?? 1) * s, vy: -(a.rise ?? 6) * rand(0.6, 1.2) * s, life: (a.life ?? 800) * rand(0.8, 1.2),
-      size: rand(lo, hi), color: tag[0] === '@' ? me.look.color(tag, 0, 0, now) : tag, shrink: true, fade: a.fade ?? 0.85 });
+      size: rand(lo, hi), color: tag[0] === '@' ? me.look.color(tag, 0, 0, now) : tag, shrink: true, fade: a.fade ?? 0.85, redraw: Math.abs(a.rise ?? 6) > 9 ? 'active' : 'drift' });   // (rain needs more frames than embers)
   });
 }

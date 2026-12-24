@@ -426,7 +426,43 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       the.changed();
     }
     // The settings window's page: whose page is open, the name typed there, and what a person can press.
-    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false };   // idle: what is on in the editor, now and then
+    const shown = { view: 'one', id: 'bit', typed: null, undo: null, says: [], notes: [], said: '', row: null, bin: false, idle: null, built: 0, kept: false, held: null };   // idle: what is on in the editor, now and then; held: when a Quit was
+    // While the app keeps nothing (`stall`): what waits for the end of that, the skins somebody changed, by their names.
+    let stalls = false;
+    const waiting = new Map();
+    function keepSkin() {
+      const { file, id, name, text } = shown.skin, keep = () => disk.drafts.set(file, JSON.stringify({ name, source: { id, colored: text } }));
+      if (stalls) waiting.set(name, keep); else keep();
+      shown.skin = null;
+    }
+    function stall(ms) {
+      stalls = !is('the app keeps things all the while');
+      at(ms, () => {
+        stalls = false;
+        if (!is('what waited is lost')) for (const keep of waiting.values()) keep();
+        if (waiting.size && shown.held !== null) Object.assign(shown, { held: null, says: [] });
+        waiting.clear();
+        say({ kind: 'stall', over: true });
+      });
+    }
+    // Whether the window stays, since something isn't saved, once.
+    function isHeld(quits) {
+      const again = shown.held !== null && !(quits && is('each Quit is held'));
+      if (shown.skin && stalls) keepSkin();
+      if (is(quits ? 'quits though something is not saved' : 'closes though something is not saved') || again || !(waiting.size || (quits && is('Quit is held for nothing')))) return false;
+      shown.held = time;
+      const all = [...waiting.keys()].slice(is('names only the last') ? -1 : 0).map(name => `${name}: ${STRINGS['closing.notYet']}`);
+      shown.says = [[...all, STRINGS[quits && !is('after Quit it says how to close') ? 'closing.quitAgain' : 'closing.again']].join(' ')];
+      say({ kind: 'panel', says_first: 1, held: quits ? 'quit' : 'closing', raised: true });
+      if (quits && is('a held Quit goes on')) at(3800, end);
+      return true;
+    }
+    function end() {
+      if (the.exit) return;
+      say({ kind: 'quit' });
+      silent = true;
+      the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
+    }
     const keep = (id, companion, ms = 60) => at(ms, () => {
       disk.made.set(id, companion);
       say({ kind: 'made', event: 'saved', id });
@@ -513,15 +549,16 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
-        if (on === 'back') shown.row = null;
-        // A skin somebody colors (the one there is), with what is colored of it and not kept yet.
-        if (what === 'skins') shown.skin = { color: 'red', text: '' };
+        if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
+        // A skin somebody colors, with what is colored of it and not kept yet.
+        if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
         if (on === 'grid') shown.skin.text += ` ${shown.skin.color}`;
         if (what === 'skin') {
           const [file, text] = [...disk.drafts].find(([, kept]) => JSON.parse(kept).source.id === on.split(':')[3]) ?? [];
           if (!file || is('an unfinished skin is not on the page')) throw new Error(`there is no ${on}`);
-          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { color: 'red', text: JSON.parse(text).source.colored };
+          const { name, source: { id, colored } } = JSON.parse(text);
+          if (which === 'discard') disk.drafts.delete(file); else shown.skin = { file, id, name, color: 'red', text: colored };
         }
         if (on === 'use') {
           if (time < shown.built) throw new Error('use is switched off: not built yet');
@@ -566,16 +603,17 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ size: Number(which) }); });
         }
       },
-      type({ text }) { shown.typed = text; },
+      type({ into, text }) { if (into === 'name') shown.skin.name = text; else shown.typed = text; },
       look: () => ({ title: disk.made.get(shown.id)?.name ?? 'Bit', notices: shown.says, notes: shown.notes, said: shown.said, hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
+      if (isHeld(false)) return;
       if (shown.skin) {
         if (refusesDrafts && !is('closes though it can not save the skin')) {
           if (!is('does not say that the skin is not saved')) shown.says = [`${STRINGS['made.mySkin']}: ${STRINGS['made.draft.no.write-failed']} ${STRINGS['closing.again']}`];
           return;
         }
-        if (!is('an unfinished skin is lost')) disk.drafts.set('my-1', is('the last color is lost') && disk.drafts.has('my-1') ? disk.drafts.get('my-1') : JSON.stringify({ source: { id: 'my-2', colored: shown.skin.text } }));
+        if (!is('an unfinished skin is lost') && !(is('the last color is lost') && disk.drafts.has(shown.skin.file))) keepSkin();
         Object.assign(shown, { skin: null, says: [] });
       }
       if (shown.typed && refuses && !shown.kept && !is('closes though it can not save')) {
@@ -591,7 +629,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         const late = is('a typed name comes late') || (!drawn() && is('a name typed before nobody saw it comes late'));
         if (!lost) keep(shown.id, { ...disk.made.get(shown.id), name: shown.typed }, late ? 2700 : 60);
       }
-      Object.assign(shown, { typed: null, kept: false });
+      Object.assign(shown, { typed: null, kept: false, held: null, says: shown.held === null ? shown.says : [] });
       if (is('settings stay open') || (savers.length && is('the settings window hangs while it is open'))) return;
       // (The system's window goes with the one it is above.)
       if (savers.length && !is('the window for saving stays')) {
@@ -644,14 +682,15 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       }
       if (what.do === 'closeSettings') closeSettings();
       if (what.do === 'quit' && savers.length && is('Quit waits for the window for saving') && !what.late) at(6000, () => the.command({ do: 'quit', late: true }));
-      else if (what.do === 'quit') {
+      else if (what.do === 'quit' && shown.held !== null && time - shown.held < 1000) say({ kind: 'made up', note: 'still the same Quit' });
+      else if (what.do === 'quit' && !((own || is('Quit is held for nothing')) && isHeld(true))) {
         savers.length = 0;
         if (shown.typed && !is('a name typed at Quit is lost')) disk.made.set(shown.id, { ...disk.made.get(shown.id), name: shown.typed });
         for (const save of the.last ?? []) save();
-        say({ kind: 'quit' });
-        silent = true;
-        the.exit = is('crashes on quit') ? { code: 3, why: 'exit code 3' } : { code: 0, why: 'exit code 0' };
+        if (shown.skin) keepSkin();
+        end();
       }
+      if (what.do === 'stall') stall(what.ms);
       say({ kind: 'command', line: JSON.stringify(what), error: null });
     }));
 

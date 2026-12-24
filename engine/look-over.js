@@ -15,7 +15,8 @@
 //
 // How far it is (a coat half painted on) a layer keeps itself, so it's as far over the next skin. What a person chooses in
 // the settings takes all layers off (applySettings in settings.js): a move that laid one down asks liesOn when it matters.
-// Each look with a layer on knows what it's made of: `laid`, { layer, under }.
+// Each look with a layer on knows what it's made of: `laid`, { layer, under }. One whose colors change by the clock alone has
+// `moves`, true for as long as they do: a host that draws only when something changes goes on then (desktop/app/pacing.js).
 
 import { lookFor } from './skins.js';
 

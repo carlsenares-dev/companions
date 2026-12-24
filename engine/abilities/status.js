@@ -30,7 +30,7 @@ DGGGD
 // Its status on its bottom corner (the right one, as you look at it), drawn in front of everyone
 // on every frame while it's there; status.art says which.
 function showStatus(me, art) {
-  const status = { kind: 'status', owner: me, art, drawFront(now) {
+  const status = { kind: 'status', redraw: 'still', owner: me, art, drawFront(now) {
     const body = me.design.body, at = pointOf(me, [body.art[0].length - 1.5, body.art.length - 1.5]), k = Math.max(1, Math.round(me.s * 0.8));
     blit(status.art, at.x - k / 2, at.y - k / 2, k, now, null);
   } };

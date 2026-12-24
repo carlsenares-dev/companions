@@ -273,7 +273,7 @@ export async function chairBreak(g) {
   const me = g.me, s = env.S;
   const at = await toFloorWithRoom(g, 16);
   if (!at) return;
-  await unfold(g, 'chair', { kind: 'chair', owner: me, x: at.x, y: floorY(), s, reveal: 0 }, 12);
+  await unfold(g, 'chair', { kind: 'chair', redraw: 'still', owner: me, x: at.x, y: floorY(), s, reveal: 0 }, 12);
   await travelTo({ ledge: furnitureLedge(me, 'chair', CHAIR_SEAT.row, CHAIR_SEAT.crabDx), dx: 0, rest: 'chair' }, g, 'hop');
   await wait(2600, g);
   Object.assign(me.pose, { armR: 'hold', hold: 'drink' }); await wait(1100, g);   // a sip
@@ -367,7 +367,7 @@ async function getIntoBed(g) {
   const me = g.me, s = env.S;
   const at = await toFloorWithRoom(g, 2 * BED.halfWidth);
   if (!at) return false;
-  await unfold(g, 'bed', { kind: 'bed', owner: me, x: at.x, y: floorY(), s, reveal: 0, dir: at.dir, breathIn: false }, 14);
+  await unfold(g, 'bed', { kind: 'bed', redraw: 'still', owner: me, x: at.x, y: floorY(), s, reveal: 0, dir: at.dir, breathIn: false }, 14);
   await travelTo({ ledge: furnitureLedge(me, 'bed', BED.surfaceRow), dx: 0, rest: 'bed' }, g, 'hop');
   return true;
 }

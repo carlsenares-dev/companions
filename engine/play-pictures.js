@@ -50,6 +50,12 @@ export function pictureAt(play, ms) {
   for (const i of roundOf(play)) if ((left -= play.steps[i][1]) < 0) return i;
   return 0;
 }
+// How long it is from then until the next picture comes, ms.
+export function untilNext(play, ms) {
+  let left = ms % roundMs(play);
+  for (const i of roundOf(play)) if ((left -= play.steps[i][1]) < 0) return -left;
+  return 0;
+}
 // How long after it began picture `i` shows for the first time.
 export const startOf = ({ steps }, i) => steps.slice(0, i).reduce((ms, step) => ms + step[1], 0);
 

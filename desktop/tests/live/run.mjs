@@ -11,7 +11,7 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, files, windows, screen, travel, clicks, life, rest. Each starts the app afresh (made:
+// Parts (--only): start, made, unseen, unsaved, files, windows, screen, travel, clicks, life, rest. Each starts the app afresh (made:
 // four times, files: three times, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something

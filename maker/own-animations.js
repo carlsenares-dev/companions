@@ -32,6 +32,7 @@
 // Each is a file (ourPlace in kept-things.js, writeAnimation in engine/own-file.js), and the runtime gets them from there by itself
 // (runtime/made.js). There can be 50 in all. A companion somebody made has its animations in its drawing: none of this is for those.
 // Not every page has all designs from the start. One that isn't loaded yet is loaded when somebody opens or chooses something for it.
+// As a file one goes out with saveFile(companion, animation), when canSave says so, just as a skin (own-skins.js).
 //
 // Known limits, besides those in kept-things.js and choices.js:
 //   - The editor's preview plays what somebody works on also when the companion lets it rest ("redrawn", or no room beside the others).
@@ -117,7 +118,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return [[slot, play.as === IDLE ? true : one], ...MOMENTS.filter(as => as !== slot && choices.valueOf(id, as) === one).map(as => [as, null, true])];
   }
 
-  const kept = keepThings({ runtime, made, drafts, places: [place], kind: {
+  const kept = keepThings({ runtime, made, drafts, host, places: [place], kind: {
     ...ANIMATION, canHave, whenUsed: turnsOn,
     asUsed: today,
     refuses(id, by, old) {
@@ -279,8 +280,14 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { animations, drafts: unused.sort((a, b) => (a.id < b.id ? -1 : 1)), missing };
   }
 
-  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on } = kept;
-  const animations = { ready, canHave, list, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on };
+  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
+  const animations = {
+    ready, canHave,
+    // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
+    whose: () => kept.whose(list, id => MOMENTS.some(as => choices.valueOf(id, as))),
+    noMore: id => (canHave(id) === false ? null : place.noMore(id)),
+    list, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
+  };
   known.set(runtime, { host, animations });
   return animations;
 }

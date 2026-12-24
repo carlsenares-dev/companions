@@ -12,7 +12,7 @@ import { driving, NotTested } from './driving.mjs';
 import { absent, companionIn, declined, drawnAt, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'files', 'windows', 'screen', 'travel', 'clicks', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'screen', 'travel', 'clicks', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -69,8 +69,12 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   const page = () => ({ bounds: overlay().bounds, unit: app.log.last('page', e => e.overlay === label() && e.config)?.config.unit ?? 1 });
 
   // (Only what the log says after an answer counts from then on.)
-  const { until, ask, openSettings, byHand, dropSkin, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
-  const quit = () => { askedToQuit ||= !app.exit; return ends(); };
+  const { until, ask, openSettings, byHand, dropSkin, isHeld, quit: ends } = driving({ clock, running: () => app, answered: at => { mark = at + 1; } });
+  const quit = async () => {
+    askedToQuit ||= !app.exit;
+    const held = await ends();
+    if (held) note(`${part}: ${held}`);
+  };
   // Sends a companion to `to` (a window's key, or 'floor') and waits until it rests there. (It picks
   // its way by chance, and the longest take over 20 s on a busy computer.)
   async function go(id, to, ms = 60000) {
@@ -601,10 +605,77 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     return ['bit', mine];
   });
 
+  // ---------- what isn't saved when the settings window closes or the app quits ----------
+  // For a while the app keeps nothing, as with a disk that takes its time (`stall` in test_commands.rs). In that time one unfinished
+  // skin gets another name and a second one another color. So neither is kept when the window is closed or Quit chosen then: the
+  // window has to stay, once, and to name both.
+  const QUIT_IN = 4000, NOTICED_IN = 1000;   // (QUIT_WAIT in panel.rs, and until the test hears of it)
+  await run('unsaved', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) } }, async () => {
+    const STALLS = 15000, NAMES = ['Sunset', 'Waves'], skins = [], press = on => byHand({ do: 'press', on });
+    const drafts = () => app.drafts().map(({ text }) => ({ text, name: JSON.parse(text).name, id: JSON.parse(text).source.id }));
+    if (!await check('two skins are begun, each with a name', async () => {
+      await openSettings();
+      await press('roster:bit');
+      for (const name of NAMES) {
+        for (const on of ['skins:make', 'grid']) await press(on);
+        await byHand({ do: 'type', into: 'name', text: name });
+        await press('back');
+        await until(`${name} is kept`, () => (drafts().some(d => d.name === name) ? null : `only ${drafts().map(d => d.name).join(', ') || 'nothing'} is`), 5000);
+        skins.push(drafts().find(d => d.name === name).id);
+      }
+    })) return;
+    // The first gets the name `name` and the second the color `color` while the app keeps nothing, and then `command` is given:
+    // the window has to stay for that, and to name both, with `last` at the end.
+    async function staysFor(command, name, color, last) {
+      const areKept = () => { const [one, two] = skins.map(id => drafts().find(d => d.id === id)); return one?.name === name && Boolean(two?.text.includes(color)); };
+      await ask('the app keeps nothing for a while', { do: 'stall', ms: STALLS }, from => app.log.find(e => e.kind === 'command' && !e.error && JSON.parse(e.line).do === 'stall', from), 10000);
+      await press(`skin:continue:bit:${skins[0]}`);
+      await byHand({ do: 'type', into: 'name', text: name });
+      for (const on of ['back', `skin:continue:bit:${skins[1]}`, `color:${color}`, 'grid']) await press(on);
+      const from = app.log.read(), wanted = [name, NAMES[1]].map(which => `${which}: ${STRINGS['closing.notYet']}`);
+      app.command(command);
+      try {
+        await until('the settings window stays open', () => {
+          if (app.log.find(e => e.kind === 'panel' && e.closed, from)) throw new Error('the settings window closed and said nothing');
+          return app.log.find(e => e.kind === 'panel' && e.says_first, from) ? null : 'the app does not say so';
+        }, 10000);
+        for (const end = now() + 5000; ; await sleep(250)) {
+          const { notices } = await byHand({ do: 'look' });
+          if (notices.some(text => [...wanted, last].every(words => text.includes(words)))) break;
+          if (now() > end) throw new Error(`it does not say that both are not saved, and "${last}", but ${JSON.stringify(notices)}`);
+        }
+      } catch (e) { throw areKept() ? new NotTested(`both were kept before the window could say that they are not (${e.message})`) : e; }
+      return { from, areKept };
+    }
+    await check('closed while the app can not keep it, the settings window stays and names each of two changes; closed again it goes, and both are there later', async () => {
+      const { areKept } = await staysFor({ do: 'closeSettings' }, 'Sunrise', '#ffd34e', STRINGS['closing.again']);
+      const from = app.log.read();
+      app.command({ do: 'closeSettings' });
+      await until('closed again', () => (app.log.find(e => e.kind === 'panel' && e.closed, from) ? null : 'the settings window is still open'), 5000);
+      await until('both are kept', () => (areKept() ? null : `there is ${drafts().map(d => d.name).join(', ')}`), STALLS + 5000);
+    });
+    await until('the app keeps things again', () => (app.log.last('stall')?.over ? null : 'it does not say so'), STALLS + 5000).catch(e => note(`unsaved: ${e.message}`));
+    await check('Quit while the app can not keep it: the app stays, and its window names each of two changes; a second Quit ends it', async () => {
+      if (!isOpen()) await openSettings();
+      await press('roster:bit');
+      try {
+        const { from } = await staysFor({ do: 'quit' }, 'Sundown', '#e5484d', STRINGS['closing.quitAgain']);
+        if (!isHeld(from)) throw new Error('the window stays, but not since Quit was chosen');
+        // (Nothing of the first one is left that ends the app later.)
+        await sleep(QUIT_IN + NOTICED_IN);
+        if (app.exit) throw new Error(`the app ended by itself (${app.exit.why})`);
+      } catch (e) { askedToQuit = Boolean(app.exit); throw e; }
+      askedToQuit = true;
+      const again = now(), held = await ends(), ms = now() - again;
+      if (held) throw new Error('the second Quit was held, too');
+      if (ms > QUIT_IN + NOTICED_IN) throw new Error(`the second Quit took ${ms} ms, and should take ${QUIT_IN} at most`);
+      return `the second one took ${ms} ms`;
+    });
+  });
+
   // ---------- "Save as a file" ----------
   // What somebody made goes out through the system's own window for saving (saving.mjs). Three starts: the first saves, the
   // second deletes the companion, and in the third it comes back.
-  const QUIT_IN = 4000, NOTICED_IN = 1000;   // (QUIT_WAIT in panel.rs, and until the test hears of it)
   let own = null, as = skin, whole = null, which = null;   // the settings window; the companion as it is by now, its file, and as what it was deleted
   const { sees, asksWhere: asked, fillIn, press: pressThere, confirm, outcome, inWords, ended, endsAs, asksFirst, closeAll, unable } = saving({ clock, running: () => app, until, windows, settings: () => own, note, trace });
   // The name typed for every file is another than the app proposes. So a file with the proposed name tells that what was
