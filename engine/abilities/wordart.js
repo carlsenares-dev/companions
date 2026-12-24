@@ -1,5 +1,5 @@
 // WordArt's familiar rainbow arch: each glyph turns as one piece along the arc.
-import { env, wait, animate, readable } from '../core.js';
+import { env, wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
@@ -14,7 +14,7 @@ export default {
     const me = g.me, s = me.s, chars = [...spoken('Hello!').toUpperCase()];
     standHere(me); setShape(me, 'normal', 'front');
     const art = { kind: 'wordArt', owner: me, typed: 0, arc: 0, alpha: 1, drawFront() {
-      const ctx = env.ctx, r = readable(s), u = Math.max(1, Math.round(r * 0.5));
+      const ctx = env.ctx, u = Math.max(1, Math.round(s * 0.5));
       const widths = chars.map(ch => textWidth(ch) + 1), total = widths.reduce((a, b) => a + b, 0);
       let x = -total / 2;
       ctx.save(); ctx.globalAlpha *= art.alpha;
@@ -22,7 +22,7 @@ export default {
         const w = widths[i], pos = (x + w / 2) / Math.max(1, total / 2);
         if (i < art.typed) {
           ctx.save();
-          ctx.translate(Math.round(me.x + (x + w / 2) * u), Math.round(me.y - (22 + (1 - pos * pos) * 6 * art.arc) * s - 2.5 * (r - s)));
+          ctx.translate(Math.round(me.x + (x + w / 2) * u), Math.round(me.y - (22 + (1 - pos * pos) * 6 * art.arc) * s));
           ctx.rotate(pos * 0.45 * art.arc);
           drawText(ctx, ch, -(w - 1) / 2 * u + u, u, u, '#C3AFC6');
           drawText(ctx, ch, -(w - 1) / 2 * u, 0, u, BANDS[i % BANDS.length]);

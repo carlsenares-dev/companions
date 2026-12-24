@@ -78,7 +78,7 @@ export async function ninthBit(gY, gB) {
     shout.catch(() => {});
     Y.pose.eyes = 'wide';
     showBits(Y, 0, { white: ALL });
-    fx.burst(Y.x, Y.y - 5 * s, s, SPARK, 16, 12, 0, 500);
+    fx.burst(Y.x, Y.y - 8 * s, s, SPARK, 16, 12, 0, 500);
     squish(Y, -2);
     const lo = q.x1 + 9 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 9 * s;
     const land = clamp(Y.x + side * (Y.shapes.normal.bw / 2 + 16) * s, lo, hi), spot = { ledge: base, dx: land - q.x1, rest: 'stand' };

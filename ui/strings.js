@@ -248,9 +248,9 @@ export const STRINGS = {
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
-  'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
-  'made.draft.only.play': { one: '{name} has an animation that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
-  'made.draft.only.both': '{name} has skins and animations that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.',
+  'made.draft.only.skin': { one: '{name} has a skin that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.play': { one: '{name} has an animation that isn’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.' },
+  'made.draft.only.both': '{name} has skins and animations that aren’t in its drawing ({which}), so {name} stays as it is. What you colored is a new companion.',
   'made.draft.no.locked': 'This one can’t be opened with this version of the app. Update the app to go on with it.',
   'made.draft.no.no-drawing': 'This one wasn’t colored here, so it can’t be changed here.',
   'made.draft.no.too-big': 'This one is too big to be saved. Make it smaller, or take away some of what you added last.',
@@ -261,12 +261,6 @@ export const STRINGS = {
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
-  'made.skin.make': 'Make your own skin',
-  'made.skin.list': 'Your own skins',
-  'made.skin.wears': '{name} wears “{skin}” now.',
-  'made.skin.saved': '“{skin}” is saved.',
-  'made.skin.lost': '{name} was deleted, so what you colored in “{skin}” since then isn’t saved.',
-  'made.skin.lostColors': 'What you colored last in “{skin}” isn’t saved: a skin can have 64 colors at most.',
   'made.skin.anew': '{name} looks different now, so what you color is a new skin. The old one stays as it is.',   // name: of the companion
   'made.skin.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a skin of its own now.',
   'made.skin.apart': 'There are other unfinished changes to the same skin, so what you colored is a skin of its own now.',

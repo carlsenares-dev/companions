@@ -6,7 +6,7 @@
 // Along the top of the screen stands a row of tiny ones, as Linux shows one for every core. They do everything along
 // with it, falling over included.
 
-import { env, tick, wait, animate, clamp, easeOut, isCurrent, readable } from '../core.js';
+import { env, tick, wait, animate, clamp, easeOut, isCurrent } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
@@ -77,7 +77,7 @@ FFF
 // The screen as a prop: `open` 0..1, its lines { text, ok } with a light that runs while one isn't done, the tiny ones.
 // It stands over the place where Tux stands, or beside it where there's no room over it.
 function screenProp(me, words, dir) {
-  const u = unitOf(readable(me.s)), head = Math.max(15, (me.y - headTop(me).y) / me.s) + OVER, wide = Math.max(CORES * CORE, STATUS + Math.max(...words.map(w => textWidth(w)))) + 2 * PAD, high = words.length * PITCH + 2 * PAD - 2;
+  const u = unitOf(me.s), head = Math.max(15, (me.y - headTop(me).y) / me.s) + OVER, wide = Math.max(CORES * CORE, STATUS + Math.max(...words.map(w => textWidth(w)))) + 2 * PAD, high = words.length * PITCH + 2 * PAD - 2;
   const prop = { kind: 'startscreen', owner: me, open: 0, lines: [], cores: Array.from({ length: CORES }, () => ({ look: 'shut', turn: 0, up: 0, size: 0 })), drawFront(now) {
     if (prop.open <= 0) return;
     const ctx = env.ctx, s = me.s, W = wide * u, H = high * u, reach = 10 * u;

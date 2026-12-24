@@ -100,7 +100,7 @@ async function film(canvas, design, { as, id }, { within, scale = 0, every = EVE
     me.s = scale || scaleFor(me, within, height);
     while (as === 'pointer' && !scale && me.s > 1 && pointerFor(me, height).up + 3 * me.s > height) me.s--;
     const S = me.s, { bh, leg } = me.shapes.normal, tall = bh + leg, wide = Math.max(me.shapes.normal.bw, me.shapes.side.bw);
-    Object.assign(env, { S, W: WIDE * S, H: HIGH * S, MIN_S: 1, MAX_S: 99, READ_S: 0 });
+    Object.assign(env, { S, W: WIDE * S, H: HIGH * S, MIN_S: 1, MAX_S: 99 });
     const surfaces = as === 'travel' ? Object.entries(WINDOWS).map(([name, { y, ends }]) => ({ id: name, kind: 'edge', ownerId: `window-${name}`, x1: ends[0] * S, x2: ends[1] * S, y: y * S })) : [];
     initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H }, surfaces, floor: { y: FLOOR_AT * S }, occluders: [] }) });
     const ledges = { floor: FLOOR, ...Object.fromEntries(discoverLedges().map(ledge => [ledge.id, ledge])) };
