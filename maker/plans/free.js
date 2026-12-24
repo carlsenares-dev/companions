@@ -82,7 +82,6 @@ import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { asideOf, together } from '../arms.js';
 import { AROUND, bodyUnder, headOf, lowestMouth, runs, spotsOf } from '../guess.js';
-import { lettersUsed } from '../source.js';
 import { playsOn } from './plays.js';
 import { skinsOn } from './skins.js';
 
@@ -120,12 +119,8 @@ export function build(source, { name } = {}) {
   try { return made(source, cleanName(name) || 'Unnamed'); } catch (e) { if (e instanceof Problem) return e.answer; throw e; }
 }
 
-// The colors something is drawn in: { letter: color }. A letter that is only listed, or that only an animation has, is another thing's. What
-// is painted here in its color would be that thing (letterOf), and have the color a skin has for it.
-const colorsDrawn = source => { const used = lettersUsed(source); return Object.fromEntries(Object.entries(source.colors).filter(([ch]) => used.has(ch))); };
-
 function made(source, name) {
-  const notes = new Set(), { kind } = source, letters = colorsDrawn(source), views = { front: source.front, side: source.side?.from === 'drawn' ? source.side : null };
+  const notes = new Set(), { kind } = source, letters = { ...source.colors }, views = { front: source.front, side: source.side?.from === 'drawn' ? source.side : null };
   const asDrawn = { ...views }, mainColor = () => mainOfFront(asDrawn, kind, letters);
   alike(views, 'eyes', { front: 0, side: 0 }, letters, { mainColor, always: amongLegs(views.front, kind) || amongLegs(views.side, kind) });
   const { front, drawn, walks } = cutUp(views, kind, letters, notes);
@@ -157,7 +152,7 @@ function made(source, name) {
 
   const shapes = shapesOf(body, source.firm), moves = movesOf(source, body, walks ? 'legs' : kind === 'floats' ? 'floats' : 'noLegs', notes);
   if (squaresOf(body, shapes) > MOST.squares) throw new Problem('too-big', 'all');
-  const own = source.skins && skinsOn(body, source.skins, source), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
+  const own = source.skins && skinsOn(body, source.skins), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
   return { design: played ? played.design : whole, notes: [...notes], ...(own && { skins: own.notes }), ...(played && { plays: played.notes }),
     parts: { front: outlines(front, source.front, arms?.pivots ?? [], head), side: drawn && outlines(drawn, source.side, arms?.sidePivots ?? [], side.head) } };
 }
@@ -1138,7 +1133,7 @@ function sidePainted(source, { design: { body }, parts }, withArm) {
   // How far the front was moved when its empty edges went. The side stands in the middle of where the front does.
   const dx = head.cols[0] - parts.front.head.cols[0], dy = head.top - parts.front.head.top, middle = Math.round((W - w) / 2) - dx;
   const cells = new Map(), marks = { eyes: [], legs: [], arms: [], hanging: [] };   // "column,row" of the side -> its letter
-  const colors = colorsDrawn(source), named = new Map(Object.entries(colors).map(([ch, hex]) => [hex.toLowerCase(), ch]).reverse());
+  const { colors } = source, named = new Map(Object.entries(colors).map(([ch, hex]) => [hex.toLowerCase(), ch]).reverse());
   const letter = ch => (Object.hasOwn(colors, ch) ? ch : named.get((body.palette[ch] ?? ch).toLowerCase()));   // (painted eyes have letters of their own)
   const put = (c, r, ch) => { cells.set(`${c},${r}`, letter(ch)); return [c, r]; };
   const paint = (art, c0, r0) => around(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [put(c0 + c, r0 + r, ch)]))));

@@ -7,7 +7,6 @@
 import { ACTIONS } from '../../engine/catalog.js';
 import { cleanSource, KINDS, MOST, PAINT_LETTERS, PARTS } from '../../engine/made-source.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
-import { newColorName } from '../../engine/made-name.js';
 import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { mixHex } from '../../engine/color.js';
@@ -16,17 +15,6 @@ import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 const COLORS = { B: '#3db4f5', D: '#1f78c2', K: '#1b2a40', W: '#ffffff', P: '#ff8fb0', G: '#4caf50', L: '#8b5a2b' };
-// A source without the names of its colors: those are given by chance, so two that were painted alike have others.
-export const unnamed = ({ names, ...source }) => source;
-// The same source with a name for each of its colors, as in the app. Those it has stay: its skins have noted them.
-export const allNamed = source => ({ ...source, names: Object.fromEntries(Object.keys(source.colors).map(ch => [ch, source.names?.[ch] ?? newColorName()])) });
-// The letters that have the color they had in `was` and in `now` another name, or none any more. What a skin says of such a color would wait
-// for good, so where everything is as it was there are none.
-export const calledOtherwise = (was, now) => Object.keys(was.colors).filter(ch => now.colors[ch]?.toLowerCase() === was.colors[ch].toLowerCase() && now.names?.[ch] !== was.names?.[ch]);
-// The letters something is painted in, on the front, on the side or in a picture of an animation. (Others can be listed all the same.)
-export const lettersPainted = ({ front, side, plays = [] }) => new Set([front.art, side?.art ?? [], ...plays.flatMap(({ pictures }) => pictures.map(({ art }) => art))].flat().join('').replaceAll('.', ''));
-// make(n), made once for each n and then the same one: what is painted a second time is something new, with another name.
-export const once = make => { const all = new Map(); return n => all.get(n) ?? all.set(n, make(n)).get(n); };
 export const marked = (...boxes) => ({ how: 'painted', boxes });
 export const NONE = { how: 'none' };
 

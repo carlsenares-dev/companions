@@ -14,7 +14,7 @@ import { quietly, stopAt, world } from './lib/skin-hosts.mjs';
 
 mock.timers.enable({ apis: ['setTimeout'] });                  // (nothing is tried again by itself)
 const [ONE, TWO, THREE] = [1, 2, 3].map(skinId), PLAIN = small(), START = withTinted(PLAIN, [ONE, 11], [TWO, 22]), DRAWN = paint(START, 'front', [[0, 0], [1, 0]], '#ff5fa2');
-const shades = (w, id) => skinsIn(w, id).map(one => one.split(' ')[1]), picture = ({ skins, names, ...rest }) => rest;   // (names: what is colored anew after a restart is something new)
+const shades = (w, id) => skinsIn(w, id).map(one => one.split(' ')[1]), picture = ({ skins, ...rest }) => rest;
 const unfinished = w => [...w.drafts().values()].map(text => readDraft(text)).filter(({ kind }) => kind === 'skin').map(({ source }) => shade(source.skin));
 
 function each(name, run, { as = [false, true], kinds = ['preview', 'app'] } = {}) {

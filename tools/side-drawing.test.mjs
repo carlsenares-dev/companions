@@ -8,7 +8,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { anySource, atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
-import { flat } from './lib/made-plays.mjs';
 import { added, markMoved, READY } from '../maker/editor/marks.js';
 import { build, sideToPaint } from '../maker/plans/free.js';
 import { cleanSource, setPart, setSide, viewOf } from '../maker/source.js';
@@ -102,15 +101,6 @@ for (const [what, make] of [['drawings made by chance', anySource], ['drawings w
   assert.ok(other.length <= Math.ceil(same / 100), `other from the side: ${other}`);
   assert.ok(arms <= Math.ceil(same / 20), `${arms} with their arm elsewhere`);
   assert.ok(none <= Math.ceil(same / 100), `${none} couldn't be drawn by hand`);
-});
-
-// (Eyes of one square are the engine's, so all that is known of them there is their color.)
-test('the eyes on it are what they are in front, whatever else has had their color before', () => {
-  const rows = ['BBBBBBBB', 'BKBBBBKB', 'BBBBBBBB', 'BBBBBBBB', '.G....G.', '.G....G.'], more = { kind: 'legs', eyes: marked([1, 1, 1, 1], [6, 1, 6, 1]), legs: marked([1, 4, 1, 5], [6, 4, 6, 5]) }, plain = drawing(rows, more), side = sideToPaint(plain);
-  assert.ok(side.art.some(row => row.includes('K')));
-  // Once it's only listed, and once an animation is painted in it.
-  const colors = { Z: plain.colors.K, ...plain.colors };
-  for (const plays of [undefined, [flat('sleep', [rows.map((row, r) => (r ? row : row.replaceAll('B', 'Z')))])]]) assert.deepEqual(sideToPaint(drawing(rows, { ...more, colors, ...(plays && { plays }) })), side);
 });
 
 test('each leg keeps its own drawing and colors', () => {

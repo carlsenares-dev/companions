@@ -1,6 +1,6 @@
 // Drawing an animation from the companion's editor, there and back (maker/editor/play-visit.js), with the whole editor of animations
 // on a page without a browser: what the bar says of a draft, and what somebody is told who goes back. What the host is told and
-// what stays is asked by itself in tools/editor-own-moves.test.mjs. And with the companion's whole editor on that page: a source that begins.
+// what stays is asked by itself in tools/editor-own-moves.test.mjs.
 //   node --test tools/editor-visit.test.mjs
 import { click, openPage, press, until } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
@@ -88,16 +88,4 @@ test('a host may close all of it while it’s told the last step, once the compa
     await new Promise(done => setTimeout(done));
     assert.deepEqual([told.at(-1).plays.length, told.at(-1).picks.idle?.length ?? 0, page.body.children.length], [1, way === 'use' ? 4 : 0, 0], way);
   }
-});
-
-// (A copy of one of ours opens like that, and the copy can be the very same one twice.)
-test('a source that begins gets a name for each of its colors, others each time, and one that goes on is the very same', t => {
-  const page = openPage(), opened = own => { const editor = createEditor(page.body, { source: bit, name: 'Bo', check: async design => ({ design, notes: [] }), ...own }); t.after(() => editor.destroy()); return editor.now().source; };
-  const [one, other] = [opened({ begins: true }), opened({ begins: true })], letters = Object.keys(bit.colors).sort();
-  assert.deepEqual([one, other].map(({ names }) => Object.keys(names ?? {}).sort()), [letters, letters]);
-  assert.ok(letters.every(ch => one.names[ch] !== other.names[ch]));
-  assert.deepEqual([one, other].map(({ names, ...rest }) => rest), [bit, bit]);
-  const again = opened({ source: one, begins: true });
-  assert.ok(letters.every(ch => again.names[ch] !== one.names[ch]), 'also from one that has names');
-  assert.deepEqual([opened(), opened({ source: one })].map((source, i) => source === [bit, one][i]), [true, true]);
 });

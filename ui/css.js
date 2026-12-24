@@ -15,6 +15,8 @@ const rules = String.raw`
 &, & * { box-sizing: border-box; }
 & [hidden] { display: none !important; }
 & button, & input { font: inherit; color: inherit; }
+/* (An iPhone zooms the page in at any field with smaller letters, and it stays that way.) */
+@media (pointer: coarse) { & input:is([type="text"], [type="search"]) { font-size: 16px; } }
 & button { cursor: pointer; }
 & button:focus-visible, & input:focus-visible, & [tabindex]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 & .ic { display: inline-grid; place-items: center; flex: none; }

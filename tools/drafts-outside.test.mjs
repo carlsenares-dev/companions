@@ -10,7 +10,6 @@ import { createDrafts } from '../maker/drafts.js';
 import { build } from '../maker/plans/free.js';
 import { cleanSource, emptySource, paint, setPart, setSide } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
-import { once } from './lib/drawn-sources.mjs';
 
 const id = n => `my-${String(n).padStart(12, '0')}`;
 const first = id(1), limit = 256 * 1024;
@@ -18,7 +17,7 @@ const replay = process.env.DRAFT_SEED;
 const squares = [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]];
 const colors = n => `#${(0x125000 + n).toString(16).padStart(6, '0')}`;
 const base = paint(emptySource('noLegs', 8, 8), 'front', squares, '#49718d');
-const drawing = once(n => cleanSource(paint(base, 'front', [[3, 3], [4, 4]], colors(n))));
+const drawing = n => cleanSource(paint(base, 'front', [[3, 3], [4, 4]], colors(n)));
 const picture = (source, name = 'Pebble') => {
   const { design, problem } = build(source, { name });
   assert.ok(design, problem);

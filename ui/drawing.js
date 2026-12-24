@@ -90,7 +90,7 @@ export function createDrawingMenu(ctx) {
       try { copy = ctx.copy.of(design); } catch (error) { console.error(error); }
       if (!copy) { tell(t('made.noCopy', { name })); return; }
       leave();
-      begin(newMadeId(), { source: copy.source, begins: true, name: t('editor.myCopy', { name }) }, from, false);
+      begin(newMadeId(), { source: copy.source, name: t('editor.myCopy', { name }) }, from, false);
     });
     copying = { id, stop };
     undo.say(t('made.copying', { name }));
@@ -110,13 +110,13 @@ export function createDrawingMenu(ctx) {
     return !!start && !start.dispatchEvent(new start.ownerDocument.defaultView.CustomEvent(`companions:${what}`, { detail, cancelable: true }));
   }
   // canChoose: nothing is there yet, so somebody may take a ready shape in it (takeOver). way: which page of the first question
-  // it began from then, if any. begins: as in createEditor.
-  function begin(id, { source, begins = false, name }, from, canChoose) {
+  // it began from then, if any.
+  function begin(id, { source, name }, from, canChoose) {
     const v = { id, from, canChoose, way: null, isOut: false, refused: isRefused(id), moved: null, note: null, last: null };
     v.el = h('section', { class: 'companion-maker', 'aria-label': source ? t('made.coloring', { name: name || unnamed() }) : t('made.color') });
     visit = v;
     ctx.opened(v.el);
-    try { v.editor = ctx.open(v.el, { source, begins, name: name ?? '', check: ctx.check, others: () => onScreen(v.id), clipboard,
+    try { v.editor = ctx.open(v.el, { source, name: name ?? '', check: ctx.check, others: () => onScreen(v.id), clipboard,
       isOn: action => can(runtime.inspect.all[v.id] ?? NEW, action),
       onChange: (now, called) => { v.last = { source: now, name: called }; return drafts.keep(v.id, now, called).then(inBar); },
       onDone: about => during(use(v, about)),
