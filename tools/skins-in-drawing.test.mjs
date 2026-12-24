@@ -8,12 +8,14 @@ import { readFileSync } from 'node:fs';
 import { isTaken, isTooLong, MAX_FILE, readDraft, readKept, writeDraft, writeTaken } from '../engine/made-file.js';
 import { isPaint } from '../engine/own-file.js';
 import { openColoring } from '../maker/coloring.js';
-import { addSkin, changeColor, cleanSource, mergeColors, move, paint, removeSkin, replaceSkin } from '../maker/source.js';
+import { build } from '../maker/plans/free.js';
+import { addSkin, changeColor, cleanSource, keepPlay, mergeColors, move, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS, t as say } from '../ui/strings.js';
 import { A, C, COLORS, designOf, ID, leftIn, listed, NAME, put, rowsOf, shade, skinsIn, small, sourceIn, tinted, twoColoredEyes, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { filler, skinId } from './lib/made-skins.mjs';
 import { quietly, refusal, stopAt, world } from './lib/skin-hosts.mjs';
+import { seenIn } from './lib/skins-outside.mjs';
 
 mock.timers.enable({ apis: ['setTimeout'] });                  // (nothing is tried again by itself)
 const [ONE, TWO, THREE] = [1, 2, 3].map(skinId), PLAIN = small(), THREE_SKINS = withTinted(PLAIN, [ONE, 11], [TWO, 22], [THREE, 33]);
@@ -305,17 +307,22 @@ each('something else has its id by then: it’s gone, and that stays', async (w,
 const TOP = [[0, 0], [1, 0], [2, 0]], PINK = '#ff5fa2', GOLD = '#ffe08a';
 const belly = tinted(PLAIN, 22, TWO, { name: 'Belly', does: it => it.choose(C, GOLD) });
 const without = mergeColors(PLAIN, C, Object.keys(COLORS)[0]), PLAY = flat('sleep', [without.front.art.map((row, r) => (r ? row : C.repeat(3) + row.slice(3)))]);
-const TAKEN = { 'a new color': paint(without, 'front', TOP, PINK), 'an animation': { ...without, colors: { ...without.colors, [C]: PINK }, plays: [PLAY], follows: { [C]: C }, picks: { sleep: PLAY.id } } };
-for (const [what, drawn] of Object.entries(TAKEN)) each(`${what} has a letter of the skin when it comes back: what was chosen for the old one stays in the skin and colors nothing else`, async (w, window, { isNew }) => {
+const TAKEN = { 'a new color': paint(without, 'front', TOP, PINK), 'an animation': keepPlay(without, { play: PLAY, colors: { ...without.colors, [C]: PINK }, follows: {} }).source };
+for (const [what, drawn] of Object.entries(TAKEN)) each(`${what} has a letter of the skin when it comes back: what was chosen for the old one waits in the skin until that is back, and colors nothing else`, async (w, window, { isNew }) => {
+  assert.equal(drawn.colors[C], PINK);
+  const draws = async source => { if (isNew) { window.drafts.keep(ID, { ...source }, NAME); await window.drafts.flush(); } else assert.equal((await window.drafts.use(ID, { source, design: designOf(source), name: NAME })).became, 'kept'); };
   const { rev } = await window.skins.remove(ID, TWO);
-  if (isNew) { window.drafts.keep(ID, { ...drawn }, NAME); await window.drafts.flush(); } else {
-    await window.drafts.open(ID);
-    assert.equal((await window.drafts.use(ID, { source: drawn, design: designOf(drawn), name: NAME })).became, 'kept');
-  }
+  await window.drafts.open(ID);
+  await draws(drawn);
   assert.deepEqual(await window.skins.restore(ID, TWO, rev), { id: TWO });
   const { skins: [skin], ...rest } = sourceIn(w);
   assert.deepEqual(rest, drawn, 'the drawing is as it was');
-  assert.deepEqual([shade(skin), Object.values(skin.colors).sort(), Object.hasOwn(skin.colors, C)], [22, ['#000016', GOLD], false]);
+  assert.deepEqual(skin, belly, 'and so is the skin');
+  const { design, skins: [note] } = build(sourceIn(w), { name: NAME }), all = seenIn(design, TWO);
+  assert.ok(!JSON.stringify(all).includes(GOLD) && JSON.stringify(all).includes(PINK), 'what is new has its own color');
+  assert.deepEqual(note.colors, [C], 'and it is said that a color waits');
+  await draws(PLAIN);
+  assert.deepEqual([sourceIn(w).skins, seenIn(designOf(sourceIn(w)), TWO).front[3].split(' ')[3]], [[belly], GOLD], 'the belly is back, and has its color');
 }, { source: addSkin(PLAIN, belly) });
 // ---------- colored on after it was deleted ----------
 for (const [what, does] of Object.entries({
@@ -329,3 +336,25 @@ for (const [what, does] of Object.entries({
   const { id, became } = await window.skins.use(ID, TWO, { skin: tinted(PLAIN, 13, TWO), name: 'Mine' });
   assert.deepEqual([became, id === TWO, skinsIn(w).map(one => one.split(' ')[1])], ['as-new', false, ['11', '33', '13']]);
 });
+
+each('a deleted skin whose color is gone from the drawing: the picture of it in the list says nothing about what has that letter now', async (w, window, { isNew }) => {
+  await window.skins.remove(ID, ONE);
+  // The belly goes, and something new is painted, which gets the letter that is free.
+  const now = sourceIn(w), belly = now.front.art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === C ? [[c, r]] : [])));
+  const next = paint(paint(now, 'front', belly, COLORS[A]), 'front', [[0, 0], [1, 0]], '#8e4585');
+  assert.equal(next.colors[C], '#8e4585', 'the same letter for another thing');
+  if (isNew) { window.drafts.keep(ID, next, NAME); await window.drafts.flush(); }
+  else assert.equal((await window.made.changeDrawn(ID, { design: designOf(next), source: next, name: NAME }, () => true)).refused, undefined);
+  await settle();
+  const [{ source: { skin } }] = await rowsOf(window), seen = window.skins.counts(ID, skin);
+  assert.deepEqual([skin.colors[C], seen.colors[C], shade(seen)], ['#e01b24', undefined, 11]);
+}, { source: addSkin(PLAIN, tinted(PLAIN, 11, ONE, { name: 'Skin 11', does: it => it.choose(C, '#e01b24') })) });
+
+each('one that begins (an app\'s icon gave it): its colors get names, and no two such ones share one. Any other keeps what it has', async (w, window) => {
+  const [first, second, plain] = ['my-000000008881', 'my-000000008882', 'my-000000008883'], source = { ...small(), icon: true };
+  const add = (id, more) => window.made.addDrawn(id, { design: designOf(source), source, name: NAME, ...more });
+  await add(first, { begins: true }); await add(second, { begins: true }); await add(plain);
+  const [one, other, none] = [first, second, plain].map(id => sourceIn(w, id).names);
+  assert.deepEqual([Object.keys(one), Object.keys(other), none], [Object.keys(COLORS), Object.keys(COLORS), undefined]);
+  assert.equal(new Set([one, other].flatMap(Object.values)).size, 8);
+}, { as: [false] });

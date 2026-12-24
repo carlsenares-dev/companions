@@ -29,11 +29,15 @@ import { dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
+import { shapeIn } from '../../engine/play-pictures.js';
+import { openColoring } from '../../maker/coloring.js';
+import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability } from '../../engine/abilities.js';
 import wrath from '../../engine/abilities/wrath.js';
+import { effective } from '../../runtime/own.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
 import { visit } from '../../engine/abilities/gatherflowers.js';
@@ -438,6 +442,78 @@ function skinsSheet(design) {
     });
     caption(sheet.ctx, cell, lookFor(design, key).label);
   });
+  return sheet;
+}
+
+// Skins a person painted for a companion whose body is a block (engine/block.js), each a click on the front's squares, in every
+// shape it takes: the paint goes along with the block. Its side has the front's, but for the last one, where it's painted, too.
+const PAINTED = [
+  ['A face and\na shirt', { colors: [[['arms'], '#2f9c5a'], [['legs'], '#2b4fa0']], front: ['............', '.p........p.', '....kkkk....', 'ssssyssyssss'] }],
+  ['A heart', { colors: [[['B', 'arms', 'legs'], '#3b6fd4']], front: ['....w..w....', '...wwwwww...', '....wwww....', '.....ww.....'] }],
+  ['Begun\nfrom Gold', { from: 'gold', front: ['k.k.k..k.k.k', '............', '............', 'k.k.k..k.k.k'] }],
+  ['All of it,\nside too', { colors: [[['eye'], '#ffffff'], [['arms', 'legs'], '#1f2430']], front: ['kkkkkkkkkkkk', 'kk.kkkkkk.kk', 'gggggggggggg', 'bbbbbbbbbbbb'], side: ['kkkkkkkkk', 'kkk.kkk.k', 'ygggggggg', 'ybbbbbbbb'] }],
+], PAINT = { p: '#ff8fb0', k: '#1f2430', s: '#2f9c5a', y: '#f2c53a', w: '#ffffff', g: '#48a868', b: '#3b6fd4' };
+function colored(design, id, [name, { from, colors = [], ...views }]) {
+  const coloring = openColoring(design, { id, name, from });
+  for (const [names, color] of colors) coloring.choose(names, color);
+  for (const [view, rows] of Object.entries(views)) for (const [ch, color] of Object.entries(PAINT)) coloring.paint(view, rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === ch ? [[x, y]] : []))), color);
+  return coloring;
+}
+function paintedSheet(design) {
+  const S = 4, W = 24, H = 21, skin = 'my-000000000001';
+  const poses = [
+    ['standing', {}], ['turned right', { view: 'side', face: 1 }], ['turned left', { view: 'side', face: -1 }], ['walking', { pose: { legs: 'walkB' } }], ['walking, turned', { view: 'side', face: 1, pose: { legs: 'walkA' } }],
+    ['looks up', { pose: { eyes: 'up' } }], ['sitting', { pose: { sit: true } }], ['squash', { shape: 'squash' }], ['stretch', { shape: 'stretch', pose: { armL: 'up', armR: 'up', legs: 'walkB' } }], ['yawn', { shape: 'tall', pose: { armL: 'up', armR: 'up', eyes: 'closed' } }],
+    ['leaning', { view: 'side', face: -1, shape: 'lean', pose: { armR: 'crossed', armL: 'none' }, rot: LEAN_ROT }], ['lying', { shape: 'lie', pose: { sit: true, legs: 'none', eyes: 'sleep' } }],
+  ];
+  const sheet = makeSheet({
+    file: `${folder(design)}/painted.png`, group: groupOf(design), title: `${design.name}: painted`,
+    about: 'Skins a person painted for it, in every shape it takes. Its body is a block, so the paint is stretched with it: what is outside its eyes stays there, what is between them gets wider and narrower.',
+    rows: PAINTED.length, cols: poses.length, cellW: W * S, cellH: H * S, rowLabels: PAINTED.map(([label]) => label),
+  });
+  env.S = S;
+  PAINTED.forEach((one, r) => {
+    const painted = { ...design, skins: { [skin]: colored(design, skin, one).worn() } };
+    poses.forEach(([label, o], c) => {
+      const cell = sheet.open(r, c);
+      inCell(sheet.ctx, cell, ctx => {
+        const y = cell.h - 4 * S;
+        ctx.fillStyle = GROUND; ctx.fillRect(6, y, cell.w - 12, 2);
+        drawStill(painted, S, { ...o, skin }, Math.round(cell.w / 2), y);
+      });
+      if (!r) caption(sheet.ctx, cell, label);
+    });
+  });
+  return sheet;
+}
+
+// Animations a person made for such a companion, begun with what the editor offers. Each picture of one is a drawing, and before and
+// after it there is the block: the first of each row.
+const THEIRS = [['hop', 'idle', 'front'], ['wave', 'idle', 'front'], ['step', 'walk', 'side']];
+function ownMovesSheet(design) {
+  const S = 4, W = 24, H = 24, skin = 'my-000000000001', looks = [['', {}], ['White', { skin: 'white' }], ['a skin of\ntheir own', { skin, outfit: { head: 'party' } }]];
+  const skins = [colored(design, skin, PAINTED[0]).result()], made = THEIRS.map(([way, as, view], i) => {
+    const id = `my-00000000001${i}`, work = createPlayWork({ design, id, name: way, as });
+    work.look(view); work.begin(way);
+    const { play, ...file } = work.result().out, { design: laid } = effective(design, { animations: [{ ...file, play }], plays: { [as]: id }, skins }, error => { throw error; });
+    return { way, view, laid, play: laid.plays[0] };
+  });
+  const cols = 1 + Math.max(...made.map(({ play }) => play.steps.length)), rows = made.flatMap(one => looks.map(([label, look]) => ({ ...one, label: label || `${one.way},\nits colors`, look })));
+  const sheet = makeSheet({
+    file: `${folder(design)}/own-moves.png`, group: groupOf(design), title: `${design.name}: animations somebody made`,
+    about: 'As it stands, then each picture: in its own colors, in White, and in a skin somebody painted, with a hat on. Its body is a block, the pictures are drawings.',
+    rows: rows.length, cols, cellW: W * S, cellH: H * S, rowLabels: rows.map(({ label }) => label),
+  });
+  env.S = S;
+  rows.forEach(({ laid, play, view, look }, r) => [null, ...play.steps].forEach((step, c) => {
+    const cell = sheet.open(r, c);
+    inCell(sheet.ctx, cell, ctx => {
+      const y = cell.h - 4 * S;
+      ctx.fillStyle = GROUND; ctx.fillRect(6, y, cell.w - 12, 2);
+      drawStill(laid, S, { view, ...look, ...(step && { pose: { variant: step[0] }, size: shapeIn(laid, play, c - 1) }) }, Math.round(cell.w / 2), y);
+    });
+    if (r % looks.length === 0) caption(sheet.ctx, cell, step ? `picture ${c}` : 'standing');
+  }));
   return sheet;
 }
 
@@ -2705,6 +2781,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     await add(() => sizeSheet(design, refs));
     await add(() => ({ ...companionSheet(design), file: `${design.id}/poses.png` }));
     await add(() => ({ ...skinsSheet(design), file: `${design.id}/skins.png` }));
+    if (design.body.kind === 'block') for (const [make, name] of [[paintedSheet, 'painted'], [ownMovesSheet, 'own-moves']]) await add(() => ({ ...make(design), file: `${design.id}/${name}.png` }));
     await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
@@ -2725,6 +2802,7 @@ export async function buildSheets(onProgress = () => {}) {
   for (const design of Object.values(designs)) {
     await add(() => companionSheet(design));
     await add(() => skinsSheet(design));
+    if (design.body.kind === 'block') for (const make of [paintedSheet, ownMovesSheet]) await add(() => make(design));
     await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }

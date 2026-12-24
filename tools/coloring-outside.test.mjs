@@ -507,17 +507,18 @@ test('a named built-in hat stays with the skin', () => {
   assert.deepEqual(coloring.worn().wear, design.skins.cap.wear);
 });
 
-test('Clawd has colors, part names, and no drawing entries', () => {
+test('Clawd has a front and a side to paint, and the file calls his body’s color "body"', () => {
   const design = freeze(load('clawd'));
   const coloring = open(design);
-  assert.deepEqual(coloring.drawings(), []);
-  assert.equal(coloring.paint('front', [[0, 0]], red), false);
-  assert.equal(coloring.choose(['body'], blue), true);
+  assert.deepEqual(coloring.drawings().map(({ key, on }) => [key, on.length, on[0].length]), [['front', 4, 12], ['side', 4, 9]]);
+  assert.equal(coloring.paint('front', [[0, 0]], red), true);
+  assert.equal(coloring.choose(['B'], blue), true);
   assert.equal(coloring.choose(['eye'], green), true);
-  const skin = roundTrip(coloring, design);
-  assert.deepEqual(skin.drawings, {});
+  const skin = kept(coloring.result());
+  assert.deepEqual(Object.keys(skin.drawings), ['front', 'side']);
   assert.deepEqual(skin.colors, { body: blue, eye: green });
-  assert.equal(coloring.worn().colors.body, blue);
+  assert.equal(coloring.worn().colors.B, blue);
+  roundTrip(coloring, design);
 });
 
 test('Medusa keeps a correction on an idle frame through a front recolor and undo', () => {

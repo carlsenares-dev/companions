@@ -1,6 +1,6 @@
 // From a drawing in the pixel editor (its source: engine/made-source.js) to a companion's design.
 //
-//   const { design, notes, parts, skins, plays, problem } = build(source, { name: 'Pebble' });
+//   const { design, notes, parts, skins, plays, letters, problem } = build(source, { name: 'Pebble' });
 //
 // The design is all the engine needs, and what the check of designs gives back unchanged (cleanDesign in
 // engine/design-check.js). The same source always gives the same design. What a person painted is never changed:
@@ -65,6 +65,10 @@
 //   { front, side (null: not drawn) }, each { eyes, legs, arms, hanging: [box], turn: [[x, y] for each arm, in half
 //   squares], head: { cols, top } }. Added parts aren't in it: addedIn has those.
 //
+// letters: what is painted and has only a color in the design, or a letter of its own there, with the letter it's painted in:
+//   { legs: "G", iris: "K", white: "W" } for thin legs and eyes like one of the engine's, { "Â": "K" } for the letters of painted
+//   eyes. Two letters can have the very same color, so the color doesn't say it.
+//
 // Each arm is the one that was painted: its size, its height, how far in it begins, where it turns, and whether it hangs down or
 // points out. One that was painted going up from the body ("lift", goesUp) never turns: a raised arm would have what it holds upside
 // down. Only what the right one has different is said twice (../arms.js). An added arm has its place in "row" and "at": in front
@@ -82,6 +86,7 @@ import { buildCompanion } from '../../engine/rig.js';
 import { lookFor } from '../../engine/skins.js';
 import { asideOf, together } from '../arms.js';
 import { AROUND, bodyUnder, headOf, lowestMouth, runs, spotsOf } from '../guess.js';
+import { lettersUsed } from '../source.js';
 import { playsOn } from './plays.js';
 import { skinsOn } from './skins.js';
 
@@ -119,8 +124,12 @@ export function build(source, { name } = {}) {
   try { return made(source, cleanName(name) || 'Unnamed'); } catch (e) { if (e instanceof Problem) return e.answer; throw e; }
 }
 
+// The colors something is drawn in: { letter: color }. A letter that only an animation has is another thing's. What is painted here in its
+// color would be that thing (letterOf).
+const colorsDrawn = source => { const used = lettersUsed(source); return Object.fromEntries(Object.entries(source.colors).filter(([ch]) => used.has(ch))); };
+
 function made(source, name) {
-  const notes = new Set(), { kind } = source, letters = { ...source.colors }, views = { front: source.front, side: source.side?.from === 'drawn' ? source.side : null };
+  const notes = new Set(), { kind } = source, letters = colorsDrawn(source), views = { front: source.front, side: source.side?.from === 'drawn' ? source.side : null };
   const asDrawn = { ...views }, mainColor = () => mainOfFront(asDrawn, kind, letters);
   alike(views, 'eyes', { front: 0, side: 0 }, letters, { mainColor, always: amongLegs(views.front, kind) || amongLegs(views.side, kind) });
   const { front, drawn, walks } = cutUp(views, kind, letters, notes);
@@ -152,8 +161,8 @@ function made(source, name) {
 
   const shapes = shapesOf(body, source.firm), moves = movesOf(source, body, walks ? 'legs' : kind === 'floats' ? 'floats' : 'noLegs', notes);
   if (squaresOf(body, shapes) > MOST.squares) throw new Problem('too-big', 'all');
-  const own = source.skins && skinsOn(body, source.skins), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
-  return { design: played ? played.design : whole, notes: [...notes], ...(own && { skins: own.notes }), ...(played && { plays: played.notes }),
+  const own = source.skins && skinsOn(body, source.skins, source), whole = { name, body, ...(shapes && { shapes }), outfits: ['head'], moves, ...(own && { skins: own.skins }) }, played = source.plays && playsOn(whole, source);
+  return { design: played ? played.design : whole, notes: [...notes], ...(own && { skins: own.notes }), ...(played && { plays: played.notes }), letters: { ...eyes.from, ...(legs.from && { legs: legs.from }) },
     parts: { front: outlines(front, source.front, arms?.pivots ?? [], head), side: drawn && outlines(drawn, source.side, arms?.sidePivots ?? [], side.head) } };
 }
 
@@ -583,7 +592,7 @@ function legsOf(front, drawn, colors, notes) {
   const single = oneForAll(arts), shown = i => (single ? (i >= turned.length / 2 ? mirrored(arts[0]) : arts[0]) : arts[i % arts.length]);
   const sideArt = !turned || turned.every((art, i) => equal(art, shown(i))) ? null : turned.every(art => equal(art, turned[0])) ? turned[0] : turned;
   const stick = width === 1 && length <= 2 && !sideArt && one !== EMPTY && arts.every(art => art.every(row => row === one));
-  return { cols, side: sides?.cols ?? null, width, fields: stick ? { cols, color: colors[one], ...(length > 1 && { length }) }
+  return { cols, side: sides?.cols ?? null, width, ...(stick && { from: one }), fields: stick ? { cols, color: colors[one], ...(length > 1 && { length }) }
     : { style: 'block', cols, width, length, art: single ? arts[0] : arts, ...(sideArt && { sideArt }) } };
 }
 // The columns of its legs in a side view `w` wide: about where they are in front, none in a column of another, with
@@ -642,7 +651,7 @@ function ownStyle(front, side, colors) {
     const [w, h] = size(front.length ? front : side), [dark, pale = dark] = used.map(ch => colors[ch]), usual = USUAL[style];
     const fields = { style, ...(style === 'block' ? { iris: dark, white: pale } : { color: dark, ...(style !== 'notch' && { white: pale }) }), ...(w !== usual[0] && { w }), ...(h !== usual[1] && { h }) };
     const [sw, sh] = side.length ? size(side) : [w, h];
-    return { fields, eye: { ...(sw !== w && { w: sw }), ...(sh !== h && { h: sh }) }, low: style === 'bead' && (h === 1 || sh === 1) };
+    return { fields, eye: { ...(sw !== w && { w: sw }), ...(sh !== h && { h: sh }) }, low: style === 'bead' && (h === 1 || sh === 1), from: { iris: used[0], white: used.at(-1) } };
   }
   return null;
 }
@@ -685,15 +694,15 @@ function eyesOf(front, drawn, views, letters, notes) {
   if (own && lid !== null) {
     front.art = front.base.map(row => [...row]);
     if (drawn) drawn.art = drawn.base.map(row => [...row]);
-    return { own: true, fields: { ...own.fields, at: at(inFront), ...(lid && { lid }) }, side: at(inSide), eye: own.eye, front: inFront };
+    return { own: true, fields: { ...own.fields, at: at(inFront), ...(lid && { lid }) }, side: at(inSide), eye: own.eye, front: inFront, from: own.from };
   }
-  const swaps = paintedEyes([[front, inFront], ...(drawn ? [[drawn, inSide]] : [])], letters);
+  const from = {}, swaps = paintedEyes([[front, inFront], ...(drawn ? [[drawn, inSide]] : [])], letters, from);
   if (!swaps) notes.add('eyes-open');
   for (const [note, eyes] of [['eyes-bare', inFront], ['side-bare', inSide]]) if (eyes.length && eyes.every(eye => eye.bare)) notes.add(note);
   if (!keep && !swaps?.gaze && (!swaps || swaps.closed)) notes.add('eyes-still');
   // Where sunglasses go: the middle of each.
   const middle = eyes => eyes.map(({ box: [c0, r0, c1, r1] }) => [c0 + Math.floor((c1 - c0) / 2), r0 + Math.max(0, Math.floor((r1 - r0 - 1) / 2))]);
-  return { fields: { style: 'none', at: middle(inFront), ...swaps }, side: middle(inSide), front: inFront };
+  return { fields: { style: 'none', at: middle(inFront), ...swaps }, side: middle(inSide), front: inFront, from };
 }
 function addedEyes(front, drawn) {
   const { how, ...fields } = front.added.eyes, at = (view, places) => places.map(([c, r]) => [clamp(c + view.dx, 0, view.art[0].length - 1), clamp(r + view.dy, 0, view.art.length - 1)]);
@@ -704,8 +713,8 @@ function addedEyes(front, drawn) {
 
 // Painted eyes keep their colors and get letters of their own, which are drawn as others for a while: shut, one row of
 // it stays as a line in its darkest color; looking aside, an eye of two squares changes their places. Writes the
-// letters into the drawings, or gives null when there would be too many.
-function paintedEyes(views, letters) {
+// letters into the drawings, and which one each was into `from`, or gives null when there would be too many.
+function paintedEyes(views, letters, from) {
   const closed = {}, gaze = { left: {}, right: {} }, given = new Map(), written = [], free = EYE_LETTERS.filter(ch => !letters[ch]);
   const own = (key, color) => { if (!given.has(key)) given.set(key, { letter: free[given.size], color }); return given.get(key).letter; };
   for (const [view, eyes] of views) for (const { box: [c0, r0, c1, r1], bare } of eyes) {
@@ -721,7 +730,7 @@ function paintedEyes(views, letters) {
     if (two) { const [a, b] = names; Object.assign(cells[0].ch === dark ? gaze.right : gaze.left, { [a]: b, [b]: a }); }
   }
   if (given.size > free.length || Object.keys(closed).length > MOST.shut) return null;
-  for (const [view, { r, c }, letter] of written) view.art[r][c] = letter;
+  for (const [view, { r, c, ch }, letter] of written) { view.art[r][c] = letter; from[letter] = ch; }
   for (const { letter, color } of given.values()) letters[letter] = color;
   const looks = Object.fromEntries(Object.entries(gaze).filter(([, swap]) => Object.keys(swap).length));
   return { ...(written.length && { closed }), ...(Object.keys(looks).length && { gaze: looks }) };
@@ -1128,13 +1137,12 @@ export function sideToPaint(source) {
   }
   return null;
 }
-function sidePainted(source, { design: { body }, parts }, withArm) {
+function sidePainted(source, { design: { body }, parts, letters }, withArm) {
   const { side, arms, legs, eyes } = body, w = side.art[0].length, h = side.art.length, W = body.art[0].length, head = body.head || { cols: [0], top: 0 };
   // How far the front was moved when its empty edges went. The side stands in the middle of where the front does.
   const dx = head.cols[0] - parts.front.head.cols[0], dy = head.top - parts.front.head.top, middle = Math.round((W - w) / 2) - dx;
   const cells = new Map(), marks = { eyes: [], legs: [], arms: [], hanging: [] };   // "column,row" of the side -> its letter
-  const { colors } = source, named = new Map(Object.entries(colors).map(([ch, hex]) => [hex.toLowerCase(), ch]).reverse());
-  const letter = ch => (Object.hasOwn(colors, ch) ? ch : named.get((body.palette[ch] ?? ch).toLowerCase()));   // (painted eyes have letters of their own)
+  const letter = ch => [ch, letters[ch]].find(one => Object.hasOwn(source.colors, one));
   const put = (c, r, ch) => { cells.set(`${c},${r}`, letter(ch)); return [c, r]; };
   const paint = (art, c0, r0) => around(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [put(c0 + c, r0 + r, ch)]))));
 
@@ -1153,7 +1161,7 @@ function sidePainted(source, { design: { body }, parts }, withArm) {
   if (side.legs && !isAdded('legs')) {
     const n = side.legs.length, long = legs.length ?? 1, each = Array.isArray(legs.art?.[0]);
     side.legs.forEach((c, i) => {
-      const art = !legs.art ? Array(long).fill(legs.color) : each ? legs.art[i % legs.art.length] : i >= n / 2 ? mirrored(legs.art) : legs.art;
+      const art = !legs.art ? Array(long).fill('legs') : each ? legs.art[i % legs.art.length] : i >= n / 2 ? mirrored(legs.art) : legs.art;
       marks.legs.push(legs.art ? paint(art, c, h) : around(art.map((color, k) => put(c, h + k, color))));
     });
   }
@@ -1161,7 +1169,7 @@ function sidePainted(source, { design: { body }, parts }, withArm) {
   if (!isAdded('eyes')) (side.eyes || []).forEach(([c, r], i) => {
     const own = OWN[eyes.style], [wide, high] = [eyes.w ?? USUAL[eyes.style]?.[0], eyes.h ?? USUAL[eyes.style]?.[1]];
     if (own) {
-      const dark = eyes.iris ?? eyes.color, look = own.at([dark, eyes.white ?? dark], wide, high, i);
+      const look = own.at(['iris', 'white'], wide, high, i);
       for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) if (c + x < w) put(c + x, r + y, look(y, x));
       marks.eyes.push([c, r, Math.min(w - 1, c + wide - 1), r + high - 1]);
       return;

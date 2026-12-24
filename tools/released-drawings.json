@@ -33,6 +33,8 @@
   {"version":"0","drawings":{"front":["...ffffffffffffff...",".ffesssssssssssseff.",".feSSSSSSSSSSSSSSef.","feSSSSSSSSSSSSSSSSef","feSSSSSSSSSSSSSSSSef","feSSSSSSSSSSSSSSSSef","feSSddddddddddddSSef",".feeeeeeeeeeeeeeeef."],"side":[".......ffffffffff...","....ffeesssssssseff.","..ffessSSSSSSSSSSef.",".feesSSSSSSSSSSSSSef",".fessSSSSSSSSSSSSSef","feessSSSSSSSSSSSSSef","fessddddddddddddSSef",".feeeeeeeeeeeeeeeef."]}}],
 "almost": [
   {"version":"0","drawings":{"front":["..144414111111111111111111..",".1bcdefghijklmnopqrstuvwxy2.","1aÀÁÂÃÄÅÆÇÈÉÊmnopqrstuvwxyz3","2aËÌÍÎÏÐÑÒÓÔÕmnopqrstuvwxyz3","2aÖ×ØÙÚÛÜÝÞßàmnopqrstuvwxyz3","2aáâãäåæçèéêëmnopqrstuvwxyz3","2aìíîïðñòóôõöm55pq6st6v55yz3","2abcdefghijklmnopqr66uvwxyz3","2ABCDEFGHIJKLMNOPQRSTUVWXYZ3",".3BCDEFGHIJKLMNOPQRSTUVWXY3.","..333333333333333333333333.."],"side":["..144414111111111111111111..",".1bcdefghijklmnopqrstuvwxy2.","1aÀÁÂÃÄÅÆÇÈÉÊmnopqrstuvwxyz3","2aËÌÍÎÏÐÑÒÓÔÕmnopqrstuvwxyz3","2aÖ×ØÙÚÛÜÝÞßàmnopqrstuvwxyz3","2aáâãäåæçèéêëmnopqrstuvwxyz3","2aìíîïðñòóôõöm55pq6st6v55yz3","2abcdefghijklmnopqr66uvwxyz3","2ABCDEFGHIJKLMNOPQRSTUVWXYZ3",".3BCDEFGHIJKLMNOPQRSTUVWXY3.","..333333333333333333333333.."]}}],
+"clawd": [
+  {"version":"0","drawings":{"front":["BBBBBBBBBBBB","BBBBBBBBBBBB","BBBBBBBBBBBB","BBBBBBBBBBBB"],"side":["BBBBBBBBB","BBBBBBBBB","BBBBBBBBB","BBBBBBBBB"]}}],
 "chrome": [
   {"version":"0","drawings":{"front":["....RRRR....","..RRRRRRRR..",".RRRRRRRRRY.",".RRRWWWWRYY.","RRRWBBBBWYYY","RRRWBBBBWYYY","GGGWBBBBWYYY","GGGWBBBBWYYY",".GGGWWWWYYY.",".GGGGGGGYYY.","..GGGGGGGY..","....GGGG...."]}}],
 "terminal": [

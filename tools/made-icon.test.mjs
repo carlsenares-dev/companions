@@ -46,6 +46,7 @@ test('the mark is kept when it is exactly true, and with it a file and a draft o
 // Every function that gives a source, each with something that changes it. A new one belongs in here.
 const SKIN = coloredFor(ICON, 1), PLAY = animated(ICON, 'idle', 1), { source: PLAYED } = SOURCE.keepPlay(ICON, PLAY), SKINNED = SOURCE.addSkin(ICON, SKIN), SIDED = SOURCE.setSide(ICON, { from: 'drawn' });
 const DOES = {
+  begun: () => SOURCE.begun(ICON),
   paint: () => SOURCE.paint(ICON, 'front', [[0, 0]], '#123456'), fill: () => SOURCE.fill(ICON, 'front', [3, 3], '#123456'),
   shift: () => SOURCE.shift(ICON, 'front', 1, 0), resize: () => SOURCE.resize(ICON, 'front', { left: 2, top: 1, right: 3 }),
   flip: () => SOURCE.flip(SOURCE.paint(ICON, 'front', [[0, 0]], '#123456'), 'front', [0, 0, 7, 6]), move: () => SOURCE.move(ICON, 'front', [0, 0, 3, 3], 1, 1),
@@ -57,7 +58,7 @@ const DOES = {
   addSkin: () => SKINNED, replaceSkin: () => SOURCE.replaceSkin(SKINNED, { ...SKIN, name: 'Another' }), renameSkin: () => SOURCE.renameSkin(SKINNED, skinId(1), 'Another'), removeSkin: () => SOURCE.removeSkin(SKINNED, skinId(1)), withSkins: () => SOURCE.withSkins(ICON, [SKIN]),
   keepPlay: () => PLAYED, pickPlay: () => SOURCE.pickPlay(PLAYED, playId(1), false), renamePlay: () => SOURCE.renamePlay(PLAYED, playId(1), 'Another'), removePlay: () => SOURCE.removePlay(PLAYED, playId(1)),
 };
-const OTHERS = ['cleanSource', 'partIn', 'emptySource', 'viewOf', 'hasRoomFor', 'partColors', 'withLegs', 'withMoreLegs', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory', 'missingIn', 'skinFor'];   // (they give something else, a new one, or what they got)
+const OTHERS = ['cleanSource', 'partIn', 'emptySource', 'viewOf', 'hasRoomFor', 'partColors', 'withLegs', 'withMoreLegs', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory', 'missingIn', 'counted', 'uncounted', 'waitingIn', 'lettersUsed', 'thingsIn'];   // (they give something else, a new one, or what they got)
 
 test('whatever is done to the drawing, the mark stays, and nothing puts it on another one', () => {
   assert.deepEqual(Object.keys(SOURCE).filter(name => typeof SOURCE[name] === 'function').sort(), [...Object.keys(DOES), ...OTHERS].sort(), 'a function that gives a source is in DOES');

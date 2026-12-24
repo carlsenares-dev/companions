@@ -48,6 +48,7 @@
 // Pure: nothing from the browser, and neither the design nor the figure is changed.
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
+import { asDrawing } from './block.js';
 import { walks } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
@@ -406,7 +407,7 @@ export function numbered(play, { as = play.as, set = [] } = {}) {
 // The place its main drawing says, in the squares of the figure, which is wider and higher than that. Without one a hat
 // sits on the drawing's top row, as wide as that is (rig.js).
 export function headOn({ art, under }, design, view) {
-  const main = mainOf(design, view), w = main[0].length, { cols, top = 0 } = (view === 'side' ? design.body.side : design.body).head || { cols: [0, w - 1] };
+  const main = mainOf(design, view), w = main[0].length, { body } = asDrawing(design), { cols, top = 0 } = (view === 'side' ? body.side : body).head || { cols: [0, w - 1] };
   const right = Math.floor(art[0].length / 2) - Math.floor(w / 2), down = art.length - under - main.length;
   return inside({ cols: cols.map(c => c + right), top: top + down }, art);
 }

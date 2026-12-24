@@ -1,7 +1,7 @@
 // A companion as it stands at rest, as a grid of squares in letters: what somebody begins a picture of an animation from,
 // where every picture is the whole figure, its limbs and eyes painted in.
 //
-//   standingFigure(design, view, { colors })  → { art, colors, follows, parts, under } or null
+//   standingFigure(design, view, { colors, later })  → { art, colors, follows, parts, under } or null
 //
 //   art      rows of letters, "." for nothing. The lowest row is the lowest square there is of it; it's as wide in odd or
 //            even as the main drawing of that view, whose middle is its middle, and no wider or higher than it has to be
@@ -10,8 +10,8 @@
 //            Without `colors` given the letters are the first of PAINT_LETTERS, in the order they come in art, and the
 //            colors are in small letters. With them (those of a made companion's source) a square takes the letter that has
 //            its color there, of several the first in the order of PAINT_LETTERS, and only a color that isn't there gets a
-//            free letter. There are at most 32 letters without, 64 with those given: beyond that the colors with the
-//            fewest squares take the nearest of the others
+//            free letter, one of `later` only when no other is free. There are at most 32 letters without, 64 with those
+//            given: beyond that the colors with the fewest squares take the nearest of the others
 //   follows  letter -> the letter of the design that is drawn there, or the name of the limb that has that color ("arms",
 //            "hands", "armsR", "handsR", "legs", "feet": arms.js), for those that have one: the engine's own eyes have none.
 //            Two of these with one color are two letters here too; with `colors` given they share one, and it follows the
@@ -25,12 +25,13 @@
 //            as its legs are long; 0 for one without, or more where an arm or what it holds reaches further down. What hangs
 //            from the body never does (hangingLimbs in careful.js). Below 0 when the last rows of its drawing are empty
 //
-// null: its body is no drawing, it has none for that view, there is nothing to see, or the grid would be larger than 48.
+// null: it has no drawing for that view (of a block it's the one block.js has), there is nothing to see, or the grid would be larger than 48.
 // It is what the rig draws (at-rest.js), and nothing is worked out here a second time. Pure: nothing from the browser, and
 // the design isn't changed.
 
 import { limbColors } from './arms.js';
 import { atRest, mainOf, squareOf, underLimb } from './at-rest.js';
+import { asDrawing } from './block.js';
 import { toLab } from './color.js';
 import { LIMITS, PAINT_LETTERS, drawnAs } from './design-check.js';
 import { buildCompanion } from './rig.js';
@@ -38,11 +39,11 @@ import { lookFor } from './skins.js';
 
 const MOST = 32;                                               // letters, where no colors are given
 
-export function standingFigure(design, view, { colors } = {}) {
+export function standingFigure(design, view, { colors, later = [] } = {}) {
   const figure = figureOf(design, view), frame = figure && frameOf(figure);
   if (!frame) return null;
   const { left, top, w, h } = frame, cells = Array.from({ length: h }, () => Array(w).fill('.')), place = ({ c, r }) => [c - left, r - top];
-  const squares = [...figure.squares.values()].sort(inOrder), { letters, ...named } = lettersFor(squares, design.body, colors);
+  const squares = [...figure.squares.values()].sort(inOrder), { letters, ...named } = lettersFor(squares, asDrawing(design).body, colors, later);
   squares.forEach((q, i) => { const [c, r] = place(q); cells[r][c] = letters[i]; });
   const parts = Object.fromEntries(Object.entries(figure.parts).map(([kind, list]) => [kind, list.map(part => [...part].sort(inOrder).map(place))]));
   return { art: cells.map(row => row.join('')), ...named, parts, under: figure.lowest - figure.rig.bottom };
@@ -142,7 +143,7 @@ function spots(squares) {
 // ---------- letters ----------
 
 // { letters: one for each of these squares, colors, follows }.
-function lettersFor(squares, body, given) {
+function lettersFor(squares, body, given, later) {
   const byColor = !!given, own = [...PAINT_LETTERS].filter(ch => byColor && Object.hasOwn(given, ch)), changes = drawnAs(body), named = { ...body.palette, ...limbColors(body) }, kinds = new Map();
   const letterOf = ({ tag }) => (tag[0] === '@' && Object.hasOwn(named, tag.slice(1)) ? tag.slice(1) : ''), kindOf = q => (byColor ? q.color : q.color + letterOf(q));
   // All that gets one letter: the squares of one color, and without colors given of one letter or limb of the design.
@@ -154,7 +155,7 @@ function lettersFor(squares, body, given) {
   }
   // (When there are too few, first those go that have the color of another one, then those with the fewest squares. Of as
   // many the one that comes first stays.)
-  const free = [...PAINT_LETTERS].filter(ch => !own.includes(ch)).slice(0, byColor ? undefined : MOST), fresh = [...kinds.values()].filter(kind => !kind.letter);
+  const free = [...PAINT_LETTERS].filter(ch => !own.includes(ch)).sort((a, b) => later.includes(a) - later.includes(b)).slice(0, byColor ? undefined : MOST), fresh = [...kinds.values()].filter(kind => !kind.letter);
   const twice = kind => fresh.some(other => other !== kind && other.color === kind.color && (other.count > kind.count || (other.count === kind.count && fresh.indexOf(other) < fresh.indexOf(kind))));
   const stay = new Set(fresh.length <= free.length ? fresh : [...fresh].sort((a, b) => twice(a) - twice(b) || b.count - a.count).slice(0, free.length));
   for (const kind of fresh) if (stay.has(kind)) kind.letter = free.shift();

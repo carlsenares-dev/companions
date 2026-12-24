@@ -49,7 +49,8 @@ export async function openWindow([width, height] = [1040, 782]) {
     editor: () => one('.companion-maker'), bar: () => one('.ed-state')?.textContent,
     notices: () => all('.notice p').map(p => p.textContent),
     title: () => one('.main h1').textContent,
-    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000),   // (a busy Mac at GitHub took more than 25 s)
+    // (A busy Mac at GitHub took more than 25 s. When it never can be, the button's title says what it is waiting for.)
+    canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000).catch(({ message }) => { throw new Error(`${message}: ${on('use')?.title || on('use')?.outerHTML.slice(0, 200) || 'there is no such button'}`); }),
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
     async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { asDrawing } from '../engine/block.js';
 import { lightness } from '../engine/color.js';
 import { PAINT_LETTERS, cleanDesign } from '../engine/design-check.js';
 import { drawingOf, squareColor } from '../engine/drawings.js';
@@ -51,8 +52,8 @@ function keeps(coloring, design, what) {
   const skin = coloring.result();
   assert.ok(!skin.problem, `${what}: ${skin.problem}`);
   assert.deepEqual(cleanOwnSkin(structuredClone(skin)), { skin, left: false }, what);
-  if (design.body.kind !== 'art') return skin;                              // (the check knows no color for a body that is no drawing)
-  const { design: out, notes } = cleanDesign({ ...design, skins: { [ID]: coloring.worn() } }, { made: false });
+  const { body: { edged, ...body }, ...rest } = asDrawing(design);           // (of a block: with the drawing there is of it)
+  const { design: out, notes } = cleanDesign({ ...rest, body, skins: { [ID]: coloring.worn() } }, { made: false });
   assert.deepEqual([notes.filter(({ path }) => path.startsWith('skins')), out.skins[ID]], [[], coloring.worn()], what);
   return skin;
 }
@@ -485,7 +486,7 @@ test('from a skin of ours: the colors of all that have only those, for every com
     }
     // Every letter of its drawings has the color of that skin where nothing moves.
     const look = lookFor({ ...design, skins: { ...design.skins, [which]: { ...own, fx: 'none' }, [ID]: worn } }, which), mine = lookFor({ ...design, skins: { [ID]: worn } }, ID);
-    const letters = design.body.kind === 'art' ? new Set(design.body.art.join('').replace(/[. ]/g, '')) : ['body'];
+    const letters = new Set(asDrawing(design).body.art.join('').replace(/[. ]/g, ''));
     for (const letter of letters) assert.equal(mine.color(`@${letter}`, 0, 0, 0).slice(0, 7).toLowerCase(), look.color(`@${letter}`, 0, 0, 0).slice(0, 7).toLowerCase(), `${what} ${letter}`);
     assert.deepEqual([worn.fx, coloring.moving], [undefined, !!(own?.fx || SKINS[which]?.fx)], what);
     colored++; moving += coloring.moving;
@@ -509,13 +510,53 @@ test('one with drawings of its own is colored on those, over its colors', () => 
   assert.equal(keeps(gone, alone, 'without kore').from, undefined);
 });
 
-test('a companion without drawings: colors only', () => {
-  const design = DESIGNS.get('clawd'), coloring = open(design);
-  assert.deepEqual([coloring.drawings(), coloring.paint('front', [[1, 1]], PINK), coloring.choose(['body', 'eye'], TEAL)], [[], false, true]);
-  const skin = keeps(coloring, design, 'clawd');
-  assert.deepEqual([coloring.worn().colors, coloring.worn().eye], [{ body: TEAL }, skin.colors.eye]);
-  assert.deepEqual([skin.drawings, Object.keys(skin.palette), skin.colors.body], [{}, ['eye', 'body'], TEAL]);
-  assert.equal(openColoring(design, { skin }).result(), skin);
+// ---------- a block (Clawd): the drawing there is of it is what is colored (engine/block.js) ----------
+const CLAWD = DESIGNS.get('clawd'), OURS = CLAWD.colors.body, BODY = ['B', 'arms', 'legs'];
+const older = (colors, more = {}) => ({ id: ID, name: 'Sunset', palette: { eye: CLAWD.colors.eye, body: OURS }, colors, inks: {}, drawings: {}, ...more });
+const rowsOf = (coloring, name) => paintOn(coloring, name).map(row => row.map(color => ({ [PINK]: 'p', [GOLD]: 'g', [INKY]: 'i' })[color] ?? color).join(''));
+
+test('a block is colored like any other, and its body is called "body" in the file', () => {
+  const coloring = open(CLAWD);
+  assert.deepEqual(states(coloring), { front: 'painted', side: 'follows' });
+  assert.ok(coloring.paint('front', [[0, 0], [11, 3], [5, 2]], PINK) && coloring.choose(BODY, TEAL) && coloring.choose(['eye'], TEAL));
+  const skin = keeps(coloring, CLAWD, 'clawd');
+  assert.deepEqual([skin.colors, skin.palette], [{ arms: TEAL, legs: TEAL, eye: TEAL, body: TEAL }, { B: OURS, arms: OURS, legs: OURS, eye: CLAWD.colors.eye }]);
+  assert.deepEqual([coloring.worn().colors, coloring.worn().eye], [{ B: TEAL, arms: TEAL, legs: TEAL }, TEAL]);
+  assert.equal(openColoring(CLAWD, { skin }).result(), skin);
+  // On the drawing it's the same.
+  const same = open(asDrawing(CLAWD)); same.paint('front', [[0, 0], [11, 3], [5, 2]], PINK); same.choose(BODY, TEAL); same.choose(['eye'], TEAL);
+  assert.deepEqual([same.result(), same.worn()], [skin, coloring.worn()]);
+});
+
+test('a block’s side goes with the front by its columns, also once somebody painted it, and what is taken off the front goes there, too', () => {
+  const coloring = open(CLAWD), mouth = [[4, 2], [5, 2], [6, 2], [7, 2]], edge = [[9, 0], [10, 0], [11, 0]];
+  coloring.paint('front', [...mouth, ...edge], PINK);
+  assert.deepEqual([states(coloring).side, rowsOf(coloring, 'side')], ['follows', ['.......pp', '.........', '....pp...', '.........']]);
+  coloring.undo();
+  const start = all(coloring);
+  coloring.paint('side', [[0, 3]], GOLD);
+  const before = rowsOf(coloring, 'side');
+  coloring.paint('front', mouth, PINK); coloring.paint('front', edge, INKY);
+  assert.deepEqual([states(coloring).side, rowsOf(coloring, 'side')], ['painted', ['.......ii', '.........', '....pp...', 'g........']]);
+  keeps(coloring, CLAWD, 'a painted side');
+  coloring.paint('front', [...mouth, ...edge], null);
+  assert.deepEqual(rowsOf(coloring, 'side'), before, 'nothing is there that wasn’t');
+  while (coloring.undo());
+  assert.equal(all(coloring), start);
+});
+
+test('a block’s skin from before there was a drawing goes on as it was, whatever is changed in it', () => {
+  const its = coloring => { const { colors } = coloring.worn(); return BODY.map(name => colors[name] ?? OURS); };
+  const body = openColoring(CLAWD, { skin: older({ body: TEAL }) });
+  assert.deepEqual([its(body), body.can(), body.lost, body.another], [[TEAL, TEAL, TEAL], { undo: false, redo: false }, [], false]);
+  body.choose(['eye'], GOLD);
+  const saved = keeps(body, CLAWD, 'its body, then its eyes');
+  assert.deepEqual([its(body), its(openColoring(CLAWD, { skin: saved })), saved.colors], [[TEAL, TEAL, TEAL], [TEAL, TEAL, TEAL], { arms: TEAL, legs: TEAL, eye: GOLD, body: TEAL }]);
+  const eyes = openColoring(CLAWD, { skin: older({ eye: GOLD }) });
+  eyes.paint('front', [[4, 2]], PINK);
+  assert.deepEqual([its(eyes), eyes.worn().eye], [[OURS, OURS, OURS], GOLD]);
+  // One from today that was colored anew in an app from before: that color all over.
+  assert.deepEqual(its(openColoring(CLAWD, { skin: older({ body: PINK, arms: TEAL, legs: TEAL }) })), [PINK, PINK, PINK]);
 });
 
 // ---------- ours ----------

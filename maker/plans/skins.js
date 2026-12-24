@@ -1,16 +1,18 @@
 // The skins somebody made for a drawing of theirs, laid into the design that was just built from it (free.js).
 //
-//   const { skins, notes } = skinsOn(body, source.skins);
+//   const { skins, notes } = skinsOn(body, source.skins, source);
 //
 // skins: { id: what goes into design.skins }, in the source's order. The source keeps each skin as it was colored, on the
 // drawing as it was then, and here it is fitted to the body as it is now (engine/own-skin.js), always from the source.
-// So what has no place today has it again as soon as the drawing is as it was, and nothing somebody colored is ever lost.
+// So what has no place today has it again as soon as the drawing is as it was, and nothing somebody colored is ever lost. What a
+// skin says of something whose letter is something else by now is no part of it here (counted in ../source.js).
 //
 // notes: what a person should know, one for each skin that has something: { id, again, colors, why }
 //   again    the keys of today's drawings that aren't the ones that were colored ("front", "arm": engine/ink.js). Each has
 //            all the paint that found its place in it, and plain colors where something is new
 //   colors   letters and parts of the companion ("K", "legs") that have another color than the person chose or saw, whatever the
-//            drawings say: something they chose a color for that isn't there any more, or eyes, thin arms or legs without a
+//            drawings say: something they chose a color for that isn't there any more (also when its letter is something else
+//            now), or eyes, thin arms or legs without a
 //            choice that have another color in the companion now (or became one with something: that can't be told apart)
 //   why      only with a skin that isn't in the design. "another": the companion looks so different now that its colors
 //            would mean other things
@@ -50,6 +52,7 @@
 import { fitSkin } from '../../engine/own-skin.js';
 import { lookFor } from '../../engine/skins.js';
 import { oursIn, PARTS } from '../coloring.js';
+import { counted, waitingIn } from '../source.js';
 
 const EYES = ['eye', 'white', 'iris', 'lid'];                  // parts that have no color in "colors" of a fitted skin
 const KEPT = 4;                                                // how many bodies: now, before, and what somebody tries out
@@ -62,20 +65,23 @@ function fittedOn(body) {
   return fitted;
 }
 
-export function skinsOn(body, all) {
+export function skinsOn(body, all, source) {
   const fitted = fittedOn(body), skins = {}, notes = [];
   for (const one of all) {
-    if (!fitted.has(one)) fitted.set(one, fit(one, body));
-    const { skin, note } = fitted.get(one);
+    const its = counted(one, source);
+    if (!fitted.has(its)) fitted.set(its, fit(one, its, body, waitingIn(one, source)));
+    const { skin, note } = fitted.get(its);
     if (skin) skins[one.id] = skin;
     if (note) notes.push(note);
   }
   return { skins, notes };
 }
 
-// (By its body alone: that is all a drawn companion has that a skin goes by, and what it is kept by here.)
-function fit(one, body) {
-  const { skin, again } = fitSkin(one, { body }), colors = skin ? otherColors(one, skin, body) : [];
+// (By its body alone: that is all a drawn companion has that a skin goes by, and what it is kept by here. its: `one` as it counts
+// today. The note is in the letters of the skin itself.)
+function fit(one, its, body, waits) {
+  const isChosen = key => Object.hasOwn(one.colors, key), { skin, again } = fitSkin(its, { body });
+  const colors = skin ? [...waits.filter(isChosen), ...otherColors(its, skin, body).filter(key => key.length > 1 || isChosen(key))] : [];
   return { skin, note: again.length || colors.length || !skin ? { id: one.id, again, colors, ...(!skin && { why: 'another' }) } : null };
 }
 

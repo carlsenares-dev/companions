@@ -136,7 +136,7 @@ test('it is kept under an id of its own, its page opens and it is said; pressed 
     assert.equal(m.menu.unsaved(), true, 'a window that closes waits for it');
     wait.resolve();
     const [[id, what]] = asked;
-    assert.deepEqual([await done, what], [{ id }, BARROW]);
+    assert.deepEqual([await done, what], [{ id }, { ...BARROW, begins: true }], 'its colors get names');
     assert.match(id, /^my-[0-9a-z]{12}$/);
     assert.deepEqual([m.shown, m.said(), m.menu.notices([])], [isHere ? [id] : [], words('made.added', { name: 'Barrow' }), []]);
   }
