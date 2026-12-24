@@ -2,11 +2,13 @@
 // them, and they'd have to color it there again and again. Nothing here asks or shows anything.
 //
 //   const carry = openCarry(before, { build });
-//   carry.look(after, ms)
+//   carry.look(after, ms, begun)
 //
 //   before, after    the companion as it was and as it is now, two sources (source.js). after has the animations. Nothing in either is changed
 //   build            the build step for them (plans/free.js), handed in as nothing here says how a companion is built
 //   ms               how long to look, at most, but for the piece that is going on then: it's all done in pieces of a few ms. (A build is one.)
+//   begun(id)        for an animation that was begun, or begun anew, since `before`: the companion it was begun on, as the source of the step that did
+//                    it, which can be `after`. undefined for any other. It's asked once for each `after`, at the first look
 //
 // look gives undefined while there is more to do: ask again with the same `after`. Another one begins anew, and nothing of the one before stays.
 // What takes longest is where each square of the companion went in each picture. That is found once and kept, also for the next `after`, so ask
@@ -14,16 +16,20 @@
 //
 //   { none }                 there is nothing to carry. "same": nothing was done to the companion that its animations don't have by now, or
 //                            it has none. "nowhere": something was, and it has a sure place in none of the pictures. "different": so much is
-//                            different that nobody can say which square is which
+//                            different from `before` that nobody can say which square is which
 //   { source, plays, squares }     source: `after` with all of it in, as one step, just as cleanSource gives it back. plays: the animations
 //                            that something goes into or would have, [{ id, pictures: [{ i, art, squares }], left: [{ i, why, squares }] }].
 //                            i: the picture's number. art: its rows in the letters of `source`, all of those with something new in them.
 //                            squares: how many. left: what doesn't go in, once for each reason in a picture:
-//                              unsure   nobody can say where in that picture it goes
+//                              unsure   nobody can say where in that picture it goes, or on which companion the animation was begun
 //                              theirs   somebody colored that place differently there
 //                              colors   there is no letter left for one of its colors
 //                              size     the picture would be larger than one may be, or, flying, than the companion's drawing, or there is no room left
 //                                       for it: the animation would play no more
+//
+// Each animation is held against the companion it was begun on: what begun says, or else `before`, if that has the animation. What was done since then
+// is what it doesn't have. One that neither of them knows is held against `before` and stays as it is, and so does one that was begun on another kind
+// of body.
 //
 // What was done to it is seen on what is built: it as it stands (engine/standing.js) before and after, from each view its animations have, square by
 // square in the colors one sees, counted from its middle and the ground. So it doesn't matter how it was done, nor in which view of the source:
@@ -51,8 +57,9 @@
 // they stay, and what is new lies over them.
 //
 // When something is carried into an animation, all its pictures get the same rows and columns at the same edges, as many as it takes for the
-// companion to stand where it stood and for all that is new to have room. Its feet are as high as they were in each picture. An animation can have been
-// begun when some of it was there already (a tail, and nobody had asked for it): that isn't put in again, and it stays in the middle as it is.
+// companion to stand where it stood and for all that is new to have room. Its feet are as high as they were in each picture. To the side it goes as far
+// as the squares of the companion it was begun on went, so what somebody shifted stays shifted by as much. Only when all its pictures stand as far
+// aside as that already, held against what they were then, somebody has put them there, and it stays.
 //
 // Pure: nothing from the browser.
 
@@ -78,11 +85,17 @@ const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from
 const solid = color => color.slice(0, 7).toLowerCase();
 
 export function openCarry(before, { build }) {
-  const was = companion(before, build), found = new Map();     // found: a picture as it was seen on that companion -> where its squares come from
+  const known = new Map();                                     // a source -> its companion, for all that animations are held against, and the one now
+  const companionOf = source => { if (!known.has(source)) known.set(source, companion(source, build)); return known.get(source); };
   let now = null;                                              // { after, work, answer }
   return {
-    look(after, ms = Infinity) {
-      if (now?.after !== after) now = { after, work: carried(was, found, after, build), answer: undefined };
+    look(after, ms = Infinity, begun = () => undefined) {
+      if (now?.after !== after) {
+        const isThen = new Set(before.plays?.map(({ id }) => id)), froms = new Map((after.plays ?? []).map(({ id }) => [id, begun(id) ?? (isThen.has(id) ? before : null)]));
+        const needed = new Set([before, after, ...froms.values()]);
+        for (const source of known.keys()) if (!needed.has(source)) known.delete(source);
+        now = { after, work: carried(companionOf, before, after, froms, build), answer: undefined };
+      }
       const until = performance.now() + ms;
       while (!now.answer) {
         let step;
@@ -100,11 +113,12 @@ export function openCarry(before, { build }) {
 //   ready(view)    the pictures of the ready animations it can begin with (engine/beginnings.js), each made once
 //   figure(view)   as it stands, or null: { art, colors, follows, under, wide: how wide its main drawing is, high, squares: number -> { color, ch,
 //                  part, which: which of those }, rows: row -> the numbers in it, drawn(n): the color of its main drawing there, whatever lies over it }
+//   found          a picture as it was seen on it -> where its squares come from (pictureOf)
 function companion(source, build) {
   const figures = new Map(), ready = new Map();
   let design;
   const its = {
-    source,
+    source, found: new Map(),
     design() { if (design === undefined) { const { plays, follows, skins, ...rest } = source; design = build({ ...rest, picks: {} }, { name: 'Unnamed' }).design ?? null; } return design; },
     figure(view) {
       if (!figures.has(view)) figures.set(view, figureIn(its.design(), view, source.colors));
@@ -141,30 +155,45 @@ function figureIn(design, view, colors) {
 }
 
 // ---------- all of it, piece by piece ----------
-function* carried(was, found, after, build) {
-  const { plays = [] } = after, before = was.source;
+// froms: an animation's id -> the source it's held against, or null.
+function* carried(companionOf, before, after, froms, build) {
+  const { plays = [] } = after;
   if (!plays.length) return { none: 'same' };
   if (!isAlike(before, after)) return { none: 'different' };
-  const is = companion(after, build), views = VIEWS.filter(view => plays.some(play => play.view === view)), done = new Map();
+  const was = companionOf(before), is = companionOf(after), views = VIEWS.filter(view => plays.some(play => play.view === view));
   if (!was.design()) return { none: 'different' };
   yield;
   if (!is.design()) return { none: 'different' };
   yield;
-  for (const view of new Set([...(isMade(after, 'side') ? ['front'] : []), ...views])) {
-    done.set(view, doneIn(was, is, view, view === 'side' && isMade(after, view) ? done.get('front') : null));
-    yield;
+  // The companion of a source, or null when that is another kind of one. And what was done since one, as seen from a view. Each is worked out once.
+  const alike = new Map([[before, was], [after, is]]), dones = new Map();
+  function* alikeOf(source) {
+    if (!alike.has(source)) { const its = isAlike(source, after) ? companionOf(source) : null; alike.set(source, its?.design() ? its : null); yield; }
+    return alike.get(source);
   }
-  const changes = views.map(view => done.get(view));
-  if (changes.every(one => !one || !one.things.length)) return { none: changes.some(one => !one) ? 'different' : 'same' };
-
-  const shown = colorsNow(was, is), answers = [], left = new Set(changes.flatMap(one => one?.things ?? []));
-  let source = after, count = 0;
+  function* doneSince(its, view) {
+    if (!dones.has(its)) dones.set(its, { shown: colorsNow(its, is) });
+    const all = dones.get(its), front = view === 'side' && isMade(after, view) ? yield* doneSince(its, 'front') : null;
+    if (all[view] === undefined) { all[view] = doneIn(its, is, view, front); yield; }
+    return all[view];
+  }
+  const isNothing = change => !change?.things.length, changes = [], those = [];
+  for (const view of views) changes.push(yield* doneSince(was, view));
+  const none = changes.includes(null) ? 'different' : 'same';
+  if (none === 'different' && changes.every(isNothing)) return { none };
   for (const play of plays) {
-    const change = done.get(play.view);
-    if (!change?.things.length) continue;
-    const looks = [], figure = was.figure(play.view);
+    const from = froms.get(play.id), its = from && (yield* alikeOf(from)), change = its && (yield* doneSince(its, play.view));
+    those.push(change ? { play, was: its, change, isSure: true } : { play, was, change: yield* doneSince(was, play.view), isSure: false });
+  }
+  if (those.every(({ change }) => isNothing(change))) return { none };
+
+  const answers = [], left = new Set(those.flatMap(({ change }) => change?.things ?? []));
+  let source = after, count = 0;
+  for (const { play, was, change, isSure } of those) {
+    if (isNothing(change)) continue;
+    const looks = [], figure = was.figure(play.view), { shown } = dones.get(was);
     for (const { art } of play.pictures) {
-      const { its, isNew } = pictureOf(was, found, play, art, shown);
+      const { its, isNew } = pictureOf(was, play, art, shown);
       if (isNew) yield;
       looks.push(its && lookedAt(its, art, change, figure, shown));
       yield;
@@ -172,9 +201,9 @@ function* carried(was, found, after, build) {
     const into = intoPlay(change.things, looks), one = { id: play.id, pictures: [], left: into.left };
     for (const thing of into.has) left.delete(thing);
     if (into.goes.some(squares => squares.size)) {
-      const got = kept(source, play, { ...into, already: hasSome(looks) ? alreadyBy(play, looks, change, figure) : 0 }, change, was, is);
+      const got = isSure ? kept(source, play, into, change, was, is) : { why: 'unsure' };
       yield;
-      if (got.why) into.goes.forEach((squares, i) => { if (squares.size) one.left.push({ i, why: got.why, squares: squares.size }); });
+      if (got.why) one.left = summed([...one.left, ...into.goes.flatMap((squares, i) => (squares.size ? [{ i, why: got.why, squares: squares.size }] : []))]);
       else { source = got.source; one.pictures = got.pictures; count += got.pictures.reduce((n, { squares }) => n + squares, 0); }
     }
     if (one.pictures.length || one.left.length) answers.push(one);
@@ -209,8 +238,7 @@ function isAlike(before, after) {
   return VIEWS.every(view => {
     const [one, other] = [before, after].map(source => viewOf(source, view));
     if (!one) return true;
-    const squaresOf = ({ art }, { colors }) => new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[at(c, r), solid(colors[ch])]]))));
-    const way = wayBetween(squaresOf(one, before), squaresOf(other, after)), left = colOf(way + at(0, 0)), top = rowOf(way + at(0, 0));
+    const way = wayBetween(...[[one, before], [other, after]].map(([{ art }, { colors }]) => squaresIn(art, 0, 0, ch => solid(colors[ch])))), left = colOf(way + at(0, 0)), top = rowOf(way + at(0, 0));
     const right = other.art[0].length - one.art[0].length - left, bottom = other.art.length - one.art.length - top;
     const moved = viewOf(resize(before, view, { left, top, right, bottom }), view);
     return PARTS.every(part => isSamePart(moved[part], other[part]));
@@ -231,6 +259,8 @@ function isSamePart(one, other) {
   };
   return alike(one, other);
 }
+// The squares of a drawing whose first one lies there -> what `of` says of their letters.
+const squaresIn = (art, left, top, of) => new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[at(left + c, top + r), of(ch)]]))));
 const shapeOf = art => JSON.stringify(art).replace(/[^[\],".]/g, '#');
 
 // The way from one of these to the other, both a Map from a square to its color, with which the fewest squares differ: a square that isn't there counts twice,
@@ -411,8 +441,8 @@ function colorsNow(was, is) {
 // companion -> the one in the picture, of: those of the picture that are some square of the companion -> that one }] }, more than one way where
 // nobody can say which of some rows is gone.
 const LAID = 'my-000000000000';
-function pictureOf(was, found, { as, view }, art, shown) {
-  const isFlying = as === 'fly' && was.source.kind === 'floats', letters = new Map();
+function pictureOf(was, { as, view }, art, shown) {
+  const { found } = was, isFlying = as === 'fly' && was.source.kind === 'floats', letters = new Map();
   const letterOf = color => { if (!letters.has(color)) letters.set(color, PAINT_LETTERS[letters.size]); return letters.get(color); };
   const seen = art.map(row => [...row].map(ch => (ch === EMPTY ? EMPTY : letterOf(shown(ch).was))).join('')), key = [view, isFlying, ...seen, ...letters.keys()].join(' ');
   if (found.has(key)) return { its: found.get(key), isNew: false };
@@ -536,23 +566,22 @@ function summed(left) {
   return [...all.values()].sort((a, b) => a.i - b.i);
 }
 
-// One picture: { said, limbs, goes }.
-//   said    thing -> { has: whether it's there already, isGone: whether there is nothing where it was, for what is gone, some: whether any of it is there, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
+// One picture: { said, limbs }.
+//   said    thing -> { has: whether it's there already, isGone: whether there is nothing where it was, for what is gone, isDone: whether all that can be seen of it is, goes: a Map as above, left: { unsure, theirs } }
 //   limbs   those that go further out in it, [{ things, squares: a square of the picture -> the letter that comes there, under: -> the `to` that comes there unless
 //           something else does }]
-//   goes    where the squares of the companion are in it
 // (Where nobody can say which of some rows is gone it's looked at in each way: the one with most of what was done in it counts, or, with none, the one with most
 // of its places and least of what somebody did there.)
 function lookedAt(picture, art, change, figure, shown) {
-  const { left, top, ways } = picture, now = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === EMPTY ? [] : [[at(left + c, top + r), shown(ch).is]]))));
+  const { left, top, ways } = picture, now = squaresIn(art, left, top, ch => shown(ch).is);
   let best = null;
   for (const its of ways) {
     const limbs = limbsIn(picture, art, now, change, figure, its), out = statesIn(picture, now, change, figure, its, limbs);
     const all = [...out.values()].flatMap(({ states }) => [...states.values()]), count = (...what) => all.filter(state => what.includes(state)).length;
     const there = count('has'), sure = there + count('done', 'goes') - count('theirs');
-    if (!best || there > best.there || (there === best.there && sure > best.sure)) best = { limbs, out, there, sure, goes: its.goes };
+    if (!best || there > best.there || (there === best.there && sure > best.sure)) best = { limbs, out, there, sure };
   }
-  return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs, goes: best.goes };
+  return { said: new Map([...best.out].map(([thing, its]) => [thing, saidOf(thing, its)])), limbs: best.limbs };
 }
 // How the body went in a picture: as most of it did, or most of what is seen of it in some rows of that, if there is any.
 function wayOfBody(of, figure, isIn = () => false) {
@@ -630,7 +659,7 @@ function statesIn({ shows }, now, { things, way, ...change }, figure, where, lim
 }
 function saidOf(thing, { states, places, near, isGone }) {
   const all = [...states.values()], count = (...what) => all.filter(state => what.includes(state)).length, n = all.length - count('hidden'), good = count('goes', 'done', 'has');
-  const one = { has: n > 0 && (count('has') >= n * HALF || near), isGone, some: count('has') > 0, isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
+  const one = { has: n > 0 && (count('has') >= n * HALF || near), isGone, isDone: n > 0 && count('done', 'has') === n, goes: new Map(), left: { unsure: 0, theirs: 0 } };
   if (n && good < n * HALF) { one.left[count('theirs') >= count('unsure') ? 'theirs' : 'unsure'] = n - count('done', 'has'); return one; }
   const eyes = new Map();                                      // an eye -> why it can't go in
   for (const [m, state] of states) { const { to } = thing.squares.get(m); if (to?.part === 'eyes' && /unsure|theirs/.test(state)) eyes.set(to.which, state); }
@@ -694,9 +723,9 @@ function placesOf({ squares }, { way, stays, isChanged }, figure, { goes, of }, 
 }
 
 // ---------- the animation with it ----------
-// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above. already: how far it stands to the right by itself.
-function kept(source, play, { goes, limbs, already }, { way }, was, is) {
-  const figure = is.figure(play.view), frame = frameFor(play, goes, limbs, already, way, was.figure(play.view), figure, was.source.kind === 'floats');
+// The source with all of that in this animation, { source, pictures }, or { why }. goes, limbs: as above. was: the companion it's held against.
+function kept(source, play, { goes, limbs }, { way }, was, is) {
+  const { plays: then, kind } = was.source, figure = is.figure(play.view), frame = frameFor(play, then?.find(({ id }) => id === play.id), goes, limbs, way, was.figure(play.view), figure, kind === 'floats');
   if (!frame) return { why: 'size' };
   const { w, h, dc, isAnother } = frame, letterOf = lettersFor(source, play, figure, is);
   const pictures = play.pictures.map((one, i) => {
@@ -719,23 +748,20 @@ function kept(source, play, { goes, limbs, already }, { way }, was, is) {
   };
 }
 
-// How many columns an animation stands further to the right already than one from before would: with a tail or a wider body the companion's middle is another
-// one, and one that was begun since then, or in between, has most of what is seen of it where that put it. Asked only where some of what was done is in its
-// pictures already (hasSome): any other is from before, and stands aside because somebody moved it there.
-const hasSome = looks => looks.some(look => look && [...look.said.values()].some(({ some }) => some));
-function alreadyBy({ pictures }, looks, { way, stays }, { wide }) {
-  const w = pictures[0].art[0].length, all = colOf(way + at(0, 0)) - (w % 2 && wide % 2 === 0 ? 1 : 0), counts = new Map(range(-FAR, FAR).map(by => [by, 0]));
-  for (const look of looks) for (const [n, m] of look?.goes ?? []) { const by = colOf(m) - colOf(n); if (counts.has(by) && stays(n)) counts.set(by, counts.get(by) + 1); }
-  const most = Math.max(...counts.values());
-  // (Somebody can have shifted half of a picture: then the half that stands in the middle, of now or of before, counts.)
-  return [all, 0].find(by => counts.get(by) >= most * HALF) ?? [...counts.keys()].find(by => counts.get(by) === most);
+// Whether each picture of an animation stands so many columns further to the right than it did then, whatever else is different in it.
+function isAsideBy(by, then, pictures, was) {
+  const squaresOf = ({ art }) => squaresIn(art, placeOfPicture(false, art, was).left, -art.length, ch => ch);
+  return !!by && then?.pictures.length === pictures.length && pictures.every((one, i) => colOf(wayBetween(squaresOf(then.pictures[i]), squaresOf(one)) + at(0, 0)) === by);
 }
 
 // How large the pictures are then: { w, h, dc, drs: how many columns there are more at the left, and for each picture how many rows at the top, isAnother:
-// whether that is anything else than before, cell(n, i): the column and the row of a square in one }, or null when that can't be.
-function frameFor({ as, pictures }, goes, limbs, already, way, was, is, floats) {
+// whether that is anything else than before, cell(n, i): the column and the row of a square in one }, or null when that can't be. then: the animation as
+// it was on the companion it's held against, if that is known.
+function frameFor({ as, pictures }, then, goes, limbs, way, was, is, floats) {
   const [{ art }] = pictures, wide = art[0].length, high = art.length, { left, top, fits } = placeOfPicture(as === 'fly' && floats, art, was);
-  const by = colOf(way + at(0, 0)) - already, isFull = !fits && as === 'fly' && floats && wide === is.wide && high === is.high && left + by === -Math.floor(wide / 2), down = isFull ? 1 - high - is.under - top : rowOf(way + at(0, 0));
+  // (stands: as far as it goes when it stays where it is, as the middle of the companion was another one then.)
+  const all = colOf(way + at(0, 0)), stands = placeOfPicture(false, art, is).left - left, by = !fits && isAsideBy(all - stands, then, pictures, was) ? stands : all;
+  const isFull = !fits && as === 'fly' && floats && wide === is.wide && high === is.high && left + by === -Math.floor(wide / 2), down = isFull ? 1 - high - is.under - top : rowOf(way + at(0, 0));
   // (From which column and row to which there is something to see in any of them.)
   let [c0, c1, r0, r1] = [Infinity, -Infinity, Infinity, -Infinity];
   const downs = pictures.map(({ art }, i) => {

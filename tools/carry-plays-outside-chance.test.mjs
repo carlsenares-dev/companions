@@ -82,20 +82,21 @@ function live(day) {
   if (!source || !build(source, { name: 'Pebble' }).design) return null;
   for (let n = chance(0.35) ? whole(1, 2) : 0; n > 0; n--) source = addSkin(source, coloredFor(source, 900 + n));
   // state: the companion now, and as it was when it was asked first, with a book of each animation in each: about how it was. walk: how much further it stands.
-  let made = 0, state = { source: frozen(source), books: [], base: null, walk: none };
+  // since: an animation begun after that -> the companion as it was in that step, for whoever asks.
+  let made = 0, state = { source: frozen(source), books: [], base: null, walk: none, since: {} };
   const begin = () => {
     const [way, as] = one(WAYS), view = chance(0.6) ? 'front' : 'side', got = begun(state.source, { way, as, view, n: ++made, does: byHand(q, words) });
     words.push(`an animation: ${way}, ${as}, ${view}${got ? '' : ': there is none'}`);
-    if (got) state = { ...state, source: frozen(got.source), books: [...state.books, { ...inTermsOf(got.book, state.walk[got.book.view].map(v => -v)), walk: state.base ? goesBy(state.base, state.source, got.book.view, state.walk[got.book.view]) : undefined }] };
+    if (got) state = { ...state, source: frozen(got.source), since: state.base ? { ...state.since, [got.book.id]: got.source } : {}, books: [...state.books, { ...inTermsOf(got.book, state.walk[got.book.view].map(v => -v)), walk: state.base ? goesBy(state.base, state.source, got.book.view, state.walk[got.book.view]) : undefined }] };
   };
   for (let n = whole(1, 3); n > 0; n--) begin();
   state.base = state.source;
   let carry = openCarry(state.base, { build }), answer = null, steps = [];
   const fail = what => assert.fail(`day ${day}: ${what}\n${words.join('\n')}`);
   const check = () => {
-    const { base, source: after, books, walk } = state;
+    const { base, source: after, books, walk, since } = state;
     sum.answers++;
-    const fresh = ask(openCarry(base, { build }), after);
+    const fresh = ask(openCarry(base, { build }), after, Infinity, id => since[id]);
     if (!alike(answer, fresh)) fail(`asked anew it answers something else: ${JSON.stringify({ ...answer, source: 0 }).slice(0, 300)}, not ${JSON.stringify({ ...fresh, source: 0 }).slice(0, 300)}`);
     if (carry.look(after, 0) !== answer) fail('asked again with the same drawing it is another answer');
     const wrong = faults(answer, base, after);
@@ -131,7 +132,7 @@ function live(day) {
       words.push(`yes: ${answer.squares}`);
       steps.push(state);
       const { base, source: after, books, walk } = state, next = answer.source;
-      state = { source: frozen(next), base: next, walk: none, books: books.map(book => { const by = walk[book.view], got = changesOf(book, base, after, next, by); return taken(book, base, after, next, got, by); }) };
+      state = { source: frozen(next), base: next, walk: none, since: {}, books: books.map(book => { const by = walk[book.view], got = changesOf(book, base, after, next, by); return taken(book, base, after, next, got, by); }) };
       carry = openCarry(state.base, { build });
       const again = ask(carry, state.source);
       if (again.none !== 'same') fail(`once it's in, it's offered again: ${JSON.stringify({ ...again, source: 0 }).slice(0, 300)}`);
@@ -150,8 +151,9 @@ function live(day) {
       state = { ...state, source: frozen(got.source), books: state.books.map(one => (one === book ? inTermsOf(got.book, walk.map(v => -v)) : one)) };
     }
     answer = null;
-    if (chance(0.25)) { carry.look(state.source, 0); continue; }                // (left in the middle: somebody goes on)
-    answer = ask(carry, state.source, one([0, 1, 8, Infinity]));
+    const { since } = state, begunOn = id => since[id];
+    if (chance(0.25)) { carry.look(state.source, 0, begunOn); continue; }       // (left in the middle: somebody goes on)
+    answer = ask(carry, state.source, one([0, 1, 8, Infinity]), begunOn);
     words.push(`  asked: ${answer.none ?? `${answer.squares} squares in ${answer.plays.map(({ id, pictures, left }) => `${id.slice(-2)} [${pictures.map(({ i }) => i)}]${left.map(({ i, why, squares }) => ` ${why} ${squares} in ${i}`)}`).join(', ')}`}`);
     check();
   }

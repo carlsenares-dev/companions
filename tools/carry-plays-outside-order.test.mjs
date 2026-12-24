@@ -14,7 +14,9 @@ import { heaviest, playId } from './lib/made-plays.mjs';
 import { everybody, strokesOn } from './lib/strokes.mjs';
 
 const RED = '#e6305a', GREEN = '#4caf50', HALF = [[6, 5]], OTHER = [[7, 5]], NOSE = [...HALF, ...OTHER];
-const open = source => openCarry(source, { build }), fresh = (before, after) => ask(open(before), after);
+const open = source => openCarry(source, { build }), fresh = (before, after, begun) => ask(open(before), after, Infinity, begun);
+// (What whoever asks says of an animation that was begun since: the companion as it was in that step.)
+const since = (id, source) => one => (one === id ? source : undefined);
 // A painted companion with a hop, a walk and a nap.
 const start = (() => {
   let source = person('a painted one');
@@ -103,13 +105,13 @@ test('The next stroke is answered much faster than the first one, and one look t
 test('An animation that was begun, changed or deleted in between: only those there now are asked about.', () => {
   const carry = open(start), red = nose(start), { source: more } = begun(red, { way: 'breathe', n: 4 }), fewer = frozen(removePlay(red, start.plays[1].id));
   for (const after of [red, frozen(more), fewer, red]) {
-    const answer = ask(carry, after);
+    const its = since(playId(4), more), answer = ask(carry, after, Infinity, its);
     assert.deepEqual(faults(answer, start, after), []);
-    assert.ok(alike(answer, fresh(start, after)));
+    assert.ok(alike(answer, fresh(start, after, its)));
     assert.deepEqual(answer.plays.map(({ id }) => id), after.plays.filter(({ id, view }) => view === 'front' && start.plays.some(one => one.id === id)).map(({ id }) => id), 'those from before it that show its face');
   }
   // The one begun with the nose keeps it as it is.
-  assert.equal(ask(carry, frozen(more)).source.plays[3], more.plays[3]);
+  assert.equal(ask(carry, frozen(more), Infinity, since(playId(4), more)).source.plays[3], more.plays[3]);
 });
 test('A color changed as a whole is in the pictures by itself, and what is colored over it then goes in too.', () => {
   const [B] = Object.keys(start.colors), blue = frozen(changeColor(start, B, '#7a3fd0')), carry = open(start);
@@ -140,7 +142,7 @@ for (const [way, as, view] of [['hop', 'idle', 'front'], ['breathe', 'sleep', 's
         const second = begun(next, { way, as, view, n: 2 });
         if (!second) continue;
         asked++;
-        const after = frozen(second.source), answer = ask(carry, after);
+        const after = frozen(second.source), answer = ask(carry, after, Infinity, since(playId(2), after));
         if (!answer.source || playIn(answer.source, playId(2)) === playIn(after, playId(2))) continue;
         const its = answer.plays.find(({ id }) => id === playId(2));
         wrong.push(`${name}, ${word}: ${its.pictures.reduce((n, one) => n + one.squares, 0)} squares in ${its.pictures.length} pictures`);
@@ -162,7 +164,7 @@ for (const [way, as] of [['still', 'idle'], ['hop', 'idle'], ['breathe', 'sleep'
       for (const [word, larger] of Object.entries(grown(before, 'front'))) {
         const second = build(larger, { name: 'Pebble' }).design && begun(larger, { way, as, n: 2 }), next = second && strokesOn(second.source, 'front').nose;
         if (!next || !build(next, { name: 'Pebble' }).design) continue;
-        const after = frozen(next), answer = ask(carry, after), news = new Set(Object.values(after.colors).filter(color => !Object.values(second.source.colors).includes(color)).map(color => color.toLowerCase()));
+        const after = frozen(next), answer = ask(carry, after, Infinity, since(playId(2), second.source)), news = new Set(Object.values(after.colors).filter(color => !Object.values(second.source.colors).includes(color)).map(color => color.toLowerCase()));
         if (!answer.source || playIn(answer.source, playId(2)) === playIn(after, playId(2))) continue;
         asked++;
         const [was, now] = [after, answer.source].map(one => picturesOf(one, playId(2))), other = was.flatMap((squares, i) => differing(squares, now[i]).filter(spot => !news.has(now[i].get(spot)))), most = Math.max(...was.map(({ size }) => size));
@@ -189,7 +191,7 @@ test('An animation begun after some squares were erased isn\'t erased there agai
     const second = begun(next, { way, as, view, n: 2 });
     if (!second) continue;
     asked++;
-    const after = frozen(second.source), answer = fresh(before, after);
+    const after = frozen(second.source), answer = fresh(before, after, since(playId(2), after));
     if (!answer.source || playIn(answer.source, playId(2)) === playIn(after, playId(2))) continue;
     const got = answer.plays.find(({ id }) => id === playId(2));
     wrong.push(`${n}: ${name}, ${way}, ${hole.length} squares erased at ${hole[0]} (${on}): ${got.pictures.reduce((sum, { squares }) => sum + squares, 0)} squares in ${got.pictures.length} pictures of the new one`);

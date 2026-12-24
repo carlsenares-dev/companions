@@ -10,7 +10,7 @@
 //                                                  about it (null: nothing), and what is on the companion now, could be seen there and isn't
 //   taken(book, changes, by)                       the book after that, about the companion as it is then
 //   skinsIn(book, before, after, source, changes, by)      whether each of its squares looks right in each skin
-//   ask(carry, after, ms)                          the answer in the end, asked as often as it takes
+//   ask(carry, after, ms, begun)                   the answer in the end, asked as often as it takes
 //   person(name), PEOPLE                           a companion somebody drew: one of each kind
 //   faults(answer, before, after)                  what an answer says that isn't so, or what can't be done with its source: a list of words
 //
@@ -368,8 +368,8 @@ export function skinsIn(book, before, after, source, { changed, tos }, by) {
 
 // ---------- asking ----------
 const ID = 'my-000000000001';
-export function ask(carry, after, ms = Infinity, most = 100000) {
-  for (let i = 0; i < most; i++) { const answer = carry.look(after, ms); if (answer !== undefined) return answer; }
+export function ask(carry, after, ms = Infinity, begun = undefined, most = 100000) {
+  for (let i = 0; i < most; i++) { const answer = carry.look(after, ms, begun); if (answer !== undefined) return answer; }
   throw new Error('There is no end to it');
 }
 const WHY = ['unsure', 'theirs', 'colors', 'size'], NONE = ['same', 'nowhere', 'different'];
