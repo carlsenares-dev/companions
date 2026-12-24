@@ -88,7 +88,9 @@ export function createVisits(ctx) {
 
   const isIt = (v, kind, one) => v?.kind === kind && kind.isAbout(v, one);
   const unsentOf = v => v.kind.unsent().filter(one => v.kind.isAbout(v, one));
-  const isTried = (v, refused) => unsentOf(v).some(({ text }) => text === refused?.text);   // (what waits there can be an older step, with another reason or none)
+  // (What waits there can be an older step, with another reason or none. One that goes on as another one, and couldn't be kept as
+  // that, waits there under its new id, of which the visit only hears once it's kept.)
+  const isTried = (v, { id = v.id, refused }) => [...unsentOf(v), ...unsentOf({ ...v, id })].some(({ text }) => text === refused?.text);
   const isNo = answer => !!answer.refused || answer.became === 'refused';
   // How the bar says what became of a step (maker/editor/editor.js: onChange). Why it isn't kept stands above the menu.
   const inBar = answer => (isNo(answer) ? false : answer.became === 'empty' || answer.became === 'discarded' ? null : true);
@@ -172,7 +174,7 @@ export function createVisits(ctx) {
     if (n < v.known) return;
     const had = v.no;
     v.known = n;
-    v.no = isNo(answer) ? { why, refused: answer.refused, isTried: isTried(v, answer.refused) } : why && { why };
+    v.no = isNo(answer) ? { why, refused: answer.refused, isTried: isTried(v, answer) } : why && { why };
     if (visit !== v) sayLoss(v); else if (had || v.no) redraw();
   }
   const lossOf = v => (v.no && v.known === v.count && !v.no.isTried && v.kind.lost?.(v, v.no)) || null;
@@ -229,7 +231,7 @@ export function createVisits(ctx) {
     const answer = await asked.finally(() => uses.delete(v)), why = answer.refused?.text ?? null, moved = answer.became === 'as-new' ? answer.text : why && v.moved;
     v.id = answer.id ?? v.id;
     if (!why) answered(v, n, answer);
-    const isSaid = !!why && isTried(v, answer.refused);
+    const isSaid = !!why && isTried(v, answer);
     if (visit !== v) {
       for (const words of [!isSaid && why, moved]) if (words) tell(`${kind.nameOf(v)}: ${words}`);
       if (!why) kind.through?.(v, answer);

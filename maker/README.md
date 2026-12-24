@@ -449,6 +449,7 @@ node --test --test-concurrency=2 tools/file-name.test.mjs tools/made-files.test.
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
 node --test --test-concurrency=2 tools/own-skins.test.mjs tools/own-skins-live.test.mjs tools/own-skins-chance.test.mjs    # somebody's own skins; SKIN_RUNS=500 plays so many by chance
 node --test tools/own-skins-taken.test.mjs    # what comes back of their unfinished changes, and for which Undo
+node --test --test-concurrency=1 tools/visits.test.mjs tools/skins-menu.test.mjs tools/skins-way-outside.test.mjs   # the way to one's own skins on a companion's page: in and out, every answer, back again; WAY_RUNS=200 plays so many by chance
 node --test tools/drafts-taken.test.mjs    # what comes back of those that were taken away, and for which Undo; TAKEN_RUNS=2000 plays so many by chance
 node --test --test-concurrency=2 tools/free-drawing.test.mjs tools/free-drawing-day.test.mjs   # drawings; DRAWINGS=5000 tries so many by chance, and more changes (long)
 node --test tools/drawn-cat.test.mjs   # a cat with a lollipop: its arms, its nose, and ready arms at its shoulders

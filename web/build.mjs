@@ -87,6 +87,9 @@ addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint
 // The fights: a part of their own too (the runtime asks for it when there's something to fight: runtime/fights.js).
 const FIGHTS = 'engine/fights.js';
 addPart('fights', `export * from './${FIGHTS}';`);
+// The sky windows (engine/skywindows.js), for whoever goes that way: the script has SKY_LATER in their place.
+const SKY = 'engine/skywindows.js', SKY_LATER = path.join(WEB, 'sky-later.js');
+addPart('sky', `export * from './${SKY}';`);
 // What only a page's own script asks for (web/on-demand.js). The companions it brings itself are built apart from all the
 // others: their moves are files of their own, and built together with the companions' files they would split those into
 // more and smaller ones, which every page would pay for. So a move can be there twice, on a page that has both.
@@ -96,11 +99,12 @@ addPart('directed', "export * from './web/directed.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js and
 // paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, for runtime/follow-own.js and weather.js and for the table of reaches.
+// engine/paint.js and skywindows.js, for runtime/follow-own.js and weather.js and for the table of reaches.
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
+    b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     b.onLoad({ filter: /[\\/]runtime[\\/]weather\.js$/ }, () => ({ contents: WITHOUT_WEATHER, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
@@ -334,6 +338,7 @@ console.log(`${rel(partsDir)}/  ${sizeOf.size} files; the designs ${kB(designsGz
 console.log(`the settings sheet and its menu ${kB(partSize('menu')).trim()} gzip, loaded when the visitor reaches for the settings`);
 console.log(`the colors a person chose ${kB(partSize('colors')).trim()} gzip, loaded with a companion that has some`);
 console.log(`the fights ${kB(partSize('fights')).trim()} gzip with what they share, loaded when one is due`);
+console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
 console.log(`languages besides English: ${languages.length ? languages.map(code => `${code} ${kB(partSize('lang-' + code)).trim()} + ${kB(partSize('lang-' + code + '-menu')).trim()} with the menu`).join(', ') + ' gzip' : 'none yet'}`);

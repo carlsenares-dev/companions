@@ -13,6 +13,10 @@
 //   - A new skin can't be started from one of one's own: it begins with the plain colors then. (From one of the design's own it can.)
 //   - There can be 50 unfinished ones, over all companions and their skins. The page shows only those of its companion.
 //   - Which poses want a look, because the companion was drawn anew, says only the editor.
+//   - "Not kept" can stand in the editor's bar though it's kept by then, until the next step or until somebody leaves: when "Use it"
+//     kept only the draft of a companion that was deleted and brought back in another window. The other way round, over 64 colors in
+//     such a companion, it can go from the bar; leaving and closing still say it.
+//   - "Continue" does nothing while something from "Recently deleted" is still being brought back.
 //   - When unfinished changes that were discarded earlier are brought back from "Recently deleted", the Undo for newer ones goes from the
 //     line. Those can be brought back from there, too.
 import { SKINS, lookFor } from '../engine/skins.js';

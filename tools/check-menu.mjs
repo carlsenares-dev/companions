@@ -123,7 +123,7 @@ const ENGINES = {
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
-    const child = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
+    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
       ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
       `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));

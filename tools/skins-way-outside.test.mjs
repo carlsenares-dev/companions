@@ -811,7 +811,7 @@ each('The companion is deleted in another window while somebody colors a skin fo
     assert.ok(me.isOpen(), 'the editor stays');
     await me.dot(2); await me.sent();
     assert.notEqual(me.bar(), words('editor.kept'));
-    if (way === 'the window closes') { assert.equal(await me.finish(), lost); kept.look = me.now().look; }   // (and it's closed all the same)
+    if (way === 'the window closes') { assert.equal(await me.finish(), lost); me.up(); me.window.close(); }   // (and it's closed all the same)
     else { await go(me); await passes(300); isSaid(me, lost, way); }
     assert.equal((await over(other.drafts.restore(ID, gone.rev))).refused, undefined);
     await settle();

@@ -268,6 +268,20 @@ test('refused and tried again is nothing lost: the reason stands there by itself
   assert.deepEqual([m.words(), m.skins.asked], [['The skin bit s1: Full.'], []]);
 });
 
+test('one that goes on as another one, and is kept as that only at a later try: it’s tried again all the while, and then the bar says so', async t => {
+  const m = start(t), { skins } = m;
+  skins.begin('s1', { for: 'bit' });
+  skins.does.keep = async v => { skins.unsent = [{ id: 's2', for: v.for, text: 'Full.' }]; return { id: 's2', became: 'refused', refused: FULL }; };
+  assert.equal(await skins.editor.color('red'), false);
+  assert.deepEqual([m.words(), skins.asked], [['The skin bit s2: Full.'], []], 'said once, and nothing is lost');
+  skins.unsent = [];
+  m.did();
+  skins.heard({ id: 's2', from: 's1', for: 'bit', became: 'as-new', text: 'It goes on as another one.' });
+  assert.deepEqual([m.did(), m.words()], [['bar true'], ['It goes on as another one.']]);
+  skins.editor.back();
+  assert.deepEqual([m.words(), skins.asked], [['It goes on as another one.'], []]);
+});
+
 // Three ways a later answer comes: to the step, to whoever listens to the drafts, or to both, as with the real ones (they listen first).
 test('an answer about an older step changes nothing that is known of a newer one', async t => {
   for (const [way, go] of Object.entries({ ...WAYS, closing: m => m.visits.finish() })) for (const first of ['waits', 'was refused']) {
