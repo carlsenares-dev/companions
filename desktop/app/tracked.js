@@ -29,9 +29,9 @@ export const unnamed = kind => KINDS[kind]?.unnamed ?? 'made.myDrawing';
 export function tracked(things, kind, { track, text }) {
   const { list, more } = KINDS[kind], calls = { ...things };
   const names = new Map();                   // "companion id" -> its name, also of one that isn't in the list while it's brought back
-  // Which one it is ("companion id"), and its name.
+  // Which one it is ("companion id"; null: none), and its name.
   function oneOf(companion, which) {
-    const its = things.list(companion), id = which(its), of = `${companion} ${id}`;
+    const its = things.list(companion), id = which(its), of = id ? `${companion} ${id}` : null;
     const name = [...its[list], ...its.drafts, ...[its.missing ?? []].flat()].find(one => one.id === id && one.name)?.name;
     if (name) names.set(of, name);
     return { of, about: names.get(of) ?? text(unnamed(kind)) };

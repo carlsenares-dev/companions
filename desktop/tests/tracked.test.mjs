@@ -53,9 +53,10 @@ test('a skin\'s calls are about that skin: putting on none is about the one it w
 });
 
 test('an animation\'s calls are about that animation: `pick` says its moment first, and none is about the one picked there until then', async () => {
-  const { names, window: { animations } } = await start('animations', [play(1, A, 'walk', 'Strut'), play(2, B, 'walk', 'Prowl'), play(3, C, 'idle', 'Hop')]);
+  const { names, ofs, window: { animations } } = await start('animations', [play(1, A, 'walk', 'Strut'), play(2, B, 'walk', 'Prowl'), play(3, C, 'idle', 'Hop')]);
   assert.deepEqual(await names(its => its.pick('bit', 'walk', null)), [[STRINGS['made.myAnimation']], 'done'], 'none was picked');
   assert.deepEqual(await names(its => its.pick('bit', 'walk', A)), [['Strut'], 'done']);
+  assert.deepEqual(ofs, [null, `bit ${A}`], 'none, and that one');
   assert.deepEqual(await names(its => its.pick('bit', 'walk', B)), [['Prowl'], 'done']);
   assert.deepEqual(await names(its => its.pick('bit', 'sleep', null)), [[STRINGS['made.myAnimation']], 'done'], 'that one is for another moment');
   assert.deepEqual(await names(its => its.pick('bit', 'walk', null)), [['Prowl'], 'done']);
