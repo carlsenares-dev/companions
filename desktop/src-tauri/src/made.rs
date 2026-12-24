@@ -1984,23 +1984,4 @@ mod tests {
         config.write(&file(A), &body("good"));
         assert_eq!(refuses(&config.open(), A), Code::TooMany);
     }
-
-    #[test]
-    fn an_animation_goes_out_as_a_file_to_the_letter() {
-        let config = Config::new("to-copy-play");
-        let made = config.open();
-        let quiet = |_: Change<'_>| panic!("nothing has changed");
-        save(&made, A, PLAY).unwrap();
-        assert_eq!(made.to_copy(A, quiet), Ok(("companion-animation", PLAY.into())));
-        // With whatever a newer app wrote into it, also after a start; and not one of a version this app doesn't know.
-        let more = r#"{ "format": "companion-animation", "version": 1, "for": "bit", "play": { "id": "my-b0b0b0b0b0b0", "name": "Hop", "ms": 1.10 }, "later": [1e2] }"#;
-        config.write(&file(B), more);
-        let again = config.open();
-        assert_eq!(again.to_copy(B, quiet), Ok(("companion-animation", more.into())));
-        config.write(&file(B), r#"{ "format": "companion-animation", "version": 2 }"#);
-        assert_eq!(again.to_copy(B, quiet).unwrap_err().code, Code::Newer);
-        // One that was deleted doesn't go out.
-        delete(&again, A).unwrap();
-        assert_eq!(again.to_copy(A, quiet).unwrap_err().code, Code::NotFound);
-    }
 }

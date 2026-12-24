@@ -272,8 +272,7 @@ export function animationWindows({ hook = go => go(), tells = give => give(), di
       ...Object.fromEntries(['list', 'save', 'remove', 'restore', 'deleted'].map(name => [name, async (...args) => ask(() => stores[kind][name](...args), `${kind}.${name}`, args)])),
       subscribe(fn) { const stop = stores[kind].subscribe(change => tells(() => { if (!window.closed) fn(change); }, window, kind)); stops.push(stop); return stop; },
     });
-    window.host = { ...side('made'), drafts: side('drafts'), setOnScreen: async (id, on) => runtime.setOnScreen(id, on),
-      ...(disk.saveFile && { saveFile: async id => ask(() => disk.saveFile(id), 'made.saveFile', [id]) }) };   // (the app's host: kept-app.mjs)
+    window.host = { ...side('made'), drafts: side('drafts'), setOnScreen: async (id, on) => runtime.setOnScreen(id, on) };
     window.made = createMade({ runtime, host: window.host });
     window.drafts = createDrafts({ host: window.host, made: window.made });
     // (As the menu gives them: what is deleted comes from the drafts, which know of all kinds.)

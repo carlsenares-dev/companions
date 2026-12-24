@@ -44,17 +44,6 @@ export function refuse(code, otherwise = 'failed', words = 'made.no.') {
 }
 const codeOf = error => error?.code;
 const NOT_SAVED_AS = ['gone', 'newer', 'no-space', 'no-rights', 'place-gone', 'bad-place'];   // why one isn't saved as a file, as far as it has words of its own
-// What is kept goes out as a file, a companion's (saveFile below) or that of a skin or an animation (kept-things.js). what: { id, text, file } or
-// { refused }. Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to what
-// it was given, for the page to save under that name. (The host's window can stay open for long. Nothing waits for it.)
-export async function saveAs(host, what) {
-  if (what.refused || !host.saveFile) return what;
-  try { return { id: what.id, saved: await host.saveFile(what.id) === 'saved' }; } catch (error) {
-    console.error(error);
-    const code = codeOf(error) === 'not-found' ? 'gone' : codeOf(error);
-    return refuse(NOT_SAVED_AS.includes(code) ? code : 'not-saved', 'not-saved', 'made.save.no.');
-  }
-}
 // The same about a file from somebody. (The host has room for so many files of every kind together, and for so much.)
 const refuseFile = (code, otherwise) => (code === 'too-many' || code === 'too-much' ? { refused: { code, text: t('made.take.no.no-room') } } : refuse(code, otherwise, 'made.take.no.'));
 const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.no.too-many-skins', 'companion-animation': 'made.take.no.too-many-animations' };
@@ -337,8 +326,7 @@ export function createMade({ runtime, host }) {
   //   { refused: { code, text } }      it can't be used, or couldn't be kept
   // how: 'both' keeps it under a new id, beside whatever is there. like: the id of a companion whose place it takes for
   // the person: it's set like that one, and on screen only if that one belongs there.
-  // A skin, or an animation for one of the moments that have one each, is only kept: nobody puts it on or plays it because of this. One for now and
-  // then plays from here on, since its switch is on at the start.
+  // Skins and animations are only kept: nobody puts them on or plays them because of this.
   async function takeIn(text, { how, like } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
@@ -391,14 +379,22 @@ export function createMade({ runtime, host }) {
   }
   // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.
   const canSave = id => !!files.kept(id) && !files.now(id).problem && !isFromIcon(id);
-  // Resolves to { id, saved } or { id, text, file } (saveAs above): exactly what is kept. An unfinished drawing isn't in it.
+  // Resolves to { id, saved } where the host saves files itself (saved: false when the person closed its window), else to
+  // { id, text, file }: exactly what is kept, for the page to save under that name. An unfinished drawing isn't in it.
+  // (The host's window can stay open for long. Nothing waits for it.)
   async function saveFile(id) {
-    return saveAs(host, await inTurn(id, () => {
+    const what = await inTurn(id, () => {
       if (isFromIcon(id)) return refuse('icon', 'icon', 'made.save.no.');
       if (!canSave(id)) return refuse(files.kept(id) ? 'newer' : 'gone');
       const { text, kind, design } = files.kept(id);
       return { id, text, file: fileNameFor(kind, design.name) };
-    }));
+    });
+    if (what.refused || !host.saveFile) return what;
+    try { return { id, saved: await host.saveFile(id) === 'saved' }; } catch (error) {
+      console.error(error);
+      const code = codeOf(error) === 'not-found' ? 'gone' : codeOf(error);
+      return refuse(NOT_SAVED_AS.includes(code) ? code : 'not-saved', 'not-saved', 'made.save.no.');
+    }
   }
 
   // (When it's refused, what is kept says how it is: somebody else may have done it already, or something else has its

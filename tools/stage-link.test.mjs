@@ -80,6 +80,17 @@ test('a frame that says nothing right after a new design: both are there again, 
   assert.equal(said.at(-1), 'shown 2');
 });
 
+test('... also when a newer one is being checked at that moment: that one comes', async t => {
+  let done = null;
+  const { stage, designs, first, lost, say, pass } = open(t, design => (design.name === 'Third' && !done ? new Promise(answer => { done = () => answer({ design, notes: [] }); }) : Promise.resolve({ design, notes: [] })));
+  await first();
+  stage.show({ name: 'Second' }); await pass(200);             // (sent, and nothing is heard of it)
+  stage.show({ name: 'Third' }); await pass(200);
+  await lost();
+  done(); await say('ready'); await say('shown', { design: 1 }); await pass(400);
+  assert.equal(designs().at(-1), 'Third');
+});
+
 test('... one that takes minutes to load gets them, and the drawing waits for it', async t => {
   const { stage, frames, said, designs, say, pass } = open(t);
   stage.show({ name: 'First' });
@@ -481,6 +492,18 @@ test('... in a frame that says nothing any more it isn\'t to blame: the next one
   ask(MY, 2); await pass(50); await lost();
   await say('ready'); await say('shown', { design: 2 }); await pass(200);
   assert.deepEqual(loops(), ['1 2']);
+});
+
+test('... stopped while its frame says nothing any more, it stays stopped in the next one', async t => {
+  const { stage, first, say, pass, ask, loops, goes, lost, having } = looping(t);
+  await first();
+  stage.show(having('Second', MY)); await pass(200); await say('shown', { design: 2 });
+  ask(MY, 2); await pass(50); await goes(MY);
+  await pass(1500);
+  stage.loop(null);
+  await lost();
+  await say('ready'); await say('shown', { design: 2 }); await pass(400);
+  assert.deepEqual(loops(), []);
 });
 
 test('... what a frame says of it that can\'t be is taken for nothing, and closed there is no more of it', async t => {
