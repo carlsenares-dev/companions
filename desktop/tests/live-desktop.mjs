@@ -368,9 +368,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (on) on.ys.push(on.ys.at(-1) - 1.7 * R); else if (state === 'put') inSnow.push({ x: ball.x, ys: [ball.y] });
       say({ kind: 'ball', state, was: ball.state, x: ball.x, y: ball.y, met }); ball = null; decide();
     }
+    // Snow lies all along a window, and on the floor in the middle only.
+    const snowAt = (x, y) => y < FLOOR.y || (x > 0.2 * W && x < 0.8 * W && !is('no snow lies on the floor'));
     function makesOne() {
       const c = cast.find(o => o.id === 'robot'), far = c && Math.abs(pointer.x - c.x) - 20;
-      if (!snowOn || !c?.on || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
+      if (!snowOn || !c?.on || !snowAt(c.x, c.y) || ball || far < 15 || far > 78 || is('no ball ever comes') || (given && is('only one ball ever comes'))) return;
       given++;
       const f = open.get(stack.at(-1));
       if (f && (is('every odd ball rolls together on the window') && given % 2 || is('every even ball rolls together on the window') && given % 2 === 0)) {
@@ -378,10 +380,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         ballIs('lying');
         return;
       }
-      ball = { x: c.x + Math.sign(pointer.x - c.x) * 32, y: 755 };
+      ball = { x: c.x + Math.sign(pointer.x - c.x) * 32, y: c.y - 25 };
       ballIs('offered');
       const mine = ball;
-      at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: FLOOR.y - R }); });
+      at(8000, () => { if (ball === mine && ball.state === 'offered') ballIs('lying', { y: c.y - R }); });
     }
     function takeBall() { trail = [{ t: time, x: pointer.x, y: pointer.y }]; ballIs('inHand', { let: null, x: pointer.x, y: pointer.y }); }
     // Pressed into what stands or lies in the snow: a ball comes out of it once the pointer moves.
@@ -393,10 +395,11 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const on = !thrown && inSnow.find(man => Math.abs(man.x - ball.x) < R && Math.abs(man.ys.at(-1) - 2 * R - ball.y) < R);
       if (on && !is('a ball falls off the one it is set on')) { ballGoes([], 'put', on); return; }
       ballIs('flying', thrown ? { let: 'thrown', vx: is('a ball flies the wrong way') ? -vx : vx, vy } : { let: 'dropped', vx: 0, vy: 0 });
-      const mine = ball, top = ball.y;
+      // (It comes down on the window's edge from above that, else on the floor.)
+      const mine = ball, top = ball.y, f = open.get(stack.at(-1)), ground = f && top < f.y && ball.x > f.x && ball.x < f.x + f.width ? f.y : FLOOR.y;
       (function falls() {
         if (ball !== mine || ball.state !== 'flying' || is('a ball hangs in the air')) return;
-        const s = 0.016, hit = cast.find(c => c.on && Math.abs(c.x - ball.x) < 20 + R && ball.y > c.y - TALL && Math.hypot(ball.vx, ball.vy) > 120);
+        const s = 0.016, hit = cast.find(c => c.on && Math.abs(c.x - ball.x) < 20 + R && ball.y > c.y - TALL && ball.y < c.y && Math.hypot(ball.vx, ball.vy) > 120);
         if (hit && !is('a ball flies through everybody')) {
           at(1000, () => say({ kind: 'met', id: hit.id, tilt: is('nobody minds a hit') ? 0.01 : 0.2, up: 0 }));
           ballGoes([hit.id]);
@@ -404,9 +407,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
         ball.vy += 900 * s; ball.x += ball.vx * s; ball.y += ball.vy * s;
         if (ball.x < R || ball.x > W - R) { ballGoes(); return; }
-        if (ball.y < FLOOR.y - R) { ballIs('flying'); at(16, falls); return; }
-        ball.y = FLOOR.y - R;
-        ballGoes([], ball.let === 'thrown' || ball.y - top > 90 ? 'gone' : 'put');
+        if (ball.y < ground - R) { ballIs('flying'); at(16, falls); return; }
+        ball.y = ground - R;
+        if (ball.let === 'thrown' || ball.y - top > 90) ballGoes();
+        else if (snowAt(ball.x, ground)) ballGoes([], 'put'); else ballIs('lying');
       })();
     }
     function snowEnds() {

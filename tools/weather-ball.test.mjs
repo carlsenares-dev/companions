@@ -866,6 +866,8 @@ test('clicked twice, one that lies on a bare edge gives way to what is behind it
   assert.equal(desk.boxes(), null);
   desk.screen.over = []; await desk.play(300);
   const clicks = async () => { const took = desk.mouse.press(ball())?.thing; await desk.play(60); desk.mouse.up(); await desk.play(700); return took; };
+  // (Moved in between it is meant itself.)
+  await clicks(); desk.mouse.press(ball()); await desk.mouse.moves([{ x: ball().x + 30, y: ball().y - 20, ms: 200 }]); await desk.play(150); desk.mouse.up(); await desk.play(600);
   assert.deepEqual([await clicks(), await clicks(), desk.boxes()], ['snowball', 'snowball', null]);
   assert.equal(ball()?.state, 'lying');
   assert.notEqual(await clicks(), 'snowball');

@@ -419,6 +419,18 @@ test('whoever clicks on it twice means what lies behind it: it gives way for ten
   }
 });
 
+test('clicked, taken up, set down on it again and clicked, all within two seconds, it can be taken as before', async () => {
+  await snowy();
+  const man = await desk.stack(700, [9, 7]), clicks = async () => { desk.mouse.press(desk.top(man)); await desk.play(40); desk.mouse.up(); await desk.play(40); }, from = desk.world.now;
+  await clicks();
+  await desk.takesTop(man);
+  await desk.over(man); desk.mouse.up(); await desk.play(300);
+  await clicks();
+  assert.ok(desk.world.now - from < 2 * SECOND, `${desk.world.now - from} ms`);
+  await desk.takesTop(man);
+  assert.deepEqual([man.stack.length, desk.ball()?.state], [1, 'inHand']);
+});
+
 test('what lies over the windows without being one keeps its presses there, too, from the next frame on, and only as long as it does', async () => {
   await snowy();
   const man = await desk.stack(700, [9, 7]), { x, y } = desk.top(man);

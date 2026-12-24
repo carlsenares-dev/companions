@@ -44,7 +44,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   let edges = null;                                      // what it can come down on, in this step
   const boxes = { of: null, x: 0, y: 0, r: 0, top: 0, mark: 0, list: [] }, drawn = { x: 0, y: 0, R: 0, angle: 0, sky: 0, ground: Infinity, twinkles: false, gold: false, shadow: 0 };      // (kept: nothing is made in a frame while it lies)
 
-  let clicked = -Infinity;                               // when it was last clicked and not moved: a second time soon after is meant for what lies behind it, and it gives way
+  let clicked = -Infinity;                               // when it was last clicked and not moved since: a second time soon after is meant for what lies behind it, and it gives way
 
   // (placed: the person let go of it there just now, and may take it right up again.)
   const thing = { id: 'snowball', front: true, get lets() { return ball?.state === 'lying'; }, box: () => besideOver(box()), down, placed: () => ball?.state === 'lying' && ball.left !== null && clockNow() - ball.lies < kind.press.fresh && Math.abs(ball.x - ball.left) < radius() };
@@ -348,13 +348,14 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   function letGo() {
     fresh = false;
     carry();
-    const { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
+    const before = clicked, { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
+    clicked = -Infinity;
     // Let go near its place on a stack, and not thrown, it is on it.
     if (hand.near && speed < kind.stack.slow) { stacks().sets(hand.near.man, { ...ball, vy: 0, left: ball.x }); setDown(); return; }
     if (speed < least && hopsUp()) return;
     // (One that was only clicked stays where it is: it would fall on whoever holds it out.)
     if (speed < least) {
-      const still = hand.went < own.throws.clicks * field.S, again = still && hand.lay && clockNow() - clicked < kind.press.twice;
+      const still = hand.went < own.throws.clicks * field.S, again = still && hand.lay && clockNow() - before < kind.press.twice;
       falls(still ? 'gently' : 'dropped');
       ball.left = ball.x;
       if (still && hand.lay) clicked = clockNow();         // (one that was held out was meant)

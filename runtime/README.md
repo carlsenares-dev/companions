@@ -1033,7 +1033,7 @@ A snowball that the person lets go of on lying snow is a snowman of one ball fro
 page. In the hand a ball is drawn to its place a little when it is near. One that comes down between two of them, or one of them and a wall, doesn't hang there: within about a second it goes onto the nearest that has room, or bursts. Where a window in front leaves
 too little room, nothing stays on a stack, and a ball rolls out from under it if that is near, else it bursts (`engine/weather/room.js`); at the bottom of the screen it lies before the windows. Where one bursts on snow, two fifths of the snow it took come back; the rest flies apart. With the second it gets a face, buttons and arms, and without its head it is only balls again. They stand, melt, are hit and fall as the companions' ones (`snowman.js`, which asks each for its
 `form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`), with boxes that keep 8 points away from every window in front and leave out what the world says lies `over` them; the companions' snowmen take none. They, and a ball that lies on a bare edge,
-give way (`lets`) to the wheel, to any other button, and to whoever clicks on them twice within 2 seconds without a move: over the title bar of a window behind they can be in the way. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
+give way (`lets`) to the wheel, to any other button, and to whoever clicks twice within 2 seconds on the same ball without taking it up: over the title bar of a window behind they can be in the way. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
 (`gift.js`): never while the person works or the pointer is near.
 
 Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
@@ -1043,6 +1043,7 @@ A press that didn't move has that hill give way. Known limits:
 
 - A hill that gave way and is then cut in two (a window's edge or title bar now crosses it): one of the two is a new one, which takes a press again within the 10 seconds.
 - A stack of the person's and a hill on a window behind it can lie over each other: whoever wants what is behind both clicks once more, for each gives way by itself.
+- For 3 seconds after a ball was set down it can be taken again without the pointer having left it. Covered by a window and uncovered again within that time, under a pointer that rests there, it takes the next click.
 - A ball that has melted flat takes presses on a circle of its size, so also a little beside what is drawn of it.
 
 Where the snow is thinner than that, a person makes a snowball of their own by rubbing the pointer to and fro through it on an edge, three strokes with no button down (`engine/weather/rub.js`): it rolls together beside the pointer's way

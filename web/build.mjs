@@ -316,6 +316,13 @@ const script = await build({
 await noWarnings(script);
 
 // ---------- writing ----------
+// A map says where each source is, seen from the map. For a script written to a folder outside the repository that would name the
+// folders of this computer: it says the same as for one in web/dist, each with its whole path in the repository (../../web/embed.js).
+function mapOf(file) {
+  const map = JSON.parse(file.text), from = path.dirname(file.path), up = path.relative(path.join(WEB, 'dist', path.relative(path.dirname(out), from)), ROOT);
+  map.sources = map.sources.map(source => (/^\.\.?\//.test(source) ? path.join(up, path.relative(ROOT, path.resolve(from, source))).split(path.sep).join('/') : source));
+  return JSON.stringify(map);
+}
 await fs.mkdir(path.dirname(out), { recursive: true });
 // The folder is emptied first (old files have other names), but only one this build made.
 const existing = await fs.readdir(partsDir).catch(() => null);
@@ -325,7 +332,7 @@ if (existing?.length) {
 }
 await fs.mkdir(partsDir, { recursive: true });
 await fs.writeFile(path.join(partsDir, MARK), 'Made by web/build.mjs; emptied on the next build.\n');
-for (const file of [...partFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.contents);
+for (const file of [...partFiles, ...script.outputFiles]) await fs.writeFile(file.path, file.path.endsWith('.map') ? mapOf(file) : file.contents);
 await fs.writeFile(path.join(path.dirname(out), LICENSES), licenseTexts);
 
 // ---------- sizes ----------

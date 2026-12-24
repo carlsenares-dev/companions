@@ -32,6 +32,21 @@ test("a companion's file brings how far its idle animations reach, and the scrip
   }
 });
 
+test('the maps say where the sources are in the repository, wherever the script is written, and nothing of the folders around it', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const maps = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.map'));
+  assert.ok(maps.length > 5, `${maps.length} maps`);
+  for (const name of maps) {
+    const from = path.join(ROOT, 'web/dist', path.dirname(name));
+    for (const source of JSON.parse(await readFile(path.join(folder, name), 'utf8')).sources.filter(source => source.startsWith('.'))) {
+      const file = path.relative(ROOT, path.resolve(from, source)).split(path.sep).join('/');
+      assert.ok(!file.startsWith('..') && source.endsWith('/' + file) && /^(\.\.\/)+$/.test(source.slice(0, -file.length)), `${name}: ${source}`);
+    }
+  }
+});
+
 test('the script knows every companion by name and group, in the order of the list, and every part by the name of its file', async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
   t.after(() => rm(folder, { recursive: true, force: true }));

@@ -526,8 +526,8 @@ test('a snowball: every check says what became of it, and the next click on the 
   for (const system of ['macOS', 'Windows']) {
     const r = await snowing([], system), said = name => r.one(name).detail;
     only(r.failed); only(r.open);
-    assert.match(said(COMES), /^offered at 768,755 after \d+ s$/);
-    assert.match(said(TAKES), /^at 768,755, where by the log a part of snowball is there, it went to snowball$/);
+    assert.match(said(COMES), /^offered at 772,\d+ after \d+ s$/);
+    assert.match(said(TAKES), /^at 120,768, where by the log a part of snowball is there, it went to snowball$/);
     assert.match(said(FALLS), /^48 px down$/);
     assert.match(said(STANDS), /^on it \d\d px higher, and off again$/);
     assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
@@ -545,6 +545,13 @@ test('a ball that rolled together on the edge of a window, where nothing of the 
     only(r.failed); only(r.open);
     if (which === 'odd') assert.match(said(COMES), /^lying at 300,\d+/);
     assert.match(said(RIGHT_BESIDE), /where by the log nothing of anyone is there .*, it went to the window behind \(1 down, 1 up\)$/);
+  }
+});
+
+test('without any snow on the floor, which the window in front of it keeps bare, there are balls all the same', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await snowing('no snow lies on the floor', system);
+    only(r.failed); only(r.open);
   }
 });
 
@@ -580,8 +587,8 @@ test('each thing that can go wrong with a snowball fails its own check, and no o
 
 test('what goes wrong with every ball, or after it, fails wherever it matters', async () => {
   const both = await snowing('a press on a ball goes to both');
-  only(both.failed, TAKES, FALLS, STANDS, OVER_ONE, OVER_TOP, FLIES, HITS, NO_SNOW);       // (a hill is above the window)
-  for (const { detail } of both.failed) assert.match(detail, /it went to the window behind \(1 down, \d up\) and snowball$/);
+  only(both.failed, TAKES, FALLS, STANDS, OVER_ONE, HITS);       // (the others take one that is above the window, as a hill is)
+  for (const { detail } of both.failed) assert.match(detail, /it went to the window behind \(\d down, 1 up\) and snowball$/);
   const hangs = await snowing('a ball hangs in the air'), others = BALLS.filter(name => name !== TAKES && name !== HILL);
   only(hangs.failed, TAKES, HILL);
   for (const { detail } of hangs.failed) assert.match(detail, /^the ball comes to an end: after 10 s it is flying at \d+,\d+$/);
@@ -607,8 +614,8 @@ test('what goes wrong with every ball, or after it, fails wherever it matters', 
 test('without another ball, or with a pointer that can not be moved, the rest is not tested', async () => {
   const one = await snowing('only one ball ever comes');
   only(one.failed);
-  only(one.open, ...BALLS.slice(1).filter(name => name !== HILL));       // (that one comes out of the snow)
-  assert.match(one.open[0].detail, /^nobody made another ball within 40 s; the last one is put$/);
+  only(one.open, ...BALLS.slice(2).filter(name => name !== HILL));       // (the first one is lying there for the next check; the hill's comes out of the snow)
+  assert.match(one.open[0].detail, /^nobody made another ball within 60 s; the last one is (put|lying)$/);
   const stuck = await snowing('the pointer can not be moved');
   only(stuck.failed);
   only(stuck.open, COMES);
