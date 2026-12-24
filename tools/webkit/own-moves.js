@@ -150,8 +150,8 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       // Its small picture. Ready legs have a color that no letter of the drawing is: in the row they have the one of now.
       const standing = tinted(added(legs, 'front', 'legs', 'block2'), 'front', 'legs', RED), one = playId(3), stands = given(standing, animated(standing, 'sleep', 3, { does() {} }));
       const row = async source => { const me = open(source); await ready(me); await me.moves(); await me.click(at('moment:sleep')); await until(() => me.one(own(one)), 'the row'); await frame(); return me; };
-      const before = await row(stands), earlier = small(before, one); before.close();
-      const now = await row(tinted(stands, 'front', 'legs', LIME)), is = small(now, one), colors = [earlier, is].map(({ colors }) => [RED, LIME].map(color => colors.has(color)).join());
+      const before = await row(stands), was = small(before, one); before.close();
+      const now = await row(tinted(stands, 'front', 'legs', LIME)), is = small(now, one), colors = [was, is].map(({ colors }) => [RED, LIME].map(color => colors.has(color)).join());
       check('in the small picture ready legs have the color they have now, as in the preview', colors.join(' ') === 'true,false false,true', { colors });
       // (In WebKit the process that draws really ends: page.swift. In Chrome the picture is emptied, and everybody is told.)
       const real = window.webkit?.messageHandlers.drawing, canvas = now.one(`${own(one)} canvas`);

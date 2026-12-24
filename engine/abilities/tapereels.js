@@ -85,14 +85,14 @@ const noteIn = color => pick(NOTES).map(([c, r]) => [c, r, color]);
 // A note floating up out of it, in one of its label's colors.
 export function note(me, { slow = false } = {}) {
   const s = me.s, k = slow ? 0.55 : 1, side = rand(-1, 1);
-  fx.emit({ kind: 'sprite', art: noteIn(ink(me, pick(['C', 'T', 'X', 'I']))), x: me.x + side * 6 * s, y: me.y - me.jump - (me.shape.bh + 5) * s,
+  fx.emit({ kind: 'sprite', art: noteIn(ink(me, pick(['C', 'T', 'X', 'I']))), x: me.x + side * 9 * s, y: me.y - me.jump - (me.shape.bh + 5) * s,
     vx: side * 4 * k * s, vy: -7 * k * s, life: 1300 / k, scale: Math.max(1, Math.round(s * 0.6)), wobble: true });
 }
 // ...and one flying back in, for a tape running backwards.
 export function noteBack(me) {
-  const s = me.s, a = rand(0.15, 0.85) * Math.PI, far = rand(9, 13) * s, ms = 380;
-  const x = me.x + Math.cos(a) * far, y = me.y - 6 * s - Math.sin(a) * far;
-  fx.emit({ kind: 'sprite', art: noteIn(ink(me, pick(['C', 'T', 'X', 'I']))), x, y, vx: (me.x - x) / ms * 1000, vy: (me.y - 6 * s - y) / ms * 1000,
+  const s = me.s, a = rand(0.15, 0.85) * Math.PI, far = rand(11, 15) * s, ms = 380;
+  const x = me.x + Math.cos(a) * far, y = me.y - 9 * s - Math.sin(a) * far;
+  fx.emit({ kind: 'sprite', art: noteIn(ink(me, pick(['C', 'T', 'X', 'I']))), x, y, vx: (me.x - x) / ms * 1000, vy: (me.y - 9 * s - y) / ms * 1000,
     life: ms, scale: Math.max(1, Math.round(s * 0.6)) });
 }
 

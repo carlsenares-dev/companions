@@ -63,8 +63,6 @@ fn main() {
         "set_on_screen",
         "set_start_with_windows",
         "app_icon",
-        "installed_apps",
-        "installed_app_icon",
         "open_source",
         "show_me",
         "accessibility_state", // macOS only

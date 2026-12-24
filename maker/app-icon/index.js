@@ -1,10 +1,6 @@
 // An app's icon becomes a companion: up to three different characters to pick from, each a drawing in the pixel editor
 // (a source, engine/made-source.js) that a person can go on painting. Pure: pixels in, plain data out, nothing from Node or
-// the browser, so it runs in a worker.
-//
-// Keep the source that was picked, and don't make it again from the icon: it can come out another way. Nothing here is left to
-// chance, but a system can give an icon's pixels a step off after an update or on another screen, another browser can round
-// another way, and a later version of this can draw it another way.
+// the browser, so it runs in a worker. The same icon always gives the same three.
 //
 //   const { characters, problem } = appIconCharacters(picture, { name: 'Notes', category: 'productivity' });
 //   if (problem) ...                                  // "broken" (no picture), "empty" (nothing to see on it) or "failed" (there
@@ -12,12 +8,9 @@
 //   for (const { way, build, source } of characters) ...      // the first is the one the rules think best
 //
 // picture: { width, height, data }, data four bytes a pixel (red, green, blue, opacity), as in a canvas's ImageData: the
-// icon as the system shows it, best 256 pixels a side or more. name: the app's own, as its file or its product is called
-// ("Chess"), not the one translated for the system's language ("Schach"): for what no rule can know (hints.js) and so that
-// chance is the same each time. category: what the app says it is, for its moves (moves.js). avoid: the builds of the
-// app before it in a list, so neighbors differ where they can: a creature takes another build, and the sign or the tile as
-// the body, which has only one, comes behind another character that is about as clear. failed(error): is told of every fault
-// in here, also where the other ways still gave a character: without it nobody hears of one.
+// icon as the system shows it, best 256 pixels a side or more. name: the app's, for what no rule can know (hints.js) and
+// so that chance is the same each time. category: what the app says it is, for its moves (moves.js). avoid: builds not to
+// use (those of the app before it in a list, so neighbors differ).
 //
 // The three ways (characters.js): the sign itself as the body; a small creature with the sign on its front, or the sign in
 // another build; a creature of the icon's colors alone, the tile where the tile is the character, or a letter where the
@@ -65,15 +58,15 @@ function builds(source, name) {
 
 export function appIconCharacters(picture, options) {
   if (!isPicture(picture)) return { problem: 'broken', characters: [] };
-  const { name, category, avoid, failed: told } = typeof options === 'object' && options !== null ? options : {}, failed = error => { if (typeof told === 'function') told(error); };
-  const app = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'App', known = app.toLowerCase().replace(/^microsoft /, ''), hint = Object.hasOwn(HINTS, known) ? HINTS[known] : {};
+  const { name, category, avoid } = typeof options === 'object' && options !== null ? options : {};
+  const app = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : 'App', hint = Object.hasOwn(HINTS, app.toLowerCase()) ? HINTS[app.toLowerCase()] : {};
   const moves = movesFor(typeof category === 'string' ? category : null), others = Array.isArray(avoid) ? avoid.filter(one => typeof one === 'string') : [], characters = [];
   let found;
-  try { const seen = lookAt(picture); if (!seen) return { problem: 'empty', characters }; found = charactersFrom(seen, { name: app, hint, avoid: others, failed }); } catch (error) { failed(error); return { problem: 'failed', characters }; }
+  try { const seen = lookAt(picture); if (!seen) return { problem: 'empty', characters }; found = charactersFrom(seen, { name: app, hint, avoid: others }); } catch { return { problem: 'failed', characters }; }
   for (const { way, build: shape, clear, drawing } of found) {
     if (characters.length === 3) break;
     let source = null;
-    try { source = builds(sourceOf(drawing, moves), app); } catch (error) { failed(error); }
+    try { source = builds(sourceOf(drawing, moves), app); } catch { source = null; }
     if (source) characters.push({ way, build: shape, clear: Math.round(clear * 100) / 100, source });
   }
   return characters.length ? { characters } : { problem: 'failed', characters };

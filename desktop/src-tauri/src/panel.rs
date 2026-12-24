@@ -20,7 +20,6 @@ use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, Web
 
 use crate::autostart::Autostart;
 use crate::identity::Identity;
-use crate::installed::Installed;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
@@ -522,7 +521,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         if let WindowEvent::Destroyed = event {
             let again = closing.state::<Panel>().closed();
             closing.state::<SaveAs>().settings_closed();
-            closing.state::<Installed>().settings_closed();
             closing.state::<Overlays>().logger()(serde_json::json!({ "kind": "panel", "closed": true }));
             if again {
                 // From another thread, so it is built after this event and not in the middle of it.
@@ -875,7 +873,7 @@ pub async fn open_source(window: WebviewWindow, overlays: tauri::State<'_, Overl
 }
 
 /// The icon of an app in the list of apps companions have been in (`places::SEEN`), `size`
-/// pixels square (16 to 256), as RGBA bytes row by row from the top. Only apps in that list: the
+/// pixels square (16 to 64), as RGBA bytes row by row from the top. Only apps in that list: the
 /// page names the app, the app knows its file.
 #[tauri::command]
 pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings>, app: String, size: u32) -> Result<tauri::ipc::Response, String> {
@@ -886,7 +884,7 @@ pub async fn app_icon(window: WebviewWindow, settings: tauri::State<'_, Settings
     if file.is_empty() {
         return Err(format!("no file known for {app}"));
     }
-    let size = size.clamp(16, 256);
+    let size = size.clamp(16, 64);
     crate::system::app_icon(&file, size).map(tauri::ipc::Response::new).ok_or_else(|| format!("no icon for {app}"))
 }
 

@@ -31,7 +31,7 @@ export default {
       await animate(700,g,t=>{end=spotPoint(me,spot)||end;progress=t;});
       end=spotPoint(me,spot)||end;me.x=end.x;me.y=end.y;me.s=s1;
       setShape(me,'normal','front');
-      fx.burst(me.x,me.y-6*me.s,me.s,[GREEN,PALE,'#F4C449'],10,8,0,380);
+      fx.burst(me.x,me.y-8*me.s,me.s,[GREEN,PALE,'#F4C449'],10,8,0,380);
       await animate(200,g,t=>{me.alpha=t;});await wait(180,g);
       await animate(250,g,t=>{fade=1-t;});
     } finally {props.delete(mark);me.alpha=1;p.armR='side';p.eyes='center';}

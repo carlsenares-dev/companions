@@ -50,7 +50,7 @@ export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original
   useClock(clock);
   const realDateNow = Date.now;
   Date.now = () => new Date(2026, 0, 1, 10, 10).getTime() + clock.now();
-  Object.assign(env, { S: s, W: 400*s, H: 240*s, MIN_S: 1, MAX_S: 8, READ_S: 0, unit: 1 });   // (at every scale the same drawing: words don't stay larger at a small one)
+  Object.assign(env, { S: s, W: 400*s, H: 240*s, MIN_S: 1, MAX_S: 8, unit: 1 });
   const ground = 200*s, origin = 200*s;
   initWorld({ snapshot: () => ({ viewport: { width: env.W, height: env.H },
     surfaces: [{ id: 'spot', kind: 'edge', x1: 20*s, x2: 380*s, y: ground }],

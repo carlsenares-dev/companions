@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { drawn } from './lib/test-pictures.mjs';
 import { cleanSource } from '../engine/made-source.js';
 import { appIconCharacters } from '../maker/app-icon/index.js';
-import { HINTS } from '../maker/app-icon/hints.js';
 import { createMarker } from '../maker/app-icon/marked.js';
 import { readIcon } from '../maker/app-icon/reader.js';
 import { build } from '../maker/plans/free.js';
@@ -57,11 +56,10 @@ test('each character comes with its design and with the mark that it\'s from an 
   });
 });
 
-test('a problem has a name the page knows, whatever happens in there', () => {
+test('a problem has a name the page knows, whatever happens in there', t => {
+  t.mock.method(console, 'error', () => {});
   assert.deepEqual([CLEAR, NO_PICTURE, null].map(picture => createMarker(picture)(APP)), [{ problem: 'empty' }, { problem: 'broken' }, { problem: 'broken' }]);
-  const { faults: [fault, ...more], ...answer } = createMarker({ get width() { throw new Error('Something broke'); } })(APP);
-  assert.deepEqual([answer, more], [{ problem: 'failed' }, []]);
-  assert.ok(fault.includes('Something broke'), 'and says what it was');
+  assert.deepEqual(createMarker({ get width() { throw new Error('Something broke'); } })(APP), { problem: 'failed' });
   assert.equal(createMarker(RING)().characters.length, WANTED.characters.length, 'and an app nothing is known of has three as well');
 });
 
@@ -91,20 +89,6 @@ test('where there is no worker, or it can\'t be loaded or breaks, the page gives
   assert.deepEqual(await answers(RING, breaks, { ms: 1500 }), [WANTED]);
   assert.deepEqual([breaks.workers.length, breaks.workers[0].isOver, warned.callCount()], [1, true, 2]);
   assert.ok(!JSON.stringify(warned.calls.map(call => call.arguments.map(String))).includes('Pebble'), 'which app it was isn\'t written down');
-});
-
-test('what goes wrong in there is told as plain words, also when another way gave a character, and only the page\'s log gets it', async t => {
-  t.after(() => { delete HINTS['broken notes']; });
-  Object.defineProperty(HINTS, 'broken notes', { configurable: true, enumerable: true, value: { get size() { throw new Error('One way broke'); } } });
-  const app = { name: 'Broken Notes', category: null }, made = createMarker(RING)(app);
-  assert.ok(made.characters.length > 0 && made.faults.length > 0 && made.faults.every(fault => typeof fault === 'string' && fault.includes('One way broke')));
-  assert.deepEqual(structuredClone(made), made);
-  const { mock: warned } = t.mock.method(console, 'warn', () => {});
-  assert.deepEqual(await answers(RING, helper(), { app }), [{ characters: made.characters }]);
-  const said = fault => fault.split('\n')[0];                    // (the rest is where it happened)
-  assert.deepEqual(warned.calls.map(call => said(call.arguments[1])), made.faults.map(said));
-  assert.deepEqual(await answers(RING, helper()), [WANTED], 'nothing to log where nothing went wrong');
-  assert.equal(warned.callCount(), made.faults.length);
 });
 
 test('one that stays silent is called off after a while', async () => {
