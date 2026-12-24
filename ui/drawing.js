@@ -5,7 +5,7 @@
 // The editor's place over the list and the page, and what holds from opening it until it's left, whichever way, is in
 // visits.js, for whatever else is colored in the menu too. Here is what is so for a companion only (mine).
 import { can } from '../engine/catalog.js';
-import { newMadeId } from '../engine/made-file.js';
+import { newMadeId } from '../engine/made-name.js';
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
 import { afterPaint, h, icon, note } from './dom.js';

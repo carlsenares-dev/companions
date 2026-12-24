@@ -21,13 +21,13 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 // The animation that is picked in the editor: one for "Now and then", which has a Show me of its own by the name of the move, so
 // the log says which one played. It is done on the spot, wherever there is a floor, and takes 5.4 s, always the same.
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
-// An app that every computer has, by the name of the file that stands for it; and how many of the first apps in the list are looked at.
-const APP = { macOS: 'Safari.app', Windows: 'Microsoft Edge.lnk' }, FIRST_APPS = 12;
+const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
 
 // env:
 //   system        'macOS' or 'Windows'
 //   cast          cast.mjs castOf()
 //   skin          cast.mjs writeSkin(): a player skin's file, and the name and looks of its companion
+//   installed     cast.mjs writeApp(): a file that stands for an app of this computer, and the app's name
 //   clicked       cast.mjs CORNERS and RIBBONS: two companions somebody made, and where to click at them
 //   windows       windows.mjs openHelper(), and `screen` what it says about the screen
 //   places        places.mjs placesIn()
@@ -39,7 +39,7 @@ const APP = { macOS: 'Safari.app', Windows: 'Microsoft Edge.lnk' }, FIRST_APPS =
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, clock, cpuLimit, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': '1', language: 'en' };
@@ -323,9 +323,9 @@ export async function liveTest({ system, cast, skin, clicked, windows, places, s
     let third = null;
     await check('an app dropped on the settings window becomes a companion, saved and on the screen', async () => {
       await byHand({ do: 'press', on: 'makeentry' });   // (away from the app before: what is there now would look like an answer)
-      await byHand({ do: 'drop', name: APP[system], bytes: [] });
-      const name = APP[system].replace(/\.\w+$/, ''), { ways = 0, line } = await lookFor(seen => seen.ways > 0, 15000);
-      if (!ways) throw new Error(`nothing came of ${APP[system]}: ${line ?? 'its page did not open'}`);
+      await byHand({ do: 'drop', file: installed.file });
+      const { name } = installed, { ways = 0, line } = await lookFor(seen => seen.ways > 0, 15000);
+      if (!ways) throw new Error(`nothing came of ${name}: ${line ?? 'its page did not open'}`);
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
       await byHand({ do: 'press', on: 'apps:use' });
       await until('"Use it"', () => (saved() ? null : 'the app saved no companion'), 20000);

@@ -9,7 +9,7 @@
 import { showerAt } from '../../engine/weather/showers.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
-import { CORNERS, RIBBONS } from './live/cast.mjs';
+import { appOf, CORNERS, RIBBONS } from './live/cast.mjs';
 import { Log } from './live/log.mjs';
 
 const W = 1200, H = 800, TALL = 39, HZ = 2e9;   // (HZ: cycles the processor counts in a second)
@@ -466,7 +466,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     const comes = (id, as = null) => { disk.cast.push(id); cast.push({ ...placed(id, cast.length), ...as }); where(); };
     const hands = {
-      drop({ name }) {
+      drop({ file }) {
+        const name = file.split(/[\\/]/).at(-1);
         if (/\.(app|lnk)$/.test(name)) {
           if (!is('a dropped app is not known')) Object.assign(shown, { row: is('nothing is made of an icon') ? { ways: 0, line: STRINGS['apps.no.empty'] } : { ways: 3, line: '' }, dropped: name.replace(/\.\w+$/, '') });
           return;
@@ -760,6 +761,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up' };
 }
