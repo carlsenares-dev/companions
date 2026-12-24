@@ -8,9 +8,9 @@ const AGAIN = ' Close the window again to close it anyway.';
 const later = () => { let end; const promise = new Promise(resolve => { end = resolve; }); return { promise, end }; };
 
 // every: how often it looks whether all is saved, after the window stayed open.
-function setUp({ settled = async () => {}, notSaved = () => [], finish = async () => {}, unsaved = () => false, sendNow, limit = 40, every = 200 } = {}) {
+function setUp({ settled = async () => [], finish = async () => {}, unsaved = () => false, sendNow, limit = 40, every = 200 } = {}) {
   const done = [], said = [];
-  const closing = createClosing({ limit, every, settled, notSaved, text: t, sendNow,
+  const closing = createClosing({ limit, every, settled, text: t, sendNow,
     menu: { finish() { done.push('finish'); return finish(); }, unsaved, lock: on => done.push(on ? 'lock' : 'unlock') },
     answer: async ({ ticket, stay }) => { done.push(`${stay ? 'stay' : 'close'} ${ticket}`); }, say: words => said.push(words) });
   return { closing, done, said };
@@ -69,8 +69,8 @@ test('one refused before the window closes was said where it happened', async ()
 });
 
 test('a setting the app did not take keeps it open too', async () => {
-  let wrong = [{ why: 'A setting could not be saved.' }];
-  const { closing, done, said } = setUp({ notSaved: () => wrong });
+  let wrong = ['A setting could not be saved.'];
+  const { closing, done, said } = setUp({ settled: async () => wrong });
   await closing.close(1);
   assert.deepEqual([done.at(-2), said.at(-1)], ['stay 1', `A setting could not be saved.${AGAIN}`]);
   wrong = [];
@@ -79,7 +79,7 @@ test('a setting the app did not take keeps it open too', async () => {
 test('what would be lost with the window keeps it open and is said, first of all, also when something else takes too long', async () => {
   for (const isStuck of [false, true]) {
     let isLost = true;
-    const stuck = later(), { closing, done, said } = setUp({ finish: async () => (isLost ? 'Sunset is lost.' : null), unsaved: () => isLost, notSaved: () => (isLost ? [{ why: 'A setting could not be saved.' }] : []), every: 5 });
+    const stuck = later(), { closing, done, said } = setUp({ finish: async () => (isLost ? 'Sunset is lost.' : null), unsaved: () => isLost, settled: async () => (isLost ? ['A setting could not be saved.'] : []), every: 5 });
     if (isStuck) closing.track('Alex', stuck.promise);
     await closing.close(1);
     const first = [done.at(-2), said.at(-1)];
@@ -87,14 +87,14 @@ test('what would be lost with the window keeps it open and is said, first of all
     isLost = false;
     stuck.end({ id: 'a' });
     await new Promise(resolve => setTimeout(resolve, 40));
-    assert.deepEqual(first, ['stay 1', isStuck ? `Sunset is lost. Alex: ${t('closing.notYet')} A setting could not be saved.${AGAIN}` : `Sunset is lost. A setting could not be saved.${AGAIN}`]);
+    assert.deepEqual(first, ['stay 1', isStuck ? `Sunset is lost. Alex: ${t('closing.notYet')}${AGAIN}` : `Sunset is lost. A setting could not be saved.${AGAIN}`]);
     assert.deepEqual([done.at(-1), said.at(-1)], ['close 1', null]);
   }
 });
 
 test('after it stayed open, the app hears once nothing is unsaved any more, and not before', async () => {
-  let wrong = [{ why: 'A setting could not be saved.' }], typed = true;
-  const save = later(), { closing, done, said } = setUp({ notSaved: () => wrong, unsaved: () => typed, every: 5 });
+  let wrong = ['A setting could not be saved.'], typed = true;
+  const save = later(), { closing, done, said } = setUp({ settled: async () => wrong, unsaved: () => typed, every: 5 });
   const some = () => new Promise(resolve => setTimeout(resolve, 40));
   const quiet = async what => { const was = done.length; await some(); assert.equal(done.length, was, what); };
   await some();
@@ -113,7 +113,7 @@ test('after it stayed open, the app hears once nothing is unsaved any more, and 
   assert.deepEqual([words, said.at(-1)], [`A setting could not be saved.${AGAIN}`, null], 'what is said is not true any more');
   await quiet('it was said');
   // The same again, with its own ticket.
-  wrong = [{ why: 'A setting could not be saved.' }];
+  wrong = ['A setting could not be saved.'];
   await closing.close(2);
   wrong = [];
   await some();
@@ -122,8 +122,8 @@ test('after it stayed open, the app hears once nothing is unsaved any more, and 
 
 test('what was refused stays said when everything else is saved, but not what was only the same thing twice', async () => {
   for (const [why, last] of [['It is gone.', `Alex: It is gone. My companion: Full.${AGAIN}`], ['Full.', null]]) {
-    let wrong = [{ about: 'My companion', why: 'Full.' }];
-    const { closing, done, said } = setUp({ notSaved: () => wrong, every: 5 }), save = later();
+    let wrong = ['My companion: Full.'];
+    const { closing, done, said } = setUp({ settled: async () => wrong, every: 5 }), save = later();
     closing.track(last ? 'Alex' : 'My companion', save.promise);
     const closed = closing.close(1);
     save.end({ refused: { text: why } });
@@ -147,51 +147,6 @@ test('what takes too long is named; once it is through, that is taken back or sa
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(said.at(-1), last);
   }
-});
-
-test('when the time is over it says everything that is not saved, not only what is under way, and what is through by then goes from it', async () => {
-  const NOT_YET = t('closing.notYet'), save = later(), app = later();
-  let left = [{ about: 'Sunset', why: null, of: 'bit 1' }, { about: 'Waves', why: 'Full.', of: 'bit 2' }];
-  const { closing, done, said } = setUp({ settled: () => app.promise, notSaved: () => left, every: 5 });
-  closing.track('Alex', save.promise, 'alex');
-  await closing.close(1);
-  assert.deepEqual([done.at(-2), said.at(-1)], ['stay 1', `Alex: ${NOT_YET} Sunset: ${NOT_YET} Waves: Full.${AGAIN}`]);
-  // The app answers after all. One is still refused.
-  left = [left[1]];
-  save.end({ id: 'alex' });
-  app.end();
-  await new Promise(resolve => setTimeout(resolve, 40));
-  assert.deepEqual([done.at(-1), said.at(-1)], ['unlock', `Waves: Full.${AGAIN}`]);
-  left = [];
-  await new Promise(resolve => setTimeout(resolve, 40));
-  assert.deepEqual([done.at(-1), said.at(-1)], ['close 1', null], 'and then that is saved, too');
-});
-
-test('what is under way and unfinished at the same time is said once, with why when that is known; two of the same name are two', async () => {
-  const NOT_YET = t('closing.notYet');
-  for (const [left, says] of [
-    [[{ about: 'Plum', why: null, of: 'bit 1' }], `Plum: ${NOT_YET}`],
-    [[{ about: 'Damson', why: null, of: 'bit 1' }], `Damson: ${NOT_YET}`],
-    [[{ about: 'Damson', why: 'Full.', of: 'bit 1' }], 'Damson: Full.'],
-    [[{ about: 'Plum', why: 'Full.', of: 'clawd 1' }], `Plum: ${NOT_YET} Plum: Full.`],
-  ]) {
-    let now = left;
-    const { closing, said } = setUp({ notSaved: () => now, every: 5 }), stuck = later();
-    closing.track('Plum', stuck.promise, 'bit 1');
-    await closing.close(1);
-    assert.equal(said.at(-1), says + AGAIN);
-    now = [];
-    stuck.end({ id: 'a' });                  // (else it goes on looking whether all is saved)
-  }
-});
-
-test('only when nothing better can be said it says that the last changes are not saved', async () => {
-  const app = later(), { closing, done, said } = setUp({ settled: () => app.promise, every: 5 });
-  await closing.close(1);
-  assert.deepEqual([done.at(-2), said.at(-1)], ['stay 1', t('closing.settings') + AGAIN]);
-  app.end();
-  await new Promise(resolve => setTimeout(resolve, 40));
-  assert.deepEqual([done.at(-1), said.at(-1)], ['close 1', null]);
 });
 
 test('asked again meanwhile, it answers once, for the latest', async () => {

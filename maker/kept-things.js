@@ -61,8 +61,7 @@
 //
 // ---------- a place ----------
 // Where the things of a companion are: ourPlace below, theirPlace in skins-in-drawing.js. That one says one thing more, which
-// only skins ask for (`counts`, own-skins.js), and ourPlace another one: fileOf(companion, id), the text of its file to the letter, or null
-// when this version can't read what the host has by now. A place has
+// only skins ask for (`counts`, own-skins.js). A place has
 //   isFor(companion)            whether it's the one for it, here or not
 //   whose()                     the companions that can have some here
 //   canHave(companion)          whether that one can have any here and now
@@ -84,8 +83,7 @@ import { same } from '../engine/made-source.js';
 import { MOST_OF } from '../runtime/made.js';
 import { t } from '../ui/strings.js';
 import { choicesOf, inLines } from './choices.js';
-import { refuse as refuseIn, saveAs } from './companions.js';
-import { fileNameFor } from './file-name.js';
+import { refuse as refuseIn } from './companions.js';
 
 const codeOf = error => error?.code;
 export const say = (code, key, vars) => ({ refused: { code, text: t(key, vars) } });
@@ -123,7 +121,6 @@ export function ourPlace(runtime, files, { format, thingIn, idOf, write, tooMany
     noMore,
     all: id => Object.values(files.of(id)).flat().filter(file => isIn(id, file)).map(of),
     get(id, one) { const file = files.file(one); return isIn(id, file) ? of(file) : null; },
-    fileOf(id, one) { const { text, problem } = files.now(one) ?? {}; return isIn(id, files.file(one)) && !problem ? text ?? null : null; },
     isFree: one => !files.rev(one),
     isThere: one => (files.now(one)?.text ?? null) !== null,
     revOf: (id, one) => files.rev(one),
@@ -139,7 +136,7 @@ export function ourPlace(runtime, files, { format, thingIn, idOf, write, tooMany
   };
 }
 
-export function keepThings({ runtime, made, drafts, host, kind, places }) {
+export function keepThings({ runtime, made, drafts, kind, places }) {
   const { all } = runtime.inspect, choices = choicesOf(runtime), { idOf, nameOf: nameIn, called, canHave } = kind;
   const refuse = refuseWith(kind.words), text = (key, vars) => t(kind.texts + key, vars), notChosen = () => say(kind.notChosen, `${kind.texts}no.${kind.notChosen}`);
   const placeOf = id => places.find(place => place.isFor(id)) ?? null;
@@ -593,34 +590,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     return its;
   }
 
-  // The companions that have something in their list (list: a kind's, whose parts are lists, or one thing or null): what is kept, what is only
-  // begun, and what is chosen and isn't here. isChosen(companion): whether something is chosen that somebody made. In no order.
-  const whose = (list, isChosen) => [...new Set([...places.flatMap(place => place.whose()), ...work.all().map(({ id }) => targets.get(id)?.for), ...Object.keys(all).filter(isChosen)])]
-    .filter(id => id && Object.values(list(id)).some(part => (Array.isArray(part) ? part.length : part)));
-
-  // ---------- as a file ----------
-  // Why this one can't be saved as a file of its own, or null. Those of a companion somebody made are in that one's file, and nobody is asked for
-  // one by the id they have in there: it can be the id of another file (a companion that came from somebody brings its own).
-  function noFile(id, one) {
-    const theirs = isMadeId(id) ? drafts.holding(id) : null, unfinished = name => say('unfinished', `${kind.texts}no.unfinished`, { name });
-    if (theirs && [...theirs.skins, ...(theirs.source.plays ?? [])].some(its => its.id === one)) {
-      if (theirs.source.icon || made.isFromIcon(id)) return refuseIn('icon', 'icon', 'made.save.no.');
-      return theirs.isNew ? unfinished(theirs.name ?? t('made.myDrawing')) : say('in-companion', 'made.save.no.in-companion', { name: theirs.name });
-    }
-    if (canHave(id) === false) return refuse('gone');
-    if (get(id, one)) return placeOf(id).fileOf(id, one) === null ? refuseIn('newer', 'newer', 'made.save.no.') : null;
-    const draft = unfinishedOf(id).get(one);
-    return draft ? unfinished(draft.name ?? t(kind.unnamed)) : refuse('gone');
-  }
-  const canSave = (id, one) => !noFile(id, one);
-  // As saveFile in maker/companions.js: exactly what is kept, without what is unfinished of it, and after what was asked for it before.
-  const saveFile = answering(async (id, one) => {
-    await ready;
-    const draft = draftOf(id, one) ?? (get(id, one) ? standIn(id, one) : null);
-    if (draft) await work.settled(draft);
-    return saveAs(host, await inLine(keyOf(id, one), () => noFile(id, one) ?? { id: one, text: placeOf(id).fileOf(id, one), file: fileNameFor(kind.format, nameIn(get(id, one).thing)) }));
-  });
-
   const ends = [
     ...places.map(place => place.on(id => { remember(id); tell(id); })),
     work.on((draft, answer) => { const one = targets.get(draft); if (one) tell(one.for, answer && withThem(named(answer))); }),
@@ -631,7 +600,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   return {
     ready, placeOf, get, answering, refuse, notChosen, choices,
     open, keep, use, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished: () => drafts.unfinished(), unsent, nameOf, unfinishedOf,
-    whose, canSave, saveFile,
     // Sends all that isn't kept yet now, as in maker/drafts.js (whose own flush does it too).
     flush: async options => { await work.flush(options); return unsent(); },
     // fn(companion, answer) hears of every change of its things, its drafts and what is chosen. answer: as from keep, when it's about a draft this page has sent.

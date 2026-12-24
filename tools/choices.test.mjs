@@ -78,19 +78,6 @@ test('chosen by somebody else while it is saved: that stays, whether this could 
   }
 });
 
-test('it says for whom a choice is being saved, and only then', async () => {
-  for (const isSaved of [true, false]) {
-    const { choices, saves } = chosenIn({ quick: false });
-    assert.deepEqual(choices.saving(), []);
-    const chosen = choices.choose('bit', choices.press('bit'), [['walk', A]]);
-    await settle();
-    assert.deepEqual(choices.saving(), ['bit']);
-    saves[0].done(isSaved);
-    await chosen;
-    assert.deepEqual(choices.saving(), []);
-  }
-});
-
 test('what else is in the settings is read when it is its turn, not when it was pressed', async () => {
   const { choices, now, change } = chosenIn(), number = choices.press('bit');
   change({ plays: { fly: C }, does: { jetpack: false } });

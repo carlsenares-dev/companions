@@ -268,12 +268,11 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     if (wait) await win.until('!!window.__companions', 'the menu is there');
     return win;
   };
-  // The window is asked to close. Resolves to whether it went: true, or false when its page kept it. (limit: how long its page has for an answer, in ms.
-  // The app gives it three seconds.)
+  // The window is asked to close. Resolves to whether it went: true, or false when its page kept it.
   app.closeSettings = async () => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
     app.windows.settings.send({ type: 'closing', ticket });
-    const limit = sleep(app.limit ?? 1000).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
+    const limit = sleep(1000).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);
     limit.catch(() => {});

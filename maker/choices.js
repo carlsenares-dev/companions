@@ -5,7 +5,6 @@
 //   const choices = choicesOf(runtime);                       // one for a runtime, for skins and animations together
 //   const number = choices.press('bit');                      // right when it's clicked: a choice counts from then on
 //   await choices.choose('bit', number, [['walk', id]])       // → { walk: 'saved' }
-//   choices.saving()                                          // ['bit'] while it isn't known yet whether that is saved
 //
 // A choice is a list of [slot, value] with one number. The slots:
 //   skin                          the key of a skin
@@ -84,7 +83,7 @@ function createChoices(runtime) {
   // companion -> { pressed, slots }: how many choices were pressed, and for each slot { now, sure, done }. now: what is chosen, as this
   // page left or found it. sure: the last one that is saved. done: the number of the choice that counts now. (Whatever others choose
   // has a number too, from when it's heard of.) slots null: its settings weren't looked at yet.
-  const states = new Map(), saving = new Set();
+  const states = new Map();
   function stateOf(id) {
     if (!states.has(id)) states.set(id, { pressed: 0, slots: null });
     return states.get(id);
@@ -130,9 +129,7 @@ function createChoices(runtime) {
     for (const { its, value, counts } of mine) if (its) Object.assign(its, { now: value, done: counts });
     const next = mine.filter(({ isSo }) => !isSo).map(({ slot, value }) => [slot, value]);
     if (next.length) runtime.setCompanion(id, withSlots(settingsOf(id), next));
-    if (next.length) saving.add(id);
     const saved = !next.length || await isSaved(id), back = [];
-    saving.delete(id);
     look(id);
     for (const { slot, value, its, counts, was } of mine) {
       if (its && its.done !== counts) { became[slot] = 'later'; continue; }
@@ -148,5 +145,5 @@ function createChoices(runtime) {
   const end = runtime.on('change', ({ type, id }) => { if (type === 'companion' && states.get(id)?.slots) look(id); });
   runtime.on('destroy', () => end?.());
   // The number of the choice that counts in this slot now (null: this slot has none).
-  return { press, choose, saving: () => [...saving], valueOf, numberOf: (id, slot) => (slot === CHUTE ? null : slotOf(id, slot).done) };
+  return { press, choose, valueOf, numberOf: (id, slot) => (slot === CHUTE ? null : slotOf(id, slot).done) };
 }

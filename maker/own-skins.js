@@ -26,9 +26,6 @@
 //   counts(companion, skin)   that skin as it counts on the companion now. It's for looking at and for coloring: fitOf, the editor, and the
 //                             pictures of the unfinished ones. all, get, and everything that is written, compared or renamed go by the skin
 //                             that is kept, and what comes back from the editor is that one again (given)
-//
-// As a file: canSave(companion, skin) and saveFile(companion, skin), which answers as made.saveFile does (maker/companions.js). Only one that is
-// kept, and only of a companion of ours. One that comes in from somebody: takeIn there.
 import { cleanName, isMadeId, skinWork } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
@@ -66,7 +63,7 @@ export function createSkins({ runtime, made, drafts, host }) {
   const files = bindMade(runtime, host), { all } = runtime.inspect, places = [ourPlace(runtime, files, FILES), theirPlace({ drafts, files, host })];
   const canHave = id => !!places.find(place => place.isFor(id))?.canHave(id);
   const another = id => say('another', isMadeId(id) ? 'made.skin.no.anotherOfTheirs' : 'made.skin.no.another', { name: placeOf(id).nameOf(id) });
-  const kept = keepThings({ runtime, made, drafts, host, places, kind: {
+  const kept = keepThings({ runtime, made, drafts, places, kind: {
     ...SKIN, canHave,
     // (createSkinEditor. from: the key of the companion's own skin to start a new one from.)
     editor: (id, design, { id: its, thing, name }, { from } = {}) => ({ design, ...(thing ? { skin: countsIn(id, thing) } : from !== undefined && !isOwnSkin(from) && { from }), id: its, name }),
@@ -147,17 +144,15 @@ export function createSkins({ runtime, made, drafts, host }) {
       missing: !isOwnSkin(chosen) || isThere?.worn || (!isThere && all[id].design.skins?.[chosen]) ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? kept.nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
   }
 
-  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
+  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on } = kept;
   const skins = {
     ready, canHave,
-    // The companions for which `list` has something: for a menu that shows all of them.
-    whose: () => kept.whose(list, id => isOwnSkin(runtime.getCompanion(id).skin)),
     // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.
     // (Another window can take the last place meanwhile. Then that is what `use` answers.)
     noMore: id => (canHave(id) ? placeOf(id).noMore(id) : null),
     // (skin as it counts on that companion's drawing of today, to be looked at: maker/source.js, counted. Never to be kept.)
     counts: countsIn,
-    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
+    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on,
   };
   known.set(runtime, { host, skins });
   return skins;

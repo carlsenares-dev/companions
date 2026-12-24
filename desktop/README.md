@@ -151,9 +151,6 @@ Known limits of what is kept:
   "Use it" under way, Quit can end after 4 seconds between two of its steps: the drawing is still there as a draft
   then, and the companion is either the old one or the new one.
 - Settings the disk refuses (it is full, or read-only) are tried again, and kept in memory only until Quit.
-- A settings window that stays open says two things in one sentence when they have the same name, or none ("My skin"), and the same
-  happened to them. And while the app doesn't answer it leaves out what the open editor can't keep at all (a skin with too
-  many colors): the bar in the editor says that.
 - Closing the settings window again in the very moment its page answers can take the whole second.
 - When a companion's design changes just as the one before it fails on its monitor, the new one can count as
   stopped and stay off the screen: Try again, or switching it off and on, brings it back.
@@ -173,8 +170,7 @@ Known limits of what is kept:
   on Quit and when Windows ends the session) and passed to every other page, which applies it to
   its runtime. So a change in the settings window shows at once on every monitor. One that the app refuses (too long,
   or too many of them) stays in the page it was made in, and no other page hears of it. The store knows it as not saved
-  (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more. Taken back to what
-  the app has, it's nothing unsaved any more, whether the app takes that or not.
+  (`unsaved`, which the runtime's `isSaved` asks) and sends it again when the same is chosen once more.
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/panel.js`,
   `runtime/README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its theme is on the page too, so the window around it matches). The desktop's
@@ -197,10 +193,7 @@ Known limits of what is kept:
      window goes. `stay: true` means that something was refused or isn't through yet: the window stays
      open, says above the menu what isn't saved, and can be used again. It comes to the front for that (it may
      be minimized or covered), but never takes the keyboard from the window in use, and stays behind a
-     full-screen one. It says all of it, since the next time it goes: every companion, skin and animation by its
-     name and once, whether a change of it is under way, was refused, or it's an unfinished one that isn't kept. The page
-     knows that by itself, also when the app doesn't answer. When the answers come after all, what they
-     say is saved goes from it.
+     full-screen one.
   4. The next time it is closed it goes, whatever its page answers. It also goes when the page doesn't
      answer within three seconds; native code keeps that limit. Only if everything was saved in between, it
      can stay once more: the page looks for that after it stayed (nothing typed, nothing refused that is still
@@ -211,7 +204,7 @@ Known limits of what is kept:
   is what now and then crashed inside WebKit, about once in a thousand times, before windows were emptied first: a known limit.)
 
   Quit Companions, and Cmd+Q on macOS, ask an open settings window the same way; `stay` counts for nothing
-  then, so nobody hears what couldn't be saved. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
+  then. After that Quit waits for a made companion and a drawing that are still being saved, deleted or
   brought back, and for the settings. All of this together takes 4 seconds at most, counted from when Quit was asked for
   (`QUIT_WAIT` in `panel.rs`). Asked to quit a second time, the app quits at once. Only when an update waits
   does Quit take longer: up to two seconds to ask whether it is still offered, and the time to install it.
@@ -1537,12 +1530,10 @@ of these once.
 - `app/store.js`: every page's view of the settings store.
 - `app/made-host.js`: the menu's side of a person's own companions (tested in `tests/made-host.test.mjs`);
   `app/drops.js`: files dropped on the settings window before its menu is there; `app/closing.js`: the page
-  before its window closes (tested in `tests/closing.test.mjs`); `app/tracked.js`: somebody's skins and
-  animations as the menu gets them, so that a closing window waits for what is asked of them (tested in
-  `tests/tracked.test.mjs`). `tests/made.test.mjs` tests all of it
+  before its window closes (tested in `tests/closing.test.mjs`). `tests/made.test.mjs` tests all of it
   together, the settings window with two overlays, against `tests/fake-app.mjs`, `tests/drafts.test.mjs`
   the drawings somebody still works on, `tests/drawing.test.mjs` coloring one in the window, and
-  `tests/skins.test.mjs` a skin for one, and `tests/animations.test.mjs` an animation.
+  `tests/skins.test.mjs` a skin for one.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
